@@ -935,14 +935,18 @@ def titles_dos_result_status(path: Path, recorder_protocol: str,
         raise CaptureError("TITLES DOS-result sidecar is not a regular non-symlink file")
     if info.st_size > MAX_TITLES_DOS_RESULT_BYTES:
         raise CaptureError("TITLES DOS-result sidecar exceeds the bounded recorder contract")
-    if stat.S_IMODE(info.st_mode) != 0o600:
+    # POSIX recorder sidecars are private owner-only files. Windows does not
+    # expose POSIX permission bits through chmod/stat, so rely on its inherited
+    # filesystem ACL while retaining regular-file and re-open checks below.
+    if os.name == "posix" and stat.S_IMODE(info.st_mode) != 0o600:
         raise CaptureError("TITLES DOS-result sidecar mode does not match the recorder contract")
     try:
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
                      | getattr(os, "O_NONBLOCK", 0))
         with os.fdopen(fd, "rb") as stream:
             current = os.fstat(stream.fileno())
-            if not stat.S_ISREG(current.st_mode) or stat.S_IMODE(current.st_mode) != 0o600:
+            if (not stat.S_ISREG(current.st_mode)
+                    or (os.name == "posix" and stat.S_IMODE(current.st_mode) != 0o600)):
                 raise CaptureError("TITLES DOS-result sidecar changed during validation")
             raw = stream.read(MAX_TITLES_DOS_RESULT_BYTES + 1)
     except CaptureError:
@@ -1163,14 +1167,15 @@ def video_function_zero_status(path: Path, recorder_protocol: str,
         raise CaptureError("video function-zero sidecar is not a regular non-symlink file")
     if info.st_size > MAX_VIDEO_FUNCTION_ZERO_BYTES:
         raise CaptureError("video function-zero sidecar exceeds the bounded contract")
-    if stat.S_IMODE(info.st_mode) != 0o600:
+    if os.name == "posix" and stat.S_IMODE(info.st_mode) != 0o600:
         raise CaptureError("video function-zero sidecar mode does not match the recorder contract")
     try:
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
                      | getattr(os, "O_NONBLOCK", 0))
         with os.fdopen(fd, "rb") as stream:
             current = os.fstat(stream.fileno())
-            if not stat.S_ISREG(current.st_mode) or stat.S_IMODE(current.st_mode) != 0o600:
+            if (not stat.S_ISREG(current.st_mode)
+                    or (os.name == "posix" and stat.S_IMODE(current.st_mode) != 0o600)):
                 raise CaptureError("video function-zero sidecar changed during validation")
             raw = stream.read(MAX_VIDEO_FUNCTION_ZERO_BYTES + 1)
     except CaptureError:
@@ -1458,12 +1463,17 @@ def run_capture(args: argparse.Namespace) -> Path:
     recorder_identity = validate_recorder(recorder, recorder_hash)
     output = reject_unsafe_output(source, Path(args.output))
     titles_result_candidate = recorder_identity[0] in TITLES_DOS_RESULT_OBSERVER_HASHES.values()
-    if titles_result_candidate and not str(output).startswith("/home/trv2/.cache/project-eon-tools/"):
+    # This capture target is a Linux host even when the runner is inspected on
+    # another OS. Path.as_posix normalizes a mocked Windows Path in contract
+    # tests without admitting Windows drive paths in real use.
+    output_posix = output.as_posix()
+    if titles_result_candidate and not output_posix.startswith(
+            "/home/trv2/.cache/project-eon-tools/"):
         raise CaptureError("TITLES DOS-result observer output must stay in trv2's scoped external cache")
     video_function_zero_candidate = (
         args.recorder_protocol == "millennium-dos-video-function-zero-v1"
         and recorder_identity[0] == VIDEO_FUNCTION_ZERO_OBSERVER_SHA256)
-    if video_function_zero_candidate and not str(output).startswith(
+    if video_function_zero_candidate and not output_posix.startswith(
             "/home/trv2/.cache/project-eon-tools/"):
         raise CaptureError("video function-zero observer output must stay in trv2's scoped external cache")
     if not MIN_DURATION_SECONDS <= args.duration_seconds <= MAX_DURATION_SECONDS:
