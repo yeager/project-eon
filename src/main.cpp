@@ -7457,7 +7457,7 @@ int main(int argc, char** argv) {
                 if (modern && modern_graphics_settings.frame) draw_modern_surface_frame(renderer, preview_bounds);
                 SDL_RenderTexture(renderer, texture, nullptr, &preview_bounds);
                 if (const auto ega = runtime.millennium_dos_title_compatibility_checkpoint();
-                    modern && ega && ega->title_initialization && ega->title_initialization->eon_ega_draw_caller
+                    ega && ega->title_initialization && ega->title_initialization->eon_ega_draw_caller
                     && ega->title_initialization->eon_ega_draw_caller
                         ->eon_function_six_planar_copy_completed
                     && ega->eon_video_driver && ega->eon_video_function_zero

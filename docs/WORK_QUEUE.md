@@ -2290,6 +2290,14 @@ flow remain open.
 
 ### 2026-12-07 EGA retrace and function-six alignment progress
 
+The EGA640 planar overlay is now rendered in Original as well as Modern mode.
+It composites only pixels initialized across all four runtime-owned planes
+and uses the admitted RGB6 palette; unknown pixels remain transparent. This
+exposes the recovered EGA pixels without presenting guessed pixels as original
+output. The title still stops at the private INT `$91/$0006` boundary before
+the dispatcher entry stack is established, so this is not a complete title
+frame or playable state.
+
 The hash-bound EGA640 `$1937` function-$0013 wait is now connected to the
 native title runtime through an Eon-owned 50 Hz SDL host tick. The Eon tick
 path validates the loaded English EGA640 driver and active runtime generation,

@@ -13,11 +13,12 @@ OPENING_RUNNER_HEADER = (ROOT / "src" / "engine" / "deuteros_amiga_opening_runne
 
 
 class ModernGraphicsPopupTests(unittest.TestCase):
-    def test_virtual_millennium_ega_frame_is_modern_only(self) -> None:
+    def test_recovered_millennium_ega_pixels_render_in_both_modes(self) -> None:
         overlay = SOURCE.index("millennium_dos_ega_planar_overlay_rgba(")
         guard = SOURCE.rfind("if (const auto ega = runtime.millennium_dos_title_compatibility_checkpoint();", 0, overlay)
         self.assertGreaterEqual(guard, 0)
-        self.assertIn("modern && ega", SOURCE[guard:overlay])
+        self.assertIn("if (const auto ega", SOURCE[guard:overlay])
+        self.assertNotIn("modern && ega", SOURCE[guard:overlay])
 
     def test_f10_opens_renderer_only_settings(self) -> None:
         self.assertIn("SDLK_F10", SOURCE)
