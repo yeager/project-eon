@@ -12946,9 +12946,10 @@ verified CALL/PUSH/POP/RET sequence from `$1c25` through `$1764` derives
 INT-frame words place the Eon dispatcher entry at `$3000:$d9e6`. The checkpoint
 and real-media test now record these values. They describe Eon's compatibility
 stack only; stack bytes remain unmodeled, and this does not establish historical
-DOS equivalence. Function six is still not executed, so no frame or gameplay is
-inferred. The one-shot continuation models only the first row; the remaining
-14 iterations and their `$192b` SI advances are not executed.
+DOS equivalence. Eon continues only through the typed, byte-proven function-six
+path described below; it does not invoke the original DOS private service. The
+one-shot continuation models only the first row; the remaining 14 iterations
+and their `$192b` SI advances are not executed.
 
 The active Eon boundary now also requires the exact English EGA640 image
 (4,632 bytes, SHA-256
@@ -13025,3 +13026,189 @@ clean image's `$1be90..$1bf2f` table remains zero-filled. The candidate
 Do not synthesize these objects or execute/stub that target. Resolve it with a
 trusted PC/exception and byte/write chronology around `$22bb2..$22bb9` and the
 first reads/writes of `$19d1e` and `$1be90`.
+
+#### Deuteros Amiga v26 visible startup boundary (2026-12-07)
+
+The external schema-36 capture
+`/home/trv2/.cache/project-eon-tools/deuteros-playability-v26-20261207-01/`
+verifies against recorder SHA-256
+`06ce96eb793f65ea29b73e329caec9e366b55b52ad6a4f5ef566951995f189ab`.
+Receipt SHA-256 is
+`8e8645d8097b288e215b8f656dea43f46d063f1a12e10b48f94454e5fc2de620`;
+48 successful host-to-core delivery rows hash to
+`e3559eb4d3858abe07c22229628f39c13703dc901c8c493168dd505d4e81ab7d`.
+The bounded Exec sidecar hash is
+`6366e85549076d288f8e453e70d18e8da27f20ce393d3da50836dbda9b72ae6c` and
+records pre-instruction PCs `$40450`, `$4045e`, `$4046c`, `$1ed80`, and
+`$1ed8c`. The bounded VBL sidecar hash is
+`1ec04699fc815f51c64933fda412c28aff2ff6472684ee0b8b4e6cdae0a22398`; its
+single read is at `$2143a` from `$dff01f`. No raw-PC, selector, or title-display
+sidecar was produced. The visible capture reached the English selector and
+Disk 2 prompt, accepted the visible disk change and Return, then showed a
+black display until the 240-second timeout. The verified machine sites and
+host deliveries do not establish guest acceptance or a playable main stage;
+the black display's cause remains unknown. Original archives were mounted
+read-only and their pinned identities remained unchanged.
+
+#### Deuteros Amiga v27 OpenLibrary return (2026-12-07)
+
+The external schema-37 capture
+`/home/trv2/.cache/project-eon-tools/deuteros-playability-v27-20261207-01/`
+passes receipt verification against recorder SHA-256
+`446658488ed2ac0c8f8433b6d57769496e6e094cc834faa522c18c201b7ff05e`.
+`run-status.txt` hashes to
+`d0ed83fd05401c7ff7b31c702854a3672ebb4ce2763372a985c523c78a11aeac`.
+The host-input receipt has 26 delivered rows and SHA-256
+`3eb2dd363f55b02976049416c9b860745513e8d2ed9fd82691f2854759a4a78f`.
+Original Disk 1, Disk 2, and Kickstart archives were mounted read-only and
+matched their pinned hashes.
+
+Return was sent while the animated logo was visible and no prompt was shown,
+contrary to the prompt-only input constraint. The receipt is therefore only a
+delivery diagnostic and this capture cannot support an input-driven route or
+gameplay claim. The `$1ed90` CPU observation remains a bounded startup
+measurement; use a fresh compliant capture before relying on its input path.
+
+The six-record Exec sidecar hashes to
+`6b3ec6e1251b5a2cd692f11a036bf8d1c79772142fd023c24a55c8616fe26980` and
+observes `$40450`, `$4045e`, `$4046c`, `$1ed80`, `$1ed8c`, and `$1ed90`. At
+`$1ed90`, the instruction after the Exec vector call, it records
+`D0=$00c01e1e` and `SR=$0000`. The nonzero return is consistent with the
+OpenLibrary success path; the zero-result loop site `$1edf6` was not observed.
+The single VBL-read record hashes to
+`6d38877c3c14ecb4cd1f5fba93c5bfba37408433534d9aa3d39c76a139fa6a70`. The
+capture produced no raw-PC, late-input, selector, or title-display sidecars.
+The visible view showed the animated Deuteros logo during the startup attempt
+and was black after capture; the run timed out at 240 seconds (exit status
+124). These observations do not establish a complete title screen, accepted
+game action, or playable state. Keep the receipt and full capture external.
+The existing native boundary can consume this return value and advance the
+byte-proven local path through caller `$40472` to `$1eda6`. The next recorder
+should add only a guarded pre-instruction observation of the longword read
+from `$12ff4` at `$1eda6` (opcode `$2039`), then stop before the custom-chip
+boundary at `$40498`. This can supply the graphics-base input to the existing
+bounded display setup but does not admit the out-of-prompt key or establish a
+playable interface.
+
+#### Deuteros Amiga v28 no-input display-base probe (2026-12-07)
+
+The external diagnostic-no-input run at
+`/home/trv2/.cache/project-eon-tools/deuteros-playability-v28-20261207-03/`
+used the pinned v28 recorder (61,988,744 bytes, SHA-256
+`1344c322c33e97fb7ea47537c93a567ae2b2e970f9872e2677aa91f5d8c7a3be`). The
+read-only original archives passed the runner's before/after identity checks,
+and the views were unmounted during cleanup. The visible VNC screen showed
+only the animated credits/logo sequence; no language, disk, or continue prompt
+appeared, and no host input was sent.
+
+The 77-byte `vblank-read.txt` hashes to
+`6d38877c3c14ecb4cd1f5fba93c5bfba37408433534d9aa3d39c76a139fa6a70`. Its
+single record is at `$2143a`, reading `$dff01f` at cycle `33919471616` with
+value `$80`. The Exec-boundary and host-input sidecars are absent. The runner
+rejected the capture (exit status 2) because it did not observe the required
+`$1eda6` longword read from `$12ff4`; accordingly, no `run-status.txt` receipt
+was produced. This is not an admitted schema-38 capture and does not establish
+the OpenLibrary return, display-base value, title menu, or playable state. The
+next evidence step remains reaching `$1eda6` through prompt-compliant visible
+input; do not infer or inject the missing value.
+
+#### Deuteros Amiga v28 visible title-input probe (2026-12-07)
+
+The external attempt at
+`/home/trv2/.cache/project-eon-tools/deuteros-playability-v28-20261207-04/`
+used the same pinned v28 recorder. On the visible animated title logo, one
+Return and one Space were sent manually, each followed by a screen check. The
+image remained on the logo; no language selector, disk prompt, or game screen
+appeared. The host-input receipt has six recorder delivery rows and SHA-256
+`46a13da7c78cf76b6b743f9e4d5cd5a574e4105ae70d32e43aadee59b36a92aa`. The
+77-byte VBL sidecar repeats the one `$2143a` read of `$dff01f` at cycle
+`33919471616`, value `$80` (SHA-256
+`6d38877c3c14ecb4cd1f5fba93c5bfba37408433534d9aa3d39c76a139fa6a70`). The
+Exec-boundary sidecar is absent. The runner rejected the attempt (exit status
+2) because `$1eda6` did not read `$12ff4`; it produced no `run-status.txt`, so
+this is not an admitted schema-38 receipt. The host-input rows prove delivery
+only and do not establish guest acceptance or a game action. No playable
+state is established.
+
+#### Deuteros Amiga v28 visible game-screen capture (2026-12-07)
+
+The external physical-input run at
+`/home/trv2/.cache/project-eon-tools/deuteros-playability-v28-20261207-05/`
+used the pinned v28 recorder (61,988,744 bytes, SHA-256
+`1344c322c33e97fb7ea47537c93a567ae2b2e970f9872e2677aa91f5d8c7a3be`). The
+45-second visible focus period and 600-second realtime capture completed;
+the schema-38 receipt was verified. Its `run-status.txt` SHA-256 is
+`842ac536560f5cb3068d4aa2a4b9a20035e2687489be538952d7b49b55985ae1`.
+
+The visible sequence was the animated logo, the English/French/German
+selector, “Please Insert Deuteros Data Disk Into Drive DF0”, and “Press Any
+Key When Ready”. A held left-button drag on the visible logo reached the
+language selector. `1` was sent only at that selector, F10 only at the data
+disk prompt, and Return only at the continue prompt. The subsequent visible
+frame showed the Deuteros game scene with its “THE SUN” label, left-side
+controls, and status panel. A click on one left-side control did not produce
+a clearly visible change; the capture does not prove an accepted gameplay
+action or interactive playability.
+
+The bounded 36-row host-input receipt SHA-256 is
+`eee656a820f542c0fe7031aa675a2742c8737d187a484a0f83abcdc25a53914c`. The
+1,057-byte Exec-boundary receipt has SHA-256
+`a18bf104c22b4ed911988460277ee4622ac7b74aae9a7012d1cd41152a155c30` and seven
+ordered pre-instruction records through `$1eda6` opcode `$2039`. That genuine
+read loads `$0000ab00` from `$12ff4`; the earlier `$1ed90` record has
+`D0=$00c01e1e`, `SR=$0000`. The 77-byte VBL receipt records one `$dff01f`
+read at `$2143a`, cycle `33919471616`, value `$80`; its SHA-256 is
+`6d38877c3c14ecb4cd1f5fba93c5bfba37408433534d9aa3d39c76a139fa6a70`. The
+raw-PC sidecar is absent. Original archive identities passed the before/after
+checks and read-only views were unmounted during cleanup.
+
+The value `$0000ab00` now has admitted real-capture provenance for the
+existing native `observe_deuteros_amiga_title_display_base` path, which models
+the hash-bound local setup through `$40498`. The capture does not establish
+that next boundary's hardware writes, a complete native frame, accepted game
+input, or playability. Full capture data remains external.
+
+#### v28 repeated control delivery (2026-12-07)
+
+The second fresh physical-input capture is external at
+`/home/trv2/.cache/project-eon-tools/deuteros-playability-v28-20261207-06/`.
+It uses the same pinned 61,988,744-byte v28 recorder, SHA-256
+`1344c322c33e97fb7ea47537c93a567ae2b2e970f9872e2677aa91f5d8c7a3be`, and
+the same schema 38 `$1eda6` observation: runtime `$1eda6`, opcode `$2039`,
+absolute-long source `$12ff4`. The run-status SHA-256 is
+`6a5c6a244f91c6c9212ed27b9af163c82701b012e6ba3dd6fb7df7da61b0be78`.
+Its 1,454-byte 28-row host-input receipt has SHA-256
+`78d3ba5df692921ddd56160333726c04644607e9ab1318e30fd3e65e82f98261` and
+verifies as physical event delivery. The 1,057-byte seven-record Exec receipt
+hashes to `6054f7c6fe72d6b280972e937783ed0cdb8ee957541bd92f909b83f9bc8772d7`;
+the 77-byte one-record VBL receipt retains hash
+`6d38877c3c14ecb4cd1f5fba93c5bfba37408433534d9aa3d39c76a139fa6a70`.
+The raw-PC, title-display, late-input-PC, and late-display sidecars are absent.
+Visible VNC showed the “THE SUN” scene during delivered clicks without a
+clearly attributable state transition; the changing score field is not
+attributed to those inputs. Disk 1, Disk 2, and Kickstart hashes after capture
+match their pinned before-run values exactly. This evidence proves neither
+callback execution nor click-to-action mapping. Keep it external and retain
+the game-action boundary as unresolved.
+
+### FS-UAE v29 custom-chip recorder candidate (not admitted)
+
+An external x86_64 Linux FS-UAE candidate from upstream commit
+`4ae7ddaec50b567ed80d71ffbff067cb58e945a3` has SHA-256
+`69c6c701a53b64a810ce522e6c41f0933036cb6db7cc4f5c4a04187e7eaf0f1a` and
+size 36,291,936 bytes. The modified `src/custom.cpp` is hash-addressed as
+`5b02b33b915eb4936b9285eb4bab2f3a4fac40ab63d53110261f6f95238cae79`; the
+observer header `src/eon_custom_chip_write_observer.hpp` is
+`11d30a521287de2a49f33343687b3c7bfe82676a5d2c34518fdb67402bb757ae2`.
+The source and executable remain outside Git under the external cache
+`/Volumes/Extern-disk/cache-relocation-20261025/project-eon-tools/current-turn-20261207/fsuae-v29-linux`.
+
+The observer allows only four CPU-side writes from runtime PCs `$40498`,
+`$4049e`, `$404a4`, and `$404aa` to custom-chip addresses `$dff040`,
+`$dff042`, `$dff09a`, and `$dff096`, with values `$7fff`, `$7fff`, `$c000`,
+and `$87ff`. These are write-boundary facts only; they do not prove device
+effects, a display frame, or user action. The binary was assembled after GCC
+crashed under QEMU user-mode by reusing GCC objects and compiling missing
+objects with Clang 18 `-O0`; its source worktree is incomplete. Therefore this
+hash is a candidate identity, not an admitted recorder. The capture runner
+rejects it and receipt schema 39 is unsupported. No capture was run.

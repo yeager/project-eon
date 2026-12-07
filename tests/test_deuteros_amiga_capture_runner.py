@@ -90,6 +90,128 @@ class DeuterosAmigaCaptureRunnerTests(LfTextFixtureWrites, unittest.TestCase):
                 with self.assertRaisesRegex(TOOL.CaptureError, "v25 exec recorder size"):
                     TOOL.validate_recorder(recorder)
 
+    def test_v26_host_input_recorder_pin_and_size_are_exact(self) -> None:
+        self.assertEqual(TOOL.reviewed_recorder_hashes()["reviewed-fs-uae-trv2-v26-host-input"],
+                         TOOL.TRV2_RECORDER_V26_INPUT_SHA256)
+        with temporary_directory() as directory:
+            recorder = Path(directory) / "reviewed-fs-uae"
+            recorder.write_bytes(b"reviewed")
+            recorder.chmod(0o700)
+            with mock.patch.object(TOOL, "sha256_file", return_value=(
+                    TOOL.TRV2_RECORDER_V26_INPUT_SHA256, TOOL.TRV2_RECORDER_V26_INPUT_SIZE)):
+                self.assertEqual(TOOL.validate_recorder(recorder), (
+                    TOOL.TRV2_RECORDER_V26_INPUT_SHA256, TOOL.TRV2_RECORDER_V26_INPUT_SIZE))
+            with mock.patch.object(TOOL, "sha256_file", return_value=(
+                    TOOL.TRV2_RECORDER_V26_INPUT_SHA256, TOOL.TRV2_RECORDER_V26_INPUT_SIZE - 1)):
+                with self.assertRaisesRegex(TOOL.CaptureError, "v26 host-input recorder size"):
+                    TOOL.validate_recorder(recorder)
+
+    def test_v27_openlibrary_site_set_is_separate_from_v25(self) -> None:
+        self.assertEqual(TOOL.reviewed_recorder_hashes()["reviewed-fs-uae-trv2-v27-openlibrary-return"],
+                         TOOL.TRV2_RECORDER_V27_OPENLIBRARY_SHA256)
+        self.assertEqual(TOOL.EXEC_BOUNDARY_V27_SITES[0x1ed90], 0x4a80)
+        self.assertEqual(TOOL.EXEC_BOUNDARY_V27_SITES[0x1edf6], 0x60fe)
+        self.assertNotIn(0x1ed90, TOOL.EXEC_BOUNDARY_V25_SITES)
+        with temporary_directory() as directory:
+            sidecar = CanonicalReceiptPath(Path(directory) / "exec-boundary.txt")
+            sidecar.write_text(
+                "exec-boundary 1 cycles=10 pc=0x0001ed90 opcode=0x4a80 d0=0x00000000 "
+                "a6=0x00c00276 sr=0x0000 usp=0x00040b5a isp=0x0007fff0 sp=0x00040b5e\n"
+                "exec-boundary 2 cycles=20 pc=0x0001edf6 opcode=0x60fe d0=0x00000000 "
+                "a6=0x00c00276 sr=0x0004 usp=0x00040b5a isp=0x0007fff0 sp=0x00040b5e\n",
+                encoding="ascii")
+            with self.assertRaisesRegex(TOOL.CaptureError, "unreviewed PC/opcode"):
+                TOOL.exec_boundary_receipt_status(sidecar)
+            status = dict(line.split("=", 1) for line in
+                TOOL.exec_boundary_receipt_status(
+                    sidecar, sites=TOOL.EXEC_BOUNDARY_V27_SITES).splitlines())
+            self.assertEqual(status["exec_boundary_site_counts"],
+                             "0x0001ed90:1,0x0001edf6:1")
+
+    def test_v28_display_base_read_is_exact_and_required_only_for_v28(self) -> None:
+        self.assertEqual(TOOL.EXEC_BOUNDARY_V28_SITES[0x1eda6], 0x2039)
+        self.assertNotIn(0x1eda6, TOOL.EXEC_BOUNDARY_V27_SITES)
+        with temporary_directory() as directory:
+            sidecar = CanonicalReceiptPath(Path(directory) / "exec-boundary.txt")
+            sidecar.write_text(
+                "exec-boundary 1 cycles=10 pc=0x0001eda6 opcode=0x2039 d0=0x00000000 "
+                "a6=0x00c00276 sr=0x0000 usp=0x00040b5a isp=0x0007fff0 "
+                "sp=0x00040b5e source=0x00012ff4 value=0x00080000\n",
+                encoding="ascii")
+            with self.assertRaisesRegex(TOOL.CaptureError, "unreviewed PC/opcode"):
+                TOOL.exec_boundary_receipt_status(
+                    sidecar, sites=TOOL.EXEC_BOUNDARY_V27_SITES)
+            status = dict(line.split("=", 1) for line in
+                TOOL.exec_boundary_receipt_status(
+                    sidecar, sites=TOOL.EXEC_BOUNDARY_V28_SITES,
+                    require_display_base_read=True).splitlines())
+            self.assertEqual(status["exec_boundary_records"], "1")
+            self.assertEqual(status["exec_boundary_site_counts"], "0x0001eda6:1")
+            sidecar.write_text(
+                "exec-boundary 1 cycles=10 pc=0x0001eda6 opcode=0x2039 d0=0x00000000 "
+                "a6=0x00c00276 sr=0x0000 usp=0x00040b5a isp=0x0007fff0 "
+                "sp=0x00040b5e\n", encoding="ascii")
+            with self.assertRaisesRegex(TOOL.CaptureError, r"\$12ff4"):
+                TOOL.exec_boundary_receipt_status(
+                    sidecar, sites=TOOL.EXEC_BOUNDARY_V28_SITES,
+                    require_display_base_read=True)
+            sidecar.write_text(
+                "exec-boundary 1 cycles=10 pc=0x00040450 opcode=0x2e7c d0=0x00000001 "
+                "a6=0x00000000 sr=0x2000 usp=0x00070000 isp=0x00080000 sp=0x00080000\n",
+                encoding="ascii")
+            with self.assertRaisesRegex(TOOL.CaptureError, "did not reach"):
+                TOOL.exec_boundary_receipt_status(
+                    sidecar, sites=TOOL.EXEC_BOUNDARY_V28_SITES,
+                    require_display_base_read=True)
+
+    def test_v29_custom_chip_write_receipt_is_exact_bounded_and_ordered(self) -> None:
+        self.assertNotIn(TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256,
+                         TOOL.reviewed_recorder_hashes().values())
+        with temporary_directory() as directory:
+            sidecar = CanonicalReceiptPath(Path(directory) / "custom-chip-write.txt")
+            self.assertEqual(TOOL.custom_chip_write_receipt_status(sidecar),
+                "custom_chip_write=absent\ncustom_chip_write_format=v1\n"
+                "custom_chip_write_records=0\n")
+            sidecar.write_text("".join(
+                f"custom-write {ordinal} cycles={ordinal * 10} pc=0x{pc:08x} "
+                f"address=0x{address:08x} base=0x00dff000 register=0x{register:04x} "
+                f"value=0x{value:04x} hpos=0 vpos=0 origin=cpu\n"
+                for ordinal, (pc, address, register, value) in enumerate(
+                    TOOL.CUSTOM_CHIP_WRITE_SITES, start=1)), encoding="ascii")
+            status = dict(line.split("=", 1) for
+                          line in TOOL.custom_chip_write_receipt_status(sidecar).splitlines())
+            self.assertEqual(status["custom_chip_write_records"], "4")
+            self.assertEqual(status["custom_chip_write_complete"], "true")
+            self.assertEqual(status["custom_chip_write_site_counts"],
+                "0x00040498:1,0x0004049e:1,0x000404a4:1,0x000404aa:1")
+            valid = sidecar.read_text(encoding="ascii")
+            sidecar.write_text(valid.replace("cycles=20", "cycles=10"), encoding="ascii")
+            with self.assertRaisesRegex(TOOL.CaptureError, "strictly monotonic"):
+                TOOL.custom_chip_write_receipt_status(sidecar)
+            sidecar.write_text(valid.replace("value=0x7fff", "value=0x0000"), encoding="ascii")
+            with self.assertRaisesRegex(TOOL.CaptureError, "unreviewed PC/register/value"):
+                TOOL.custom_chip_write_receipt_status(sidecar)
+            sidecar.write_text(valid[:-1], encoding="ascii")
+            with self.assertRaisesRegex(TOOL.CaptureError, "invalid recorder record"):
+                TOOL.custom_chip_write_receipt_status(sidecar)
+
+    def test_v29_candidate_recorder_is_rejected_until_clean_review(self) -> None:
+        self.assertEqual(TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE, 36_291_936)
+        with temporary_directory() as directory:
+            recorder = Path(directory) / "reviewed-fs-uae"
+            recorder.write_bytes(b"reviewed")
+            recorder.chmod(0o700)
+            with mock.patch.object(TOOL, "sha256_file", return_value=(
+                    TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256,
+                    TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE)):
+                with self.assertRaisesRegex(TOOL.CaptureError, "unadmitted candidate"):
+                    TOOL.validate_recorder(recorder)
+            with mock.patch.object(TOOL, "sha256_file", return_value=(
+                    TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256,
+                    TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE - 1)):
+                with self.assertRaisesRegex(TOOL.CaptureError, "unadmitted candidate"):
+                    TOOL.validate_recorder(recorder)
+
     def test_v24_reviewed_hash_is_available_for_diagnostic_capture(self) -> None:
         self.assertIn(TOOL.TRV2_RECORDER_V24_SHA256,
                       TOOL.reviewed_recorder_hashes().values())

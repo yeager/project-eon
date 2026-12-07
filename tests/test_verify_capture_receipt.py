@@ -18,6 +18,92 @@ SPEC.loader.exec_module(TOOL)
 
 
 class ReceiptVerifierTests(LfTextFixtureWrites, unittest.TestCase):
+    def test_schema37_pins_openlibrary_return_sites_only_for_v27(self) -> None:
+        runner = TOOL.load_tool("run_deuteros_amiga_capture")
+        identity = {
+            "recorder_sha256": runner.TRV2_RECORDER_V27_OPENLIBRARY_SHA256,
+            "recorder_bytes": str(runner.TRV2_RECORDER_V27_OPENLIBRARY_SIZE),
+            "recorder_protocol": "deuteros-amiga-fsuae-v27-openlibrary-return",
+        }
+        self.assertIsNone(TOOL.verify_deuteros_recorder_identity(identity, "37", runner))
+        with self.assertRaisesRegex(ValueError, "v27 receipt schema"):
+            TOOL.verify_deuteros_recorder_identity({
+                **identity, "recorder_protocol": "deuteros-amiga-fsuae-v26-host-input",
+            }, "37", runner)
+        with temporary_directory() as directory:
+            root = Path(directory)
+            CanonicalReceiptPath(root / "exec-boundary.txt").write_text(
+                "exec-boundary 1 cycles=10 pc=0x0001ed90 opcode=0x4a80 d0=0x00000000 "
+                "a6=0x00c00276 sr=0x0000 usp=0x00040b5a isp=0x0007fff0 sp=0x00040b5e\n"
+                "exec-boundary 2 cycles=20 pc=0x0001edf6 opcode=0x60fe d0=0x00000000 "
+                "a6=0x00c00276 sr=0x0004 usp=0x00040b5a isp=0x0007fff0 sp=0x00040b5e\n",
+                encoding="ascii")
+            fields = {"capture_receipt_version": "37"}
+            fields.update(dict(line.split("=", 1) for line in
+                runner.exec_boundary_receipt_status(
+                    root / "exec-boundary.txt", sites=runner.EXEC_BOUNDARY_V27_SITES).splitlines()))
+            TOOL.verify_deuteros_exec_boundary(fields, root)
+            fields["capture_receipt_version"] = "35"
+            with self.assertRaisesRegex(ValueError, "invalid|unreviewed"):
+                TOOL.verify_deuteros_exec_boundary(fields, root)
+
+    def test_schema36_binds_host_input_recorder_and_inherited_exec_sidecar(self) -> None:
+        runner = TOOL.load_tool("run_deuteros_amiga_capture")
+        identity = {
+            "recorder_sha256": runner.TRV2_RECORDER_V26_INPUT_SHA256,
+            "recorder_bytes": str(runner.TRV2_RECORDER_V26_INPUT_SIZE),
+            "recorder_protocol": "deuteros-amiga-fsuae-v26-host-input",
+        }
+        self.assertIsNone(TOOL.verify_deuteros_recorder_identity(identity, "36", runner))
+        with self.assertRaisesRegex(ValueError, "v26 receipt schema"):
+            TOOL.verify_deuteros_recorder_identity({
+                **identity, "recorder_protocol": "deuteros-amiga-fsuae-v25-exec",
+            }, "36", runner)
+        with temporary_directory() as directory:
+            root = Path(directory)
+            CanonicalReceiptPath(root / "exec-boundary.txt").write_text(
+                "exec-boundary 1 cycles=10 pc=0x00040450 opcode=0x2e7c d0=0x00000001 "
+                "a6=0x00000002 sr=0x2000 usp=0x00070000 isp=0x00080000 sp=0x00080000\n",
+                encoding="ascii")
+            fields = {"capture_receipt_version": "36"}
+            fields.update(dict(line.split("=", 1) for line in
+                runner.exec_boundary_receipt_status(root / "exec-boundary.txt").splitlines()))
+            TOOL.verify_deuteros_exec_boundary(fields, root)
+
+    def test_schema38_requires_the_observed_display_base_load(self) -> None:
+        runner = TOOL.load_tool("run_deuteros_amiga_capture")
+        identity = {
+            "recorder_sha256": runner.TRV2_RECORDER_V28_DISPLAY_BASE_SHA256,
+            "recorder_bytes": str(runner.TRV2_RECORDER_V28_DISPLAY_BASE_SIZE),
+            "recorder_protocol": "deuteros-amiga-fsuae-v28-display-base",
+        }
+        self.assertIn("38", TOOL.CAPTURE_RECEIPT_VERSIONS)
+        self.assertIsNone(TOOL.verify_deuteros_recorder_identity(identity, "38", runner))
+        with self.assertRaisesRegex(ValueError, "v28 receipt schema"):
+            TOOL.verify_deuteros_recorder_identity({
+                **identity, "recorder_protocol": "deuteros-amiga-fsuae-v27-openlibrary-return",
+            }, "38", runner)
+        with temporary_directory() as directory:
+            root = Path(directory)
+            sidecar = CanonicalReceiptPath(root / "exec-boundary.txt")
+            sidecar.write_text(
+                "exec-boundary 1 cycles=10 pc=0x0001eda6 opcode=0x2039 d0=0x00000000 "
+                "a6=0x00c00276 sr=0x0000 usp=0x00040b5a isp=0x0007fff0 "
+                "sp=0x00040b5e source=0x00012ff4 value=0x00080000\n",
+                encoding="ascii")
+            fields = {"capture_receipt_version": "38"}
+            fields.update(dict(line.split("=", 1) for line in
+                runner.exec_boundary_receipt_status(
+                    sidecar, sites=runner.EXEC_BOUNDARY_V28_SITES,
+                    require_display_base_read=True).splitlines()))
+            TOOL.verify_deuteros_exec_boundary(fields, root)
+            sidecar.write_text(
+                "exec-boundary 1 cycles=10 pc=0x00040450 opcode=0x2e7c d0=0x00000001 "
+                "a6=0x00000000 sr=0x2000 usp=0x00070000 isp=0x00080000 sp=0x00080000\n",
+                encoding="ascii")
+            with self.assertRaisesRegex(ValueError, "did not reach"):
+                TOOL.verify_deuteros_exec_boundary(fields, root)
+
     def test_schema35_binds_v25_exec_boundary_recorder_and_sidecar(self) -> None:
         runner = TOOL.load_tool("run_deuteros_amiga_capture")
         identity = {
@@ -835,6 +921,46 @@ class ReceiptVerifierTests(LfTextFixtureWrites, unittest.TestCase):
             "disk2_archive_bytes": str(runner.EXPECTED_DISK2_ARCHIVE_SIZE),
         }
         TOOL.verify_deuteros_source_contract(fields, "28", runner)
+
+    def test_schema39_pins_custom_chip_recorder_and_receipt(self) -> None:
+        runner = TOOL.load_tool("run_deuteros_amiga_capture")
+        identity = {
+            "recorder_sha256": runner.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256,
+            "recorder_bytes": str(runner.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE),
+            "recorder_protocol": "deuteros-amiga-fsuae-v29-custom-chip-write",
+        }
+        self.assertNotIn("39", TOOL.CAPTURE_RECEIPT_VERSIONS)
+        with self.assertRaisesRegex(ValueError, "has not been admitted"):
+            TOOL.verify_deuteros_recorder_identity(identity, "39", runner)
+        with self.assertRaisesRegex(ValueError, "schema is unsupported"):
+            TOOL.require_receipt_schema({"capture_receipt_version": "39"})
+        with temporary_directory() as directory:
+            root = Path(directory)
+            sidecar = root / "custom-chip-write.txt"
+            sidecar.write_text("".join(
+                f"custom-write {ordinal} cycles={ordinal * 10} pc=0x{pc:08x} "
+                f"address=0x{address:08x} base=0x00dff000 register=0x{register:04x} "
+                f"value=0x{value:04x} hpos=0 vpos=0 origin=cpu\n"
+                for ordinal, (pc, address, register, value) in enumerate(
+                    runner.CUSTOM_CHIP_WRITE_SITES, start=1)), encoding="ascii")
+            fields = {"capture_receipt_version": "39"}
+            fields.update(dict(line.split("=", 1) for
+                               runner_status in [runner.custom_chip_write_receipt_status(sidecar)]
+                               for line in runner_status.splitlines()))
+            TOOL.verify_deuteros_custom_chip_write(fields, root)
+            fields["custom_chip_write_records"] = "3"
+            with self.assertRaisesRegex(ValueError, "grammar/count"):
+                TOOL.verify_deuteros_custom_chip_write(fields, root)
+            fields["capture_receipt_version"] = "38"
+            with self.assertRaisesRegex(ValueError, "requires receipt schema 39"):
+                TOOL.verify_deuteros_custom_chip_write(fields, root)
+            raw_fields = {"raw_pc": "present", "capture_receipt_version": "39"}
+            with self.assertRaisesRegex(ValueError, "does not collect raw-PC"):
+                TOOL.verify_deuteros_raw_pc_summary(raw_fields, root, "39")
+            with self.assertRaisesRegex(ValueError, "does not collect title-display"):
+                TOOL.verify_deuteros_title_display({
+                    "capture_receipt_version": "39", "title_display": "empty",
+                }, root)
 
     def test_v29_binds_late_input_window_and_selector_to_host_receipts(self) -> None:
         runner = TOOL.load_tool("run_deuteros_amiga_capture")

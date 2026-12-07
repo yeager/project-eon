@@ -98,6 +98,8 @@ MAX_VBL_READ_BYTES = 16 * 1024
 MAX_VBL_READ_RECORDS = 64
 MAX_EXEC_BOUNDARY_BYTES = 64 * 1024
 MAX_EXEC_BOUNDARY_RECORDS = 256
+MAX_CUSTOM_CHIP_WRITE_BYTES = 2048
+MAX_CUSTOM_CHIP_WRITE_RECORDS = 4
 MAX_LATE_SELECTOR_RECORDS = MAX_LATE_RAW_RECORDS_PER_SITE
 LATE_INPUT_START_ORDINAL = 9
 # 2,048 fixed-format writes can exceed 128 KiB; this remains a strict cap
@@ -216,6 +218,10 @@ CAPTURE_RECEIPT_V22_VERSION = "32"
 CAPTURE_RECEIPT_V23_VERSION = "33"
 CAPTURE_RECEIPT_V24_VERSION = "34"
 CAPTURE_RECEIPT_V25_VERSION = "35"
+CAPTURE_RECEIPT_V26_VERSION = "36"
+CAPTURE_RECEIPT_V27_VERSION = "37"
+CAPTURE_RECEIPT_V28_VERSION = "38"
+CAPTURE_RECEIPT_V29_VERSION = "39"
 TRV2_RECORDER_V21_SHA256 = "2fc7f47425d0fa005bb59bf41eaeccf32d1cba284dee4f227e7e723b853e1b35"
 TRV2_RECORDER_V21_SIZE = 62_030_288
 TRV2_RECORDER_V22_SHA256 = "eb0995c70f7f355f674d448b08c0f3e647430562ffde7d179e5aeb12e5abca71"
@@ -226,13 +232,38 @@ TRV2_RECORDER_V24_SHA256 = "a46be472e13a59fdbc583c6061ed8d2ce6dbf561d4f77a4df2a5
 TRV2_RECORDER_V24_SIZE = 61_965_896
 TRV2_RECORDER_V25_EXEC_SHA256 = "c6fe574f8b7b508770bac46602f6664a7b7fecf549fac1b31061146d0369ea09"
 TRV2_RECORDER_V25_EXEC_SIZE = 61_978_520
-EXEC_BOUNDARY_SITES = {0x00040450: 0x2e7c, 0x0004045e: 0x203c,
-                       0x0004046c: 0x4eb9, 0x0001ed80: 0x43f9,
-                       0x0001ed8c: 0x4eae}
+TRV2_RECORDER_V26_INPUT_SHA256 = "06ce96eb793f65ea29b73e329caec9e366b55b52ad6a4f5ef566951995f189ab"
+TRV2_RECORDER_V26_INPUT_SIZE = 61_988_208
+TRV2_RECORDER_V27_OPENLIBRARY_SHA256 = "446658488ed2ac0c8f8433b6d57769496e6e094cc834faa522c18c201b7ff05e"
+TRV2_RECORDER_V27_OPENLIBRARY_SIZE = 61_988_192
+TRV2_RECORDER_V28_DISPLAY_BASE_SHA256 = "1344c322c33e97fb7ea47537c93a567ae2b2e970f9872e2677aa91f5d8c7a3be"
+TRV2_RECORDER_V28_DISPLAY_BASE_SIZE = 61_988_744
+TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256 = "69c6c701a53b64a810ce522e6c41f0933036cb6db7cc4f5c4a04187e7eaf0f1a"
+TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE = 36_291_936
+EXEC_BOUNDARY_V25_SITES = {0x00040450: 0x2e7c, 0x0004045e: 0x203c,
+                           0x0004046c: 0x4eb9, 0x0001ed80: 0x43f9,
+                           0x0001ed8c: 0x4eae}
+EXEC_BOUNDARY_SITES = EXEC_BOUNDARY_V25_SITES
+EXEC_BOUNDARY_V27_SITES = {**EXEC_BOUNDARY_V25_SITES,
+                           0x0001ed90: 0x4a80, 0x0001edf6: 0x60fe}
+EXEC_BOUNDARY_V28_SITES = {**EXEC_BOUNDARY_V27_SITES,
+                           0x0001eda6: 0x2039}
 EXEC_BOUNDARY_LINE = re.compile(
     r"exec-boundary ([1-9][0-9]*) cycles=([0-9]+) pc=0x([0-9a-f]{8}) "
     r"opcode=0x([0-9a-f]{4}) d0=0x([0-9a-f]{8}) a6=0x([0-9a-f]{8}) "
-    r"sr=0x([0-9a-f]{4}) usp=0x([0-9a-f]{8}) isp=0x([0-9a-f]{8}) sp=0x([0-9a-f]{8})\n")
+    r"sr=0x([0-9a-f]{4}) usp=0x([0-9a-f]{8}) isp=0x([0-9a-f]{8}) sp=0x([0-9a-f]{8})"
+    r"(?: source=0x([0-9a-f]{8}) value=0x([0-9a-f]{8}))?\n")
+CUSTOM_CHIP_WRITE_LINE = re.compile(
+    r"custom-write ([1-4]) cycles=([0-9]+) pc=0x([0-9a-f]{8}) "
+    r"address=0x([0-9a-f]{8}) base=0x([0-9a-f]{8}) "
+    r"register=0x([0-9a-f]{4}) value=0x([0-9a-f]{4}) "
+    r"hpos=(-?[0-9]+) vpos=(-?[0-9]+) origin=cpu\n")
+CUSTOM_CHIP_WRITE_SITES = (
+    (0x00040498, 0x00DFF040, 0x0040, 0x7FFF),
+    (0x0004049E, 0x00DFF042, 0x0042, 0x7FFF),
+    (0x000404A4, 0x00DFF09A, 0x009A, 0xC000),
+    (0x000404AA, 0x00DFF096, 0x0096, 0x87FF),
+)
 
 
 class DeuterosExecReturnObservation:
@@ -264,8 +295,11 @@ def parse_deuteros_exec_return_observations(
     The returned fields are pre-instruction machine observations. They do not
     claim any Exec service semantics or synthesize memory effects.
     """
-    if recorder_sha256 != TRV2_RECORDER_V25_EXEC_SHA256:
-        raise CaptureError("Exec return observations require the exact reviewed v25 recorder")
+    if recorder_sha256 not in {TRV2_RECORDER_V25_EXEC_SHA256,
+                               TRV2_RECORDER_V26_INPUT_SHA256,
+                               TRV2_RECORDER_V27_OPENLIBRARY_SHA256,
+                               TRV2_RECORDER_V28_DISPLAY_BASE_SHA256}:
+        raise CaptureError("Exec return observations require an exact reviewed v25-v28 recorder")
     try:
         info = path.lstat()
         if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
@@ -293,6 +327,11 @@ def parse_deuteros_exec_return_observations(
     first_return: tuple[int, int, int, int, int, int, int, int] | None = None
     exec_entry_seen = False
     previous_cycles = -1
+    sites = (EXEC_BOUNDARY_V28_SITES
+             if recorder_sha256 == TRV2_RECORDER_V28_DISPLAY_BASE_SHA256 else
+             EXEC_BOUNDARY_V27_SITES
+             if recorder_sha256 == TRV2_RECORDER_V27_OPENLIBRARY_SHA256
+             else EXEC_BOUNDARY_V25_SITES)
     for expected, line in enumerate(text.splitlines(keepends=True), start=1):
         match = EXEC_BOUNDARY_LINE.fullmatch(line)
         if not match:
@@ -303,7 +342,7 @@ def parse_deuteros_exec_return_observations(
             raise CaptureError("Exec-boundary receipt order exceeds the reviewed record cap")
         if cycles <= previous_cycles:
             raise CaptureError("Exec-boundary receipt order is invalid")
-        if pc not in EXEC_BOUNDARY_SITES or opcode != EXEC_BOUNDARY_SITES[pc]:
+        if pc not in sites or opcode != sites[pc]:
             raise CaptureError("Exec-boundary receipt contains an unreviewed PC/opcode pair")
         previous_cycles = cycles
         if pc == 0x00040450:
@@ -343,6 +382,9 @@ RECORDER_ZERO_ROUTE_OBSERVATION_HASHES = frozenset((
 RECORDER_ZERO_ROUTE_STATUS_HASHES = RECORDER_ZERO_ROUTE_OBSERVATION_HASHES | frozenset((
     TRV2_RECORDER_V24_SHA256,
     TRV2_RECORDER_V25_EXEC_SHA256,
+    TRV2_RECORDER_V26_INPUT_SHA256,
+    TRV2_RECORDER_V27_OPENLIBRARY_SHA256,
+    TRV2_RECORDER_V28_DISPLAY_BASE_SHA256,
 ))
 SOURCE_LAYOUT_RELEASE = "nested-release-zip"
 SOURCE_LAYOUT_STANDALONE = "standalone-zip-pair"
@@ -420,6 +462,9 @@ def reviewed_recorder_hashes() -> dict[str, str]:
     hashes["reviewed-fs-uae-trv2-v23"] = TRV2_RECORDER_V23_SHA256
     hashes["reviewed-fs-uae-trv2-v24"] = TRV2_RECORDER_V24_SHA256
     hashes["reviewed-fs-uae-trv2-v25-exec"] = TRV2_RECORDER_V25_EXEC_SHA256
+    hashes["reviewed-fs-uae-trv2-v26-host-input"] = TRV2_RECORDER_V26_INPUT_SHA256
+    hashes["reviewed-fs-uae-trv2-v27-openlibrary-return"] = TRV2_RECORDER_V27_OPENLIBRARY_SHA256
+    hashes["reviewed-fs-uae-trv2-v28-display-base"] = TRV2_RECORDER_V28_DISPLAY_BASE_SHA256
     return hashes
 
 
@@ -436,6 +481,10 @@ def raw_pc_sites_for_format(raw_format: str) -> tuple[int, ...]:
 
 def validate_recorder(path: Path) -> tuple[str, int]:
     digest, size = sha256_file(path)
+    if digest == TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256:
+        raise CaptureError(
+            "v29 custom-chip recorder remains an unadmitted candidate until it is rebuilt "
+            "and reviewed from a complete clean source tree")
     if digest not in reviewed_recorder_hashes().values():
         expected = ", ".join(sorted(reviewed_recorder_hashes().values()))
         raise CaptureError(
@@ -462,6 +511,14 @@ def validate_recorder(path: Path) -> tuple[str, int]:
         raise CaptureError("v24 recorder size does not match the reviewed binary")
     if digest == TRV2_RECORDER_V25_EXEC_SHA256 and size != TRV2_RECORDER_V25_EXEC_SIZE:
         raise CaptureError("v25 exec recorder size does not match the reviewed binary")
+    if digest == TRV2_RECORDER_V26_INPUT_SHA256 and size != TRV2_RECORDER_V26_INPUT_SIZE:
+        raise CaptureError("v26 host-input recorder size does not match the reviewed binary")
+    if digest == TRV2_RECORDER_V27_OPENLIBRARY_SHA256 and size != TRV2_RECORDER_V27_OPENLIBRARY_SIZE:
+        raise CaptureError("v27 OpenLibrary recorder size does not match the reviewed binary")
+    if digest == TRV2_RECORDER_V28_DISPLAY_BASE_SHA256 and size != TRV2_RECORDER_V28_DISPLAY_BASE_SIZE:
+        raise CaptureError("v28 display-base recorder size does not match the reviewed binary")
+    if digest == TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256 and size != TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE:
+        raise CaptureError("v29 custom-chip write recorder size does not match the reviewed binary")
     return digest, size
 
 
@@ -1671,17 +1728,23 @@ def vblank_read_receipt_status(path: Path) -> str:
             f"vblank_read_vertb_clear_values={clear_transitions}\n")
 
 
-def exec_boundary_receipt_status(path: Path) -> str:
-    """Validate only exact pre-instruction snapshots at the five pinned PCs."""
+def exec_boundary_receipt_status(
+        path: Path, sites: dict[int, int] = EXEC_BOUNDARY_V25_SITES,
+        require_display_base_read: bool = False) -> str:
+    """Validate exact bounded pre-instruction snapshots at pinned PCs."""
     try:
         info = path.lstat()
     except FileNotFoundError:
+        if require_display_base_read:
+            raise CaptureError("v28 capture is missing the required $1eda6/$12ff4 display-base read")
         return "exec_boundary=absent\nexec_boundary_format=v1\nexec_boundary_records=0\n"
     if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
         raise CaptureError("Exec-boundary receipt is not a regular non-symlink file")
     if info.st_size > MAX_EXEC_BOUNDARY_BYTES:
         raise CaptureError("Exec-boundary receipt exceeds the bounded recorder contract")
     if info.st_size == 0:
+        if require_display_base_read:
+            raise CaptureError("v28 capture has an empty Exec-boundary receipt")
         return "exec_boundary=empty\nexec_boundary_format=v1\nexec_boundary_records=0\n"
     try:
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
@@ -1697,6 +1760,7 @@ def exec_boundary_receipt_status(path: Path) -> str:
         raise CaptureError("Exec-boundary receipt is not readable ASCII") from error
     previous_cycles = -1
     counts: dict[int, int] = {}
+    display_base_reads = 0
     for expected, line in enumerate(text.splitlines(keepends=True), start=1):
         match = EXEC_BOUNDARY_LINE.fullmatch(line)
         if not match:
@@ -1707,20 +1771,86 @@ def exec_boundary_receipt_status(path: Path) -> str:
             raise CaptureError("Exec-boundary receipt ordinals are not contiguous")
         if cycles <= previous_cycles:
             raise CaptureError("Exec-boundary receipt cycles are not strictly monotonic")
-        if pc not in EXEC_BOUNDARY_SITES or opcode != EXEC_BOUNDARY_SITES[pc]:
+        if pc not in sites or opcode != sites[pc]:
             raise CaptureError("Exec-boundary receipt contains an unreviewed PC/opcode pair")
+        source, value = match.group(11), match.group(12)
+        if pc == 0x0001eda6:
+            if source != "00012ff4" or value is None:
+                raise CaptureError("Display-base site requires the exact $12ff4 read value")
+            display_base_reads += 1
+        elif source is not None or value is not None:
+            raise CaptureError("Display-base read fields appeared outside the reviewed load site")
         counts[pc] = counts.get(pc, 0) + 1
         previous_cycles = cycles
         if ordinal > MAX_EXEC_BOUNDARY_RECORDS:
             raise CaptureError("Exec-boundary receipt exceeds the recorder record cap")
     if not text.endswith("\n"):
         raise CaptureError("Exec-boundary receipt has a truncated final record")
+    if require_display_base_read and not display_base_reads:
+        raise CaptureError("v28 capture did not reach the $1eda6/$12ff4 display-base read")
     digest, size = hashlib.sha256(payload).hexdigest(), len(payload)
-    site_counts = ",".join(f"0x{pc:08x}:{counts[pc]}" for pc in EXEC_BOUNDARY_SITES if pc in counts)
+    site_counts = ",".join(f"0x{pc:08x}:{counts[pc]}" for pc in sites if pc in counts)
     return ("exec_boundary=present\nexec_boundary_format=v1\n"
             f"exec_boundary_sha256={digest}\nexec_boundary_bytes={size}\n"
             f"exec_boundary_records={sum(counts.values())}\n"
             f"exec_boundary_site_counts={site_counts}\n")
+
+
+def custom_chip_write_receipt_status(path: Path) -> str:
+    """Validate v29's exact four CPU-side writes without inferring pixels."""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return "custom_chip_write=absent\ncustom_chip_write_format=v1\ncustom_chip_write_records=0\n"
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        raise CaptureError("Custom-chip write receipt is not a regular non-symlink file")
+    if info.st_size > MAX_CUSTOM_CHIP_WRITE_BYTES:
+        raise CaptureError("Custom-chip write receipt exceeds the bounded recorder contract")
+    if info.st_size == 0:
+        return "custom_chip_write=empty\ncustom_chip_write_format=v1\ncustom_chip_write_records=0\n"
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                     | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(fd, "rb") as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise CaptureError("Custom-chip write receipt must remain a regular file")
+            payload = stream.read(MAX_CUSTOM_CHIP_WRITE_BYTES + 1)
+        if len(payload) > MAX_CUSTOM_CHIP_WRITE_BYTES:
+            raise CaptureError("Custom-chip write receipt exceeds the bounded recorder contract")
+        text = payload.decode("ascii")
+    except (OSError, UnicodeDecodeError) as error:
+        raise CaptureError("Custom-chip write receipt is not readable ASCII") from error
+    counts: dict[int, int] = {}
+    previous_cycles = -1
+    for expected_ordinal, line in enumerate(text.splitlines(keepends=True), start=1):
+        match = CUSTOM_CHIP_WRITE_LINE.fullmatch(line)
+        if not match:
+            raise CaptureError("Custom-chip write receipt contains an invalid recorder record")
+        ordinal = int(match.group(1))
+        cycles = int(match.group(2))
+        pc, address, base, register, value = (int(match.group(index), 16)
+                                               for index in range(3, 8))
+        hpos, vpos = int(match.group(8)), int(match.group(9))
+        if ordinal != expected_ordinal or ordinal > MAX_CUSTOM_CHIP_WRITE_RECORDS:
+            raise CaptureError("Custom-chip write receipt ordinals are not contiguous")
+        if cycles <= previous_cycles:
+            raise CaptureError("Custom-chip write receipt cycles are not strictly monotonic")
+        if (pc, address, register, value) != CUSTOM_CHIP_WRITE_SITES[ordinal - 1]:
+            raise CaptureError("Custom-chip write receipt contains an unreviewed PC/register/value")
+        if base != 0x00DFF000 or not 0 <= hpos <= 0xFFFF or not 0 <= vpos <= 0xFFFF:
+            raise CaptureError("Custom-chip write receipt contains an out-of-range bus position")
+        counts[pc] = counts.get(pc, 0) + 1
+        previous_cycles = cycles
+    if not text.endswith("\n"):
+        raise CaptureError("Custom-chip write receipt has a truncated final record")
+    digest, size = hashlib.sha256(payload).hexdigest(), len(payload)
+    site_counts = ",".join(f"0x{pc:08x}:{counts[pc]}" for pc, *_ in CUSTOM_CHIP_WRITE_SITES
+                            if pc in counts)
+    return ("custom_chip_write=present\ncustom_chip_write_format=v1\n"
+            f"custom_chip_write_sha256={digest}\ncustom_chip_write_bytes={size}\n"
+            f"custom_chip_write_records={sum(counts.values())}\n"
+            f"custom_chip_write_complete={'true' if len(counts) == 4 else 'false'}\n"
+            f"custom_chip_write_site_counts={site_counts}\n")
 
 
 def capture_bounded_console(stream, path: Path, over_limit: threading.Event) -> RecorderConsoleStatus:
@@ -1872,16 +2002,28 @@ def run_capture(args: argparse.Namespace) -> Path:
     is_v23 = recorder_identity[0] == TRV2_RECORDER_V23_SHA256
     is_v25 = recorder_identity[0] == TRV2_RECORDER_V25_EXEC_SHA256
     is_v24 = recorder_identity[0] == TRV2_RECORDER_V24_SHA256 or is_v25
+    is_v26 = recorder_identity[0] == TRV2_RECORDER_V26_INPUT_SHA256
+    is_v27 = recorder_identity[0] == TRV2_RECORDER_V27_OPENLIBRARY_SHA256
+    is_v28 = recorder_identity[0] == TRV2_RECORDER_V28_DISPLAY_BASE_SHA256
+    is_v29 = recorder_identity[0] == TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256
+    is_v28_or_later = is_v28 or is_v29
+    is_v26_or_later = is_v26 or is_v27 or is_v28
+    is_v24_or_later = is_v24 or is_v26_or_later
+    is_v25_or_later = is_v25 or is_v26_or_later
     has_zero_route_observer = recorder_identity[0] in RECORDER_ZERO_ROUTE_OBSERVATION_HASHES
     has_zero_route_status = recorder_identity[0] in RECORDER_ZERO_ROUTE_STATUS_HASHES
-    has_late_input_sidecars = is_v19 or is_v20 or is_v21 or is_v22 or is_v23 or is_v24 or is_v25
+    has_late_input_sidecars = is_v19 or is_v20 or is_v21 or is_v22 or is_v23 or is_v24 or is_v25_or_later
     is_v16 = recorder_identity[0] == TRV2_RECORDER_V16_SHA256
-    phased_raw = is_v16 or is_v17 or is_v18 or is_v19 or is_v20 or is_v21 or is_v22 or is_v23 or is_v24
-    raw_format = ("v9-v24-phased" if is_v24 else
+    phased_raw = is_v16 or is_v17 or is_v18 or is_v19 or is_v20 or is_v21 or is_v22 or is_v23 or is_v24_or_later
+    raw_format = ("v9-v24-phased" if is_v24_or_later else
                   "v9-v19-phased" if is_v19 or is_v20 or is_v21 or is_v22 or is_v23 else
                   "v9-v18-phased" if is_v18 else
                   "v9-v16-phased" if phased_raw else "v9")
-    receipt_version = (CAPTURE_RECEIPT_V25_VERSION if is_v25 else
+    receipt_version = (CAPTURE_RECEIPT_V29_VERSION if is_v29 else
+                       CAPTURE_RECEIPT_V28_VERSION if is_v28 else
+                       CAPTURE_RECEIPT_V27_VERSION if is_v27 else
+                       CAPTURE_RECEIPT_V26_VERSION if is_v26 else
+                       CAPTURE_RECEIPT_V25_VERSION if is_v25 else
                        CAPTURE_RECEIPT_V24_VERSION if is_v24 else
                        CAPTURE_RECEIPT_V23_VERSION if is_v23 else
                        CAPTURE_RECEIPT_V22_VERSION if is_v22 else
@@ -1935,10 +2077,20 @@ def run_capture(args: argparse.Namespace) -> Path:
         command = [str(recorder), str(configuration)]
         write_exclusive(output / "command-tail.txt", " ".join(command) + "\n")
         environment.update({
-            "PROJECT_EON_FS_UAE_RAW_RECORD": str(output / "raw-pc.txt"),
             "PROJECT_EON_FS_UAE_INPUT_RECORD": str(output / "host-input-receipt.txt"),
-            "PROJECT_EON_FS_UAE_DISPLAY_RECORD": str(output / "title-display.txt"),
         })
+        if is_v29:
+            # This focused recorder has no raw-PC or title-display observer.
+            environment.pop("PROJECT_EON_FS_UAE_RAW_RECORD", None)
+            environment.pop("PROJECT_EON_FS_UAE_DISPLAY_RECORD", None)
+        else:
+            environment["PROJECT_EON_FS_UAE_RAW_RECORD"] = str(output / "raw-pc.txt")
+            environment["PROJECT_EON_FS_UAE_DISPLAY_RECORD"] = str(output / "title-display.txt")
+        if is_v29:
+            environment["PROJECT_EON_FS_UAE_CUSTOM_CHIP_WRITE_RECORD"] = str(
+                output / "custom-chip-write.txt")
+        else:
+            environment.pop("PROJECT_EON_FS_UAE_CUSTOM_CHIP_WRITE_RECORD", None)
         environment.pop("PROJECT_EON_FS_UAE_SELECTOR_DISPATCH_RECORD", None)
         environment.pop("PROJECT_EON_FS_UAE_LATE_RAW_RECORD", None)
         environment.pop("PROJECT_EON_FS_UAE_LATE_SELECTOR_RECORD", None)
@@ -1950,7 +2102,7 @@ def run_capture(args: argparse.Namespace) -> Path:
                 output / "late-input-pc.txt")
             environment["PROJECT_EON_FS_UAE_LATE_SELECTOR_RECORD"] = str(
                 output / "late-selector-dispatch.txt")
-        if is_v22 or is_v23 or is_v24 or is_v25:
+        if is_v22 or is_v23 or is_v24_or_later:
             environment["PROJECT_EON_FS_UAE_LATE_DISPLAY_RECORD"] = str(
                 output / "late-display.txt")
         else:
@@ -1963,12 +2115,12 @@ def run_capture(args: argparse.Namespace) -> Path:
                 output / "latch-write.txt")
         else:
             environment.pop("PROJECT_EON_FS_UAE_LATCH_WRITE_RECORD", None)
-        if is_v24:
+        if is_v24_or_later:
             environment["PROJECT_EON_FS_UAE_VBL_READ_RECORD"] = str(
                 output / "vblank-read.txt")
         else:
             environment.pop("PROJECT_EON_FS_UAE_VBL_READ_RECORD", None)
-        if is_v25:
+        if is_v25_or_later:
             environment["PROJECT_EON_FS_UAE_EXEC_BOUNDARY_RECORD"] = str(
                 output / "exec-boundary.txt")
         else:
@@ -2057,7 +2209,7 @@ def run_capture(args: argparse.Namespace) -> Path:
         selector_status = (selector_dispatch_status(
             output / "selector-dispatch.txt", raw_path, input_path, raw_format)
             if is_v17 or is_v18 else "")
-        late_version = "v20" if is_v20 or is_v21 or is_v22 or is_v23 or is_v24 or is_v25 else "v19"
+        late_version = "v20" if is_v20 or is_v21 or is_v22 or is_v23 or is_v24_or_later else "v19"
         late_status = (late_raw_pc_status(
                            output / "late-input-pc.txt", input_path, late_version)
                        + late_selector_dispatch_status(
@@ -2067,16 +2219,26 @@ def run_capture(args: argparse.Namespace) -> Path:
         zero_route_status = (zero_route_observation_status(
             output / "zero-route-observation.txt", input_path) if has_zero_route_status else "")
         late_display_status = (late_display_receipt_status(
-            output / "late-display.txt", input_path) if is_v22 or is_v23 or is_v24 or is_v25 else "")
+            output / "late-display.txt", input_path) if is_v22 or is_v23 or is_v24_or_later else "")
         latch_write_status = (latch_write_receipt_status(
-            output / "latch-write.txt", input_path) if is_v23 or is_v24 or is_v25 else "")
+            output / "latch-write.txt", input_path) if is_v23 or is_v24_or_later else "")
         vblank_read_status = (vblank_read_receipt_status(
-            output / "vblank-read.txt") if is_v24 else "")
+            output / "vblank-read.txt") if is_v24_or_later or is_v29 else "")
         exec_boundary_status = (exec_boundary_receipt_status(
-            output / "exec-boundary.txt") if is_v25 else "")
+            output / "exec-boundary.txt",
+            EXEC_BOUNDARY_V28_SITES if is_v28_or_later else
+            EXEC_BOUNDARY_V27_SITES if is_v27 else EXEC_BOUNDARY_V25_SITES,
+            require_display_base_read=is_v28_or_later)
+            if is_v25_or_later or is_v29 else "")
+        custom_chip_write_status = (custom_chip_write_receipt_status(
+            output / "custom-chip-write.txt") if is_v29 else "")
         write_exclusive(output / "run-status.txt",
                         f"capture_receipt_version={receipt_version}\n"
-                        + ("recorder_protocol=deuteros-amiga-fsuae-v25-exec\n" if is_v25 else
+                        + ("recorder_protocol=deuteros-amiga-fsuae-v29-custom-chip-write\n" if is_v29 else
+                           "recorder_protocol=deuteros-amiga-fsuae-v28-display-base\n" if is_v28 else
+                           "recorder_protocol=deuteros-amiga-fsuae-v27-openlibrary-return\n" if is_v27 else
+                           "recorder_protocol=deuteros-amiga-fsuae-v26-host-input\n" if is_v26 else
+                           "recorder_protocol=deuteros-amiga-fsuae-v25-exec\n" if is_v25 else
                            "recorder_protocol=deuteros-amiga-fsuae-v24\n" if is_v24 else
                            "recorder_protocol=deuteros-amiga-fsuae-v23\n" if is_v23 else
                            "recorder_protocol=deuteros-amiga-fsuae-v22\n" if is_v22 else
@@ -2106,6 +2268,7 @@ def run_capture(args: argparse.Namespace) -> Path:
                         + latch_write_status
                         + vblank_read_status
                         + exec_boundary_status
+                        + custom_chip_write_status
                         + recorder_console_status(console_result[0]))
         if console_result[0].over_limit:
             raise CaptureError(

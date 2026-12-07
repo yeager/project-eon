@@ -31,6 +31,9 @@ configuration and supplied media remain outside this repository.
 | Rebuilt trv2 v23 recorder | x86_64 Linux, 62,039,312 bytes, SHA-256 `e4e46e84cd75eceffb28d26882fef0062582c251b0ef26baa0fccf6aff2e8dd1`; adds bounded observation of the exact `$21868` write to `$21720`; schema 33; visible attempt rejected 2026-10-07 for no host input |
 | Reviewed v24 diagnostic recorder | trv2 x86_64 Linux, 61,965,896 bytes, SHA-256 `a46be472e13a59fdbc583c6061ed8d2ce6dbf561d4f77a4df2a5be25f679f3c5`; VBL observer only at `$2143a` reading `$dff01f`, transition-only sidecar, allocation-free path validation, componentwise `openat` with no-follow/exclusive creation; independently reviewed for visible no-input diagnostics only |
 | Reviewed v25 Exec-boundary recorder | trv2 x86_64 Linux, 61,978,520 bytes, SHA-256 `c6fe574f8b7b508770bac46602f6664a7b7fecf549fac1b31061146d0369ea09`; v24-compatible observers plus register/stack snapshots at five exact PCs; independently reviewed for raw visible-capture evidence only; no game behavior or ABI effect is inferred |
+| Reviewed v26 host-input recorder | trv2 x86_64 Linux, 61,988,208 bytes, SHA-256 `06ce96eb793f65ea29b73e329caec9e366b55b52ad6a4f5ef566951995f189ab`; retains v25 observers and adds a bounded receipt only after successful host-to-core input delivery; schema 36; visible capture verified 2026-12-07 |
+| Reviewed v27 OpenLibrary-return recorder | trv2 x86_64 Linux, 61,988,192 bytes, SHA-256 `446658488ed2ac0c8f8433b6d57769496e6e094cc834faa522c18c201b7ff05e`; retains v26 input receipt and adds only `$1ed90/$1edf6`; schema-37 receipt verified 2026-12-07; one key was sent before a visible prompt, so the run supports no input-driven claim and establishes no playable state |
+| Reviewed v28 display-base recorder | trv2 x86_64 Linux, 61,988,744 bytes, SHA-256 `1344c322c33e97fb7ea47537c93a567ae2b2e970f9872e2677aa91f5d8c7a3be`; schema 38 retains v27 sites and adds guarded `$1eda6` opcode `$2039` read-value observation from `$12ff4`; two visible captures pass receipt verification, neither establishes an accepted gameplay action |
 
 The v16 source patch SHA-256 is
 `1fa61e7984fe5535b42c07614be4f10a219323bf8536a3dc271a80c0b6f5f361`.
@@ -250,6 +253,85 @@ before the existing `amiga_send_input_event` call. It is an atomic packed
 observer value so a CPU record cannot combine a newer ordinal with an older
 frame. It does not copy action/state into the CPU record, claim an original
 poll, or imply acceptance by the guest.
+
+### v26 successful host-delivery receipt
+
+The v26 executable was rebuilt from the reviewed FS-UAE `v3.2.35` commit
+`4ae7ddaec50b567ed80d71ffbff067cb58e945a3` on trv2 x86_64 Linux. Its
+combined source patch is retained outside the checkout at
+`/home/trv2/.cache/project-eon-tools/current-turn-20261207/fsuae-v26-source.patch`
+(SHA-256
+`c71eac82ba81818deb585cb4c6830bd3abea818c0ce397f1193fa18fe05c0c9e`). The
+new observer header has SHA-256
+`1052a2a3b70bf5a9b0e81424e7dc43a67a9ca5479ac30a6fd5b6c4ac6dca39bd`.
+The executable reports FS-UAE `3.2.35`, is 61,988,208 bytes, and is pinned
+above. The prior v25 binary remains preserved at its unchanged hash.
+
+The hook is after `amiga_send_input_event()` in the host event path. It emits
+one bounded `host-input` record only when the event is not playback, the core
+reports delivery success, and the action falls within the regular/private
+input range. The observer uses exclusive mode-0600 output and a fixed 256-row
+/ 64-KiB cap; overflow or write failure makes the receipt invalid. It does
+not synthesize input, change timing, write guest memory, or alter registers.
+The runner's schema 36 binds the new binary identity and revalidates the
+receipt grammar, count, capture intent, and all inherited v25 sidecars. This
+proves host-to-core delivery only, not guest polling, accepted game action,
+or playability. The source change was built and statically reviewed. A visible
+v26 capture is recorded in [the title capture status](DEUTEROS_AMIGA_TITLE_CAPTURE_STATUS.md)
+and the preservation log.
+
+### v27 OpenLibrary return and zero-result loop
+
+The v27 executable is built from the same reviewed FS-UAE commit and
+configuration as v26. Its complete source patch remains external at
+`/home/trv2/.cache/project-eon-tools/current-turn-20261207/fsuae-v27-source.patch`
+(SHA-256
+`42bbff334210faad9d0382a74280e0d46f8936ebee42ee542c895e203e7073c4`). The
+new Exec-observer header hash is
+`b539b0b17b01a9fafa6050a7b1497c8b7293af8d6632e29a8581343153d0cb5e`.
+The build manifest records upstream commit, configure options, compiler,
+command, binary hash, and size at
+`/home/trv2/.cache/project-eon-tools/current-turn-20261207/fsuae-v27-build-manifest.txt`.
+
+The only new selected sites are runtime `$1ed90` / opcode `$4a80` and runtime
+`$1edf6` / opcode `$60fe`. They are respectively the instruction after the
+observed `$1ed8c` vector call and the zero-result self-loop. Their source
+offsets are ADF `$79d90` and `$79df6`. The observer retains the same bounded
+mode-0600 exclusive receipt behavior and CPU-state-only fields; it does not
+assign a library result or change guest state. Schema 37 binds this exact
+binary and keeps the v25 site allowlist separate, so these two addresses
+cannot be attributed to an older recorder. A new visible capture is required
+before using any `$1ed90` D0/SR observation in Eon's existing fail-closed
+OpenLibrary boundary. The first receipt-verified return value is documented in
+[the title capture status](DEUTEROS_AMIGA_TITLE_CAPTURE_STATUS.md) and the
+preservation log. That measurement may support only the guarded call-result
+step; the out-of-prompt key means the run admits no input-driven title route.
+
+### v28 display-base read
+
+The v28 executable was built from the same reviewed FS-UAE `v3.2.35` commit and
+configuration as v27. The supplemental patch is retained externally at
+`/home/trv2/.cache/project-eon-tools/current-turn-20261207/fsuae-v28-source.patch`
+(SHA-256
+`d5e8b816dc6a40020d8e5b6f1d639123501acceffd1c8e3ccabff96f9fe87ccb`). Its
+observer header hashes to
+`721111c4c8ad5a29c713bc2c9a5435ca451e1e30b7214b501c56f029182008a1`; the
+build manifest records the compiler, binary identity, and command.
+
+The existing bounded Exec observer adds runtime `$1eda6` / opcode `$2039`,
+whose verified absolute-long operand names `$12ff4` (ADF offset `$79da6`). At
+that exact pre-instruction site only, the observer reads the source value and
+includes it in the same exclusive, mode-0600 `exec-boundary.txt` receipt. The
+six original instruction bytes hash to
+`f867515505f7388c85c0488d7153419df34cd729faf2f62a89cb1b8582e3786c`; the
+read-only Disk 1 archive hash is
+`7ecaa0457ad2b61b417bbe62943a4a11b4d164acfbc5a5097e95f8f7d1360533`. The
+hook changes no guest register or memory. Schema 38 binds the exact binary and
+allows only this additional PC/opcode pair; it requires a `$12ff4` value record
+before it admits a capture. A value from this probe can feed the existing
+typed display-base boundary, which then stops before custom-chip address
+`$40498`; it is not evidence that the game rendered a frame. A compliant
+visible capture is still pending.
 
 ## Title-armed display-write receipt
 
@@ -665,3 +747,32 @@ was rejected by the runner. Its incomplete external output is
 `/home/trv2/.cache/project-eon-tools/deuteros-latch-evidence-20261007/capture-operator03/`;
 it has no run receipt and proves no input acceptance. A later human-driven
 capture is still required.
+
+## v29 isolated custom-chip write recorder candidate
+
+An x86_64 Linux FS-UAE candidate was built from upstream commit
+`4ae7ddaec50b567ed80d71ffbff067cb58e945a3`. Its current binary is 36,291,936
+bytes, SHA-256
+`69c6c701a53b64a810ce522e6c41f0933036cb6db7cc4f5c4a04187e7eaf0f1a`, and
+reports FS-UAE `3.2.35`. The modified source files and four observer headers
+are retained under the external cache
+`/Volumes/Extern-disk/cache-relocation-20261025/project-eon-tools/current-turn-20261207/fsuae-v29-linux/source`;
+the custom-chip observer header SHA-256 is
+`11d30a521287de2a49f33343687b3c7bfe82676a5d2c34518fdb67402bb757ae2`.
+
+This build is a pinned candidate, not an admitted capture recorder. GCC
+compilation crashed under QEMU user-mode, so the final executable reused
+already compiled GCC objects and rebuilt missing objects with Clang 18 at
+`-O0`. The source worktree also lacks unrelated tracked upstream assets.
+That process has not been reproduced from a clean source tree and the binary
+must not be used for a capture.
+
+Static source review found four observers only: the existing host-input
+receipt, `$dff01f` byte reads, exact Exec-boundary snapshots, and four ordered
+CPU writes at `$40498/$4049e/$404a4/$404aa` to `$dff040/$dff042/$dff09a/$dff096`.
+The candidate's proposed schema-39 parser requires these exact four writes
+when present and rejects raw-PC or title-display claims. Schema 39 remains
+unsupported by the receipt verifier and the capture runner refuses this hash.
+No v29 game capture has been run, and neither a hardware effect nor gameplay
+is established. Rebuild and review it from a complete clean source tree before
+admitting it.

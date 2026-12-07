@@ -29,6 +29,9 @@ cache before asking Project Eon to run an evidence capture:
 | Deuteros Amiga | reviewed FS-UAE v21, trv2 x86_64 | `2fc7f47425d0fa005bb59bf41eaeccf32d1cba284dee4f227e7e723b853e1b35` | Schema 31 records a bounded complete zero-route invocation; physical04 verifies but does not establish a game action |
 | Deuteros Amiga | reviewed FS-UAE v22, trv2 x86_64 | `eb0995c70f7f355f674d448b08c0f3e647430562ffde7d179e5aeb12e5abca71` | Schema 32 adds a separate display-register sidecar after host-input ordinal 20; no capture has been run |
 | Deuteros Amiga | reviewed FS-UAE v23, trv2 x86_64 | `e4e46e84cd75eceffb28d26882fef0062582c251b0ef26baa0fccf6aff2e8dd1` | Schema 33 observes the exact main-stage latch write at `$21868`; 2026-10-07 visible attempt rejected for no host input |
+| Deuteros Amiga | reviewed FS-UAE v26 host-input, trv2 x86_64 | `06ce96eb793f65ea29b73e329caec9e366b55b52ad6a4f5ef566951995f189ab` | Adds a bounded receipt after successful core delivery of visible host input; schema 36; receipt-verified 2026-12-07; reached English selector and Disk 2 prompt, then black display without gameplay |
+| Deuteros Amiga | reviewed FS-UAE v27 OpenLibrary return, trv2 x86_64 | `446658488ed2ac0c8f8433b6d57769496e6e094cc834faa522c18c201b7ff05e` | Schema 37 adds `$1ed90/$1edf6` with opcodes `$4a80/$60fe`; receipt verified, but a key was sent before a prompt, so it admits no input-driven route |
+| Deuteros Amiga | reviewed FS-UAE v28 display-base read, trv2 x86_64 | `1344c322c33e97fb7ea47537c93a567ae2b2e970f9872e2677aa91f5d8c7a3be` | Schema 38 adds only `$1eda6` opcode `$2039` and bounded `$12ff4` value observation; two captures pass receipt verification but show no accepted gameplay action |
 
 ### Experimental Millennium DOS observer
 

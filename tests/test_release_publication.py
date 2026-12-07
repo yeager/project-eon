@@ -16,6 +16,19 @@ WORKFLOW = (Path(__file__).resolve().parents[1] / ".github/workflows/build.yml")
 
 
 class ReleasePublicationTests(unittest.TestCase):
+    def test_next_release_version_is_consistent_across_package_metadata(self):
+        root = Path(__file__).resolve().parents[1]
+        release_version = "0.1.10"
+        for path in (
+                root / "CMakeLists.txt",
+                root / "packaging/debian/changelog.Debian",
+                root / "packaging/windows/project-eon.iss",
+                root / ".github/workflows/build.yml",
+                root / ".github/workflows/release.yml",
+                root / "docs/RELEASING.md"):
+            with self.subTest(path=path.name):
+                self.assertIn(release_version, path.read_text(encoding="utf-8"))
+
     def test_required_release_jobs_match_workflow_display_names(self):
         workflow_names = re.findall(r"^    name: (.+)$", WORKFLOW, re.MULTILINE)
         expected = set()

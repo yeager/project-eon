@@ -6203,14 +6203,16 @@ int main(int argc, char** argv) {
                 {10,4,0x4045a,-0x96,0x4045e,0x7fff0,0x2000,0x70000,0x80000,0x70000}).accepted);
             assert(opening_controller.observe_deuteros_amiga_title_exec_return(
                 {11,4,0x40468,-0x9c,0x4046c,0x7fff0,0,0x70000,0x80000,0x70000}).accepted);
-            assert(opening_controller.observe_deuteros_amiga_title_open_library_return({12,0x1ed80,0x1ed02,4,0x1ed8c,-0x228,0x1ed90,0x00abcdef,0x2000}).accepted);
+            // These OpenLibrary and display-base values are from the admitted
+            // v28 physical capture, not fabricated ABI return fixtures.
+            assert(opening_controller.observe_deuteros_amiga_title_open_library_return({12,0x1ed80,0x1ed02,4,0x1ed8c,-0x228,0x1ed90,0x00c01e1e,0x0000}).accepted);
             assert(opening_controller.advance_deuteros_amiga_title_post_open_library_local_path().accepted);
             const auto graphics_base_memory=opening_controller.native_runtime_memory_checkpoint();
             assert(graphics_base_memory&&graphics_base_memory->applied_batch_count==4);
             assert(!opening_controller.observe_deuteros_amiga_title_display_base({13,0x1eda6,0x12ff4,0x00080001}).accepted);
             assert(!opening_controller.observe_deuteros_amiga_title_display_base({13,0x1eda6,0x12ff4,0x00fff000}).accepted);
             assert(opening_controller.native_runtime_memory_checkpoint()->checksum==graphics_base_memory->checksum);
-            assert(opening_controller.observe_deuteros_amiga_title_display_base({13,0x1eda6,0x12ff4,0x00080000}).accepted);
+            assert(opening_controller.observe_deuteros_amiga_title_display_base({13,0x1eda6,0x12ff4,0x0000ab00}).accepted);
             const auto display_setup_memory=opening_controller.native_runtime_memory_checkpoint();
             assert(display_setup_memory&&display_setup_memory->applied_batch_count==5);
             const auto display_byte=[&](std::uint32_t address){
@@ -6218,21 +6220,21 @@ int main(int argc, char** argv) {
                     [&](const auto& byte){return byte.location.address_space==eon::NativeRuntimeAddressSpace::linear&&byte.location.offset==address;});
                 assert(it!=display_setup_memory->initialized_bytes.end());return it->value;
             };
-            assert(display_byte(0x12ff5)==8&&display_byte(0x1f169)==8&&display_byte(0x410d9)==8);
+            assert(display_byte(0x12ff5)==0&&display_byte(0x1f169)==0&&display_byte(0x410d9)==0);
             assert(display_byte(0x1ed70)==0&&display_byte(0x1ed71)==1);
             assert(display_byte(0x12ec6)==0&&display_byte(0x12ec7)==20);
             assert(display_byte(0x12ec8)==0&&display_byte(0x12ec9)==1
                 &&display_byte(0x12eca)==0x2e&&display_byte(0x12ecb)==0xcc);
-            assert(display_byte(0x1f16f)==8&&display_byte(0x1f170)==0x7d&&display_byte(0x1f171)==0);
+            assert(display_byte(0x1f16f)==1&&display_byte(0x1f170)==0x28&&display_byte(0x1f171)==0);
             assert(std::count_if(display_setup_memory->initialized_bytes.begin(),display_setup_memory->initialized_bytes.end(),
-                [](const auto& byte){return byte.location.offset>=0x80000&&byte.location.offset<0x87d00&&byte.value==0;})==0x7d00);
+                [](const auto& byte){return byte.location.offset>=0xab00&&byte.location.offset<0x12800&&byte.value==0;})==0x7d00);
             for(std::size_t i=0;i<20;++i){
                 const auto color=title_boundary->graphics_setup_palette[i];
                 const auto expected=static_cast<std::uint16_t>((color.red/17U)<<8U|(color.green/17U)<<4U|(color.blue/17U));
                 assert(display_byte(0x12ecc+static_cast<std::uint32_t>(i)*2U)==(expected>>8U));
                 assert(display_byte(0x12ecd+static_cast<std::uint32_t>(i)*2U)==(expected&0xffU));
             }
-            assert(!opening_controller.observe_deuteros_amiga_title_display_base({13,0x1eda6,0x12ff4,0x00080000}).accepted);
+            assert(!opening_controller.observe_deuteros_amiga_title_display_base({13,0x1eda6,0x12ff4,0x0000ab00}).accepted);
             assert(opening_controller.native_runtime_memory_checkpoint()->checksum==display_setup_memory->checksum);
             assert(opening_controller.observe_deuteros_amiga_title_custom_chip_write({14,0x40498,0x00dff000,0x40,0x7fff}).accepted);
             assert(opening_controller.observe_deuteros_amiga_title_custom_chip_write({15,0x4049e,0x00dff000,0x42,0x7fff}).accepted);

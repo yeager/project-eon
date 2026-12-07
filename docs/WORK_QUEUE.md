@@ -2335,3 +2335,53 @@ does not supply their return values. Keep the click/action mapping separate
 until demonstrated. Resolve the `$22bb4` in-instruction target against a
 trustworthy execution/write timeline before advancing that action path. Keep
 both game-playability objectives open.
+
+### 2026-12-07 Deuteros v28 reaches the visible game scene
+
+The pinned v28 physical-input capture at
+`/home/trv2/.cache/project-eon-tools/deuteros-playability-v28-20261207-05/`
+passes schema-38 receipt verification. Visible input reached the language
+selector, loaded the data disk at the visible prompt, and continued to the
+Deuteros game scene. Its exact `$1eda6` observation reads `$12ff4=$0000ab00`,
+which supplies the real display-base value accepted by the existing native
+title display setup path. No accepted gameplay control action or complete
+native frame is established. Next, connect this admitted observation to the
+existing native path and capture the ordered custom-chip writes beginning at
+`$40498`; retain both game-playability goals as open.
+
+The v29 recorder change is preserved outside the repository at
+`/home/trv2/.cache/project-eon-tools/current-turn-20261207/v29-work/` with
+patch SHA-256
+`efb3c2213ac5f78e97385a053464b447c09a0d2e9982cff43c3de92d247fcf74`. Its
+observer-enabled `custom.o` compiled, but the full FS-UAE rebuild was stopped
+with SIGTERM before linking when trv2's only persistent filesystem fell to
+261 MiB free. No trv2 v29 executable or capture exists. A separate local
+candidate build is now available, but its source tree is incomplete and its
+objects mix GCC and Clang; it remains unadmitted as described below. The v28
+source and pinned binary were restored and rechecked unchanged. Resume the
+recorder build only after a larger suitable build volume is available; do not
+delete other projects' caches to force it through.
+
+### 2026-12-07 repeated Deuteros control attempt
+
+A second v28/schema-38 capture at
+`/home/trv2/.cache/project-eon-tools/deuteros-playability-v28-20261207-06/`
+passes the current receipt verifier. Its 28-row visible physical-input
+receipt confirms delivery to the Amiga core. The visible game scene stayed
+unchanged through several manual mouse clicks; the score field increments
+over time and is not evidence that a click was accepted. Disk 1, Disk 2 and
+Kickstart post-run SHA-256 values match the exact pre-run identities. This
+does not advance either playability claim. Next work remains a usable v29
+custom-write capture or an evidence-backed UI action/frame path; do not infer
+an action from host delivery alone or free trv2 space by deleting other
+projects' caches.
+
+### FS-UAE v29 candidate remains blocked
+
+A local external x86_64 build now exists, but it is not reproducible from the
+incomplete source tree and mixed GCC/Clang objects. The runner explicitly
+rejects its pinned hash and schema 39 remains unsupported. Do not retry a build
+on trv2's full root volume and do not delete other projects' caches. Continue
+with the already reviewed v28 recorder or obtain a larger dedicated build
+volume; admit a new recorder only after a clean source rebuild and independent
+review.
