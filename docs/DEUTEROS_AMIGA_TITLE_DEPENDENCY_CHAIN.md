@@ -20,7 +20,7 @@ frames, audio, or input rights and cannot advance any nested session.
 
 Typed forwarding covers the existing local-prefix advance, both Exec returns,
 OpenLibrary return, nonzero local continuation, display-base observation,
-four ordered custom-chip writes, and callback Exec return. Every operation
+four ordered custom-chip writes, and the input-handler `SendIO` return. Every operation
 requires the active title stage and delegates to the original address- and
 sequence-checked session. Partial custom-chip writes are accepted by a proven
 count transition rather than being confused with the optional final plan.
@@ -37,6 +37,24 @@ respectively stops at `$206d4`, `$20708`, or `$2072e`. Reset and source
 revocation erase or hide these copies. No API invokes Exec, identifies either
 service, or manufactures D0/SR.
 
+Separately, the active Eon route now binds the `$20732` OpenDevice call to the
+session-owned, read-only English Disk 1 ADF by its exact hash. Its Eon virtual
+device contract supplies D0=0 only for unit 0, flags 0, and the recovered
+`trackdisk.device`/IORequest operands, then applies the hash-bound zero-result
+tail through `$20776`. The Eon route also privately registers the second
+title-created MsgPort and applies its hash-bound local tail through `$2079c`.
+For the exact clean Disk 2 hash and validated `DEU\0` header, Eon's virtual
+device policy returns success for the recovered unit-1 OpenDevice request.
+This is Eon policy, not an observed Amiga result or a claim about the original
+device's internals. The hash-bound zero-result caller branch through `$207ca`
+marks the request reached through `$2069c = $2063e` at `$2066e/$2065c`; the
+controller-pointer helper `$206be` then copies literal `$205e4` to
+`$206a0`; the exact `$404c2->$403e6` seed stores `$1c482` at `$1f97c`. The
+route stops before the next `$403f4` service batch at `$404ce`. It does not
+read or mutate Disk 2 payload bytes, and the observation-only API above still
+requires typed original returns. No `$20934` DoIO data has been committed by
+the runtime.
+
 The following typed API now admits that `-$1bc` return only at call `$20732`
 and return `$20736`, after both preceding service observations. Its D0 value
 selects the already recovered local branch: nonzero stops at the original
@@ -51,3 +69,20 @@ the second `-$162` return at `$2077a->$2077e` and final `-$1bc` return at
 stored as a value-only local plan. The final checkpoint exposes only its named
 outcome and `$404bc` stop; CLI JSON and F10 report presence flags and the stop
 address, never observed D0/SR values or descriptor/media contents.
+
+A separate generation-scoped Eon branch is now available after the ordered
+`$40536->$20cfe` caller plan. It verifies the English Disk 1 title image
+SHA-256 `48d65260e9b5f5cbf8d8b3675a178c81b8764810b61a6a2539a56dcb40a8de03`,
+the 104-byte `$20cfe..$20d65` initializer hash
+`ed9b6fe66a8c55c46eb32cf367b6c3066ae7cc8bad91c0eb666f8b7c0e3d3a72`, and
+the 82-byte `$20e18..$20e69` local prefix hash
+`6de68afbef20846f036e9a3a886a275306820fa0c4081fdba060f7d1499a8992`. The
+entry supplies D0=0 and the prefix's six writes are retained in a cloned
+runtime memory branch. Its checkpoint identifies this bounded initializer
+scope, marks that it is Eon-only and unmerged, and explicitly does not report
+a gameplay selection. The baseline runtime memory and typed observed return
+path remain unchanged. The branch stops before `$20e6a->$1fb9a`; no result or
+side effect is supplied for that call. Static follow-on initializer calls
+`$41170`, `$41bb4`, `$3f7a8`, `$3fbf8` (twice), and `$20cba`, with the zero
+route through `$20bf2->$22bca`, remain outside this branch and are not
+evidence of a user-selected action or gameplay.

@@ -16,6 +16,7 @@ cache before asking Project Eon to run an evidence capture:
 | Game | Protocol | Required SHA-256 | Role |
 | --- | --- | --- | --- |
 | Millennium DOS | `v21-int93-installation` | `18ec0ead7d08deeca694fbbe8155d5f5e6a99562adaea22fe914a691961fe1f1` | Read-only DOSBox-X observer for the current vector-installation boundary |
+| Millennium DOS | Experimental `millennium-dos-video-function-zero-v1` | `4fbabdb3739365ec5b3d386a053fd68cf38ba11e2b11ff764e4b5667a293174a` | Bounded first title INT 91h video handler and ordered BIOS INT 10h registers; diagnostic only, never recovery-admissible |
 | Millennium DOS | `v13-title-poll` | `07d80df74d303b519884d37dd474da071b414e98396e8ae030ad89256432521b` | Host-key to original title-poll chronology only |
 | Deuteros Amiga | reviewed FS-UAE v10 | `0e0bfb1fe73a6f37dc38992b39e34e355564adc516106c399c8be86fb38232ec` | Raw PC, host-delivery and title-armed display-write observer |
 | Deuteros Amiga | reviewed FS-UAE v10, trv2 x86_64 | `c6422037df6cadeb50ffaee3bb1c1b56d21722a7c687287d6058d4802943f54b` | Independently reviewed restoration of the same bounded grammar |
@@ -28,6 +29,76 @@ cache before asking Project Eon to run an evidence capture:
 | Deuteros Amiga | reviewed FS-UAE v21, trv2 x86_64 | `2fc7f47425d0fa005bb59bf41eaeccf32d1cba284dee4f227e7e723b853e1b35` | Schema 31 records a bounded complete zero-route invocation; physical04 verifies but does not establish a game action |
 | Deuteros Amiga | reviewed FS-UAE v22, trv2 x86_64 | `eb0995c70f7f355f674d448b08c0f3e647430562ffde7d179e5aeb12e5abca71` | Schema 32 adds a separate display-register sidecar after host-input ordinal 20; no capture has been run |
 | Deuteros Amiga | reviewed FS-UAE v23, trv2 x86_64 | `e4e46e84cd75eceffb28d26882fef0062582c251b0ef26baa0fccf6aff2e8dd1` | Schema 33 observes the exact main-stage latch write at `$21868`; 2026-10-07 visible attempt rejected for no host input |
+
+### Experimental Millennium DOS observer
+
+The separate Linux DOSBox-X observer `millennium-dos-video-function-zero-v1`
+is available only through the explicit `--experimental-observer` path and
+visible physical-input mode. Its binary SHA-256 is
+`4fbabdb3739365ec5b3d386a053fd68cf38ba11e2b11ff764e4b5667a293174a`
+(120,750,136 bytes). It was built on trv2 from DOSBox-X source revision
+`234797680781567e18c374c9e62da24de5423db0`; the complete external source
+diff SHA-256 is
+`5e264fd9edd41e28d903581a392c0308feb39cc53f4cf565366334cc5245b61c`.
+The external worktree is
+`/home/trv2/.cache/project-eon-tools/millennium-video-int10-observer-v1-20261127/source`.
+
+The observer recognizes the full English `TITLES.EXE` hash, its initial
+function-zero `INT 91h` registers and opcode, the IVT `$91` target, and one
+full EGA640/MCGA driver hash. It records only the ordered BIOS `INT 10h`
+entry/return register tuples and the return to `TITLES.EXE:$0129`, with a
+fixed event cap and explicit overflow/protocol footer. The runner validates
+that grammar and binds `video-function-zero.raw` to the external receipt. The
+normal receipt verifier still rejects the experimental receipt unless the
+caller explicitly opts into integrity-only verification; even then these
+values do not establish original BIOS equivalence or authorize recovery.
+The observer has not been run against game media and no capture has been
+performed.
+
+The Linux-only DOSBox-X binary with the bounded TITLES.EXE service-return
+observer is pinned for explicit experimental diagnostics only. It is not a
+recovery recorder and its receipts are rejected by the normal receipt verifier.
+Its identity is SHA-256
+`65da00a037f7127a8b8830c7e233a8b9b9fd02c5f4e4c3de63b2f320871cdc97`,
+120,686,664 bytes. The source revision is
+`234797680781567e18c374c9e62da24de5423db0`; the external patch SHA-256 is
+`2de7f2d25e67243fa6730adf222eebfed6a4c5c4ea7b96e46a7933ae71dab718`.
+The patch and binary remain in the scoped trv2 cache and are not part of the
+repository or any package. The observer recognizes only the exact English
+`TITLES.EXE` image, its five listed software INT 21h sites, and their normal
+core returns. A separately identified successor adds SDL key-event receipts;
+those receipts record only events delivered to SDL and do not prove physical
+origin, guest delivery, guest acceptance or gameplay semantics. Both
+protocols remain experimental diagnostics. The older
+`millennium-dos-en-driver-load-return-v1` protocol is no-input only; visible
+operator input is enabled only through
+`millennium-titles-dos-service-returns-v1`, which requires a complete bounded
+SDL receipt with a terminal overflow/count footer. Locate either only with
+the explicit experimental option:
+
+```sh
+python3 tools/locate_capture_recorder.py \
+  --kind millennium-dos \
+  --recorder-protocol millennium-titles-dos-service-returns-v1 \
+  --root "$HOME/.cache/project-eon-tools" \
+  --experimental-observer
+```
+
+The ordinary locator omits experimental observers. The experimental receipt
+binds `titles-dos-result.raw` and, for the SDL successor, its complete
+`host-input-receipt.raw` to finite grammars. It remains rejected for recovery
+by the standard verifier; `--allow-experimental-observer` permits integrity
+review only. Neither option promotes the resulting registers for runtime
+recovery.
+
+The SDL-input successor has its own binary pin
+`a64c3b7046e989a5b3f54b6fccc658a9068de56ce244de87c26246f65ca73fc5`
+(120,707,872 bytes) and applied source diff SHA-256
+`7f2b52802dfcc808b961196026dee0bc74d6c59ec2f503493f75c06e2c6d5861`.
+Its 256-record receipt represents SDL-delivered events only; it cannot prove
+physical origin or game acceptance. It is available only through the opt-in
+`millennium-titles-dos-service-returns-v1` experimental path. No capture has
+been run.
 
 The v16 source patch SHA-256 is
 `1fa61e7984fe5535b42c07614be4f10a219323bf8536a3dc271a80c0b6f5f361`.

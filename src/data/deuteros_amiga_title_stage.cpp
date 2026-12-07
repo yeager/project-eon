@@ -55,6 +55,118 @@ std::uint32_t branch_word_target(const std::uint32_t opcode_address,
 
 } // namespace
 
+DeuterosAmigaTitleActionDispatchProfile
+parse_deuteros_amiga_title_action_dispatch_profile(
+    const AmigaAdf& disk, const DeuterosAmigaLoadPlan& plan) {
+    constexpr std::string_view title_stage_sha256 =
+        "48d65260e9b5f5cbf8d8b3675a178c81b8764810b61a6a2539a56dcb40a8de03";
+    constexpr std::string_view dispatch_table_sha256 =
+        "f71930214971967fe53fa011505e94150ff1f6a733fa73c751cbb366e25fd98e";
+    constexpr std::string_view caller_sha256 =
+        "ab8f55945d7b8474064f58cd67151273d6510f6f124f9cbc8f164994af01659c";
+    constexpr std::string_view upper_hit_map_sha256 =
+        "cf578644be98bd6cbbd3e3f3da8053d393b7d3cd111fb9ff02a320aa10821c78";
+    constexpr std::string_view lower_hit_map_sha256 =
+        "4663b8959a0bc6828d5b907f2341f98cc779305068704d43a398ae0436af3562";
+    constexpr std::uint32_t table_address = 0x212b0;
+    constexpr std::uint32_t caller_address = 0x22354;
+    constexpr std::uint32_t upper_hit_map_address = 0x214d8;
+    constexpr std::uint32_t lower_hit_map_address = 0x214fe;
+    constexpr std::size_t table_size = 16U * 4U;
+    constexpr std::size_t caller_size = 0x3c;
+    constexpr std::size_t upper_hit_map_size = 38;
+    constexpr std::size_t lower_hit_map_size = 28;
+    constexpr std::array<std::uint32_t, 16> expected_targets{
+        0, 0x23f60, 0x36a8c, 0x36e60, 0x358b6, 0x38380, 0x39632, 0x20cfe,
+        0x210d4, 0x25128, 0x24b00, 0x324d6, 0x32466, 0x30118, 0x35d86,
+        0x242d0};
+    const auto& stage = plan.title_stage;
+    if (stage.destination != 0x13000 || stage.length != 0x6ca00
+        || table_address < stage.destination || caller_address < stage.destination
+        || upper_hit_map_address < stage.destination || lower_hit_map_address < stage.destination
+        || table_address - stage.destination > stage.length
+        || table_size > stage.length - (table_address - stage.destination)
+        || caller_address - stage.destination > stage.length
+        || caller_size > stage.length - (caller_address - stage.destination)
+        || upper_hit_map_address - stage.destination > stage.length
+        || upper_hit_map_size > stage.length - (upper_hit_map_address - stage.destination)
+        || lower_hit_map_address - stage.destination > stage.length
+        || lower_hit_map_size > stage.length - (lower_hit_map_address - stage.destination)) {
+        throw std::runtime_error("Unsupported Deuteros title action-dispatch source range");
+    }
+    const auto stage_bytes = disk.bytes(stage.disk_offset, stage.length);
+    if (to_hex(sha256(stage_bytes)) != title_stage_sha256) {
+        throw std::runtime_error("Unsupported Deuteros title action-dispatch media");
+    }
+    const auto table = stage_bytes.subspan(table_address - stage.destination, table_size);
+    const auto caller = stage_bytes.subspan(caller_address - stage.destination, caller_size);
+    const auto upper_hit_map = stage_bytes.subspan(
+        upper_hit_map_address - stage.destination, upper_hit_map_size);
+    const auto lower_hit_map = stage_bytes.subspan(
+        lower_hit_map_address - stage.destination, lower_hit_map_size);
+    if (to_hex(sha256(table)) != dispatch_table_sha256
+        || to_hex(sha256(caller)) != caller_sha256
+        || to_hex(sha256(upper_hit_map)) != upper_hit_map_sha256
+        || to_hex(sha256(lower_hit_map)) != lower_hit_map_sha256) {
+        throw std::runtime_error("Deuteros title action-dispatch bytes changed");
+    }
+
+    // The local caller reads the selector identity and index, then loads and
+    // invokes one absolute pointer from the table. Validate both the selector
+    // operands and indirect-call shape without supplying either runtime value.
+    require_word(caller, 0, 0x2039); // move.l $22292,d0
+    require_long(caller, 2, 0x00022292);
+    require_word(caller, 6, 0x674e); // beq.b $223aa
+    require_word(caller, 8, 0x3039); // move.w $2229e,d0
+    require_long(caller, 10, 0x0002229e);
+    require_word(caller, 14, 0x6746); // beq.b $223aa
+    require_word(caller, 16, 0x4a39); // tst.b $222be
+    require_long(caller, 18, 0x000222be);
+    require_word(caller, 40, 0x41f9); // lea $212b0,a0
+    require_long(caller, 42, table_address);
+    require_word(caller, 46, 0xe548); // lsl.w #2,d0
+    require_word(caller, 48, 0x2030); // move.l (a0,d0.w),d0
+    require_word(caller, 52, 0x6602); // bne.b $2238c
+    require_word(caller, 54, 0x4e75); // rts on null pointer
+    require_word(caller, 56, 0x2040); // movea.l d0,a0
+    require_word(caller, 58, 0x4e90); // jsr (a0)
+
+    DeuterosAmigaTitleActionDispatchProfile result;
+    result.dispatch_table_sha256 = std::string(dispatch_table_sha256);
+    result.caller_sha256 = std::string(caller_sha256);
+    result.upper_hit_map_sha256 = std::string(upper_hit_map_sha256);
+    result.lower_hit_map_sha256 = std::string(lower_hit_map_sha256);
+    for (std::size_t index = 0; index < result.target_addresses.size(); ++index) {
+        result.target_addresses[index] = big32(table, index * 4U);
+    }
+    if (result.target_addresses != expected_targets) {
+        throw std::runtime_error("Deuteros title action-dispatch targets changed");
+    }
+    if (big16(upper_hit_map, 0) != result.upper_hit_map_entries.size()
+        || big32(upper_hit_map, 2) != result.upper_hit_map_record_pointer) {
+        throw std::runtime_error("Deuteros upper title hit-map header changed");
+    }
+    constexpr std::array<std::pair<std::uint16_t, std::uint16_t>, 8> expected_upper_entries{{
+        {0x001a, 1}, {0x001b, 2}, {0x001c, 3}, {0x001d, 4},
+        {0x001e, 5}, {0x001f, 6}, {0x0004, 7}, {0x0008, 8}}};
+    for (std::size_t index = 0; index < result.upper_hit_map_entries.size(); ++index) {
+        result.upper_hit_map_entries[index] = {
+            big16(upper_hit_map, 6U + index * 4U),
+            big16(upper_hit_map, 8U + index * 4U)};
+    }
+    constexpr std::array<std::uint16_t, 14> expected_lower_words{
+        0x000d, 0x000e, 0x000f, 0x0010, 0x0013, 0x0063, 0x000a,
+        0x000c, 0x0012, 0x000b, 0x0000, 0x0011, 0x0000, 0x0000};
+    for (std::size_t index = 0; index < result.lower_hit_map_words.size(); ++index) {
+        result.lower_hit_map_words[index] = big16(lower_hit_map, index * 2U);
+    }
+    if (result.upper_hit_map_entries != expected_upper_entries
+        || result.lower_hit_map_words != expected_lower_words) {
+        throw std::runtime_error("Deuteros title coordinate hit-map values changed");
+    }
+    return result;
+}
+
 DeuterosAmigaTitleStageProfile parse_deuteros_amiga_title_stage(
     const AmigaAdf& disk, const DeuterosAmigaLoadPlan& plan) {
     const auto& stage = plan.title_stage;
@@ -673,6 +785,7 @@ DeuterosAmigaTitleStageProfile parse_deuteros_amiga_title_stage(
     result.bootstrap_profile_five_second_read_destination = 0x1e000;
     result.bootstrap_profile_five_second_read_disk_offset = 0x79000;
     result.bootstrap_profile_five_common_tail_address = 0x12ada;
+    static_cast<void>(parse_deuteros_amiga_title_action_dispatch_profile(disk, plan));
     return result;
 }
 
@@ -1071,12 +1184,37 @@ parse_deuteros_amiga_title_callback_registration_profile(
     const auto registration = stage_code(registration_entry, registration_length);
     const auto callback = stage_code(callback_address, callback_length);
     const auto source_table = stage_code(source_table_address, source_table_length);
+    constexpr std::string_view input_device_name = "input.device";
+    const auto input_device = stage_code(0x1edfc, input_device_name.size() + 1U);
     if (to_hex(sha256(stage_bytes)) != stage_hash
         || to_hex(sha256(registration)) != registration_hash
         || to_hex(sha256(callback)) != callback_hash
-        || to_hex(sha256(source_table)) != source_table_hash) {
+        || to_hex(sha256(source_table)) != source_table_hash
+        || std::string_view(reinterpret_cast<const char*>(input_device.data()),
+            input_device.size() - 1U) != input_device_name
+        || input_device.back() != 0) {
         throw std::runtime_error("Unsupported Deuteros title callback registration");
     }
+
+    // The title first publishes its zero-priority message port with AddPort,
+    // then opens input.device against the same reply port. Later it builds
+    // the Interrupt descriptor and submits IND_ADDHANDLER via SendIO.
+    require_word(registration, 0x12, 0x43f9);
+    require_long(registration, 0x14, 0x1eed8);
+    require_word(registration, 0x18, 0x2c78);
+    if (big16(registration, 0x1a) != 4) throw std::runtime_error("Unexpected Deuteros AddPort Exec base");
+    require_word(registration, 0x1c, 0x4eae);
+    if (big16(registration, 0x1e) != 0xfe9e) throw std::runtime_error("Unexpected Deuteros AddPort vector");
+    require_word(registration, 0x2e, 0x207c);
+    require_long(registration, 0x30, 0x1edfc);
+    require_word(registration, 0x34, 0x4280); // clr.l d0
+    require_word(registration, 0x36, 0x4281); // clr.l d1
+    require_word(registration, 0x38, 0x2c78);
+    if (big16(registration, 0x3a) != 4) throw std::runtime_error("Unexpected Deuteros OpenDevice Exec base");
+    require_word(registration, 0x3c, 0x4eae);
+    if (big16(registration, 0x3e) != 0xfe44) throw std::runtime_error("Unexpected Deuteros OpenDevice vector");
+    require_word(registration, 0x40, 0x4a80); // tst.l d0
+    require_word(registration, 0x42, 0x6706); // only zero result reaches next request setup
 
     // lea $1ef48,a0; descriptor+$0e=$1ef40; descriptor+$12=$1f056;
     // request+$1c=9; request+$28=$1ef48; jsr -$1ce(a6).
@@ -1099,8 +1237,12 @@ parse_deuteros_amiga_title_callback_registration_profile(
     }
     require_word(registration, 0xd6, 0x2c78);
     if (big16(registration, 0xd8) != 4) throw std::runtime_error("Unexpected Deuteros callback Exec base");
+    require_word(registration, 0xbc, 0x117c); // move.b #$7f,9(a0): input-handler priority
+    if (big16(registration, 0xbe) != 0x007f || big16(registration, 0xc0) != 0x0009) {
+        throw std::runtime_error("Unexpected Deuteros input-handler priority");
+    }
     require_word(registration, 0xda, 0x4eae);
-    if (big16(registration, 0xdc) != 0xfe32) throw std::runtime_error("Unexpected Deuteros callback Exec vector");
+    if (big16(registration, 0xdc) != 0xfe32) throw std::runtime_error("Unexpected Deuteros input-handler SendIO vector");
     const auto registration_return = stage_code(registration_entry + registration_length, 2);
     require_word(registration_return, 0, 0x4e75); // rts: no local result inspection
 
@@ -1186,7 +1328,49 @@ parse_deuteros_amiga_title_callback_registration_profile(
         {0x1ee10, 0x1ee12}, 0x20118, 0x007f, {0x68, 0x69}, 8, 0x1ffd4,
         1, 6, 8, 7, 0x50, 0x14, 0x1eed6, source_table_address,
         source_table_length, std::string(source_table_hash), 0x1eec0,
-        std::string(registration_hash), std::string(callback_hash)};
+        std::string(registration_hash), std::string(callback_hash),
+        0x1eed8, 0x1ef90, static_cast<std::int16_t>(-0x162), 0x1ef94,
+        0x1edfc, std::string(input_device_name), 0x1efb0,
+        static_cast<std::int16_t>(-0x1bc)};
+}
+
+DeuterosAmigaTitleCallbackProducerResult
+evaluate_deuteros_amiga_title_callback_producer(
+    const DeuterosAmigaTitleCallbackRegistrationProfile& profile,
+    const DeuterosAmigaTitleCallbackProducerInput input,
+    const std::span<const std::uint8_t> source_table) {
+    if (profile.callback_address != 0x1f056
+        || profile.callback_producer_value != 1
+        || profile.callback_a0_word_offset != 6
+        || profile.callback_producer_selector_offset != 8
+        || profile.callback_producer_selector_mask != 7
+        || profile.callback_producer_second_half_adjustment != 0x50
+        || profile.callback_pending_limit != 0x14
+        || profile.callback_pending_word_address != 0x1eed6
+        || profile.callback_source_table_address != 0x1ee20
+        || profile.callback_source_table_byte_count != 0xa0
+        || profile.callback_destination_address != 0x1eec0
+        || profile.callback_event_mirror_address != 0x1ef2e
+        || profile.callback_source_table_sha256
+            != "2f00ffdf05ab28379e97e91e98fa764e45769d7ea55363846543becf7552e265"
+        || source_table.size() != profile.callback_source_table_byte_count
+        || to_hex(sha256(source_table)) != profile.callback_source_table_sha256) {
+        throw std::runtime_error("Unsupported or unverified Deuteros callback source table");
+    }
+    if (input.caller_word_at_6 >= 0x50 || input.pending_count >= profile.callback_pending_limit) {
+        throw std::runtime_error("Deuteros title callback producer input takes an unmodeled return path");
+    }
+    const auto half = static_cast<std::uint16_t>(
+        (input.caller_word_at_8 & profile.callback_producer_selector_mask) == 0
+            ? 0 : profile.callback_producer_second_half_adjustment);
+    const auto index = static_cast<std::uint16_t>(input.caller_word_at_6 + half);
+    if (index >= source_table.size()) {
+        throw std::runtime_error("Deuteros title callback producer source index is outside original table");
+    }
+    return {profile.callback_event_mirror_address, profile.callback_producer_value,
+        0x1ee0e, input.caller_word_at_8, profile.callback_source_table_address,
+        index, source_table[index], profile.callback_destination_address,
+        input.pending_count, static_cast<std::uint16_t>(input.pending_count + 1U)};
 }
 
 DeuterosAmigaTitleCallbackProducerResult
@@ -1218,9 +1402,25 @@ evaluate_deuteros_amiga_title_callback_producer(
 
 DeuterosAmigaTitleCallbackSecondEventResult
 evaluate_deuteros_amiga_title_callback_second_event(
-    const AmigaAdf& disk, const DeuterosAmigaLoadPlan& plan,
+    const DeuterosAmigaTitleCallbackRegistrationProfile& profile,
     const DeuterosAmigaTitleCallbackSecondEventInput input) {
-    const auto profile = parse_deuteros_amiga_title_callback_registration_profile(disk, plan);
+    if (profile.callback_address != 0x1f056
+        || profile.callback_second_event_value != 2
+        || profile.callback_second_event_gate_address != 0x1ee16
+        || profile.callback_second_event_a0_word_offset != 6
+        || profile.callback_second_event_special_word != 0x00ff
+        || profile.callback_second_event_copy_source_offsets
+            != std::array<std::uint16_t, 2>{0x000a, 0x000c}
+        || profile.callback_second_event_copy_destinations
+            != std::array<std::uint32_t, 2>{0x1ee10, 0x1ee12}
+        || profile.callback_second_event_service_address != 0x20118
+        || profile.callback_second_event_mask != 0x007f
+        || profile.callback_second_event_accepted_values[0] != 0x68
+        || profile.callback_second_event_accepted_values[1] != 0x69
+        || profile.callback_second_event_transform_source_offset != 8
+        || profile.callback_second_event_transform_destination_address != 0x1ffd4) {
+        throw std::runtime_error("Unsupported Deuteros title callback second-event profile");
+    }
     DeuterosAmigaTitleCallbackSecondEventResult result;
     result.mirrored_event_address = profile.callback_event_mirror_address;
     result.mirrored_event_value = profile.callback_second_event_value;
@@ -1251,6 +1451,14 @@ evaluate_deuteros_amiga_title_callback_second_event(
     result.stop = DeuterosAmigaTitleCallbackSecondEventStop::ordinary_return;
     result.next_address = profile.callback_address + 0xfaU;
     return result;
+}
+
+DeuterosAmigaTitleCallbackSecondEventResult
+evaluate_deuteros_amiga_title_callback_second_event(
+    const AmigaAdf& disk, const DeuterosAmigaLoadPlan& plan,
+    const DeuterosAmigaTitleCallbackSecondEventInput input) {
+    return evaluate_deuteros_amiga_title_callback_second_event(
+        parse_deuteros_amiga_title_callback_registration_profile(disk, plan), input);
 }
 
 DeuterosAmigaTitleTransitionPrefix execute_deuteros_amiga_title_transition_prefix(
@@ -1826,13 +2034,27 @@ parse_deuteros_amiga_title_post_exec_state_init_profile(
         || to_hex(sha256(routine)) != routine_hash) {
         throw std::runtime_error("Unsupported Deuteros post-Exec state-init profile");
     }
+    if (0x20276U < stage.destination) {
+        throw std::runtime_error(
+            "Deuteros post-Exec source word precedes the loaded title image");
+    }
+    const auto source_offset = std::uint64_t{0x20276} - stage.destination;
+    if (source_offset > stage_bytes.size() || 2U > stage_bytes.size() - source_offset) {
+        throw std::runtime_error(
+            "Deuteros post-Exec source word is outside the hash-bound loaded title image");
+    }
+    const auto source_value = static_cast<std::uint16_t>(
+        (static_cast<std::uint16_t>(stage_bytes[source_offset]) << 8U)
+        | stage_bytes[source_offset + 1U]);
     return {caller_address, entry_address,
         0x202c4, 0x0000,
         0x2027e, 0xf690,
         0x20280, 0x00000001,
         0x20276, 0x2027c,
         entry_address + static_cast<std::uint32_t>(routine_bytes.size()),
-        std::string(caller_hash), std::string(routine_hash)};
+        std::string(caller_hash), std::string(routine_hash), source_value,
+        stage.disk_offset + static_cast<std::uint32_t>(source_offset),
+        std::string(stage_hash)};
 }
 
 DeuterosAmigaTitlePostExecThirdServiceProfile
@@ -2578,12 +2800,11 @@ parse_deuteros_amiga_title_post_exec_tail_flag_gate_first_callee_profile(
         std::string(caller_hash), std::string(routine_hash)};
 }
 
-DeuterosAmigaTitlePostExecTailFlagGateCopyCalleeProfile
-parse_deuteros_amiga_title_post_exec_tail_flag_gate_copy_callee_profile(
+DeuterosAmigaTitlePostExecTailFlagGateResponseQueueProfile
+parse_deuteros_amiga_title_post_exec_tail_flag_gate_response_queue_profile(
     const AmigaAdf& disk, const DeuterosAmigaLoadPlan& plan) {
-    // `$40638` and `$40662` both contain the same absolute JSR to `$1f238`.
-    // Bind each caller independently and retain the full local routine through
-    // RTS.  Its branch and its move/DBRA delay loop depend wholly on original RAM.
+    // `$40638` and `$40662` call the response-queue helper suffix at `$1f238`.
+    // Bind each caller independently and retain the complete hash-locked body.
     constexpr std::array<std::uint32_t, 2> caller_addresses{{0x40638, 0x40662}};
     constexpr std::uint32_t entry_address = 0x1f238;
     constexpr ExecutableByteAnchor<6> caller_bytes{"88e2b3531aa5cb582d1ed1a672f9a524c89cbdf572c7a7d77c8cc7f4e6db695d"};
@@ -2602,7 +2823,7 @@ parse_deuteros_amiga_title_post_exec_tail_flag_gate_copy_callee_profile(
     if (stage.length == 0 || !contains(caller_addresses[0], caller_bytes.size())
         || !contains(caller_addresses[1], caller_bytes.size())
         || !contains(entry_address, routine_bytes.size())) {
-        throw std::runtime_error("Deuteros post-Exec tail flag-gate copy callee lies outside original stage");
+        throw std::runtime_error("Deuteros post-Exec tail response queue lies outside original stage");
     }
     const auto stage_bytes = disk.bytes(stage.disk_offset, stage.length);
     const auto first_caller = stage_bytes.subspan(caller_addresses[0] - stage.destination, caller_bytes.size());
@@ -2618,9 +2839,9 @@ parse_deuteros_amiga_title_post_exec_tail_flag_gate_copy_callee_profile(
         throw std::runtime_error("Unsupported Deuteros post-Exec tail flag-gate copy-callee profile");
     }
     return {caller_addresses, {{caller_addresses[0] + 6U, caller_addresses[1] + 6U}},
-        entry_address, 0x1eed6, entry_address + 26U, 0x1eec0, 0x1eec0,
-        1, 0x13, entry_address + 20U, entry_address + 22U, entry_address + 22U,
-        entry_address + 26U, entry_address + 34U,
+        entry_address, 0x1eed6, entry_address + 32U, 0x1eec0, 0x1eec0,
+        20, 0x13, entry_address + 20U, entry_address + 22U, entry_address + 22U,
+        entry_address + 26U, entry_address + 32U,
         std::string(caller_hash), std::string(routine_hash)};
 }
 

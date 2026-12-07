@@ -234,7 +234,7 @@ void AtariStStxFat12Root::validate_file_chain(const AtariStStxFat12RootEntry& en
         return;
     }
     const auto cluster_bytes = static_cast<std::uint32_t>(sectors_per_cluster_) * bytes_per_sector_;
-    const auto cluster_count = (entry.size + cluster_bytes - 1U) / cluster_bytes;
+    const auto cluster_count = (entry.size - 1U) / cluster_bytes + 1U;
     const auto max_clusters = static_cast<std::uint32_t>(
         (total_sectors_ - data_start_lba_) / sectors_per_cluster_);
     if (entry.first_cluster < 2 || cluster_count > max_clusters) {
@@ -252,8 +252,49 @@ void AtariStStxFat12Root::validate_file_chain(const AtariStStxFat12RootEntry& en
         if (first_sector >= total_sectors_ || sectors_per_cluster_ > total_sectors_ - first_sector) {
             throw std::runtime_error("STX FAT12 file cluster is outside declared medium");
         }
+        const auto next = next_cluster(cluster);
+        if (index + 1U < cluster_count) {
+            cluster = next;
+        } else if (next < 0x0ff8U) {
+            throw std::runtime_error("STX FAT12 file chain has no valid end marker");
+        }
+    }
+}
+
+std::vector<std::uint8_t> AtariStStxFat12Root::read_file(const std::string_view name) const {
+    if (!fat_mirrors_match_) {
+        throw std::runtime_error("Cannot read an STX FAT12 file with divergent FAT mirrors");
+    }
+    const AtariStStxFat12RootEntry* requested = nullptr;
+    for (const auto& entry : entries_) {
+        if (entry.name != name) continue;
+        if (requested) throw std::runtime_error("Ambiguous STX FAT12 root filename");
+        requested = &entry;
+    }
+    if (!requested) throw std::runtime_error("STX FAT12 file is absent from the root");
+    validate_file_chain(*requested);
+    if (requested->size == 0) return {};
+
+    const auto cluster_bytes = static_cast<std::uint32_t>(sectors_per_cluster_)
+        * bytes_per_sector_;
+    const auto cluster_count = (requested->size - 1U) / cluster_bytes + 1U;
+    std::vector<std::uint8_t> result(requested->size);
+    std::size_t written = 0;
+    auto cluster = requested->first_cluster;
+    for (std::uint32_t index = 0; index < cluster_count; ++index) {
+        const auto first_sector = static_cast<std::uint32_t>(data_start_lba_)
+            + static_cast<std::uint32_t>(cluster - 2U) * sectors_per_cluster_;
+        for (std::uint8_t sector_index = 0; sector_index < sectors_per_cluster_; ++sector_index) {
+            if (written == result.size()) break;
+            const auto bytes = logical_sector(static_cast<std::uint16_t>(first_sector + sector_index));
+            const auto count = std::min(bytes.size(), result.size() - written);
+            std::copy_n(bytes.begin(), count, result.begin() + static_cast<std::ptrdiff_t>(written));
+            written += count;
+        }
         if (index + 1U < cluster_count) cluster = next_cluster(cluster);
     }
+    if (written != result.size()) throw std::runtime_error("Incomplete STX FAT12 file read");
+    return result;
 }
 
 } // namespace eon

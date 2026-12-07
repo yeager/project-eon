@@ -3,6 +3,16 @@
 #include "launcher.hpp"
 #include "game_text_localization.hpp"
 #include "engine/deuteros_amiga_opening.hpp"
+#include "engine/deuteros_amiga_exec_compatibility_service.hpp"
+#include "engine/deuteros_amiga_find_task_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_add_port_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_trackdisk_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_graphics_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_post_exec_graphics_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_input_device_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_response_queue_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_title_startup_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_title_initializer_eon_compatibility_service.hpp"
 #include "engine/deuteros_amiga_title_program_entry_session.hpp"
 #include "engine/deuteros_amiga_bootstrap_frame.hpp"
 #include "engine/deuteros_amiga_main_stage_frame.hpp"
@@ -22,6 +32,21 @@
 #include "engine/millennium_dos_sound_selection_session.hpp"
 #include "engine/millennium_dos_sound_driver_load_session.hpp"
 #include "engine/millennium_dos_video_driver_load_session.hpp"
+#include "engine/millennium_dos_video_driver_eon_compatibility.hpp"
+#include "engine/millennium_dos_video_function_zero_session.hpp"
+#include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
+#include "engine/millennium_dos_video_function_13_interrupt_session.hpp"
+#include "engine/millennium_dos_video_function_four_eon_compatibility.hpp"
+#include "engine/millennium_dos_virtual_vga_eon_compatibility.hpp"
+#include "engine/millennium_dos_virtual_vga_eon_palette.hpp"
+#include "engine/millennium_dos_title_memory_eon_compatibility.hpp"
+#include "engine/millennium_dos_title_file_eon_compatibility.hpp"
+#include "engine/millennium_dos_title_library_read_eon_compatibility.hpp"
+#include "engine/millennium_dos_title_dos_vector_zero_eon_compatibility.hpp"
+#include "engine/millennium_dos_title_virtual_dos_vector_policy_eon.hpp"
+#include "engine/millennium_dos_title_int15_eon_no_cassette_service.hpp"
+#include "engine/millennium_dos_title_keyboard_eon_compatibility_service.hpp"
+#include "engine/millennium_dos_virtual_vga_eon_palette_block.hpp"
 #include "engine/millennium_dos_video_function_31_session.hpp"
 #include "engine/millennium_dos_compatibility_runner.hpp"
 #include "engine/millennium_dos_title_exec_entry_session.hpp"
@@ -116,6 +141,28 @@ struct DeuterosAmigaTitleStageBoundarySnapshot {
 struct DeuterosAmigaTitleDependencyChainCheckpoint {
     std::string title_stage_sha256;
     DeuterosAmigaTitleExecBoundaryCheckpoint exec;
+    std::optional<DeuterosAmigaTitleExecCompatibilityCheckpoint>
+        native_exec_compatibility;
+    std::optional<DeuterosAmigaGraphicsEonCheckpoint>
+        native_graphics_compatibility;
+    std::optional<DeuterosAmigaPostExecGraphicsEonCheckpoint>
+        native_post_exec_graphics_compatibility;
+    std::optional<DeuterosAmigaTitleStartupEonCheckpoint>
+        native_title_startup_compatibility;
+    std::optional<DeuterosAmigaTitleInitializerEonCheckpoint>
+        native_title_initializer_compatibility;
+    std::optional<DeuterosAmigaInputDeviceEonCheckpoint>
+        native_input_device_compatibility;
+    std::optional<DeuterosAmigaInputSelectionEonCheckpoint>
+        native_input_selection_compatibility;
+    std::optional<DeuterosAmigaResponseQueueEonCheckpoint>
+        native_response_queue_compatibility;
+    std::optional<DeuterosAmigaFindTaskEonCheckpoint>
+        native_find_task_compatibility;
+    std::optional<DeuterosAmigaAddPortEonCheckpoint>
+        native_add_port_compatibility;
+    std::optional<DeuterosAmigaTrackdiskEonCheckpoint>
+        native_trackdisk_compatibility;
     std::optional<DeuterosAmigaTitleOpenLibraryBoundaryCheckpoint> open_library;
     bool custom_chip_boundary_present = false;
     std::size_t observed_custom_chip_write_count = 0;
@@ -129,6 +176,7 @@ struct DeuterosAmigaTitleDependencyChainCheckpoint {
     std::optional<DeuterosAmigaTitleFifthServiceLocalPlan> fifth_service_local_plan;
     std::optional<DeuterosAmigaMainStageLoopPrepareBodyPlan> main_stage_loop_prepare;
     std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> main_stage_loop_graphics;
+    std::optional<std::uint16_t> main_stage_initial_resource_index;
     DeuterosAmigaMainStageState main_stage_state =
         DeuterosAmigaMainStageState::awaiting_profile_two_bootstrap;
     std::uint32_t stop_before_address = 0;
@@ -221,6 +269,7 @@ struct DeuterosAmigaInterruptWorkerObservationResult {
 };
 enum class DeuterosAmigaSessionStopReason {
     external_observation,
+    eon_compatibility_boundary,
     step_limit,
     failed,
     inactive,
@@ -238,11 +287,13 @@ struct DeuterosAmigaSessionDriveResult {
 // observations remain outside the compatibility service.
 enum class MillenniumDosSessionStopReason {
     external_observation,
+    eon_compatibility_boundary,
     step_limit,
     failed,
     inactive,
 };
 enum class MillenniumDosTitleExternalObservationKind {
+    private_interrupt_result,
     dos_vector_result,
     setup_bios_result,
     far_words,
@@ -260,6 +311,12 @@ struct MillenniumDosTitleExternalObservationRequirement {
     std::uint16_t source_segment = 0;
     std::uint16_t source_offset = 0;
     std::uint16_t element_width = 0;
+    std::uint16_t title_library_segment = 0;
+    std::uint32_t title_library_cursor = 0;
+    std::uint16_t title_library_first_read_count = 0;
+    std::uint8_t descriptor_selected_mode = 0;
+    unsigned descriptor_loop_iteration = 0;
+    bool descriptor_loop_owned = false;
 };
 struct MillenniumDosSessionDriveResult {
     bool accepted = false;
@@ -271,6 +328,34 @@ struct MillenniumDosSessionDriveResult {
         external_observation_requirement;
     std::uint16_t stop_before_address = 0;
     std::string error;
+    std::optional<MillenniumDosTitleInt15EonNoCassetteResult>
+        eon_setup_int15_no_cassette;
+    struct P00CodecOutput {
+        std::uint16_t segment = 0;
+        std::uint16_t offset = 0;
+        std::uint32_t pixel_count = 0;
+        std::string pixels_sha256;
+    };
+    std::optional<P00CodecOutput> eon_p00_codec_output;
+    struct EgaPlanarOutput {
+        std::uint16_t segment = 0;
+        std::uint16_t offset = 0;
+        std::uint16_t transform_width = 0;
+        std::uint16_t transform_height = 0;
+        std::uint16_t plane_stride = 0;
+        std::uint32_t byte_count = 0;
+        unsigned descriptor_iteration = 0;
+        std::uint32_t lookup_file_offset = 0;
+        std::string bytes_sha256;
+    };
+    std::optional<EgaPlanarOutput> eon_ega_planar_output;
+    std::vector<EgaPlanarOutput> eon_ega_planar_outputs;
+    std::uint16_t title_library_segment = 0;
+    std::uint32_t title_library_cursor = 0;
+    std::uint16_t title_library_first_read_count = 0;
+    std::uint8_t descriptor_selected_mode = 0;
+    unsigned descriptor_loop_iteration = 0;
+    bool descriptor_loop_owned = false;
 };
 
 // A tagged envelope around one already-existing deterministic session driver.
@@ -532,6 +617,21 @@ struct MillenniumDosVideoDriverLoadCheckpoint {
     bool ivt_observation_matches_loaded_driver = false;
 };
 
+struct MillenniumDosVideoFunctionZeroCheckpoint {
+    std::uint64_t generation = 0;
+    std::uint16_t driver_segment = 0;
+    MillenniumDosVideoDriverKind driver_kind = MillenniumDosVideoDriverKind::ega640;
+    MillenniumDosVideoFunctionZeroState state =
+        MillenniumDosVideoFunctionZeroState::awaiting_cached_mode_query_result;
+    std::optional<MillenniumDosVideoFunctionZeroBoundary> boundary;
+    std::size_t bios_result_count = 0;
+    std::optional<MillenniumDosVideoFunctionZeroOutcome> outcome;
+};
+struct MillenniumDosVideoFunctionZeroObservationResult {
+    bool accepted = false;
+    std::string error;
+};
+
 struct MillenniumDosTitleExecPrefixObservation {
     std::uint64_t sequence = 0;
     std::uint16_t prefix_address = 0;
@@ -545,6 +645,13 @@ struct MillenniumDosTitleExecEntryObservationResult {
 struct MillenniumDosTitleInitializationObservationResult {
     bool accepted = false;
     std::string error;
+};
+
+struct MillenniumDosTitleEgaRetraceTickResult {
+    bool accepted = false;
+    std::string error;
+    std::uint64_t generation = 0;
+    std::uint64_t host_tick = 0;
 };
 // The only externally observed continuation facts after the initial title
 // file transaction.  This tagged boundary keeps UI/CLI integrations from
@@ -563,6 +670,30 @@ struct MillenniumDosTitleExecEntryRuntimeCheckpoint {
     MillenniumDosTitleExecEntryCheckpoint entry;
     std::optional<MillenniumDosTitleChildCompatibilityCheckpoint> compatibility_child;
     std::optional<MillenniumDosTitleInitializationCheckpoint> title_initialization;
+};
+
+struct MillenniumDosTitleCompatibilityRuntimeCheckpoint {
+    std::uint64_t generation = 0;
+    MillenniumDosTitleComCompatibilityCheckpoint process;
+    std::optional<MillenniumDosTitleInitializationCheckpoint> title_initialization;
+    std::optional<MillenniumDosVideoDriverEonCheckpoint> eon_video_driver;
+    std::optional<MillenniumDosVideoFunctionZeroEonCheckpoint> eon_video_function_zero;
+    std::optional<MillenniumDosVideoFunctionFourEonCheckpoint> eon_video_function_four;
+    std::optional<MillenniumDosVideoFunctionNineteenEonCheckpoint>
+        eon_video_function_nineteen;
+    std::optional<MillenniumDosVirtualVgaEonPaletteCheckpoint> eon_virtual_vga_palette;
+    std::optional<MillenniumDosTitleMemoryEonCheckpoint> eon_dos_memory_chain;
+    std::optional<MillenniumDosTitleFileEonCheckpoint> eon_dos_file_chain;
+    std::optional<MillenniumDosTitleLibraryReadEonCheckpoint> eon_dos_library_read_chain;
+    std::optional<MillenniumDosVirtualVgaEonPaletteBlockCheckpoint>
+        eon_vga_palette_block;
+    std::optional<MillenniumDosTitleDosVectorZeroEonCheckpoint>
+        eon_dos_vector_zero_prefix;
+    std::optional<MillenniumDosTitleVirtualDosVectorPolicyEonCheckpoint>
+        eon_virtual_dos_vector_policy;
+    std::optional<MillenniumDosTitleInt15EonNoCassetteResult>
+        eon_setup_int15_no_cassette;
+    std::optional<MillenniumDosVirtualVgaEonCheckpoint> eon_virtual_vga;
 };
 
 struct MillenniumDosTitleToGameCallReturnObservation {
@@ -945,10 +1076,17 @@ public:
     millennium_dos_presentation() const;
     [[nodiscard]] std::optional<MillenniumDosStartupInputSnapshot>
     millennium_dos_startup_input() const;
+    [[nodiscard]] MillenniumDosTitleKeyboardEonResult observe_millennium_dos_sdl_scan_code(
+        std::uint8_t set1_scan_code, bool key_down);
     [[nodiscard]] MillenniumDosSoundDriverLoadObservationResult observe_millennium_dos_sound_driver_load(MillenniumDosSoundDriverLoadObservation);
     [[nodiscard]] std::optional<MillenniumDosSoundDriverLoadCheckpoint> millennium_dos_sound_driver_load_checkpoint() const;
     [[nodiscard]] MillenniumDosVideoDriverLoadObservationResult observe_millennium_dos_video_driver_load(MillenniumDosVideoDriverLoadObservation);
     [[nodiscard]] std::optional<MillenniumDosVideoDriverLoadCheckpoint> millennium_dos_video_driver_load_checkpoint() const;
+    [[nodiscard]] MillenniumDosVideoFunctionZeroObservationResult
+    observe_millennium_dos_video_function_zero_bios_result(
+        MillenniumDosVideoFunctionZeroBiosResult observation);
+    [[nodiscard]] std::optional<MillenniumDosVideoFunctionZeroCheckpoint>
+    millennium_dos_video_function_zero_checkpoint() const;
     // Evaluates the hash-bound private function-$1f prefix only after the
     // loaded driver is confirmed at INT $91 and its current state byte is
     // present in owned DOS memory. This is a native capability checkpoint,
@@ -964,9 +1102,14 @@ public:
     advance_millennium_dos_title_entry_prefix(MillenniumDosTitleExecPrefixObservation);
     [[nodiscard]] std::optional<MillenniumDosTitleExecEntryRuntimeCheckpoint>
     millennium_dos_title_exec_entry_checkpoint() const;
+    [[nodiscard]] std::optional<MillenniumDosTitleCompatibilityRuntimeCheckpoint>
+    millennium_dos_title_compatibility_checkpoint() const;
     [[nodiscard]] MillenniumDosTitleInitializationObservationResult
     observe_millennium_dos_title_private_interrupt_result(
         MillenniumDosTitlePrivateInterruptResultObservation);
+    [[nodiscard]] MillenniumDosTitleEgaRetraceTickResult
+    tick_millennium_dos_title_ega_retrace(std::uint64_t expected_generation,
+        std::uint64_t host_tick);
     [[nodiscard]] MillenniumDosTitleInitializationObservationResult
     observe_millennium_dos_title_selected_callee_result(
         MillenniumDosTitleSelectedCalleeResultObservation);
@@ -1077,6 +1220,8 @@ public:
     deuteros_amiga_title_stage_boundary() const;
     [[nodiscard]] std::optional<DeuterosAmigaTitleDependencyChainCheckpoint>
     deuteros_amiga_title_dependency_chain_checkpoint() const;
+    [[nodiscard]] std::optional<DeuterosAmigaTitleExecCompatibilityCheckpoint>
+    deuteros_amiga_title_exec_compatibility_checkpoint() const;
     [[nodiscard]] std::optional<DeuterosAmigaBootstrapFrameSnapshot>
     deuteros_amiga_bootstrap_frame() const;
     [[nodiscard]] DeuterosAmigaMainStageFrame
@@ -1086,6 +1231,20 @@ public:
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult
     advance_deuteros_amiga_title_program_entry();
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult advance_deuteros_amiga_title_local_prefix();
+    [[nodiscard]] DeuterosAmigaTitleExecCompatibilityAdvanceResult
+    advance_deuteros_amiga_title_exec_compatibility();
+    [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult
+    advance_deuteros_amiga_title_graphics_eon_compatibility();
+    [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult
+    advance_deuteros_amiga_post_exec_graphics_eon_compatibility();
+    [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult
+    advance_deuteros_amiga_title_startup_eon_compatibility();
+    [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult
+    advance_deuteros_amiga_find_task_eon_compatibility();
+    [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult
+    advance_deuteros_amiga_add_port_eon_compatibility();
+    [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult
+    advance_deuteros_amiga_trackdisk_eon_open_device();
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_title_exec_return(DeuterosAmigaObservedExecReturn);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_title_open_library_return(DeuterosAmigaObservedOpenLibraryReturn);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult advance_deuteros_amiga_title_post_open_library_local_path();
@@ -1164,6 +1323,7 @@ public:
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_title_post_adjusted_repeated_nested_call_return(DeuterosAmigaObservedLocalCallReturn);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult advance_deuteros_amiga_title_post_adjusted_repeated_nested_loop();
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult advance_deuteros_amiga_title_post_adjusted_caller_indirect();
+    [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult advance_deuteros_amiga_title_initializer_eon_prefix();
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_title_post_adjusted_caller_indirect_return(DeuterosAmigaObservedTitlePostAdjustedIndirectReturn);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_title_post_adjusted_caller_37180_return(DeuterosAmigaObservedTitlePostAdjusted37180Return);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_title_post_adjusted_mode_return(DeuterosAmigaObservedLocalCallReturn);
@@ -1203,6 +1363,9 @@ public:
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_main_stage_209f0_exec_return(DeuterosAmigaObservedMainStageExecReturn);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_main_stage_cia_a_bit_set(DeuterosAmigaObservedMainStageCiaABitSet);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_main_stage_resource_load(DeuterosAmigaObservedMainStageResourceLoad);
+    [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult advance_deuteros_amiga_eon_resource_load(std::uint8_t retry_port_value);
+    [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult advance_deuteros_amiga_eon_initial_loop_service_return();
+    [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult execute_deuteros_amiga_main_stage_first_load_rgb4();
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_main_stage_loop_service_return(DeuterosAmigaObservedLocalCallReturn);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult advance_deuteros_amiga_main_stage_loop_prepare_body();
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_view_wait(DeuterosAmigaObservedViewWait);
@@ -1214,6 +1377,11 @@ public:
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_disk_transition_palette_return(DeuterosAmigaObservedDiskTransitionPaletteReturn);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_disk_transition_input(DeuterosAmigaObservedDiskTransitionInput);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_outer_input(DeuterosAmigaObservedOuterInput);
+    [[nodiscard]] DeuterosAmigaInputDeviceEonResult observe_deuteros_amiga_sdl_input_event(
+        const DeuterosAmigaInputDeviceEonHostEvent& event);
+    [[nodiscard]] DeuterosAmigaResponseQueueEonResult
+    observe_deuteros_amiga_response_queue_call(
+        const DeuterosAmigaResponseQueueCallEvidence& call);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_command_palette_return(DeuterosAmigaObservedMainStageExecReturn);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult advance_deuteros_amiga_view_selection();
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_frame_buffer(DeuterosAmigaObservedFrameBuffer);
@@ -1500,6 +1668,8 @@ private:
         MillenniumDosSoundDriverCodeSegmentProvenance provenance);
     [[nodiscard]] bool advance_millennium_dos_title_local_continuation(
         std::string& error);
+    [[nodiscard]] bool start_millennium_dos_title_eon_compatibility(
+        std::string& error);
     // Central exact-media gate for the recovered title successor. Future
     // sound-driver ownership may call this only after it has advanced the
     // same owned title session to handed_off; it is intentionally not a
@@ -1526,12 +1696,45 @@ private:
     std::optional<MillenniumDosVideoDriverLoadSession> millennium_dos_video_driver_load_;
     std::uint64_t millennium_dos_video_driver_load_generation_ = 0;
     std::uint64_t millennium_dos_video_driver_load_last_sequence_ = 0;
+    std::optional<MillenniumDosVideoFunctionZeroSession> millennium_dos_video_function_zero_;
+    std::optional<MillenniumDosVideoFunctionZeroEonCompatibilityService>
+        millennium_dos_video_function_zero_eon_compatibility_;
+    std::optional<MillenniumDosVideoFunctionFourEonCheckpoint>
+        millennium_dos_video_function_four_eon_compatibility_;
+    std::optional<MillenniumDosVideoFunctionNineteenEonCheckpoint>
+        millennium_dos_video_function_nineteen_eon_compatibility_;
+    std::optional<MillenniumDosVirtualVgaEonPaletteCheckpoint>
+        millennium_dos_virtual_vga_eon_palette_;
+    std::optional<MillenniumDosTitleMemoryEonCheckpoint>
+        millennium_dos_title_memory_eon_compatibility_;
+    std::optional<MillenniumDosTitleFileEonCheckpoint>
+        millennium_dos_title_file_eon_compatibility_;
+    std::optional<MillenniumDosTitleLibraryReadEonCheckpoint>
+        millennium_dos_title_library_read_eon_compatibility_;
+    std::optional<MillenniumDosVirtualVgaEonPaletteBlockCheckpoint>
+        millennium_dos_virtual_vga_eon_palette_block_;
+    std::optional<MillenniumDosTitleDosVectorZeroEonCheckpoint>
+        millennium_dos_title_dos_vector_zero_eon_compatibility_;
+    std::optional<MillenniumDosTitleVirtualDosVectorPolicyEonCheckpoint>
+        millennium_dos_title_virtual_dos_vector_policy_eon_;
+    std::optional<MillenniumDosTitleInt15EonNoCassetteResult>
+        millennium_dos_title_int15_eon_no_cassette_;
+    std::optional<MillenniumDosVirtualVgaEonCompatibilityService>
+        millennium_dos_virtual_vga_eon_compatibility_;
+    std::uint64_t millennium_dos_video_function_zero_generation_ = 0;
+    std::uint64_t millennium_dos_video_function_zero_last_sequence_ = 0;
     std::optional<MillenniumDosCompatibilityRunner> millennium_dos_compatibility_runner_;
     std::optional<MillenniumDosTitleExecEntrySession> millennium_dos_title_exec_entry_;
     std::optional<MillenniumDosTitleChildCompatibilityService>
         millennium_dos_title_child_compatibility_;
+    std::optional<MillenniumDosTitleComCompatibilityService>
+        millennium_dos_title_com_compatibility_;
+    std::optional<MillenniumDosVideoDriverEonCompatibilityService>
+        millennium_dos_video_driver_eon_compatibility_;
     std::optional<MillenniumDosTitleInitializationSession>
         millennium_dos_title_initialization_;
+    std::optional<MillenniumDosTitleKeyboardEonCompatibilityService>
+        millennium_dos_title_keyboard_eon_compatibility_;
     std::optional<MillenniumDosTitleToGameSession> millennium_dos_title_to_game_;
     std::uint64_t millennium_dos_title_to_game_generation_ = 0;
     std::uint64_t millennium_dos_title_to_game_last_sequence_ = 0;
@@ -1603,6 +1806,31 @@ private:
     DeuterosAmigaMainStageFrame deuteros_amiga_main_stage_frame_;
     std::uint64_t deuteros_amiga_main_stage_frame_generation_ = 0;
     std::optional<DeuterosAmigaTitleProgramEntrySnapshot> deuteros_amiga_title_program_entry_;
+    std::optional<DeuterosAmigaExecCompatibilityService>
+        deuteros_amiga_exec_compatibility_;
+    std::optional<DeuterosAmigaGraphicsEonCompatibilityService>
+        deuteros_amiga_graphics_eon_compatibility_;
+    std::optional<DeuterosAmigaPostExecGraphicsEonCompatibilityService>
+        deuteros_amiga_post_exec_graphics_eon_compatibility_;
+    std::optional<DeuterosAmigaTitleStartupEonCompatibilityService>
+        deuteros_amiga_title_startup_eon_compatibility_;
+    std::optional<NativeRuntimeMemory> deuteros_amiga_title_initializer_eon_memory_;
+    std::optional<DeuterosAmigaTitleInitializerEonCheckpoint>
+        deuteros_amiga_title_initializer_eon_checkpoint_;
+    std::optional<DeuterosAmigaInputDeviceEonCompatibilityService>
+        deuteros_amiga_input_device_eon_compatibility_;
+    std::optional<DeuterosAmigaInputSelectionEonCompatibilityService>
+        deuteros_amiga_input_selection_eon_compatibility_;
+    std::optional<DeuterosAmigaResponseQueueEonCompatibilityService>
+        deuteros_amiga_response_queue_eon_compatibility_;
+    std::optional<DeuterosAmigaFindTaskEonCompatibilityService>
+        deuteros_amiga_find_task_eon_compatibility_;
+    std::optional<DeuterosAmigaAddPortEonCompatibilityService>
+        deuteros_amiga_add_port_eon_compatibility_;
+    std::optional<DeuterosAmigaTrackdiskEonCompatibilityService>
+        deuteros_amiga_trackdisk_eon_compatibility_;
+    std::optional<DeuterosAmigaTrackdiskEonCheckpoint>
+        deuteros_amiga_trackdisk_eon_checkpoint_;
     std::optional<DeuterosAmigaOwnedDiskTransitionPlan> deuteros_amiga_disk_transition_;
     std::optional<DeuterosAmigaTitleServiceSetupLocalPlan> deuteros_amiga_title_service_setup_plan_;
     std::optional<DeuterosAmigaTitleSecondServiceLocalPlan> deuteros_amiga_title_second_service_plan_;

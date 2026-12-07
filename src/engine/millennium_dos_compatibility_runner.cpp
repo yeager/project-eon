@@ -6,10 +6,11 @@ namespace eon {
 
 MillenniumDosCompatibilityRunner::MillenniumDosCompatibilityRunner(
     const std::uint64_t generation, const std::uint64_t entry_sequence,
-    const std::uint16_t code_segment)
+    const std::uint16_t code_segment,
+    const std::uint16_t title_arena_end_segment)
     : generation_(generation), last_sequence_(entry_sequence),
       code_segment_(code_segment), paragraph_arena_(generation),
-      title_paragraph_arena_(generation, 0x3000, 0xd000) {
+      title_paragraph_arena_(generation, 0x3000, title_arena_end_segment) {
   if (generation == 0 || entry_sequence == 0 || code_segment == 0)
     throw std::runtime_error(
         "Invalid Millennium DOS compatibility process context");
@@ -48,6 +49,21 @@ MillenniumDosCompatibilityRunner::allocate_title_paragraphs(
   if (result.allocation)
     record_automatic_operation();
   return result;
+}
+MillenniumDosParagraphResizeResult
+MillenniumDosCompatibilityRunner::resize_title_paragraphs(
+    const std::uint16_t segment, const std::uint16_t paragraph_count) {
+  auto result = title_paragraph_arena_.resize_exact(segment, paragraph_count);
+  record_automatic_operation();
+  return result;
+}
+bool MillenniumDosCompatibilityRunner::owns_title_paragraph_segment(
+    const std::uint16_t segment) const noexcept {
+  return title_paragraph_arena_.owns_segment(segment);
+}
+MillenniumDosParagraphArenaCheckpoint
+MillenniumDosCompatibilityRunner::title_paragraph_arena_checkpoint() const {
+  return title_paragraph_arena_.checkpoint();
 }
 std::uint16_t
 MillenniumDosCompatibilityRunner::remaining_title_paragraphs() const {

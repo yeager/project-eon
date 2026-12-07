@@ -4,6 +4,7 @@
 #include "presentation_preferences.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -15,6 +16,10 @@ namespace eon {
 // enable host-side improvements; it must never silently become the default
 // presentation for a supplied original release.
 enum class Presentation { original, modern };
+
+// Selects an Eon-native DOS video-driver compatibility profile. This is not
+// a MILL.COM command-tail or hardware-detector observation.
+enum class MillenniumDosVideoProfilePreference : std::uint8_t { ega640, mcga };
 
 // The card launcher has no SDL dependency: keyboard, gamepad, pointer, and
 // touch routes all drive this one state machine and merely render its page.
@@ -124,6 +129,12 @@ struct LaunchRequest {
     // the existing bounded title-stage driver.
     bool native_opening_continue = false;
     std::optional<Platform> platform;
+    // Eon uses MCGA as its deterministic portable SDL video profile unless
+    // the user explicitly selects EGA640. This is compatibility policy, not
+    // recovered guest hardware state.
+    MillenniumDosVideoProfilePreference dos_video_profile =
+        MillenniumDosVideoProfilePreference::mcga;
+    bool dos_video_profile_explicit = false;
     // Language of the immutable original release, distinct from the launcher
     // UI locale above.  A release selection must never infer this from the
     // user's desktop locale or substitute another edition.

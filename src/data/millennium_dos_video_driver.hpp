@@ -25,6 +25,8 @@ struct MillenniumDosVideoDriverProfile {
     std::uint16_t function_zero_cached_mode_store_instruction = 0;
     std::uint16_t function_zero_cached_mode_known_branch_target = 0;
     std::uint16_t function_four_address = 0;
+    std::uint16_t function_nineteen_address = 0;
+    std::uint16_t function_nineteen_table_entry_address = 0;
     std::uint8_t function_zero_video_mode = 0;
     std::uint16_t function_zero_set_mode_interrupt_site = 0;
     std::uint16_t function_zero_verify_mode_interrupt_site = 0;

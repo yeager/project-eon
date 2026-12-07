@@ -1551,6 +1551,13 @@ struct DeuterosAmigaMainStageResourceLoadPlan {
     std::uint32_t return_address=0,next_call_address=0,next_call_target=0,next_return_address=0;
     bool recurring=false;
 };
+struct DeuterosAmigaEonMainStageResourceLoadPlan {
+    std::uint16_t resource_index=0;
+    std::uint8_t retry_port_value=0;
+    std::uint32_t probe_destination=0,payload_destination=0;
+    std::uint32_t return_address=0,next_call_address=0,next_call_target=0,next_return_address=0;
+    bool restart=false;
+};
 struct DeuterosAmigaMainStageLoopServiceReturnPlan {
     DeuterosAmigaObservedLocalCallReturn observation;
     std::array<std::uint32_t,3> destination_addresses{};
@@ -1597,6 +1604,7 @@ struct DeuterosAmigaMainStageLoopGraphicsPlan {
     std::array<MemoryTransferElementWidth,4> write_widths{};
     std::size_t write_count=0;
     std::uint32_t next_instruction_address=0;
+    bool d0_high_word_known=true;
     std::optional<DeuterosAmigaOwnedCommandStop> command_stop=std::nullopt;
     std::uint32_t command_palette_address=0;
     std::uint32_t outer_transition_return=0;
@@ -2426,6 +2434,12 @@ public:
     main_stage_loop_prepare_body_plan() const { return main_stage_loop_prepare_body_plan_; }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan>
     main_stage_loop_graphics_plan() const { return main_stage_loop_graphics_plan_; }
+    [[nodiscard]] std::optional<std::uint16_t> main_stage_initial_resource_index() const {
+        if(!main_stage_cia_a_bit_set_||main_stage_resource_load_
+            ||main_stage_state_!=DeuterosAmigaMainStageState::awaiting_initial_resource_load
+            ||main_stage_cia_a_bit_set_->source_word>1)return std::nullopt;
+        return main_stage_cia_a_bit_set_->source_word;
+    }
     [[nodiscard]] std::span<const std::uint8_t> main_stage_cia_prefix_code() const noexcept {
         constexpr std::size_t offset=0x17e4,length=14;
         if(main_stage_source_bytes_.size()<offset+length)return {};
@@ -4546,6 +4560,13 @@ public:
         return DeuterosAmigaTitlePostAdjustedCallerIndirectPlan{0x40536,0x20cfe,0x4053c,
             0x20cfe,0x4053e,"58b17754e42e00bee2c320083fbe09c0fe79b0bda626b71f98fc043598033752"};
     }
+    [[nodiscard]] std::optional<DeuterosAmigaTitlePostAdjustedCallerIndirectPlan>
+    pending_post_adjusted_caller_indirect_plan() const {
+        if(!post_adjusted_caller_indirect_advanced_||post_adjusted_indirect_return_)
+            return std::nullopt;
+        return DeuterosAmigaTitlePostAdjustedCallerIndirectPlan{0x40536,0x20cfe,0x4053c,
+            0x20cfe,0x4053e,"58b17754e42e00bee2c320083fbe09c0fe79b0bda626b71f98fc043598033752"};
+    }
     [[nodiscard]] std::optional<DeuterosAmigaTitlePostAdjustedIndirectReturnPlan>
     observe_post_adjusted_caller_indirect_return(
         const DeuterosAmigaObservedTitlePostAdjustedIndirectReturn&o){
@@ -5093,9 +5114,46 @@ public:
         return DeuterosAmigaMainStageResourceLoadPlan{o,0x2ad24,0x32a24,
             0x21978,0x217f8,0x22a5a,0x217fe};
     }
+    [[nodiscard]] std::optional<DeuterosAmigaEonMainStageResourceLoadPlan>
+    advance_main_stage_eon_resource_load(std::uint8_t retry_port_value,std::uint32_t restart_d0=0){
+        if(!main_stage_loop_graphics_plan_){
+            if(main_stage_state_!=DeuterosAmigaMainStageState::awaiting_initial_resource_load
+                ||!main_stage_cia_a_bit_set_||main_stage_resource_load_)
+                return std::nullopt;
+            const auto index=main_stage_cia_a_bit_set_->source_word;
+            if(index>1||(retry_port_value&0x04U)==0)
+                throw std::runtime_error("Deuteros Eon initial resource load does not match owned selection or retry input");
+            main_stage_eon_initial_resource_load_=true;
+            main_stage_state_=DeuterosAmigaMainStageState::awaiting_initial_loop_service_return;
+            return DeuterosAmigaEonMainStageResourceLoadPlan{index,retry_port_value,0x2ad24,0x32a24,
+                0x21978,0x217f8,0x22a5a,0x217fe,false};
+        }
+        if(!main_stage_loop_graphics_plan_
+            ||main_stage_loop_graphics_plan_->next_instruction_address!=0x21926)
+            return std::nullopt;
+        const auto current=*main_stage_loop_graphics_plan_;
+        const auto index=static_cast<std::uint16_t>(current.d0_value&0xffffU);
+        if(index>1||(retry_port_value&0x04U)==0)
+            throw std::runtime_error("Deuteros Eon resource load does not match owned selection or retry input");
+        const bool restart=current.outer_transition_return==0x21854||current.outer_transition_return==0x217f6;
+        auto next=current;
+        next.next_instruction_address=restart?0:0x21978;
+        next.next_call_address=restart?0x21816:0;
+        next.local_call_target=restart?0x21276:0;
+        next.next_return_address=restart?0x2181c:0;
+        if(restart){
+            next.d0_value=restart_d0;next.a0_value=0x22aaa;next.a1_value=0x22a98;
+            next.d1_value&=0xffff0000U;next.command_stop.reset();
+            next.command_palette_address=0;next.outer_transition_return=0;next.outer_fade_return=0;
+            reset_main_stage_loop_continuations();
+        }
+        main_stage_loop_graphics_plan_=next;
+        return DeuterosAmigaEonMainStageResourceLoadPlan{index,retry_port_value,0x2ad24,0x32a24,
+            0x21978,next.next_call_address,next.local_call_target,next.next_return_address,restart};
+    }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopServiceReturnPlan>
     observe_main_stage_loop_service_return(const DeuterosAmigaObservedLocalCallReturn&o){
-        if(!main_stage_resource_load_||main_stage_loop_service_return_
+        if((!main_stage_resource_load_&&!main_stage_eon_initial_resource_load_)||main_stage_loop_service_return_
             ||main_stage_state_!=DeuterosAmigaMainStageState::awaiting_initial_loop_service_return)
             return std::nullopt;
         if(o.trace_sequence<=last_command_sequence_||o.call_address!=0x217f8
@@ -5107,10 +5165,19 @@ public:
             {0x21720,0x2171e,0x210f2},{0,0,1},0x21816,0x21276,0x2181c,
             "382932f57f5d3d181f93727198a6f5b7d6fff91522eed0438778a43e8ca417d5"};
     }
+    [[nodiscard]] bool advance_main_stage_eon_initial_loop_service_return(){
+        if(!main_stage_eon_initial_resource_load_||main_stage_eon_initial_loop_service_return_
+            ||main_stage_state_!=DeuterosAmigaMainStageState::awaiting_initial_loop_service_return)
+            return false;
+        main_stage_eon_initial_loop_service_return_=true;
+        main_stage_state_=DeuterosAmigaMainStageState::awaiting_loop_prepare_body;
+        return true;
+    }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopPrepareBodyPlan>
     advance_main_stage_loop_prepare_body(const std::uint32_t a1_value=0,
         const std::uint32_t a6_value=0){
-        if(!main_stage_loop_service_return_||main_stage_loop_prepare_body_plan_
+        if((!main_stage_loop_service_return_&&!main_stage_eon_initial_loop_service_return_)
+            ||main_stage_loop_prepare_body_plan_
             ||main_stage_loop_prepare_return_)return std::nullopt;
         DeuterosAmigaMainStageLoopPrepareBodyPlan result{
             0x21276,0x32a24,0x210f4,0x32a28,0x21248,
@@ -5166,6 +5233,25 @@ public:
         else if(main_stage_state_==DeuterosAmigaMainStageState::awaiting_second_loop_graphics_return)
             main_stage_state_=DeuterosAmigaMainStageState::awaiting_loop_request_service;
         last_command_sequence_=o.trace_sequence;
+        main_stage_loop_graphics_plan_=plan;
+        return plan;
+    }
+    [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan>
+    execute_native_main_stage_first_load_rgb4(const std::uint32_t a1,const std::uint32_t a6){
+        if(!main_stage_loop_prepare_body_plan_||main_stage_loop_graphics_returns_!=0
+            ||main_stage_state_!=DeuterosAmigaMainStageState::awaiting_first_loop_graphics_return
+            ||!main_stage_loop_graphics_plan_
+            ||main_stage_loop_graphics_plan_->next_call_address!=0x21310
+            ||main_stage_loop_graphics_plan_->next_vector!=-0xc0
+            ||main_stage_loop_graphics_plan_->a0_value!=0x12e12
+            ||(main_stage_loop_graphics_plan_->d0_value&0xffffU)!=16U
+            ||main_stage_loop_graphics_plan_->a1_value==0||a1==0||a6==0
+            ||last_command_sequence_==std::numeric_limits<std::uint64_t>::max())return std::nullopt;
+        DeuterosAmigaMainStageLoopGraphicsPlan plan{0x2132a,0x2132e,0x12f12,a1,a6,0x10,-0xc0,0};
+        plan.d0_high_word_known=false;
+        ++main_stage_loop_graphics_returns_;
+        main_stage_state_=DeuterosAmigaMainStageState::awaiting_second_loop_graphics_return;
+        ++last_command_sequence_;
         main_stage_loop_graphics_plan_=plan;
         return plan;
     }
@@ -5676,7 +5762,8 @@ public:
     }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopPrepareReturnPlan>
     observe_main_stage_loop_prepare_return(const DeuterosAmigaObservedLocalCallReturn&o){
-        if(!main_stage_loop_service_return_||main_stage_loop_prepare_body_plan_
+        if((!main_stage_loop_service_return_&&!main_stage_eon_initial_loop_service_return_)
+            ||main_stage_loop_prepare_body_plan_
             ||main_stage_loop_prepare_return_)return std::nullopt;
         if(o.trace_sequence<=last_command_sequence_||o.call_address!=0x21816
             ||o.call_target!=0x21276||o.return_address!=0x2181c)
@@ -5959,6 +6046,8 @@ private:
     std::optional<DeuterosAmigaObservedMainStageCiaABitSet>
         main_stage_cia_a_bit_set_;
     std::optional<DeuterosAmigaObservedMainStageResourceLoad> main_stage_resource_load_;
+    bool main_stage_eon_initial_resource_load_=false;
+    bool main_stage_eon_initial_loop_service_return_=false;
     unsigned main_stage_loop_graphics_returns_=0;
     bool main_stage_loop_request_returned_=false;
     bool main_stage_initial_view_caller_=true;

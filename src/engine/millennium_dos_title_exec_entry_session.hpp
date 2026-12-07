@@ -15,7 +15,6 @@ enum class MillenniumDosTitleExecEntryState {
 
 enum class MillenniumDosTitleExecEntryProvenance {
     observed_process_entry,
-    eon_dos_compatibility_service,
 };
 
 struct MillenniumDosTitleExecProcessEntry {
@@ -26,6 +25,8 @@ struct MillenniumDosTitleExecProcessEntry {
     std::uint16_t parameter_block = 0;
     std::uint16_t child_entry_ip = 0;
     std::uint16_t child_code_segment = 0;
+    std::uint16_t initial_stack_segment = 0;
+    std::uint16_t initial_stack_pointer = 0;
     MillenniumDosTitleExecEntryProvenance provenance =
         MillenniumDosTitleExecEntryProvenance::observed_process_entry;
 };
@@ -42,6 +43,8 @@ struct MillenniumDosTitleExecEntryCheckpoint {
         MillenniumDosTitleExecEntryState::awaiting_child_process_entry;
     std::uint64_t last_sequence = 0;
     std::uint16_t child_code_segment = 0;
+    std::uint16_t initial_stack_segment = 0;
+    std::uint16_t initial_stack_pointer = 0;
     MillenniumDosTitleExecEntryProvenance provenance =
         MillenniumDosTitleExecEntryProvenance::observed_process_entry;
     // Value-owned so diagnostics can cross the coordinator/controller/host
@@ -71,6 +74,8 @@ private:
         MillenniumDosTitleExecEntryState::awaiting_child_process_entry;
     std::uint64_t last_sequence_ = 0;
     std::uint16_t child_code_segment_ = 0;
+    std::uint16_t initial_stack_segment_ = 0;
+    std::uint16_t initial_stack_pointer_ = 0;
     MillenniumDosTitleExecEntryProvenance provenance_ =
         MillenniumDosTitleExecEntryProvenance::observed_process_entry;
     std::vector<MillenniumDosTitleExecRegisterEffect> effects_;

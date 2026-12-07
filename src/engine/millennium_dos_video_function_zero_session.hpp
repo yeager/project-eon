@@ -176,7 +176,8 @@ struct MillenniumDosVideoFunctionZeroOutcome {
 class MillenniumDosVideoFunctionZeroSession {
 public:
     MillenniumDosVideoFunctionZeroSession(std::span<const std::uint8_t> english_driver,
-        MillenniumDosVideoDriverKind kind, std::uint8_t initial_cached_mode);
+        MillenniumDosVideoDriverKind kind, std::uint8_t initial_cached_mode,
+        std::uint64_t first_sequence = 1);
 
     [[nodiscard]] MillenniumDosVideoFunctionZeroState state() const { return state_; }
     [[nodiscard]] std::optional<MillenniumDosVideoFunctionZeroBoundary> boundary() const;

@@ -34,6 +34,12 @@ struct MillenniumDosParagraphAllocationResult {
     std::string error;
 };
 
+struct MillenniumDosParagraphResizeResult {
+    bool accepted = false;
+    std::uint16_t maximum_paragraphs = 0;
+    std::string error;
+};
+
 // A native segmented-address namespace used only by recovered DOS services.
 // Its segment values are deterministic engine keys, never captured original
 // DOS allocation results or assertions about original physical memory.
@@ -44,6 +50,9 @@ public:
         std::uint16_t end_segment_exclusive = 0xf000);
     [[nodiscard]] MillenniumDosParagraphAllocationResult allocate(
         std::uint32_t paragraph_count);
+    [[nodiscard]] MillenniumDosParagraphResizeResult resize_exact(
+        std::uint16_t segment, std::uint16_t paragraph_count);
+    [[nodiscard]] bool owns_segment(std::uint16_t segment) const noexcept;
     [[nodiscard]] MillenniumDosParagraphArenaCheckpoint checkpoint() const;
 
 private:

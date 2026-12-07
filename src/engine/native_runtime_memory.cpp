@@ -78,7 +78,8 @@ NativeRuntimeMemoryApplyResult NativeRuntimeMemory::apply(const NativeRuntimeEff
             return {false,"Runtime memory effect value exceeds its explicit width"};
         }
         if (effect.location.address_space!=NativeRuntimeAddressSpace::linear
-            && effect.location.address_space!=NativeRuntimeAddressSpace::dos_segmented) {
+            && effect.location.address_space!=NativeRuntimeAddressSpace::dos_segmented
+            && effect.location.address_space!=NativeRuntimeAddressSpace::ega_planar) {
             return {false,"Runtime memory effect address space is invalid"};
         }
         if (effect.byte_order!=NativeRuntimeByteOrder::little_endian
@@ -86,9 +87,14 @@ NativeRuntimeMemoryApplyResult NativeRuntimeMemory::apply(const NativeRuntimeEff
             return {false,"Runtime memory effect byte order is invalid"};
         }
         const auto limit=effect.location.address_space==NativeRuntimeAddressSpace::linear
-            ? linear_limit_exclusive_ : segmented_offset_limit_exclusive_;
-        if ((effect.location.address_space==NativeRuntimeAddressSpace::dos_segmented)
-                != effect.location.segment.has_value()
+            ? linear_limit_exclusive_
+            : effect.location.address_space==NativeRuntimeAddressSpace::ega_planar
+                ? 16'000U : segmented_offset_limit_exclusive_;
+        const bool segment_required = effect.location.address_space
+            != NativeRuntimeAddressSpace::linear;
+        if (segment_required != effect.location.segment.has_value()
+            || (effect.location.address_space==NativeRuntimeAddressSpace::ega_planar
+                && *effect.location.segment >= 4U)
             || effect.location.offset > limit || width > limit-effect.location.offset) {
             return {false,"Runtime memory effect location is invalid or out of bounds"};
         }

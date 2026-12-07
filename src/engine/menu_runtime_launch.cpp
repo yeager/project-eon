@@ -45,10 +45,18 @@ std::optional<MillenniumDosStartupInputSnapshot>
 LauncherRuntimeController::millennium_dos_startup_input() const {
     return coordinator_.millennium_dos_startup_input();
 }
+MillenniumDosTitleKeyboardEonResult
+LauncherRuntimeController::observe_millennium_dos_sdl_scan_code(
+    const std::uint8_t set1_scan_code, const bool key_down) {
+    return coordinator_.observe_millennium_dos_sdl_scan_code(
+        set1_scan_code, key_down);
+}
 MillenniumDosSoundDriverLoadObservationResult LauncherRuntimeController::observe_millennium_dos_sound_driver_load(MillenniumDosSoundDriverLoadObservation o){return coordinator_.observe_millennium_dos_sound_driver_load(std::move(o));}
 std::optional<MillenniumDosSoundDriverLoadCheckpoint> LauncherRuntimeController::millennium_dos_sound_driver_load_checkpoint()const{return coordinator_.millennium_dos_sound_driver_load_checkpoint();}
 MillenniumDosVideoDriverLoadObservationResult LauncherRuntimeController::observe_millennium_dos_video_driver_load(MillenniumDosVideoDriverLoadObservation o){return coordinator_.observe_millennium_dos_video_driver_load(std::move(o));}
 std::optional<MillenniumDosVideoDriverLoadCheckpoint> LauncherRuntimeController::millennium_dos_video_driver_load_checkpoint()const{return coordinator_.millennium_dos_video_driver_load_checkpoint();}
+MillenniumDosVideoFunctionZeroObservationResult LauncherRuntimeController::observe_millennium_dos_video_function_zero_bios_result(MillenniumDosVideoFunctionZeroBiosResult o){return coordinator_.observe_millennium_dos_video_function_zero_bios_result(o);}
+std::optional<MillenniumDosVideoFunctionZeroCheckpoint> LauncherRuntimeController::millennium_dos_video_function_zero_checkpoint()const{return coordinator_.millennium_dos_video_function_zero_checkpoint();}
 std::optional<MillenniumDosCompatibilityRunnerCheckpoint> LauncherRuntimeController::tick_millennium_dos_compatibility_runner(){return coordinator_.tick_millennium_dos_compatibility_runner();}
 MillenniumDosSessionDriveResult LauncherRuntimeController::drive_millennium_dos_session(const std::uint32_t step_limit){return coordinator_.drive_millennium_dos_session(step_limit);}
 MillenniumDosTitleExecEntryObservationResult LauncherRuntimeController::observe_millennium_dos_title_child_process_entry(MillenniumDosTitleExecProcessEntry o){return coordinator_.observe_millennium_dos_title_child_process_entry(o);}
@@ -66,6 +74,7 @@ LauncherRuntimeController::observe_millennium_dos_native_bios_interrupt_return(
 }
 MillenniumDosTitleExecEntryObservationResult LauncherRuntimeController::advance_millennium_dos_title_entry_prefix(MillenniumDosTitleExecPrefixObservation o){return coordinator_.advance_millennium_dos_title_entry_prefix(o);}
 std::optional<MillenniumDosTitleExecEntryRuntimeCheckpoint> LauncherRuntimeController::millennium_dos_title_exec_entry_checkpoint()const{return coordinator_.millennium_dos_title_exec_entry_checkpoint();}
+std::optional<MillenniumDosTitleCompatibilityRuntimeCheckpoint> LauncherRuntimeController::millennium_dos_title_compatibility_checkpoint()const{return coordinator_.millennium_dos_title_compatibility_checkpoint();}
 MillenniumDosTitleInitializationObservationResult LauncherRuntimeController::observe_millennium_dos_title_private_interrupt_result(MillenniumDosTitlePrivateInterruptResultObservation o){return coordinator_.observe_millennium_dos_title_private_interrupt_result(o);}
 MillenniumDosTitleInitializationObservationResult LauncherRuntimeController::observe_millennium_dos_title_selected_callee_result(MillenniumDosTitleSelectedCalleeResultObservation o){return coordinator_.observe_millennium_dos_title_selected_callee_result(o);}
 MillenniumDosTitleInitializationObservationResult LauncherRuntimeController::observe_millennium_dos_title_bios_result(MillenniumDosTitleBiosResultObservation o){return coordinator_.observe_millennium_dos_title_bios_result(o);}
@@ -312,6 +321,13 @@ DeuterosAmigaVblankTickResult LauncherRuntimeController::tick_deuteros_amiga_vbl
     const std::uint64_t expected_generation) {
     return coordinator_.tick_deuteros_amiga_vblank(expected_generation);
 }
+
+MillenniumDosTitleEgaRetraceTickResult
+LauncherRuntimeController::tick_millennium_dos_title_ega_retrace(
+    const std::uint64_t expected_generation, const std::uint64_t host_tick) {
+    return coordinator_.tick_millennium_dos_title_ega_retrace(
+        expected_generation, host_tick);
+}
 ActiveNativeSessionDriveResult
 LauncherRuntimeController::drive_active_native_session(const std::uint32_t step_limit) {
     return coordinator_.drive_active_native_session(step_limit);
@@ -347,6 +363,10 @@ std::optional<DeuterosAmigaTitleDependencyChainCheckpoint>
 LauncherRuntimeController::deuteros_amiga_title_dependency_chain_checkpoint() const {
     return coordinator_.deuteros_amiga_title_dependency_chain_checkpoint();
 }
+std::optional<DeuterosAmigaTitleExecCompatibilityCheckpoint>
+LauncherRuntimeController::deuteros_amiga_title_exec_compatibility_checkpoint() const {
+    return coordinator_.deuteros_amiga_title_exec_compatibility_checkpoint();
+}
 #define EON_LAUNCHER_DEUTEROS_TITLE(name,signature,arg) DeuterosAmigaTitleDependencyObservationResult LauncherRuntimeController::name signature { return coordinator_.name arg; }
 std::optional<DeuterosAmigaBootstrapFrameSnapshot>
 LauncherRuntimeController::deuteros_amiga_bootstrap_frame() const {
@@ -363,6 +383,10 @@ LauncherRuntimeController::deuteros_amiga_title_program_entry() const {
 DeuterosAmigaTitleDependencyObservationResult
 LauncherRuntimeController::advance_deuteros_amiga_title_program_entry(){
     return coordinator_.advance_deuteros_amiga_title_program_entry();
+}
+DeuterosAmigaTitleExecCompatibilityAdvanceResult
+LauncherRuntimeController::advance_deuteros_amiga_title_exec_compatibility() {
+    return coordinator_.advance_deuteros_amiga_title_exec_compatibility();
 }
 EON_LAUNCHER_DEUTEROS_TITLE(advance_deuteros_amiga_title_local_prefix,(),())
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_title_exec_return,(const DeuterosAmigaObservedExecReturn o),(o))
@@ -443,6 +467,7 @@ EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_title_post_adjusted_repeated_
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_title_post_adjusted_repeated_nested_call_return,(const DeuterosAmigaObservedLocalCallReturn o),(o))
 EON_LAUNCHER_DEUTEROS_TITLE(advance_deuteros_amiga_title_post_adjusted_repeated_nested_loop,(),())
 EON_LAUNCHER_DEUTEROS_TITLE(advance_deuteros_amiga_title_post_adjusted_caller_indirect,(),())
+EON_LAUNCHER_DEUTEROS_TITLE(advance_deuteros_amiga_title_initializer_eon_prefix,(),())
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_title_post_adjusted_caller_indirect_return,(const DeuterosAmigaObservedTitlePostAdjustedIndirectReturn o),(o))
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_title_post_adjusted_caller_37180_return,(const DeuterosAmigaObservedTitlePostAdjusted37180Return o),(o))
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_title_post_adjusted_mode_return,(const DeuterosAmigaObservedLocalCallReturn o),(o))
@@ -476,6 +501,9 @@ EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_209ca_exec_return,
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_209f0_exec_return,(const DeuterosAmigaObservedMainStageExecReturn o),(o))
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_cia_a_bit_set,(const DeuterosAmigaObservedMainStageCiaABitSet o),(o))
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_resource_load,(const DeuterosAmigaObservedMainStageResourceLoad o),(o))
+EON_LAUNCHER_DEUTEROS_TITLE(advance_deuteros_amiga_eon_resource_load,(const std::uint8_t value),(value))
+EON_LAUNCHER_DEUTEROS_TITLE(advance_deuteros_amiga_eon_initial_loop_service_return,(),())
+EON_LAUNCHER_DEUTEROS_TITLE(execute_deuteros_amiga_main_stage_first_load_rgb4,(),())
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_loop_service_return,(const DeuterosAmigaObservedLocalCallReturn o),(o))
 EON_LAUNCHER_DEUTEROS_TITLE(advance_deuteros_amiga_main_stage_loop_prepare_body,(),())
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_view_wait,(const DeuterosAmigaObservedViewWait o),(o))
@@ -499,6 +527,17 @@ EON_LAUNCHER_DEUTEROS_TITLE(execute_deuteros_amiga_main_stage_load_rgb4,(),())
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_loop_prepare_return,(const DeuterosAmigaObservedLocalCallReturn o),(o))
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_loop_scheduler_return,(const DeuterosAmigaObservedLocalCallReturn o),(o))
 #undef EON_LAUNCHER_DEUTEROS_TITLE
+
+DeuterosAmigaInputDeviceEonResult
+LauncherRuntimeController::observe_deuteros_amiga_sdl_input_event(
+    const DeuterosAmigaInputDeviceEonHostEvent& event) {
+    return coordinator_.observe_deuteros_amiga_sdl_input_event(event);
+}
+DeuterosAmigaResponseQueueEonResult
+LauncherRuntimeController::observe_deuteros_amiga_response_queue_call(
+    const DeuterosAmigaResponseQueueCallEvidence& call) {
+    return coordinator_.observe_deuteros_amiga_response_queue_call(call);
+}
 
 DeuterosAmigaTitleDisplayTraceAdmission
 LauncherRuntimeController::admit_active_deuteros_amiga_title_display_trace(

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <string_view>
 #include <stdexcept>
 
 namespace eon {
@@ -14,6 +15,20 @@ MillenniumDosVideoFunction13InterruptSession::MillenniumDosVideoFunction13Interr
     const MillenniumDosVideoDriverKind kind,
     const std::uint16_t driver_segment)
     : kind_(kind), driver_segment_(driver_segment), retrace_(english_driver, kind) {
+    if (kind_ == MillenniumDosVideoDriverKind::ega640) {
+        constexpr std::size_t handler_offset = 0x0d37;
+        constexpr std::size_t handler_prefix_size = 14;
+        constexpr std::string_view expected_handler_sha =
+            "3bc140d91abbde582da6b63df063ad9ca92aeea2fd74d285d5eda8e9aa24f440";
+        const auto profile = parse_millennium_dos_video_driver(
+            english_driver,MillenniumDosVideoDriverKind::ega640);
+        if (profile.function_thirteen_address != handler_offset
+            || english_driver.size() - handler_offset < handler_prefix_size
+            || to_hex(sha256(english_driver.subspan(handler_offset,handler_prefix_size)))
+                != expected_handler_sha) {
+            throw std::runtime_error("Unsupported English EGA640 function-$13 DX return prefix");
+        }
+    }
     if (kind_ == MillenniumDosVideoDriverKind::mcga) {
         constexpr std::size_t callback_offset = 0x0d22;
         constexpr std::size_t callback_size = 0x13;

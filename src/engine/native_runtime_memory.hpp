@@ -15,7 +15,7 @@ namespace eon {
 
 struct MillenniumDosBdfCheckpoint;
 
-enum class NativeRuntimeAddressSpace : std::uint8_t { linear, dos_segmented };
+enum class NativeRuntimeAddressSpace : std::uint8_t { linear, dos_segmented, ega_planar };
 enum class NativeRuntimeByteOrder : std::uint8_t { little_endian, big_endian };
 
 struct NativeRuntimeLocation {

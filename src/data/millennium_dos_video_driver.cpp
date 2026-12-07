@@ -44,16 +44,18 @@ MillenniumDosVideoDriverProfile parse_driver_profile(
     const auto function_four = little16(bytes, dispatch + 8);
     const auto function_six = little16(bytes, dispatch + 12);
     const auto function_thirteen = little16(bytes, dispatch + 0x26);
+    const auto function_nineteen = little16(bytes, dispatch + 0x32);
     const auto function_thirty_one = little16(bytes, dispatch + 0x3e);
     const auto expected_zero = static_cast<std::uint16_t>(ega ? 0x1c8 : 0x1e6);
     const auto expected_four = static_cast<std::uint16_t>(ega ? 0xc17 : 0x815);
     const auto expected_six = static_cast<std::uint16_t>(ega ? 0x8a6 : 0x705);
     const auto expected_thirteen = static_cast<std::uint16_t>(ega ? 0xd37 : 0x905);
+    const auto expected_nineteen = static_cast<std::uint16_t>(ega ? 0x234 : 0x9ee);
     const auto expected_thirty_one = static_cast<std::uint16_t>(ega ? 0x235 : 0x24c);
     const auto mode = static_cast<std::uint8_t>(ega ? 0x0e : 0x13);
     const auto state = static_cast<std::uint16_t>(ega ? 0x8d : 0xaf);
     if (function_zero != expected_zero || function_four != expected_four || function_six != expected_six
-        || function_thirteen != expected_thirteen
+        || function_thirteen != expected_thirteen || function_nineteen != expected_nineteen
         || function_thirty_one != expected_thirty_one) {
         throw std::runtime_error("Unsupported Millennium DOS video-driver dispatch targets");
     }
@@ -110,6 +112,8 @@ MillenniumDosVideoDriverProfile parse_driver_profile(
         .function_zero_cached_mode_store_instruction = static_cast<std::uint16_t>(function_zero + 0x10),
         .function_zero_cached_mode_known_branch_target = static_cast<std::uint16_t>(function_zero + 0x13),
         .function_four_address = function_four,
+        .function_nineteen_address = function_nineteen,
+        .function_nineteen_table_entry_address = static_cast<std::uint16_t>(dispatch + 0x32),
         .function_zero_video_mode = mode,
         .function_zero_set_mode_interrupt_site = static_cast<std::uint16_t>(function_zero + 0x16),
         .function_zero_verify_mode_interrupt_site = static_cast<std::uint16_t>(

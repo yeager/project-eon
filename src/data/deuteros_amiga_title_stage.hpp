@@ -4,8 +4,10 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace eon {
@@ -191,6 +193,35 @@ struct DeuterosAmigaTitleStageProfile {
     std::uint32_t bootstrap_profile_five_common_tail_address = 0;
 };
 
+// Static action-dispatch facts for the title's recurring $40574 loop. The
+// table targets are exact original pointers; their high-level actions remain
+// unclassified until each target's caller and inputs are recovered.
+struct DeuterosAmigaTitleActionDispatchProfile {
+    std::uint32_t selector_identity_address = 0x22292;
+    std::uint32_t selector_index_address = 0x2229e;
+    std::uint32_t dispatch_table_address = 0x212b0;
+    std::uint32_t dispatch_call_address = 0x2238e;
+    std::uint32_t dispatch_target_load_address = 0x22384;
+    std::array<std::uint32_t, 16> target_addresses{};
+    std::uint32_t upper_hit_map_address = 0x214d8;
+    std::uint32_t upper_hit_map_records_address = 0x214de;
+    std::uint32_t upper_hit_map_record_pointer = 0x1301a;
+    std::array<std::pair<std::uint16_t, std::uint16_t>, 8> upper_hit_map_entries{};
+    std::uint32_t lower_hit_map_address = 0x214fe;
+    std::array<std::uint16_t, 14> lower_hit_map_words{};
+    std::string dispatch_table_sha256;
+    std::string caller_sha256;
+    std::string upper_hit_map_sha256;
+    std::string lower_hit_map_sha256;
+};
+
+// Validates the exact title-stage selector-to-function-pointer table and the
+// local indirect-call sequence. It does not read runtime selector values,
+// dispatch a target, or assign gameplay meaning to any table entry.
+[[nodiscard]] DeuterosAmigaTitleActionDispatchProfile
+parse_deuteros_amiga_title_action_dispatch_profile(
+    const AmigaAdf& disk, const DeuterosAmigaLoadPlan& plan);
+
 // The wholly local prefix of the timer-gated $4069a transition, ending just
 // before its first graphics.library vector. This represents only the original
 // in-memory writes and call ABI; it neither calls a library nor presents a
@@ -242,6 +273,29 @@ struct DeuterosAmigaTitleZeroResponseLoop {
     std::vector<std::uint16_t> custom_write_words;
     std::uint32_t return_loop_address = 0;
 };
+
+struct DeuterosAmigaTitleZeroResponseLoopStep {
+    std::uint32_t call_address = 0;
+    std::uint32_t return_address = 0;
+    std::uint8_t response_low_byte = 0;
+    std::uint16_t state_word_before = 0;
+    std::uint16_t state_word_after = 0;
+    std::optional<std::pair<std::uint32_t, std::uint16_t>> state_word_write;
+    std::optional<std::pair<std::uint32_t, std::uint16_t>> custom_register_write;
+    std::uint32_t next_address = 0;
+    bool stopped_at_external_boundary = false;
+};
+
+// Advances one byte through the hash-locked title response loop. The original
+// loop and caller bytes are checked on every step; state and custom-register
+// effects are returned as Eon-owned intent, never as an original execution.
+[[nodiscard]] DeuterosAmigaTitleZeroResponseLoopStep
+evaluate_deuteros_amiga_title_zero_response_loop_step(
+    std::span<const std::uint8_t> original_stage_bytes,
+    std::uint32_t stage_destination,
+    std::uint32_t call_address,
+    std::uint16_t state_word,
+    std::uint8_t helper_response_low_byte);
 
 // The hash-locked local response tail after the title transition returns. The
 // unresolved helper's low-byte responses are supplied by the caller; no helper
@@ -430,6 +484,9 @@ struct DeuterosAmigaTitlePostExecStateInitProfile {
     std::uint32_t return_address = 0;
     std::string caller_sha256;
     std::string routine_sha256;
+    std::uint16_t copied_word_source_initial_value = 0;
+    std::uint32_t copied_word_source_file_offset = 0;
+    std::string loaded_stage_sha256;
 };
 
 [[nodiscard]] DeuterosAmigaTitlePostExecStateInitProfile
@@ -873,33 +930,32 @@ struct DeuterosAmigaTitlePostExecTailFlagGateFirstCalleeProfile {
 parse_deuteros_amiga_title_post_exec_tail_flag_gate_first_callee_profile(
     const AmigaAdf& disk, const DeuterosAmigaLoadPlan& plan);
 
-// Both remaining direct calls in the post-Exec tail flag gate enter this
-// return-bounded local routine.  It conditionally transfers one byte between
-// two original runtime pointers, then performs a D1-based delay loop and
-// increments the gate cell.  The original cell contents and branch result are
-// unavailable, so this is provenance only:
-// Project Eon neither reads nor writes either address and never executes it.
-struct DeuterosAmigaTitlePostExecTailFlagGateCopyCalleeProfile {
+// Caller-specific view of the local response-queue helper suffix at $1f238.
+// A zero pending word returns zero at $1f258 without a write. A nonzero word
+// returns the first byte, shifts twenty following bytes down, decrements the
+// count, and returns at $1f258. This profile records hash-bound code/callers;
+// Eon runtime execution is handled separately by its explicitly gated service.
+struct DeuterosAmigaTitlePostExecTailFlagGateResponseQueueProfile {
     std::array<std::uint32_t, 2> caller_addresses{};
     std::array<std::uint32_t, 2> caller_continuation_addresses{};
     std::uint32_t entry_address = 0;
-    std::uint32_t gate_word_address = 0;
+    std::uint32_t pending_word_address = 0;
     std::uint32_t zero_branch_target = 0;
     std::uint32_t source_address = 0;
     std::uint32_t destination_address = 0;
-    std::uint16_t transferred_byte_count = 0;
-    std::uint8_t delay_loop_counter = 0;
+    std::uint16_t shifted_byte_count = 0;
+    std::uint8_t copy_loop_initial_counter = 0;
     std::uint32_t copy_loop_address = 0;
     std::uint32_t copy_loop_branch_address = 0;
     std::uint32_t copy_loop_branch_target = 0;
-    std::uint32_t increment_address = 0;
-    std::uint32_t terminal_return_address = 0;
+    std::uint32_t pending_decrement_instruction_address = 0;
+    std::uint32_t terminal_rts_instruction_address = 0;
     std::string caller_sha256;
     std::string routine_sha256;
 };
 
-[[nodiscard]] DeuterosAmigaTitlePostExecTailFlagGateCopyCalleeProfile
-parse_deuteros_amiga_title_post_exec_tail_flag_gate_copy_callee_profile(
+[[nodiscard]] DeuterosAmigaTitlePostExecTailFlagGateResponseQueueProfile
+parse_deuteros_amiga_title_post_exec_tail_flag_gate_response_queue_profile(
     const AmigaAdf& disk, const DeuterosAmigaLoadPlan& plan);
 
 // The first common internal setup callee opens the literal
@@ -1010,10 +1066,10 @@ struct DeuterosAmigaTitleResponseQueueResult {
     std::uint32_t return_address = 0;
 };
 
-// Hash-locked facts from the original title callback registration and its
-// locally visible event-one/event-two routes. These record only descriptor
-// operands and caller-owned A0 offsets seen in instructions; they do not
-// identify the Exec service, callback ABI, device, or event meanings.
+// Hash-locked facts from the original title input-device setup and its locally
+// visible event-one/event-two callback routes. These identify the static
+// AddPort/OpenDevice/SendIO operands but do not assert successful returns,
+// callback ABI, host-input mapping, or event meanings.
 struct DeuterosAmigaTitleCallbackRegistrationProfile {
     std::uint32_t registration_entry_address = 0;
     std::uint32_t descriptor_address = 0;
@@ -1053,6 +1109,14 @@ struct DeuterosAmigaTitleCallbackRegistrationProfile {
     std::uint32_t callback_destination_address = 0;
     std::string registration_sha256;
     std::string callback_sha256;
+    std::uint32_t reply_port_address = 0;
+    std::uint32_t add_port_call_address = 0;
+    std::int16_t add_port_exec_vector = 0;
+    std::uint32_t add_port_return_address = 0;
+    std::uint32_t input_device_name_address = 0;
+    std::string input_device_name;
+    std::uint32_t open_device_call_address = 0;
+    std::int16_t open_device_exec_vector = 0;
 };
 
 // Controlled inputs for the callback's one-byte producer route only. These
@@ -1296,12 +1360,23 @@ parse_deuteros_amiga_title_callback_registration_profile(
 // host input, or writes the original title-stage queue.
 [[nodiscard]] DeuterosAmigaTitleCallbackProducerResult
 evaluate_deuteros_amiga_title_callback_producer(
+    const DeuterosAmigaTitleCallbackRegistrationProfile& profile,
+    DeuterosAmigaTitleCallbackProducerInput input,
+    std::span<const std::uint8_t> source_table);
+
+[[nodiscard]] DeuterosAmigaTitleCallbackProducerResult
+evaluate_deuteros_amiga_title_callback_producer(
     const AmigaAdf& disk, const DeuterosAmigaLoadPlan& plan,
     DeuterosAmigaTitleCallbackProducerInput input);
 
 // Evaluates only the callback's locally decoded byte-two arm using explicit
 // caller-frame and gate inputs. It never invokes the $20118 service, registers
 // a callback, maps host input, or writes title-stage cells.
+[[nodiscard]] DeuterosAmigaTitleCallbackSecondEventResult
+evaluate_deuteros_amiga_title_callback_second_event(
+    const DeuterosAmigaTitleCallbackRegistrationProfile& profile,
+    DeuterosAmigaTitleCallbackSecondEventInput input);
+
 [[nodiscard]] DeuterosAmigaTitleCallbackSecondEventResult
 evaluate_deuteros_amiga_title_callback_second_event(
     const AmigaAdf& disk, const DeuterosAmigaLoadPlan& plan,

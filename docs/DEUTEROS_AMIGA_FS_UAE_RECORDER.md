@@ -76,11 +76,12 @@ applied against the separately retained v18 observer header and CPU source;
 the patched pre-build files have SHA-256
 `675972bb134dba2d6a05641492aea8c72d7d5af86f228073b3026ccb80f9538a` and
 `475b728a50db55653f9ebf3dab2a26a4a476d57443fbe56749e8ff9b06e4b30c`,
-respectively. The x86_64 result reports FS-UAE `3.2.35`. Its `libuae.a`
-member list is identical to v17, and the retained archive comparison reports
-only `newcpu.o` differs. The patch, binary, and build log remain in
-`/home/trv2/.cache/project-eon-tools/v19-late-window-20261006/`; no emulator
-was launched and no game media was accessed during this build review.
+respectively. The historical x86_64 result reports FS-UAE `3.2.35`. Its
+`libuae.a` member list is identical to v17, and the retained archive comparison
+reports only `newcpu.o` differs. A 2026-12-06 cache recheck did not find that
+historical binary at the documented path; see the restoration audit below.
+No emulator was launched and no game media was accessed during the original
+build review.
 
 V19 preserves the existing raw-PC and selector-dispatch files and writes
 additional observations to separate `late-input-pc.txt` and
@@ -94,6 +95,31 @@ grammars, caps, and joins. These bounds address the earlier input-phase
 establish recorder chronology and observed cell bytes only: delivery does not
 prove that the guest polled or accepted an event, and cell bytes do not prove
 a branch meaning, display update, or playable state.
+
+### 2026-12-06 recorder restoration and visible-input recheck
+
+The documented v19 executable was absent from trv2's scoped tool cache. The
+v19 source patch was recovered from the local external cache and its SHA-256
+matched the value above. Rebuilt candidates from the matching patched sources
+did not match the reviewed pin: GCC 15.3 produced 61,987,496 bytes with SHA-256
+`c2f888ab037f7f85321dae4744370373ff5ea5e3a4b8ba45b8e6536cfb75ab26`; an
+isolated GCC 15.2.0 toolchain produced 63,744,312 bytes with SHA-256
+`a2d266b53e8bc73da7538191e9fa5ce13a77e6ba35143435fc40fa5c2bc93967`.
+Neither candidate was admitted or launched. The temporary source build,
+toolchain and both mismatched binaries were removed after the checks to recover
+trv2 disk space.
+
+Running the current repository locator against trv2's cache found the exact
+reviewed v24 and v25 executables. The v25 path is
+`/home/trv2/.cache/project-eon-tools/deuteros-recorder-v24-20261127/source/fs-uae`,
+61,978,520 bytes, SHA-256
+`c6fe574f8b7b508770bac46602f6664a7b7fecf549fac1b31061146d0369ea09`. A fresh
+visible v25 physical-input attempt used the hash-recognised disk 1, disk 2 and
+Kickstart archives from `~/.projecteon`, read only. The runner rejected the
+attempt because no non-empty host-input receipt was delivered. Its output was
+removed as an inadmissible physical-input capture. The three original archive
+hashes still matched their reviewed values after the attempt. This recheck
+therefore admits no input, title trace, gameplay state or parity evidence.
 
 The FS-UAE configuration file must be passed as the positional command-line
 argument. `--config=…` is not a FS-UAE configuration-file option and is known

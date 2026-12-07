@@ -1,5 +1,6 @@
 #include "engine/millennium_dos_paragraph_arena.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 
 namespace eon {
@@ -32,6 +33,27 @@ MillenniumDosParagraphAllocationResult MillenniumDosParagraphArena::allocate(
     next_segment_=static_cast<std::uint16_t>(next+paragraph_count);
     allocations_.push_back(allocation);
     return {allocation,{}};
+}
+
+MillenniumDosParagraphResizeResult MillenniumDosParagraphArena::resize_exact(
+    const std::uint16_t segment, const std::uint16_t paragraph_count) {
+    for (const auto& allocation : allocations_) {
+        if (allocation.segment == segment) {
+            if (allocation.paragraph_count != paragraph_count) {
+                return {false, allocation.paragraph_count,
+                    "Compatibility arena only admits an unchanged exact block resize"};
+            }
+            return {true, allocation.paragraph_count, {}};
+        }
+    }
+    return {false, static_cast<std::uint16_t>(end_segment_exclusive_ - next_segment_),
+        "Compatibility arena does not own the requested block segment"};
+}
+
+bool MillenniumDosParagraphArena::owns_segment(const std::uint16_t segment) const noexcept {
+    return std::ranges::any_of(allocations_, [segment](const auto& allocation) {
+        return allocation.segment == segment;
+    });
 }
 
 MillenniumDosParagraphArenaCheckpoint MillenniumDosParagraphArena::checkpoint() const {

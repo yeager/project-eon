@@ -321,7 +321,7 @@ jobs:
         run: brew install cmake ninja sdl3 zlib libpng
       - name: Build native application bundle
         env:
-          PACKAGE_VERSION: ${{ inputs.package_version || format('0.1.8.{0}', github.run_number) }}
+          PACKAGE_VERSION: ${{ inputs.package_version || format('0.1.9.{0}', github.run_number) }}
         run: |
           if [[ ! "$PACKAGE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
             echo "Invalid macOS bundle version: $PACKAGE_VERSION" >&2
@@ -649,7 +649,7 @@ jobs:
       - name: Create Inno Setup installer
         shell: pwsh
         env:
-          PACKAGE_VERSION: ${{ inputs.package_version || format('0.1.8-ci.{0}', github.run_number) }}
+          PACKAGE_VERSION: ${{ inputs.package_version || format('0.1.9-ci.{0}', github.run_number) }}
         run: |
           if ($env:PACKAGE_VERSION -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-ci\.[0-9]+)?$') {
             throw "Invalid package version"

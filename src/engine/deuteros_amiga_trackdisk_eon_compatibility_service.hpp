@@ -1,0 +1,108 @@
+#pragma once
+
+#include "data/amiga_adf.hpp"
+
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+
+namespace eon {
+
+struct DeuterosAmigaTrackdiskOpenCall {
+    std::uint32_t call_address = 0;
+    std::int16_t exec_vector = 0;
+    std::uint32_t device_name_address = 0;
+    std::string_view device_name;
+    std::uint32_t io_request_address = 0;
+    std::uint32_t unit = 0;
+    std::uint32_t flags = 0;
+    std::uint32_t return_address = 0;
+};
+
+struct DeuterosAmigaTrackdiskReadCall {
+    std::uint32_t call_address = 0;
+    std::int16_t exec_vector = 0;
+    std::uint32_t return_address = 0;
+    std::uint32_t io_request_address = 0;
+    std::uint16_t command = 0;
+    std::uint32_t unit = 0;
+    std::uint32_t disk_offset = 0;
+    std::uint32_t buffer_address = 0;
+    std::uint32_t length = 0;
+};
+
+struct DeuterosAmigaTrackdiskEonResult {
+    bool accepted = false;
+    std::string error;
+    std::span<const std::uint8_t> bytes;
+    std::uint32_t request_ordinal = 0;
+};
+
+enum class DeuterosAmigaTrackdiskEonRuntimeProvenance : std::uint8_t {
+    eon_virtual_read_only_disk1_device,
+};
+
+struct DeuterosAmigaTrackdiskEonCheckpoint {
+    std::uint64_t generation = 0;
+    DeuterosAmigaTrackdiskEonRuntimeProvenance provenance =
+        DeuterosAmigaTrackdiskEonRuntimeProvenance::eon_virtual_read_only_disk1_device;
+    std::string disk_sha256;
+    std::string data_disk_sha256;
+    std::uint32_t open_device_call_address = 0x20732;
+    std::uint32_t open_device_request_address = 0x205e4;
+    std::uint32_t eon_open_device_result = 0;
+    std::uint32_t stop_before_address = 0x2072e;
+    std::uint32_t second_open_device_call_address = 0;
+    std::uint32_t second_open_device_request_address = 0;
+    std::uint32_t second_open_device_unit = 0;
+    bool second_open_device_call_verified = false;
+    bool second_open_device_result_fabricated = false;
+    std::uint32_t completed_read_count = 0;
+    bool opened = false;
+    std::uint32_t eon_data_open_device_result = 0;
+    bool data_disk_opened = false;
+    bool data_disk_open_result_is_eon_policy = false;
+    bool original_data_open_device_result_observed = false;
+    bool disk_source_mutated = false;
+    bool original_open_device_result_observed = false;
+    bool original_exec_boundary_mutated = false;
+};
+
+// Eon-native, read-only media service for the hash-identified Deuteros
+// English Disk 1. The source ADF remains borrowed and immutable. This is a
+// deliberately narrow device contract, not an Amiga trackdisk emulator.
+class DeuterosAmigaTrackdiskEonCompatibilityService {
+public:
+    static constexpr std::string_view disk_sha256 =
+        "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38";
+    static constexpr std::string_view data_disk_sha256 =
+        "99909db1e190be02e049084743af44f00e331be6bf2d97b4831ada5fe4c30b4a";
+
+    explicit DeuterosAmigaTrackdiskEonCompatibilityService(const AmigaAdf& selected_disk);
+    DeuterosAmigaTrackdiskEonCompatibilityService(
+        const AmigaAdf& selected_disk, const AmigaAdf& selected_data_disk);
+
+    [[nodiscard]] DeuterosAmigaTrackdiskEonResult open_device(
+        const DeuterosAmigaTrackdiskOpenCall& call);
+    // Eon's explicitly owned unit-1 policy accepts OpenDevice only for the
+    // exact clean custom DEU data disk. It does not claim an original result
+    // or imply that a data format/read contract has been recovered.
+    [[nodiscard]] DeuterosAmigaTrackdiskEonResult open_data_device(
+        const DeuterosAmigaTrackdiskOpenCall& call);
+    [[nodiscard]] DeuterosAmigaTrackdiskEonResult read(
+        const DeuterosAmigaTrackdiskReadCall& call);
+    [[nodiscard]] bool opened() const noexcept { return opened_; }
+    [[nodiscard]] std::uint32_t completed_read_count() const noexcept { return completed_reads_; }
+
+private:
+    const AmigaAdf* disk_ = nullptr;
+    const AmigaAdf* data_disk_ = nullptr;
+    bool opened_ = false;
+    bool data_opened_ = false;
+    std::uint32_t read_request_address_ = 0;
+    std::uint32_t completed_reads_ = 0;
+};
+
+} // namespace eon

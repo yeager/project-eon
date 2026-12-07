@@ -1096,7 +1096,7 @@ MillenniumAtariPostConfigEntrySession::observe_gemdos_fopen(
     }
     // EON_ARTIFACT_POLICY_ALLOW: GEMDOS Fopen ABI argument frame.
     constexpr std::array<std::uint8_t, 8> expected_arguments{
-        0x00, 0x3d, 0x00, 0x01, 0x20, 0x4a, 0x00, 0x02};
+        0x00, 0x3d, 0x00, 0x01, 0x23, 0x40, 0x00, 0x02};
     if (observation.generation != checkpoint_.generation
         || observation.sequence <= checkpoint_.last_sequence
         || observation.trap_address != 0x11fd8U
@@ -1128,9 +1128,9 @@ MillenniumAtariPostConfigEntrySession::observe_gemdos_fopen(
             "e729e876017d21231785dd9cbfb6b919bbd42e548c6da3d5d1f6e88a9d58876f")
         || !loaded_span_matches(0x14e20U, 40U,
             "5a59557110f2435a7c795c82d11a2bde496acacf30be05f532024a62f21a9f39")
-        || !loaded_span_matches(0x1204aU, 11U,
-            "c1e91c254fbd9599cbcc171800552a8f802e0192f1be7d1c6ac7c78acd79c4a3")) {
-        return {false, "MILL22B.INF Fopen stub or filename is absent or changed"};
+        || !loaded_span_matches(0x23400U, 12U,
+            "cbab92d2cbc98b50247cb4ab0c9679b2285ff95a0416922aaba8685434a2ae57")) {
+        return {false, "MILL22B.INF Fopen caller or MILL22E.INF name is absent or changed"};
     }
     constexpr std::uint32_t source_delta = 0x1680U;
     constexpr std::uint32_t expected_copy_destination = 0x27326U;
@@ -1193,7 +1193,7 @@ MillenniumAtariPostConfigEntrySession::observe_gemdos_fopen_return(
 
     // EON_ARTIFACT_POLICY_ALLOW: GEMDOS Fopen ABI argument frame.
     constexpr std::array<std::uint8_t, 8> expected_arguments{
-        0x00, 0x3d, 0x00, 0x01, 0x20, 0x4a, 0x00, 0x02};
+        0x00, 0x3d, 0x00, 0x01, 0x23, 0x40, 0x00, 0x02};
     for (std::size_t index = 0; index < expected_arguments.size(); ++index) {
         const auto byte = memory.read_byte({NativeRuntimeAddressSpace::linear,
             std::nullopt, static_cast<std::uint64_t>(stack) + index});

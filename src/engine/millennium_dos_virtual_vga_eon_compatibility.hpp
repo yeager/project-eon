@@ -1,0 +1,163 @@
+#pragma once
+
+#include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <utility>
+
+namespace eon {
+
+// This explicit startup choice belongs to Eon's virtual DOS host. It is not
+// evidence about the mode selected by an original DOS installation or BIOS.
+enum class MillenniumDosVirtualVgaEonStartupContract : std::uint8_t {
+    eon_host_initial_text_mode_03,
+};
+
+enum class MillenniumDosVirtualVgaEonProvenance : std::uint8_t {
+    eon_virtual_vga_service,
+};
+
+enum class MillenniumDosVirtualVgaEonStartupFlagsContract : std::uint8_t {
+    // Explicit Eon COM-host choice; not a claim about DOS process FLAGS.
+    eon_com_entry_flags_0202,
+};
+
+enum class MillenniumDosVirtualVgaEonInt10RegisterContract : std::uint8_t {
+    eon_preserve_cx_count_one,
+};
+
+enum class MillenniumDosPrivateInt91EonProvenance : std::uint8_t {
+    eon_virtual_vga_count_one_path,
+};
+
+struct MillenniumDosVirtualVgaEonPrivateInt91Return {
+    std::uint64_t generation = 0;
+    MillenniumDosPrivateInt91EonProvenance provenance =
+        MillenniumDosPrivateInt91EonProvenance::eon_virtual_vga_count_one_path;
+    std::uint16_t driver_return_ax = 0;
+    std::uint16_t driver_return_flags = 0;
+    std::uint16_t startup_flags = 0;
+    std::uint16_t wrapper_return_address = 0;
+    std::uint16_t selected_mode_callee = 0;
+    std::uint16_t next_request_ax = 0;
+    std::uint16_t next_request_bx = 0;
+    std::uint16_t next_interrupt_address = 0;
+    std::uint16_t next_request_flags = 0;
+    std::uint16_t next_wrapper_return_address = 0;
+    std::uint16_t caller_word_1a9c = 0;
+    std::uint8_t caller_byte_1aaa = 0;
+    std::uint8_t caller_byte_0107 = 0;
+    std::uint16_t caller_word_1aa0 = 0;
+    std::uint16_t driver_store_offset = 0;
+    std::uint8_t driver_store_value = 0;
+    std::optional<std::pair<std::uint16_t, std::uint8_t>> second_driver_store;
+    bool count_one_path_only = true;
+    bool original_bios_observed = false;
+    bool observer_api_advanced = false;
+};
+
+enum class MillenniumDosVirtualVgaEonInt10Operation : std::uint8_t {
+    query_mode_0f,
+    set_mode_00,
+};
+
+struct MillenniumDosVirtualVgaEonInt10Call {
+    MillenniumDosVirtualVgaEonInt10Operation operation{};
+    std::uint16_t driver_instruction_address = 0;
+    std::uint8_t input_al = 0;
+    std::uint16_t input_cx = 0;
+    std::uint16_t result_cx = 0;
+    bool cx_preserved_by_eon_contract = false;
+    std::optional<std::uint8_t> result_al;
+    std::optional<std::uint8_t> result_ah_columns;
+    std::optional<std::uint8_t> result_bh_active_page;
+};
+
+struct MillenniumDosVirtualVgaEonCheckpoint {
+    std::uint64_t generation = 0;
+    MillenniumDosVirtualVgaEonProvenance provenance =
+        MillenniumDosVirtualVgaEonProvenance::eon_virtual_vga_service;
+    MillenniumDosVirtualVgaEonStartupContract startup_contract =
+        MillenniumDosVirtualVgaEonStartupContract::eon_host_initial_text_mode_03;
+    MillenniumDosVirtualVgaEonStartupFlagsContract startup_flags_contract =
+        MillenniumDosVirtualVgaEonStartupFlagsContract::eon_com_entry_flags_0202;
+    MillenniumDosVirtualVgaEonInt10RegisterContract int10_register_contract =
+        MillenniumDosVirtualVgaEonInt10RegisterContract::eon_preserve_cx_count_one;
+    std::uint8_t initial_mode = 0x03;
+    std::uint8_t current_mode = 0x03;
+    std::uint8_t active_display_page = 0;
+    std::uint8_t active_text_columns = 80;
+    std::uint8_t requested_mode = 0;
+    bool mode_set_accepted = false;
+    bool function_zero_complete = false;
+    bool original_bios_observed = false;
+    bool sdl_renderer_attached = false;
+    bool private_int91_return_created = false;
+    std::uint8_t function_zero_request_count = 0;
+    std::optional<MillenniumDosVirtualVgaEonPrivateInt91Return> private_int91_return;
+    std::array<MillenniumDosVirtualVgaEonInt10Call, 3> calls{};
+    std::size_t call_count = 0;
+    std::array<std::uint8_t, 9> ega_graphics_controller_registers{};
+    std::uint16_t ega_graphics_controller_known_mask = 0;
+    std::uint64_t ega_graphics_controller_write_count = 0;
+    std::uint16_t last_ega_graphics_controller_instruction = 0;
+    std::uint16_t last_ega_graphics_controller_port = 0;
+    std::uint16_t last_ega_graphics_controller_value = 0;
+    bool ega_graphics_controller_write_is_eon_owned = false;
+};
+
+struct MillenniumDosVirtualVgaEonFunctionZeroResult {
+    bool accepted = false;
+    std::string error;
+    MillenniumDosVirtualVgaEonCheckpoint checkpoint;
+    std::optional<MillenniumDosVideoFunctionZeroEonBackendResult> backend_result;
+};
+
+struct MillenniumDosVirtualVgaEonGraphicsControllerWriteResult {
+    bool accepted = false;
+    std::string error;
+    MillenniumDosVirtualVgaEonCheckpoint checkpoint;
+};
+
+// Executes only the admitted function-zero INT 10h sequence against an
+// Eon-owned virtual VGA state. It models AH=0F's AL/AH/BH query outputs and
+// AH=00's requested mode state change; it never creates guest INT 91h return
+// registers, original BIOS observations, or an SDL presentation claim.
+class MillenniumDosVirtualVgaEonCompatibilityService final {
+public:
+    MillenniumDosVirtualVgaEonCompatibilityService(
+        std::uint64_t generation,
+        MillenniumDosVirtualVgaEonStartupContract startup_contract);
+
+    [[nodiscard]] MillenniumDosVirtualVgaEonFunctionZeroResult execute_function_zero(
+        std::span<const std::uint8_t> exact_driver_bytes,
+        std::span<const std::uint8_t> exact_title_bytes,
+        const MillenniumDosVideoDriverEonCheckpoint& driver,
+        const MillenniumDosVideoFunctionZeroEonCheckpoint& function_zero);
+
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_graphics_controller_write(std::span<const std::uint8_t> exact_driver_bytes,
+        std::uint64_t generation, std::uint16_t instruction_address,
+        std::uint16_t port, std::uint16_t value);
+
+    [[nodiscard]] const MillenniumDosVirtualVgaEonCheckpoint& checkpoint() const noexcept {
+        return checkpoint_;
+    }
+
+private:
+    [[nodiscard]] static bool query_mode(
+        MillenniumDosVirtualVgaEonCheckpoint& state,
+        std::uint16_t instruction_address, MillenniumDosVirtualVgaEonInt10Call& call);
+    [[nodiscard]] static bool set_mode(
+        MillenniumDosVirtualVgaEonCheckpoint& state,
+        std::uint16_t instruction_address, std::uint8_t mode,
+        MillenniumDosVirtualVgaEonInt10Call& call);
+
+    MillenniumDosVirtualVgaEonCheckpoint checkpoint_;
+};
+
+} // namespace eon

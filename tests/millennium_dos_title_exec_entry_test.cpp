@@ -5,6 +5,7 @@
 #include "engine/millennium_dos_paragraph_arena.hpp"
 
 #include <cassert>
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -147,6 +148,67 @@ int main(int argc, char** argv) {
     const auto mill = read(mill_path);
     const auto titles = read(titles_path);
     const auto title_library = read(title_library_path);
+
+    // Eon's bounded virtual-VGA return is provenance-distinct from an
+    // external INT 91h observation and must not populate observed registers.
+    const auto mcga_eon_return = [] {
+        eon::MillenniumDosVirtualVgaEonPrivateInt91Return value;
+        value.generation = 7;
+        value.driver_return_ax = 0x0101;
+        value.driver_return_flags = 0x0202;
+        value.startup_flags = 0x0202;
+        value.wrapper_return_address = 0x1b98;
+        value.selected_mode_callee = 0x1ac6;
+        value.next_request_ax = 0x0004;
+        value.next_request_bx = 0x1ac5;
+        value.next_interrupt_address = 0x0127;
+        value.next_request_flags = 0x0246;
+        value.next_wrapper_return_address = 0x1ad1;
+        value.caller_word_1a9c = 0x0101;
+        value.caller_byte_1aaa = 0x01;
+        value.caller_byte_0107 = 0x01;
+        value.caller_word_1aa0 = 0xda00;
+        value.driver_store_offset = 0x00ac;
+        value.driver_store_value = 1;
+        return value;
+    };
+    {
+        eon::MillenniumDosTitleInitializationSession eon_session(titles, 0x2468, 1);
+        eon_session.execute_exact_startup(2, 0x1b80, 0x1b95, 0x0122, 0x91);
+        eon_session.record_eon_virtual_vga_private_int91_return(
+            3, 7, eon::MillenniumDosVideoDriverKind::mcga, mcga_eon_return());
+        const auto applied = eon_session.checkpoint();
+        assert(applied.state
+                == eon::MillenniumDosTitleInitializationState::private_interrupt_result_boundary
+            && applied.last_sequence == 3 && !applied.boundary.result_observed
+            && applied.observed_ax == 0 && applied.observed_flags == 0
+            && applied.selected_mode == 1 && applied.selected_call_address == 0x1bad
+            && applied.selected_call_target == 0x1ac6
+            && applied.eon_private_int91_ax == 0x0101
+            && applied.eon_private_int91_flags == 0x0202
+            && applied.eon_private_int91_generation == 7
+            && applied.memory_effects.size() == 4);
+    }
+    for (const auto invalid : {0, 1, 2, 3}) {
+        eon::MillenniumDosTitleInitializationSession eon_session(titles, 0x2468, 1);
+        eon_session.execute_exact_startup(2, 0x1b80, 0x1b95, 0x0122, 0x91);
+        auto value = mcga_eon_return();
+        auto driver_kind = eon::MillenniumDosVideoDriverKind::mcga;
+        if (invalid == 0) value.generation = 8;
+        if (invalid == 1)
+            value.provenance = static_cast<eon::MillenniumDosPrivateInt91EonProvenance>(0xff);
+        if (invalid == 2) value.observer_api_advanced = true;
+        if (invalid == 3) driver_kind = eon::MillenniumDosVideoDriverKind::ega640;
+        bool rejected = false;
+        try {
+            eon_session.record_eon_virtual_vga_private_int91_return(
+                3, 7, driver_kind, value);
+        } catch (const std::runtime_error&) { rejected = true; }
+        const auto unchanged = eon_session.checkpoint();
+        assert(rejected && unchanged.last_sequence == 2
+            && !unchanged.eon_private_int91_ax && unchanged.memory_effects.empty());
+    }
+
     eon::MillenniumDosTitleExecEntrySession session(mill, titles);
     assert(session.state()
         == eon::MillenniumDosTitleExecEntryState::awaiting_child_process_entry);
@@ -154,7 +216,7 @@ int main(int argc, char** argv) {
     bool rejected_unknown_provenance = false;
     try {
         session.observe_child_process_entry({1, 0x0336, 0x4b00, 0x068f, 0x067a,
-            0x0100, 0x2468,
+            0x0100, 0x2468, 0x2468, 0xfffe,
             static_cast<eon::MillenniumDosTitleExecEntryProvenance>(0xff)});
     } catch (const std::runtime_error&) { rejected_unknown_provenance = true; }
     const auto unchanged_entry = session.checkpoint();
@@ -167,16 +229,27 @@ int main(int argc, char** argv) {
             == eon::MillenniumDosTitleExecEntryProvenance::observed_process_entry
         && unchanged_entry.register_effects.empty());
 
+    bool rejected_missing_stack = false;
+    try {
+        eon::MillenniumDosTitleExecEntrySession missing_stack(mill, titles);
+        missing_stack.observe_child_process_entry({1, 0x0336, 0x4b00,
+            0x068f, 0x067a, 0x0100, 0x2468, 0x2468, 0,
+            eon::MillenniumDosTitleExecEntryProvenance::observed_process_entry});
+    } catch (const std::runtime_error&) { rejected_missing_stack = true; }
+    assert(rejected_missing_stack);
+
     session.observe_child_process_entry({1, 0x0336, 0x4b00, 0x068f, 0x067a,
-        0x0100, 0x2468,
-        eon::MillenniumDosTitleExecEntryProvenance::eon_dos_compatibility_service});
+        0x0100, 0x2468, 0x2468, 0xfffe,
+        eon::MillenniumDosTitleExecEntryProvenance::observed_process_entry});
     session.execute_exact_entry_prefix(2, 0x0100, 0x0104, 0x1b80);
     const auto checkpoint = session.checkpoint();
     assert(checkpoint.state
         == eon::MillenniumDosTitleExecEntryState::title_entry_boundary);
     assert(checkpoint.last_sequence == 2 && checkpoint.child_code_segment == 0x2468);
+    assert(checkpoint.initial_stack_segment == 0x2468
+        && checkpoint.initial_stack_pointer == 0xfffe);
     assert(checkpoint.provenance
-        == eon::MillenniumDosTitleExecEntryProvenance::eon_dos_compatibility_service);
+        == eon::MillenniumDosTitleExecEntryProvenance::observed_process_entry);
     assert(checkpoint.register_effects.size() == 3);
     assert((checkpoint.register_effects[0]
         == eon::MillenniumDosTitleExecRegisterEffect{0x0101, "DS", 0x2468}));
@@ -189,7 +262,7 @@ int main(int argc, char** argv) {
     try {
         eon::MillenniumDosTitleExecEntrySession detached(mill, titles);
         detached.observe_child_process_entry({1, 0x0337, 0x4b00, 0x068f,
-            0x067a, 0x0100, 0x2468,
+            0x067a, 0x0100, 0x2468, 0x2468, 0xfffe,
             eon::MillenniumDosTitleExecEntryProvenance::observed_process_entry});
     } catch (const std::runtime_error&) { rejected = true; }
     assert(rejected);
@@ -213,6 +286,60 @@ int main(int argc, char** argv) {
         &&child.image_effects().front().value==titles.front()
         &&child.image_effects().back().offset==0x1c6d
         &&child.image_effects().back().value==titles.back());
+
+    eon::MillenniumDosParagraphArena eon_process_arena(7,0x3000,0xd000);
+    const auto process_allocation=eon_process_arena.allocate(
+        eon::MillenniumDosTitleComCompatibilityService::process_paragraphs());
+    const auto environment_allocation=eon_process_arena.allocate(
+        eon::MillenniumDosTitleComCompatibilityService::environment_paragraphs());
+    assert(process_allocation.allocation&&environment_allocation.allocation
+        &&process_allocation.allocation->segment==0x3000
+        &&environment_allocation.allocation->segment==0x4000);
+    eon::MillenniumDosTitleComCompatibilityService eon_process(titles,
+        *process_allocation.allocation,*environment_allocation.allocation,2);
+    const auto loaded_process=eon_process.checkpoint();
+    assert(loaded_process.generation==7
+        &&loaded_process.provenance==eon::MillenniumDosTitleComCompatibilityProvenance::
+            eon_owned_com_process_contract
+        &&loaded_process.state==eon::MillenniumDosTitleComCompatibilityState::loaded_com_entry
+        &&loaded_process.cs==0x3000&&loaded_process.ds==0x3000
+        &&loaded_process.es==0x3000&&loaded_process.ss==0x3000
+        &&loaded_process.ip==0x0100&&loaded_process.sp==0xfffe
+        &&loaded_process.exact_leaf_admitted
+        &&loaded_process.minimal_psp_fields_initialized
+        &&loaded_process.empty_environment_initialized
+        &&loaded_process.initial_com_return_word_initialized
+        &&!loaded_process.parent_exec_return_modeled
+        &&!loaded_process.inherited_dos_state_modeled
+        &&!loaded_process.historical_dos_equivalence_claimed);
+    const auto psp_byte=[&](const std::uint16_t offset) {
+        const auto found=std::find_if(eon_process.load_effects().begin(),
+            eon_process.load_effects().end(),[&](const auto& effect) {
+                return effect.segment==0x3000&&effect.offset==offset;
+            });
+        assert(found!=eon_process.load_effects().end());
+        return found->value;
+    };
+    assert(psp_byte(0)==0xcd&&psp_byte(1)==0x20
+        &&psp_byte(2)==0x00&&psp_byte(3)==0x40
+        &&psp_byte(0x2c)==0x00&&psp_byte(0x2d)==0x40
+        &&psp_byte(0x80)==0&&psp_byte(0x81)==0x0d);
+    assert(eon_process.load_effects().size()==0x100+titles.size()+4
+        &&eon_process.load_effects()[0x100].offset==0x0100
+        &&eon_process.load_effects()[0x100].value==titles[0]
+        &&eon_process.load_effects().back().offset==0xffff
+        &&eon_process.load_effects().back().value==0);
+    eon_process.execute_exact_entry_prefix(3,0x0100,0x0104,0x1b80);
+    const auto prefixed_process=eon_process.checkpoint();
+    assert(prefixed_process.state==eon::MillenniumDosTitleComCompatibilityState::
+            title_entry_prefix_executed
+        &&prefixed_process.last_sequence==3&&prefixed_process.ds==0x3000
+        &&prefixed_process.es==0x3000&&prefixed_process.ip==0x1b80
+        &&prefixed_process.sp==0xfffc&&eon_process.prefix_effects().size()==2
+        &&eon_process.prefix_effects()[0].offset==0xfffc
+        &&eon_process.prefix_effects()[0].value==0x00
+        &&eon_process.prefix_effects()[1].offset==0xfffd
+        &&eon_process.prefix_effects()[1].value==0x30);
 
     auto mode_one_startup=start_selected_mode(titles,0x0101,0x7202);
     auto initialization=std::move(mode_one_startup.session);
@@ -996,12 +1123,12 @@ int main(int argc, char** argv) {
         &&other_success.checkpoint().memory_effects.back().offset==0x1389
         &&other_success.checkpoint().memory_effects.back().value==0x24);
     auto contradictory_second_byte=other_success;
-    bool contradictory_second_byte_rejected=false;
-    try { contradictory_second_byte.observe_far_byte({89,0x13f2,0x3000,0x000a,1}); }
-    catch(const std::runtime_error&) { contradictory_second_byte_rejected=true; }
-    assert(contradictory_second_byte_rejected
-        &&contradictory_second_byte.checkpoint().far_byte_observations.size()==1
-        &&contradictory_second_byte.checkpoint().memory_effects.size()==18952);
+    contradictory_second_byte.observe_far_byte({89,0x13f2,0x3000,0x000a,1});
+    assert(contradictory_second_byte.checkpoint().state
+            ==eon::MillenniumDosTitleInitializationState::graphics_record_payload_codec_boundary
+        &&contradictory_second_byte.checkpoint().continuation_address==0x1406
+        &&contradictory_second_byte.checkpoint().far_byte_observations.size()==2
+        &&contradictory_second_byte.checkpoint().memory_effects.size()==18953);
     other_success.observe_far_byte({89,0x13f2,0x3000,0x000a,0});
     assert(other_success.checkpoint().state==eon::MillenniumDosTitleInitializationState::graphics_record_private_interrupt_result_boundary
         &&other_success.checkpoint().continuation_address==0x0127
@@ -1283,6 +1410,60 @@ int main(int argc, char** argv) {
         try{whole_loop.observe_private_interrupt_result({waiting.last_sequence+1,0x0127,0x0129,0,0});}
         catch(const std::runtime_error&){rejected=true;}
         assert(rejected&&whole_loop.checkpoint().last_sequence==waiting.last_sequence);
+        auto eon_retrace_loop=whole_loop;
+        eon::MillenniumDosTitleEgaRetraceEonResult eon_retrace;
+        eon_retrace.generation=7;
+        eon_retrace.host_vblank_tick=3;
+        eon_retrace.interrupt.ax=0x0008;
+        eon_retrace.interrupt.dx=0x03da;
+        eon_retrace.interrupt.di=0x0026;
+        eon_retrace.interrupt.ds=0x4000;
+        eon_retrace.interrupt.return_ip=0x0129;
+        eon_retrace.interrupt.return_cs=completed.child_code_segment;
+        eon_retrace.interrupt.return_flags=0x0202;
+        eon_retrace.interrupt.port_reads={{2,0x0d3a,0x03da,0x00},
+            {3,0x0d3f,0x03da,0x08}};
+        auto stale_eon_retrace=eon_retrace;
+        rejected=false;
+        try{eon_retrace_loop.advance_eon_owned_ega_descriptor_retrace(
+            waiting.last_sequence+1,8,stale_eon_retrace);}
+        catch(const std::runtime_error&){rejected=true;}
+        assert(rejected&&eon_retrace_loop.checkpoint().state==waiting.state
+            &&eon_retrace_loop.checkpoint().last_sequence==waiting.last_sequence);
+        auto wrong_vga_phase=whole_loop;
+        auto malformed_retrace=eon_retrace;
+        malformed_retrace.interrupt.port_reads[1].value=0;
+        rejected=false;
+        try{wrong_vga_phase.advance_eon_owned_ega_descriptor_retrace(
+            waiting.last_sequence+1,7,malformed_retrace);}
+        catch(const std::runtime_error&){rejected=true;}
+        assert(rejected&&wrong_vga_phase.checkpoint().state==waiting.state
+            &&wrong_vga_phase.checkpoint().last_sequence==waiting.last_sequence);
+        auto original_vga_claim=whole_loop;
+        auto incorrectly_claimed_retrace=eon_retrace;
+        incorrectly_claimed_retrace.provenance=
+            eon::MillenniumDosTitleEgaRetraceEonProvenance::original_vga_observation;
+        rejected=false;
+        try{original_vga_claim.advance_eon_owned_ega_descriptor_retrace(
+            waiting.last_sequence+1,7,incorrectly_claimed_retrace);}
+        catch(const std::runtime_error&){rejected=true;}
+        assert(rejected&&original_vga_claim.checkpoint().state==waiting.state
+            &&original_vga_claim.checkpoint().last_sequence==waiting.last_sequence);
+        eon_retrace_loop.advance_eon_owned_ega_descriptor_retrace(
+            waiting.last_sequence+1,7,eon_retrace);
+        const auto retrace_return=eon_retrace_loop.checkpoint();
+        assert(retrace_return.state
+                ==eon::MillenniumDosTitleInitializationState::descriptor_loop_draw_helper_boundary
+            &&retrace_return.continuation_address==0x193a
+            &&!retrace_return.boundary.result_observed
+            &&!retrace_return.boundary.stack_storage_modeled
+            &&retrace_return.register_effects.size()==waiting.register_effects.size()
+            &&retrace_return.observed_ax==waiting.observed_ax
+            &&retrace_return.observed_flags==waiting.observed_flags
+            &&retrace_return.eon_ega_retrace_result
+            &&retrace_return.eon_ega_retrace_result->generation==7
+            &&retrace_return.eon_ega_retrace_result->host_vblank_tick==3
+            &&retrace_return.eon_ega_retrace_result->interrupt.ax==0x0008);
         rejected=false;
         try{whole_loop.advance_owned_descriptor_loop_caller(waiting.last_sequence+1,whole_memory);}
         catch(const std::runtime_error&){rejected=true;}

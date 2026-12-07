@@ -38,7 +38,8 @@ class MillenniumDosCompatibilityRunner {
 public:
   MillenniumDosCompatibilityRunner(std::uint64_t generation,
                                    std::uint64_t entry_sequence,
-                                   std::uint16_t code_segment);
+                                   std::uint16_t code_segment,
+                                   std::uint16_t title_arena_end_segment = 0xd000);
   [[nodiscard]] bool accepts(std::uint64_t sequence) const;
   void commit(std::uint64_t sequence);
   [[nodiscard]] std::uint64_t next_sequence() const {
@@ -53,6 +54,11 @@ public:
   allocate_paragraphs(std::uint32_t paragraph_count);
   [[nodiscard]] MillenniumDosParagraphAllocationResult
   allocate_title_paragraphs(std::uint32_t paragraph_count);
+  [[nodiscard]] MillenniumDosParagraphResizeResult resize_title_paragraphs(
+      std::uint16_t segment, std::uint16_t paragraph_count);
+  [[nodiscard]] bool owns_title_paragraph_segment(std::uint16_t segment) const noexcept;
+  [[nodiscard]] MillenniumDosParagraphArenaCheckpoint
+  title_paragraph_arena_checkpoint() const;
   [[nodiscard]] std::uint16_t remaining_title_paragraphs() const;
   [[nodiscard]] std::uint16_t code_segment() const { return code_segment_; }
   [[nodiscard]] MillenniumDosCompatibilityRunnerCheckpoint

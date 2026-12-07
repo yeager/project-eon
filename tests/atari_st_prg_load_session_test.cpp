@@ -604,8 +604,8 @@ int main(const int argc, const char* const argv[]) {
             }
             append_byte(0x1fa0fU, 0);
             const std::array<std::uint8_t, 12> fopen_stack_bytes{
-                0x00, 0x3d, 0x00, 0x01, 0x20, 0x4a, 0x00, 0x02,
-                0x00, 0x01, 0x1f, 0xe6};
+                0x00, 0x3d, 0x00, 0x01, 0x23, 0x40, 0x00, 0x02,
+                0x00, 0x02, 0x34, 0x34};
             for (std::size_t index = 0; index < fopen_stack_bytes.size(); ++index) {
                 append_byte(fopen_stack + static_cast<std::uint32_t>(index), fopen_stack_bytes[index]);
             }
@@ -615,49 +615,28 @@ int main(const int argc, const char* const argv[]) {
             assert(gemdos_path.observe_crawcin_flag_branch(crawcin, gemdos_memory).accepted);
             const eon::MillenniumAtariPostConfigFopenObservation fopen{
                 1, 11, 0x11fd8U, fopen_stack, fopen_stack,
-                {0x00, 0x3d, 0x00, 0x01, 0x20, 0x4a, 0x00, 0x02}};
+                {0x00, 0x3d, 0x00, 0x01, 0x23, 0x40, 0x00, 0x02}};
+            auto wrong_fopen_path = gemdos_path;
+            auto wrong_fopen = fopen;
+            wrong_fopen.argument_bytes[4] = 0x20;
+            wrong_fopen.argument_bytes[5] = 0x4a;
+            assert(!wrong_fopen_path.observe_gemdos_fopen(wrong_fopen,
+                gemdos_memory).accepted);
             assert(gemdos_path.observe_gemdos_fopen(fopen, gemdos_memory).accepted);
             const eon::MillenniumAtariPostConfigFopenReturnObservation fopen_return{
                 1, 12, 0x11fd8U, 0x11fdaU, fopen_stack, 0x2700U, 0x42U,
-                0x11fe6U, fopen_stack + 12U};
+                0x23434U, fopen_stack + 12U};
             assert(gemdos_path.observe_gemdos_fopen_return(
                 fopen_return, gemdos_memory).accepted);
-            assert(gemdos_path.checkpoint().gemdos_fcreate_boundary_prepared
+            assert(!gemdos_path.checkpoint().gemdos_fcreate_boundary_prepared
+                && !gemdos_path.checkpoint().gemdos_fcreate_observed
                 && gemdos_path.checkpoint().gemdos_fopen_stored_word == 0x42U
+                && gemdos_path.checkpoint().gemdos_fopen_return_pc == 0x23434U
                 && gemdos_path.checkpoint().gemdos_fopen_suffix_instruction_count == 4U);
             const auto fopen_effects = gemdos_path.make_gemdos_fopen_result_effect_batch(
                 "post-config-fopen-test-result");
             assert(fopen_effects.effects.size() == 9U
                 && gemdos_memory.apply(fopen_effects).accepted);
-            constexpr std::uint32_t fcreate_stack = fopen_stack + 4U;
-            const eon::MillenniumAtariPostConfigFcreateObservation fcreate{
-                1, 13, 0x11ff6U, fcreate_stack, fcreate_stack,
-                {0x00, 0x3c, 0x00, 0x01, 0x20, 0x4a, 0x00, 0x00}};
-            assert(gemdos_path.observe_gemdos_fcreate(fcreate, gemdos_memory).accepted);
-            const eon::NativeRuntimeEffectBatch fcreate_return_address{
-                "post-config-fcreate-test-return-address", true,
-                {{1, {eon::NativeRuntimeAddressSpace::linear, std::nullopt,
-                      fcreate_stack + 8U},
-                    eon::MemoryTransferElementWidth::longword,
-                    eon::NativeRuntimeByteOrder::big_endian, 0x12004U}}};
-            assert(gemdos_memory.apply(fcreate_return_address).accepted);
-            const eon::MillenniumAtariPostConfigFcreateReturnObservation fcreate_return{
-                1, 14, 0x11ff6U, 0x11ff8U, fcreate_stack, 0x2700U, 0,
-                0x12004U, fcreate_stack + 12U};
-            assert(gemdos_path.observe_gemdos_fcreate_return(
-                fcreate_return, gemdos_memory).accepted);
-            assert(gemdos_path.checkpoint().state
-                    == eon::MillenniumAtariPostConfigEntryState::gemdos_fcreate_result_observed
-                && gemdos_path.checkpoint().gemdos_fcreate_stored_word == 0
-                && gemdos_path.checkpoint().gemdos_fcreate_suffix_instruction_count == 4U);
-            const auto fcreate_effects = gemdos_path.make_gemdos_fcreate_result_effect_batch(
-                "post-config-fcreate-test-result");
-            assert(fcreate_effects.effects.size() == 1U
-                && gemdos_memory.apply(fcreate_effects).accepted
-                && gemdos_memory.read_byte({eon::NativeRuntimeAddressSpace::linear,
-                    std::nullopt, 0x12056U}) == 0
-                && gemdos_memory.read_byte({eon::NativeRuntimeAddressSpace::linear,
-                    std::nullopt, 0x12057U}) == 0);
 
             assert(mismatch_path.checkpoint().state
                     == eon::MillenniumAtariPostConfigEntryState::caller_transfer_boundary

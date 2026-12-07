@@ -226,13 +226,113 @@ TRV2_RECORDER_V24_SHA256 = "a46be472e13a59fdbc583c6061ed8d2ce6dbf561d4f77a4df2a5
 TRV2_RECORDER_V24_SIZE = 61_965_896
 TRV2_RECORDER_V25_EXEC_SHA256 = "c6fe574f8b7b508770bac46602f6664a7b7fecf549fac1b31061146d0369ea09"
 TRV2_RECORDER_V25_EXEC_SIZE = 61_978_520
-EXEC_BOUNDARY_SITES = {0x00040450: 0x2e7c, 0x0004045e: 0x4eb9,
+EXEC_BOUNDARY_SITES = {0x00040450: 0x2e7c, 0x0004045e: 0x203c,
                        0x0004046c: 0x4eb9, 0x0001ed80: 0x43f9,
                        0x0001ed8c: 0x4eae}
 EXEC_BOUNDARY_LINE = re.compile(
     r"exec-boundary ([1-9][0-9]*) cycles=([0-9]+) pc=0x([0-9a-f]{8}) "
     r"opcode=0x([0-9a-f]{4}) d0=0x([0-9a-f]{8}) a6=0x([0-9a-f]{8}) "
     r"sr=0x([0-9a-f]{4}) usp=0x([0-9a-f]{8}) isp=0x([0-9a-f]{8}) sp=0x([0-9a-f]{8})\n")
+
+
+class DeuterosExecReturnObservation:
+    """A raw pre-instruction snapshot at the instruction after an Exec call."""
+
+    __slots__ = ("trace_sequence", "cycles", "call_address", "vector", "return_address",
+                 "result_d0", "a6", "sr", "usp", "isp", "active_sp")
+
+    def __init__(self, trace_sequence: int, cycles: int, call_address: int, vector: int,
+                 return_address: int, result_d0: int, a6: int, sr: int, usp: int,
+                 isp: int, active_sp: int) -> None:
+        self.trace_sequence = trace_sequence
+        self.cycles = cycles
+        self.call_address = call_address
+        self.vector = vector
+        self.return_address = return_address
+        self.result_d0 = result_d0
+        self.a6 = a6
+        self.sr = sr
+        self.usp = usp
+        self.isp = isp
+        self.active_sp = active_sp
+
+
+def parse_deuteros_exec_return_observations(
+        path: Path, recorder_sha256: str) -> tuple[DeuterosExecReturnObservation, ...]:
+    """Extract only the two exact Exec returns from a pinned v25 sidecar.
+
+    The returned fields are pre-instruction machine observations. They do not
+    claim any Exec service semantics or synthesize memory effects.
+    """
+    if recorder_sha256 != TRV2_RECORDER_V25_EXEC_SHA256:
+        raise CaptureError("Exec return observations require the exact reviewed v25 recorder")
+    try:
+        info = path.lstat()
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+            raise CaptureError("Exec-boundary receipt is not a regular non-symlink file")
+        if info.st_size > MAX_EXEC_BOUNDARY_BYTES:
+            raise CaptureError("Exec-boundary receipt exceeds the bounded recorder contract")
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                     | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(fd, "rb") as stream:
+            current = os.fstat(stream.fileno())
+            if not stat.S_ISREG(current.st_mode):
+                raise CaptureError("Exec-boundary receipt changed during validation")
+            payload = stream.read(MAX_EXEC_BOUNDARY_BYTES + 1)
+        if len(payload) > MAX_EXEC_BOUNDARY_BYTES:
+            raise CaptureError("Exec-boundary receipt exceeds the bounded recorder contract")
+        text = payload.decode("ascii")
+    except CaptureError:
+        raise
+    except (OSError, UnicodeDecodeError) as error:
+        raise CaptureError("Exec-boundary receipt is not readable ASCII") from error
+    if not text.endswith("\n"):
+        raise CaptureError("Exec-boundary receipt has a truncated final record")
+
+    returns: list[DeuterosExecReturnObservation] = []
+    first_return: tuple[int, int, int, int, int, int, int, int] | None = None
+    exec_entry_seen = False
+    previous_cycles = -1
+    for expected, line in enumerate(text.splitlines(keepends=True), start=1):
+        match = EXEC_BOUNDARY_LINE.fullmatch(line)
+        if not match:
+            raise CaptureError("Exec-boundary receipt contains an invalid recorder record")
+        ordinal, cycles, pc, opcode, d0, a6, sr, usp, isp, sp = (
+            int(match.group(index), 16 if index > 2 else 10) for index in range(1, 11))
+        if ordinal != expected or ordinal > MAX_EXEC_BOUNDARY_RECORDS:
+            raise CaptureError("Exec-boundary receipt order exceeds the reviewed record cap")
+        if cycles <= previous_cycles:
+            raise CaptureError("Exec-boundary receipt order is invalid")
+        if pc not in EXEC_BOUNDARY_SITES or opcode != EXEC_BOUNDARY_SITES[pc]:
+            raise CaptureError("Exec-boundary receipt contains an unreviewed PC/opcode pair")
+        previous_cycles = cycles
+        if pc == 0x00040450:
+            if exec_entry_seen:
+                raise CaptureError("Duplicate Exec entry snapshot precedes the return pair")
+            exec_entry_seen = True
+        elif pc == 0x0004045e:
+            if not exec_entry_seen:
+                raise CaptureError("SuperState return snapshot has no preceding title entry")
+            if first_return is not None:
+                raise CaptureError("Duplicate SuperState return snapshot precedes UserState")
+            first_return = (ordinal, cycles, d0, a6, sr, usp, isp, sp)
+        elif pc == 0x0004046c:
+            if not exec_entry_seen or first_return is None:
+                raise CaptureError("UserState return snapshot precedes SuperState return snapshot")
+            returns.append(DeuterosExecReturnObservation(
+                first_return[0], first_return[1], 0x0004045a, -0x96, 0x0004045e,
+                first_return[2], first_return[3], first_return[4], first_return[5],
+                first_return[6], first_return[7]))
+            returns.append(DeuterosExecReturnObservation(
+                ordinal, cycles, 0x00040468, -0x9c, 0x0004046c,
+                d0, a6, sr, usp, isp, sp))
+            first_return = None
+            exec_entry_seen = False
+    if first_return is not None:
+        raise CaptureError("Exec-boundary receipt ends before the UserState return snapshot")
+    if not returns:
+        raise CaptureError("Exec-boundary receipt has no complete Exec return pair")
+    return tuple(returns)
 RECORDER_ZERO_ROUTE_OBSERVATION_HASHES = frozenset((
     TRV2_RECORDER_V21_SHA256, TRV2_RECORDER_V22_SHA256, TRV2_RECORDER_V23_SHA256,
 ))

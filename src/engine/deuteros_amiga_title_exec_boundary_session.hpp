@@ -37,6 +37,9 @@ struct DeuterosAmigaObservedExecReturn {
     std::uint32_t return_address = 0;
     std::uint32_t result_d0 = 0;
     std::uint16_t result_sr = 0;
+    std::uint32_t user_stack_pointer = 0;
+    std::uint32_t interrupt_stack_pointer = 0;
+    std::uint32_t active_stack_pointer = 0;
 };
 
 struct DeuterosAmigaTitleExecBoundaryCheckpoint {

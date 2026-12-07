@@ -76,3 +76,87 @@ also searched; it contains application/package and Gitleaks artifacts, but no
 DOSBox-X recorder binary, source tree, or patch payload. This is a negative
 provenance result, not permission to reconstruct guest behaviour or relax the
 pinned-recorder admission rule.
+
+## Experimental TITLES DOS-service return observer
+
+This is a separate Linux-only diagnostic build from the same DOSBox-X source
+revision. It does not replace v21 or either candidate above. It records a
+bounded, raw pre/post register tuple only for five exact `TITLES.EXE` software
+INT 21h call sites and their normal-core returns. Its existing binary is
+no-input only. A separately patched and rebuilt successor will observe only
+SDL-delivered key events and is still experimental and never
+recovery-admissible. Such a receipt does not prove physical origin, guest
+delivery, guest acceptance or gameplay semantics.
+
+| Field | Value |
+| --- | --- |
+| State | `EXPERIMENTAL_DIAGNOSTIC_ONLY` |
+| Protocol | `millennium-dos-en-driver-load-return-v1` plus `titles-dos-result/v1` sidecar; SDL successor uses `millennium-titles-dos-service-returns-v1` |
+| DOSBox-X source revision | `234797680781567e18c374c9e62da24de5423db0` |
+| Applied source diff SHA-256 | `2de7f2d25e67243fa6730adf222eebfed6a4c5c4ea7b96e46a7933ae71dab718` |
+| Binary SHA-256 | `65da00a037f7127a8b8830c7e233a8b9b9fd02c5f4e4c3de63b2f320871cdc97` |
+| Binary bytes | `120686664` |
+| Required v21 SHA-256 | `18ec0ead7d08deeca694fbbe8155d5f5e6a99562adaea22fe914a691961fe1f1` |
+
+The source, the applied patch (`applied-source.patch`), build logs and binary
+stay under trv2's external cache. A neighbouring file named
+`dosbox-titles-dos-result-v1.patch` has a different hash and does not match
+the built source diff; it is not build provenance. The candidate is available
+to the recorder locator only when `--experimental-observer` is explicit. Its
+receipt schema reuses v22 and binds the extra sidecar by hash, size, site
+grammar, event count and terminal flush state. Ordinary receipt verification rejects all experimental runs;
+the explicit experimental verifier switch checks integrity only.
+
+### Opt-in SDL host-input successor
+
+| Field | Value |
+| --- | --- |
+| State | `EXPERIMENTAL_DIAGNOSTIC_ONLY` |
+| Protocol | `millennium-titles-dos-service-returns-v1` |
+| DOSBox-X source revision | `234797680781567e18c374c9e62da24de5423db0` |
+| Applied source diff SHA-256 | `7f2b52802dfcc808b961196026dee0bc74d6c59ec2f503493f75c06e2c6d5861` |
+| Candidate binary SHA-256 | `a64c3b7046e989a5b3f54b6fccc658a9068de56ce244de87c26246f65ca73fc5` |
+| Candidate binary bytes | `120707872` |
+| Exact external candidate path | `/home/trv2/.cache/project-eon-tools/millennium-titles-dos-result-v1-20261127/candidate/dosbox-x-input` |
+| Matching build output | `source/src/dosbox-x` (same digest and size) |
+| Non-matching sibling | `candidate/dosbox-x` is the no-input predecessor, SHA-256 `65da00a037f7127a8b8830c7e233a8b9b9fd02c5f4e4c3de63b2f320871cdc97` |
+
+The SDL event-loop observer buffers key-down/up fields only after SDL delivers
+an event, then flushes the bounded receipt once at shutdown. It has a
+256-record cap and a terminal count/overflow footer; it
+does not claim that an event came from a physical keyboard, reached DOS or
+was accepted by the game. The existing no-input protocol and its binary pin
+remain unchanged. The successor is listed only in the explicit experimental
+locator path and cannot produce recovery-admissible receipts. No capture has
+been run with original media or game execution.
+
+## Experimental Millennium video INT 91h / BIOS INT 10h observer
+
+This separate Linux-only DOSBox-X observer is registered for explicit
+experimental receipt validation only. It is not in `RECORDER_PROTOCOLS`, and
+the normal capture verifier rejects its receipt for recovery.
+
+| Field | Value |
+| --- | --- |
+| State | `EXPERIMENTAL_DIAGNOSTIC_ONLY` |
+| Protocol | `millennium-dos-video-function-zero-v1` |
+| DOSBox-X source revision | `234797680781567e18c374c9e62da24de5423db0` |
+| Complete source diff SHA-256 | `5e264fd9edd41e28d903581a392c0308feb39cc53f4cf565366334cc5245b61c` |
+| Candidate binary SHA-256 | `4fbabdb3739365ec5b3d386a053fd68cf38ba11e2b11ff764e4b5667a293174a` |
+| Candidate binary bytes | `120750136` |
+| Build host/toolchain | trv2 x86_64 Linux; g++ 15.3.0; DOSBox-X 2026.08.02 SDL2 |
+| Build action | `make -C src -j2`; successful link recorded in external `build-review.log` |
+| External source tree | `/home/trv2/.cache/project-eon-tools/millennium-video-int10-observer-v1-20261127/source` |
+
+The host-only observer checks the exact English title image, its first
+`INT 91h` call, the IVT target, and the complete EGA640/MCGA driver hash. It
+records only the function-zero BIOS `INT 10h` entry/return sequence and title
+return with a finite event cap. `begin_load` resets the observer state between
+DOS launches, and a terminal footer marks overflow or protocol errors as
+incomplete. The external source diff passed Git whitespace checks and the
+binary linked successfully. An independent static re-review checked the final
+source diff and binary identities, confirmed the reset/error-footer fixes,
+and found no additional correctness defect. No media capture has been run. A capture requires the experimental
+locator result, an explicit experimental runner invocation, and visible
+manual input. Even a valid receipt remains diagnostics-only and cannot
+authorize native BIOS results by itself.

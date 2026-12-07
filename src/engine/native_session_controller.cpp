@@ -144,15 +144,26 @@ NativeSessionController::millennium_dos_startup_input() const {
         && state_ != NativeSessionState::millennium_dos_sound_driver_boundary) return std::nullopt;
     return runtime_.millennium_dos_startup_input();
 }
+MillenniumDosTitleKeyboardEonResult
+NativeSessionController::observe_millennium_dos_sdl_scan_code(
+    const std::uint8_t set1_scan_code, const bool key_down) {
+    if (state_ != NativeSessionState::millennium_dos_title) {
+        return {false, "Millennium Eon keyboard input requires the DOS title session", {}};
+    }
+    return runtime_.observe_millennium_dos_sdl_scan_code(set1_scan_code, key_down);
+}
 MillenniumDosSoundDriverLoadObservationResult NativeSessionController::observe_millennium_dos_sound_driver_load(MillenniumDosSoundDriverLoadObservation o){if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary)return {false,"Sound-driver load requires the active selected-driver boundary"};return runtime_.observe_millennium_dos_sound_driver_load(std::move(o));}
 std::optional<MillenniumDosSoundDriverLoadCheckpoint> NativeSessionController::millennium_dos_sound_driver_load_checkpoint()const{if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary)return std::nullopt;return runtime_.millennium_dos_sound_driver_load_checkpoint();}
 MillenniumDosVideoDriverLoadObservationResult NativeSessionController::observe_millennium_dos_video_driver_load(MillenniumDosVideoDriverLoadObservation o){if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary&&state_!=NativeSessionState::millennium_dos_title)return {false,"Video-driver load requires the active English Millennium DOS boundary"};return runtime_.observe_millennium_dos_video_driver_load(std::move(o));}
 std::optional<MillenniumDosVideoDriverLoadCheckpoint> NativeSessionController::millennium_dos_video_driver_load_checkpoint()const{if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary&&state_!=NativeSessionState::millennium_dos_title)return std::nullopt;return runtime_.millennium_dos_video_driver_load_checkpoint();}
+MillenniumDosVideoFunctionZeroObservationResult NativeSessionController::observe_millennium_dos_video_function_zero_bios_result(MillenniumDosVideoFunctionZeroBiosResult o){if(state_!=NativeSessionState::millennium_dos_title)return {false,"Video function-zero BIOS result requires the active title session"};return runtime_.observe_millennium_dos_video_function_zero_bios_result(o);}
+std::optional<MillenniumDosVideoFunctionZeroCheckpoint> NativeSessionController::millennium_dos_video_function_zero_checkpoint()const{if(state_!=NativeSessionState::millennium_dos_title)return std::nullopt;return runtime_.millennium_dos_video_function_zero_checkpoint();}
 std::optional<MillenniumDosCompatibilityRunnerCheckpoint> NativeSessionController::tick_millennium_dos_compatibility_runner(){if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary&&state_!=NativeSessionState::millennium_dos_title)return std::nullopt;auto result=runtime_.tick_millennium_dos_compatibility_runner();synchronize_after_runtime_change();return result;}
-MillenniumDosSessionDriveResult NativeSessionController::drive_millennium_dos_session(const std::uint32_t step_limit){if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary&&state_!=NativeSessionState::millennium_dos_title)return {false,0,MillenniumDosSessionStopReason::inactive,{},{},0,"Millennium deterministic session drive requires an active DOS boundary"};auto result=runtime_.drive_millennium_dos_session(step_limit);synchronize_after_runtime_change();return result;}
+MillenniumDosSessionDriveResult NativeSessionController::drive_millennium_dos_session(const std::uint32_t step_limit){if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary&&state_!=NativeSessionState::millennium_dos_title)return {false,0,MillenniumDosSessionStopReason::inactive,{},{},0,"Millennium deterministic session drive requires an active DOS boundary",{}};auto result=runtime_.drive_millennium_dos_session(step_limit);synchronize_after_runtime_change();return result;}
 MillenniumDosTitleExecEntryObservationResult NativeSessionController::observe_millennium_dos_title_child_process_entry(MillenniumDosTitleExecProcessEntry o){if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary)return {false,"Title child entry requires the sound-driver boundary"};return runtime_.observe_millennium_dos_title_child_process_entry(o);}
 MillenniumDosTitleExecEntryObservationResult NativeSessionController::advance_millennium_dos_title_entry_prefix(MillenniumDosTitleExecPrefixObservation o){if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary)return {false,"Title entry prefix requires the child-process boundary"};auto result=runtime_.advance_millennium_dos_title_entry_prefix(o);if(result.accepted)synchronize_after_runtime_change();return result;}
 std::optional<MillenniumDosTitleExecEntryRuntimeCheckpoint> NativeSessionController::millennium_dos_title_exec_entry_checkpoint()const{if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary&&state_!=NativeSessionState::millennium_dos_title)return std::nullopt;return runtime_.millennium_dos_title_exec_entry_checkpoint();}
+std::optional<MillenniumDosTitleCompatibilityRuntimeCheckpoint> NativeSessionController::millennium_dos_title_compatibility_checkpoint()const{if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary&&state_!=NativeSessionState::millennium_dos_title)return std::nullopt;return runtime_.millennium_dos_title_compatibility_checkpoint();}
 MillenniumDosTitleInitializationObservationResult NativeSessionController::observe_millennium_dos_title_private_interrupt_result(MillenniumDosTitlePrivateInterruptResultObservation o){if(state_!=NativeSessionState::millennium_dos_title)return {false,"Title private-interrupt result requires the active title boundary"};return runtime_.observe_millennium_dos_title_private_interrupt_result(o);}
 MillenniumDosTitleInitializationObservationResult NativeSessionController::observe_millennium_dos_title_selected_callee_result(MillenniumDosTitleSelectedCalleeResultObservation o){if(state_!=NativeSessionState::millennium_dos_title)return {false,"Selected title-callee result requires the active title boundary"};return runtime_.observe_millennium_dos_title_selected_callee_result(o);}
 MillenniumDosTitleInitializationObservationResult NativeSessionController::observe_millennium_dos_title_bios_result(MillenniumDosTitleBiosResultObservation o){if(state_!=NativeSessionState::millennium_dos_title)return {false,"Title BIOS result requires the active title boundary"};return runtime_.observe_millennium_dos_title_bios_result(o);}
@@ -540,6 +551,16 @@ DeuterosAmigaVblankTickResult NativeSessionController::tick_deuteros_amiga_vblan
     return runtime_.tick_deuteros_amiga_vblank(expected_generation);
 }
 
+MillenniumDosTitleEgaRetraceTickResult
+NativeSessionController::tick_millennium_dos_title_ega_retrace(
+    const std::uint64_t expected_generation, const std::uint64_t host_tick) {
+    if (state_ != NativeSessionState::millennium_dos_title) {
+        return {false, "EGA retrace tick requires the active Millennium DOS title",
+            expected_generation, host_tick};
+    }
+    return runtime_.tick_millennium_dos_title_ega_retrace(expected_generation, host_tick);
+}
+
 ActiveNativeSessionDriveResult
 NativeSessionController::drive_active_native_session(const std::uint32_t step_limit) {
     switch (state_) {
@@ -616,6 +637,12 @@ std::optional<DeuterosAmigaTitleDependencyChainCheckpoint>
 NativeSessionController::deuteros_amiga_title_dependency_chain_checkpoint() const {
     if (state_ != NativeSessionState::deuteros_amiga_title_stage_boundary) return std::nullopt;
     return runtime_.deuteros_amiga_title_dependency_chain_checkpoint();
+}
+std::optional<DeuterosAmigaTitleExecCompatibilityCheckpoint>
+NativeSessionController::deuteros_amiga_title_exec_compatibility_checkpoint() const {
+    if (state_ != NativeSessionState::deuteros_amiga_title_stage_boundary)
+        return std::nullopt;
+    return runtime_.deuteros_amiga_title_exec_compatibility_checkpoint();
 }
 std::optional<DeuterosAmigaBootstrapFrameSnapshot>
 NativeSessionController::deuteros_amiga_bootstrap_frame() const {
@@ -720,6 +747,7 @@ EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_title_post_adjusted_repeated_ne
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_title_post_adjusted_repeated_nested_call_return,(const DeuterosAmigaObservedLocalCallReturn o),(o))
 EON_NATIVE_DEUTEROS_TITLE(advance_deuteros_amiga_title_post_adjusted_repeated_nested_loop,(),())
 EON_NATIVE_DEUTEROS_TITLE(advance_deuteros_amiga_title_post_adjusted_caller_indirect,(),())
+EON_NATIVE_DEUTEROS_TITLE(advance_deuteros_amiga_title_initializer_eon_prefix,(),())
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_title_post_adjusted_caller_indirect_return,(const DeuterosAmigaObservedTitlePostAdjustedIndirectReturn o),(o))
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_title_post_adjusted_caller_37180_return,(const DeuterosAmigaObservedTitlePostAdjusted37180Return o),(o))
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_title_post_adjusted_mode_return,(const DeuterosAmigaObservedLocalCallReturn o),(o))
@@ -753,6 +781,9 @@ EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_209ca_exec_return,(c
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_209f0_exec_return,(const DeuterosAmigaObservedMainStageExecReturn o),(o))
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_cia_a_bit_set,(const DeuterosAmigaObservedMainStageCiaABitSet o),(o))
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_resource_load,(const DeuterosAmigaObservedMainStageResourceLoad o),(o))
+EON_NATIVE_DEUTEROS_TITLE(advance_deuteros_amiga_eon_resource_load,(const std::uint8_t value),(value))
+EON_NATIVE_DEUTEROS_TITLE(advance_deuteros_amiga_eon_initial_loop_service_return,(),())
+EON_NATIVE_DEUTEROS_TITLE(execute_deuteros_amiga_main_stage_first_load_rgb4,(),())
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_loop_service_return,(const DeuterosAmigaObservedLocalCallReturn o),(o))
 EON_NATIVE_DEUTEROS_TITLE(advance_deuteros_amiga_main_stage_loop_prepare_body,(),())
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_view_wait,(const DeuterosAmigaObservedViewWait o),(o))
@@ -764,6 +795,21 @@ EON_NATIVE_DEUTEROS_TITLE(begin_deuteros_amiga_disk_transition,(const AmigaDiskK
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_disk_transition_palette_return,(const DeuterosAmigaObservedDiskTransitionPaletteReturn o),(o))
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_disk_transition_input,(const DeuterosAmigaObservedDiskTransitionInput o),(o))
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_outer_input,(const DeuterosAmigaObservedOuterInput o),(o))
+DeuterosAmigaInputDeviceEonResult NativeSessionController::observe_deuteros_amiga_sdl_input_event(
+    const DeuterosAmigaInputDeviceEonHostEvent& event) {
+    if (state_ != NativeSessionState::deuteros_amiga_title_stage_boundary) {
+        return {false, "Deuteros Eon host input requires the active title boundary", {}};
+    }
+    return runtime_.observe_deuteros_amiga_sdl_input_event(event);
+}
+DeuterosAmigaResponseQueueEonResult NativeSessionController::observe_deuteros_amiga_response_queue_call(
+    const DeuterosAmigaResponseQueueCallEvidence& call) {
+    if (state_ != NativeSessionState::deuteros_amiga_title_stage_boundary) {
+        return {false, "Deuteros response queue call requires the active title boundary", {},
+            DeuterosAmigaResponseQueueEonDisposition::returned_empty, 0, 0, 0, 0};
+    }
+    return runtime_.observe_deuteros_amiga_response_queue_call(call);
+}
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_command_palette_return,(const DeuterosAmigaObservedMainStageExecReturn o),(o))
 EON_NATIVE_DEUTEROS_TITLE(advance_deuteros_amiga_view_selection,(),())
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_frame_buffer,(const DeuterosAmigaObservedFrameBuffer o),(o))
@@ -776,6 +822,13 @@ EON_NATIVE_DEUTEROS_TITLE(execute_deuteros_amiga_main_stage_load_rgb4,(),())
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_loop_prepare_return,(const DeuterosAmigaObservedLocalCallReturn o),(o))
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_loop_scheduler_return,(const DeuterosAmigaObservedLocalCallReturn o),(o))
 #undef EON_NATIVE_DEUTEROS_TITLE
+
+DeuterosAmigaTitleExecCompatibilityAdvanceResult
+NativeSessionController::advance_deuteros_amiga_title_exec_compatibility() {
+    if (state_ != NativeSessionState::deuteros_amiga_title_stage_boundary)
+        return {false, "Deuteros native Exec compatibility requires the active title stage", {}};
+    return runtime_.advance_deuteros_amiga_title_exec_compatibility();
+}
 
 DeuterosAmigaTitleDisplayTraceAdmission
 NativeSessionController::admit_active_deuteros_amiga_title_display_trace(

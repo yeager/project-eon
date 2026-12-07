@@ -386,22 +386,21 @@ observed, so the continuation must require an explicit current-byte
 observation. This corrects the earlier characterization of Crawcin as a
 likely wait boundary: the verified zero-flag path continues to a file-open
 boundary without consuming the returned key. No host key mapping or gameplay
-action is inferred. The next external result needed on that path is GEMDOS
-selector `$3d` in the `$11fc8` stub; actual file result and later gameplay
-remain unverified.
+action is inferred. The hash-bound caller at `$23422` sets D7 to `$23400`
+(`MILL22E.INF`) before entering the `$11fce` Fopen argument setup. Actual file
+result and later gameplay remain unverified.
 
-The `$11fc8` stub is now source-bounded: its 18 bytes at file `+$1c8` hash
-to `eeb5dbed91cf6866d70615df0c093a325fd1c6660440b7e3c3f96a9e24357b28`.
-At runtime it begins with `MOVE.L #$1204a,D7`, pushes read mode 2, that
-filename pointer, and selector `$3d`, then reaches `TRAP #1` at `$11fd8`. The
-11-byte NUL-terminated filename at file `+$24a` hashes to
+The `$11fc8` stub is source-bounded: its 18 bytes at file `+$1c8` hash to
+`eeb5dbed91cf6866d70615df0c093a325fd1c6660440b7e3c3f96a9e24357b28`. It
+contains `MOVE.L #$1204a,D7` followed by the mode-2 Fopen setup. The
+11-byte NUL-terminated string at file `+$24a` hashes to
 `c1e91c254fbd9599cbcc171800552a8f802e0192f1be7d1c6ac7c78acd79c4a3` and is
-`2200AD.PRG`. A bounded root scan found no such entry in the four supplied
-one-disk FAT12 variants, nor in either two-disk physical STX root: Disk 1's
-six entries are `EXEC.TOS` and `MILL22A.INF` through `MILL22D.INF`; Disk 2 has
-`MILL22E.INF` and `MILL22F.INF`. Thus a host file result cannot be supplied
-from these inventories without more evidence. The actual GEMDOS result,
-retry behavior, and any disk-change route remain unobserved.
+`2200AD.PRG`, but the `$23422` caller enters at `$11fce`, skipping that
+filename assignment and passing `$23400` (`MILL22E.INF`) instead. The
+`2200AD.PRG` literal is absent from the four supplied one-disk FAT12 roots and
+both STX roots; this absence does not block the caller's `MILL22E.INF` request.
+The latter is present on supplied STX Disk 2. Its actual GEMDOS result, retry
+behavior, and disk-change route remain unobserved.
 
 The separately supplied English Millennium DOS `2200AD.EXE` is a different
 platform artifact and is not a valid substitute for this Atari ST GEMDOS
@@ -416,16 +415,19 @@ observation is available through the launcher runtime API; no Atari emulator
 capture has supplied a real observation yet.
 
 On the zero-flag successor, a typed observation can stop at GEMDOS `TRAP #1`
-`$11fd8`, after the hash-bound Fopen setup beginning at `$11fc8`. It verifies
-the 18-byte stub and
-NUL-terminated `2200AD.PRG` name against both the module and loaded native
-memory, rechecks the loaded `$23422` caller and `$14e20` copy-helper spans,
-and binds the eight-byte observed stack frame to the actual A7 value at the
-trap before checking it in native memory:
-selector `$3d`, pointer `$1204a`, mode 2. It records the trace sequence and
-stack address and stops before `TRAP #1`. It does not choose or synthesize a
-GEMDOS result, resolve a drive, or infer what happens when this name is absent
-from the supplied roots.
+`$11fd8`. The callsite is the hash-bound caller at `$23422`: it sets D7 to
+`$23400` and calls `$11fce`, entering the Fopen argument setup after the
+preceding `MOVE.L #$1204a,D7` at `$11fc8`. The observed frame must therefore
+contain selector `$3d`, pointer `$23400`, and mode 2. The 12-byte string at
+`$23400` is `MILL22E.INF` and hashes to
+`cbab92d2cbc98b50247cb4ab0c9679b2285ff95a0416922aaba8685434a2ae57`.
+The session rechecks the caller, copy-helper, filename bytes, stack address,
+and the 18-byte local Fopen span in both the module and native memory. It stops
+before `TRAP #1`; it does not choose a GEMDOS result or modify supplied media.
+`MILL22E.INF` is present both in the active Equinox FAT12 root (cluster 122,
+302,892 bytes, SHA-256 `9aeb6aafceab228521725ffe687cd3d95406d7f272bca77f855ebb600664b2af`)
+and on the supplied second STX disk. Its source bytes are available; the
+mode-2 write path still needs an Eon-owned private overlay.
 
 The exact 12-byte return suffix at `$11fda..$11fe5` hashes to
 `b8822e86ef570519d8a3ebedfb3164a8e05d3e6305b3f7ca862bdf874439ae59`. It
@@ -447,20 +449,26 @@ destination is `$11fe6` does the session verify the following 18-byte local
 span through the next `TRAP #1` against SHA-256
 `352b6ca9a375e016e129667085dbd6fcd89d1e2eece201d75d97972c60b94cd4`, and
 executes its four deterministic 68000 instructions. The resulting external
-boundary is GEMDOS selector `$3c` at `$11ff6`, with attribute 0 and the
-`2200AD.PRG` pointer `$1204a` on the native stack. The coordinator commits
-only the D0.W store and this exact stack frame; it does not invoke Fcreate or
-create/modify a file on the original disk. This records the target's next
-request without claiming that a missing executable has been recovered. No
-recorder-backed trace has confirmed that the dynamic RTS destination is
-`$11fe6`; other destinations stop after the typed Fopen return. The Fcreate
-return suffix at `$11ff8..$12003` is also hash-bound to
+boundary is GEMDOS selector `$3c` at `$11ff6`, with attribute 0 and filename
+pointer `$1204a`. This is a separate conditional call path: the `$23422`
+caller above returns to `$23434`, so it does not enter `$11fe6` or Fcreate.
+The Fcreate return suffix at `$11ff8..$12003` is also hash-bound to
 `b8822e86ef570519d8a3ebedfb3164a8e05d3e6305b3f7ca862bdf874439ae59`. A typed
 service return executes only its four local instructions, checks the raw D0,
 SR, stack, and dynamic RTS destination, and commits the resulting D0.W store
 to `$12056`. It does not interpret the Fcreate result or emulate file
-creation. The actual service return, disk state, and caller after RTS remain
-unobserved.
+creation. No current observation establishes a runtime call to this Fcreate
+path.
+
+For the `$23422` caller, the bounded Fopen return suffix stores D0.W at
+`$12056`, tests D0, and returns to `$23434`. The exact caller then branches to
+`$2343a` for nonnegative results; that path issues three GEMDOS `Fwrite`
+requests (4 bytes from `$23008`, `$280` bytes from the pointer at `$12430`,
+then the length at `$23008` from the pointer at `$12434`) and calls `Fclose`.
+The negative route branches to `$2340c`. These are statically decoded next
+steps; the external return values, dynamic buffer contents, and resulting
+private-file bytes have not been observed. The literal `2200AD.PRG` at
+`$1204a` is present in the module, but this caller does not pass that pointer.
 
 The caller-connected path now continues through absolute `JSR $2aa0c` to
 `$2a5aa`. The six-byte call hashes to

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace eon {
@@ -37,9 +38,8 @@ private:
 };
 
 // A deliberately narrow FAT12 view over identified physical STX sectors. It
-// never constructs a flat .st image or returns file contents: its purpose is
-// to establish whether the on-media BPB, mirrored FATs and root records form
-// a credible sector-backed namespace for later, separately proven readers.
+// never constructs a flat .st image. A file can be read only through its
+// validated mirrored FAT chain and remains a transient in-memory payload.
 struct AtariStStxFat12RootEntry {
     std::string name;
     std::uint8_t attributes = 0;
@@ -62,6 +62,7 @@ public:
     [[nodiscard]] std::uint16_t root_start_lba() const { return root_start_lba_; }
     [[nodiscard]] std::uint16_t root_sector_count() const { return root_sector_count_; }
     [[nodiscard]] const std::vector<AtariStStxFat12RootEntry>& entries() const { return entries_; }
+    [[nodiscard]] std::vector<std::uint8_t> read_file(std::string_view name) const;
 
 private:
     std::span<const std::uint8_t> logical_sector(std::uint16_t lba) const;

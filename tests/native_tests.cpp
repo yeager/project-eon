@@ -10,6 +10,7 @@
 #include "engine/deuteros_amiga_owned_alternate_renderer.hpp"
 #include "engine/deuteros_amiga_owned_disk_transition.hpp"
 #include "engine/deuteros_amiga_owned_optional_resource.hpp"
+#include "engine/deuteros_amiga_trackdisk_eon_compatibility_service.hpp"
 #include "engine/deuteros_amiga_title_program_entry_session.hpp"
 #include "engine/deuteros_amiga_title_stage_session.hpp"
 #include "engine/release_runtime.hpp"
@@ -573,6 +574,10 @@ void assert_deuteros_amiga_post_exec_state_init(const std::vector<std::uint8_t>&
     assert(profile.initial_long_value == 1);
     assert(profile.copied_word_source_address == 0x20276);
     assert(profile.copied_word_destination_address == 0x2027c);
+    assert(profile.copied_word_source_initial_value == 0);
+    assert(profile.copied_word_source_file_offset == 0x7b276);
+    assert(profile.loaded_stage_sha256
+        == "48d65260e9b5f5cbf8d8b3675a178c81b8764810b61a6a2539a56dcb40a8de03");
     assert(profile.return_address == 0x20536);
     assert(profile.caller_sha256
         == "f31dc5923e4b39eb1726fc9b05ac7f56c0209f5d60c9499b979ebfc7c08a58a2");
@@ -1444,17 +1449,137 @@ int test_millennium_dos_native_bios_return(const std::filesystem::path& root) {
     return 0;
 }
 
+int test_deuteros_title_initializer_eon_prefix(const std::filesystem::path& directory) {
+    constexpr std::string_view release_sha256 =
+        "f4dc8dd1c27c5d389837783becd9b95ab09b78baf40e94e39e2b7e590e470e04";
+    const auto releases = eon::find_release_archives(directory);
+    const auto found = std::find_if(releases.begin(), releases.end(),
+        [release_sha256](const auto& release) {
+            return release.game == eon::Game::deuteros
+                && release.platform == eon::Platform::amiga
+                && release.sha256 == release_sha256;
+        });
+    if (found == releases.end()) {
+        std::cout << "SKIP: EON_DIRECT_DATA_DIR has no hash-recognized Deuteros Amiga archive\n";
+        return 77;
+    }
+    const auto media = eon::VerifiedReleaseMedia::open(*found);
+    const auto disk_bytes = media.extract(
+        "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38");
+    assert(disk_bytes);
+    const eon::AmigaAdf disk{std::span<const std::uint8_t>(*disk_bytes)};
+    const auto plan = eon::parse_deuteros_amiga_load_plan(disk);
+    const auto stage = disk.bytes(plan.title_stage.disk_offset, plan.title_stage.length);
+    eon::NativeRuntimeMemory branch_memory;
+    eon::NativeRuntimeEffectBatch seed{"deuteros-initializer-eon-direct-test-seed", true, {}};
+    for (const auto [address, length] : {
+            std::pair<std::uint32_t, std::size_t>{0x20cfe, 104}, {0x20e18, 0x52}, {0x19646, 2}}) {
+        const auto offset = static_cast<std::size_t>(address - 0x13000U);
+        for (std::size_t index = 0; index < length; ++index)
+            seed.effects.push_back({seed.effects.size() + 1U,
+                {eon::NativeRuntimeAddressSpace::linear, std::nullopt, address + index},
+                eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::big_endian,
+                stage[offset + index]});
+    }
+    assert(branch_memory.apply(seed).accepted);
+    const eon::DeuterosAmigaTitlePostAdjustedCallerIndirectPlan caller{
+        0x40536, 0x20cfe, 0x4053c, 0x20cfe, 0x4053e,
+        "58b17754e42e00bee2c320083fbe09c0fe79b0bda626b71f98fc043598033752"};
+    const eon::DeuterosAmigaTitleInitializerEonCompatibilityService initializer(
+        99, caller, stage, branch_memory);
+    const auto& checkpoint = initializer.checkpoint();
+    assert(checkpoint.generation == 99 && checkpoint.entry_d0 == 0
+        && checkpoint.target_address == 0x20cfe && checkpoint.local_entry_address == 0x20e18
+        && checkpoint.evidence_scope == "bounded-initializer-prefix"
+        && checkpoint.eon_branch_only && !checkpoint.merged_into_observed_guest_state
+        && !checkpoint.gameplay_action_selection && checkpoint.stop_before_address == 0x20e6a
+        && checkpoint.unresolved_call_target == 0x1fb9a);
+    const std::array<std::uint32_t, 6> destinations{{
+        0x13006, 0x13052, 0x1301a, 0x13036, 0x13126, 0x1304c}};
+    const std::array<std::uint32_t, 6> values{{0, 0x13050, 0x13008, 0x13024, 0, 0x1303a}};
+    const std::array<eon::MemoryTransferElementWidth, 6> widths{{
+        eon::MemoryTransferElementWidth::word,
+        eon::MemoryTransferElementWidth::longword,
+        eon::MemoryTransferElementWidth::longword,
+        eon::MemoryTransferElementWidth::longword,
+        eon::MemoryTransferElementWidth::word,
+        eon::MemoryTransferElementWidth::longword}};
+    const auto& effects = initializer.effects().effects;
+    assert(effects.size() == destinations.size());
+    for (std::size_t index = 0; index < effects.size(); ++index)
+        assert(effects[index].order == index + 1U
+            && effects[index].location.address_space == eon::NativeRuntimeAddressSpace::linear
+            && !effects[index].location.segment && effects[index].location.offset == destinations[index]
+            && effects[index].width == widths[index]
+            && effects[index].byte_order == eon::NativeRuntimeByteOrder::big_endian
+            && effects[index].value == values[index]);
+    assert(branch_memory.apply(initializer.effects()).accepted);
+    const auto expect_word = [&](const std::uint32_t address, const std::uint16_t value) {
+        const auto bytes = branch_memory.read_linear_range(address, 2);
+        assert(bytes && (*bytes)[0] == static_cast<std::uint8_t>(value >> 8U)
+            && (*bytes)[1] == static_cast<std::uint8_t>(value));
+    };
+    const auto expect_long = [&](const std::uint32_t address, const std::uint32_t value) {
+        const auto bytes = branch_memory.read_linear_range(address, 4);
+        assert(bytes && (*bytes)[0] == static_cast<std::uint8_t>(value >> 24U)
+            && (*bytes)[1] == static_cast<std::uint8_t>(value >> 16U)
+            && (*bytes)[2] == static_cast<std::uint8_t>(value >> 8U)
+            && (*bytes)[3] == static_cast<std::uint8_t>(value));
+    };
+    expect_word(0x13006, 0);
+    expect_long(0x13052, 0x13050);
+    expect_long(0x1301a, 0x13008);
+    expect_long(0x13036, 0x13024);
+    expect_word(0x13126, 0);
+    expect_long(0x1304c, 0x1303a);
+    assert(!branch_memory.read_linear_range(0x1fb9a, 2));
+
+    auto wrong_entry = caller;
+    ++wrong_entry.entry_address;
+    bool rejected_wrong_entry = false;
+    try {
+        static_cast<void>(eon::DeuterosAmigaTitleInitializerEonCompatibilityService(
+            99, wrong_entry, stage, branch_memory));
+    } catch (const std::runtime_error&) { rejected_wrong_entry = true; }
+    assert(rejected_wrong_entry);
+    for (const auto [address, corrupt] : {
+            std::pair<std::uint32_t, std::uint8_t>{0x20cfe, 0x71}, {0x20e18, 0x4e}, {0x19646, 1}}) {
+        auto corrupted_memory = branch_memory;
+        eon::NativeRuntimeEffectBatch mutation{"deuteros-initializer-corrupt-source-test", true,
+            {{1, {eon::NativeRuntimeAddressSpace::linear, std::nullopt, address},
+                eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::big_endian,
+                corrupt}}};
+        assert(corrupted_memory.apply(mutation).accepted);
+        bool rejected_corrupt_source = false;
+        try {
+            static_cast<void>(eon::DeuterosAmigaTitleInitializerEonCompatibilityService(
+                99, caller, stage, corrupted_memory));
+        } catch (const std::runtime_error&) { rejected_corrupt_source = true; }
+        assert(rejected_corrupt_source);
+    }
+    std::cout << "PASS: hash-locked Deuteros initializer Eon branch prefix\n";
+    return 0;
+}
+
 } // namespace
 
 int test_millennium_dos_title_runtime(const std::filesystem::path& root);
+int test_deuteros_amiga_exec_runtime(const std::filesystem::path& root);
+int test_millennium_dos_sdl_framebuffer_policy();
 
 int main(int argc, char** argv) {
     if (argc == 3 && std::string_view(argv[1]) == "--direct-title-runtime")
         return test_millennium_dos_title_runtime(argv[2]);
+    if (argc == 2 && std::string_view(argv[1]) == "--millennium-dos-sdl-framebuffer")
+        return test_millennium_dos_sdl_framebuffer_policy();
+    if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-exec-runtime")
+        return test_deuteros_amiga_exec_runtime(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-worker-scenario")
         return test_deuteros_worker_scenario(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-title-stage-selector-branches")
         return test_deuteros_title_stage_selector_branches(argv[2]);
+    if (argc == 3 && std::string_view(argv[1]) == "--deuteros-title-initializer-eon-prefix")
+        return test_deuteros_title_initializer_eon_prefix(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--millennium-dos-native-bios-return")
         return test_millennium_dos_native_bios_return(argv[2]);
     if (argc != 1) return 2;
@@ -2612,6 +2737,30 @@ int main(int argc, char** argv) {
         assert(defaults.request && defaults.request->data_directory_is_default);
         assert(!defaults.request->data_directory.empty());
         assert(defaults.request->language == "en");
+        assert(defaults.request->dos_video_profile
+            == eon::MillenniumDosVideoProfilePreference::mcga
+            && !defaults.request->dos_video_profile_explicit);
+        char game_dos[] = "dos";
+        char profile_game_option[] = "--game";
+        char profile_millennium[] = "millennium";
+        char profile_platform_option[] = "--platform";
+        char video_profile_option[] = "--dos-video-profile";
+        char ega640_profile[] = "ega640";
+        char mcga_profile[] = "mcga";
+        char* ega_profile_args[] = {program, profile_game_option, profile_millennium,
+            profile_platform_option, game_dos, video_profile_option, ega640_profile};
+        const auto ega_profile_request = eon::parse_command_line(7, ega_profile_args);
+        assert(ega_profile_request.request
+            && ega_profile_request.request->dos_video_profile
+                == eon::MillenniumDosVideoProfilePreference::ega640
+            && ega_profile_request.request->dos_video_profile_explicit);
+        char* mcga_profile_args[] = {program, profile_game_option, profile_millennium,
+            profile_platform_option, game_dos, video_profile_option, mcga_profile};
+        const auto mcga_profile_request = eon::parse_command_line(7, mcga_profile_args);
+        assert(mcga_profile_request.request
+            && mcga_profile_request.request->dos_video_profile
+                == eon::MillenniumDosVideoProfilePreference::mcga
+            && mcga_profile_request.request->dos_video_profile_explicit);
         char data_option[] = "--data";
         char custom_path[] = "original-media";
         char* explicit_args[] = {program, data_option, custom_path};
@@ -5002,29 +5151,28 @@ int main(int argc, char** argv) {
             == eon::MillenniumDosSoundDriverCodeSegmentProvenance::eon_compatibility_process);
     auto compatibility_stop=admitted_dos_runtime.tick_millennium_dos_compatibility_runner();
     assert(compatibility_stop && compatibility_stop->generation==1
-        && compatibility_stop->last_sequence==14
+        && compatibility_stop->last_sequence==10
         && compatibility_stop->code_segment==0xe000
         && compatibility_stop->external_result_required
         && compatibility_stop->title_exec_requested
         && compatibility_stop->boundary.instruction_address==0x0336
         && compatibility_stop->compatibility_file_handle==0xe001
-        && compatibility_stop->automatic_operation_count==13
+        && compatibility_stop->automatic_operation_count==9
         && compatibility_stop->error.empty()
         && compatibility_stop->paragraph_arena.generation==1
-        && compatibility_stop->paragraph_arena.allocations.size()==2
+        && compatibility_stop->paragraph_arena.allocations.size()==1
         && compatibility_stop->paragraph_arena.allocations[0].segment==0xe100
         && compatibility_stop->paragraph_arena.allocations[0].paragraph_count==575
         && compatibility_stop->paragraph_arena.allocations[0].provenance
             ==eon::MillenniumDosParagraphProvenance::native_compatibility_arena
-        && compatibility_stop->paragraph_arena.allocations[1].segment==0xe33f
-        && compatibility_stop->paragraph_arena.allocations[1].paragraph_count==455);
+        );
     // Open, exact length and native destination storage are compatibility
     // service facts. Detached DOS results cannot replace those internal keys.
     assert(!admitted_dos_runtime.observe_millennium_dos_sound_driver_load(
         eon::MillenniumDosSoundDriverAllocationObservation{8,0x02fa,false,0x3456}).accepted);
     const auto after_driver_read=admitted_dos_runtime.native_runtime_memory_diagnostics();
     assert(after_driver_read
-        && after_driver_read->initialized_byte_count>=9199+7022);
+        && after_driver_read->initialized_byte_count>=9199);
     const auto vector_memory=admitted_dos_runtime.native_runtime_memory_checkpoint();
     assert(vector_memory);
     for (const auto& expected : std::array<std::pair<std::uint16_t,std::uint8_t>,4>{
@@ -5054,331 +5202,21 @@ int main(int argc, char** argv) {
     const auto requested_title=admitted_dos_runtime.millennium_dos_startup_input();
     assert(requested_title && requested_title->title_active
         && !requested_title->title_handed_off);
-    auto title_entry=admitted_dos_runtime.millennium_dos_title_exec_entry_checkpoint();
-    assert(title_entry && title_entry->generation==1
-        && title_entry->entry.state
-            ==eon::MillenniumDosTitleExecEntryState::title_entry_boundary
-        && title_entry->entry.last_sequence==13
-        && title_entry->entry.child_code_segment==0xe33f
-        &&title_entry->entry.provenance
-            ==eon::MillenniumDosTitleExecEntryProvenance::eon_dos_compatibility_service
-        &&title_entry->compatibility_child
-        &&title_entry->compatibility_child->allocation.segment==0xe33f
-        &&title_entry->compatibility_child->allocation.paragraph_count==455
-        &&title_entry->compatibility_child->admitted_image_byte_count==7022
-        &&title_entry->compatibility_child->image_load_offset==0x0100
-        &&title_entry->compatibility_child->entry_ip==0x0100
-        &&title_entry->compatibility_child->recovered_prefix_destination==0x1b80
-        &&title_entry->compatibility_child->exact_leaf_admitted
-        &&!title_entry->compatibility_child->psp_modeled
-        &&!title_entry->compatibility_child->environment_modeled
-        &&!title_entry->compatibility_child->parent_exec_return_observed
-        &&title_entry->title_initialization
-        &&title_entry->title_initialization->state
-            ==eon::MillenniumDosTitleInitializationState::private_interrupt_result_boundary
-        &&title_entry->title_initialization->last_sequence==14
-        &&title_entry->title_initialization->child_code_segment==0xe33f
-        &&title_entry->title_initialization->boundary.call_address==0x1b95
-        &&title_entry->title_initialization->boundary.wrapper_address==0x0122
-        &&title_entry->title_initialization->boundary.interrupt_address==0x0127
-        &&title_entry->title_initialization->boundary.interrupt==0x91
-        &&title_entry->title_initialization->boundary.function==0
-        &&title_entry->title_initialization->boundary.record_segment==0xe33f
-        &&title_entry->title_initialization->boundary.record_offset==0x1ac4
-        &&!title_entry->title_initialization->boundary.result_observed
-        &&!title_entry->title_initialization->boundary.stack_storage_modeled);
+    // The EXEC request is not a child-process result. Until a recorder-backed
+    // observation arrives, the native runtime must not allocate/copy a child
+    // image, execute its entry prefix, or expose a TITLES session.
+    assert(!admitted_dos_runtime.millennium_dos_title_exec_entry_checkpoint());
     assert(admitted_dos_runtime.session_snapshot()
-        &&admitted_dos_runtime.session_snapshot()->kind
-            ==eon::RuntimeSessionKind::millennium_dos_title);
-    assert(title_entry
-        &&title_entry->entry.state==eon::MillenniumDosTitleExecEntryState::title_entry_boundary
-        &&title_entry->entry.register_effects.size()==3
-        &&title_entry->entry.register_effects[0].register_name=="DS"
-        &&title_entry->entry.register_effects[0].value==0xe33f
-        &&title_entry->entry.register_effects[1].register_name=="ES"
-        &&title_entry->entry.register_effects[1].value==0xe33f
-        &&title_entry->entry.register_effects[2].register_name=="IP"
-        &&title_entry->entry.register_effects[2].value==0x1b80);
-    const auto after_title_child=admitted_dos_runtime.native_runtime_memory_diagnostics();
-    assert(after_title_child&&after_title_child->initialized_byte_count>=9199+7022);
-    const auto title_memory=admitted_dos_runtime.native_runtime_memory_checkpoint();
-    assert(title_memory
-        &&std::ranges::count_if(title_memory->initialized_bytes,[](const auto& cell){
-            return cell.location.address_space==eon::NativeRuntimeAddressSpace::dos_segmented
-                &&cell.location.segment==0xe33f
-                &&cell.location.offset>=0x0100&&cell.location.offset<0x1c6e;
-        })==7022);
-    const auto before_title_result=
+        && admitted_dos_runtime.session_snapshot()->kind
+            == eon::RuntimeSessionKind::millennium_dos_sound_driver_boundary);
+    const auto title_exec_memory =
         admitted_dos_runtime.native_runtime_memory_diagnostics();
-    assert(admitted_dos_runtime.observe_millennium_dos_title_private_interrupt_result(
-        {15,0x0127,0x0129,0x0101,0x7202}).accepted);
-    const auto private_result_drive=admitted_dos_runtime.drive_millennium_dos_session();
-    assert(private_result_drive.accepted&&private_result_drive.steps==1
-        &&private_result_drive.stop_reason
-            ==eon::MillenniumDosSessionStopReason::external_observation);
-    title_entry=admitted_dos_runtime.millennium_dos_title_exec_entry_checkpoint();
-    assert(title_entry&&title_entry->title_initialization
-        &&title_entry->title_initialization->state
-            ==eon::MillenniumDosTitleInitializationState::
-                selected_callee_private_interrupt_result_boundary
-        &&title_entry->title_initialization->last_sequence==16
-        &&title_entry->title_initialization->observed_ax==0x0101
-        &&title_entry->title_initialization->observed_flags==0x7202
-        &&title_entry->title_initialization->selected_mode==1
-        &&title_entry->title_initialization->selected_call_address==0x1bad
-        &&title_entry->title_initialization->selected_call_target==0x1ac6
-        &&title_entry->title_initialization->memory_effects.size()==4
-        &&title_entry->title_initialization->selected_callee_boundary.call_address
-            ==0x1ace
-        &&title_entry->title_initialization->selected_callee_boundary.wrapper_address
-            ==0x0122
-        &&title_entry->title_initialization->selected_callee_boundary.interrupt_address
-            ==0x0127
-        &&title_entry->title_initialization->selected_callee_boundary.interrupt==0x91
-        &&title_entry->title_initialization->selected_callee_boundary.function==4
-        &&title_entry->title_initialization->selected_callee_boundary.record_segment
-            ==0xe33f
-        &&title_entry->title_initialization->selected_callee_boundary.record_offset
-            ==0x1ac5
-        &&!title_entry->title_initialization->selected_callee_boundary.result_observed);
-    const auto after_title_result=
-        admitted_dos_runtime.native_runtime_memory_diagnostics();
-    assert(before_title_result&&after_title_result
-        &&after_title_result->initialized_byte_count
-            ==before_title_result->initialized_byte_count
-        &&after_title_result->applied_batch_count
-            ==before_title_result->applied_batch_count+1
-        &&after_title_result->checksum!=before_title_result->checksum);
-    const auto title_result_memory=
-        admitted_dos_runtime.native_runtime_memory_checkpoint();
-    const auto has_title_byte=[&](const std::uint16_t offset,
-                                  const std::uint8_t value){
-        return std::ranges::any_of(title_result_memory->initialized_bytes,
-            [&](const auto& cell){return cell.location.address_space
-                    ==eon::NativeRuntimeAddressSpace::dos_segmented
-                &&cell.location.segment==0xe33f&&cell.location.offset==offset
-                &&cell.value==value;});
-    };
-    assert(title_result_memory&&has_title_byte(0x1a9c,0x01)
-        &&has_title_byte(0x1a9d,0x01)&&has_title_byte(0x1aaa,0x01)
-        &&has_title_byte(0x0107,0x01)&&has_title_byte(0x1aa0,0x00)
-        &&has_title_byte(0x1aa1,0xda));
-    const auto accepted_title_result_checksum=after_title_result->checksum;
-    assert(!admitted_dos_runtime.observe_millennium_dos_title_private_interrupt_result(
-        {16,0x0127,0x0129,0,0}).accepted);
-    assert(admitted_dos_runtime.native_runtime_memory_diagnostics()->checksum
-        ==accepted_title_result_checksum);
-    const auto before_selected_callee_result=
-        admitted_dos_runtime.native_runtime_memory_diagnostics();
-    assert(admitted_dos_runtime.observe_millennium_dos_title_selected_callee_result(
-        {17,0x0127,0x0129,0x1ad1,0xabcd,0x0202}).accepted);
-    const auto selected_result_drive=admitted_dos_runtime.drive_millennium_dos_session();
-    assert(selected_result_drive.accepted&&selected_result_drive.steps==1
-        &&selected_result_drive.stop_reason
-            ==eon::MillenniumDosSessionStopReason::external_observation);
-    title_entry=admitted_dos_runtime.millennium_dos_title_exec_entry_checkpoint();
-    assert(title_entry&&title_entry->title_initialization
-        &&title_entry->title_initialization->state
-            ==eon::MillenniumDosTitleInitializationState::bios_palette_interrupt_boundary
-        &&title_entry->title_initialization->last_sequence==18
-        &&title_entry->title_initialization->selected_callee_observed_ax==0xabcd
-        &&title_entry->title_initialization->selected_callee_observed_flags==0x0202
-        &&title_entry->title_initialization->selected_followup_call_address==0x1ad1
-        &&title_entry->title_initialization->selected_followup_call_target==0x044c
-        &&title_entry->title_initialization->selected_callee_boundary.result_observed
-        &&title_entry->title_initialization->memory_effects.size()==5
-        &&title_entry->title_initialization->bios_boundary.interrupt_address==0x046d
-        &&title_entry->title_initialization->bios_boundary.interrupt==0x10
-        &&title_entry->title_initialization->bios_boundary.ax==0x1010
-        &&title_entry->title_initialization->bios_boundary.bx==0
-        &&title_entry->title_initialization->bios_boundary.cx==0
-        &&title_entry->title_initialization->bios_boundary.dx_known_mask==0xff00
-        &&title_entry->title_initialization->bios_boundary.dx_known_value==0
-        &&title_entry->title_initialization->bios_boundary.source_address==0x014c
-        &&!title_entry->title_initialization->bios_boundary.result_observed);
-    const auto after_selected_callee_result=
-        admitted_dos_runtime.native_runtime_memory_diagnostics();
-    assert(before_selected_callee_result&&after_selected_callee_result
-        &&after_selected_callee_result->initialized_byte_count
-            ==before_selected_callee_result->initialized_byte_count
-        &&after_selected_callee_result->applied_batch_count
-            ==before_selected_callee_result->applied_batch_count+1
-        &&has_title_byte(0x0107,1));
-    const auto selected_callee_checksum=after_selected_callee_result->checksum;
-    assert(!admitted_dos_runtime.observe_millennium_dos_title_selected_callee_result(
-        {19,0x0127,0x0129,0x1ad1,0,0}).accepted);
-    assert(admitted_dos_runtime.native_runtime_memory_diagnostics()->checksum
-        ==selected_callee_checksum);
-    const auto before_bios_loop=
-        admitted_dos_runtime.native_runtime_memory_diagnostics();
-    for(std::uint64_t index=0;index<16;++index){
-        assert(admitted_dos_runtime.observe_millennium_dos_title_bios_result(
-            {19+index,0x046d,0x046f,
-                static_cast<std::uint16_t>(0x4000+index),
-                static_cast<std::uint16_t>(0x0400+index)}).accepted);
-        title_entry=admitted_dos_runtime.millennium_dos_title_exec_entry_checkpoint();
-        assert(title_entry&&title_entry->title_initialization
-            &&title_entry->title_initialization->bios_results.size()==index+1);
-        if(index<15){
-            assert(title_entry->title_initialization->state
-                    ==eon::MillenniumDosTitleInitializationState::
-                        bios_palette_interrupt_boundary
-                &&title_entry->title_initialization->bios_boundary.bx==index+1
-                &&title_entry->title_initialization->bios_boundary.source_address
-                    ==0x014c+(index+1)*3);
-        }
-    }
-    const auto title_main_drive=admitted_dos_runtime.drive_millennium_dos_session(1);
-    assert(title_main_drive.accepted&&title_main_drive.steps==1
-        &&title_main_drive.stop_reason
-            ==eon::MillenniumDosSessionStopReason::step_limit);
-    title_entry=admitted_dos_runtime.millennium_dos_title_exec_entry_checkpoint();
-    assert(title_entry&&title_entry->title_initialization
-        &&title_entry->title_initialization->state
-            ==eon::MillenniumDosTitleInitializationState::
-                dos_resize_result_boundary
-        &&title_entry->title_initialization->last_sequence==35
-        &&title_entry->title_initialization->bios_results.size()==16
-        &&title_entry->title_initialization->title_main_call_address==0x1bb8
-        &&title_entry->title_initialization->title_main_call_target==0x1b1f
-        &&title_entry->title_initialization->dos_boundary.interrupt_address==0x1b26
-        &&title_entry->title_initialization->dos_boundary.return_address==0x1b28
-        &&title_entry->title_initialization->dos_boundary.interrupt==0x21
-        &&title_entry->title_initialization->dos_boundary.service==0x4a
-        &&title_entry->title_initialization->dos_boundary.ax_known_value==0x4a01
-        &&title_entry->title_initialization->dos_boundary.bx==0x1000
-        &&title_entry->title_initialization->dos_boundary.segment==0xe33f);
-    const auto after_bios_loop=
-        admitted_dos_runtime.native_runtime_memory_diagnostics();
-    assert(before_bios_loop&&after_bios_loop
-        &&after_bios_loop->initialized_byte_count
-            ==before_bios_loop->initialized_byte_count
-        &&after_bios_loop->applied_batch_count
-            ==before_bios_loop->applied_batch_count+1);
-    const auto completed_bios_checksum=after_bios_loop->checksum;
-    assert(!admitted_dos_runtime.observe_millennium_dos_title_bios_result(
-        {36,0x046d,0x046f,0,0}).accepted);
-    assert(admitted_dos_runtime.native_runtime_memory_diagnostics()->checksum
-        ==completed_bios_checksum);
-    const auto before_library_load=
-        admitted_dos_runtime.native_runtime_memory_diagnostics();
-    const auto title_session_drive=
-        admitted_dos_runtime.drive_millennium_dos_session();
-    title_entry=admitted_dos_runtime.millennium_dos_title_exec_entry_checkpoint();
-    assert(title_session_drive.accepted&&title_session_drive.steps==1
-        &&title_session_drive.stop_reason
-            ==eon::MillenniumDosSessionStopReason::external_observation
-        &&title_session_drive.title_state);
-    assert(*title_session_drive.title_state
-        ==eon::MillenniumDosTitleInitializationState::library_palette_bios_interrupt_boundary);
-    assert(title_session_drive.stop_before_address==0x0fd8);
-    assert(title_session_drive.external_observation_requirement
-        &&title_session_drive.external_observation_requirement->kind
-            ==eon::MillenniumDosTitleExternalObservationKind::palette_bios_result
-        &&title_session_drive.external_observation_requirement->instruction_address==0x0fd8);
-    assert(title_entry&&title_entry->title_initialization);
-    assert(title_entry->title_initialization->state
-        ==eon::MillenniumDosTitleInitializationState::library_palette_bios_interrupt_boundary);
-    const auto palette_sequence=title_entry->title_initialization->last_sequence;
-    assert(palette_sequence!=std::numeric_limits<std::uint64_t>::max());
-    assert(title_entry->title_initialization->title_library_cursor==0x49db);
-    assert(title_entry->title_initialization->title_library_read_count==9);
-    assert(title_entry->title_initialization->continuation_address==0x0fd8);
-    assert(title_entry->title_initialization->bios_boundary.interrupt_address==0x0fd8
-        &&title_entry->title_initialization->bios_boundary.ax==0x1012
-        &&title_entry->title_initialization->bios_boundary.cx==0x00ff
-        &&!title_entry->title_initialization->bios_boundary.result_observed);
-    assert(title_entry->title_initialization->dos_file_results.size()==14);
-    assert(title_entry->title_initialization->dos_results.size()==9);
-    assert(title_entry->title_initialization->dos_results[1].carry);
-    assert(title_entry->title_initialization->dos_results[1].ax==8);
-    assert(title_entry->title_initialization->dos_results[1].bx==0xa000);
-    assert(title_entry->title_initialization->dos_results[2].carry);
-    assert(title_entry->title_initialization->dos_results[2].ax==9);
-    assert(title_entry->title_initialization->dos_file_results[0].ax==0xe001);
-    assert(title_entry->title_initialization->dos_file_results[1].ax==0x49db);
-    assert(title_entry->title_initialization->dos_file_results[3].ax==0xe001);
-    const auto after_library_load=
-        admitted_dos_runtime.native_runtime_memory_diagnostics();
-    assert(before_library_load&&after_library_load);
-    assert(after_library_load->initialized_byte_count
-        >before_library_load->initialized_byte_count);
-    assert(after_library_load->applied_batch_count
-        ==before_library_load->applied_batch_count+1);
-    const auto loaded_library_memory=
-        admitted_dos_runtime.native_runtime_memory_checkpoint();
-    const auto has_loaded_byte=[&](const std::uint16_t segment,
-                                   const std::uint16_t offset,
-                                   const std::uint8_t value){
-        return loaded_library_memory&&std::ranges::any_of(
-            loaded_library_memory->initialized_bytes,[&](const auto& cell){
-                return cell.location.address_space
-                        ==eon::NativeRuntimeAddressSpace::dos_segmented
-                    &&cell.location.segment==segment&&cell.location.offset==offset
-                    &&cell.value==value;
-            });
-    };
-    assert(has_loaded_byte(0x4fa1,0,0x26));
-    assert(has_loaded_byte(0x4fa1,0x49da,0x00));
-    assert(has_loaded_byte(0xe33f,0x0e5d,0x26));
-    assert(has_loaded_byte(0xe33f,0x0e5e,0));
-    assert(has_loaded_byte(0xe33f,0x0e4a,3));
-    assert(has_loaded_byte(0xe33f,0x0e4c,0x22));
-    assert(has_loaded_byte(0xe33f,0x0e4d,0x54));
-    assert(borrowed_title&&borrowed_title->size()==18'907);
-    const auto palette_record=static_cast<std::size_t>((*borrowed_title)[0x4813]
-        |static_cast<std::uint16_t>((*borrowed_title)[0x4814])<<8U);
-    const auto palette_delta=static_cast<std::size_t>((*borrowed_title)[palette_record+0x1a]
-        |static_cast<std::uint16_t>((*borrowed_title)[palette_record+0x1b])<<8U);
-    const auto palette_source=palette_record+palette_delta+0x1cU;
-    assert(palette_source+0x300<=borrowed_title->size());
-    for(std::size_t index=0;index<0x300;++index)
-        assert(has_loaded_byte(0xe33f,static_cast<std::uint16_t>(0x014c+index),
-            (*borrowed_title)[palette_source+index]));
-    const auto before_library_palette_result=
-        admitted_dos_runtime.native_runtime_memory_diagnostics();
-    assert(before_library_palette_result);
-    assert(!admitted_dos_runtime.observe_millennium_dos_title_dos_file_result(
-        {palette_sequence+1,0x0fd8,0x0fda,false,0,0,0,0,0}).accepted);
-    assert(admitted_dos_runtime.native_runtime_memory_diagnostics()->checksum
-        ==before_library_palette_result->checksum);
-    // This synthetic result tests the typed dispatch contract only; the BIOS
-    // return values are not claimed as a captured gameplay observation.
-    assert(admitted_dos_runtime.observe_millennium_dos_title_continuation(
-        eon::MillenniumDosTitleBiosResultObservation{
-            palette_sequence+1,0x0fd8,0x0fda,0x1357,0x2468}).accepted);
-    title_entry=admitted_dos_runtime.millennium_dos_title_exec_entry_checkpoint();
-    assert(title_entry&&title_entry->title_initialization
-        &&title_entry->title_initialization->state
-            ==eon::MillenniumDosTitleInitializationState::dos_get_vector_zero_result_boundary
-        &&title_entry->title_initialization->last_sequence==palette_sequence+2
-        &&title_entry->title_initialization->continuation_address==0x10f4
-        &&title_entry->title_initialization->dos_boundary.interrupt_address==0x10f4
-        &&title_entry->title_initialization->dos_boundary.return_address==0x10f6
-        &&title_entry->title_initialization->bios_results.back().sequence==palette_sequence+1
-        &&title_entry->title_initialization->bios_results.back().ax==0x1357
-        &&title_entry->title_initialization->bios_results.back().flags==0x2468);
-    const auto after_library_palette_result=
-        admitted_dos_runtime.native_runtime_memory_diagnostics();
-    assert(after_library_palette_result
-        &&after_library_palette_result->checksum==before_library_palette_result->checksum
-        &&after_library_palette_result->applied_batch_count
-            ==before_library_palette_result->applied_batch_count);
-    assert(!admitted_dos_runtime.observe_millennium_dos_title_continuation(
-        eon::MillenniumDosTitleBiosResultObservation{
-            palette_sequence+2,0x0fd8,0x0fda,0,0}).accepted);
-    assert(admitted_dos_runtime.native_runtime_memory_diagnostics()->checksum
-        ==before_library_palette_result->checksum);
-    const auto repeated_title_session_drive=
-        admitted_dos_runtime.drive_millennium_dos_session();
-    assert(repeated_title_session_drive.accepted
-        &&repeated_title_session_drive.steps==0
-        &&repeated_title_session_drive.stop_reason
-            ==eon::MillenniumDosSessionStopReason::external_observation
-        &&admitted_dos_runtime.native_runtime_memory_diagnostics()->checksum
-            ==after_library_load->checksum);
+    assert(title_exec_memory
+        && title_exec_memory->initialized_byte_count
+            == after_driver_read->initialized_byte_count);
     assert(!admitted_dos_runtime.observe_millennium_dos_title_child_process_entry(
-        {14,0x0336,0x4b00,0x068f,0x067a,0x0100,0xe33f,
+        {14,0x0336,0x4b00,0x068f,0x067a,0x0101,0xe33f,
+            0xe33f,0xfffe,
             eon::MillenniumDosTitleExecEntryProvenance::observed_process_entry}).accepted);
     assert(admitted_dos_runtime.observe_input(eon::RuntimeInputObservation::ascii('2'))
         == eon::RuntimeInputDisposition::ignored);
@@ -6292,13 +6130,43 @@ int main(int argc, char** argv) {
             assert(opening_controller.native_runtime_memory_checkpoint()->checksum
                 ==before_profile_one->checksum);
             const auto profile_one_drive=opening_controller.drive_deuteros_amiga_session(8);
-            assert(profile_one_drive.accepted&&profile_one_drive.steps==1
+            assert(profile_one_drive.accepted&&profile_one_drive.steps==2
                 &&profile_one_drive.stop_reason==eon::DeuterosAmigaSessionStopReason::external_observation
-                &&profile_one_drive.stop_before_address==0x40456);
+                &&profile_one_drive.stop_before_address==0x4046c);
+            const auto native_exec_checkpoint=
+                opening_controller.deuteros_amiga_title_exec_compatibility_checkpoint();
+            assert(native_exec_checkpoint
+                &&native_exec_checkpoint->runtime_generation!=0
+                &&native_exec_checkpoint->state
+                    ==eon::DeuterosAmigaTitleExecCompatibilityState::stopped_before_open_library
+                &&native_exec_checkpoint->stop_before_address==0x4046c
+                &&native_exec_checkpoint->provenance
+                    ==eon::DeuterosAmigaExecCompatibilityProvenance::eon_native_kickstart_13_subset
+                &&native_exec_checkpoint->initial_profile
+                    ==eon::DeuterosAmigaExecCompatibilityInitialProfile::title_user_mode_entry
+                &&native_exec_checkpoint->context.generation
+                    ==native_exec_checkpoint->runtime_generation
+                &&native_exec_checkpoint->context.last_sequence==2
+                &&native_exec_checkpoint->context.sr==0x0010
+                &&native_exec_checkpoint->context.usp==0x40b62
+                &&native_exec_checkpoint->context.isp==0x7fff0
+                &&native_exec_checkpoint->context.active_a7==0x40b62
+                &&native_exec_checkpoint->context.d0
+                &&*native_exec_checkpoint->context.d0==0x7fff0);
+            const auto separated_chain=
+                opening_controller.deuteros_amiga_title_dependency_chain_checkpoint();
+            assert(separated_chain&&separated_chain->native_exec_compatibility
+                &&separated_chain->native_exec_compatibility->stop_before_address==0x4046c
+                &&separated_chain->exec.state
+                    ==eon::DeuterosAmigaTitleExecBoundaryState::awaiting_exec_base_read
+                &&separated_chain->exec.stop_before_address==0x40456
+                &&separated_chain->stop_before_address==0x4046c
+                &&!separated_chain->exec.observed_returns[0]
+                &&!separated_chain->exec.observed_returns[1]);
             const auto profile_one_blocked_again=opening_controller.drive_deuteros_amiga_session(8);
             assert(profile_one_blocked_again.accepted&&profile_one_blocked_again.steps==0
                 &&profile_one_blocked_again.stop_reason==eon::DeuterosAmigaSessionStopReason::external_observation
-                &&profile_one_blocked_again.stop_before_address==0x40456);
+                &&profile_one_blocked_again.stop_before_address==0x4046c);
             const auto after_profile_one=opening_controller.native_runtime_memory_checkpoint();
             assert(after_profile_one&&after_profile_one->applied_batch_count
                 ==before_profile_one->applied_batch_count+1);
@@ -6331,8 +6199,10 @@ int main(int argc, char** argv) {
                 && !dependency_chain->custom_chip_complete
                 && dependency_chain->stop_before_address == 0x40456);
             assert(!opening_controller.advance_deuteros_amiga_title_local_prefix().accepted);
-            assert(opening_controller.observe_deuteros_amiga_title_exec_return({10,4,0x4045a,-0x96,0x4045e,0,0x2000}).accepted);
-            assert(opening_controller.observe_deuteros_amiga_title_exec_return({11,4,0x40468,-0x9c,0x4046c,0,0x2000}).accepted);
+            assert(opening_controller.observe_deuteros_amiga_title_exec_return(
+                {10,4,0x4045a,-0x96,0x4045e,0x7fff0,0x2000,0x70000,0x80000,0x70000}).accepted);
+            assert(opening_controller.observe_deuteros_amiga_title_exec_return(
+                {11,4,0x40468,-0x9c,0x4046c,0x7fff0,0,0x70000,0x80000,0x70000}).accepted);
             assert(opening_controller.observe_deuteros_amiga_title_open_library_return({12,0x1ed80,0x1ed02,4,0x1ed8c,-0x228,0x1ed90,0x00abcdef,0x2000}).accepted);
             assert(opening_controller.advance_deuteros_amiga_title_post_open_library_local_path().accepted);
             const auto graphics_base_memory=opening_controller.native_runtime_memory_checkpoint();
@@ -6989,6 +6859,46 @@ int main(int argc, char** argv) {
             assert(!opening_controller.advance_deuteros_amiga_title_post_adjusted_repeated_nested_loop().accepted);
             assert(opening_controller.advance_deuteros_amiga_title_post_adjusted_caller_indirect().accepted);
             assert(!opening_controller.advance_deuteros_amiga_title_post_adjusted_caller_indirect().accepted);
+            const auto before_eon_initializer_branch=
+                opening_controller.native_runtime_memory_checkpoint();
+            assert(before_eon_initializer_branch);
+            const auto eon_initializer_branch=
+                opening_controller.advance_deuteros_amiga_title_initializer_eon_prefix();
+            assert(eon_initializer_branch.accepted);
+            assert(!opening_controller.advance_deuteros_amiga_title_initializer_eon_prefix().accepted);
+            const auto after_eon_initializer_branch=
+                opening_controller.native_runtime_memory_checkpoint();
+            assert(after_eon_initializer_branch
+                &&after_eon_initializer_branch->checksum==before_eon_initializer_branch->checksum
+                &&after_eon_initializer_branch->initialized_bytes
+                    ==before_eon_initializer_branch->initialized_bytes
+                &&after_eon_initializer_branch->applied_batch_count
+                    ==before_eon_initializer_branch->applied_batch_count);
+            const auto eon_initializer_chain=
+                opening_controller.deuteros_amiga_title_dependency_chain_checkpoint();
+            assert(eon_initializer_chain&&eon_initializer_chain->native_title_initializer_compatibility
+                &&eon_initializer_chain->native_title_initializer_compatibility->generation!=0);
+            const auto& eon_initializer_checkpoint=
+                *eon_initializer_chain->native_title_initializer_compatibility;
+            assert((eon_initializer_checkpoint.caller_address==0x40536
+                &&eon_initializer_checkpoint.target_address==0x20cfe
+                &&eon_initializer_checkpoint.local_entry_address==0x20e18
+                &&eon_initializer_checkpoint.entry_d0==0
+                &&eon_initializer_checkpoint.evidence_scope=="bounded-initializer-prefix"
+                &&eon_initializer_checkpoint.eon_branch_only
+                &&!eon_initializer_checkpoint.merged_into_observed_guest_state
+                &&!eon_initializer_checkpoint.gameplay_action_selection
+                &&eon_initializer_checkpoint.local_return_address==0x20d04
+                &&eon_initializer_checkpoint.write_addresses
+                    ==std::array<std::uint32_t,6>{{0x13006,0x13052,0x1301a,0x13036,0x13126,0x1304c}}
+                &&eon_initializer_checkpoint.write_values
+                    ==std::array<std::uint32_t,6>{{0,0x13050,0x13008,0x13024,0,0x1303a}}
+                &&eon_initializer_checkpoint.stop_before_address==0x20e6a
+                &&eon_initializer_checkpoint.unresolved_call_target==0x1fb9a
+                &&eon_initializer_checkpoint.initializer_prefix_sha256
+                    ==eon::DeuterosAmigaTitleInitializerEonCompatibilityService::initializer_prefix_sha256
+                &&eon_initializer_checkpoint.local_prefix_sha256
+                    ==eon::DeuterosAmigaTitleInitializerEonCompatibilityService::local_prefix_sha256));
             eon::DeuterosAmigaObservedTitlePostAdjustedIndirectReturn indirect_return{
                 runtime_copy_sequence+67,0x4053c,0x20cfe,0x4053e,
                 0x12fe4,0x12345678,0xabcdef01,0x2004};
@@ -8720,6 +8630,17 @@ int main(int argc, char** argv) {
                                                 eon::DeuterosAmigaMainStageLoopGraphicsPlan title_entry;
                                                 title_entry.next_instruction_address=0x13000;
                                                 assert(!eon::deuteros_amiga_bootstrap_graphics_boundary(title_entry));
+                                                title_entry.next_call_address=0x1309e;
+                                                title_entry.next_return_address=0x130a2;
+                                                title_entry.next_vector=-0x186;
+                                                assert(!eon::deuteros_amiga_bootstrap_graphics_boundary(title_entry));
+                                                title_entry={};
+                                                title_entry.next_call_address=0x12a76;
+                                                title_entry.local_call_target=0x13000;
+                                                title_entry.next_return_address=0x12a7a;
+                                                assert(eon::deuteros_amiga_bootstrap_graphics_boundary(title_entry));
+                                                title_entry.next_return_address=0x12a7c;
+                                                assert(!eon::deuteros_amiga_bootstrap_graphics_boundary(title_entry));
                                             }
                                             if(pointer==0x1ab00){
                                                 const eon::DeuterosAmigaObservedLoopRequestService request{
@@ -9133,6 +9054,7 @@ int main(int argc, char** argv) {
                 && opening_controller.advance_deuteros_amiga_opening_scheduler(10'020).events.empty());
             opening_controller.finish_return_to_menu();
             assert(opening_controller.state() == eon::NativeSessionState::menu);
+            assert(!opening_controller.deuteros_amiga_title_exec_compatibility_checkpoint());
             assert(!opening_controller.native_runtime_memory_checkpoint());
             assert(!opening_controller.deuteros_amiga_title_planar_patch());
             assert(!opening_controller.deuteros_amiga_title_planar_surface());
@@ -13816,6 +13738,23 @@ int main(int argc, char** argv) {
         && stx_root.entries()[0].size == 221);
     assert(stx_root.entries()[2].name == "MILL22B.INF" && stx_root.entries()[2].first_cluster == 11
         && stx_root.entries()[2].size == 84'720);
+    const auto atari_disk_2_dump = eon::extract_asset_by_sha256(atari_release->path,
+        "4b55a53285240541c42374dc8275ae7c73d182fc3872514727d9d1795d8ce7f8");
+    assert(atari_disk_2_dump && atari_disk_2_dump->size() == 381'456);
+    const eon::AtariStStxPhysicalDisk atari_disk_2(*atari_disk_2_dump);
+    const eon::AtariStStxFat12Root stx_disk_2_root(atari_disk_2);
+    assert(stx_disk_2_root.fat_mirrors_match());
+    const auto mill22e = stx_disk_2_root.read_file("MILL22E.INF");
+    assert(mill22e.size() == 302'892
+        && eon::to_hex(eon::sha256(mill22e))
+            == "9aeb6aafceab228521725ffe687cd3d95406d7f272bca77f855ebb600664b2af");
+    bool missing_stx_file_rejected = false;
+    try {
+        static_cast<void>(stx_disk_2_root.read_file("2200AD.PRG"));
+    } catch (const std::runtime_error&) {
+        missing_stx_file_rejected = true;
+    }
+    assert(missing_stx_file_rejected);
     // These mutations retain a structurally indexable STX container but must
     // fail the narrower sector-backed FAT12 boundary rather than being treated
     // as a usable namespace.
@@ -13846,6 +13785,13 @@ int main(int argc, char** argv) {
     assert(!altered_stx_root.fat_mirrors_match());
     assert(altered_stx_root.fat_primary_sha256() != stx_root.fat_primary_sha256());
     assert(altered_stx_root.fat_secondary_sha256() == stx_root.fat_secondary_sha256());
+    bool divergent_stx_file_read_rejected = false;
+    try {
+        static_cast<void>(altered_stx_root.read_file("MILL22B.INF"));
+    } catch (const std::runtime_error&) {
+        divergent_stx_file_read_rejected = true;
+    }
+    assert(divergent_stx_file_read_rejected);
     auto invalid_stx_header = *atari_physical_dump;
     invalid_stx_header[0] = 0;
     bool invalid_stx_header_rejected = false;
@@ -15388,6 +15334,54 @@ int main(int argc, char** argv) {
     assert(data_disk.boot_checksum_valid());
     assert(system_disk.root_block() == 880);
     assert(data_disk.root_block() == 880);
+    {
+        using Trackdisk = eon::DeuterosAmigaTrackdiskEonCompatibilityService;
+        const auto original_hash = eon::to_hex(eon::sha256(system_disk.bytes(
+            0, eon::AmigaAdf::standard_size)));
+        bool wrong_media_rejected = false;
+        try {
+            static_cast<void>(Trackdisk(data_disk));
+        } catch (const std::invalid_argument&) {
+            wrong_media_rejected = true;
+        }
+        assert(wrong_media_rejected);
+        Trackdisk trackdisk(system_disk);
+        assert(!trackdisk.opened());
+        assert(!trackdisk.read({0x20934, -0x1c8, 0x20938, 0x205e4,
+            0x8002, 0, 0x14000, 0x26cc0, 0x1600}).accepted);
+        assert(!trackdisk.open_device({0x20732, -0x1bc, 0x206ac,
+            "trackdisk.device", 0x205e4, 1, 0, 0x20736}).accepted);
+        assert(!trackdisk.open_device({0x20732, -0x1bc, 0x206ac,
+            "trackdisk.device", 0x205e6, 0, 0, 0x20736}).accepted);
+        assert(!trackdisk.open_device({0x20732, -0x1bc, 0x206ac,
+            "trackdisk.device", 0x205e4, 0, 1, 0x20736}).accepted);
+        const auto opened = trackdisk.open_device({0x20732, -0x1bc, 0x206ac,
+            "trackdisk.device", 0x205e4, 0, 0, 0x20736});
+        assert(opened.accepted && trackdisk.opened());
+        assert(!trackdisk.open_device({0x20732, -0x1bc, 0x206ac,
+            "trackdisk.device", 0x205e4, 0, 0, 0x20736}).accepted);
+        assert(!trackdisk.read({0x20934, -0x1c8, 0x20938, 0x205e6,
+            0x8002, 0, 0x14000, 0x26cc0, 0x1600}).accepted);
+        assert(!trackdisk.read({0x20934, -0x1c8, 0x20938, 0x205e4,
+            0x8002, 0, 0x15600, 0x26cc0, 0x1600}).accepted);
+        const std::array<std::uint32_t, 4> disk_offsets{
+            0x14000, 0x15600, 0x16c00, 0x18200};
+        const std::array<std::uint32_t, 4> buffer_addresses{
+            0x26cc0, 0x282c0, 0x298c0, 0x2aec0};
+        for (std::uint32_t index = 0; index < disk_offsets.size(); ++index) {
+            const auto response = trackdisk.read({0x20934, -0x1c8, 0x20938,
+                0x205e4, 0x8002, 0, disk_offsets[index], buffer_addresses[index], 0x1600});
+            assert(response.accepted && response.request_ordinal == index
+                && response.bytes.size() == 0x1600);
+            assert(std::equal(response.bytes.begin(), response.bytes.end(),
+                system_disk.bytes(disk_offsets[index], 0x1600).begin()));
+        }
+        assert(!trackdisk.read({0x20934, -0x1c8, 0x20938, 0x205e6,
+            0x8002, 0, 0x19400, 0x2c4c0, 0x1600}).accepted);
+        assert(trackdisk.completed_read_count() == 4);
+        assert(eon::to_hex(eon::sha256(system_disk.bytes(
+            0, eon::AmigaAdf::standard_size))) == original_hash);
+    }
     const auto data_header = eon::inspect_deuteros_amiga_data_disk_header(data_disk);
     assert(data_header.identifier == std::string("DEU\0", 4));
     assert(data_header.root_block == 880);
@@ -15674,12 +15668,23 @@ int main(int argc, char** argv) {
             && advanced->writes == state.writes
             && advanced->stack_pointer_value == 0x40b62
             && advanced->exec_boundary_address == 0x40456);
+        bool rejected_interrupt_stack_after_super_state = false;
+        try {
+            static_cast<void>(profile_five_session.observe_exec_return(
+                {1, 4, 0x4045a, -0x96, 0x4045e, 0x12345678, 0x2000,
+                    0x70000, 0x80000, 0x80000}));
+        } catch (const std::runtime_error&) {
+            rejected_interrupt_stack_after_super_state = true;
+        }
+        assert(rejected_interrupt_stack_after_super_state);
         const auto first = profile_five_session.observe_exec_return(
-            {1, 4, 0x4045a, -0x96, 0x4045e, 0x12345678, 0x2000});
+            {1, 4, 0x4045a, -0x96, 0x4045e, 0x12345678, 0x2000,
+                0x70000, 0x80000, 0x70000});
         assert(first && first->state
             == eon::DeuterosAmigaTitleExecBoundaryState::awaiting_second_exec_return);
         const auto second = profile_five_session.observe_exec_return(
-            {2, 4, 0x40468, -0x9c, 0x4046c, 0x87654321, 0x2000});
+            {2, 4, 0x40468, -0x9c, 0x4046c, 0x87654321, 0,
+                0x70000, 0x80000, 0x70000});
         assert(second && second->state
             == eon::DeuterosAmigaTitleExecBoundaryState::before_open_library_boundary);
     }
@@ -15705,16 +15710,28 @@ int main(int argc, char** argv) {
     assert(title_stage_session.exec_boundary().state
         == eon::DeuterosAmigaTitleExecBoundaryState::awaiting_exec_base_read);
     const auto first_exec_return = title_stage_session.observe_exec_return({
-        10, 4, 0x4045a, -0x96, 0x4045e, 0, 0x2000});
+        10, 4, 0x4045a, -0x96, 0x4045e, 0x7fff0, 0x2000,
+        0x70000, 0x80000, 0x70000});
     assert(first_exec_return
         && first_exec_return->state
             == eon::DeuterosAmigaTitleExecBoundaryState::awaiting_second_exec_return
         && first_exec_return->stop_before_address == 0x40464
         && first_exec_return->observed_returns[0]
         && first_exec_return->observed_returns[0]->trace_sequence == 10
-        && first_exec_return->observed_returns[0]->result_d0 == 0
+        && first_exec_return->observed_returns[0]->result_d0 == 0x7fff0
         && first_exec_return->observed_returns[0]->result_sr == 0x2000
+        && first_exec_return->observed_returns[0]->interrupt_stack_pointer == 0x80000
+        && first_exec_return->observed_returns[0]->active_stack_pointer == 0x70000
         && !first_exec_return->observed_returns[1]);
+    bool rejected_supervisor_stack_after_user_state = false;
+    try {
+        static_cast<void>(title_stage_session.observe_exec_return({
+            11, 4, 0x40468, -0x9c, 0x4046c, 0x7fff0, 0,
+            0x70000, 0x80000, 0x80000}));
+    } catch (const std::runtime_error&) {
+        rejected_supervisor_stack_after_user_state = true;
+    }
+    assert(rejected_supervisor_stack_after_user_state);
     bool rejected_reordered_exec_return = false;
     try {
         static_cast<void>(title_stage_session.observe_exec_return({
@@ -15724,14 +15741,17 @@ int main(int argc, char** argv) {
     }
     assert(rejected_reordered_exec_return);
     const auto second_exec_return = title_stage_session.observe_exec_return({
-        11, 4, 0x40468, -0x9c, 0x4046c, 0, 0x2000});
+        11, 4, 0x40468, -0x9c, 0x4046c, 0x7fff0, 0,
+        0x70000, 0x80000, 0x70000});
     assert(second_exec_return
         && second_exec_return->state
             == eon::DeuterosAmigaTitleExecBoundaryState::before_open_library_boundary
         && second_exec_return->stop_before_address == 0x4046c
         && second_exec_return->observed_returns[1]
         && second_exec_return->observed_returns[1]->trace_sequence == 11
-        && second_exec_return->observed_returns[1]->result_sr == 0x2000);
+        && second_exec_return->observed_returns[1]->result_sr == 0
+        && second_exec_return->observed_returns[1]->user_stack_pointer == 0x70000
+        && second_exec_return->observed_returns[1]->active_stack_pointer == 0x70000);
     assert(title_stage_session.open_library_boundary());
     assert(title_stage_session.open_library_boundary()->state
         == eon::DeuterosAmigaTitleOpenLibraryBoundaryState::awaiting_open_library_return);
@@ -17055,6 +17075,41 @@ int main(int argc, char** argv) {
     assert(repeated_title_response.final_state_word == 0x0101);
     assert((repeated_title_response.custom_write_words
         == std::vector<std::uint16_t>{0x0f00, 0x0f00}));
+    const auto title_stage_bytes = system_disk.bytes(
+        load_plan.title_stage.disk_offset, load_plan.title_stage.length);
+    const auto first_matching_step =
+        eon::evaluate_deuteros_amiga_title_zero_response_loop_step(
+            title_stage_bytes, load_plan.title_stage.destination, 0x40638, 0, 0x43);
+    assert(first_matching_step.call_address == 0x40638
+        && first_matching_step.return_address == 0x4063e
+        && first_matching_step.state_word_before == 0
+        && first_matching_step.state_word_after == 0x0101
+        && first_matching_step.state_word_write
+        && first_matching_step.state_word_write->first == 0x1bf36
+        && first_matching_step.next_address == 0x40662
+        && !first_matching_step.stopped_at_external_boundary);
+    const auto repeated_nonmatching_step =
+        eon::evaluate_deuteros_amiga_title_zero_response_loop_step(
+            title_stage_bytes, load_plan.title_stage.destination, 0x40662, 0x0101, 0x42);
+    assert(repeated_nonmatching_step.custom_register_write
+        && repeated_nonmatching_step.custom_register_write->first == 0xdff180
+        && repeated_nonmatching_step.custom_register_write->second == 0x0f00
+        && repeated_nonmatching_step.next_address == 0x40662
+        && !repeated_nonmatching_step.stopped_at_external_boundary);
+    const auto repeated_matching_step =
+        eon::evaluate_deuteros_amiga_title_zero_response_loop_step(
+            title_stage_bytes, load_plan.title_stage.destination, 0x40662, 0x0101, 0x43);
+    assert(!repeated_matching_step.custom_register_write
+        && repeated_matching_step.next_address == 0x40574
+        && repeated_matching_step.stopped_at_external_boundary);
+    bool detached_title_response_step_rejected = false;
+    try {
+        static_cast<void>(eon::evaluate_deuteros_amiga_title_zero_response_loop_step(
+            title_stage_bytes, load_plan.title_stage.destination, 0x40662, 0, 0x43));
+    } catch (const std::runtime_error&) {
+        detached_title_response_step_rejected = true;
+    }
+    assert(detached_title_response_step_rejected);
     const std::array<std::uint8_t, 1> immediate_post_transition_return{{0x1b}};
     const auto immediate_post_transition =
         eon::evaluate_deuteros_amiga_title_post_transition_response_loop(
@@ -17828,28 +17883,28 @@ int main(int argc, char** argv) {
         == "c3998d07f8e89408b9332ae19f449256087b1eb8843256751c03e52700cbbec4");
     assert(post_exec_tail_flag_gate_first_callee.routine_sha256
         == "101f4026b51a3c0bef3758f4244fffd3fe12c93d76e37b44d0728295b5e27aa6");
-    const auto post_exec_tail_flag_gate_copy_callee =
-        eon::parse_deuteros_amiga_title_post_exec_tail_flag_gate_copy_callee_profile(
+    const auto post_exec_tail_flag_gate_response_queue =
+        eon::parse_deuteros_amiga_title_post_exec_tail_flag_gate_response_queue_profile(
             system_disk, load_plan);
-    assert((post_exec_tail_flag_gate_copy_callee.caller_addresses
+    assert((post_exec_tail_flag_gate_response_queue.caller_addresses
         == std::array<std::uint32_t, 2>{{0x40638, 0x40662}}));
-    assert((post_exec_tail_flag_gate_copy_callee.caller_continuation_addresses
+    assert((post_exec_tail_flag_gate_response_queue.caller_continuation_addresses
         == std::array<std::uint32_t, 2>{{0x4063e, 0x40668}}));
-    assert(post_exec_tail_flag_gate_copy_callee.entry_address == 0x1f238);
-    assert(post_exec_tail_flag_gate_copy_callee.gate_word_address == 0x1eed6);
-    assert(post_exec_tail_flag_gate_copy_callee.zero_branch_target == 0x1f252);
-    assert(post_exec_tail_flag_gate_copy_callee.source_address == 0x1eec0);
-    assert(post_exec_tail_flag_gate_copy_callee.destination_address == 0x1eec0);
-    assert(post_exec_tail_flag_gate_copy_callee.transferred_byte_count == 1);
-    assert(post_exec_tail_flag_gate_copy_callee.delay_loop_counter == 0x13);
-    assert(post_exec_tail_flag_gate_copy_callee.copy_loop_address == 0x1f24c);
-    assert(post_exec_tail_flag_gate_copy_callee.copy_loop_branch_address == 0x1f24e);
-    assert(post_exec_tail_flag_gate_copy_callee.copy_loop_branch_target == 0x1f24e);
-    assert(post_exec_tail_flag_gate_copy_callee.increment_address == 0x1f252);
-    assert(post_exec_tail_flag_gate_copy_callee.terminal_return_address == 0x1f25a);
-    assert(post_exec_tail_flag_gate_copy_callee.caller_sha256
+    assert(post_exec_tail_flag_gate_response_queue.entry_address == 0x1f238);
+    assert(post_exec_tail_flag_gate_response_queue.pending_word_address == 0x1eed6);
+    assert(post_exec_tail_flag_gate_response_queue.zero_branch_target == 0x1f258);
+    assert(post_exec_tail_flag_gate_response_queue.source_address == 0x1eec0);
+    assert(post_exec_tail_flag_gate_response_queue.destination_address == 0x1eec0);
+    assert(post_exec_tail_flag_gate_response_queue.shifted_byte_count == 20);
+    assert(post_exec_tail_flag_gate_response_queue.copy_loop_initial_counter == 0x13);
+    assert(post_exec_tail_flag_gate_response_queue.copy_loop_address == 0x1f24c);
+    assert(post_exec_tail_flag_gate_response_queue.copy_loop_branch_address == 0x1f24e);
+    assert(post_exec_tail_flag_gate_response_queue.copy_loop_branch_target == 0x1f24e);
+    assert(post_exec_tail_flag_gate_response_queue.pending_decrement_instruction_address == 0x1f252);
+    assert(post_exec_tail_flag_gate_response_queue.terminal_rts_instruction_address == 0x1f258);
+    assert(post_exec_tail_flag_gate_response_queue.caller_sha256
         == "88e2b3531aa5cb582d1ed1a672f9a524c89cbdf572c7a7d77c8cc7f4e6db695d");
-    assert(post_exec_tail_flag_gate_copy_callee.routine_sha256
+    assert(post_exec_tail_flag_gate_response_queue.routine_sha256
         == "9c0ffcff9d88feedca2b8079b14f5a32fb51dac94bee60e1c477c746e7c6c4f0");
     {
         auto altered_tail_flag_gate_disk = *amiga_disk1;
@@ -17879,13 +17934,13 @@ int main(int argc, char** argv) {
         assert(rejected);
     }
     for (const auto disk_offset : {0x9b638U, 0x9b662U, 0x7a238U}) {
-        auto altered_tail_flag_gate_copy_callee_disk = *amiga_disk1;
-        altered_tail_flag_gate_copy_callee_disk[disk_offset] ^= 0x01;
+        auto altered_tail_flag_gate_response_queue_disk = *amiga_disk1;
+        altered_tail_flag_gate_response_queue_disk[disk_offset] ^= 0x01;
         bool rejected = false;
         try {
-            const eon::AmigaAdf altered_disk(std::move(altered_tail_flag_gate_copy_callee_disk));
+            const eon::AmigaAdf altered_disk(std::move(altered_tail_flag_gate_response_queue_disk));
             static_cast<void>(
-                eon::parse_deuteros_amiga_title_post_exec_tail_flag_gate_copy_callee_profile(
+                eon::parse_deuteros_amiga_title_post_exec_tail_flag_gate_response_queue_profile(
                     altered_disk, load_plan));
         } catch (const std::runtime_error&) {
             rejected = true;
@@ -18265,6 +18320,49 @@ int main(int argc, char** argv) {
     assert(response_queue_once.shifted_bytes[19] == 0x34);
     assert(response_queue_once.shifted_bytes[20] == 0x34);
     assert(response_queue_once.return_address == 0x1f258);
+    {
+        const auto response_stage_bytes = system_disk.bytes(
+            load_plan.title_stage.disk_offset, load_plan.title_stage.length);
+        eon::NativeRuntimeMemory response_memory;
+        std::vector<eon::NativeRuntimeWriteEffect> seed_effects;
+        seed_effects.reserve(23);
+        for (std::size_t index = 0; index < 21; ++index) {
+            const auto response = index == 0 ? 0x43U : index == 1 ? 0x42U : 0U;
+            seed_effects.push_back({seed_effects.size() + 1U,
+                {eon::NativeRuntimeAddressSpace::linear, std::nullopt,
+                    0x1eec0U + static_cast<std::uint32_t>(index)},
+                eon::MemoryTransferElementWidth::byte,
+                eon::NativeRuntimeByteOrder::big_endian, response});
+        }
+        seed_effects.push_back({seed_effects.size() + 1U,
+            {eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0x1eed6},
+            eon::MemoryTransferElementWidth::word,
+            eon::NativeRuntimeByteOrder::big_endian, 2});
+        seed_effects.push_back({seed_effects.size() + 1U,
+            {eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0x1bf36},
+            eon::MemoryTransferElementWidth::word,
+            eon::NativeRuntimeByteOrder::big_endian, 0});
+        assert(response_memory.apply({"seed-title-response-loop", true,
+            std::move(seed_effects)}).accepted);
+        eon::DeuterosAmigaResponseQueueEonCompatibilityService response_service(
+            7, title_response_queue);
+        const auto matched = response_service.consume_title_loop_step(1,
+            response_stage_bytes, load_plan.title_stage.destination, response_memory);
+        assert(matched.accepted && matched.title_loop_step
+            && matched.title_loop_step->response_low_byte == 0x43
+            && matched.title_loop_step->next_address == 0x40662
+            && !matched.title_loop_step->custom_register_write);
+        const auto nonmatching = response_service.consume_title_loop_step(2,
+            response_stage_bytes, load_plan.title_stage.destination, response_memory);
+        assert(nonmatching.accepted && nonmatching.title_loop_step
+            && nonmatching.title_loop_step->response_low_byte == 0x42
+            && nonmatching.title_loop_step->custom_register_write
+            && nonmatching.title_loop_step->custom_register_write->first == 0xdff180
+            && nonmatching.title_loop_step->custom_register_write->second == 0x0f00
+            && nonmatching.checkpoint.eon_color00_rgb4 == 0x0f00
+            && nonmatching.checkpoint.title_loop_custom_write_count == 1
+            && !response_memory.read_linear_range(0xdff180, 2));
+    }
     bool response_queue_empty_rejected = false;
     try {
         static_cast<void>(eon::evaluate_deuteros_amiga_title_response_queue_once(
@@ -18286,6 +18384,14 @@ int main(int argc, char** argv) {
     assert(title_callback.exec_base_address == 4);
     assert(title_callback.exec_vector == -0x1ce);
     assert(title_callback.registration_return_address == 0x1f052);
+    assert(title_callback.reply_port_address == 0x1eed8);
+    assert(title_callback.add_port_call_address == 0x1ef90);
+    assert(title_callback.add_port_exec_vector == -0x162);
+    assert(title_callback.add_port_return_address == 0x1ef94);
+    assert(title_callback.input_device_name_address == 0x1edfc);
+    assert(title_callback.input_device_name == "input.device");
+    assert(title_callback.open_device_call_address == 0x1efb0);
+    assert(title_callback.open_device_exec_vector == -0x1bc);
     assert(title_callback.callback_a0_event_offset == 4);
     assert((title_callback.callback_early_return_values == std::array<std::uint8_t, 3>{{6, 15, 16}}));
     assert(title_callback.callback_event_mirror_address == 0x1ef2e);
@@ -19591,6 +19697,159 @@ int main(int argc, char** argv) {
     assert(materialized_exec_prelude.stack_pointer_value == live_exec_prelude.stack_pointer_value);
     assert(materialized_exec_prelude.stop_before_exec_base_read_address
         == live_exec_prelude.stop_before_exec_base_read_address);
+    {
+        const auto stage_bytes = system_disk.bytes(
+            load_plan.title_stage.disk_offset, load_plan.title_stage.length);
+        eon::NativeRuntimeMemory branch_memory;
+        eon::NativeRuntimeEffectBatch seed{
+            "deuteros-initializer-direct-media-test-seed", true, {}};
+        const auto add_seed_range = [&](const std::uint32_t address,
+            const std::span<const std::uint8_t> bytes) {
+            for (std::size_t index = 0; index < bytes.size(); ++index) {
+                seed.effects.push_back({seed.effects.size() + 1U,
+                    {eon::NativeRuntimeAddressSpace::linear, std::nullopt,
+                        static_cast<std::uint64_t>(address) + index},
+                    eon::MemoryTransferElementWidth::byte,
+                    eon::NativeRuntimeByteOrder::big_endian, bytes[index]});
+            }
+        };
+        const auto init_offset = static_cast<std::size_t>(0x20cfeU - 0x13000U);
+        const auto local_offset = static_cast<std::size_t>(0x20e18U - 0x13000U);
+        const auto table_offset = static_cast<std::size_t>(0x19646U - 0x13000U);
+        add_seed_range(0x20cfe, stage_bytes.subspan(init_offset, 104));
+        add_seed_range(0x20e18, stage_bytes.subspan(local_offset, 0x52));
+        add_seed_range(0x19646, stage_bytes.subspan(table_offset, 2));
+        assert(branch_memory.apply(seed).accepted);
+        const eon::DeuterosAmigaTitlePostAdjustedCallerIndirectPlan caller{
+            0x40536, 0x20cfe, 0x4053c, 0x20cfe, 0x4053e,
+            "58b17754e42e00bee2c320083fbe09c0fe79b0bda626b71f98fc043598033752"};
+        const eon::DeuterosAmigaTitleInitializerEonCompatibilityService initializer(
+            1, caller, stage_bytes, branch_memory);
+        const auto& checkpoint = initializer.checkpoint();
+        assert(checkpoint.generation == 1 && checkpoint.entry_d0 == 0
+            && checkpoint.local_entry_address == 0x20e18
+            && checkpoint.evidence_scope == "bounded-initializer-prefix"
+            && checkpoint.eon_branch_only
+            && !checkpoint.merged_into_observed_guest_state
+            && !checkpoint.gameplay_action_selection
+            && checkpoint.write_values[4] == 0
+            && checkpoint.stop_before_address == 0x20e6a
+            && checkpoint.unresolved_call_target == 0x1fb9a);
+        const auto& effects = initializer.effects().effects;
+        assert(effects.size() == 6);
+        const std::array<std::uint32_t, 6> effect_addresses{{
+            0x13006, 0x13052, 0x1301a, 0x13036, 0x13126, 0x1304c}};
+        const std::array<eon::MemoryTransferElementWidth, 6> effect_widths{{
+            eon::MemoryTransferElementWidth::word,
+            eon::MemoryTransferElementWidth::longword,
+            eon::MemoryTransferElementWidth::longword,
+            eon::MemoryTransferElementWidth::longword,
+            eon::MemoryTransferElementWidth::word,
+            eon::MemoryTransferElementWidth::longword}};
+        const std::array<std::uint32_t, 6> effect_values{{
+            0, 0x13050, 0x13008, 0x13024, 0, 0x1303a}};
+        for (std::size_t index = 0; index < effects.size(); ++index) {
+            assert(effects[index].order == index + 1U
+                && effects[index].location.address_space == eon::NativeRuntimeAddressSpace::linear
+                && !effects[index].location.segment
+                && effects[index].location.offset == effect_addresses[index]
+                && effects[index].width == effect_widths[index]
+                && effects[index].byte_order == eon::NativeRuntimeByteOrder::big_endian
+                && effects[index].value == effect_values[index]);
+        }
+        assert(branch_memory.apply(initializer.effects()).accepted);
+        const auto expect_word = [&](const std::uint32_t address, const std::uint16_t value) {
+            const auto bytes = branch_memory.read_linear_range(address, 2);
+            assert(bytes && (*bytes)[0] == static_cast<std::uint8_t>(value >> 8U)
+                && (*bytes)[1] == static_cast<std::uint8_t>(value));
+        };
+        const auto expect_long = [&](const std::uint32_t address, const std::uint32_t value) {
+            const auto bytes = branch_memory.read_linear_range(address, 4);
+            assert(bytes && (*bytes)[0] == static_cast<std::uint8_t>(value >> 24U)
+                && (*bytes)[1] == static_cast<std::uint8_t>(value >> 16U)
+                && (*bytes)[2] == static_cast<std::uint8_t>(value >> 8U)
+                && (*bytes)[3] == static_cast<std::uint8_t>(value));
+        };
+        expect_word(0x13006, 0);
+        expect_long(0x13052, 0x13050);
+        expect_long(0x1301a, 0x13008);
+        expect_long(0x13036, 0x13024);
+        expect_word(0x13126, 0);
+        expect_long(0x1304c, 0x1303a);
+        assert(!branch_memory.read_linear_range(0x1fb9a, 2));
+
+        auto wrong_call = caller;
+        wrong_call.call_target++;
+        bool rejected_wrong_call = false;
+        try {
+            static_cast<void>(eon::DeuterosAmigaTitleInitializerEonCompatibilityService(
+                1, wrong_call, stage_bytes, branch_memory));
+        } catch (const std::runtime_error&) {
+            rejected_wrong_call = true;
+        }
+        assert(rejected_wrong_call);
+        auto wrong_entry = caller;
+        wrong_entry.entry_address++;
+        bool rejected_wrong_entry = false;
+        try {
+            static_cast<void>(eon::DeuterosAmigaTitleInitializerEonCompatibilityService(
+                1, wrong_entry, stage_bytes, branch_memory));
+        } catch (const std::runtime_error&) {
+            rejected_wrong_entry = true;
+        }
+        assert(rejected_wrong_entry);
+        auto altered_initializer = std::vector<std::uint8_t>(stage_bytes.begin(), stage_bytes.end());
+        altered_initializer[init_offset + 1U] ^= 1U; // changes MOVEQ #0,D0
+        bool rejected_wrong_d0_path = false;
+        try {
+            static_cast<void>(eon::DeuterosAmigaTitleInitializerEonCompatibilityService(
+                1, caller, altered_initializer, branch_memory));
+        } catch (const std::runtime_error&) {
+            rejected_wrong_d0_path = true;
+        }
+        assert(rejected_wrong_d0_path);
+        auto altered_local = std::vector<std::uint8_t>(stage_bytes.begin(), stage_bytes.end());
+        altered_local[local_offset + 8U] ^= 1U;
+        bool rejected_changed_local_prefix = false;
+        try {
+            static_cast<void>(eon::DeuterosAmigaTitleInitializerEonCompatibilityService(
+                1, caller, altered_local, branch_memory));
+        } catch (const std::runtime_error&) {
+            rejected_changed_local_prefix = true;
+        }
+        assert(rejected_changed_local_prefix);
+        const auto assert_rejects_runtime_mutation = [&](const std::uint32_t address,
+            const std::uint8_t value) {
+            auto mutated_memory = branch_memory;
+            eon::NativeRuntimeEffectBatch mutation{
+                "deuteros-initializer-rejection-test-mutation", true,
+                {{1, {eon::NativeRuntimeAddressSpace::linear, std::nullopt, address},
+                    eon::MemoryTransferElementWidth::byte,
+                    eon::NativeRuntimeByteOrder::big_endian, value}}};
+            assert(mutated_memory.apply(mutation).accepted);
+            bool rejected_mutation = false;
+            try {
+                static_cast<void>(eon::DeuterosAmigaTitleInitializerEonCompatibilityService(
+                    1, caller, stage_bytes, mutated_memory));
+            } catch (const std::runtime_error&) {
+                rejected_mutation = true;
+            }
+            assert(rejected_mutation);
+        };
+        assert_rejects_runtime_mutation(0x20cfe, 0x71);
+        assert_rejects_runtime_mutation(0x20e18, 0x4e);
+        assert_rejects_runtime_mutation(0x19646, 0x01);
+        auto altered_image = std::vector<std::uint8_t>(stage_bytes.begin(), stage_bytes.end());
+        altered_image[table_offset] ^= 1U;
+        bool rejected_changed_source = false;
+        try {
+            static_cast<void>(eon::DeuterosAmigaTitleInitializerEonCompatibilityService(
+                1, caller, altered_image, branch_memory));
+        } catch (const std::runtime_error&) {
+            rejected_changed_source = true;
+        }
+        assert(rejected_changed_source);
+    }
     {
         auto altered_exec_prelude_disk = *amiga_disk1;
         altered_exec_prelude_disk[0x9b450] ^= 0x01;

@@ -15,6 +15,7 @@
 #include "engine/runtime_host.hpp"
 #include "engine/millennium_dos_sound_selection_session.hpp"
 #include "engine/millennium_dos_title_session.hpp"
+#include "engine/millennium_dos_sdl_framebuffer.hpp"
 #include "engine/millennium_dos_save_session.hpp"
 #include "engine/millennium_atari_bootstrap_session.hpp"
 #include "engine/millennium_amiga_bootstrap_session.hpp"
@@ -87,6 +88,81 @@
 #include <vector>
 
 namespace {
+
+[[nodiscard]] std::uint16_t eon_deuteros_key_qualifier(const SDL_Keymod modifiers) {
+    std::uint16_t qualifier = 0;
+    if ((modifiers & SDL_KMOD_LSHIFT) != 0) qualifier |= 0x0001U;
+    if ((modifiers & SDL_KMOD_RSHIFT) != 0) qualifier |= 0x0002U;
+    if ((modifiers & SDL_KMOD_CAPS) != 0) qualifier |= 0x0004U;
+    if ((modifiers & (SDL_KMOD_LCTRL | SDL_KMOD_RCTRL)) != 0) qualifier |= 0x0008U;
+    if ((modifiers & SDL_KMOD_LALT) != 0) qualifier |= 0x0010U;
+    if ((modifiers & SDL_KMOD_RALT) != 0) qualifier |= 0x0020U;
+    if ((modifiers & SDL_KMOD_LGUI) != 0) qualifier |= 0x0040U;
+    if ((modifiers & SDL_KMOD_RGUI) != 0) qualifier |= 0x0080U;
+    return qualifier;
+}
+
+[[nodiscard]] std::uint16_t eon_deuteros_mouse_qualifier(const bool left, const bool right) {
+    std::uint16_t qualifier = 0;
+    if (left) qualifier |= 0x4000U;
+    if (right) qualifier |= 0x2000U;
+    return qualifier;
+}
+
+[[nodiscard]] std::uint16_t eon_window_coordinate(const float value) {
+    const auto bounded = std::clamp(std::lround(value), 0L, 65535L);
+    return static_cast<std::uint16_t>(bounded);
+}
+
+// Set-1 positions for the admitted non-extended DOS INT 9 path. This maps
+// physical SDL positions, never translated text or game-action meanings.
+[[nodiscard]] std::optional<std::uint8_t> eon_millennium_set1_scancode(
+    const SDL_Scancode scancode) {
+    // EON_ARTIFACT_POLICY_ALLOW: independently specified IBM PC/AT Set-1 scancodes.
+    constexpr std::array<std::uint8_t, 26> letters{
+        0x1e,0x30,0x2e,0x20,0x12,0x21,0x22,0x23,0x17,0x24,0x25,0x26,0x32,
+        0x31,0x18,0x19,0x10,0x13,0x1f,0x14,0x16,0x2f,0x11,0x2d,0x15,0x2c};
+    if (scancode >= SDL_SCANCODE_A && scancode <= SDL_SCANCODE_Z)
+        return letters[static_cast<std::size_t>(scancode - SDL_SCANCODE_A)];
+    if (scancode >= SDL_SCANCODE_1 && scancode <= SDL_SCANCODE_9)
+        return static_cast<std::uint8_t>(0x02U + scancode - SDL_SCANCODE_1);
+    switch (scancode) {
+    case SDL_SCANCODE_0: return 0x0b;
+    case SDL_SCANCODE_ESCAPE: return 0x01;
+    case SDL_SCANCODE_MINUS: return 0x0c;
+    case SDL_SCANCODE_EQUALS: return 0x0d;
+    case SDL_SCANCODE_BACKSPACE: return 0x0e;
+    case SDL_SCANCODE_TAB: return 0x0f;
+    case SDL_SCANCODE_LEFTBRACKET: return 0x1a;
+    case SDL_SCANCODE_RIGHTBRACKET: return 0x1b;
+    case SDL_SCANCODE_RETURN: return 0x1c;
+    case SDL_SCANCODE_SEMICOLON: return 0x27;
+    case SDL_SCANCODE_APOSTROPHE: return 0x28;
+    case SDL_SCANCODE_GRAVE: return 0x29;
+    case SDL_SCANCODE_BACKSLASH: return 0x2b;
+    case SDL_SCANCODE_COMMA: return 0x33;
+    case SDL_SCANCODE_PERIOD: return 0x34;
+    case SDL_SCANCODE_SLASH: return 0x35;
+    case SDL_SCANCODE_SPACE: return 0x39;
+    case SDL_SCANCODE_LSHIFT: return 0x2a;
+    case SDL_SCANCODE_RSHIFT: return 0x36;
+    case SDL_SCANCODE_LCTRL: return 0x1d;
+    case SDL_SCANCODE_CAPSLOCK: return 0x3a;
+    case SDL_SCANCODE_F1: return 0x3b;
+    case SDL_SCANCODE_F2: return 0x3c;
+    case SDL_SCANCODE_F3: return 0x3d;
+    case SDL_SCANCODE_F4: return 0x3e;
+    case SDL_SCANCODE_F5: return 0x3f;
+    case SDL_SCANCODE_F6: return 0x40;
+    case SDL_SCANCODE_F7: return 0x41;
+    case SDL_SCANCODE_F8: return 0x42;
+    case SDL_SCANCODE_F9: return 0x43;
+    case SDL_SCANCODE_F10: return 0x44;
+    case SDL_SCANCODE_F11: return 0x57;
+    case SDL_SCANCODE_F12: return 0x58;
+    default: return std::nullopt;
+    }
+}
 
 // A Modern pack never becomes an active renderer input merely because a path
 // was picked.  This session-local state records the result of the strict,
@@ -648,6 +724,9 @@ struct ModernRuntimeDiagnostics {
     // the presentation boundary.
     const char* kind = "FAR-BYTE";
     switch (requirement.kind) {
+    case eon::MillenniumDosTitleExternalObservationKind::private_interrupt_result:
+        kind = "PRIVATE-INTERRUPT";
+        break;
     case eon::MillenniumDosTitleExternalObservationKind::dos_vector_result:
         kind = "DOS-VECTOR";
         break;
@@ -1239,7 +1318,146 @@ void report_runtime_diagnostics_json(const eon::ResolvedLaunchRequest& launch,
             << ",\"third_service_return\":" << (chain.third_service_local_plan ? "true" : "false")
             << ",\"fourth_service_return\":" << (chain.fourth_service_local_plan ? "true" : "false")
             << ",\"fifth_service_return\":" << (chain.fifth_service_local_plan ? "true" : "false")
-            << ",\"stop_before\":";
+            << ",\"native_graphics_compatibility\":";
+        if (chain.native_graphics_compatibility) {
+            const auto& graphics = *chain.native_graphics_compatibility;
+            std::cout << "{\"provenance\":\"eon-native-graphics-library-subset\",\"generation\":"
+                << graphics.generation << ",\"library_token\":";
+            write_json_string(std::cout, address(graphics.library_token));
+            std::cout << ",\"display_base\":";
+            write_json_string(std::cout, address(graphics.display_base));
+            std::cout << ",\"display_bytes\":" << graphics.display_byte_count
+                << ",\"title_plane_layout_established\":"
+                << (graphics.title_plane_layout_established ? "true" : "false")
+                << ",\"observation_api_mutated\":"
+                << (graphics.observation_api_mutated ? "true" : "false")
+                << ",\"stop_before\":";
+            write_json_string(std::cout, address(graphics.stop_before_address));
+            std::cout << '}';
+        } else {
+            std::cout << "null";
+        }
+        std::cout << ",\"native_title_startup_compatibility\":";
+        if (chain.native_title_startup_compatibility) {
+            const auto& startup = *chain.native_title_startup_compatibility;
+            std::cout << "{\"provenance\":\"eon-native-title-local-prefix\",\"generation\":"
+                << startup.generation << ",\"custom_register_intents\":[";
+            for (std::size_t index = 0; index < startup.custom_register_intents.size(); ++index) {
+                if (index != 0) std::cout << ',';
+                const auto& intent = startup.custom_register_intents[index];
+                std::cout << "{\"instruction\":";
+                write_json_string(std::cout, address(intent.instruction_address));
+                std::cout << ",\"base\":";
+                write_json_string(std::cout, address(intent.base_address));
+                std::cout << ",\"offset\":" << intent.register_offset
+                    << ",\"value\":" << intent.value << '}';
+            }
+            std::cout << "],\"open_device\":{\"call\":";
+            write_json_string(std::cout, address(startup.open_device_call_address));
+            std::cout << ",\"vector\":" << startup.open_device_exec_vector
+                << ",\"name_address\":";
+            write_json_string(std::cout, address(startup.open_device_name_address));
+            std::cout << ",\"request_address\":";
+            write_json_string(std::cout, address(startup.open_device_request_address));
+            std::cout << ",\"d0\":" << startup.open_device_d0
+                << ",\"d1\":" << startup.open_device_d1
+                << ",\"return\":";
+            write_json_string(std::cout, address(startup.open_device_return_address));
+            std::cout << ",\"result_observed\":"
+                << (startup.open_device_result_observed ? "true" : "false")
+                << "},\"hardware_written\":"
+                << (startup.hardware_written ? "true" : "false")
+                << ",\"observation_boundary_mutated\":"
+                << (startup.observation_boundary_mutated ? "true" : "false")
+                << ",\"stop_before\":";
+            write_json_string(std::cout, address(startup.stop_before_address));
+            std::cout << '}';
+        } else {
+            std::cout << "null";
+        }
+        std::cout << ",\"native_title_initializer_compatibility\":";
+        if (chain.native_title_initializer_compatibility) {
+            const auto& initializer = *chain.native_title_initializer_compatibility;
+            std::cout << "{\"provenance\":\"" << initializer.provenance
+                << "\",\"generation\":" << initializer.generation
+                << ",\"evidence_scope\":\"" << initializer.evidence_scope
+                << "\",\"eon_branch_only\":" << (initializer.eon_branch_only ? "true" : "false")
+                << ",\"merged_into_observed_guest_state\":"
+                << (initializer.merged_into_observed_guest_state ? "true" : "false")
+                << ",\"gameplay_action_selection\":"
+                << (initializer.gameplay_action_selection ? "true" : "false")
+                << ",\"caller\":";
+            write_json_string(std::cout, address(initializer.caller_address));
+            std::cout << ",\"target\":";
+            write_json_string(std::cout, address(initializer.target_address));
+            std::cout << ",\"d0\":" << initializer.entry_d0
+                << ",\"local_entry\":";
+            write_json_string(std::cout, address(initializer.local_entry_address));
+            std::cout << ",\"writes\":[";
+            for (std::size_t index = 0; index < initializer.write_addresses.size(); ++index) {
+                if (index != 0) std::cout << ',';
+                std::cout << "{\"address\":";
+                write_json_string(std::cout, address(initializer.write_addresses[index]));
+                std::cout << ",\"value\":" << initializer.write_values[index] << '}';
+            }
+            std::cout << "],\"stop_before\":";
+            write_json_string(std::cout, address(initializer.stop_before_address));
+            std::cout << ",\"unresolved_call_target\":";
+            write_json_string(std::cout, address(initializer.unresolved_call_target));
+            std::cout << '}';
+        } else {
+            std::cout << "null";
+        }
+        std::cout << ",\"native_input_device_compatibility\":";
+        if (chain.native_input_device_compatibility) {
+            const auto& input = *chain.native_input_device_compatibility;
+            std::cout << "{\"provenance\":\"eon-native-input-device-compatibility\",\"generation\":"
+                << input.generation << ",\"handler_registered\":"
+                << (input.eon_handler_registered ? "true" : "false")
+                << ",\"original_open_device_result_observed\":"
+                << (input.original_open_device_result_observed ? "true" : "false")
+                << ",\"original_send_io_result_observed\":"
+                << (input.original_send_io_result_observed ? "true" : "false")
+                << ",\"sdl_event_mapping_installed\":"
+                << (input.sdl_event_mapping_installed ? "true" : "false")
+                << ",\"host_event_count\":" << input.host_event_count
+                << ",\"rawkey_queue_write_count\":" << input.rawkey_queue_write_count
+                << ",\"rawmouse_state_write_count\":" << input.rawmouse_state_write_count
+                << ",\"unknown_service_stop_count\":" << input.unknown_service_stop_count
+                << ",\"last_event_class\":"
+                << static_cast<unsigned int>(input.last_event_class.value_or(0))
+                << ",\"last_event_code\":" << input.last_event_code.value_or(0)
+                << ",\"last_event_qualifier\":" << input.last_event_qualifier.value_or(0)
+                << ",\"pending_rawkey_count\":" << input.pending_rawkey_count.value_or(0)
+                << ",\"stop_before\":";
+            write_json_string(std::cout, address(input.stop_before_address));
+            std::cout << '}';
+        } else {
+            std::cout << "null";
+        }
+        std::cout << ",\"native_input_selection_compatibility\":";
+        if (chain.native_input_selection_compatibility) {
+            const auto& selection = *chain.native_input_selection_compatibility;
+            std::cout << "{\"provenance\":\"eon-native-input-selection-compatibility\",\"generation\":"
+                << selection.generation << ",\"selection_count\":"
+                << selection.selection_count << ",\"last_host_event_count\":"
+                << selection.last_host_event_count << ",\"routine_address\":";
+            write_json_string(std::cout, address(selection.routine_address));
+            std::cout << ",\"routine_sha256\":";
+            write_json_string(std::cout, selection.routine_sha256);
+            std::cout << ",\"selected_words\":[" << selection.selected_words[0] << ','
+                << selection.selected_words[1] << "],\"graphics_d0\":"
+                << selection.graphics_d0 << ",\"graphics_d1\":"
+                << selection.graphics_d1 << ",\"graphics_vector\":"
+                << selection.graphics_vector << ",\"graphics_vector_called\":"
+                << (selection.graphics_vector_called ? "true" : "false")
+                << ",\"stop_before\":";
+            write_json_string(std::cout, address(selection.stop_before_address));
+            std::cout << '}';
+        } else {
+            std::cout << "null";
+        }
+        std::cout << ",\"stop_before\":";
         write_json_string(std::cout, address(chain.stop_before_address));
         std::cout << '}';
     } else std::cout << "null";
@@ -1403,7 +1621,8 @@ void report_native_step_diagnostics_json(const eon::ResolvedLaunchRequest& launc
         std::cout << "{\"accepted\":" << (drive.accepted ? "true" : "false")
             << ",\"steps\":" << drive.steps << ",\"stop_reason\":";
         const char* stop_reason = drive.stop_reason == eon::MillenniumDosSessionStopReason::external_observation
-            ? "external-observation" : drive.stop_reason == eon::MillenniumDosSessionStopReason::step_limit
+            ? "external-observation" : drive.stop_reason == eon::MillenniumDosSessionStopReason::eon_compatibility_boundary
+            ? "eon-compatibility-boundary" : drive.stop_reason == eon::MillenniumDosSessionStopReason::step_limit
             ? "step-limit" : drive.stop_reason == eon::MillenniumDosSessionStopReason::failed
             ? "failed" : "inactive";
         write_json_string(std::cout, stop_reason);
@@ -1412,14 +1631,96 @@ void report_native_step_diagnostics_json(const eon::ResolvedLaunchRequest& launc
             << drive.stop_before_address; return value.str(); }());
         std::cout << ",\"waiting_for_external_observation\":"
             << (drive.stop_reason == eon::MillenniumDosSessionStopReason::external_observation
-                ? "true" : "false") << '}';
+                ? "true" : "false");
+        if (drive.title_state) {
+            std::cout << ",\"title_state_id\":"
+                << static_cast<unsigned>(*drive.title_state)
+                << ",\"title_library_segment\":" << drive.title_library_segment
+                << ",\"title_library_cursor\":" << drive.title_library_cursor
+                << ",\"title_library_first_read_count\":"
+                << drive.title_library_first_read_count
+                << ",\"descriptor_selected_mode\":"
+                << static_cast<unsigned>(drive.descriptor_selected_mode)
+                << ",\"descriptor_loop_iteration\":"
+                << drive.descriptor_loop_iteration
+                << ",\"descriptor_loop_owned\":"
+                << (drive.descriptor_loop_owned ? "true" : "false");
+        }
+        if (drive.external_observation_requirement) {
+            std::cout << ",\"external_requirement\":";
+            write_json_string(std::cout,
+                millennium_dos_external_requirement_summary(
+                    *drive.external_observation_requirement));
+            std::cout << ",\"title_library_segment\":"
+                << drive.external_observation_requirement->title_library_segment
+                << ",\"title_library_cursor\":"
+                << drive.external_observation_requirement->title_library_cursor
+                << ",\"title_library_first_read_count\":"
+                << drive.external_observation_requirement->title_library_first_read_count
+                << ",\"descriptor_selected_mode\":"
+                << static_cast<unsigned>(drive.external_observation_requirement->descriptor_selected_mode)
+                << ",\"descriptor_loop_iteration\":"
+                << drive.external_observation_requirement->descriptor_loop_iteration
+                << ",\"descriptor_loop_owned\":"
+                << (drive.external_observation_requirement->descriptor_loop_owned ? "true" : "false");
+        }
+        if (drive.eon_p00_codec_output) {
+            std::ostringstream destination;
+            destination << '$' << std::hex << drive.eon_p00_codec_output->segment
+                << ':' << drive.eon_p00_codec_output->offset;
+            std::cout << ",\"eon_p00_codec\":{\"destination\":";
+            write_json_string(std::cout, destination.str());
+            std::cout << ",\"pixel_count\":" << drive.eon_p00_codec_output->pixel_count
+                << ",\"pixels_sha256\":";
+            write_json_string(std::cout, drive.eon_p00_codec_output->pixels_sha256);
+            std::cout << '}';
+        }
+        if (drive.eon_ega_planar_output) {
+            const auto& planar = *drive.eon_ega_planar_output;
+            std::ostringstream destination;
+            destination << '$' << std::hex << planar.segment << ':' << planar.offset;
+            std::cout << ",\"eon_ega_planar_output\":{\"destination\":";
+            write_json_string(std::cout, destination.str());
+            std::cout << ",\"transform_width\":" << std::dec << planar.transform_width
+                << ",\"transform_height\":" << planar.transform_height
+                << ",\"plane_stride\":" << planar.plane_stride
+                << ",\"byte_count\":" << planar.byte_count
+                << ",\"descriptor_iteration\":" << planar.descriptor_iteration
+                << ",\"lookup_file_offset\":" << planar.lookup_file_offset
+                << ",\"bytes_sha256\":";
+            write_json_string(std::cout, planar.bytes_sha256);
+            std::cout << '}';
+        }
+        if (!drive.eon_ega_planar_outputs.empty()) {
+            std::cout << ",\"eon_ega_planar_outputs\":[";
+            for (std::size_t index = 0; index < drive.eon_ega_planar_outputs.size(); ++index) {
+                if (index != 0) std::cout << ',';
+                const auto& planar = drive.eon_ega_planar_outputs[index];
+                std::ostringstream destination;
+                destination << '$' << std::hex << planar.segment << ':' << planar.offset;
+                std::cout << "{\"destination\":";
+                write_json_string(std::cout, destination.str());
+                std::cout << ",\"transform_width\":" << std::dec << planar.transform_width
+                    << ",\"transform_height\":" << planar.transform_height
+                    << ",\"plane_stride\":" << planar.plane_stride
+                    << ",\"byte_count\":" << planar.byte_count
+                    << ",\"descriptor_iteration\":" << planar.descriptor_iteration
+                    << ",\"lookup_file_offset\":" << planar.lookup_file_offset
+                    << ",\"bytes_sha256\":";
+                write_json_string(std::cout, planar.bytes_sha256);
+                std::cout << '}';
+            }
+            std::cout << ']';
+        }
+        std::cout << '}';
     } else if (result.deuteros_amiga) {
         const auto& drive = *result.deuteros_amiga;
         if (reported_error.empty()) reported_error = drive.error;
         std::cout << "{\"accepted\":" << (drive.accepted ? "true" : "false")
             << ",\"steps\":" << drive.steps << ",\"stop_reason\":";
         const char* stop_reason = drive.stop_reason == eon::DeuterosAmigaSessionStopReason::external_observation
-            ? "external-observation" : drive.stop_reason == eon::DeuterosAmigaSessionStopReason::step_limit
+            ? "external-observation" : drive.stop_reason == eon::DeuterosAmigaSessionStopReason::eon_compatibility_boundary
+            ? "eon-compatibility-boundary" : drive.stop_reason == eon::DeuterosAmigaSessionStopReason::step_limit
             ? "step-limit" : drive.stop_reason == eon::DeuterosAmigaSessionStopReason::failed
             ? "failed" : "inactive";
         write_json_string(std::cout, stop_reason);
@@ -1448,6 +1749,7 @@ void report_deuteros_amiga_opening_step_diagnostics_json(
     const bool title_handoff,
     const std::optional<eon::DeuterosAmigaOpeningCheckpoint>& checkpoint,
     const std::optional<eon::ActiveNativeSessionDriveResult>& title_continuation,
+    const std::optional<eon::DeuterosAmigaTitleDependencyChainCheckpoint>& title_chain,
     const std::string_view error) {
     std::cout << "{\"schema\":\"project-eon.native-step-diagnostics/v1\",\"release\":{\"game\":";
     write_json_string(std::cout, eon::name(launch.release.game));
@@ -1497,6 +1799,7 @@ void report_deuteros_amiga_opening_step_diagnostics_json(
             if (continuation_error.empty()) continuation_error = drive.error;
             const char* stop_reason = drive.stop_reason
                 == eon::DeuterosAmigaSessionStopReason::external_observation ? "external-observation"
+                : drive.stop_reason == eon::DeuterosAmigaSessionStopReason::eon_compatibility_boundary ? "eon-compatibility-boundary"
                 : drive.stop_reason == eon::DeuterosAmigaSessionStopReason::step_limit ? "step-limit"
                 : drive.stop_reason == eon::DeuterosAmigaSessionStopReason::failed ? "failed" : "inactive";
             std::cout << "\"accepted\":" << (drive.accepted ? "true" : "false")
@@ -1516,6 +1819,86 @@ void report_deuteros_amiga_opening_step_diagnostics_json(
         }
         std::cout << ",\"error\":";
         write_json_string(std::cout, continuation_error);
+        std::cout << '}';
+    }
+    if (title_chain && title_chain->native_input_device_compatibility) {
+        const auto& input = *title_chain->native_input_device_compatibility;
+        std::cout << ",\"native_input_device_compatibility\":{\"provenance\":\"eon-native-input-device-compatibility\",\"generation\":"
+            << input.generation << ",\"handler_registered\":"
+            << (input.eon_handler_registered ? "true" : "false")
+            << ",\"original_open_device_result_observed\":"
+            << (input.original_open_device_result_observed ? "true" : "false")
+            << ",\"original_send_io_result_observed\":"
+            << (input.original_send_io_result_observed ? "true" : "false")
+            << ",\"sdl_event_mapping_installed\":"
+            << (input.sdl_event_mapping_installed ? "true" : "false")
+            << ",\"host_event_count\":" << input.host_event_count
+            << ",\"rawkey_queue_write_count\":" << input.rawkey_queue_write_count
+            << ",\"rawmouse_state_write_count\":" << input.rawmouse_state_write_count
+            << ",\"unknown_service_stop_count\":" << input.unknown_service_stop_count
+            << ",\"last_event_class\":"
+            << static_cast<unsigned int>(input.last_event_class.value_or(0))
+            << ",\"last_event_code\":" << input.last_event_code.value_or(0)
+            << ",\"last_event_qualifier\":" << input.last_event_qualifier.value_or(0)
+            << ",\"pending_rawkey_count\":" << input.pending_rawkey_count.value_or(0)
+            << ",\"stop_before\":";
+        write_json_string(std::cout, "$" + [&] { std::ostringstream value; value << std::hex
+            << input.stop_before_address; return value.str(); }());
+        std::cout << '}';
+    }
+    if (title_chain && title_chain->native_title_initializer_compatibility) {
+        const auto& initializer = *title_chain->native_title_initializer_compatibility;
+        std::cout << ",\"native_title_initializer_compatibility\":{\"provenance\":\""
+            << initializer.provenance << "\",\"generation\":" << initializer.generation
+            << ",\"evidence_scope\":\"" << initializer.evidence_scope
+            << "\",\"eon_branch_only\":" << (initializer.eon_branch_only ? "true" : "false")
+            << ",\"merged_into_observed_guest_state\":"
+            << (initializer.merged_into_observed_guest_state ? "true" : "false")
+            << ",\"gameplay_action_selection\":"
+            << (initializer.gameplay_action_selection ? "true" : "false")
+            << ",\"caller\":";
+        write_json_string(std::cout, "$" + [&] {
+            std::ostringstream value; value << std::hex << initializer.caller_address; return value.str();
+        }());
+        std::cout << ",\"target\":";
+        write_json_string(std::cout, "$" + [&] {
+            std::ostringstream value; value << std::hex << initializer.target_address; return value.str();
+        }());
+        std::cout << ",\"d0\":" << initializer.entry_d0 << ",\"stop_before\":";
+        write_json_string(std::cout, "$" + [&] {
+            std::ostringstream value; value << std::hex << initializer.stop_before_address; return value.str();
+        }());
+        std::cout << ",\"unresolved_call_target\":";
+        write_json_string(std::cout, "$" + [&] {
+            std::ostringstream value; value << std::hex << initializer.unresolved_call_target; return value.str();
+        }());
+        std::cout << '}';
+    }
+    if (title_chain && title_chain->native_input_selection_compatibility) {
+        const auto& selection = *title_chain->native_input_selection_compatibility;
+        std::cout << ",\"native_input_selection_compatibility\":{\"provenance\":\"eon-native-input-selection-compatibility\",\"generation\":"
+            << selection.generation << ",\"selection_count\":"
+            << selection.selection_count << ",\"last_host_event_count\":"
+            << selection.last_host_event_count << ",\"routine_address\":";
+        write_json_string(std::cout, "$" + [&] {
+            std::ostringstream value;
+            value << std::hex << selection.routine_address;
+            return value.str();
+        }());
+        std::cout << ",\"routine_sha256\":";
+        write_json_string(std::cout, selection.routine_sha256);
+        std::cout << ",\"selected_words\":[" << selection.selected_words[0] << ','
+            << selection.selected_words[1] << "],\"graphics_d0\":"
+            << selection.graphics_d0 << ",\"graphics_d1\":"
+            << selection.graphics_d1 << ",\"graphics_vector\":"
+            << selection.graphics_vector << ",\"graphics_vector_called\":"
+            << (selection.graphics_vector_called ? "true" : "false")
+            << ",\"stop_before\":";
+        write_json_string(std::cout, "$" + [&] {
+            std::ostringstream value;
+            value << std::hex << selection.stop_before_address;
+            return value.str();
+        }());
         std::cout << '}';
     }
     std::cout << ",\"error\":";
@@ -2321,20 +2704,20 @@ void report_deuteros_amiga(const eon::ReleaseArchive& release) {
         << post_exec_tail_flag_gate_first_callee.first_loop_word_address
         << ", RTS 0x" << post_exec_tail_flag_gate_first_callee.terminal_return_address
         << " (cell values and loop execution unmodelled)" << std::dec << '\n';
-    const auto post_exec_tail_flag_gate_copy_callee =
-        eon::parse_deuteros_amiga_title_post_exec_tail_flag_gate_copy_callee_profile(disk, plan);
-    std::cout << "          Flag-gate copy callee: JSR 0x" << std::hex
-        << post_exec_tail_flag_gate_copy_callee.caller_addresses[0] << "/0x"
-        << post_exec_tail_flag_gate_copy_callee.caller_addresses[1] << " -> 0x"
-        << post_exec_tail_flag_gate_copy_callee.entry_address << "; 0x"
-        << post_exec_tail_flag_gate_copy_callee.transferred_byte_count << " byte 0x"
-        << post_exec_tail_flag_gate_copy_callee.source_address << " -> 0x"
-        << post_exec_tail_flag_gate_copy_callee.destination_address << ", D1 loop 0x"
-        << static_cast<unsigned>(post_exec_tail_flag_gate_copy_callee.delay_loop_counter)
-        << ", gate 0x"
-        << post_exec_tail_flag_gate_copy_callee.gate_word_address << ", RTS 0x"
-        << post_exec_tail_flag_gate_copy_callee.terminal_return_address
-        << " (cell values, transfer, loop, and increment unmodelled)" << std::dec << '\n';
+    const auto post_exec_tail_flag_gate_response_queue =
+        eon::parse_deuteros_amiga_title_post_exec_tail_flag_gate_response_queue_profile(disk, plan);
+    std::cout << "          Flag-gate response queue helper: JSR 0x" << std::hex
+        << post_exec_tail_flag_gate_response_queue.caller_addresses[0] << "/0x"
+        << post_exec_tail_flag_gate_response_queue.caller_addresses[1] << " -> 0x"
+        << post_exec_tail_flag_gate_response_queue.entry_address << "; empty returns at 0x"
+        << post_exec_tail_flag_gate_response_queue.zero_branch_target << ", nonempty shift count 0x"
+        << post_exec_tail_flag_gate_response_queue.shifted_byte_count << " from 0x"
+        << post_exec_tail_flag_gate_response_queue.source_address << " to 0x"
+        << post_exec_tail_flag_gate_response_queue.destination_address << ", decrement at 0x"
+        << post_exec_tail_flag_gate_response_queue.pending_decrement_instruction_address
+        << ", RTS 0x"
+        << post_exec_tail_flag_gate_response_queue.terminal_rts_instruction_address
+        << " (runtime queue effects not applied by this profile)" << std::dec << '\n';
     const auto title_response_queue =
         eon::parse_deuteros_amiga_title_response_queue_profile(disk, plan);
     std::cout << "          Title response queue boundary: entry 0x" << std::hex
@@ -4699,6 +5082,7 @@ int main(int argc, char** argv) {
                 bool title_handoff = false;
                 std::optional<eon::DeuterosAmigaOpeningCheckpoint> checkpoint;
                 std::optional<eon::ActiveNativeSessionDriveResult> title_continuation;
+                std::optional<eon::DeuterosAmigaTitleDependencyChainCheckpoint> title_chain;
                 std::string error;
                 while (completed_ticks < *request.native_opening_ticks) {
                     const auto events = runtime.tick_deuteros_amiga_opening();
@@ -4730,12 +5114,13 @@ int main(int argc, char** argv) {
                                 ? "Deuteros title continuation was not accepted"
                                 : title_continuation->error;
                         }
+                        title_chain = runtime.deuteros_amiga_title_dependency_chain_checkpoint();
                     }
                 }
                 report_deuteros_amiga_opening_step_diagnostics_json(*active_launch(),
                     *request.native_opening_ticks, input_held, completed_ticks, palette_events,
                     sound_events, alternate_resource_events, transition_requested, title_handoff,
-                    checkpoint, title_continuation, error);
+                    checkpoint, title_continuation, title_chain, error);
                 return error.empty() ? 0 : 4;
             }
             // This accepts only the literal, already recovered sound-choice
@@ -4749,7 +5134,7 @@ int main(int argc, char** argv) {
                     return 4;
                 }
             }
-            const auto result = runtime.drive_active_native_session();
+            const auto result = runtime.drive_active_native_session(256);
             report_native_step_diagnostics_json(*active_launch(), result);
             return result.accepted() ? 0 : 4;
         }
@@ -4875,7 +5260,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     SDL_SetRenderLogicalPresentation(renderer, 1280, 720, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-    SDL_SetRenderVSync(renderer, 1);
+    bool render_vsync_supported = SDL_SetRenderVSync(renderer, 1);
     if (const auto font_directory = find_font_directory()) {
         active_text_renderer = eon::UnicodeTextRenderer::create(renderer, *font_directory);
     }
@@ -4914,6 +5299,8 @@ int main(int argc, char** argv) {
     // same original pixels. This remains renderer-only process memory.
     std::optional<std::vector<std::uint8_t>> deuteros_preview_rgba;
     std::optional<std::uint64_t> deuteros_preview_source_tick;
+    std::optional<eon::DeuterosAmigaInputSelectionEonCheckpoint>
+        deuteros_modern_selection_guide;
     // The recovered title command surface is sparse. Keep it in a separate
     // alpha texture so its invalid pixels reveal the launcher background,
     // never a stale opening frame or a fabricated Original fill colour.
@@ -5044,11 +5431,15 @@ int main(int argc, char** argv) {
     std::optional<eon::ModernAssetPackPresentationResolver> millennium_external_modern_resolver;
     bool millennium_external_modern_attempted = false;
     SDL_Texture* millennium_gx_canvas_texture = nullptr;
+    SDL_Texture* millennium_ega_planar_overlay_texture = nullptr;
+    std::uint64_t millennium_ega_planar_overlay_generation = 0;
     const auto discard_millennium_assets = [&] {
         if (millennium_preview_texture) SDL_DestroyTexture(millennium_preview_texture);
         if (millennium_modern_preview_texture) SDL_DestroyTexture(millennium_modern_preview_texture);
         if (millennium_external_modern_texture) SDL_DestroyTexture(millennium_external_modern_texture);
         if (millennium_gx_canvas_texture) SDL_DestroyTexture(millennium_gx_canvas_texture);
+        if (millennium_ega_planar_overlay_texture)
+            SDL_DestroyTexture(millennium_ega_planar_overlay_texture);
         millennium_preview_texture = nullptr;
         millennium_modern_preview_texture = nullptr;
         millennium_modern_pipeline.reset();
@@ -5057,6 +5448,8 @@ int main(int argc, char** argv) {
         millennium_external_modern_resolver.reset();
         millennium_external_modern_attempted = false;
         millennium_gx_canvas_texture = nullptr;
+        millennium_ega_planar_overlay_texture = nullptr;
+        millennium_ega_planar_overlay_generation = 0;
         millennium_assets.reset();
     };
     const auto create_millennium_textures = [&] {
@@ -5347,6 +5740,7 @@ int main(int argc, char** argv) {
             static_cast<void>(SDL_ClearAudioStream(deuteros_audio_stream));
         }
         deuteros_title_resource.reset();
+        deuteros_modern_selection_guide.reset();
         deuteros_preview_rgba.reset();
         deuteros_preview_source_tick.reset();
         deuteros_modern_pipeline.reset();
@@ -5381,6 +5775,10 @@ int main(int argc, char** argv) {
     std::uint64_t deuteros_vblank_last_ns = SDL_GetTicksNS();
     std::uint64_t deuteros_vblank_accumulator_ns = 0;
     bool deuteros_vblank_audio_blocked = false;
+    std::optional<std::uint64_t> millennium_ega_retrace_generation;
+    std::uint64_t millennium_ega_retrace_last_ns = SDL_GetTicksNS();
+    std::uint64_t millennium_ega_retrace_accumulator_ns = 0;
+    std::uint64_t millennium_ega_retrace_tick = 0;
     const auto reset_active_runtime = [&] {
         // Leaving a launch or changing its source is a hard preservation
         // boundary. Nothing derived from the former exact archive may remain
@@ -5404,6 +5802,10 @@ int main(int argc, char** argv) {
         deuteros_vblank_last_ns = SDL_GetTicksNS();
         deuteros_vblank_accumulator_ns = 0;
         deuteros_vblank_audio_blocked = false;
+        millennium_ega_retrace_generation.reset();
+        millennium_ega_retrace_last_ns = SDL_GetTicksNS();
+        millennium_ega_retrace_accumulator_ns = 0;
+        millennium_ega_retrace_tick = 0;
         launcher_runtime_admission = std::string(
             eon::release_runtime_admission_label(runtime.admission()));
         launcher_runtime_rejection = std::string(
@@ -5721,6 +6123,8 @@ int main(int argc, char** argv) {
             std::ostringstream summary;
             summary << "DEUTEROS TITLE STOP=$" << std::hex << chain->stop_before_address
                 << " CUSTOM=" << std::dec << chain->observed_custom_chip_write_count << "/4"
+                << " EON-GFX=" << (chain->native_graphics_compatibility ? "Y" : "N")
+                << " EON-START=" << (chain->native_title_startup_compatibility ? "Y" : "N")
                 << " CALLBACK=" << (chain->callback_exec_return_observed ? "Y" : "N")
                 << " S1=" << (chain->service_setup_local_plan ? "Y" : "N")
                 << " S2=" << (chain->second_service_local_plan ? "Y" : "N")
@@ -5844,13 +6248,15 @@ int main(int argc, char** argv) {
         modern_graphics_settings.render_pacing = static_cast<RenderPacing>(next);
         // SDL's swap interval is a presentation setting.  A failed request is
         // reported to stderr, but does not cause a recovery path to change.
-        if (!SDL_SetRenderVSync(renderer,
-                modern_graphics_settings.render_pacing == RenderPacing::vsync ? 1 : 0)) {
+        render_vsync_supported = SDL_SetRenderVSync(renderer,
+            modern_graphics_settings.render_pacing == RenderPacing::vsync ? 1 : 0);
+        if (!render_vsync_supported) {
             std::cerr << "Unable to set renderer frame pacing: " << SDL_GetError() << '\n';
         }
     };
-    if (!SDL_SetRenderVSync(renderer,
-            modern_graphics_settings.render_pacing == RenderPacing::vsync ? 1 : 0)) {
+    render_vsync_supported = SDL_SetRenderVSync(renderer,
+        modern_graphics_settings.render_pacing == RenderPacing::vsync ? 1 : 0);
+    if (!render_vsync_supported) {
         std::cerr << "Unable to apply saved renderer frame pacing: " << SDL_GetError() << '\n';
     }
     const auto change_modern_graphics_option = [&](const int direction) {
@@ -6271,6 +6677,14 @@ int main(int argc, char** argv) {
                 }
             }
             if ((event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)
+                && screen == Screen::launching && selected == eon::Game::millennium
+                && millennium_startup_input && millennium_startup_input->title_handed_off) {
+                if (const auto scan = eon_millennium_set1_scancode(event.key.scancode)) {
+                    static_cast<void>(runtime.observe_millennium_dos_sdl_scan_code(
+                        *scan, event.type == SDL_EVENT_KEY_DOWN));
+                }
+            }
+            if ((event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)
                 && screen == Screen::launching && selected == eon::Game::deuteros
                 && (event.key.key == SDLK_SPACE || event.key.key == SDLK_RETURN)) {
                 // $14 consumes the input word last polled by the original loop.
@@ -6282,6 +6696,16 @@ int main(int argc, char** argv) {
                 deuteros_keyboard_fire_held = event.type == SDL_EVENT_KEY_DOWN;
                 deuteros_fire_held = deuteros_keyboard_fire_held
                     || deuteros_gamepad_fire_held || deuteros_mouse_fire_held;
+            }
+            if ((event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)
+                && screen == Screen::launching && selected == eon::Game::deuteros
+                && runtime.state() == eon::NativeSessionState::deuteros_amiga_title_stage_boundary) {
+                const auto kind = event.type == SDL_EVENT_KEY_DOWN
+                    ? eon::DeuterosAmigaInputDeviceEonHostEventKind::physical_key_down
+                    : eon::DeuterosAmigaInputDeviceEonHostEventKind::physical_key_up;
+                static_cast<void>(runtime.observe_deuteros_amiga_sdl_input_event({
+                    kind, static_cast<std::uint16_t>(event.key.scancode), 0,
+                    eon_deuteros_key_qualifier(event.key.mod), 0, 0, event.key.repeat}));
             }
             if ((event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN
                     || event.type == SDL_EVENT_GAMEPAD_BUTTON_UP)
@@ -6307,6 +6731,53 @@ int main(int argc, char** argv) {
                         || deuteros_gamepad_fire_held || deuteros_mouse_fire_held;
                 }
                 if (event.button.button == SDL_BUTTON_RIGHT) deuteros_right_mouse_held = held;
+                if (runtime.state() == eon::NativeSessionState::deuteros_amiga_title_stage_boundary) {
+                    const auto mouse_mask = SDL_GetMouseState(nullptr, nullptr);
+                    const bool left_down = event.button.button == SDL_BUTTON_LEFT
+                        ? held : (mouse_mask & SDL_BUTTON_LMASK) != 0;
+                    const bool right_down = event.button.button == SDL_BUTTON_RIGHT
+                        ? held : (mouse_mask & SDL_BUTTON_RMASK) != 0;
+                    const auto kind = held
+                        ? eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_down
+                        : eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_up;
+                    static_cast<void>(runtime.observe_deuteros_amiga_sdl_input_event({
+                        kind, 0, event.button.button,
+                        eon_deuteros_mouse_qualifier(left_down, right_down),
+                        0, 0, false}));
+                }
+            }
+            if (event.type == SDL_EVENT_MOUSE_MOTION && screen == Screen::launching
+                && selected == eon::Game::deuteros
+                && event.motion.which != SDL_TOUCH_MOUSEID
+                && runtime.state() == eon::NativeSessionState::deuteros_amiga_title_stage_boundary) {
+                SDL_FPoint renderer_position{};
+                if (SDL_RenderCoordinatesFromWindow(renderer, event.motion.x, event.motion.y,
+                        &renderer_position.x, &renderer_position.y)) {
+                    // This is the native Deuteros title boundary. The 320x200
+                    // surface is currently presented in the same fixed preview
+                    // region used by the title stage.
+                    const auto game_viewport = aspect_viewport(64.0F, 350.0F, 576.0F,
+                        350.0F, modern_graphics_settings);
+                    if (renderer_position.x >= game_viewport.x
+                        && renderer_position.y >= game_viewport.y
+                        && renderer_position.x < game_viewport.x + game_viewport.w
+                        && renderer_position.y < game_viewport.y + game_viewport.h) {
+                        const auto game_x = (renderer_position.x - game_viewport.x)
+                            * eon::DeuterosAmigaFrame::width / game_viewport.w;
+                        const auto game_y = (renderer_position.y - game_viewport.y)
+                            * eon::DeuterosAmigaFrame::height / game_viewport.h;
+                        const auto mouse_state = SDL_GetMouseState(nullptr, nullptr);
+                        const auto input_result = runtime.observe_deuteros_amiga_sdl_input_event({
+                            eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion, 0, 0,
+                            eon_deuteros_mouse_qualifier(
+                                (mouse_state & SDL_BUTTON_LMASK) != 0,
+                                (mouse_state & SDL_BUTTON_RMASK) != 0),
+                            eon_window_coordinate(game_x), eon_window_coordinate(game_y), false});
+                        if (input_result.accepted && input_result.selection_checkpoint) {
+                            deuteros_modern_selection_guide = input_result.selection_checkpoint;
+                        }
+                    }
+                }
             }
             if (screen == Screen::menu && event.type == SDL_EVENT_KEY_DOWN
                 && event.key.key == SDLK_D && !event.key.repeat) show_scanner = !show_scanner;
@@ -6428,6 +6899,57 @@ int main(int argc, char** argv) {
             deuteros_vblank_audio_blocked = false;
         }
 
+        // The DOS EGA title's function-$0013 wait is advanced by an Eon-owned
+        // host PAL tick. This scheduler is generation-scoped and runs only at
+        // the exact hash-bound EGA wait boundary; it does not report original
+        // VGA port observations. MCGA has a distinct callback path and stays
+        // at its explicit boundary.
+        constexpr std::uint64_t eon_pal_period_ns = 1'000'000'000ULL / 50ULL;
+        const auto title_compatibility = runtime.millennium_dos_title_compatibility_checkpoint();
+        const bool waiting_for_ega_retrace = screen == Screen::launching
+            && selected == eon::Game::millennium
+            && runtime.state() == eon::NativeSessionState::millennium_dos_title
+            && title_compatibility && title_compatibility->eon_video_driver
+            && title_compatibility->eon_video_driver->driver_kind
+                == eon::MillenniumDosVideoDriverKind::ega640
+            && title_compatibility->title_initialization
+            && title_compatibility->title_initialization->state
+                == eon::MillenniumDosTitleInitializationState::
+                    descriptor_loop_wait_private_interrupt_boundary;
+        if (waiting_for_ega_retrace) {
+            const auto now_ns = SDL_GetTicksNS();
+            const auto generation = runtime.snapshot().generation;
+            if (millennium_ega_retrace_generation != generation) {
+                millennium_ega_retrace_generation = generation;
+                millennium_ega_retrace_last_ns = now_ns;
+                millennium_ega_retrace_accumulator_ns = 0;
+                millennium_ega_retrace_tick = 0;
+            } else {
+                const auto elapsed = now_ns >= millennium_ega_retrace_last_ns
+                    ? now_ns - millennium_ega_retrace_last_ns : 0;
+                millennium_ega_retrace_last_ns = now_ns;
+                millennium_ega_retrace_accumulator_ns = elapsed
+                        > std::numeric_limits<std::uint64_t>::max()
+                            - millennium_ega_retrace_accumulator_ns
+                    ? std::numeric_limits<std::uint64_t>::max()
+                    : millennium_ega_retrace_accumulator_ns + elapsed;
+                if (millennium_ega_retrace_accumulator_ns >= eon_pal_period_ns) {
+                    millennium_ega_retrace_accumulator_ns -= eon_pal_period_ns;
+                    if (millennium_ega_retrace_tick
+                        != std::numeric_limits<std::uint64_t>::max()) {
+                        ++millennium_ega_retrace_tick;
+                        static_cast<void>(runtime.tick_millennium_dos_title_ega_retrace(
+                            generation, millennium_ega_retrace_tick));
+                    }
+                }
+            }
+        } else {
+            millennium_ega_retrace_generation.reset();
+            millennium_ega_retrace_last_ns = SDL_GetTicksNS();
+            millennium_ega_retrace_accumulator_ns = 0;
+            millennium_ega_retrace_tick = 0;
+        }
+
         // Advance the currently admitted deterministic native path exactly
         // once per real launch frame, before scanner work or SDL rendering.
         // This typed facade is deliberately the only per-frame route: it
@@ -6449,12 +6971,39 @@ int main(int argc, char** argv) {
             if (selected == eon::Game::deuteros
                 && runtime.state() == eon::NativeSessionState::deuteros_amiga_title_stage_boundary) {
                 if (const auto checkpoint = runtime.deuteros_amiga_title_dependency_chain_checkpoint();
-                    checkpoint && checkpoint->main_stage_loop_graphics) {
+                    checkpoint && (checkpoint->main_stage_loop_graphics
+                        || checkpoint->main_stage_initial_resource_index)) {
+                    if (checkpoint->main_stage_initial_resource_index
+                        || (checkpoint->main_stage_loop_graphics
+                            && checkpoint->main_stage_loop_graphics->next_instruction_address == 0x21926)) {
+                        const auto resource=runtime.advance_deuteros_amiga_eon_resource_load(
+                            deuteros_right_mouse_held ? 0x00U : 0x04U);
+                        if(resource.accepted){
+                            if(checkpoint->main_stage_initial_resource_index){
+                                static_cast<void>(runtime.advance_deuteros_amiga_eon_initial_loop_service_return());
+                            }
+                            const auto resumed=runtime.drive_active_native_session();
+                            active_native_session_drive.emplace(runtime.snapshot().generation,resumed);
+                        }
+                    }
+                    if(checkpoint->main_stage_loop_graphics){
                     const auto instruction = checkpoint->main_stage_loop_graphics->pending_read_instruction;
                     std::uint32_t port = 0;
                     std::uint8_t bit = 0;
                     std::uint8_t value = 0;
-                    if (instruction == 0x21822) {
+                    if (instruction == 0x217e4) {
+                        // The hash-bound CIA prefix at $217e4 reads and
+                        // rewrites PRA, setting only direction bit 1. Preserve
+                        // the live active-low fire signal on bit 6 so its
+                        // caller-connected local branch sees the same SDL
+                        // input state as the other main-stage poll sites.
+                        port = 0xbfe001;
+                        // The boundary's bit field identifies BSET #1; the
+                        // sampled byte independently carries fire on active-low
+                        // CIAA bit 6.
+                        bit = 1;
+                        value = deuteros_fire_held ? 0x00U : 0x40U;
+                    } else if (instruction == 0x21822) {
                         port = 0xdff016;
                         bit = 10;
                         value = deuteros_right_mouse_held ? 0x00U : 0x04U;
@@ -6466,6 +7015,7 @@ int main(int argc, char** argv) {
                     if (port != 0) {
                         static_cast<void>(runtime.observe_deuteros_amiga_outer_input({
                             ++deuteros_outer_input_sequence, instruction, port, bit, value}));
+                    }
                     }
                 }
             }
@@ -6906,6 +7456,45 @@ int main(int argc, char** argv) {
                     modern_graphics_settings);
                 if (modern && modern_graphics_settings.frame) draw_modern_surface_frame(renderer, preview_bounds);
                 SDL_RenderTexture(renderer, texture, nullptr, &preview_bounds);
+                if (const auto ega = runtime.millennium_dos_title_compatibility_checkpoint();
+                    modern && ega && ega->title_initialization && ega->title_initialization->eon_ega_draw_caller
+                    && ega->title_initialization->eon_ega_draw_caller
+                        ->eon_function_six_planar_copy_completed
+                    && ega->eon_video_driver && ega->eon_video_function_zero
+                    && ega->eon_virtual_vga_palette
+                    && ega->eon_video_driver->driver_kind
+                        == eon::MillenniumDosVideoDriverKind::ega640
+                    && ega->eon_virtual_vga_palette->generation == ega->generation) {
+                    const auto memory = runtime.native_runtime_memory_checkpoint();
+                    if (memory) {
+                        std::string overlay_error;
+                        const auto rgba = eon::millennium_dos_ega_planar_overlay_rgba(
+                            *memory, ega->eon_virtual_vga_palette->palette, overlay_error);
+                        if (rgba) {
+                            if (millennium_ega_planar_overlay_generation != ega->generation) {
+                                if (millennium_ega_planar_overlay_texture)
+                                    SDL_DestroyTexture(millennium_ega_planar_overlay_texture);
+                                millennium_ega_planar_overlay_texture = SDL_CreateTexture(renderer,
+                                    SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+                                    640, 200);
+                                millennium_ega_planar_overlay_generation = ega->generation;
+                                if (millennium_ega_planar_overlay_texture) {
+                                    SDL_SetTextureBlendMode(millennium_ega_planar_overlay_texture,
+                                        SDL_BLENDMODE_BLEND);
+                                    SDL_SetTextureScaleMode(millennium_ega_planar_overlay_texture,
+                                        SDL_SCALEMODE_NEAREST);
+                                }
+                            }
+                            if (millennium_ega_planar_overlay_texture
+                                && SDL_UpdateTexture(millennium_ega_planar_overlay_texture,
+                                    nullptr, rgba->data(), 640 * 4)) {
+                                SDL_RenderTexture(renderer,
+                                    millennium_ega_planar_overlay_texture, nullptr,
+                                    &preview_bounds);
+                            }
+                        }
+                    }
+                }
                 if (modern && modern_graphics_settings.scanlines) draw_scanlines(renderer, preview_bounds);
                 if (modern) draw_modern_preset_overlay(renderer, preview_bounds,
                     modern_graphics_settings.preset, modern_graphics_settings.reduced_motion);
@@ -7408,7 +7997,8 @@ int main(int argc, char** argv) {
                             ? title_surface->runtime_memory_checksum
                                 ^ (title_surface->applied_patch_count * 0x9e3779b97f4a7c15ULL)
                                 ^ std::hash<std::string>{}(title_surface->palette_rgb4_sha256)
-                            : bootstrap_frame ? bootstrap_frame->runtime_memory_checksum : 0;
+                            : bootstrap_frame ? bootstrap_frame->runtime_memory_checksum
+                            : main_stage_frame ? main_stage_frame->runtime_memory_revision : 0;
                         const eon::ModernReconstructionCacheKey requested_key{release->sha256,
                             title_surface ? "deuteros.amiga.title-surface"
                                 : bootstrap_frame ? "deuteros.amiga.bootstrap-frame"
@@ -7473,6 +8063,72 @@ int main(int argc, char** argv) {
                 if (modern && modern_graphics_settings.scanlines) draw_scanlines(renderer, preview_bounds);
                 if (modern) draw_modern_preset_overlay(renderer, preview_bounds,
                     modern_graphics_settings.preset, modern_graphics_settings.reduced_motion);
+                // The recovered mouse routine supplies exact MoveSprite
+                // coordinates, and its hash-locked source supplies the
+                // 16x12 two-bit cursor shape. Modern draws an Eon-colored
+                // software cursor from those pixels; the live ViewPort,
+                // sprite tables and original sprite palette remain unknown.
+                // Original remains the recovered pixels only.
+                if (modern && title_stage && deuteros_modern_selection_guide) {
+                    const auto& selection = *deuteros_modern_selection_guide;
+                    if (selection.selection_count != 0
+                        && selection.stop_before_address == selection.graphics_call_address
+                        && selection.graphics_call_address == 0x201b6
+                        && selection.graphics_vector == -0x1aa
+                        && selection.graphics_d0 < eon::DeuterosAmigaFrame::width
+                        && selection.graphics_d1 < eon::DeuterosAmigaFrame::height) {
+                        const float pixel_width = preview_bounds.w
+                            / eon::DeuterosAmigaFrame::width;
+                        const float pixel_height = preview_bounds.h
+                            / eon::DeuterosAmigaFrame::height;
+                        SDL_SetRenderDrawColor(renderer, 72, 255, 210, 230);
+                        for (std::size_t row = 0;
+                             row < selection.modern_sprite_pixel_rows.size(); ++row) {
+                            const auto destination_y = static_cast<std::size_t>(
+                                selection.graphics_d1) + row;
+                            if (destination_y >= eon::DeuterosAmigaFrame::height) continue;
+                            const auto visible_columns = std::min<std::size_t>(16U,
+                                eon::DeuterosAmigaFrame::width - selection.graphics_d0);
+                            std::size_t x = 0;
+                            while (x < visible_columns) {
+                                const auto pixel_code = [&](const std::size_t column) {
+                                    return (selection.modern_sprite_pixel_rows[row]
+                                        >> ((15U - column) * 2U)) & 0x03U;
+                                };
+                                if (pixel_code(x) == 0U) {
+                                    ++x;
+                                    continue;
+                                }
+                                const auto run_start = x;
+                                const auto color_code = pixel_code(x);
+                                do {
+                                    ++x;
+                                } while (x < visible_columns
+                                    && pixel_code(x) == color_code);
+                                const SDL_FRect pixel_run{
+                                    preview_bounds.x
+                                        + (static_cast<float>(selection.graphics_d0)
+                                            + static_cast<float>(run_start)) * pixel_width,
+                                    preview_bounds.y
+                                        + static_cast<float>(destination_y) * pixel_height,
+                                    static_cast<float>(x - run_start) * pixel_width,
+                                    pixel_height};
+                                // Keep the admitted sprite's two-plane color
+                                // codes in Modern mode instead of painting
+                                // every opaque pixel with one Eon accent.
+                                constexpr std::array<std::array<std::uint8_t, 3>, 4>
+                                    modern_cursor_palette{{
+                                        {{0, 0, 0}}, {{238, 232, 198}},
+                                        {{86, 112, 132}}, {{224, 132, 72}},
+                                    }};
+                                const auto& color = modern_cursor_palette[color_code];
+                                SDL_SetRenderDrawColor(renderer, color[0], color[1],
+                                    color[2], 235);
+                                SDL_RenderFillRect(renderer, &pixel_run);
+                            }
+                        }
+                    }
+                }
                 draw_text(renderer, 64, 580, request.game ? tr("ESC: QUIT") : tr("ESC: BACK TO MENU"));
             } else {
                 draw_text(renderer, 64, 220, request.game ? tr("ESC: QUIT") : tr("ESC: BACK TO MENU"));
@@ -7505,15 +8161,26 @@ int main(int argc, char** argv) {
         // sessions continue to derive their timing from their own real-time
         // schedulers above; no frame is synthesized and no original tick is
         // skipped, inserted, or passed through this renderer-only limiter.
-        if (modern_graphics_settings.render_pacing == RenderPacing::capped_120) {
-            constexpr std::uint64_t presentation_period_ns = 1'000'000'000ULL / 120ULL;
+        constexpr std::uint64_t presentation_period_ns = 1'000'000'000ULL / 120ULL;
+        const auto active_presentation_period_ns =
+            modern_graphics_settings.render_pacing == RenderPacing::capped_120
+                ? presentation_period_ns
+                : modern_graphics_settings.render_pacing == RenderPacing::vsync
+                    && !render_vsync_supported
+                    ? 1'000'000'000ULL / 60ULL : 0ULL;
+        // Some software and remote-display renderers reject swap interval
+        // requests. Keep the 60 Hz fallback strictly renderer-side; native DOS
+        // and PAL schedulers continue to use elapsed time independently.
+        if (active_presentation_period_ns != 0) {
             const auto now_ns = SDL_GetTicksNS();
-            if (last_capped_present_ns && now_ns - *last_capped_present_ns < presentation_period_ns) {
-                SDL_DelayPrecise(presentation_period_ns - (now_ns - *last_capped_present_ns));
+            if (last_capped_present_ns
+                && now_ns - *last_capped_present_ns < active_presentation_period_ns) {
+                SDL_DelayPrecise(active_presentation_period_ns
+                    - (now_ns - *last_capped_present_ns));
             }
         }
         SDL_RenderPresent(renderer);
-        if (modern_graphics_settings.render_pacing == RenderPacing::capped_120) {
+        if (active_presentation_period_ns != 0) {
             last_capped_present_ns = SDL_GetTicksNS();
         } else {
             last_capped_present_ns.reset();
@@ -7527,6 +8194,7 @@ int main(int argc, char** argv) {
     SDL_DestroyTexture(millennium_modern_preview_texture);
     SDL_DestroyTexture(millennium_external_modern_texture);
     SDL_DestroyTexture(millennium_gx_canvas_texture);
+    SDL_DestroyTexture(millennium_ega_planar_overlay_texture);
     SDL_DestroyTexture(preview_texture);
     SDL_DestroyTexture(modern_preview_texture);
     SDL_DestroyTexture(deuteros_title_planar_texture);

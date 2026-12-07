@@ -22,6 +22,7 @@ DeuterosAmigaTitleStageSession::DeuterosAmigaTitleStageSession(
       display_clear_(parse_deuteros_amiga_title_display_clear_profile(disk, plan)),
       callback_registration_(
           parse_deuteros_amiga_title_callback_registration_profile(disk, plan)),
+      response_queue_(parse_deuteros_amiga_title_response_queue_profile(disk, plan)),
       exec_boundary_session_(disk, plan, exec_prelude_, profile_),
       service_setup_boundary_session_(disk, plan),
       service_batch_boundary_session_(disk, plan) {

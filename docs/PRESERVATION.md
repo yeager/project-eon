@@ -968,8 +968,10 @@ has the same size and hash, and the verified directory-set identity remains
 removes executable availability as a DOS blocker: the existing typed
 title/EXEC bridge can admit this child after the required observed parent
 returns and child-entry record. It does not remove the missing DOS private-
-driver results. This DOS `.EXE` is distinct from the Atari ST `2200AD.PRG`
-requested by GEMDOS; it is not a substitute for that absent Atari file.
+driver results. The Atari module contains a `2200AD.PRG` literal, but the
+currently traced `$23422` caller bypasses it and requests `MILL22E.INF`.
+The DOS `.EXE` is not a substitute for an Atari executable if another
+hash-verified Atari caller is later found to request one.
 
 ### Stable evidence anchors
 
@@ -1101,11 +1103,13 @@ The Equinox FAT12 `MILL22B.INF` chain is separately hash-identified (84,720
 bytes, SHA-256 `e315b0ec01f2fe429fdce101765577b893d031389c540de1fbe43eca121d53e9`).
 At file `+$11600` it has the isolated NUL-terminated literal `MILL22E.INF`;
 the immediately preceding 14 bytes end in `RTS` at `+$115fe` and hash-lock the
-literal's local provenance. This is not evidence that any routine opens
-`MILL22E.INF`, chooses one of its records, or decodes graphics. Project Eon
-records the name only through its original FAT chain and does not render its
-packed contents until a loader ABI, codec bounds, palette association, and
-planar layout are independently recovered.
+literal's local provenance. Separately, the hash-bound caller at `$23422`
+loads D7 with `$23400`, calls the local Fopen setup at `$11fce`, and therefore
+statically requests `MILL22E.INF`. This does not establish that the caller is
+reached, that Fopen succeeds, or that the file's records are decoded.
+Project Eon records the name through its original FAT chain and does not
+render its packed contents until a loader ABI, codec bounds, palette
+association, and planar layout are independently recovered.
 
 ### Millennium DOS `LAST.LIB` screen evidence
 
@@ -1232,9 +1236,11 @@ complete it. `MILL22E.INF` remains an opaque 302,892-byte original cluster
 chain (cluster 122, SHA-256
 `9aeb6aafceab228521725ffe687cd3d95406d7f272bca77f855ebb600664b2af`).
 The inventory verifies each original FAT chain and digest before exposing it
-to the bounded Atari bootstrap session. It establishes neither load order nor
-file semantics: no `.INF`, save, data, or desktop file is opened, decoded,
-written, or substituted because it appears in this evidence table.
+to the bounded Atari bootstrap session. This inventory alone establishes
+neither load order nor file semantics. A separate direct-sector STX reader
+now verifies the Disk 2 `MILL22E.INF` bytes by hash in memory; no original
+image or extracted file is written to disk, and the gameplay path does not yet
+consume the file.
 
 | Original FAT12 entry | First cluster | Bytes | SHA-256 |
 | --- | ---: | ---: | --- |
@@ -1848,26 +1854,63 @@ and post-BEQ PC only when those spans match both the source module and loaded
 native memory. It records the successor but applies no effects and executes
 neither path; no emulator capture has supplied such an observation yet.
 
-The next statically identified call is GEMDOS `Fopen` at `$11fd8`. Its exact
-18-byte setup and TRAP span begins at runtime `$11fc8` / `MILL22B.INF` file
-`+$1c8` and hashes to
-`eeb5dbed91cf6866d70615df0c093a325fd1c6660440b7e3c3f96a9e24357b28` and
-pushes mode 2, filename pointer `$1204a`, and selector `$3d`. The 11-byte
-NUL-terminated string at file `+$24a` hashes to
-`c1e91c254fbd9599cbcc171800552a8f802e0192f1be7d1c6ac7c78acd79c4a3` and
-contains `2200AD.PRG`. No matching FAT12 root entry appears in the four
-supplied flat one-disk images (`11a150a50b4aa05461c82a1873e9da44ddf16f3acc855495ef26c1d6e1af0ec7`,
-`44c5c1cec39e28d43481c0663c61cb05479c1cf1280ebd719089f13f9418b7c3`,
-`3f090651ee586cf32a3f37f41b748ba36c78799e7bf761b66ddca2352579afe7`, and
-`0b5abd026d84ffd7642da3299f0d1fe2fd9ff2303d9522da256ee590e590abd8`). The
-two-disk physical STX roots also lack that name: Disk 1 container SHA-256
-`081d8bc102b8c7669c5cb21abace9b08532bc0b34164f11465d0c87b63a422fd` has the
-six entries already listed above; Disk 2 container SHA-256
-`4b55a53285240541c42374dc8275ae7c73d182fc3872514727d9d1795d8ce7f8` has
-only `MILL22E.INF` and `MILL22F.INF` in its two root records. These inventories
-establish only absence from the supplied roots; they do not establish a
-GEMDOS error result, disk-change behavior, or whether another drive is
-involved.
+### 2026-12-05 supplied Millennium Atari STX disk inventory
+
+The user-supplied outer archive `millennium_2_2_ed.zip` at Downloads and
+`~/.projecteon` is byte-identical (256,541 bytes, SHA-256
+`7933ac74a69f14564c318143a22172147286f201f3f3c297045c0d90ac8e4c17`). It
+contains two nested ZIPs. `millennium_2.2.zip` (71,047 bytes, SHA-256
+`52db19e34f1738e0d63d5e15c6574e534e8cf256aa3136218d0927679f440cb1`)
+contains `Millennium 2.2.stx` (423,696 bytes, SHA-256
+`081d8bc102b8c7669c5cb21abace9b08532bc0b34164f11465d0c87b63a422fd`).
+`millennium_2.2_(b).zip` (186,180 bytes, SHA-256
+`2191c7afc23f0c0191b1c659d787192ac425c6f271112c74b514a56af77e9e77`)
+contains `Millennium 2.2 (B).stx` (381,456 bytes, SHA-256
+`4b55a53285240541c42374dc8275ae7c73d182fc3872514727d9d1795d8ce7f8`).
+
+Both images have PASTI header `RSY\0`, version 3, 80 track records, revision
+0, and a complete set of 512-byte sector descriptors. The first disk has
+10 sectors per track, 800 sectors, one side, and FAT12 BPB geometry of 800
+sectors; its root names are `EXEC.TOS` (221 bytes), `MILL22A.INF` (7,506),
+`MILL22B.INF` (84,720), `MILL22C.INF` (9,597), `MILL22D.INF` (18,428), and
+`DESKTOP.INF` (478). The second has nine sectors per track, 720 sectors, one
+side, and FAT12 BPB geometry of 720 sectors; its root names are `MILL22E.INF`
+(302,892 bytes) and `MILL22F.INF` (22,123). No `2200AD.PRG` is present in
+either root. The separately admitted Equinox `.st` disk root also lacks that
+file. Sector reconstruction and directory inspection were performed only in
+process memory; no game file or disk image was written or extracted.
+
+The PASTI field layout follows the community reverse-engineered format
+description, which warns that its notes may contain errors; the supported
+claims above are limited to the exact hashes, bounded descriptors, internally
+consistent sector geometry, and FAT12 directory entries. This inventory does
+not establish STX runtime compatibility, game execution, or a playable state.
+The parsed format reference is [Pasti File Documentation, version 0.5](https://info-coach.fr/atari/documents/_mydoc/Pasti-documentation.pdf#page=3).
+
+The `$11fc8` local span contains an 11-byte `2200AD.PRG` literal at file
+`+$24a` (SHA-256
+`c1e91c254fbd9599cbcc171800552a8f802e0192f1be7d1c6ac7c78acd79c4a3`). That
+literal does not identify the filename used by the current `$23422` caller:
+the caller sets D7 to `$23400` and enters Fopen at `$11fce`, skipping the
+preceding instruction that assigns `$1204a` to D7. The NUL-terminated string
+at `$23400` is `MILL22E.INF`, SHA-256
+`cbab92d2cbc98b50247cb4ab0c9679b2285ff95a0416922aaba8685434a2ae57`. The
+typed boundary now binds selector `$3d`, pointer `$23400`, and mode 2 to that
+caller. `MILL22E.INF` is present in the supplied Disk 2 STX root (302,892
+bytes, SHA-256
+`9aeb6aafceab228521725ffe687cd3d95406d7f272bca77f855ebb600664b2af`) and in
+the active Equinox one-disk FAT12 root at cluster 122 with the same size and
+hash. The source bytes are available through either supplied layout; mode-2
+write behavior still requires an Eon-owned private overlay.
+
+The Fopen return suffix stores D0.W and returns to `$23434`. The caller's
+nonnegative route makes three Fwrite calls using runtime buffers at
+`$23008`, `$12430`, and `$12434`, followed by Fclose; the negative route
+branches to `$2340c`. Those buffer values and GEMDOS results remain external.
+The native path must keep the original STX bytes read-only and use an Eon-owned
+private overlay for any required write behavior. The root inventories still
+show no `2200AD.PRG`, but that absence is not evidence that the `$23422` path
+requests it or that another executable must be supplied.
 The next 12 bytes at file `+$1da` / runtime `$11fda` hash to
 `b8822e86ef570519d8a3ebedfb3164a8e05d3e6305b3f7ca862bdf874439ae59` and
 decode locally as `ADDQ.L #8,A7`, `MOVE.W D0,$12056`, `TST.L D0`, and `RTS`.
@@ -2515,6 +2558,60 @@ machine-code facts. Project Eon does not select the comparison path, perform
 the raw read, infer a disk result, or follow code after that raw-reader/XBIOS
 boundary.
 
+
+### 2026-12-06 Millennium DOS function-$19 driver boundary
+
+The Eon-native English title path now reaches its second post-video private
+`INT $91` request at `TITLES.EXE:$0127`: AX=`$0019`, ES:BX=`CS:$0fe9`, with
+CS stored at `$0ff1`. The exact English MCGA driver
+(`bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228`)
+maps function `$19` to `$09ee`. Its 366-byte routine through RET at `$0b5b`
+hashes to `fd71f9abe89356426b1d498dd77601ec34e57cfbbfbb5f2b3f62b2577097acc4`;
+it reads/writes VGA DAC ports `$3c7/$3c8/$3c9` and polls `$3da`. Eon's
+current virtual palette does not model this 255-entry read/modify/write path.
+
+The exact English EGA640 driver
+(`ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a`) maps
+function `$19` to `$0234`, whose single `RET` byte hashes to
+`ae3f4619b0413d70d3004b9131c3752153074e45725be13b9a148978895e359e`.
+The EGA common dispatcher prefix at file offset `$0000` (19 bytes, SHA-256
+`a7d507882cf6bfe5b51db64b2dfb3ea8dd66f9d032b52622af2edac0a5ba81aa`)
+indexes the function table and reaches this handler; it returns through IRET
+at `$0012`. The function-$19 table word at `$0052` hashes to
+`443b6f5c7c7688b177851fac2b3fca8e27b16bc36a28b3d20c7967c26be2e3bf`.
+Static inspection does not support the earlier `$01e5`/`$0d22` claim for this
+function-$19 path; `$01e5` belongs to the function-zero handler. The title
+caller prefix at file offset `$0ef3` (16 bytes, SHA-256
+`d17cc200504c832c3062e1c6951c753a8819c0fd1255b7273c28b3fcf1f3e363`)
+performs a balanced CALL/RET and INT/IRET sequence and resumes at `$1c14`,
+where it explicitly sets AX to zero before the next call at `$1c17`. Eon may
+therefore model this exact EGA no-op as its own compatibility continuation;
+the checkpoint remains explicitly unobserved and does not advance the raw
+observation API. MCGA still stops at `$0127`: its function-$19 routine performs
+VGA DAC reads/writes and polls `$3da`, which Eon's current palette service does
+not model.
+
+The Eon-owned EGA continuation was then exercised with the exact English DOS
+release (`e6e7044b25877fdf8b10d16d2f395886d9957953144ae15ca630cda9cab2a123`),
+explicit `ega640` profile, and recovered startup input `0`. The CLI native-step
+diagnostic accepts 17 steps and reaches `$1406`. Its normalized descriptor
+and following words are read from initialized Eon runtime memory after
+real-mode segment aliases are resolved to the allocated library segment; each
+read is checked against the exact `TITLE.LIB` bytes and tagged as Eon-owned,
+not an external observation. The exact P00 record's codec selector is `$02`,
+which branches into the payload decoder at `$1406`. The Eon continuation now
+checks the exact 19-byte decoder span in `TITLES.EXE`, the loaded P00 source
+pointer, the selector/count words and the Eon paragraph-arena destination.
+It decodes P00's 64,000 indices and writes them to the live first title buffer
+in one runtime-memory transaction. The native diagnostic accepts 18 steps,
+reports destination `$4124:0000` for this run, and verifies output SHA-256
+`85ec11c9f943672df2ba2a4e2837ce1f3158d61648ec07bcdc84b381bd24f4ee` before
+stopping at `$1488`. This is an Eon-owned codec continuation; it does not
+establish that the original decoder returned, that the buffer is displayed,
+or that the following mode/palette continuation ran. No EGA runtime frame or
+gameplay is demonstrated. The default MCGA profile still stops at the
+function-$19 INT `$91` boundary `$0127`.
+
 That shared range wrapper is now independently bounded as 48 original
 track-2 bytes at `+$30`, SHA-256
 `132ce2473e3764453bba01308e1f5044dc748bbea8b01975b67a259aa57cea7e`.
@@ -3072,6 +3169,22 @@ descriptor base `$22a6e`, field offset `$000a`, and stride `$000e` are raw
 facts only. No caller register, pointer, branch, read, or write is supplied,
 dereferenced, or executed by Project Eon.
 
+Static call-site review found literal JSR targets to `$22bb4` at `$23e40` and
+`$23e4e`; the latter is reached from the title-stage loop at `$4057a` after its
+preceding call returns. Under the admitted direct load map, `$22bb4` is ADF
+`+$8bb4` and lies two bytes into the MOVE instruction beginning at `$22bb2` in
+the hash-bound `$22b8a..$22be9` routine. Decoding the target as an entry yields
+an invalid 68000 instruction. No currently admitted startup or sparse-memory
+mutation writes this target span, and the known main-stage reload restores the
+original bytes. Static evidence cannot decide whether an unmodeled runtime
+writer patches the span or whether the call target/profile is wrong. Keep both
+calls unresolved: do not execute the target or synthesize a return. Resolving
+it requires an admissible observation of PC/exception vector, bytes
+`$22bb2..$22bb9` immediately before either call, and write chronology since the
+main-stage load. The read-only audit and its generated listing remain in the
+external tool cache; only these hashes, addresses, and uncertainty are
+preserved here.
+
 The opening program provides tick anchors from genuine data. Tick 1 only
 decrements initial waits. Tick 2 selects palette 1, enables the input gate, and
 emits sound `(1,1)` then `(2,2)` and immediately consumes the newly yielded
@@ -3286,14 +3399,20 @@ strictly ordered observation sequence: `$40498/$40/$7fff`,
 to `$dff000`. Project Eon performs none of these hardware writes. Once all four
 are observed, the hash-locked caller continues through `$404b0 -> $1ef74` and
 retains the local descriptor/request plan (`$1ef48`, callback `$1f056`, request
-`$1eefa`, command 9). It stops at `$1f04a`, before reading Exec base `$4` and
-calling vector `-$1ce` at `$1f04e`. The descriptor plan does not establish the
-service, callback ABI, device, or a callback invocation.
+`$1eefa`, command 9). In the verified system ADF
+(`6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38`), the
+hash-locked caller span is ADF `+0x79f74`, length `0xde`, SHA-256
+`f571a8e5e48c29fe3d6f493e503e2a3a0b3328ac4cafb425808eff48804c4f27`.
+The caller bytes set the handler priority to 127, set
+`io_Data` to `$1ef48`, and at `$1f04e` call Exec `SendIO` (vector `-$1ce`)
+with A1=`$1eefa`. The request's device name at `$1edfc` is `input.device`,
+and command 9 is `IND_ADDHANDLER`. The Eon descriptor plan stops before this
+call at `$1f04a`; it does not assert request acceptance or handler execution.
 
-The callback-registration Exec boundary now accepts a return only when its
+The input-handler `SendIO` boundary now accepts a return only when its
 sequence follows all four admitted custom-chip observations and its identity
 matches base source `$4`, call `$1f04e`, vector `-$1ce`, and return `$1f052`.
-D0 and SR are retained verbatim without interpreting the service result. The
+D0 and SR are retained verbatim without interpreting the SendIO result. The
 hash-proven `$1f052` RTS then returns to `$404b6`, where the session stops
 before the next unresolved direct call to `$206d4`. This does not assert that
 a callback was installed, invoked, or associated with a host input/device.
@@ -3309,6 +3428,38 @@ pointer `$206ac`. Execution stops at `$20708`, before another Exec-base read
 and vector `-$162` call at `$2070c`; neither Exec service is identified or
 implemented.
 
+The Eon-owned path now has a separate, provenance-tagged `FindTask(NULL)`
+compatibility contract for this exact caller. It reserves an opaque 32-byte
+Task token and 256-byte stack in an unoccupied aligned range of Eon's 24-bit
+runtime map. The token is an Eon address only: its storage is zeroed and no
+AmigaOS Task fields or observed Task pointer are claimed. After rechecking the
+full title-stage identity and both hashes above from owned runtime memory, the
+service applies the literal descriptor fields at `$20624..$2062f`, saves the
+Eon token on its Eon stack, and stops before `$20708`. It does not call or
+modify `DeuterosAmigaTitleServiceSetupBoundarySession`, add a raw observation,
+or cross the next `-$162` call. Runtime diagnostics expose this checkpoint
+separately as Eon compatibility state; it is not evidence that AmigaOS
+`FindTask` returned this address, nor does it make the title playable.
+
+The Eon-only continuation also models the next hash-bound `AddPort` call at
+`$2070c` (vector `-$162`, return `$20710`). The preceding local code sets
+A1 to the MsgPort at `$2061c`; its Node name/priority and task signal fields
+are initialized from the exact code span at `$206e2..$20707` (SHA-256
+`b1cc2be3a282d4a49fdc161f1d6b8c74a03be4a7aa5b13b8f2300f179dbb8cde`). At
+the call boundary, the message-list bytes `$20630..$20637` are zero. The
+eight-byte AddPort call hash is
+`913043cfe14c05c8e74c79915e6922eb2ccd071169a85e1ab0b47f85925ff795`.
+Because AddPort is a void API, Eon does not synthesize a return value. It
+initializes the owned MsgPort message-list sentinel and records the port in
+an Eon-private registry; it does not claim or mutate Exec's public port list.
+The exact following 30-byte caller tail (SHA-256
+`f4312fcc6e66dd97c124f167ac5634d69bd32071fada15f48194324bb1b29dd7`)
+stores `$205e4` at `$20698`, stores `$2061c` at `$205f2`, clears D0/D1, and
+reaches `$2072e` before OpenDevice vector `-$1bc` on the observation-only
+route. Its raw Exec-return records are unchanged. The Eon route's separate
+trackdisk continuation is documented below; neither route has yet established
+visible gameplay or an AmigaOS public-port list.
+
 The next eight-byte Exec boundary at `$20708` hashes to
 `913043cfe14c05c8e74c79915e6922eb2ccd071169a85e1ab0b47f85925ff795`.
 Only an exact later return from call `$2070c`, vector `-$162`, to `$20710` is
@@ -3317,6 +3468,41 @@ bytes hash to `f4312fcc6e66dd97c124f167ac5634d69bd32071fada15f48194324bb1b29dd7`
 they establish the literal `$205e4` pointer at `$20698`, link `$2061c` at
 offset `$0e`, and clear local D0/D1. The session stops at `$2072e` before the
 next Exec-base read and vector `-$1bc` call at `$20732`.
+
+At `$2072e`, the next exact call block has SHA-256
+`0a982fb16e92100a04d3528d727297363de61d99ac61f8a193c4ee6c55ac4888` and
+calls OpenDevice vector `-$1bc`, returning at `$20736`. Its local operands are
+A0=`$206ac` (`trackdisk.device`), A1=`$205e4` (the IORequest), D0=unit 0,
+and D1=flags 0. The request's reply-port field at `$205f2` points to the
+MsgPort `$2061c`; its device, unit, command, flags, and error fields are zero
+before the call. The exact following 64-byte body hashes to
+`e5f6841f53d99f63a4c4de84abc98d334f2a376cea4acbf279f5534c4e79b063`; it
+tests D0, loops at `$2073a` for nonzero, and on zero initializes the next
+request through `$20776`.
+
+The Eon input-device service at `$1efb0` is bound specifically to
+`input.device`, request `$1eefa`, and its callback registration profile; it
+does not cover `trackdisk.device`. A separate Eon trackdisk service now binds
+to the persistent, read-only system ADF in `DeuterosAmigaOpening` and accepts
+OpenDevice only for the exact clean English Disk 1 hash
+`6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38`, unit 0,
+flags 0, name `$206ac`, and IORequest `$205e4`. This Eon virtual-device
+contract returns success (D0=0) only for that admitted media identity. The
+hash-locked zero-result body at `$20736..$20775` then marks the first request
+inactive and initializes the second request descriptor at `$20676`. The Eon
+route separately advances the second AddPort and local tail. For the exact
+hash-verified English Disk 2, its explicit virtual-device policy supplies
+unit-1 OpenDevice success (D0=0); this is not an observed original result.
+The Eon route applies the zero-result branch through `$207ca`, marking the
+request reached through `$2069c = $2063e` at `$2066e/$2065c`; it then copies
+the literal controller request pointer through `$206be` and applies the exact
+`$403e6` pointer seed, stopping before `$403f4` at `$404ce`. It reads and
+mutates no Disk 2 payload bytes. The observer-only path remains stopped at
+`$20732` and still requires the typed original return. The standalone trackdisk reader covers four bounded
+`ETD_READ` extents, but runtime read results are not integrated yet: do not
+claim disk payloads or successful DoIO returns before the read and memory
+commit lifecycle is transactional. See the [OpenDevice Exec
+autodoc](https://developer.amigaos3.net/autodocs/exec.library/OpenDevice.html).
 
 The `-$1bc` boundary bytes at `$2072e` hash to
 `0a982fb16e92100a04d3528d727297363de61d99ac61f8a193c4ee6c55ac4888`.
@@ -3327,6 +3513,18 @@ which mark the first `$205e4` descriptor inactive, restore the genuinely
 observed first `-$126` D0 value, and place it in the literal `$20676`
 descriptor. The session stops at `$20776` before another `-$162` Exec call at
 `$2077a`; it does not infer why either branch occurs.
+
+The Eon-owned path continues separately: it registers the second zeroed
+MsgPort in its private registry and applies the exact local tail at `$2077e`.
+The unit-1 OpenDevice call at `$2079c` is admitted only against the exact
+English Disk 2 hash and validated custom `DEU\0` header. The Eon virtual
+device policy returns D0=0 for that exact request, then the hash-bound zero
+branch applies through `$207ca`, marking the request at `$2063e+$30` and
+`$2063e+$1e`. The helper at `$206be` copies `$205e4` from
+`$20698` to `$206a0`; the exact `$404c2->$403e6` seed stores `$1c482` at
+`$1f97c`. Execution stops before `$403f4` at `$404ce`. This is not a claim
+about original OpenDevice behavior, and no Disk 2 payload is read or written.
+The observation-only checkpoint still stops at `$20776`.
 
 On the admitted zero path, the repeated eight-byte `-$162` boundary at
 `$20776` has SHA-256
@@ -3367,8 +3565,18 @@ returned by OpenLibrary at cell `$12fec`, an ordered return at `$403e4`, and
 retains D0/SR verbatim. The batch then reaches `$20510`; its complete 38 bytes
 hash to `60ee2fcb4a18f62cd2066aba2429e760a64f14cd3f07f3cfe8467972030008bc`.
 Only the three literal writes before its runtime read are exposed. Execution
-stops at `$2052a` before reading unresolved word `$20276`; no graphics copy or
-runtime word value is fabricated.
+the observation path still stops at `$2052a` before its typed runtime-word
+observation; it does not fabricate a graphics return or an observation result.
+
+For the distinct Eon-native startup policy, `$20276` is within the
+hash-locked title load image: runtime `$20276` maps to ADF offset `$7b276`,
+whose exact big-endian word is `$0000` in stage SHA-256
+`48d65260e9b5f5cbf8d8b3675a178c81b8764810b61a6a2539a56dcb40a8de03`.
+The Eon startup services do not write that cell before this local routine.
+They therefore apply the fourth `$20510` store using the original loaded
+word, execute its RTS, and stop at caller continuation `$40400` before the
+next graphics-service call. This records the actual initial load value and
+does not claim that `LoadRGB4` copied pixels.
 
 The `$2052a` boundary now admits only a strictly later 16-bit observation from
 exact source `$20276`. That value is retained unchanged for the original
@@ -3529,6 +3737,17 @@ call sites include the known `$40638` and `$407b4` title response paths.
 shape. It does not supply the pending-word value, read or return a byte, model
 concurrency, or make any writes to the original in-stage byte region.
 
+The direct callers enter at `$1f238`, eight bytes into that helper, and skip
+the initial spin loop. The hash-locked body `$1f238..$1f259` is 34 bytes with
+SHA-256 `9c0ffcff9d88feedca2b8079b14f5a32fb51dac94bee60e1c477c746e7c6c4f0`.
+Its zero-count branch returns at `$1f258` with low byte zero and no memory
+write. With a nonzero count it returns the first byte from `$1eec0`, copies
+bytes `$1eec1..$1eed4` down to `$1eec0..$1eed3` (20 bytes), decrements
+`$1eed6`, then returns at `$1f258`. The direct callers `$40638`, `$40662`, and
+`$407b4` all encode `JSR $1f238` in six bytes with SHA-256
+`88e2b3531aa5cb582d1ed1a672f9a524c89cbdf572c7a7d77c8cc7f4e6db695d`; their
+return addresses are `$4063e`, `$40668`, and `$407ba`, respectively.
+
 For a nonempty, explicitly supplied original-memory snapshot,
 `evaluate_deuteros_amiga_title_response_queue_once` now models the local half
 of that path: it returns byte zero, copies original snapshot bytes 1 through
@@ -3549,10 +3768,16 @@ local byte-one path reads caller-owned A0 offsets `$8` and `$6`, rejects a
 repeat, values at or above `$50`, and a pending count at or above `$14`, then
 copies one byte from table `$1ee20` to `$1eec0 + [$1eed6]` and increments
 `$1eed6`. That connects the static callback path to the recovered response
-queue, but does not identify A0's ABI or values, table semantics, the
-registration service, or a real input device. Project Eon consequently leaves
-title input and response production unimplemented rather than inventing a
-keyboard, mouse, or host event mapping.
+queue, but does not prove an original callback invocation, device return, or
+caller PC. The Eon-owned `input.device` compatibility path now maps physical
+host keys and mouse events through the hash-locked callback profile and writes
+only to generation-owned runtime memory. It applies an explicitly declared
+host-key policy; it does not establish an original user-control mapping or
+assign a gameplay meaning to the returned bytes. The separate Eon response-
+queue service consumes bytes only when supplied explicit evidence for one of
+the hash-bound callers `$40638`, `$40662`, or `$407b4`. SDL events do not
+dispatch those calls automatically, and no title/game-state transition or
+playability is implied.
 
 `DeuterosAmigaTitleCallbackRegistrationProfile` now hash-locks both the
 registration body (`$1ef74..$1f051`, ADF `+$79f74`, 222 bytes, SHA-256
@@ -3865,8 +4090,13 @@ initial path, the caller plan also mirrors the admitted word to `$21704` and
 memory; a mismatch, wrong address/bit, replay, or memory failure commits none
 of the expected writes. The CIA operation is retained only as raw stateful
 hardware evidence; no device, audio, timing, or gameplay meaning is assigned.
-The ordered typed `$217f8->$22a5a` return
-then admits the exact 30-byte span at `$217fe`, SHA-256
+The normal initial native route now invokes the same bounded `$22a5a` reset
+effects through the Eon-owned sound-descriptor helper after the ADF resource
+transfer. It advances the session to `$21816->$21276` without constructing an
+emulator-return observation. The separate observation API remains available
+for externally captured evidence. The ordered typed `$217f8->$22a5a` return
+admits the exact 30-byte span at
+`$217fe`, SHA-256
 `382932f57f5d3d181f93727198a6f5b7d6fff91522eed0438778a43e8ca417d5`.
 It atomically clears words `$21720` and `$2171e`, writes word one at `$210f2`,
 and reaches `$21816->$21276`. A bounded native-body candidate describes the
@@ -3880,8 +4110,12 @@ byte, clears `$210f4/$210f6`, and commits the complete destination set as one
 batch. M68000 long addition is represented by unsigned 32-bit wraparound.
 The resulting pointers are retained as raw values and are not dereferenced.
 The exact A0, derived A1, D0, and owned A6 values for the pending first
-`-$c0(A6)` call at `$21310` (return `$21314`) remain in the owned plan so a
-later typed return can resume without reconstructing inputs. The library
+`-$c0(A6)` call at `$21310` (return `$21314`) remain in the owned plan. Eon
+executes the `LoadRGB4` palette effect from the owned 16-word table and then
+continues to the second call. Because the API returns void and system calls
+do not preserve D0, Eon marks D0's high word unknown after this call; the
+recovered path sets its low word to 16 and later overwrites D0 before using it.
+The library
 base comes from the admitted nonzero `OpenLibrary` result stored at `$12fec`.
 The original `-$c0(A6)` call resolves to graphics.library `LoadRGB4` in the
 Amiga OS LVO table ([autodoc](https://d0.se/autodocs/graphics.library/LoadRGB4)).
@@ -3952,28 +4186,31 @@ The native prefix writes bytes `$02/$c4` at `$20872/$20873` and longwords
 `$2086a` and the entire D0 becomes 5. Execution stops at the `$208b0` read of
 ExecBase at address 4, before the `-$a8(A6)` call at `$208b4`. No library base
 or service result is fabricated. Out-of-order, mismatched, and replayed returns
-do not advance the session or repeat the stores. The first graphics return
-remains typed because its D0 high word is preserved into the second call.
+do not advance the observation session or repeat the stores. The observation
+API still retains the first graphics return's D0 high word when present; the
+native route instead marks it unknown and proceeds because it is not consumed.
 
 The owned dependency-chain checkpoint now includes value copies of the loop
 preparation and graphics-continuation plans. After preparation its stop is
-`$21310`; after the first graphics return it is `$2132a`; after local request
+`$21310`; after the first palette service it is `$2132a`; after local request
 setup it is the actual pending read at `$208b0`, not the later `$208b4` call.
 These newest reached states take precedence over older service-setup stops in
 the existing developer-panel summary. Copy mutation cannot change runtime
 ownership. Tests also check the retained D0 high word (`$12340010` for an
 observed `$12345678`) and the exact owned A6 value.
 
-The native Deuteros main-stage driver now executes the second palette call at
-`$2132a` as the void graphics.library `LoadRGB4` service when its owned plan
-has A0 `$12f12`, the exact `-$c0` vector, A1 pointing to 16 initialized
-big-endian RGB4 words, and D0 low word 16. It copies those 16 palette values
-into native renderer state, recolors any owned pending/displayed frame, then
+The native Deuteros main-stage driver now executes the palette calls at
+`$21310` and `$2132a` as void graphics.library `LoadRGB4` services. The first
+uses A0 `$12e12`; the second uses A0 `$12f12`. Both require the exact `-$c0`
+vector, A1 pointing to 16 initialized big-endian RGB4 words, and D0 low word
+16. Each copies those 16 palette values into native renderer state and
+recolors any owned pending/displayed frame, then
 follows only the source-bound local stores through the owned ExecBase read at
-`$208b0`. It records no fabricated library return registers. The first
-`$21310` LoadRGB4 call still requires its typed return because the next caller
-instructions preserve that return's D0 high word. This native compatibility
-service reproduces the recovered palette effect, not full Amiga copper-list
+`$208b0`. It records no fabricated library return registers. The first call's
+D0 high word remains explicitly unknown because the API does not define it;
+inspection of the caller shows it is not consumed before its low word is set
+and D0 is overwritten. This native compatibility service reproduces the
+recovered palette effect, not full Amiga copper-list
 behavior; the ExecBase read remains an external boundary.
 
 The `$208b0` ExecBase read and `$208b4/-$a8` return now have one typed
@@ -5096,54 +5333,153 @@ with the owning generation. The private admission helper deliberately requires
 an already handed-off owned title session; it is the integration point for a
 future proven sound-driver-to-title chain, not a public ABI bypass.
 
-The local helper `$1917` is now independently byte-locked. Each of its five
-calls starts a fixed 15-iteration selector loop. Selector `$18f9` adds the
-unknown word at `$1181` to accumulator `$18f7`, masks the result with `$03ff`,
+The local helper `$1917..$1930` is 26 bytes at file offset `+$1817`, SHA-256
+`d006afa900700e8775106dc025fb4efc8051ec789ad2ea74b62e98e3f29d7925`. Each of
+its five calls starts a fixed 15-iteration selector loop. Selector `$18f9` adds
+the unknown word at `$1181` to accumulator `$18f7`, masks the result with `$03ff`,
 loads one original byte at that resulting offset, and reduces values at or
 above `$24` by `$18`. Its caller then adds one and calls resource loader
 `$1712`. This establishes only a bounded potential resource index path; the
 state word, accumulator, loaded byte, destination buffers and all resulting
 rendering remain unknown.
 
+`$1712..$1767` is 86 bytes at file offset `+$1612`, SHA-256
+`073684a388877e8cb3ffa5184e1dbd7d4a8e1d965487ea0e074106fd71fe61e1`.
 `$1712` is a local index-to-buffer setup routine, not a recovered renderer. It
 zero-extends the selected byte, multiplies it by `$0170`, and stores the word
 at `$1341`. It then consumes one 4-byte entry from the fixed 15-entry original
 table `$1768..$17a3` (SHA-256
-`9c40c1fa63248237383703aa0aaf6659630e8d4fb48bc6ddd1c633ed4d26846f`), copies
-its two words to local cells, and calls private INT 91 wrapper `$0122` with
-AX=`$0006`. This proves original offset setup and table identity only—not a
-resource name, visual coordinates, blit ABI, or visible pixel result.
+`9c40c1fa63248237383703aa0aaf6659630e8d4fb48bc6ddd1c633ed4d26846f`). Its
+first words are `$001c,$002e,...,$0118` in `$12` increments; every second word
+is `$007c`. `$1712` copies these words to local cells and calls private INT 91
+wrapper `$0122` with AX=`$0006`. This proves original offset setup and table
+identity only—not a resource name, visual coordinates, blit ABI, or visible
+pixel result.
 
-The caller fixes only part of the AX=`$0006` ES:BX record. `$1712` sets
-ES=CS and BX=`$1349`; `$174a` writes the two words of the current `$1768`
-table entry to `$134f` (record `+6`) and `$1351` (record `+8`). The related
-local segment cell is `$134b` (record `+2`), while codec-2 setup stores decoded
-height and width at `$1357`/`$1359` (record `+$0e`/`+$10`). The driver also
-uses record `+$08` as an X coordinate and `+$10` as width, consistent with
-that setup; the other record words, pointer provenance, interpretation of
-the table words, and all other driver writes remain unrecovered.
+The caller supplies an ES:BX record to AX=`$0006`: `$1712` sets ES=CS and
+BX=`$1349`; `$174a` writes the current `$1768` table words to `$134f` (record
+`+6`) and `$1351` (record `+8`). The pointer field at `$1349` has no runtime
+instruction writer, but its initial loaded bytes are a valid far pointer: at
+TITLES.EXE file `+$1249` (runtime `CS:$1349`), four bytes
+`3d 13 00 00` have SHA-256
+`0fe4ae7ad8740c2e8658b7d61b121433eec9eabcf0f7a406b88142f92c31e7e0`, so the
+offset is `$133d` and the initial segment is zero. The exact `$135e..$1387`
+setup span (file `+$125e`, 42 bytes, SHA-256
+`c35f93db0d58443d76374684ed2c54ce78ddb7fc8e01ffa809026382450b4868`)
+selects the second owned DOS allocation via `$0110/$0112` for non-mode-one
+paths, writes its offset/segment to `$1341/$1343`, and writes CS to `$134b`.
+Thus the runtime far pointer at `CS:$1349` resolves to `CS:$133d`.
 
-The complete direct-reference audit separates this record from nearby buffer
-state. `$135e` loads one of the original far pointers at `$010c`/`$0110` and
-writes its offset/segment to `$1341/$1343`; `$1712` later replaces only the
-offset word. `$135e` also writes CS to `$134b`. In contrast, no direct local
-writer of `$1349` occurs in the hash-identified `TITLES.EXE`.
+That pointed-to structure has fields `$133d` (height), `$133f` (width),
+`$1341` (source offset), and `$1343` (source segment). `$174a` copies
+`$1357/$1359` to `$133d/$133f`; `$1712` replaces `$1341` with the selected
+index multiplied by `$0170`; `$1343` retains the source segment from the
+selected DOS allocation. EGA640 function `$0006` confirms this interpretation:
+at `$08d9` it loads DS:DI through the caller's `ES:BX`, then reads the pointed
+structure's `+$04` source offset, `+$02` width, `+$00` height, and `+$06`
+source segment at `$08dc/$08df/$08eb/$08fb`. The pointer's owner and record
+layout are therefore resolved; this does not establish which exact source
+bytes are consumed after clipping or what EGA plane writes result.
 
-Both independently hash-identified AX=`$0006` drivers make that unknown
-word an explicit ABI boundary: EGA640 executes `LDS DI, ES:[BX]` at `$08d9`;
-MCGA executes `LDS SI, ES:[BX]` at `$072e`. Thus record `+$00` is a far-source
-pointer's offset word and record `+$02` is its segment word. This proves the
-driver's direct input field, not who owns the offset, the pointed-to byte
-format, or any drawing result. Project Eon records neither a reconstructed
-pointer nor a host-side transfer for it.
+The EGA640 field reads now resolve to the caller's structure layout. MCGA is
+distinct: it reads the word at its pointed source `+$02` (`$0731`) and executes
+`LDS SI,[SI+$04]` at `$0736`, making source `+$04` a second far-pointer
+operand on that path. The EGA caller layout must not be transferred to MCGA;
+its pointed-to format and owner remain unresolved, as do the EGA source
+buffer's consumed byte layout and all hardware plane-write effects.
 
-The next original instructions give a stricter but still format-neutral
-boundary on that pointer. EGA640 reads words at source `+$04` (`$08dc`),
-`+$02` (`$08df`), and `+$00` (`$08eb`). MCGA reads the word at source `+$02`
-(`$0731`) and executes `LDS SI,[SI+$04]` at `$0736`, making source `+$04` a
-second far-pointer operand on that path. These verified operand accesses do
-not establish that the two driver paths share a header format, identify any
-pointer owner, or authorize a host-side copy, decode, or draw.
+Further static spans in the exact English EGA640 leaf narrow the native
+function-$06 work. The post-clip setup `[$08be,$0990)` is 210 bytes with
+SHA-256 `3f2c67493d986f57d2638f6e3d9e93152a191488c52d320704b2b483b4ecc5a1`.
+It reads descriptor fields `+$12`, `+$0c`, `+$0a`, `+$06`, `+$08`, `+$10`,
+and `+$04`, configures EGA graphics-controller registers through port `$03ce`,
+loads the descriptor's source far pointer, derives row/column-related values,
+and calls two internal helpers. Helper `$027a` is the 33-byte span
+`[$027a,$029b)`, SHA-256
+`cceae5cb879902fae6770a871673219767fafc8a97294f6119a80c70a7f01756`; its
+instructions derive a destination byte offset and bit mask from AX/DI and
+return those values in AX/DI/CL/AH. Helper `$0678` is the 31-byte span
+`[$0678,$0697)`, SHA-256
+`15544c1ae33a631e03b85114ae99df98acbca27cf43e8bcb0c72d1031da07a04`; it
+compares AL with driver-local `$008a`, performs a table-indexed lookup on the
+lower path, and returns with carry set on the other path. The subsequent
+pixel loop and branches begin at `$0990`; `[$0990,$0a5d)` is 205 bytes with
+SHA-256 `bcdcc3e580e34e54cd34874b33209fc17b13178e6a89903dc47dba4ed6c716a5`.
+These spans identify the instruction work needed for a bounded implementation,
+but do not yet establish its complete source-byte traversal, all loop exits,
+or EGA plane-write results.
+
+`MillenniumDosVideoFunctionSixEgaAddressSession` validates the exact English
+EGA640 leaf and the `$027a` span, then replays its straight-line 16-bit
+register arithmetic from explicit AX/DI inputs. Its call/return is now
+connected to the Eon function-six runtime path and initialized stack memory.
+The focused helper profile tests still cover zero, ordinary, and wrapping
+inputs. This does not establish historical caller registers or SDL output.
+
+`MillenniumDosVideoFunctionSixEgaRegisterSelectSession` now separately
+hash-binds `[$08be,$08cf)` (17 bytes, SHA-256
+`ec377e6f1dc21f69c18eb35c2c296b2710b79d1ed703dcd5bcb3ff037b3fa49f`). It
+accepts the exact descriptor-byte read at `ES:BX+$12`, then an explicit
+`PUSHF` stack write at `SS:(SP-2)` from `$08c4`. CF/OF/ZF/SF/PF are checked
+against `OR AH,AH`; AF is left unconstrained because the instruction leaves
+it undefined. The session returns the raw stack word and the following
+`OUT $03ce,AX` intent, with AL=`$03` and AH equal to the byte shifted left by
+three at 8-bit width. Real-media profile tests cover wrapped descriptor
+offset, stack-pointer wrap, zero and nonzero data, and rejection of an
+inconsistent flags word. The port intent is sequenced after the observed
+stack write at instruction `$08ce`. The active runtime applies that write only
+to Eon's virtual VGA model, then continues through hash-bound prepare and
+helper prefixes; it does not write physical hardware.
+
+`MillenniumDosVideoFunctionSixEgaPrepareSession` hash-binds
+`[$08cf,$0908)` (57 bytes, SHA-256
+`df73f0a058e8d97c52737e21126267255990167706120c96f5391521b09e60ce`) and
+continues after that port intent through the instruction immediately before
+CALL `$027a`. It requires nine ordered typed reads: descriptor `+$0c`, its
+source-structure far pointer, structure `+$04` source offset, `+$02` width,
+`+$00` height, descriptor `+$0a` stride, structure `+$06` image segment, and
+descriptor `+$06` and `+$08` drawing coordinates. It checks the source structure
+can contain all four words without 16-bit offset wrap. The bounded result
+records `ceil(width/4)` under the original 16-bit add/shift arithmetic, the
+low word stored at `CS:$01c3`, both pushes after the earlier `PUSHF`, and
+`BP/SI = (descriptor_y >> 2) + source_offset + width_groups*stride` modulo
+16 bits. The active runtime reads these operands from owned memory, applies the
+derived stack and byte-count writes, and connects the `$027a` call and return.
+The real-media profile test also exercises descriptor-offset wrap and the
+source-structure upper bound; those standalone scenario values are not
+captured observations.
+
+`MillenniumDosVideoFunctionSixEgaAddressCallSession` hash-binds the three-byte
+CALL at `[$0908,$090b)` (SHA-256
+`7e1cb43c7f70a40f329aa06de63a54a1eaba7ad1dcea4a8a6ebc332e5a375a11`). It
+connects only a completed prepare outcome, validates the near-call push of
+`$090b` at `SS:(SP-2)`, evaluates the already hash-bound `$027a` register
+arithmetic from prepared AX/DI, then requires the `$029a` RET stack read of
+that same word. It reports the restored SP and helper registers. The real-media
+profile test covers the full EGA register-select, prepare, CALL, helper, and
+RET sequence. The active Eon path now continues through the separately
+hash-bound `$090b..$091a` caller span and `$0678` lookup, applying its typed
+stack effects and reading its threshold/table cells from the loaded driver
+image. The admitted `$1937` function-$13 handler returns with DX=`$03da`; the
+lookup preserves it on the threshold-failure route or replaces it with the
+second table word on the indexed route. The next `$091a` alignment prefix uses
+owned descriptor bytes and applies its mask bytes to Eon driver memory, then
+stops at its hash-bound branch target. No latch/plane writes or SDL frame are
+claimed.
+
+`MillenniumDosVideoFunctionSixEgaLookupSession` now hash-binds helper
+`[$0678,$0697)` and its function-$06 call at `$0917`. The session requires an
+explicit near-call push, the DS:`$008a` threshold byte, and (on the lower path)
+the DS:`$008e+AL` XLAT byte, two ordered table words, the saved-BX pop, and the
+matching `$091a` return. It applies the signed-byte `CBW`/shift arithmetic and
+the 16-bit `BX+$006e` table offset; RET preserves carry from that ADD on the
+lookup path, while the compare-failure path explicitly sets carry before RET.
+Return registers, stack restoration, and carry are reported without plane
+writes. The native profile regression covers the threshold failure and signed
+lookup outcomes with typed scenario inputs; the active runtime separately
+connects the helper to its owned descriptor and validates lookup inputs
+against initialized memory. It tracks DX through the function-$13 return and
+the lookup helper's optional table replacement.
 
 The supplied driver images add one ABI-independent local fact for that exact
 function number. In both hash-identified `EGA640.BIN` (dispatch target `$0d37`)
@@ -5789,6 +6125,14 @@ interface. With exact English DOS media, choice `1` now follows the
 source-derived parent stack through the literal `TITLES.EXE` request and stops
 at the first unresolved private INT `$91` result in title initialization.
 
+The Eon virtual-VGA count-one path already creates a separately provenance-
+tagged result for that first INT `$91` and commits its hash-bound driver and
+caller stores atomically. `record_eon_virtual_vga_private_int91_return` now
+continues only the Eon-native title session to the selected, hash-bound local
+mode call. It leaves the observer-only result fields untouched; the following
+mode-specific INT `$91` remains an explicit boundary. This does not claim an
+original BIOS result or a playable title.
+
 The selected external-driver continuation is now a separate hash-admitted
 native recomp session. `MillenniumDosSoundDriverLoadSession` requires the
 complete English `MILL.COM` identity and either exact `SSBL.DRV` or
@@ -5840,85 +6184,89 @@ DOS accepted it or execute driver code. The common EXEC helper applies the
 source-derived parent SP at `$032f/$05f7`, records the three original
 parameter-block segment words `$067e/$0682/$0686` from explicit CS, and stops
 at the literal title request `$0336`, `AX=$4b00`, `DX=$068f`, parameter block
-`$067a` (`TITLES.EXE`). Reaching `title_exec_requested` is the only safe point
-at which the production coordinator may construct the already hash-bound
-English title session. It is not an invented EXEC return, title frame, driver
-initialization callback, audio capability, or later game handoff.
+`$067a` (`TITLES.EXE`). Reaching `title_exec_requested` remains the stop point
+for the observation-only request/tick path. The separately documented Eon
+COM compatibility path is entered only by the active session driver. This
+request is not an EXEC return, title frame, driver initialization callback,
+audio capability, or later game handoff.
 
-Once that compatibility SP is applied, the native tick owns the literal EXEC
-request and runs the existing bounded child compatibility service without an
-external register observation. The 28 original bytes at file
+The native tick records only the literal parent-side EXEC request. It does
+not produce an observed child-process result. The 28 original bytes at file
 `+$021c..+$0237` (runtime `$031c..$0337`) have SHA-256
 `9cc0adcb9586fa4913bdd6ced15d67e807245b4d4bf88d67c88b49e72857c9a3`.
 In particular `$032f` is `MOV [$05f7],SP`, storing the source-derived
 compatibility register, not a read of a previously saved stack word. The
 exact CS parameter words,
 `BX=$067a`, caller DX `$068f`, and literal AX `$4b00` define the request.
-Pending title objects remain local until successful native-tick commit;
-missing media or child allocation failure cannot publish a partial title
-request. The first private title interrupt remains an external boundary;
-no parent EXEC success return is inferred.
+No child allocation or title session is published at this boundary.
 
-The next owned production boundary is `MillenniumDosTitleExecEntrySession`.
-It is constructed only after that exact `$0336` request and revalidates the
-complete supplied `MILL.COM` and `TITLES.EXE` identities. Advancing it requires
-an explicit child-process-entry record carrying the parent request tuple,
-child `IP=$0100`, a nonzero child code segment, a monotonic sequence and one
-of two visible provenance labels: an externally observed process entry or an
-explicit result from Eon's narrow DOS compatibility service. Merely requesting
-EXEC does not create this record and is never reported as EXEC success.
+`MillenniumDosTitleExecEntrySession` revalidates the complete supplied
+`MILL.COM` and `TITLES.EXE` identities. It accepts only an explicitly
+observed child-process-entry record carrying the parent request tuple,
+child `IP=$0100`, a nonzero child code segment, the observed initial
+`SS:SP`, and a monotonic sequence later than the parent EXEC request.
+Merely requesting EXEC does not create this record and is never reported as
+EXEC success. Once the actual child entry is observed, the production
+coordinator loads only the exact hash-verified 7,022-byte child at observed
+`CS:$0100`, applies the prefix's `PUSH CS` word at `SS:(SP-2)`, and executes
+the hash-bound prefix and local `$1b80` startup through its first private
+`INT $91` request. Child bytes and stack write are one atomic memory batch;
+an overlap, stale sequence, or rejected batch leaves the boundary and memory
+unchanged. The observation and transition do not infer DOS's parent return,
+PSP, environment, allocation extent, or private interrupt result.
 
 The seven hash-bound bytes at `TITLES.EXE+$0000..+$0006` are
 `0e 1f 0e 07 e9 79 1a` (SHA-256
 `f68952a9bbb82fa876f35aa293b010e2fb0be9f2814c77d2f8604391716ccd07`):
-`PUSH CS; POP DS; PUSH CS; POP ES; JMP $1b80`. After the process-entry record,
-the native engine may execute only this exact call-free prefix, recording
-DS=CS, ES=CS and IP=`$1b80`. Only then does the release-owned state machine
-leave the no-input sound-driver boundary and expose the already recovered
-title session. Reset, release replacement and host revocation remove this
-checkpoint. This proves the title entry prefix, not DOS loader internals,
-driver initialization, private-interrupt results, a rendered frame or parity.
+`PUSH CS; POP DS; PUSH CS; POP ES; JMP $1b80`. This remains a bounded local
+instruction model, admitted only after an observed process entry with its
+stack tuple. The hash-bound title-initialization session continues through
+later private-interrupt, BIOS, DOS-memory and file boundaries only when their
+results are separately supplied; those scenario inputs do not establish a
+reachable DOS child or authorize crossing any unobserved boundary.
 
-For the admitted English release, the compatibility runner can now produce
-that record without an emulator after the exact EXEC request. Its shared
-paragraph arena has already reserved the selected driver image. It reserves
-another 455 paragraphs for offsets `$0000..$1c6f`; the original 7,022-byte
-`TITLES.EXE` leaf is copied unchanged only to child offsets
-`$0100..$1c6d`. The first 16 paragraphs remain uninitialised: reserving their
-addresses prevents overlap but does **not** invent a PSP. The allocation's
-`native_compatibility_arena` provenance, generation and allocation ID remain
-in diagnostics. Allocation, image admission, compatibility child entry and
-the exact seven-byte prefix are committed atomically with native runtime
-memory; failure leaves the preceding EXEC-request boundary intact.
+#### Explicit Eon-owned COM compatibility path
 
-This service intentionally has no PSP fields, environment block, command
-tail, inherited handles, DOS memory-control blocks, relocation behavior or
-parent return result. Diagnostics expose `psp_modeled=false`,
-`environment_modeled=false` and `parent_exec_return_observed=false` instead
-of filling those gaps. The child segment is a deterministic Eon address-space
-key, not a claimed historical DOS allocation address.
+The active native session driver has a separately typed Eon compatibility
+path from the exact English `$0336` title EXEC request to the first private
+`INT $91` boundary. It admits only the complete 7,022-byte `TITLES.EXE` leaf
+with SHA-256
+`3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6`; it
+does not construct or expose a `MillenniumDosTitleExecProcessEntry`, an
+observed child checkpoint, or a DOS EXEC return.
 
-After external private-interrupt and BIOS results reach a typed DOS-memory
-boundary, the runner may also produce explicitly labelled compatibility
-results for the TITLE.LIB allocation/file chain. It reopens and rehashes the
-active English release on each tick, uses a separate non-overlapping
-`$3000..$cfff` title arena, and treats oversized `$fa00` probe/scratch
-requests as failed ephemeral requests. Exact reads are bounded by the
-remaining 18,907-byte TITLE.LIB leaf. Media admission, allocation and runtime
-memory failures roll back the copied session, arena and runtime memory.
-Failed allocation results report the deterministic largest remaining private
-arena block; the following invalid free reports DOS error 9 and never invents
-an allocation. Sequence synchronization accepts only the current or a newer
-already-accepted external session sequence and rejects stale handoffs.
-Private interrupts, BIOS, vectors and far-memory reads remain external. These
-engine results are never described as captured DOS observations.
+Its explicit Eon process contract allocates one 4,096-paragraph (64-KiB)
+process segment and a separate two-paragraph environment block from the title
+compatibility arena. The first allocation begins at Eon segment `$3000`; the
+environment begins at `$4000`. Eon initializes a minimal PSP at process
+offset `$0000..$00ff`: an `INT 20h` stub at `$0000`, end-segment word at `$0002`,
+environment segment at `$002c`, and empty command tail at `$0080..$0081`;
+other PSP bytes are zero by this contract, not recovered DOS values. The empty
+environment is two NUL bytes. The exact leaf is mapped at `$0100`. Entry
+registers are `CS=DS=ES=SS=process segment`, `IP=$0100`, `SP=$fffe`, with a
+zero return word at `SS:$fffe`. The exact seven-byte prefix then pushes CS at
+`SS:$fffc`, sets DS/ES to CS, and jumps to `$1b80`.
 
-The public Millennium DOS session driver owns only recovered local calls and
-the hash-admitted compatibility service.  It reports `external_observation`,
+These are Eon-owned compatibility semantics, not an inference that a historical
+DOS allocator chose segment `$3000`, that the original PSP/environment had
+these bytes, or that DOS accepted EXEC. The path intentionally does not model
+inherited handles, DOS vectors, PSP termination/parent state, a parent EXEC
+return, or the private handler's `INT $91` result. Generation-owned state is
+revoked/reset with the runtime. The distinct
+`MillenniumDosTitleCompatibilityRuntimeCheckpoint` reports this provenance;
+`millennium_dos_title_exec_entry_checkpoint()` remains the observation-only
+path. Driving the native session can reach the first request at wrapper
+`$0122`, interrupt instruction `$0127`, function `$0000`, record
+`CS:$1ac4`, and stops there without inventing a return. This boundary does not
+implement the private result or create a playable title.
+
+The public Millennium DOS session driver owns only the selected sound-driver
+compatibility service and separately admitted local sessions. It reports `external_observation`,
 `step_limit`, `failed`, or `inactive` rather than fabricating a private ABI or
-BIOS return. The mode-1 title path now copies its complete original palette
-and stops at the distinct BIOS request `$0fd8`; it does not imply that the
-post-library vector setup or the BIOS operation has executed.
+BIOS return. The standalone mode-1 title-initialization model copies its
+complete original palette and stops at the distinct BIOS request `$0fd8`; it
+does not imply that production reached the title or that the post-library
+vector setup or BIOS operation executed.
 
 The next deterministic native continuation is documented in
 [Millennium DOS native title initialization](MILLENNIUM_DOS_TITLE_INITIALIZATION.md).
@@ -5941,13 +6289,15 @@ Second-record decoding stops before `$1488` postprocessing, and its nonpayload
 branch stops before `RET $1405`. No third iteration or first-record caller
 return is assumed. See the title-initialization document for provenance and
 the distinction between genuine code and synthetic arithmetic observations.
-The initialization entry executes the exact `$1b80..$1b95` register setup and collapses the
-byte-verified `$0122` preservation wrapper into its known function-$00
-`INT $91` request. The owned checkpoint stops before the private interrupt
-returns and explicitly leaves the original stack storage unmodelled.
+The standalone initialization entry model executes the exact `$1b80..$1b95`
+register setup and collapses the byte-verified `$0122` preservation wrapper
+into its known function-$00 `INT $91` request. Its checkpoint stops before
+the private interrupt returns and explicitly leaves the original stack
+storage unmodelled. The production runtime currently stops earlier, at DOS
+EXEC.
 An exact typed return at `$0129` can continue through the 29-byte
 `$1b98..$1bb4` local path. Raw AX/FLAGS are retained; the instruction-defined
-word/byte writes commit atomically to the compatibility child, and AH selects
+word/byte writes commit atomically to scenario memory, and AH selects
 the `$1bad->$1ac6` or `$1bb2->$1ada` call boundary. Neither callee executes
 without separate evidence.
 Both selected callees then have exact native prefixes: `$1ac6..$1ad0` and
@@ -6039,9 +6389,21 @@ continues only to the next get-vector request `AX=$3504` at `$110b`.
 Its typed ES:BX result is atomically preserved at `$10ea:$10e8`; the native
 path then stops at the matching `$2504` set-vector request at `$111d`. Its
 exact result boundary records `CS:$1124` at IVT cell `$0000:$0010`.
-The ignored `$2504` result now returns through the owned `$1ab0->$10ec` call
-and reaches the first BIOS `$15` request with `AX=$011b`, `BL=$46`; no BIOS
-result or second request is inferred.
+The ignored `$2504` result returns through the owned `$1ab0->$10ec` call and
+the observer-only route reaches the first BIOS `$15` request with
+`AX=$011b`, `BL=$46`. This observation boundary remains separate from the
+explicit Eon no-cassette compatibility path documented below.
+
+The exact 20-byte local span `$1ab0..$1ac3` (file `+$19b0`, SHA-256
+`d906f5ea65c61e2088536806bed607c85fc3937341b5e6b90d6d95e9f8c0b91c`)
+contains two sequential `INT $15` instructions: `$1ab9` with
+`AH=$01`, `AL=$1b`, `BL=$46`, then `$1ac1` with `AH=$01`, `AL=$1c`,
+`BL=$46`; the routine returns at `$1ac3`. Its local continuation reads no
+result register or FLAGS value before returning. This bounds the caller's
+data/control dependency only. The separately hash-bound Eon no-cassette
+policy supplies its documented absent-hardware result for these exact calls
+and advances to `$1bf2`; that policy is not an original BIOS observation or a
+claim of BIOS equivalence, and it does not establish a visible title.
 The first BIOS return is now retained as raw AX/BX/FLAGS with explicit full
 known masks on both requests. Only literal AH/AL/BL replacement is executed;
 the path stops at the second BIOS request `AX=$011c` at `$1ac1`.
@@ -6053,9 +6415,54 @@ returns to `$1bf5`, and stops before the still-opaque `$114e` call.
 The `$114e` prefix now reaches a typed far-read boundary at `$115d`: two words
 from `$0000:$0070` would be copied to `CS:$10dc`. No IVT contents, vector
 replacement, or handler installation is invented.
-After an explicit two-word observation, the exact suffix atomically preserves
-those words at `$10dc/$10de`, installs `CS:$11d8` at IVT cell `$0000:$0070`,
-sets `$112c`, and returns to `$1bf8`. The next `$12a0` call remains opaque.
+
+#### Title timer and keyboard handler code map
+
+The exact English DOS `TITLES.EXE` also admits the installed timer handler
+`$11d8..$1241` (106 bytes, exclusive end `$1242`, SHA-256
+`4823038dbdaa1fa5db9792968882757807766e982dcccb2757c5c58290e7211e`). It
+updates owned title words `$1181`, `$1189`, and `$118b`, and byte `$10da`,
+using `$1183` as a threshold and `$118d` as a branch flag. The standalone
+`MillenniumDosTitleTimerEonCompatibilityService` now translates these local
+effects only for the full hash-locked English executable and exact handler and
+RET spans. It requires owned state, matching generation/segment and sequential
+tick ids, then applies each tick atomically. It does not own cadence, an IVT,
+BIOS state, or an SDL schedule. At rollover with
+`$118d=0`, it calls the word at `$1185`; the exact `$11a7` setup initializes
+that word to `$1178`, whose one-byte body is `RET` (SHA-256
+`ae3f4619b0413d70d3004b9131c3752153074e45725be13b9a148978895e359e`). The
+handler returns through its own `IRET` epilogue and does not chain through the
+saved timer vector at `$10dc/$10de`. The standalone
+`MillenniumDosTitleTimerEonCompatibilityService` now translates these local
+effects only for the full hash-locked English executable and exact handler and
+RET spans. It requires owned state, matching generation/segment and sequential
+tick ids, then applies each tick atomically. It does not own cadence, an IVT,
+BIOS state, or an SDL schedule. This does not establish a visible transition
+frame or original DOS timing.
+
+The keyboard handler `$126a..$129d` (52 bytes, exclusive end `$129e`, SHA-256
+`ddffb23923176ab10e635128aa0f8e876c71df299689c77d9d28e0a5807e563d`) reads
+an 8042 scan byte, sets or clears `CS:$1a1c+scan`, stores the low seven-bit
+scan at `CS:$10d9`, and far-jumps through the saved old INT 9 pointer at
+`CS:$1266`. The local table writes are recoverable, but a direct SDL-to-table
+adapter would be an Eon scan-code policy and would bypass that old-handler
+chain. The body does not decode ASCII or extended-prefix sequences. No such
+adapter or original IRQ invocation is currently admitted.
+
+The Eon deterministic runtime now has a separate timer-vector policy at the
+exact `$115d` boundary. It requires the admitted full title/hash spans, owned
+timer setup words, exact loaded timer-handler/RET bytes, uninitialized IVT
+`$70` cells, and pristine saved-vector bytes matching the loaded title image.
+It declares a null prior handler as Eon policy, atomically writes that pointer to `CS:$10dc/$10de`, installs
+`CS:$11d8` at `$0000:$0070`, sets `$112c`, and advances without appending an
+original far-word observation. At `$12ad`, a second Eon policy requires the
+exact loaded INT 9 handler bytes, uninitialized INT 9 IVT cells, and
+hash-matching saved-vector bytes, records a
+null prior handler as Eon policy, and installs the exact `CS:$126a` title
+handler without invoking its IRQ chain. The selected video-mode call reaches
+private INT `$91` at `$0127`. No policy value is recorded as an original
+observation. The timer service still has no host-tick cadence or visible SDL
+transition; the private interrupt result is unresolved.
 That call now reaches its independent two-word far-read boundary at `$12ad`,
 source `$0000:$0024`, destination `CS:$1266`. No vector words or replacement
 are synthesized.
@@ -6233,14 +6640,15 @@ the same normalized segment provenance and revalidate the leaf. Payload writes
 use $010c/$010e and later mode-two output uses $0110/$0112. No BIOS, DOS or
 private result is created by this drive.
 
-Every $1960 invocation returns to $1963, restoring its proven local frame.
+Every $1960 invocation returns to $1963, restoring its proven local frame in
+the standalone scenario.
 There is no function-six request between loop iterations: the earlier $1740
 connection belonged to another caller and was removed. After record 37,
 LOOP decrements the saved count to zero and exposes RET $1967. A separate
 owned continuation follows the proven return to $1c20 and reads both bytes
-of CS:$1896 from native memory. The compatibility child loader owns this
-location through TITLES.EXE+$1796; its initial word is 10, but no constant
-replaces current memory. The caller's logical shift and $1931 prefix lead
+of CS:$1896 from scenario memory. The exact leaf contains this word at
+TITLES.EXE+$1796, but production child memory has not been admitted and no
+constant replaces current memory. The caller's logical shift and $1931 prefix lead
 to the actual private INT $91 at $0127, through CALL $1937 with AX=$0013.
 Missing input or detached state commits nothing. The private result and
 $1917 patch helper remain unexecuted. This is native instruction recovery,
@@ -6395,6 +6803,56 @@ selected entry, has yet been recovered. Project Eon therefore does not attach
 any VOC file to a host event, title transition, or timer. The existing decoder
 is retained as a source-byte parser only until a real caller and trigger are
 established.
+
+### Eon virtual VGA palette continuation
+
+After the separate Eon function-$0004 continuation reaches the selected
+mode-one helper, `MillenniumDosVirtualVgaEonPaletteService` admits only the
+exact English title and selected driver generation. Its 48-byte source is
+TITLES.EXE file offset `$004c`, runtime `CS:$014c`, with SHA-256
+`9d1fdeadf710e7f0a6736f172415e15d7db87480588ec771327f30128afb43e9`.
+It also verifies the loaded Eon memory copy, the selected `$046d` INT `$10`
+AH=`$10`/AL=`$10` boundary, and hash-bound local loop, caller-tail, and
+allocation-path spans.
+
+The Eon service records sixteen RGB6 triplets for Eon's palette indices 0
+through 15, with fifteen iterations remaining after the prepared first call.
+It advances through the exact loop tail and reports the next external request
+at `$1b26`: DOS INT `$21`, AH=`$4a`, AL=`$01`, BX=`$1000`, ES=the Eon title
+segment. Carry and return registers remain unknown; no DOS allocation is
+performed. This does not use or advance the observation-only BIOS session,
+does not mutate original media, and does not apply the palette to SDL.
+
+### Eon function-$0004 continuation
+
+The Eon-only continuation consumes the exact prepared `TITLES.EXE` request at
+`$0127` after the selected `$1ac6` return. For both admitted English drivers,
+the function-zero result has `AL=$01`, so the title compare selects `$1ac6`;
+the alternative `$1ada` / `$0487` route is not selected. The selected caller
+requests function `$0004` with `ES:BX=CS:$1ac5` and returns at `$1ad1`.
+
+The function-$0004 targets remain hash-locked to EGA640 `$0c17` and MCGA
+`$0815`. The EGA leaf reads `ES:[BX]`, masks to two bits, shifts left three,
+swaps with driver state `$008d`, shifts the old value right three, and returns.
+MCGA reads and masks the same request byte, swaps it with state `$00af`, and
+returns the old byte. The exact title record byte and both admitted driver
+state bytes are zero in the prepared Eon memory image, so this bounded leaf
+returns `AX=$0000` and writes zero to the selected driver state byte.
+
+The hash-bound selected caller then reaches its first unsupported service in
+the common helper at `$046d` (`INT $10`, `AH=$10`, `AL=$10`). Eon records the
+request registers derived from the helper and stops before the BIOS call. It
+does not follow the alternative `$0487` palette path, synthesize a BIOS
+result, advance the observation-only API, or claim a rendered frame. The
+service is tied to the exact `TITLES.EXE` hash
+`3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6`, the
+English EGA640 and MCGA driver hashes
+`ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a` and
+`bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228`, and
+the function-$0004 driver leaves at file offsets `$0c17` and `$0815`. Their
+leaf hashes are respectively
+`3a3e253f24e1c61228b34c57a25d22892dfc62e204a041d8085bc92026ff9c49` and
+`7fbb6ca31a1a08015162f5cb6278b0feb2be77e40c98b685d7fbeeb09aaaf842`.
 
 `--inspect` additionally resolves every one of those fourteen executable-named
 assets through the authenticated archive inventory and decodes them in memory.
@@ -8135,10 +8593,20 @@ Both use Exec's `Supervisor` vector (`-$1e`) with a callback. Their code
 branches on the saved supervisor bit and changes the active user/system stack;
 UserState consumes D0 as a supervisor-stack value. In this title sequence the
 first call's D0 is overwritten by literal `$7fff0` before UserState, but the
-required incoming SR, USP/SSP, ExecBase contents, supervisor callback state,
-and resulting PC/stack state are not available. The ROM listing itself remains
-outside the repository. Therefore these hashes explain the OS boundary but do
-not authorize a synthetic return or an Eon runtime transition.
+return registers, USP/SSP values, ExecBase contents, and resulting PC/stack
+state are not available from the retained v23 captures. The ROM listing itself
+remains outside the repository. Therefore these hashes explain the OS boundary
+but do not authorize a synthetic return or an Eon runtime transition.
+
+Both retained, receipt-verified physical-input captures record SR `$0010` at
+`$40450`, before the literal A7 setup and both Exec calls. The supervisor bit
+is clear on that route. In the hash-locked SuperState body, the callback sets
+the saved supervisor bit, restores the updated SR, then executes `MOVE USP,A7`
+before its RTS. Thus the first return is in supervisor mode but has active A7
+equal to USP, not ISP. UserState likewise returns in user mode with active A7
+equal to USP. The admission contract checks this stack relation for both calls
+while still requiring the observed USP/ISP/A7 tuple and ordered return records;
+it does not derive their values from the ROM or earlier call-site snapshot.
 
 The conditional static continuation extends through `$40573` / ADF `+0x9b46c`
 for 264 bytes (SHA-256
@@ -8185,9 +8653,14 @@ complete callee `$403c8..$403e5` / ADF `+0x9b3c8` is 30 bytes, SHA-256
 `3f9cf2302a4078faddd0796fc05268386d46c4be64f294b8082ba085b9609f5f`:
 it assigns `$1ed24` to A1, `$12e12` to A0, literal D0 `$14`, and A6 from
 `$12fec`, then executes `JSR -$c0(A6)` and RTS. `DeuterosAmigaTitlePostExecGraphicsVectorProfile`
-hash-locks the caller and routine, including return `$403e6`, but does not
-call the graphics-library vector, establish its ABI or return, or name any
-visual/title effect.
+hash-locks the caller and routine, including return `$403e6`. The graphics
+LVO table maps `-$c0` to `LoadRGB4(ViewPort*, UWORD *colors, count)` with
+A0/A1/D0 arguments; the exact call therefore supplies A0=`$12e12`, A1=`$1ed24`,
+and count 20. The RGB4 source is hash-bound, but the object at `$12e12` has no
+validated ViewPort/ColorMap/Copper layout in the Eon memory model. Eon's
+graphics-library token and display allocation are not that object. The
+service is not invoked, no palette/graphics side effect or return is
+modeled, and no title pixels are inferred.
 
 The next batch edge at `$403fa..$403ff` / ADF `+0x9b3fa` hashes to
 `f31dc5923e4b39eb1726fc9b05ac7f56c0209f5d60c9499b979ebfc7c08a58a2` and
@@ -8223,6 +8696,90 @@ private native-memory image atomically; it never writes original media or
 infers a graphics-library side effect. Reaching this
 third edge requires the earlier graphics vector, state-init routine, and all
 prior original calls to return.
+
+The vector identities in this nested setup are also fixed by the graphics
+LVO table: `-$19e` is `FreeSprite`, `-$198` is `GetSprite`, and `-$1a4` is
+`ChangeSprite`. Their caller-connected routine at `$20094..$200f9` is ADF
+`+$7b094`, 102 bytes, SHA-256
+`7427cdaa0f716496e21c5ef0f6a8d0850a9606a9b4ffe6e56df599109b0ca947`.
+The local profile records vector order, status byte `$20092`, descriptor
+`$1ffda`, and the literal stored values; it does not establish the live
+ViewPort, SimpleSprite, sprite-number, or sprite-image state passed through the
+graphics ABI. `GetSprite`'s D0 result and all three vector effects remain
+unresolved. The enclosing batch's other targets are the local state initializer
+`$20510` (ADF `+$7c510`, 38 bytes, SHA-256
+`60ee2fcb4a18f62cd2066aba2429e760a64f14cd3f07f3cfe8467972030008bc`) and the
+two-byte RTS at `$40698` (ADF `+$9b698`, SHA-256
+`1ceeabf0c6a5a30bad12cdac0e3ab015a7188a42e6aebb556aad00bb9cd693ad`). The
+the observation-only route remains stopped before `$403f4`. The Eon route has
+a separate, hash-bound subset for the first two batch targets, recorded below;
+it does not alter this observer boundary or claim original graphics effects.
+
+### 2026-12-06 Deuteros sprite-object provenance audit
+
+Static references were rechecked against the exact title-stage image (ADF
+offset `$6e000`, length `$6ca00`, SHA-256
+`48d65260e9b5f5cbf8d8b3675a178c81b8764810b61a6a2539a56dcb40a8de03`). The
+12-byte region at runtime `$1ffda` maps to ADF offset `$7afda` and is initially
+all zero (SHA-256
+`15ec7bf0b50732b49f8228e07d24365338f9e3ab994b00af08e5a3bffe55fd8b`). The
+local caller later writes `$000a` at descriptor offsets `+6` and `+8`, and
+`$000c` at `+4`, before passing this address as A0 to `GetSprite` at `$200b0`
+and A1 to `ChangeSprite` at `$200f4`. These bytes prove the local descriptor
+contents, not the graphics.library interpretation of them.
+
+The adjacent 32-byte evidence window at `$1ffe6` maps to ADF offset `$7afe6`
+(SHA-256
+`32248bbf2d5649195b68dcd3832a84c974d2d656d20dfba25394a2f7aacbeaca`). Code
+stores this address at `$2008e` from `$200ba` and again at `$20242`; `$4073e`
+later supplies it as A2. No image dimensions, sprite encoding, or hardware
+palette mapping is inferred from this window.
+
+The `$12e12` target is outside the loaded title-stage interval from `$13000`
+through, but excluding, `$7fa00`, so its initial object bytes are not contained
+in that image.
+The stage first passes it as A0 at `$1305c` (ADF `$6e05c`) and then stores it
+at `$12e00` at `$13072`. The hash-bound windows examined for these references
+are `$1305c` for 338 bytes (ADF `$6e05c`, SHA-256
+`89f9ccf69a8080bab57a1b0be80c9b7f8c9f6955928524992e4a72f03e6f57aa`),
+`$20094` for 294 bytes (ADF `$7b094`, SHA-256
+`cdf8ff972bbb469e2ec1197d59e0aa5aed58ab77764e8d6bc19b5a4eb1873306`),
+`$20242` for 10 bytes (ADF `$7b242`, SHA-256
+`bf5ee2b28fc37fb10da3a5f5a021eafec03032700089ad2a53a7ddb7a957318d`), and
+`$406ce` for 146 bytes (ADF `$9b6ce`, SHA-256
+`1bd216f12bb5d3d188d907190b129388dc535ee2eb5bc4f8d2884f9b2bb8ac03`). The
+operand xrefs for `$1ffda` are at `$200a4/$200c4/$200e2/$20100/$20196/
+$406ec/$40738`; for `$1ffe6` at `$200ba/$20242/$4073e`; and for `$12e12` at
+`$1305c/$13072/$13078/$130ce/$1310c/$1317c/$1318c/$1339c/$200dc/$200fa/
+$20190/$20334/$20c56/$212fa/$214f8/$21a1a/$222e4/$241f0/$403ce/$406ce/
+$406e6/$40732/$4075c/$4119e` (addresses are title-stage runtime offsets).
+The reproducible audit script and generated xref output remain in the scoped
+external cache at
+`/Volumes/Extern-disk/cache-relocation-20261025/project-eon-tools/deuteros-sprite-ref-audit-20261206/`.
+
+This establishes initial bytes, exact local writes, and caller references. It
+does not establish the `FreeSprite` inputs, `GetSprite` allocation/result and
+mutations, `ChangeSprite` effects, the live ViewPort object, or the relation
+between these calls and a displayed native frame. No Eon sprite operation is
+admitted from this audit alone.
+
+Eon's native continuation admits the first batch target only for the exact
+hash-locked profile above. The graphics LVO `-$c0` is `LoadRGB4`, whose ABI is
+`(ViewPort *, UWORD *, count)` and whose return is void. The Eon service treats
+literal A0 `$12e12` solely as an opaque palette-target token; it does not read
+or write that address and does not claim an Amiga `ViewPort` layout. It reads
+the twenty big-endian RGB4 words at owned `$1ed24` only when their SHA-256 is
+`5903a1c83619d7667c04ac1f3c923dfaa3a1ce0d090d6fd95109616a9b506a55`, then
+retains those words as Eon palette state. No display memory copy is inferred.
+
+Because `LoadRGB4` is void, the Eon-only continuation advances to `$20510`
+without a fabricated D0 result. It applies only the first three immediate
+stores proven by the hash-locked `$20510..$20535` body: word zero to `$202c4`,
+word `$f690` to `$2027e`, and longword one to `$20280`. It stops before
+instruction address `$2052a`, which reads the dynamic source word at `$20276`;
+no value is read or guessed. The runtime checkpoint labels this as an Eon
+compatibility policy and reports `viewport_layout_claimed=false`,
+`display_copy_claimed=false`, and `observation_api_mutated=false`.
 
 The active title session now accepts the third typed, same-library return only
 at `$200f4`, vector `-$1a4`, returning to `$200f8`, and only after the first
@@ -9228,21 +9785,31 @@ backedge reach terminal RTS `$1f418`. The caller continuation is `$40638`.
 caller and every byte of that routine. Project Eon supplies no cell values,
 does not enter either polling loop, and does not assume a return.
 
-The flag gate's two remaining direct calls are separately caller-connected.
+Static adjacency does not establish that this caller executes. The preceding
+flag-gate path contains an unconditional jump at `$4062c` to `$37f56`, before
+the JSR at `$40632`; no current runtime receipt connects that alternate entry
+to SDL input. The Eon input adapter can update `$1ffd4` from mouse qualifiers,
+but it does not resume `$40632` or run the polling callee. If a caller entry is
+later established, the callee can be modeled as a bounded event-driven wait:
+with a nonzero `$1ee16` it returns at `$1f400`; otherwise it waits for the
+masked button state to clear and then waits for bit zero to become set before
+returning at `$1f418`. It must not be run as a blocking synchronous loop.
+
+The flag gate's two response-queue calls are separately caller-connected.
 Both `$40638..$4063d` and `$40662..$40667` / ADF `+$9b638` and `+$9b662`
 encode the identical `JSR $1f238` and each six-byte caller hashes to
 `88e2b3531aa5cb582d1ed1a672f9a524c89cbdf572c7a7d77c8cc7f4e6db695d`.
 Their continuations are `$4063e` and `$40668`. The complete local target
 `$1f238..$1f259` / ADF `+$7a238` is 34 bytes and hashes to
 `9c0ffcff9d88feedca2b8079b14f5a32fb51dac94bee60e1c477c746e7c6c4f0`.
-It reads word `$1eed6`; its zero branch reaches the increment at `$1f252`.
-The nonzero path sets both A0 and A1 to `$1eec0`, executes one `MOVE.B
-(A0)+,(A1)+` at `$1f24c`, loads D1 with `$13`, then `DBRA`s from `$1f24e`
-back to that same DBRA instruction before incrementing `$1eed6` and returning
-through `$1f258`. `DeuterosAmigaTitlePostExecTailFlagGateCopyCalleeProfile`
-hash-locks the callers and routine without supplying the gate value, reading
-or writing those cells, executing the transfer or delay loop, choosing its
-branch, or assuming a return.
+It reads word `$1eed6`; when zero, its branch reaches the RTS at `$1f258` and
+returns low byte zero without changing memory. Otherwise it loads the first
+queue byte into D0, sets A0 to `$1eec1` and A1 to `$1eec0`, copies twenty
+bytes with the `$13` DBRA counter, decrements `$1eed6` at `$1f252`, and returns
+at `$1f258`. The caller-specific
+`DeuterosAmigaTitlePostExecTailFlagGateResponseQueueProfile` records this
+same queue helper body for the two flag-gate callers; it does not supply
+runtime queue state or claim original execution.
 
 # Millennium DOS sixth-function runtime boundary
 
@@ -9755,19 +10322,23 @@ only with source `$bfe001`, bit 1, and a fresh sequence. Its byte is the raw
 pre-operation sample; native BSET writes `sample | 2` and preserves every
 other bit. `$217ec` then loads the owned word at `$21704` into D0's low word,
 preserving D0's upper word. The local BSR at `$217f2` reaches `$21926` with
-the exact return `$217f6`; no physical sample is synthesized from a prior
-memory value or from host mouse/keyboard state.
+the exact return `$217f6`. The evidence-observation route does not synthesize
+a physical sample. Separately, the interactive SDL route supplies an
+explicit Eon host-input byte at this same boundary: held fire clears active-
+low CIAA bit 6, while released fire sets it. Its `bit` field remains 1 because
+that field identifies the original BSET destination, not the fire pin. This
+host policy is not a recorded hardware sample or an original-execution claim.
 
 The coordinator now executes the hash-gated native prefix `$217e4..$217f1`
 with the bounded 68000 interpreter and stops at `$217f2` before BSR. The
-observed CIA byte is exposed only through a one-byte scratch MMIO range; the
+supplied CIA byte is exposed only through a one-byte scratch MMIO range; the
 owned `$21704` word is separately mapped read-only. Only after the interpreter
 reaches that exact stop with the expected bit-set result does the coordinator
 verify the `MOVE.W` condition-code result from the loaded word, including
 preservation of X and the upper status-register bits. It then commits the
-hardware-byte write and admits the `$21926` call route. This slice does not
-execute the callee or model CIA hardware, and it does not claim captured
-physical input or gameplay parity.
+byte write and admits the `$21926` call route. The interactive host byte
+comes from the SDL fire-held state; it does not emulate CIA hardware or claim
+captured physical input or gameplay parity.
 
 The existing bounded resource-0/1 transfer now recognizes `$217f6` as well
 as the already supported `$21854` caller. On a successful transfer it follows
@@ -10198,6 +10769,23 @@ the copied longwords. The focused direct-media CTest
 `deuteros-amiga-title-selector-branch-targets-real-media` passed with this
 profile. The gate does not supply selector-table values, an input meaning, a
 canonical game-state change, or a complete frame.
+
+The Eon-native compatibility path now has a separate, deliberately narrow
+read-only trackdisk adapter for the same selected English Disk 1 ADF. Its
+constructor admits only the DOS ADF whose full image SHA-256 is
+`6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38`.
+It admits `OpenDevice` only at `$20732/-$1bc -> $20736`, with the recovered
+`trackdisk.device` string at `$206ac`, IORequest `$205e4`, unit 0 and flags 0.
+After that Eon-owned open, it serves only the four hash-profiled `$8002`
+requests above, in order, and returns immutable spans directly from that ADF.
+The hash-bound caller chain carries the opened IORequest `$205e4` through
+controller cell `$206a0`; the adapter requires that same request address on
+each of the four reads. Wrong media, unit, flags, request pointer, command,
+offset, length, buffer, order, or any fifth read is rejected. The adapter does not
+write the source image, does not alter the separate observation-only DoIO
+gate, and stops at the first unprofiled request. This establishes only the media service needed
+by the recovered title startup path; it is not evidence that the game is
+playable or that later requests are supported.
 
 ### 2026-10-05 Deuteros Amiga selector capture recheck
 
@@ -11383,3 +11971,1057 @@ records no host input, no raw-PC data, no Exec-boundary data, and one VBL read
 record. This no-input intro run does not reach the input-driven Exec route and
 does not establish playability. All raw outputs remain external under
 `/home/trv2/.cache/project-eon-tools/deuteros-v25-captures/input-01/`.
+
+### 2026-12-06 Deuteros v25 no-input route recheck
+
+A second 30-second visible, realtime `diagnostic-no-input` run used the same
+reviewed v25 recorder and the read-only English disk/Kickstart archives on
+trv2. The schema-35 receipt verified at
+`/home/trv2/.cache/project-eon-tools/native-playability-20261206/deuteros-v25-noinput-20261206-01/`.
+Its `run-status.txt` SHA-256 is
+`eb9ea47d51a9fb52c981abb78e3cb8c5b33f155cecec74dca316ac8f5ab7ba9c`;
+the 77-byte `vblank-read.txt` SHA-256 is
+`6d38877c3c14ecb4cd1f5fba93c5bfba37408433534d9aa3d39c76a139fa6a70`.
+The sidecar contains one `$2143a` read of `$dff01f` at cycle
+`33919471616`, value `$80`. The receipt records no host input and no
+Exec-boundary records. The visible noVNC image remained black during this
+run, so it establishes neither a displayed game frame nor a navigable game
+state; the one VBL-status read is not evidence of playability. The raw
+receipt and sidecars remain external.
+
+### 2026-11-27 retained Deuteros v23 Exec-route revalidation
+
+The current schema-33 verifier admits the retained visible-input capture at
+`/Volumes/Extern-disk/cache-relocation-20261025/project-eon-tools/deuteros-v23-capture-20261008-07-verified/`.
+Its `run-status.txt` SHA-256 is
+`58717a0aa96ba177c7cb5cb7de206cea006143f0e89f709f188bf241eff6d907`; its
+`raw-pc.txt` SHA-256 is
+`9a5c8e2da61547ef8777595fc12e42a3c91069243c250080b070cef48c3026a6` with
+1,445 bounded observations. The exact English release identity is
+`f4dc8dd1c27c5d389837783becd9b95ab09b78bafbc5a5097e95f8f7d1360533`.
+
+Raw-PC record 1165 reaches `$4046c` at cycle `91231368704`, input ordinal 12,
+frame 2148, with opcode `$4eb9`, D0=`$0007fff0`, A0=`$00021128`,
+A6=`$00c00276`, and SR=`$0000`. Record 1166 reaches `$1ed80` at cycle
+`91231373824` with the same ordinal/frame and registers; its opcode is
+`$43f9`. This is admitted evidence that this recorded run reached the
+OpenLibrary entry after the title's two Exec calls. It is not either call's
+return snapshot: the receipt has no `$4045e` or `$40468` row, no A7/USP/ISP
+values, and no `$1ed8c` OpenLibrary return. The native Exec bridge must not
+derive stack or privilege effects from these rows. Obtain a visible v25
+physical-input trace that records the two exact return PCs and stack tuple;
+the existing v25 no-input run contains zero raw-PC and Exec-boundary records.
+
+The v25 sidecar's pre-instruction site `$4045e` is opcode `$203c`
+(`MOVE.L #$7fff0,D0`), not `$4eb9`; `$4046c` remains opcode `$4eb9` and
+enters the local `OpenLibrary` call. The runner now validates this distinction
+and can extract the raw post-`SuperState` snapshot at `$4045e` and
+post-`UserState` snapshot at `$4046c` as an ordered pair, preserving D0, A6,
+SR, USP, ISP, active SP, cycle count, and sidecar ordinal. Extraction requires
+the pinned v25 recorder identity and one `$40450` entry followed by both
+returns in order. It does not itself verify a capture receipt, update native
+memory, or authorize execution; use remains contingent on a separately
+verified genuine receipt. The retained v23 and v25 no-input captures do not
+contain the required pair.
+
+The native Exec-boundary observation now retains USP, ISP, and active A7 for
+each return. It accepts the first snapshot only with supervisor SR and A7 equal
+to USP, and the second only with user SR and A7 equal to USP; every pointer
+must be nonzero and even. Rejected stack tuples leave the boundary unchanged.
+This is an admission check for future receipt-backed records, not evidence that
+the missing return pair has been captured.
+
+### 2026-11-27 Millennium video INT 91h and sound INT 95h boundaries
+
+The verified English `TITLES.EXE` path reaches its first private interrupt at
+loaded `$0127` with `AX=$0000`, `ES=CS`, and `BX=$1ac4` (the hash-addressed
+request span above). This is function zero of the selected **video** driver:
+`MILL.COM` loads EGA640 or MCGA and installs that leaf at `INT 91h` from
+`DS:$0000` at `$020c`. The exact English EGA640 and MCGA function-zero spans,
+table entries, and BIOS `INT 10h` requests are documented above. Both
+function-zero paths perform BIOS mode queries/changes, so the return and
+device effects remain external boundaries; they cannot be replaced by a
+sound-driver return or a generic success value.
+
+The selected **sound** driver is separate. `MILL.COM` loads one of SIBM, SSBL,
+or SCVX and installs that leaf at `INT 95h` with `AX=$2595` at `$0239`.
+The first two bytes of its local function table encode function zero. Its
+table anchors are SIBM
+`$0020..$0021 = $04a8` (SHA-256
+`b92dfdc1584684f6b733a0aae66323b90e6cd597cb16c87570ad816f58e19966`), SCVX
+`$0020..$0021 = $0aa9` (SHA-256
+`94ce19e2f2f6acdb9b1226b1259c511ab0168f1585e6bd618a3274981b9b5853`), and
+SSBL `$239c..$239d = $1fa6` (SHA-256
+`13f68e86183053b711b19fcba4f2054d459723209365894dd14dac059fcacfc7`). The
+complete leaf identities are SIBM 2,871 bytes, SHA-256
+`f3224caa43c1149907f852fa98816ed68c489b70f1ba795592d684d4e51f31b1`; SCVX
+4,053 bytes, SHA-256
+`99e110b91534206a6b83680a3e11cceadd0e5ddf863560aed53dcbd2c49df7c4`; and
+SSBL 9,194 bytes, SHA-256
+`be5a00e0b71d893a3aeaaa1127b1e5b870fe734dc876e636c6a933b6444f1b72`.
+
+The SIBM function-zero span `$04a8..$04c7` (32 bytes, SHA-256
+`fa8089e4e17500d3b1ee5b66b882fcd1437f10772ec80fc992fe59e1f82147bf`)
+calls `$01f6` and `$0221`. The first exact helper span `$01f6..$0202` (13
+bytes, SHA-256
+`d21f5933a6d4c78d72fe1218d756c370f1a7b0504fa14759777631c33b527e10`)
+reads and writes port `$61`. The second `$0221..$024a` (42 bytes, SHA-256
+`4fd2fb8ee42b5990f90a0d449db7486bfdb01270e499d490b2ce9ccd2e3f456d`)
+requests DOS INT `$21` services AH `$35` and `$25` to inspect and replace the
+timer interrupt vector. SCVX function zero's exact span `$0aa9..$0b17` (111
+bytes, SHA-256
+`27bee140b347a487e275b85b7d9a407178d86a81fb6b87812f632766fad1c64e`)
+calls additional helper routines whose effects have not been classified.
+SSBL's function-zero table entry is `$1fa6`; it calls helpers at `$1b0d` and
+`$0754`, whose device and DOS effects also remain unclassified. These are
+hash-bound static instruction candidates; the linear listing does not
+classify every byte as code, and the helper effects and DOS results have not
+been captured.
+
+The runtime now owns `MillenniumDosVideoFunctionZeroSession` for the title's
+first video call. Its result API is scoped to the active English title and
+the successfully observed INT `$91` vector; the driver bytes are reborrowed
+from the active release by exact EGA640/MCGA SHA-256, and the cache byte is
+read from the admitted DOS segment. Ordered BIOS results must match the
+session's exact INT `$10` instruction, sequence, and order. The only memory
+effect currently applied is the hash-bound cached-mode byte after the
+optional AH=`$0f` result. The first generic title INT `$91` result is rejected
+until the function-zero BIOS sequence has produced an outcome. This creates
+a runtime observation path; it does not supply BIOS results, run an emulator,
+prove the remaining driver return path, or establish a title frame or
+playable state. A reviewed recorder and real result receipt are still
+required.
+
+### 2026-12-06 Eon-native DOS video-driver residency
+
+The Eon-owned `MillenniumDosVideoDriverEonCompatibilityService` now admits
+either exact English driver leaf by its full parser/hash profile and loads it
+into a generation-owned DOS segment before the native COM startup reaches
+`TITLES.EXE:$0127`. It writes the corresponding `INT $91` pointer into Eon's
+owned IVT memory. CLI launches may choose `--dos-video-profile ega640` or
+`mcga`; absent an explicit choice, Eon uses its documented portable MCGA
+profile. These are Eon compatibility preferences and runtime effects. They do
+not assert the original `MILL.COM` command-tail selector or hardware detector,
+DOS file-service results, DOS `SetVect`, or an observed IVT read. The separate
+observation-only driver-load API remains unchanged and is not satisfied by
+this compatibility path.
+
+The exact leaf bytes are copied from the verified release into runtime memory
+only for the bounded native session. The service records its provenance and
+whether the selector and DOS vector installation were actually observed; both
+observation flags remain false for this path. A separate virtual VGA service
+starts from explicit Eon-owned text mode `$03` and runs only the exact selected
+function-zero call sequence: optional AH=`$0f`, AH=`$00`, then AH=`$0f`. It
+reports AL mode, AH text columns, and BH active page for its own query records.
+If the leaf's cache sentinel requires an initial query, the Eon mode is written
+only to the loaded driver copy. This mode result has Eon provenance and does
+not mutate the observation-only BIOS session. The separate count-one
+continuation validates the exact selected driver and caller request, records
+its Eon-owned AX/FLAGS return without marking an external observation, and
+advances the title setup through the Eon no-cassette/vector policy to the next
+function-$0004 private `INT $91` request at `$0127`. This second request has the
+same numeric interrupt address as the initial function-zero call; its
+checkpoint carries `AX=$0004`, `BX=$1ac5`, and the selected callee return.
+The observation-only session remains at the first `$0127` result boundary.
+SDL remains unattached, and no game frame or playable state is established by
+virtual mode setup alone.
+
+Those hash-bound static sound-driver spans are not `INT 91h` service results.
+The linear listings do not classify every byte as code, and the helper effects
+and DOS results have not been captured. No admitted capture currently shows
+a runtime `INT 95h` invocation or establishes sound playback. The complete
+linear candidate listings and these targeted spans remain only in the scoped
+external disassembly cache; no raw listing or original-derived executable
+bytes are in Git.
+
+### 2026-12-05 Deuteros Eon-native Exec compatibility subset
+
+`DeuterosAmigaExecCompatibilityService` is a separately labelled Eon-native
+semantic service for only the title's `SuperState` call at `$4045a` (vector
+`-$96`, return `$4045e`) and `UserState` call at `$40468` (vector `-$9c`,
+return `$4046c`). Its semantics are based on the supplied Kickstart 1.3 ROM
+SHA-256 `ee05862d8102a08436ac4056da7d549db31625c7d47b24dfb7b3c9a5c113ca53`,
+and the hash-verified routine bodies at ROM `+$1184` (44 bytes, SHA-256
+`93ac3f036396eaaa80b4d09dcc025e345990d46a0b79cb058c222e7546e30094`) and
+`+$11b0` (26 bytes, SHA-256
+`20e1d0a1403bb3b7cb0bbd9ef1bcc87a47d1d2907de17bd765d5e2c3ccc8e8e8`).
+The service does not execute those bytes or emulate the CPU. Given an explicit
+Eon-owned initial process context, the user-mode `SuperState` operation sets
+the supervisor bit and models the ROM callback's `MOVE USP,A7` stack effect.
+Its D0 is left explicitly unknown because the ROM derives it from callback
+stack state outside this subset; the title's intervening literal load supplies
+`$7fff0` before the next call. The service returns at the hash-locked title
+return address. The subsequent title `UserState` operation accepts only D0
+`$7fff0`, models the callback's
+supervisor-stack assignment and user-mode return, and preserves the user stack
+at A7. Both operations require their exact call/vector/return tuple, an
+ordered nonzero sequence, and even nonzero stack pointers within the Amiga
+24-bit address range. The initial ISP is explicitly optional because this
+route's first callback overwrites it before the second call. State changes
+are committed only after all checks succeed.
+
+Every result carries `eon_native_kickstart_13_subset` provenance and uses a
+type distinct from `DeuterosAmigaObservedExecReturn`; it is not capture data
+and must never be passed to the observation-only title bridge. The initial
+context's stacks are Eon-owned inputs, not inferred ROM/game values; the
+service does not need or assign an ExecBase address. This subset does not
+define the general `Supervisor` vector, install
+or resolve `graphics.library`, implement `OpenLibrary`, or advance the title
+into graphics, display, input, or gameplay. The active native session drive
+can run this two-call subset after the admitted local prefix and returns a
+separate checkpoint at `$4046c`. Its runtime generation scopes the context;
+reset clears it and source revocation hides it. The original observation-only
+Exec boundary remains at `$40456` with no observed-return records, and its
+APIs are unchanged. The focused tests cover call order, register/stack effects,
+atomic rejection, integration, lifecycle cleanup, and the explicit stop.
+Original ROM bytes and disassembly remain outside Git.
+
+### 2026-12-06 Deuteros Eon-native graphics startup subset
+
+`DeuterosAmigaGraphicsEonCompatibilityService` advances the Eon-owned title
+context from the completed Exec subset through the statically verified local
+graphics setup and stops before the first custom-chip write at `$40498`.
+It is a distinct semantic capability, not a graphics.library observation:
+the observation-only OpenLibrary/display-base APIs and their checkpoints
+remain unchanged and contain no generated result. The capability is scoped to
+the active runtime generation and reports `eon-native-graphics-library-subset`
+provenance.
+
+The title-specific profile is hash locked to the OpenLibrary caller
+`42c96aa5...`, the local setup `d6b37bc6...`, the palette bytes
+`5903a1c8...`, and the display clear `9b02afb7...` (full profile digests and
+spans are held in the service source). It creates a bounded non-overlapping
+24-bit allocation in Eon runtime memory, writes its Eon library token to
+`$12fec`, its display base to `$12ff4`, applies the verified local counter and
+pointer effects, copies the exact 20 original RGB4 palette words, and clears
+the verified `0x7d00`-byte region. No original media is changed. The 32,000
+byte clear does not prove a planar layout: no buffer decoding or rendering is
+performed, and the checkpoint explicitly leaves `title_plane_layout_established`
+false.
+
+This only reaches the first custom-chip boundary `$40498`; it does not model
+the four chip writes or the following title input-handler request. The
+hash-locked title caller at `$1f04e` invokes Exec `SendIO` (vector `-$1ce`)
+with A1=`$1eefa`. The request targets `input.device` at `$1edfc`, has
+`io_Command=9` (`IND_ADDHANDLER`), and supplies the handler structure at
+`$1ef48` through `io_Data`. That structure contains `is_Data=$1ef40`,
+`is_Code=$1f056`, and priority 127. This is distinct from the main-stage
+`AddIntServer` call at `$208b4` / vector `-$a8`.
+
+### 2026-12-06 Deuteros Eon-native title startup shadow intents
+
+`DeuterosAmigaTitleStartupEonCompatibilityService` continues from the exact
+graphics subset checkpoint and records the four title custom-chip operations
+as Eon shadow intents only: `$40498/$40/$7fff`, `$4049e/$42/$7fff`,
+`$404a4/$9a/$c000`, `$404aa/$96/$87ff`, relative to `$dff000`. It performs
+no hardware writes and does not append to or advance the observer-only custom
+chip boundary. The inputs are constrained by the hash-locked title stage
+profile (`48d65260e9b5f5cbf8d8b3675a178c81b8764810b61a6a2539a56dcb40a8de03`)
+and callback registration span (`f571a8e5e48c29fe3d6f493e503e2a3a0b3328ac4cafb425808eff48804c4f27`).
+
+After those shadow intents, the Eon title-startup service applies the two
+verified local zero stores preceding Exec `AddPort` at `$1ef90`. The
+hash-locked caller has A1=`$1eed8`, Exec base `$4`, and returns at `$1ef94`;
+the 34-byte original MsgPort image is all zero. Exec `AddPort` initializes its
+message-list sentinel and inserts the port into the public list. The Eon
+compatibility service models only the local sentinel links and the title's
+IORequest reply-port field in Eon-owned memory; its `port_registered`
+checkpoint is a local compatibility milestone, not an Exec public-port list
+implementation or a successful observed Exec return. The image is
+ADF `+0x79ed8`, length `0x22`, SHA-256
+`eb142b0cae0baa72a767ebc0823d1be94e14c5bfc52d8e417fc4302fceb6240c`. Its
+device-name string is ADF `+0x79dfc`, length `0x0d`, SHA-256
+`d543ecd005cacbd8f468284ddfdd7eecf312f1cff6bd7c9cd3b6ded471ae54cf`.
+See the [Exec AddPort autodoc](https://developer.amigaos3.net/autodocs/exec.library/AddPort.html).
+The service writes the request reply port at `$1ef08` and stops before
+`OpenDevice` at `$1efb0`. Eon has not opened `input.device`, sent the later
+`IND_ADDHANDLER` command with `SendIO` at `$1f04e`, or invoked the callback.
+First interactive gameplay remains unreached.
+
+#### 2026-12-06 Eon-owned `input.device` compatibility step
+
+`DeuterosAmigaInputDeviceEonCompatibilityService` now models the verified
+startup sequence in its own generation-scoped state: Eon accepts the exact
+`OpenDevice` operands at `$1efb0`, then accepts the verified
+`IND_ADDHANDLER` request submitted by `SendIO` at `$1f04e`. It stops before
+the first invocation of the callback at `$1f056`. The checkpoint labels these
+as Eon semantics and explicitly keeps
+`original_open_device_result_observed` and
+`original_send_io_result_observed` false. It also reports
+`sdl_event_mapping_installed=false`; this step neither executes the callback
+nor supplies host input. The title still has no demonstrated interactive
+menu or playable state.
+
+The service is admitted only from the parser's hash-verified registration
+profile (`f571a8e5e48c29fe3d6f493e503e2a3a0b3328ac4cafb425808eff48804c4f27`)
+and the active runtime generation. Its profile includes `OpenDevice` vector
+`-$1bc`, name `$1edfc`, request `$1eefa`, D0/D1=0, return `$1efb4`; the
+subsequent handler call uses `SendIO` vector `-$1ce`, request `$1eefa`, command
+9, descriptor `$1ef48`, code/data `$1f056`/`$1ef40`, and priority 127. The
+service does not modify the observer-only Exec return records.
+
+#### 2026-12-06 Eon host-event adapter
+
+The verified 32-bit InputEvent fields are class at +4, code at +6, qualifier
+at +8, and mouse coordinates at +10/+12. Eon now maps SDL physical US-QWERTY
+positions to the verified rawkey range, preserving key-up with the Amiga
+release bit. It also maps left/right mouse buttons and position events. This
+is an Eon physical keyboard policy, not recovered locale semantics or original
+control intent. SDL repeat events are ignored because the original repeat
+policy is unresolved. Modifier qualifiers include left/right Shift, Caps,
+Control, Alt and GUI; mouse qualifiers reflect held left/right buttons.
+
+The adapter passes only hash-verified table bytes to the callback producer
+model, checks the exact 160-byte table length and SHA-256, and writes resulting
+queue cells and callback-local mirror values to Eon-owned native runtime
+memory. It never mutates original observation records or reports original
+Exec returns. RAWMOUSE position handling copies the two verified coordinates
+and a gate-zero/code-`$00ff` motion event reaches local routine `$20118` (ADF
+`+0x7b118`, 168 bytes, SHA-256
+`9b16e7cdc97495a1b52656d49c7a3612e7e1617ce88996e2c5e7138e3f183ec3`). A
+separate generation-scoped Eon service now checks that routine and the full
+title-stage identity, reads the eight current words at
+`$1ffc8/$1ee10/$1ffca/$1ffcc` and `$1ffce/$1ee12/$1ffd0/$1ffd2`, applies only
+the routine's wrapping 16-bit add, signed checks and bounds, then atomically
+writes the selected words to `$1ffc8/$1ffce`. It records the next call's
+register values: D0=`(selected_first-$10)>>1`, D1=`selected_second-6`,
+A0=`$12e12`, A1=`$1ffda`, with the graphics base loaded from `$12fec`.
+
+The call at `$201b6` uses graphics.library vector `-$1aa`, identified as
+`MoveSprite` by the [AmigaOS graphics.library autodoc](https://developer.amigaos3.net/autodocs/graphics.library/MoveSprite.html).
+The API takes a ViewPort, SimpleSprite and x/y coordinates; it computes
+hardware position data for a later display. Eon records those caller
+arguments and stops before the vector. It does not create an original
+graphics-library return, mutate chipset state, or claim that a menu item is
+visibly selected. In Modern presentation only, the SDL view now draws an
+Eon-owned software cursor at the recorded D0/D1 target after admitted mouse
+motion. Its 16-by-12 opaque-pixel mask is decoded at runtime from the first
+twelve two-plane rows in the 64-byte image window at `$1ffe6`, gated by window
+SHA-256 `c09fe3ecd5dfb52b5806fd1960a47e920a025d10195e705c8d2703daf8c2bd39`.
+Modern presentation retains the two-plane pixel codes and assigns distinct
+Eon palette colors to opaque codes; these colors are not claimed as the
+original sprite palette. SimpleSprite allocation, live ViewPort,
+graphics.library tables, and hardware effect remain unresolved. Original
+remains unchanged.
+This gives visible Eon cursor feedback but does not establish original control
+semantics, a playable menu, or parity.
+
+The runtime checkpoint now exposes the profile's caller-owned arguments:
+A0=`$1edfc` (`input.device`), A1=`$1eefa`, D0=0, D1=0, Exec vector
+`-$1bc`, and return `$1efb4`. These facts are parser-validated against the
+hash-locked title registration span. `open_device_result_observed` remains
+false. The separate Eon input-device checkpoint records its modeled startup
+state without creating an original result or changing the observation API.
+
+### 2026-12-06 Millennium Eon virtual VGA and private return
+
+`MillenniumDosVideoFunctionZeroEonCompatibilityService` binds the three
+function-zero call sites to the exact selected English EGA640 or MCGA driver.
+`MillenniumDosVirtualVgaEonCompatibilityService` starts from explicit Eon
+text mode `$03`, models the hash-bound AH=`$0f`/AH=`$00`/AH=`$0f` sequence,
+and applies only the Eon's cache-byte write. The typed mode result has Eon
+provenance, is not attached to SDL, and never enters the observation-only
+BIOS-result session; `original_bios_observed` remains false.
+
+The Eon virtual VGA service now enforces the title's exact count-one input and
+an explicit Eon BIOS contract that preserves `CX`. It hash-checks and executes
+only the MCGA/EGA640 count-one driver tail. MCGA produces `AX=$0101`; EGA640
+produces `AX=$0401` after its local stack round-trip and driver-byte store.
+The Eon COM startup FLAGS choice is explicitly `$0202`; the wrapper preserves
+it and the driver's `IRET` restores it. A separately tagged Eon result records
+the AX/FLAGS pair, applies the proven driver and title caller writes, selects
+the next `$0004` callee, and stops before `$0127` with `AX=$0004`,
+`ES:BX=CS:$1ac5`, return `$1ad1`, and FLAGS `$0246` from `CMP AL,1`.
+All non-one counts are rejected. This result never enters or advances the
+observation-only BIOS session. The Eon mode remains independent of original
+BIOS evidence, and no SDL mode change, rendered game frame, or gameplay is
+established.
+
+### 2026-12-06 Eon-owned DOS title memory chain
+
+`MillenniumDosTitleMemoryEonCompatibilityService` continues the admitted MCGA
+and EGA640 title paths from the palette service's `$1b26` request. It is
+separate from the observation-only DOS result API. The service admits only the
+7,022-byte English `TITLES.EXE` hash recorded above, the 67-byte allocator
+caller span at file offset `+$1a1f` (SHA-256
+`62bb857bf927ca3392900f9a8f26b9ab23f0780cd84c0ccf248f084e17c02ba7`), and
+the exact `title.lib` name at file offset `+$0d4e` (SHA-256
+`62bfc3e4275f23097edf305a3e1144d3eac79b4a4c75cc35cfbb3eb0b9255aed`).
+
+The Eon arena already owns the title's `$1000`-paragraph process block, so the
+same-size `$4a` request is accepted as an Eon resize result. The following
+`$fa00`-paragraph request exceeds Eon's finite arena and returns an explicitly
+Eon-specific insufficient-memory/max-block result; the subsequent `$49` on
+that result is an Eon invalid-block failure which the recovered caller ignores.
+The two later `$48` requests allocate `$1000` and `$0fa1` paragraphs from the
+same owned arena. Their actual Eon segment results and the caller's exact
+stores at `$010e` and `$0112` are retained. The successful path stops before
+the next `title.lib` open at `$1af9`; an arena-exhaustion path follows the
+verified carry branch to `$1c6a` and writes the Eon error word at `$1a9c`.
+
+These are Eon arena semantics, not DOS allocator results: no historical DOS
+maximum-block value, PSP, or MCB layout is inferred. The memory service itself
+stops at `$1af9`; the following Eon file service continues separately below.
+
+### 2026-12-06 Eon read-only `TITLE.LIB` file service
+
+`MillenniumDosTitleFileEonCompatibilityService` admits only the exact English
+`TITLES.EXE`, the hash-bound open/seek/close helper and allocation/loader spans,
+the 10-byte `title.lib` name, the hash-verified 18,907-byte English
+`TITLE.LIB` (`6bc6484fbea66a8e4eaf61b53d7eeab62a358b2c76a40897cca9f80c861b7678`),
+and the `$0fa1`-paragraph second buffer already owned by the Eon arena. It
+models its own read-only source handle. The first open is Eon handle 1; the
+seek-to-end length comes from the admitted source bytes (`DX:AX=$0000:$49db`),
+and the caller-ignored close releases that handle. The exact 16-bit rounding
+computes `($49db+$000f)>>4 = $049e` paragraphs.
+
+The Eon arena then allocates `$049e` paragraphs for the library and executes
+the caller's one-paragraph and `$fa00`-paragraph temporary requests. The latter
+fails within Eon's finite arena; its max-block word is stored at `$1aa4`, and
+the ensuing `$49` failure on Eon error AX is ignored by the verified caller.
+The loader's subsequent `AX=$3d02` open reuses Eon handle 1. The fixed
+nine-read loop at `$057c` returns the admitted 18,907-byte source on its first
+call and Eon EOF/zero counts on its remaining eight calls. Writes stay within
+the `$049e`-paragraph library allocation, and the caller-ignored close releases
+the Eon handle. The path stops at its next profile-specific boundary. If the
+sized `$049e`
+allocation fails, the verified carry branch stores the Eon error at `$1a9c`
+and stops at `$1c6a`.
+
+This is Eon's read-only leaf service, not an original DOS handle or DOS result.
+It performs no host file operation and does not change observation APIs. When
+active, `drive_millennium_dos_session()` reports `eon_compatibility_boundary`
+at its next Eon compatibility boundary (or `$1c6a` on Eon arena exhaustion)
+with no external-observation requirement. The observer-only title
+initialization checkpoint remains at its separate `$0127` private-interrupt
+boundary. The library bytes are loaded in Eon-owned memory, but this alone
+establishes no rendered frame or playable state.
+
+### 2026-12-06 Eon virtual VGA palette block
+
+For MCGA, `MillenniumDosVirtualVgaEonPaletteBlockService` continues the exact
+loaded request at `$0fd8`. It admits the hash-verified English `TITLES.EXE`,
+the 22-byte call/return span at file `+$0ec8` (SHA-256
+`82a8f977cb2d26c2699e362afb25e7472edc50abc5359152327a765d54322215`), the
+caller call bytes at `+$1aec` (runtime `$1bec`, SHA-256
+`a5fce4d8258dbba13b076c3291f3c4dac5b866d6a7d97c17357880618dd08024`), and
+the 768-byte palette already loaded into the Eon title segment at `$014c`.
+The request registers must be AX=`$1012`, BX=0, CX=`$00ff`, DX=`$014c`, and
+ES=title CS. Eon updates virtual VGA palette entries 0 through 254 from the
+first 765 loaded bytes. Entry 255 remains unmodified and unknown; the final
+triplet is not consumed by a 255-entry request.
+
+The hash-bound local bytes restore DS and ES from CS at `$0fdb` and `$0fdd`,
+then execute RET to the owned caller continuation `$1bef`. This is an Eon
+virtual VGA result and local continuation, not a BIOS observation. The
+observation-only BIOS API remains at its separate `$0fd8` boundary. The Eon
+palette is not applied to SDL and does not establish a rendered frame or
+playable title. The EGA640 path uses the same hash-bound local setup prefix
+and reaches the DOS vector-zero request described below.
+
+### 2026-12-06 Eon DOS vector-zero request prefix
+
+`MillenniumDosTitleDosVectorZeroEonCompatibilityService` continues the owned
+`$1bef -> $1aac` call only for the exact English title leaf and the admitted
+MCGA/EGA640 library-read boundary. The caller bytes at file `+$1aef` are the
+three-byte near call `E8 BA FE` (SHA-256
+`802c3d3da0e9eebe7f5ccfaac938d6c4eba76d4dc6ffb190ef9d719d0a0c4044`). The
+`$1aac` entry restores DS and ES from CS and calls `$10ec`; its first eight
+bytes at file `+$19ac` hash to
+`2ae282914321d47977eaac0044e4e15d5f4bbd885be6cfa88530c9ae1db0eb30`, and the
+three-byte call at file `+$19b0` hashes to
+`a24ba091ed9f92134fd4c8c2f40e7fc1408c26b078d4938081b1b5c89e3953b4`.
+
+The helper prefix at file `+$0fec` pushes ES, DI, DS and SI, clears DF, and
+loads AX=`$3500`. Its first eight bytes hash to
+`d0bf1c73c98319c31b21671ceab22a72f4885aa72968595b794119a8c77f7494`; the
+complete ten-byte prefix including `INT $21` hashes to
+`a00fdf978777b8b563efc5c4d39f3e3fbafea0ef764f134c6ee308d9927b6e73`. Eon
+executes only the first eight bytes and stops at INT `$21` instruction `$10f4`
+with return `$10f6`, `AH=$35`, `AL=0`, and DS=ES=title CS. This is a request to
+get DOS vector zero; no ES:BX result is supplied, no vector-table byte is
+read or changed, and the observation-only DOS-vector API is not advanced.
+
+`NativeRuntimeMemory` treats uninitialized vector cells as absent. The local
+prefix service itself does not seed a vector table or supply an INT `$21`
+result. The following separately named Eon policy is the only continuation;
+it is not an implicit DOS result or historical vector snapshot.
+
+### 2026-12-06 Eon virtual DOS vectors 0 and 4
+
+`MillenniumDosTitleVirtualDosVectorPolicyEonService` defines an explicit
+Eon-only default for the exact native title path. It requires the owned IVT
+cells for vectors 0 and 4 to be absent and the loaded handler bytes at
+title-segment:`$1124` to match the verified English `TITLES.EXE` range
+file `+$1024`, length 8, SHA-256
+`d224a2b11c7f7ab9a156c622b00ec0de019dc5b127ea9ab73b868e6ac341d67e`:
+`XOR AX,AX; XOR DX,DX; MOV CX,$ffff; IRET`. Eon seeds both vector entries to
+CS:`$1124`, the exact target this caller subsequently installs for both
+vectors. Any future interrupt through that Eon handler remains its own
+explicit boundary; the service does not execute or chain handler invocations.
+
+The service admits the exact caller/return code: vector-zero result handling
+and SetVect call at file `+$0ff6`, 18 bytes, SHA-256
+`2b274ecea07db05da2e4f091e648ba5bbec8132d34d60668d47fd57681ae854b`; the
+vector-four request at file `+$1008`, 5 bytes, SHA-256
+`918d021be641065df0e5519ec984e3d556fb7300e6db321a79cc6b591a54c933`; the
+vector-four result handling and SetVect call at file `+$100d`, 18 bytes,
+SHA-256 `b78f3be0ba4b6067faaf00309ac1bf821468fae7ef2ec46e43c575de8f95860e`;
+and the restoring return at file `+$101f`, 5 bytes, SHA-256
+`f32140aa070695a63e56de66fdcdb32c78b2d378318715dc2d8da83a349f0787`.
+AH=`$35` results are Eon-owned CS:`$1124` pointers. The original code stores
+the old offset/segment at CS:`$10e4/$10e6` for vector 0 and CS:`$10e8/$10ea`
+for vector 4. A byte-reference audit found those cells are written by this
+sequence and never read elsewhere in `TITLES.EXE`. AH=`$25` installs the same
+CS:`$1124` pointer into each Eon IVT entry. Eon's AH=`$25` contract preserves
+BX so the subsequent local caller has a deterministic high byte.
+
+The exact 16-byte caller at file `+$19b3` (runtime `$1ab3`), SHA-256
+`dde8877e040d76e87057c69f7b6532402cbaf90ba3d34cb440ee4e70e14689b7`, loads
+AH=`$01`, AL=`$1b`, and BL=`$46` before BIOS INT `$15` at `$1ab9`. Under this
+Eon policy, BX from the exact handler offset is `$1124`; after BL is replaced,
+the request is AX=`$011b`, BX=`$1146`, BH=`$11`, BL=`$46`, DX=`$1124`, and
+CS=DS=ES=title segment. DF is clear. CX, SI, DI, BP, SS, SP, and the other
+FLAGS bits remain unknown and are represented as such. Eon stops before the
+BIOS result at `$1abb`; no original DOS or BIOS result is claimed and the
+observer-only APIs are unchanged. This virtual-vector policy does not claim
+historical DOS equivalence.
+
+### 2026-12-06 Eon no-cassette INT 15 policy
+
+`MillenniumDosTitleInt15EonNoCassetteService` is a separate, explicit Eon
+compatibility policy. It is not a recorded BIOS result or a claim of original
+BIOS equivalence. RBIL documents INT `$15`, AH=`$01` as cassette-motor-off on
+IBM PC/PCjr and gives AH=`$86`, CF=1 for the absent-cassette case:
+https://fd.lod.bz/rbil/interrup/bios/1501.html. Eon elects that documented
+case for both exact requests in the English title. The service admits the
+whole `TITLES.EXE` by SHA-256
+`3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6`, caller
+bytes at file `+$19b3` (16 bytes, SHA-256
+`dde8877e040d76e87057c69f7b6532402cbaf90ba3d34cb440ee4e70e14689b7`), and
+the continuation RET at file `+$19c3` (runtime `$1ac3`, one byte, SHA-256
+`ae3f4619b0413d70d3004b9131c3752153074e45725be13b9a148978895e359e`).
+
+For each BIOS result, AH=`$86` and CF=1 are known; AL and all other result
+registers/FLAGS are unknown. The service exposes AX's known mask as `$ff00`.
+Between calls, Eon explicitly preserves BX (the caller changes BL and relies
+on BH); this is an Eon policy choice, not a BIOS guarantee. With the preceding
+Eon vector policy's BX=`$1124`, the first request is AX=`$011b`, BX=`$1146`,
+and the second is AX=`$011c`, BX=`$1146`. After the second no-cassette result,
+the exact local RET at runtime `$1ac3` returns to `$1bf2`. The standalone
+policy computation stops before the hash-bound three-byte call at file
+`+$1af2` (SHA-256
+`8e9933fc8751a312d2c247e94987439ae91db1d7e288c14190035b2d6c3da1c8`), which
+targets `$11a7`; it does not execute that callee. The observer-only BIOS API
+remains distinct and unchanged.
+
+In the deterministic runtime, the Eon policy result is stored in its own
+checkpoint field and is never appended to `setup_bios_results`, which remains
+reserved for supplied BIOS observations. The same native title session then
+executes the hash-bound `$11a7` local setup and `$114e` prefix, advancing its
+sequence and committing the four `$11a7` cells atomically. It stops before the
+two far `MOVSW` reads at `$115d`; the typed requirement is two words from
+`$0000:$0070` to `CS:$10dc/$10de`. No IVT words or handler state are supplied.
+The Eon vector-policy checkpoint explicitly marks its preceding title
+setup/palette/library scheduler boundaries superseded. Their original
+observer records remain unchanged; this flag only prevents the deterministic
+Eon route from stopping at an earlier diagnostic boundary it already passed.
+
+The IBM PC/PCjr scope and result details are documented by the RBIL entry
+above. The IBM PC Technical Reference is the historical platform reference:
+https://archive.org/details/IBMPC_Technical_Reference_1983.
+
+### 2026-12-06 Deuteros Eon response-loop caller step
+
+SDL rawkey events that pass through the Eon input-device callback model now
+continue through one queued byte of the hash-locked title response loop. The
+step validates the complete loaded title-stage image (SHA-256
+`48d65260e9b5f5cbf8d8b3675a178c81b8764810b61a6a2539a56dcb40a8de03`), the
+10-byte gate at `$405c6` (SHA-256
+`68ccbd8edf32800e43fe55c47356e162896b8500b01d2e9fd461191ba1760736`), the
+60-byte caller/loop at `$40638` (SHA-256
+`b47192ea229873ef1ae47f841d044393bfd3e7e1a7fc0ca92308a555c2eb84d0`), and
+the original zero state word at `$1bf36` (SHA-256
+`96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7`).
+
+For the first caller `$40638->$4063e`, response `$43` applies the exact
+`EOR.W #$0101` state write and selects the repeated caller `$40662`. Another
+`$43` at `$40662->$40668` exits to `$40574`; any other byte on that repeated
+route records the original `$0f00` write intent to `$dff180` and stays at
+`$40662`. A nonmatching byte at the first caller returns to `$40574` without a
+state or custom-register write. Queue consumption and the Eon state update are
+committed together; COLOR00 remains a separate Eon shadow rather than a RAM
+cell. When a main-stage palette is already active, its entry zero and current
+SDL frame are updated from the exact RGB4 word. The next `$40574` services are
+not executed. SDL key-to-rawkey conversion and translation-table output remain
+explicit Eon host policy; they do not establish original user-control
+semantics or an observed callback invocation.
+
+### 2026-12-06 Deuteros SDL cursor-key host mapping
+
+The Eon host adapter now maps SDL3 physical cursor scancodes Up/Down/Left/Right
+(`82/81/80/79`) to Amiga input.device rawkeys `$4c/$4d/$4f/$4e`. SDL3's local
+`SDL_scancode.h` declares those scancode values at lines 185–188 (SHA-256
+`d5e3bb25b523b61ed354189919f2bcb058f0f2fa08e0529ce8e21480937c8ca5`); the
+reviewed FS-UAE v3.2.35 `src/include/keyboard.h` defines `AK_UP`, `AK_DN`,
+`AK_LF`, and `AK_RT` at lines 86–89 (SHA-256
+`01eac710274ff8577241f760ed8cb92a0f9bf73276c0c8bff1a7f04f8782dcd9`). The
+corresponding mappings are in
+`src/engine/deuteros_amiga_input_device_eon_event_adapter.cpp` and are tested
+through the active title callback in
+`tests/deuteros_amiga_exec_runtime_test.cpp`.
+
+This establishes only the standard host physical-key to Amiga rawkey encoding.
+The original callback's translation-table byte remains sourced from the
+hash-identified title stage. Neither the accepted key nor its translated byte
+is assigned a game-control meaning. The response-loop path still stops at
+`$40574`; the outer timer/service continuation and a response-linked complete
+title frame remain unverified.
+
+### 2026-12-06 retained Deuteros v23 physical-input receipt revalidation
+
+The current receipt verifier independently accepts the two retained visible
+v23 captures at
+`/Volumes/Extern-disk/cache-relocation-20261025/project-eon-tools/existing-game-captures/`.
+The `deuteros-amiga-playability-v23-input-20261008-07` `run-status.txt` is
+SHA-256 `58717a0aa96ba177c7cb5cb7de206cea006143f0e89f709f188bf241eff6d907`;
+it records 22 delivered host events, 1,445 raw-PC records with 421 input
+links, 2,049 title-display writes, and one complete 147-record zero-route
+invocation. The `...-08` run-status SHA-256 is
+`5da6e35f57330fcee56607e624d0e9bc6df43532aaa7b86acdef851e0971b598`; it
+records 18 delivered events, 1,288 raw-PC records with 1,032 input links,
+2,049 title-display writes, and one complete 147-record zero-route
+invocation. Both runs identify the same English Amiga release SHA-256
+`f4dc8dd1c27c5d389837783becd9b95ab09b78baf40e94e39e2b7e590e470e04`.
+
+These are repeatable input-linked title-path observations, not a complete
+input timeline or a captured post-input frame: the display sidecar reached its
+2,049-write cap, and the receipts do not establish an accepted game action,
+the meaning of the recorded FS-UAE action values, or a playable state. Their
+raw output remains external; only receipt metadata is retained here.
+
+### 2026-12-06 Deuteros save-disk archive identity correction
+
+Two user-supplied ZIP members previously inventoried as Amiga ADFs were read
+in place and hashed, with no files written from either archive. Their 901,120-
+byte members have SHA-256 `e59a67eec0ad1c464df78ccf9af6b390e5f3c2f04cf26246d507475e1464d520`
+and `19dcb795782ef2b34cd4aec7ff8f0f0abfb939093a35d597d7d01d6783b2e11a`;
+the corresponding outer ZIP hashes are
+`23b8e7af55a60833fe9d2ba9a7510de891949df87c1fa61cb8900c3fc4b39344` and
+`143ca04670aa7ff7746795c08f7d2157b77c0cbd792f18db7ec6ac037687242f`.
+Both members begin with the Microsoft Cabinet signature `MSCF`, declare a
+364,999-byte CAB v1.3 payload with one folder and 25 file-table entries, and
+do not have the `DOS` or `DEU` Amiga disk identifier. The file-table names
+identify Windows Internet Connection Wizard components, not Deuteros saves.
+These members provide no Deuteros save-state or runtime evidence.
+
+`eon.inventory.classify` now requires a standard 901,120-byte size and a
+`DOS` or `DEU` disk identifier before reporting `amiga-adf`; a misleading
+`.adf` suffix alone remains `unknown`. The exact-signature inventory tests
+cover both supported identifiers and this cabinet false-positive case.
+
+### 2026-12-06 Millennium Eon title INT 9 scan-state input
+
+After the admitted English DOS title has handed off and its Eon INT 9 vector
+policy is active, `MillenniumDosTitleKeyboardEonCompatibilityService` accepts
+physical SDL positions mapped to non-extended PC Set-1 make/break scan codes.
+It requires the exact 7,022-byte `TITLES.EXE` identity
+`3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6`, the
+52-byte handler at `$126a` (file offset `+$116a`, SHA-256
+`ddffb23923176ab10e635128aa0f8e876c71df299689c77d9d28e0a5807e563d`), those
+same bytes loaded in the active DOS segment, and IVT INT 9 pointing to
+`CS:$126a`. Each accepted host event atomically stores 1/0 at `CS:$1a1c+scan`
+and the low-seven-bit scan at `CS:$10d9`, matching the recovered local
+handler effects. Extended SDL keys without a single-byte Set-1 form are not
+mapped.
+
+This is an Eon physical keyboard policy that applies only the two local
+state stores. It does not invoke the saved INT 9 vector at `CS:$1266`, perform
+8042/PIC effects, or create an original IRQ result. It does not assign game
+meaning to a key or prove that a later native game routine consumes the
+state. The active gameplay input path and playable Millennium state remain
+unverified.
+
+### 2026-12-06 Deuteros graphics.library sprite-vector ROM map
+
+The supplied Kickstart 1.3 ROM was read in place from its ZIP member; no ROM
+bytes were written or retained. The 262,144-byte image has SHA-256
+`ee05862d8102a08436ac4056da7d549db31625c7d47b24dfb7b3c9a5c113ca53`.
+Its `graphics.library` Resident tag is at ROM address `$fc53e4`; the resident
+function table is passed to `MakeLibrary` from `$fcaba2` using the table at
+`$fcb05a`. Resolving the standard six-byte negative library vectors against
+that exact table identifies the routines used by Deuteros:
+
+| Vector | ROM entry stub | ROM implementation |
+| --- | --- | --- |
+| `-$198 GetSprite` | `$fc9af8` | `$fceb80` |
+| `-$19e FreeSprite` | `$fc9b06` | `$fcec72` |
+| `-$1a4 ChangeSprite` | `$fc9b12` | `$fced5e` |
+| `-$1aa MoveSprite` | `$fc9b24` | `$fced90` |
+
+The entry stubs marshal the documented register arguments to those internal
+routines. The ROM code shows that `GetSprite` depends on the library's sprite
+availability and pointer tables, while `FreeSprite` updates those same
+library-owned tables. `ChangeSprite` writes the supplied image pointer into
+the `SimpleSprite` and enters the `MoveSprite` path. These routines therefore
+cannot be reproduced by returning a guessed sprite number or applying only
+the title's local descriptor stores.
+
+For `MoveSprite`, the 20-byte ROM entry stub at file offset `$09b24` has
+SHA-256 `4ac2d0f1e6f3be24bd9494cff32698e85d532243dbf76723c899869a08f921cd`.
+It marshals D1, D0, A1 and A0 before calling the implementation. The exact
+336-byte body at ROM address `$fced90` (file offset `$0ed90`) has SHA-256
+`1bc86b399a3835867696e20518c5eed99a0e89042e3b19c453361618768bcbf2`.
+It indexes the graphics.library sprite-pointer table using the
+`SimpleSprite` number, updates that table, and calls the internal sprite-list
+helper; that path may move a linked sprite recursively. It writes the
+`SimpleSprite` coordinates, adjusts them using ViewPort fields, and composes
+position/control words through pointers in the sprite and image structures.
+Those effects depend on the live library table, ViewPort, `SimpleSprite`,
+linked sprites and image storage. A result-only shim or two coordinate stores
+would omit required state changes. The address and hashes were independently
+checked against the user-supplied Kickstart 1.3 ZIP member in place; the ROM
+bytes and decoded listing were not retained in the repository.
+
+The exact Deuteros call sequence remains hash-bound in the title-stage record
+above. A separate earlier bootstrap profile does construct the ViewPort at
+`$12e12` as part of the `$12e00` view, with width 320, height 200, and a
+RasterInfo link; those stores are recorded in the bootstrap layout section.
+The active title-stage launch path currently validates the bootstrap profile
+and copies the title image, but does not commit those ViewPort stores into its
+owned native-memory image. Bootstrap structure plans are not evidence that
+the same values reach the title-stage session, and library-generated writes
+are still unknown. The Eon graphics capability also reserves an opaque
+library token rather than constructing the Kickstart library state consumed
+by these routines. The next native work must reconcile the two hash-bound
+paths and materialize only caller-owned stores whose relation to the active
+title session is proven. It must keep library-generated state explicit until
+the exact ROM routine and inputs establish it. These records do not establish
+a visible sprite, title interaction, or gameplay frame, and do not authorize
+an emulator or fabricated OS return.
+
+#### Deuteros sprite image window
+
+The caller's image pointer at `$1ffe6` names a 64-byte window at ADF offset
+`$7afe6` in clean system disk 1
+(`6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38`). The
+window hash is
+`c09fe3ecd5dfb52b5806fd1960a47e920a025d10195e705c8d2703daf8c2bd39`. Its
+first POS/CTL words are zero; the following twelve rows each occupy two
+16-pixel bitplanes, consistent with the caller's height value 12 and the
+documented 16-pixel `SimpleSprite` layout. This supports decoding the rows as
+2-bit pixel codes with code zero transparent. The later `$ffff,$ff7f` pair
+and trailing zero pairs remain opaque: their role in the sprite DMA stream is
+not established, and the window crosses runtime `$20000` where bytes also
+belong to code. This decode is not proof of display or sprite-list
+initialization.
+
+Kickstart 1.3's exact GetSprite body scans the library's availability mask
+from slot zero upward for a `$ffff` request, sets the chosen slot bit, stores
+the number in `SimpleSprite+$a`, and returns `-1` if allocation fails.
+FreeSprite(0) clears slot zero and its pointer-table entry. ChangeSprite
+stores its A2 image pointer in the SimpleSprite, then passes its X/Y fields to
+MoveSprite. Although this bounds a possible Eon-owned slot policy and image
+decoder, the active session still lacks verified GfxBase tables and a live
+ViewPort. Any software sprite presentation must remain explicitly Eon-owned
+and opt-in; it cannot be described as the original graphics.library or
+chipset result.
+
+#### Deuteros title selector dispatch table
+
+The exact English title-stage image (SHA-256
+`48d65260e9b5f5cbf8d8b3675a178c81b8764810b61a6a2539a56dcb40a8de03`) contains
+a 16-entry function-pointer table at runtime `$212b0` / ADF `+$7d2b0`. Its
+64 bytes hash to
+`f71930214971967fe53fa011505e94150ff1f6a733fa73c751cbb366e25fd98e` and
+resolve to indices 0 through 15:
+`0, $23f60, $36a8c, $36e60, $358b6, $38380, $39632, $20cfe, $210d4,
+$25128, $24b00, $324d6, $32466, $30118, $35d86, $242d0`. Index zero is a
+null pointer. The hash-bound caller `$22354..$2238f` (ADF `+$7d354`, 60 bytes,
+SHA-256 `ab8f55945d7b8474064f58cd67151273d6510f6f124f9cbc8f164994af01659c`)
+reads the selector identity from `$22292`, reads the table index from
+`$2229e`, scales the index by four, and invokes a nonzero entry indirectly.
+It returns immediately for a zero identity or zero index. The checked table
+and call sequence are exposed by `parse_deuteros_amiga_title_action_dispatch_profile`.
+
+The title's preceding mouse-position routine derives selector identity and
+index values from the current `$1ffc8/$1ffce` coordinates and hit-map data.
+The upper hit map at `$214d8` (ADF `+$7c4d8`, 38 bytes, SHA-256
+`cf578644be98bd6cbbd3e3f3da8053d393b7d3cd111fb9ff02a320aa10821c78`) has
+count 8, record pointer `$1301a`, and identity/index pairs `{1a,1}` through
+`{1f,6}`, followed by `{04,7}` and `{08,8}`. The lower hit map at `$214fe`
+(ADF `+$7c4fe`, 28 bytes, SHA-256
+`4663b8959a0bc6828d5b907f2341f98cc779305068704d43a398ae0436af3562`)
+contains 14 words beginning with count `$000d`; its remaining words are
+`$000e,$000f,$0010,$0013,$0063,$000a,$000c,$0012,$000b,$0000,$0011,$0000,$0000`.
+Both maps and the dispatch caller are now validated by the same static parser.
+
+A complete linear M68000 decode of the exact ADF member was reproduced on
+2026-12-07 to inspect the selector producer and its callers. The outer ZIP
+SHA-256 is `7ecaa0457ad2b61b417bbe62943a4a11b4d164acfbc5a5097e95f8f7d1360533`;
+the nested ADF SHA-256 is the clean system image above. The external listing
+contained 162,970 lines and 5,271,382 bytes (SHA-256
+`6c3390c40d8c5127fe5644845d6de2f50245b36c50c4de95abbd5e1f61f3bf9e`) and was
+removed after recording these metadata. It is not retained or committed.
+The coordinate-driven selector path at `$223f0..$2275c` reads the live mouse
+coordinates, consults the two maps and additional descriptor records, and
+writes selector identity `$22292` and index `$2229e`. Its visible motion
+entry `$20118` performs bounded coordinate transforms and writes the selected
+coordinates `$1ffc8/$1ffce`; the following `MoveSprite` call at `$201b6`
+remains an explicit graphics-library boundary. This static decode confirms
+the call relationship but does not establish that a specific menu selection
+dispatches successfully at runtime or that it leads to playable game state.
+
+Table index 14 points to `$35d86` (ADF `+$90d86`). Its first `$80` bytes hash
+to `90c17e735f55bc78fd0126244420ac60f2a143e87abccce2e4f7c4d1d4f5c000` and
+set `$1be86=1`, call `$41170(1)`, `$41bb4($1f)`, and `$35df8`, then set
+`$22d34=9` and `$222b2=$2201c` before calling `$3599c`. The hash-locked 512-
+byte linear candidate at ADF `+$90d86` has SHA-256
+`ccdecc0bc967985be59b8ed5e789f52caa6bb35cb13efd1a2891f8b0df9a01d2`; it is
+retained outside the repository at
+`/Volumes/Extern-disk/cache-relocation-20261025/project-eon-tools/deuteros-title-outer-loop-20261206/title-35d86.md`.
+The called route has a retained return address: `$35d86` JSRs `$35df8`, which
+calls `$35aae` and then reaches `$35d62`; `$35d62` reaches `$359e6`, whose RTS
+can return to `$35d9e` in the original caller. Consequently the writes
+`$22d34=9` and `$222b2=$2201c` are reachable only if the called route returns.
+`$35aae` reads `$19d1e+$ef` and `$1be90`, then polls custom register
+`$dff01f` bit 5 while issuing calls and writes. The Amiga Hardware Reference
+Manual identifies `$DFF01E` as the read-only `INTREQR` register and bit 5 as
+the vertical-blank interrupt request; its register map also allows byte access
+to the appropriate lane, so the code's odd-byte read at `$DFF01F` samples that
+low-byte bit. This resolves the register identity, not the live request timing
+or the game's control flow. The register address and bit definition follow the
+[Amiga Hardware Reference Manual, Appendix A](https://www.ikod.se/wp-content/uploads/2020/08/Amiga_Hardware_Reference_Manual_3rd_Edition.pdf)
+and the [OCS custom register map](https://arisamiga.github.io/amiga-bootcamp/01_hardware/ocs_a500/custom_registers/).
+An Eon synchronous no-op cannot safely stand in for that hardware interaction.
+The state dispatch at `$35d62` and `$23e4e` still depends on
+`$19d1e+$ef` and `$1be90`.
+In the clean title-stage image, the four bytes at `$19d1e` and the 160-byte
+table at `$1be90` are zero-filled, as are `$1be86`, `$22d34`, `$1a1c6`, and
+`$1a126`. This describes the loaded image, not all later title code: the
+action table's index 7 points to `$20cfe`, whose local initializer at
+`$20d62` stores `$19dc6` in `$19d1e` and sets `$1be86` to one. The active
+runtime has a separate hash-bound call plan from `$40536` to `$20cfe`, but
+currently stops for a typed return and does not execute this initializer.
+The table entry and initializer do not establish that a user click selects
+index 7 or that it starts gameplay. Index 14 remains a gated render/status
+transition, not proven game start or gameplay; its custom-register wait and
+object prerequisites remain unresolved. Do not initialize these cells by
+policy or invent the hardware result.
+
+A complete-linear read-only disassembly of the initializer and its adjacent
+local routines was generated from the exact clean English Disk 1 ADF in
+memory; the report is external at
+`/Volumes/Extern-disk/cache-relocation-20261025/project-eon-tools/current-turn-20261207/deuteros-20cfe-callee-audit-20261207.dis`.
+The verified ADF SHA-256 is
+`6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38`; runtime
+addresses map to ADF offsets by `+$5b000`. The 104-byte `$20cfe..$20d65`
+initializer prefix hashes to
+`ed9b6fe66a8c55c46eb32cf367b6c3066ae7cc8bad91c0eb666f8b7c0e3d3a72` and
+calls `$20e18`, `$41170`, `$41bb4`, `$3f7a8`, `$3fbf8` twice, and `$20cba`
+before its local tail at `$20d62`. Its zero `$20a0e` route then calls `$20bf2`
+and jumps to `$22bca`; the alternate route returns at `$20dfc`. This is static
+control flow only. It adds no active-runtime register values or call returns.
+In particular, the `$41170`, `$41bb4`, `$3fbf8`, `$20bf2`, and `$22bca`
+effects still need to be sourced from the exact current runtime state or
+explicitly admitted compatibility services before the `$20cfe` boundary can
+advance.
+
+#### Millennium DOS Eon P00 post-record continuation (historical Dec 6–7 check)
+
+For English DOS release SHA-256
+`e6e7044b25877fdf8b10d16d2f395886d9957953144ae15ca630cda9cab2a123` with
+explicit EGA640, the Eon-owned P00 codec writes 64,000 pixels to its owned
+buffer at runtime `$4124:0000` and verifies SHA-256
+`85ec11c9f943672df2ba2a4e2837ce1f3158d61648ec07bcdc84b381bd24f4ee`. It then
+validates TITLES.EXE bytes `$1488..$149e` (file `+$1388`, 23 bytes, SHA-256
+`7967c8650f118732cc5c884ea6d332a8dbe6dc060e5736088e7b5d0f1fb081ad`) and
+selects the EGA640 first-header boundary at `$14f0`. The runtime reads the
+bounded header operands only when their segmented addresses resolve into the
+exact loaded TITLE.LIB bytes and match owned runtime memory. A 2026-12-06
+trace recorded a later `$13aa` wait at `$6546:0003`. With the owned library
+base `$60c5`, that far address aliases `TITLE.LIB+$4813`, the directory pair
+`$0006/$0000` for P00; the bytes are present in the hash-verified loaded
+allocation. A fresh 2026-12-07 CLI recheck with EGA640 and each startup input
+`0`, `1`, and `2` instead stopped at `$13aa` before reporting a P00 codec
+output. The current native continuation has not established that the P00
+directory entry is the descriptor-loop item requested at this caller state.
+All three runs report `WAIT=FAR-WORDS @$13aa SRC=$6546:3 WIDTH=2`; no later
+directory entry, display, or gameplay is inferred. This Eon-owned path does
+not claim that the original decoder returned. The later Dec 7 integration
+below supersedes this earlier stop.
+
+#### Millennium DOS Eon EGA640 descriptor continuation (2026-12-07)
+
+For the same English DOS release and explicit EGA640 profile, the setup
+integration transfers the Eon fixed nine-read `TITLE.LIB` checkpoint into the
+native title session only after verifying the admitted library hash,
+allocation size, bounded destinations, all 18,907 returned bytes, and exact
+directory relocation writes. The initial caller `$6546:0003` resolves to file
+offset `$4813` within that owned prefix and reads pair `$0006/$0000`.
+
+The Eon P00 decoder writes 64,000 indices to `$4124:0000`, hash
+`85ec11c9f943672df2ba2a4e2837ce1f3158d61648ec07bcdc84b381bd24f4ee`. Its
+mode-four planar continuation uses the P00 record at `TITLE.LIB+$0006` and the
+exact lookup table at `+$291d`; later descriptor entries use their own
+hash-verified records and tables. The corrected owner transition completes
+the loop through index 37. A bounded CLI diagnostic (`--native-step-diagnostics-json`,
+EGA640, recovered startup input `1`) reports 130 native steps and stops at
+`TITLES.EXE:$0127` for private INT `$91`, function `$0013`. This proves the
+Eon-owned startup and planar transforms reached that call. It does not prove
+the private service returned, SDL presented the planes, or the game accepted
+input; no original hardware result or user input was synthesized.
+
+#### Millennium DOS Eon EGA retrace and function-six continuation (2026-12-07)
+
+The EGA640 function-$0013 wait now has a generation-scoped Eon host-clock
+path. It runs only for the exact English EGA640 driver
+(`EGA640.BIN`, 4,632 bytes, SHA-256
+`ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a`) and the
+owned title boundary at `$1937 -> $0122 -> INT $91` function `$0013`. The
+50 Hz SDL host scheduler supplies one explicitly Eon-owned status pair per
+eligible tick: `$03da` reads at `$0d3a/$0d3f` with bit `$08` clear then set.
+Those samples are not original VGA observations. A typed function-$0013
+session executes the admitted EGA path and IRET; stale generations, repeated
+ticks, and malformed status transitions are rejected.
+
+The hash-verified `TITLES.EXE` wrapper is the full file identity
+`3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6`; its
+file span `[$0022,$002f)` (runtime `$0122..$012e`, 13 bytes) has SHA-256
+`5d17daad68e9062dc6852ae76740db4afdcb81555ba9fb7d15d4e4aa8d088175`. It
+pushes DS/SI/DI/BP/ES, invokes INT `$91`, restores those registers, and RETs
+to `$193a`. The title session records the Eon result separately from observed
+AX/FLAGS and leaves stack bytes unmodeled; only the byte-verified wrapper's
+balanced stack delta is recorded. The runtime now continues into the first
+dynamic `$193a` draw-helper iteration but does not render a frame or gameplay.
+
+The EGA640 function-six continuation first covers driver
+`[$091a,$0959)` (file offset equals runtime address, 63 bytes, SHA-256
+`d490f193d033de16a62768c71e2fcd6b5d431c847b17bf3f15ba466f13aebc61`). It
+accepts the completed `$0678` lookup outcome and typed descriptor reads,
+models the carry cleanup, derives `$01c5/$01c6` writes and DI, and selects the
+aligned `$0959` or clipped `$0a5d` path. On the aligned path, a second
+hash-bound session reads the three actual stack words consumed by `$095b`,
+`$0962`, and `$0963`; computes source/destination row advances; and models
+the `$0975..$098c` mask cleanup when selected. It then verifies and consumes
+the saved FLAGS word at `SS:$d9e2`, applies POPF, and follows JNZ/TEST through
+the active branch (`$09fe`, `$09e0`, or `$099a`). For English EGA640 media,
+the native model executes the admitted full-byte path from `$099a` to its
+`$09fd` RET and records bounded EGA plane writes. The combined
+`[$091a,$099a)` span is 128 bytes with
+SHA-256 `b3fea4bcc79dc3533edc20e148b0edee22e92de736c8497ec8c4bc54c03068b6`.
+Mutable driver locals and descriptor/source bytes remain runtime inputs; no
+RGBA frame is inferred from planar transform hashes.
+
+#### First EGA title draw caller: owned function-six boundary (2026-12-07)
+
+The Eon host-tick return is now connected to the first caller iteration
+`$193a->$1917->$18f9->$1712`. It reads only the active hash-admitted English
+`TITLES.EXE` image (7,022 bytes, SHA-256
+`3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6`) and
+current Eon COM memory. In this active-runtime case, owned `CS:$1181` and
+`CS:$18f7` are both `$0000`; the Eon COM compatibility PSP owns `$cd` at
+`CS:$0000`. The hash-bound `$18f9` selector therefore reads `$cd`, masks it to
+`$0d`, and increments it to selector `$0e`. `$1712` computes displacement
+`$0e * $0170 = $1420` and writes it to owned `CS:$1341`.
+
+The first `$1917` iteration sets `SI=$1768`. The hash-bound `$1712..$1767`
+helper preserves SI and jumps directly to `$174a`, bypassing `$1745`'s
+separate `CS:$170c+AX` lookup. The reached two-word row is therefore the first
+entry in the loaded executable's table at file `+$1668` / runtime `CS:$1768`:
+60 bytes, SHA-256
+`9c40c1fa63248237383703aa0aaf6659630e8d4fb48bc6ddd1c633ed4d26846f`. The
+native caller verifies the exact table identity and the reached row against
+owned COM memory, copies its words into `CS:$1351/$134f`, then reads the
+already-owned descriptor dimensions at `CS:$1357/$1359` and copies them to
+`CS:$133d/$133f`. `CS:$2b2c` remains uninitialized but is not read on this
+first caller path. No `TITLE.LIB` bytes are substituted.
+
+With both owned dimensions present, the caller now stops immediately before
+`$1764`, the private INT `$91` function `$0006` call. The Eon COM contract
+establishes `SS=CS=$3000`; hash-bound `$1b80..$1b8b` sets `SP=$da00`, and the
+owned `$1aa0=$da00` return word corroborates that baseline. Counting the
+verified CALL/PUSH/POP/RET sequence from `$1c25` through `$1764` derives
+`SS:SP=$3000:$d9f8` before CALL `$0122`. The five wrapper pushes and three
+INT-frame words place the Eon dispatcher entry at `$3000:$d9e6`. The checkpoint
+and real-media test now record these values. They describe Eon's compatibility
+stack only; stack bytes remain unmodeled, and this does not establish historical
+DOS equivalence. Function six is still not executed, so no frame or gameplay is
+inferred. The one-shot continuation models only the first row; the remaining
+14 iterations and their `$192b` SI advances are not executed.
+
+The active Eon boundary now also requires the exact English EGA640 image
+(4,632 bytes, SHA-256
+`ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a`), the
+19-byte common INT `$91` dispatcher prefix at file/runtime `$0000` (SHA-256
+`a7d507882cf6bfe5b51db64b2dfb3ea8dd66f9d032b52622af2edac0a5ba81aa`), and
+the function-six table word at `$002c` resolving to `$08a6`. For AX=`$0006`,
+the dispatcher doubles AX to `$000c`, calls `[DS:$002c]`, and the handler enters
+at `$08a6`; the active title boundary records this resolution. The Eon path now
+continues through the hash-bound clipping reads at `$08a6/$08b0`, sourcing
+descriptor width from `$1359` and X from `$1351`. Any proven width clip is
+committed only to cloned Eon runtime memory. It then reads the owned attribute
+byte at `$135b`, derives the `OR AH,AH` flags for the Eon stack contract, then
+executes the Eon-owned `OUT $03ce,AX` in the virtual VGA service. The checkpoint
+stores only graphics-controller register 3 as known and labels its value and
+write as Eon-owned; it does not claim original VGA state. The same runtime
+tick now continues through the exact `$08cf..$0908` prepare prefix: it reads the
+descriptor's source far pointer and dimensions from initialized Eon memory,
+applies the derived PUSHF/stack writes and byte-count write, then executes the
+hash-bound `$0908` call and `$029a` return using the owned stack word. The
+checkpoint records the resulting source address, dimensions, row offset, and
+stride, then follows the hash-bound `$090b..$091a` caller into `$0678`. It reads
+the driver-local threshold and lookup cells, balances the helper's stack, and
+continues through `$091a..$0959` until carry cleanup, aligned setup, or the
+clipped route is selected. The active aligned route follows the owned stack
+through `$0959..$099a` and records the lookup-derived destination segment,
+descriptor-backed source segment, DI, computed row advances, and actual
+branch. It stops before the selected VGA register or pixel-transfer path. No
+rendered frame or gameplay parity is claimed.
+
+#### EGA640 aligned full-byte continuation disassembly (2026-12-07)
+
+The exact user-supplied `EGA640.BIN` remains read in place at
+`~/.projecteon/millennium-return-to-earth-2-2/EGA640.BIN`; its size is 4,632
+bytes and SHA-256 is
+`ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a`. NDISASM
+3.02 was run directly on that file with `-b 16 -o 0x0000`. The complete raw
+listing stays outside the repository at
+`/Volumes/Extern-disk/cache-relocation-20261025/project-eon-tools/current-turn-20261207/EGA640-BIN-full.disasm`;
+it has 2,097 lines and SHA-256
+`505f10049b522ffdaafc458709281f97bd74f1be02fd347280f4f03f9e74d8d3`.
+The observed aligned full-byte branch enters `$099a`. Instructions
+`$099a..$09df` save registers, program sequencer/graphics-controller state,
+perform masked or `REP MOVSB` copies, advance SI/DI, and repeat the row loop
+using BP. `$09e0..$09eb` advances the source plane and tests CH before looping
+back to `$0993`; `$09ec..$09fc` restores EGA registers and returns. This
+confirms `$099a` is a real graphics-copy routine in the driver; the earlier
+listing from `TITLES.EXE` was from the wrong module and is not evidence about
+this address.
+
+The Eon runtime now executes only the observed active aligned full-byte case:
+`first_mask=$ff`, `second_mask=0`, graphics function 0, plane-control mask
+`$0f`, destination `$a000`, and driver branch byte `$0f`. It follows the
+disassembly's `CH=1,2,4,8` map-mask sequence, copies the observed 4 bytes by 23
+rows per plane from initialized DOS source memory, applies the destination and
+source row advances, then reaches the `$09fd` RET. The 368 writes are held in
+four bounded 16,000-byte Eon planar surfaces, with 92 writes per plane. A
+real-media regression checks this count in runtime memory. The SDL Original
+view now composes known four-plane pixels with the admitted Eon RGB6 palette;
+pixels without four initialized plane bytes stay transparent over the existing
+original title presentation. This is a proved partial title blit, not a
+complete 640x200 frame or gameplay. The masked-edge paths, other function-six
+branches, complete title-plane initialization, and game input remain open.
+
+Function six still needs the remaining EGA register writes, source structure
+traversal, pixel loop, and an SDL frame. Eon PSP/runtime provenance is not an
+observation of historical DOS or hardware.
+
+The Deuteros action path remains blocked by a separate evidence gap. Although
+title code contains an initializer at `$20cfe/$20d62`, no current runtime-owned
+startup stage executes it before the selector action reads these cells. The
+clean image's `$1be90..$1bf2f` table remains zero-filled. The candidate
+`$22bb4` call still lands inside an instruction under the admitted load map.
+Do not synthesize these objects or execute/stub that target. Resolve it with a
+trusted PC/exception and byte/write chronology around `$22bb2..$22bb9` and the
+first reads/writes of `$19d1e` and `$1be90`.

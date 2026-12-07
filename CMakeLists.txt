@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(project_eon VERSION 0.1.8 LANGUAGES C CXX)
+project(project_eon VERSION 0.1.9 LANGUAGES C CXX)
 
 option(EON_DEVELOPER_RESOURCE_FALLBACKS
     "Allow launcher resource lookup to fall back to the source checkout" OFF)
@@ -122,6 +122,18 @@ add_executable(project-eon
     src/engine/deuteros_amiga_opening_runner.cpp
     src/engine/deuteros_amiga_title_bootstrap_session.cpp
     src/engine/deuteros_amiga_title_exec_boundary_session.cpp
+    src/engine/deuteros_amiga_exec_compatibility_service.cpp
+    src/engine/deuteros_amiga_find_task_eon_compatibility_service.cpp
+    src/engine/deuteros_amiga_add_port_eon_compatibility_service.cpp
+    src/engine/deuteros_amiga_graphics_eon_compatibility_service.cpp
+    src/engine/deuteros_amiga_post_exec_graphics_eon_compatibility_service.cpp
+    src/engine/deuteros_amiga_input_device_eon_compatibility_service.cpp
+    src/engine/deuteros_amiga_input_selection_eon_compatibility_service.cpp
+    src/engine/deuteros_amiga_trackdisk_eon_compatibility_service.cpp
+    src/engine/deuteros_amiga_input_device_eon_event_adapter.cpp
+    src/engine/deuteros_amiga_response_queue_eon_compatibility_service.cpp
+    src/engine/deuteros_amiga_title_initializer_eon_compatibility_service.cpp
+    src/engine/deuteros_amiga_title_startup_eon_compatibility_service.cpp
     src/engine/deuteros_amiga_title_display_trace_session.cpp
     src/engine/deuteros_amiga_title_planar_patch.cpp
     src/engine/deuteros_amiga_title_program_entry_session.cpp
@@ -138,8 +150,32 @@ add_executable(project-eon
     src/engine/millennium_dos_sound_selection_session.cpp
     src/engine/millennium_dos_sound_driver_load_session.cpp
     src/engine/millennium_dos_video_driver_load_session.cpp
+    src/engine/millennium_dos_video_driver_eon_compatibility.cpp
     src/engine/millennium_dos_video_function_zero_session.cpp
+    src/engine/millennium_dos_video_function_zero_eon_compatibility.cpp
+    src/engine/millennium_dos_sdl_framebuffer.cpp
+    src/engine/millennium_dos_video_function_four_eon_compatibility.cpp
+    src/engine/millennium_dos_video_function_nineteen_eon_compatibility.cpp
+    src/engine/millennium_dos_virtual_vga_eon_palette.cpp
+    src/engine/millennium_dos_title_memory_eon_compatibility.cpp
+    src/engine/millennium_dos_title_file_eon_compatibility.cpp
+    src/engine/millennium_dos_title_library_read_eon_compatibility.cpp
+    src/engine/millennium_dos_virtual_vga_eon_palette_block.cpp
+    src/engine/millennium_dos_title_dos_vector_zero_eon_compatibility.cpp
+    src/engine/millennium_dos_title_virtual_dos_vector_policy_eon.cpp
+    src/engine/millennium_dos_title_int15_eon_no_cassette_service.cpp
+    src/engine/millennium_dos_title_keyboard_eon_compatibility_service.cpp
+    src/engine/millennium_dos_title_timer_eon_compatibility_service.cpp
+    src/engine/millennium_dos_virtual_vga_eon_compatibility.cpp
     src/engine/millennium_dos_video_function_six_clip_session.cpp
+    src/engine/millennium_dos_video_function_six_ega_address_session.cpp
+    src/engine/millennium_dos_video_function_six_ega_register_select_session.cpp
+    src/engine/millennium_dos_video_function_six_ega_prepare_session.cpp
+    src/engine/millennium_dos_video_function_six_ega_address_call_session.cpp
+    src/engine/millennium_dos_video_function_six_ega_lookup_session.cpp
+    src/engine/millennium_dos_video_function_six_ega_alignment_session.cpp
+    src/engine/millennium_dos_video_function_six_ega_setup_session.cpp
+    src/engine/millennium_dos_video_function_six_ega_plane_copy_session.cpp
     src/engine/millennium_dos_video_function_six_mcga_table_session.cpp
     src/engine/millennium_dos_video_function_six_mcga_pointer_setup_session.cpp
     src/engine/millennium_dos_video_function_six_mcga_register_setup_session.cpp
@@ -210,6 +246,7 @@ add_executable(project-eon
     src/data/deuteros_amiga_frame.cpp
     src/data/deuteros_amiga_loader.cpp
     src/data/deuteros_amiga_title_stage.cpp
+    src/data/deuteros_amiga_title_zero_response_loop.cpp
     src/data/deuteros_amiga_reference_trace.cpp
     src/data/deuteros_amiga_main_stage_reference_trace.cpp
     src/data/deuteros_amiga_title_display_reference_trace.cpp
@@ -409,9 +446,50 @@ if(BUILD_TESTING)
     endif()
     add_executable(eon-native-tests
         tests/native_tests.cpp
+        tests/deuteros_amiga_exec_runtime_test.cpp
         tests/millennium_dos_title_runtime_test.cpp
+        tests/millennium_dos_sdl_framebuffer_test.cpp
         ${EON_RUNTIME_SOURCES}
     )
+    add_executable(eon-millennium-int15-eon-policy-test
+        tests/millennium_dos_title_int15_eon_no_cassette_test.cpp
+        src/engine/millennium_dos_title_int15_eon_no_cassette_service.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-millennium-int15-eon-policy-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-millennium-int15-eon-policy-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-millennium-int15-eon-policy-test PRIVATE -UNDEBUG)
+    endif()
+    add_executable(eon-millennium-dos-title-timer-eon-compatibility-test
+        tests/millennium_dos_title_timer_eon_compatibility_test.cpp
+        src/engine/millennium_dos_title_timer_eon_compatibility_service.cpp
+        src/engine/native_runtime_memory.cpp
+        src/engine/bounded_memory_transfer.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-millennium-dos-title-timer-eon-compatibility-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-millennium-dos-title-timer-eon-compatibility-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-millennium-dos-title-timer-eon-compatibility-test PRIVATE -UNDEBUG)
+    endif()
+    if(EON_DIRECT_DATA_DIR AND EXISTS
+        "${EON_DIRECT_DATA_DIR}/millennium-return-to-earth-2-2/TITLES.EXE")
+        add_test(NAME millennium-dos-title-timer-eon-compatibility
+            COMMAND eon-millennium-dos-title-timer-eon-compatibility-test
+                "${EON_DIRECT_DATA_DIR}/millennium-return-to-earth-2-2/TITLES.EXE")
+    else()
+        add_test(NAME millennium-dos-title-timer-eon-compatibility
+            COMMAND eon-millennium-dos-title-timer-eon-compatibility-test "")
+        set_tests_properties(millennium-dos-title-timer-eon-compatibility PROPERTIES
+            SKIP_RETURN_CODE 77)
+    endif()
+    if(EON_DIRECT_DATA_DIR AND EXISTS
+        "${EON_DIRECT_DATA_DIR}/millennium-return-to-earth-2-2/TITLES.EXE")
+        add_test(NAME millennium-int15-eon-no-cassette-direct-media
+            COMMAND eon-millennium-int15-eon-policy-test
+                "${EON_DIRECT_DATA_DIR}/millennium-return-to-earth-2-2/TITLES.EXE")
+    endif()
     target_include_directories(eon-native-tests PRIVATE src)
     target_link_libraries(eon-native-tests PRIVATE SDL3::SDL3 SDL3_ttf::SDL3_ttf ZLIB::ZLIB)
     target_compile_definitions(eon-native-tests PRIVATE
@@ -459,9 +537,81 @@ if(BUILD_TESTING)
     endif()
     file(MAKE_DIRECTORY "${EON_TEST_TMPDIR}")
     add_test(NAME native-data-detection COMMAND eon-native-tests)
+    add_test(NAME millennium-dos-sdl-framebuffer
+        COMMAND eon-native-tests --millennium-dos-sdl-framebuffer)
     set_tests_properties(native-data-detection PROPERTIES
         ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}")
     if(EON_DIRECT_DATA_DIR)
+        add_test(NAME millennium-dos-title-direct-runtime
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-title-direct-runtime PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}")
+    endif()
+    add_executable(eon-deuteros-amiga-exec-compatibility-test
+        tests/deuteros_amiga_exec_compatibility_test.cpp
+        src/engine/deuteros_amiga_exec_compatibility_service.cpp)
+    target_include_directories(eon-deuteros-amiga-exec-compatibility-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-deuteros-amiga-exec-compatibility-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-amiga-exec-compatibility-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-amiga-exec-compatibility
+        COMMAND eon-deuteros-amiga-exec-compatibility-test)
+    add_executable(eon-deuteros-amiga-input-device-eon-compatibility-test
+        tests/deuteros_amiga_input_device_eon_compatibility_test.cpp
+        src/engine/deuteros_amiga_input_device_eon_compatibility_service.cpp)
+    target_include_directories(eon-deuteros-amiga-input-device-eon-compatibility-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-deuteros-amiga-input-device-eon-compatibility-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-amiga-input-device-eon-compatibility-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-amiga-input-device-eon-compatibility
+        COMMAND eon-deuteros-amiga-input-device-eon-compatibility-test)
+    add_executable(eon-deuteros-amiga-trackdisk-eon-compatibility-test
+        tests/deuteros_amiga_trackdisk_eon_compatibility_test.cpp
+        src/engine/deuteros_amiga_trackdisk_eon_compatibility_service.cpp
+        src/data/deuteros_amiga_data_disk.cpp
+        src/data/amiga_adf.cpp
+        src/data/zip_archive.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-amiga-trackdisk-eon-compatibility-test PRIVATE src)
+    target_link_libraries(eon-deuteros-amiga-trackdisk-eon-compatibility-test PRIVATE ZLIB::ZLIB)
+    target_compile_definitions(eon-deuteros-amiga-trackdisk-eon-compatibility-test PRIVATE
+        EON_DIRECT_DATA_DIR="${EON_DIRECT_DATA_DIR}")
+    if(MSVC)
+        target_compile_options(eon-deuteros-amiga-trackdisk-eon-compatibility-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-amiga-trackdisk-eon-compatibility-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-amiga-trackdisk-eon-compatibility
+        COMMAND eon-deuteros-amiga-trackdisk-eon-compatibility-test)
+    set_tests_properties(deuteros-amiga-trackdisk-eon-compatibility PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-amiga-response-queue-eon-compatibility-test
+        tests/deuteros_amiga_response_queue_eon_compatibility_test.cpp
+        src/data/deuteros_amiga_title_zero_response_loop.cpp
+        src/data/sha256.cpp
+        src/engine/deuteros_amiga_response_queue_eon_compatibility_service.cpp
+        src/engine/bounded_memory_transfer.cpp
+        src/engine/deuteros_amiga_title_planar_patch.cpp
+        src/engine/native_runtime_memory.cpp)
+    target_include_directories(eon-deuteros-amiga-response-queue-eon-compatibility-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-deuteros-amiga-response-queue-eon-compatibility-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-amiga-response-queue-eon-compatibility-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-amiga-response-queue-eon-compatibility
+        COMMAND eon-deuteros-amiga-response-queue-eon-compatibility-test)
+    if(EON_DIRECT_DATA_DIR)
+        add_test(NAME deuteros-amiga-native-exec-compatibility
+            COMMAND eon-native-tests --deuteros-amiga-exec-runtime
+                "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(deuteros-amiga-native-exec-compatibility PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 180)
         add_test(NAME deuteros-amiga-worker-scenario-real-media
             COMMAND eon-native-tests --deuteros-amiga-worker-scenario
                 "${EON_DIRECT_DATA_DIR}")
@@ -476,10 +626,39 @@ if(BUILD_TESTING)
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
             SKIP_RETURN_CODE 77
             TIMEOUT 180)
+        add_test(NAME deuteros-amiga-title-initializer-eon-prefix-real-media
+            COMMAND eon-native-tests --deuteros-title-initializer-eon-prefix
+                "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(deuteros-amiga-title-initializer-eon-prefix-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 180)
         add_executable(eon-millennium-dos-video-driver-profile-test
             tests/millennium_dos_video_driver_profile_test.cpp
             src/engine/millennium_dos_video_function_zero_session.cpp
+            src/engine/millennium_dos_video_function_zero_eon_compatibility.cpp
+            src/engine/millennium_dos_video_function_four_eon_compatibility.cpp
+            src/engine/millennium_dos_virtual_vga_eon_palette.cpp
+            src/engine/millennium_dos_title_memory_eon_compatibility.cpp
+            src/engine/millennium_dos_title_file_eon_compatibility.cpp
+            src/engine/millennium_dos_title_library_read_eon_compatibility.cpp
+            src/engine/millennium_dos_virtual_vga_eon_palette_block.cpp
+            src/engine/millennium_dos_title_dos_vector_zero_eon_compatibility.cpp
+            src/engine/millennium_dos_title_virtual_dos_vector_policy_eon.cpp
+            src/engine/native_runtime_memory.cpp
+            src/engine/millennium_dos_virtual_vga_eon_compatibility.cpp
+            src/engine/millennium_dos_compatibility_runner.cpp
+            src/engine/millennium_dos_paragraph_arena.cpp
+            src/engine/millennium_dos_title_child_compatibility_service.cpp
             src/engine/millennium_dos_video_function_six_clip_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_address_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_register_select_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_prepare_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_address_call_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_lookup_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_alignment_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_setup_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_plane_copy_session.cpp
             src/engine/millennium_dos_video_function_six_mcga_table_session.cpp
             src/engine/millennium_dos_video_function_six_mcga_pointer_setup_session.cpp
             src/engine/millennium_dos_video_function_six_mcga_register_setup_session.cpp
@@ -769,8 +948,19 @@ if(BUILD_TESTING)
             src/engine/millennium_dos_title_exec_entry_session.cpp
             src/engine/millennium_dos_title_child_compatibility_service.cpp
             src/engine/millennium_dos_title_initialization_session.cpp
+            src/engine/millennium_dos_video_function_six_clip_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_address_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_register_select_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_prepare_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_address_call_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_lookup_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_alignment_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_setup_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_plane_copy_session.cpp
             src/engine/millennium_dos_paragraph_arena.cpp
             src/engine/native_runtime_memory.cpp
+            src/data/millennium_dos_video_driver.cpp
+            src/data/millennium_dos_bitmap.cpp
             src/data/sha256.cpp)
         target_include_directories(eon-millennium-dos-title-exec-entry-test PRIVATE src)
         if(MSVC)

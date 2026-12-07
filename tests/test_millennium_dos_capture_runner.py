@@ -79,6 +79,138 @@ class MillenniumDosCaptureRunnerTests(LfTextFixtureWrites, unittest.TestCase):
             with self.assertRaisesRegex(TOOL.CaptureError, "regular non-symlink"):
                 TOOL.driver_load_return_status(sidecar, "millennium-dos-en-driver-load-return-v1")
 
+    @staticmethod
+    def _titles_dos_result(sequence: int = 1, site: int = 0x1B26) -> str:
+        return (f"event\tsequence={sequence}\tsite={site:04x}\treturn_ip={site + 2:04x}"
+                + "".join(f"\tpre_{name}={value:04x}" for name, value in (
+                    ("ax", 0x4A00), ("bx", 0x0002), ("cx", 0), ("dx", 0),
+                    ("si", 0), ("di", 0), ("bp", 0), ("cs", 0x1234),
+                    ("ip", site + 2), ("ds", 0x1234), ("es", 0x1234),
+                    ("ss", 0x1234), ("sp", 0xFF00), ("flags", 0x0202)))
+                + "".join(f"\tpost_{name}={value:04x}" for name, value in (
+                    ("ax", 0x0001), ("bx", 0x0002), ("cx", 0), ("dx", 0),
+                    ("si", 0), ("di", 0), ("bp", 0), ("cs", 0x1234),
+                    ("ip", site + 2), ("ds", 0x1234), ("es", 0x1234),
+                    ("ss", 0x1234), ("sp", 0xFF00), ("flags", 0x0202))) + "\n")
+
+    def test_titles_dos_result_sidecar_checks_bounded_raw_records(self) -> None:
+        protocol = "millennium-dos-en-driver-load-return-v1"
+        digest = TOOL.TITLES_DOS_RESULT_OBSERVER_SHA256
+        with temporary_directory() as directory:
+            sidecar = CanonicalReceiptPath(Path(directory) / "titles-dos-result.raw")
+            self.assertEqual(TOOL.titles_dos_result_status(sidecar, protocol, digest),
+                             "titles_dos_result=absent\n")
+            self.assertEqual(TOOL.titles_dos_result_status(sidecar, protocol, "0" * 64), "")
+            payload = (TOOL.TITLES_DOS_RESULT_HEADER.decode("ascii")
+                       + self._titles_dos_result()
+                       + "end\tflush=observer-flushed\tevents=1\tpending=0\toverflow=0\n")
+            sidecar.write_text(payload, encoding="ascii")
+            sidecar.chmod(0o600)
+            status = TOOL.titles_dos_result_status(sidecar, protocol, digest)
+            self.assertIn("titles_dos_result=present\n", status)
+            self.assertIn("titles_dos_result_records=1\n", status)
+            self.assertIn("titles_dos_result_site_counts=0x1b26:1\n", status)
+            self.assertIn(hashlib.sha256(payload.encode("ascii")).hexdigest(), status)
+            sidecar.write_text(payload.replace("site=1b26", "site=1b27"), encoding="ascii")
+            sidecar.chmod(0o600)
+            with self.assertRaisesRegex(TOOL.CaptureError, "unreviewed call site"):
+                TOOL.titles_dos_result_status(sidecar, protocol, digest)
+            sidecar.write_text(payload.replace("overflow=0", "overflow=1"), encoding="ascii")
+            sidecar.chmod(0o600)
+            with self.assertRaisesRegex(TOOL.CaptureError, "incomplete or overflowed"):
+                TOOL.titles_dos_result_status(sidecar, protocol, digest)
+
+    @staticmethod
+    def _video_function_zero_event(sequence: int, kind: str, site: int,
+                                   **overrides: int) -> str:
+        registers = {name: 0 for name in TOOL.VIDEO_FUNCTION_ZERO_REGISTER_NAMES}
+        registers.update(cs=0x1234, ip=site + 2)
+        registers.update(overrides)
+        fields = "".join(f" {name}={registers[name]:04x}"
+                         for name in TOOL.VIDEO_FUNCTION_ZERO_REGISTER_NAMES)
+        return f"event sequence={sequence} type={kind} site={site:04x}{fields}\n"
+
+    @classmethod
+    def _video_function_zero_trace(cls, *, driver: str = "EGA640", cache: int = 0xff,
+                                   corrupted_site: bool = False) -> str:
+        digest = TOOL.VIDEO_FUNCTION_ZERO_DRIVER_HASHES[driver]
+        lines = [
+            f"# schema=project-eon.millennium-video-function-zero/v1;driver={driver};"
+            f"driver_sha256={digest};driver_segment=0e70;cache={cache:02x};"
+            "complete=1;overflow=0;protocol_error=0\n",
+            cls._video_function_zero_event(1, "title-entry", 0x0127,
+                                           ax=0, bx=0x1ac4, cs=0x1234,
+                                           es=0x1234, ip=0x0129),
+        ]
+        mode = 0x0e if driver == "EGA640" else 0x13
+        sites = ([0x01d6, 0x01de, 0x01e2] if driver == "EGA640"
+                 else [0x01f4, 0x01fc, 0x0200])
+        phases = sites if cache == 0xff else sites[1:]
+        sequence = 2
+        set_result_al = 0
+        for index, site in enumerate(phases):
+            if cache == 0xff and index == 0:
+                before_ax, returned_ax = 0x0f00, 0x0f03
+            elif (cache == 0xff and index == 1) or (cache != 0xff and index == 0):
+                before_ax, returned_ax = mode, mode
+                set_result_al = returned_ax & 0xff
+            else:
+                before_ax, returned_ax = 0x0f00 | set_result_al, 0x0f00 | mode
+            actual_site = site + 1 if corrupted_site and index == 0 else site
+            lines.append(cls._video_function_zero_event(
+                sequence, "int10-entry", actual_site, cs=0x0e70,
+                ip=site + 2, ax=before_ax))
+            sequence += 1
+            lines.append(cls._video_function_zero_event(
+                sequence, "int10-return", actual_site, cs=0x0e70,
+                ip=site + 2, ax=returned_ax))
+            sequence += 1
+        lines.append(cls._video_function_zero_event(
+            sequence, "title-return", 0x0129, cs=0x1234, ip=0x0129))
+        event_count = sequence
+        bios_returns = len(phases)
+        lines.append(f"footer events={event_count} bios_returns={bios_returns} "
+                     "complete=1 overflow=0 protocol_error=0 pending=0\n")
+        return "".join(lines)
+
+    def test_video_function_zero_sidecar_checks_both_cached_and_unknown_modes(self) -> None:
+        protocol = "millennium-dos-video-function-zero-v1"
+        digest = TOOL.VIDEO_FUNCTION_ZERO_OBSERVER_SHA256
+        with temporary_directory() as directory:
+            sidecar = CanonicalReceiptPath(Path(directory) / "video-function-zero.raw")
+            payload = self._video_function_zero_trace()
+            sidecar.write_text(payload, encoding="ascii")
+            sidecar.chmod(0o600)
+            status = TOOL.video_function_zero_status(sidecar, protocol, digest)
+            self.assertIn("millennium_video_function_zero=present\n", status)
+            self.assertIn("millennium_video_function_zero_driver=EGA640\n", status)
+            self.assertIn("millennium_video_function_zero_bios_returns=3\n", status)
+            self.assertIn(hashlib.sha256(payload.encode("ascii")).hexdigest(), status)
+
+            payload = self._video_function_zero_trace(driver="MCGA", cache=0x13)
+            sidecar.write_text(payload, encoding="ascii")
+            sidecar.chmod(0o600)
+            status = TOOL.video_function_zero_status(sidecar, protocol, digest)
+            self.assertIn("millennium_video_function_zero_driver=MCGA\n", status)
+            self.assertIn("millennium_video_function_zero_bios_returns=2\n", status)
+
+    def test_video_function_zero_sidecar_rejects_detached_or_incomplete_events(self) -> None:
+        protocol = "millennium-dos-video-function-zero-v1"
+        digest = TOOL.VIDEO_FUNCTION_ZERO_OBSERVER_SHA256
+        with temporary_directory() as directory:
+            sidecar = CanonicalReceiptPath(Path(directory) / "video-function-zero.raw")
+            payload = self._video_function_zero_trace(corrupted_site=True)
+            sidecar.write_text(payload, encoding="ascii")
+            sidecar.chmod(0o600)
+            with self.assertRaisesRegex(TOOL.CaptureError, "detached"):
+                TOOL.video_function_zero_status(sidecar, protocol, digest)
+            payload = self._video_function_zero_trace().replace(
+                "protocol_error=0", "protocol_error=1", 1)
+            sidecar.write_text(payload, encoding="ascii")
+            sidecar.chmod(0o600)
+            with self.assertRaisesRegex(TOOL.CaptureError, "incomplete, overflowed, or invalid"):
+                TOOL.video_function_zero_status(sidecar, protocol, digest)
+
     def test_rejects_headless_or_missing_visible_display(self) -> None:
         with self.assertRaisesRegex(TOOL.CaptureError, "headless SDL"):
             TOOL.require_visible_operator_input({"SDL_VIDEODRIVER": "dummy", "DISPLAY": ":1"})
@@ -90,7 +222,7 @@ class MillenniumDosCaptureRunnerTests(LfTextFixtureWrites, unittest.TestCase):
         protocol = "millennium-dos-en-driver-load-return-v1"
         self.assertNotIn(protocol, TOOL.RECORDER_PROTOCOLS)
         accepted_hashes = TOOL.EXPERIMENTAL_OBSERVER_PROTOCOLS[protocol]
-        self.assertEqual(len(accepted_hashes), 2)
+        self.assertEqual(len(accepted_hashes), 3)
         self.assertTrue(all(len(digest) == 64 for digest in accepted_hashes))
         self.assertEqual(set(TOOL.EXPERIMENTAL_OBSERVER_SIZES[protocol]), accepted_hashes)
         self.assertEqual(TOOL.EXPERIMENTAL_OBSERVER_RECEIPT_VERSIONS[protocol], "22")
@@ -110,6 +242,59 @@ class MillenniumDosCaptureRunnerTests(LfTextFixtureWrites, unittest.TestCase):
         self.assertTrue(args.experimental_observer)
         self.assertIn("operating-system window controls",
                       TOOL.experimental_driver_return_operator_instructions()[1])
+
+    def test_titles_service_protocol_is_hash_pinned_and_requires_physical_input(self) -> None:
+        protocol = "millennium-titles-dos-service-returns-v1"
+        digest = "a64c3b7046e989a5b3f54b6fccc658a9068de56ce244de87c26246f65ca73fc5"
+        self.assertNotIn(protocol, TOOL.RECORDER_PROTOCOLS)
+        self.assertEqual(TOOL.EXPERIMENTAL_OBSERVER_PROTOCOLS[protocol], frozenset({digest}))
+        self.assertIn(protocol, TOOL.EXPERIMENTAL_PHYSICAL_INPUT_PROTOCOLS)
+        args = TOOL.parse_arguments(("--source-release", "/release.zip", "--recorder", "/recorder",
+            "--output", "/capture", "--capture-intent", "physical-input",
+            "--recorder-protocol", protocol, "--experimental-observer"))
+        self.assertEqual(args.recorder_protocol, protocol)
+
+    def test_experimental_host_input_receipt_requires_a_complete_bounded_footer(self) -> None:
+        protocol = "millennium-titles-dos-service-returns-v1"
+        with temporary_directory() as directory:
+            path = CanonicalReceiptPath(Path(directory) / "host-input-receipt.raw")
+            record = "host-key 1 ticks=42 state=down scancode=0x28 sym=0xd mod=0x0\n"
+            path.write_text("host-input-begin\n" + record
+                            + "host-input-end records=1 overflow=0\n", encoding="ascii")
+            self.assertEqual(TOOL.parse_host_input_receipt(path, protocol), 1)
+            with self.assertRaisesRegex(TOOL.CaptureError, "incomplete or overflowed"):
+                path.write_text("host-input-begin\n" + record, encoding="ascii")
+                TOOL.parse_host_input_receipt(path, protocol)
+            with self.assertRaisesRegex(TOOL.CaptureError, "incomplete or overflowed"):
+                path.write_text("host-input-begin\n" + record
+                                + "host-input-end records=1 overflow=1\n", encoding="ascii")
+                TOOL.parse_host_input_receipt(path, protocol)
+            with self.assertRaisesRegex(TOOL.CaptureError, "incomplete or overflowed"):
+                path.write_text("host-input-begin\n" + record
+                                + "host-input-end records=2 overflow=0\n", encoding="ascii")
+                TOOL.parse_host_input_receipt(path, protocol)
+            with self.assertRaisesRegex(TOOL.CaptureError, "invalid recorder record"):
+                path.write_text(
+                    "host-input-begin\n"
+                    "host-key 1 ticks=999999999999999999999 state=down "
+                    "scancode=0x28 sym=0xd mod=0x0\n"
+                    "host-input-end records=1 overflow=0\n", encoding="ascii")
+                TOOL.parse_host_input_receipt(path, protocol)
+
+    def test_host_input_receipt_parser_bounds_direct_reads_and_rejects_symlinks(self) -> None:
+        with temporary_directory() as directory:
+            root = Path(directory)
+            path = root / "host-input-receipt.raw"
+            with path.open("wb") as stream:
+                stream.truncate(TOOL.MAX_INPUT_RECEIPT_BYTES + 1)
+            with self.assertRaisesRegex(TOOL.CaptureError, "bounded recorder contract"):
+                TOOL.parse_host_input_receipt(path)
+            target = root / "target.raw"
+            target.write_text("", encoding="ascii")
+            path.unlink()
+            path.symlink_to(target)
+            with self.assertRaisesRegex(TOOL.CaptureError, "non-symlink"):
+                TOOL.parse_host_input_receipt(path)
 
     def test_generated_configuration_handles_real_mode_wrap_and_never_injects_input(self) -> None:
         configuration = TOOL.recorder_config(Path("/safe/read-only/game-root"))
@@ -252,6 +437,35 @@ class MillenniumDosCaptureRunnerTests(LfTextFixtureWrites, unittest.TestCase):
             TOOL.parse_arguments((
                 "--source-release", "/release.zip", "--recorder", "/recorder", "--output", "/capture",
             ))
+
+    def test_video_function_zero_protocol_reaches_read_only_mount_preflight(self) -> None:
+        with temporary_directory() as directory:
+            source = Path(directory) / "release.zip"
+            recorder = Path(directory) / "recorder"
+            source.write_bytes(b"source fixture")
+            recorder.write_bytes(b"recorder fixture")
+            recorder.chmod(0o700)
+            args = TOOL.parse_arguments((
+                "--source-release", str(source), "--recorder", str(recorder),
+                "--output", "/home/trv2/.cache/project-eon-tools/runner-regression",
+                "--capture-intent", "diagnostic-no-input",
+                "--recorder-protocol", "millennium-dos-video-function-zero-v1",
+                "--experimental-observer",
+            ))
+            with (
+                mock.patch.object(TOOL, "validate_recorder", return_value=(
+                    TOOL.VIDEO_FUNCTION_ZERO_OBSERVER_SHA256,
+                    TOOL.VIDEO_FUNCTION_ZERO_OBSERVER_SIZE)),
+                mock.patch.object(TOOL, "reject_unsafe_output", return_value=Path(args.output)),
+                mock.patch.object(TOOL, "validate_source_release", return_value=(
+                    TOOL.EXPECTED_RELEASE_SHA256, TOOL.EXPECTED_RELEASE_SIZE)),
+                mock.patch.object(TOOL, "require_visible_operator_input"),
+                mock.patch.object(TOOL, "mount_read_only", side_effect=RuntimeError(
+                    "mount boundary reached")),
+                mock.patch("pathlib.Path.mkdir"),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "mount boundary reached"):
+                    TOOL.run_capture(args)
 
     def test_capture_intent_fails_closed_against_the_recorder_input_receipt(self) -> None:
         present = ("host_input_receipt=present\n"

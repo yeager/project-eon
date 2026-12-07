@@ -10,11 +10,16 @@ namespace eon {
 
 MillenniumDosVideoFunctionZeroSession::MillenniumDosVideoFunctionZeroSession(
     const std::span<const std::uint8_t> english_driver,
-    const MillenniumDosVideoDriverKind kind, const std::uint8_t initial_cached_mode)
+    const MillenniumDosVideoDriverKind kind, const std::uint8_t initial_cached_mode,
+    const std::uint64_t first_sequence)
     : driver_(parse_millennium_dos_video_driver(english_driver, kind)),
       state_(initial_cached_mode == driver_.function_zero_cached_mode_unknown_sentinel
           ? MillenniumDosVideoFunctionZeroState::awaiting_cached_mode_query_result
-          : MillenniumDosVideoFunctionZeroState::awaiting_set_mode_result) {
+          : MillenniumDosVideoFunctionZeroState::awaiting_set_mode_result),
+      next_sequence_(first_sequence) {
+    if (first_sequence == 0) {
+        throw std::runtime_error("Millennium DOS function-zero sequence must be nonzero");
+    }
     const bool ega = kind == MillenniumDosVideoDriverKind::ega640;
     // The primary mode-check span ends at the first successful-continuation
     // byte; a second independently hash-bound prefix is advanced only by the

@@ -29,8 +29,13 @@ def classify(name: str, data: bytes) -> str:
         return "dos-flat-executable"
     if suffix == ".com":
         return "dos-com-program"
-    if suffix == ".adf" or len(data) == 901_120:
+    # A filename or floppy-sized payload alone is not enough to admit an
+    # Amiga disk. User collections may contain unrelated formats renamed to
+    # .adf; recognise the bounded disk identifiers instead.
+    if len(data) == 901_120 and data[:3] in {b"DOS", b"DEU"}:
         return "amiga-adf"
+    if suffix == ".adf":
+        return "unknown"
     if suffix in {".st", ".msa", ".stx"}:
         return "atari-st-disk"
     if suffix == ".img" and len(data) in {360 * 1024, 720 * 1024, 1_200 * 1024, 1_440 * 1024}:

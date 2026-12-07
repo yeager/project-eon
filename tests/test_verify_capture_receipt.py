@@ -225,6 +225,81 @@ class ReceiptVerifierTests(LfTextFixtureWrites, unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "exact recorder protocol"):
                 TOOL.verify_millennium_driver_load_returns(fields, root)
 
+    def test_experimental_titles_dos_result_receipt_is_bound_to_candidate_only(self) -> None:
+        runner = TOOL.load_tool("run_millennium_dos_capture")
+        protocol = "millennium-dos-en-driver-load-return-v1"
+        with temporary_directory() as directory:
+            root = Path(directory)
+            sidecar = CanonicalReceiptPath(root / "titles-dos-result.raw")
+            event = (
+                "event\tsequence=1\tsite=1b26\treturn_ip=1b28"
+                + "".join(f"\tpre_{name}={value:04x}" for name, value in (
+                    ("ax", 0x4A00), ("bx", 0), ("cx", 0), ("dx", 0), ("si", 0),
+                    ("di", 0), ("bp", 0), ("cs", 0x1234), ("ip", 0x1B28),
+                    ("ds", 0x1234), ("es", 0x1234), ("ss", 0x1234),
+                    ("sp", 0xFF00), ("flags", 0x0202)))
+                + "".join(f"\tpost_{name}={value:04x}" for name, value in (
+                    ("ax", 0x0001), ("bx", 0), ("cx", 0), ("dx", 0), ("si", 0),
+                    ("di", 0), ("bp", 0), ("cs", 0x1234), ("ip", 0x1B28),
+                    ("ds", 0x1234), ("es", 0x1234), ("ss", 0x1234),
+                    ("sp", 0xFF00), ("flags", 0x0202))) + "\n")
+            sidecar.write_text(
+                runner.TITLES_DOS_RESULT_HEADER.decode("ascii") + event
+                + "end\tflush=observer-flushed\tevents=1\tpending=0\toverflow=0\n",
+                encoding="ascii")
+            sidecar.chmod(0o600)
+            fields = {"recorder_protocol": protocol,
+                      "recorder_sha256": runner.TITLES_DOS_RESULT_OBSERVER_SHA256}
+            fields.update(dict(line.split("=", 1) for line in runner.titles_dos_result_status(
+                sidecar, protocol, fields["recorder_sha256"]).splitlines()))
+            TOOL.verify_millennium_titles_dos_results(fields, root)
+            successor_protocol = "millennium-titles-dos-service-returns-v1"
+            successor_hash = runner.TITLES_DOS_RESULT_OBSERVER_HASHES[successor_protocol]
+            successor_status = runner.titles_dos_result_status(
+                sidecar, successor_protocol, successor_hash)
+            self.assertIn("titles_dos_result=present\n", successor_status)
+            successor_fields = {"recorder_protocol": successor_protocol,
+                                "recorder_sha256": successor_hash}
+            successor_fields.update(dict(line.split("=", 1)
+                                         for line in successor_status.splitlines()))
+            TOOL.verify_millennium_titles_dos_results(successor_fields, root)
+            fields["titles_dos_result_records"] = "2"
+            with self.assertRaisesRegex(ValueError, "hash/count mismatch"):
+                TOOL.verify_millennium_titles_dos_results(fields, root)
+            fields = {"recorder_protocol": protocol, "recorder_sha256": "0" * 64}
+            with self.assertRaisesRegex(ValueError, "exact experimental recorder"):
+                TOOL.verify_millennium_titles_dos_results(fields, root)
+
+    def test_experimental_physical_input_protocol_verifies_terminal_input_footer(self) -> None:
+        runner = TOOL.load_tool("run_millennium_dos_capture")
+        protocol = "millennium-titles-dos-service-returns-v1"
+        with temporary_directory() as directory:
+            root = Path(directory)
+            sidecar = CanonicalReceiptPath(root / "host-input-receipt.raw")
+            sidecar.write_text(
+                "host-input-begin\n"
+                "host-key 1 ticks=42 state=down scancode=0x28 sym=0xd mod=0x0\n"
+                "host-input-end records=1 overflow=0\n", encoding="ascii")
+            fields = {"recorder_protocol": protocol, "host_input_receipt": "present",
+                      "host_input_observed_during_capture": "true",
+                      "capture_intent": "physical-input",
+                      "capture_intent_input_requirement": "required"}
+            fields.update(dict(line.split("=", 1) for line in
+                runner.input_receipt_status(sidecar, protocol).splitlines()))
+            fields["host_input_receipt_records"] = "1"
+            TOOL.verify_millennium_host_input_summary(fields, root)
+            TOOL.verify_capture_intent(fields, runner)
+            fields["host_input_receipt_records"] = "2"
+            with self.assertRaisesRegex(ValueError, "grammar/count"):
+                TOOL.verify_millennium_host_input_summary(fields, root)
+            fields["host_input_receipt_records"] = "1"
+            sidecar.write_text(
+                "host-input-begin\n"
+                "host-key 1 ticks=42 state=down scancode=0x28 sym=0xd mod=0x0\n"
+                "host-input-end records=1 overflow=1\n", encoding="ascii")
+            with self.assertRaisesRegex(Exception, "incomplete or overflowed"):
+                TOOL.verify_millennium_host_input_summary(fields, root)
+
     def test_driver_loader_experiment_verifies_only_with_explicit_experimental_opt_in(self) -> None:
         runner = TOOL.load_tool("run_millennium_dos_capture")
         protocol = "millennium-dos-en-driver-load-return-v1"
@@ -293,6 +368,19 @@ class ReceiptVerifierTests(LfTextFixtureWrites, unittest.TestCase):
             status.write_text("".join(f"{key}={value}\n" for key, value in fields.items()),
                               encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "binary size"):
+                TOOL.verify("millennium-dos", root, allow_experimental_observer=True)
+            fields["recorder_sha256"] = runner.TITLES_DOS_RESULT_OBSERVER_SHA256
+            fields["recorder_bytes"] = str(
+                runner.EXPERIMENTAL_OBSERVER_SIZES[protocol][runner.TITLES_DOS_RESULT_OBSERVER_SHA256])
+            fields["titles_dos_result"] = "absent"
+            status.write_text("".join(f"{key}={value}\n" for key, value in fields.items()),
+                              encoding="utf-8")
+            self.assertEqual(TOOL.verify("millennium-dos", root,
+                                         allow_experimental_observer=True), "22")
+            fields.pop("titles_dos_result")
+            status.write_text("".join(f"{key}={value}\n" for key, value in fields.items()),
+                              encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "fields are incomplete"):
                 TOOL.verify("millennium-dos", root, allow_experimental_observer=True)
 
     def test_main_rejects_a_runner_capture_error_without_a_traceback(self) -> None:

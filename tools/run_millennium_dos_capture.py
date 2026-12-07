@@ -36,6 +36,8 @@ EXPECTED_2200AD_EXE_SIZE = 54_391
 # The capture helper never accepts a merely executable emulator as a recorder:
 # its hooks and input-receipt contract are part of the provenance boundary.
 EXPECTED_RECORDER_SHA256 = "7b959f7aee3d2db0513db4f14e3075f306e798e25adaeeebd96aedd81aef65da"
+VIDEO_FUNCTION_ZERO_OBSERVER_SHA256 = "4fbabdb3739365ec5b3d386a053fd68cf38ba11e2b11ff764e4b5667a293174a"
+VIDEO_FUNCTION_ZERO_OBSERVER_SIZE = 120_750_136
 RECORDER_PROTOCOLS = {
     # v11 is the existing exact callback-loop receipt. Its shape remains the
     # default so a new diagnostic cannot silently change prior evidence.
@@ -73,18 +75,40 @@ EXPERIMENTAL_OBSERVER_PROTOCOLS = {
         # patch. Both remain experimental-only and diagnostic-no-input.
         "57020c1138879a6f53394f592b6f88bcd69875bfc06c98f7cd9b9a64372e8404",
         "942f30f2199350a51d0ff1e7c024f4e226d29b5576dc6ea0d61b7556c12468e8",
+        # Linux DOSBox-X observer that additionally records a separately
+        # bounded TITLES.EXE DOS-service return sidecar. Diagnostic only.
+        "65da00a037f7127a8b8830c7e233a8b9b9fd02c5f4e4c3de63b2f320871cdc97",
+    }),
+    "millennium-titles-dos-service-returns-v1": frozenset({
+        "a64c3b7046e989a5b3f54b6fccc658a9068de56ce244de87c26246f65ca73fc5",
+    }),
+    "millennium-dos-video-function-zero-v1": frozenset({
+        VIDEO_FUNCTION_ZERO_OBSERVER_SHA256,
     }),
 }
 EXPERIMENTAL_OBSERVER_SIZES = {
     "millennium-dos-en-driver-load-return-v1": {
         "57020c1138879a6f53394f592b6f88bcd69875bfc06c98f7cd9b9a64372e8404": 15_809_768,
         "942f30f2199350a51d0ff1e7c024f4e226d29b5576dc6ea0d61b7556c12468e8": 132_933_552,
+        "65da00a037f7127a8b8830c7e233a8b9b9fd02c5f4e4c3de63b2f320871cdc97": 120_686_664,
+    },
+    "millennium-titles-dos-service-returns-v1": {
+        "a64c3b7046e989a5b3f54b6fccc658a9068de56ce244de87c26246f65ca73fc5": 120_707_872,
+    },
+    "millennium-dos-video-function-zero-v1": {
+        VIDEO_FUNCTION_ZERO_OBSERVER_SHA256: VIDEO_FUNCTION_ZERO_OBSERVER_SIZE,
     },
 }
 EXPERIMENTAL_OBSERVER_RECEIPT_VERSIONS = {
     "millennium-dos-en-driver-load-return-v1": "22",
+    "millennium-titles-dos-service-returns-v1": "22",
+    "millennium-dos-video-function-zero-v1": "22",
 }
 EXPERIMENTAL_ONLY_PROTOCOLS = frozenset(EXPERIMENTAL_OBSERVER_RECEIPT_VERSIONS)
+EXPERIMENTAL_PHYSICAL_INPUT_PROTOCOLS = frozenset({
+    "millennium-titles-dos-service-returns-v1",
+    "millennium-dos-video-function-zero-v1",
+})
 GAME_ROOT = "millennium-return-to-earth-2-2"
 MACHINE_PROFILES = {"svga_s3", "ega"}
 # A new capture must state whether it is an intentionally no-input diagnostic
@@ -130,6 +154,31 @@ MAX_DRIVER_LOAD_RETURN_BYTES = 64 * 1024
 MAX_DRIVER_LOAD_RETURN_RECORDS = 128
 MAX_DRIVER_LOAD_BUFFER_BYTES = 4_366
 DRIVER_LOAD_RETURN_SITES = (0x02D4, 0x02ED, 0x02FC, 0x030B, 0x0315, 0x031B)
+TITLES_DOS_RESULT_OBSERVER_SHA256 = "65da00a037f7127a8b8830c7e233a8b9b9fd02c5f4e4c3de63b2f320871cdc97"
+TITLES_DOS_RESULT_OBSERVER_HASHES = {
+    "millennium-dos-en-driver-load-return-v1": TITLES_DOS_RESULT_OBSERVER_SHA256,
+    "millennium-titles-dos-service-returns-v1":
+        "a64c3b7046e989a5b3f54b6fccc658a9068de56ce244de87c26246f65ca73fc5",
+}
+MAX_TITLES_DOS_RESULT_BYTES = 24 * 1024
+MAX_TITLES_DOS_RESULT_RECORDS = 32
+TITLES_DOS_RESULT_AHS = {0x1B26: 0x4A, 0x1B2D: 0x48, 0x1B38: 0x49,
+                         0x1B3F: 0x48, 0x1B4F: 0x48}
+TITLES_DOS_RESULT_REGISTER_NAMES = (
+    "ax", "bx", "cx", "dx", "si", "di", "bp", "cs", "ip", "ds", "es", "ss", "sp", "flags")
+_titles_register_pattern = "".join(
+    rf"\t{prefix}_{name}=([0-9a-f]{{4}})"
+    for prefix in ("pre", "post") for name in TITLES_DOS_RESULT_REGISTER_NAMES)
+TITLES_DOS_RESULT_EVENT_LINE = re.compile(
+    rf"event\tsequence=([1-9][0-9]?)\tsite=([0-9a-f]{{4}})\treturn_ip=([0-9a-f]{{4}})"
+    + _titles_register_pattern + r"\n")
+TITLES_DOS_RESULT_END_LINE = re.compile(
+    r"end\tflush=(observer-flushed|incomplete)\tevents=(0|[1-9][0-9]?)\t"
+    r"pending=([01])\toverflow=([01])\n")
+TITLES_DOS_RESULT_HEADER = (
+    b"# schema=project-eon.titles-dos-service/v1;image=TITLES.EXE;"
+    b"bytes=7022;sha256=3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6;"
+    b"guest-memory-dump=none;coverage=observed-sites-only\n")
 RAW_RESULT_LINE = re.compile(
     r"raw-result\t([1-9][0-9]*) ([1-9][0-9]*) "
     r"(?:image=(mill\.com|titles\.exe) pc=0x(020e|0213|0129) "
@@ -207,8 +256,10 @@ DRIVER_LOAD_RETURN_END_LINE = re.compile(
 # grammar authenticates the bounded external receipt shape only; it does not
 # claim DOS accepted a key or assign its original-game meaning.
 HOST_KEY_LINE = re.compile(
-    r"host-key ([1-9][0-9]*) ticks=([0-9]+) state=(down|up) "
-    r"scancode=0x([0-9a-f]+) sym=0x([0-9a-f]+) mod=0x([0-9a-f]+)\n")
+    r"host-key ([1-9][0-9]{0,2}) ticks=(0|[1-9][0-9]{0,9}) state=(down|up) "
+    r"scancode=0x(0|[1-9a-f][0-9a-f]{0,7}) sym=0x(0|[1-9a-f][0-9a-f]{0,7}) "
+    r"mod=0x(0|[1-9a-f][0-9a-f]{0,7})\n")
+HOST_INPUT_END_LINE = re.compile(r"host-input-end records=(0|[1-9][0-9]{0,2}) overflow=([01])\n")
 # v9 binds the first post-handler caller re-entry to v8's observed endpoint.
 # Its AX and FLAGS are raw machine state only; they are not a private ABI or a
 # runtime result contract.
@@ -411,7 +462,7 @@ def write_exclusive(path: Path, content: str) -> None:
         os.fsync(stream.fileno())
 
 
-def input_receipt_status(path: Path) -> str:
+def input_receipt_status(path: Path, recorder_protocol: str = "v11") -> str:
     """Describe a recorder-created host-input receipt without creating one.
 
     A missing receipt is useful negative evidence: the visible recorder ran,
@@ -426,11 +477,15 @@ def input_receipt_status(path: Path) -> str:
         return "host_input_receipt=absent\n"
     if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
         raise CaptureError("host-input receipt is not a regular non-symlink file")
-    if info.st_size > MAX_INPUT_RECEIPT_BYTES:
+    max_bytes = MAX_INPUT_RECEIPT_BYTES + 64 if recorder_protocol == \
+        "millennium-titles-dos-service-returns-v1" else MAX_INPUT_RECEIPT_BYTES
+    if info.st_size > max_bytes:
         raise CaptureError("host-input receipt exceeds the bounded recorder contract")
     if info.st_size == 0:
         return "host_input_receipt=empty\n"
-    record_count = parse_host_input_receipt(path)
+    record_count = parse_host_input_receipt(path, recorder_protocol)
+    if record_count == 0:
+        raise CaptureError("host-input receipt contains no key records")
     digest, size = sha256_file(path)
     return ("host_input_receipt=present\n"
             f"host_input_receipt_sha256={digest}\n"
@@ -504,24 +559,67 @@ def input_delivery_file_observed(path: Path) -> bool:
     return info.st_size > 0
 
 
-def parse_host_input_receipt(path: Path) -> int:
+def parse_host_input_receipt(path: Path, recorder_protocol: str = "v11") -> int:
     """Validate the finite SDL host-key receipt without decoding DOS input."""
+    max_bytes = MAX_INPUT_RECEIPT_BYTES + 64 if recorder_protocol == \
+        "millennium-titles-dos-service-returns-v1" else MAX_INPUT_RECEIPT_BYTES
     try:
-        text = path.read_bytes().decode("ascii")
+        info = path.lstat()
+    except OSError as error:
+        raise CaptureError(f"host-input receipt is unavailable: {error}") from error
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        raise CaptureError("host-input receipt is not a regular non-symlink file")
+    if info.st_size > max_bytes:
+        raise CaptureError("host-input receipt exceeds the bounded recorder contract")
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                     | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(fd, "rb") as stream:
+            current = os.fstat(stream.fileno())
+            if not stat.S_ISREG(current.st_mode) or current.st_size > max_bytes:
+                raise CaptureError("host-input receipt changed during bounded read")
+            raw = stream.read(max_bytes + 1)
+            if len(raw) > max_bytes:
+                raise CaptureError("host-input receipt exceeds the bounded recorder contract")
+        text = raw.decode("ascii")
     except UnicodeDecodeError as error:
         raise CaptureError("host-input receipt is not ASCII recorder output") from error
+    except OSError as error:
+        raise CaptureError(f"host-input receipt could not be read safely: {error}") from error
     if not text.endswith("\n"):
         raise CaptureError("host-input receipt has a truncated final record")
     count = 0
-    for expected, line in enumerate(text.splitlines(keepends=True), start=1):
+    lines = text.splitlines(keepends=True)
+    if recorder_protocol == "millennium-titles-dos-service-returns-v1":
+        if not lines or lines[0] != "host-input-begin\n":
+            raise CaptureError("host-input receipt is missing its begin marker")
+        lines = lines[1:]
+    footer: tuple[int, int] | None = None
+    for line_index, line in enumerate(lines):
+        if recorder_protocol == "millennium-titles-dos-service-returns-v1":
+            footer_match = HOST_INPUT_END_LINE.fullmatch(line)
+            if footer_match:
+                if line_index != len(lines) - 1 or footer is not None:
+                    raise CaptureError("host-input completion footer is not terminal")
+                if count > MAX_INPUT_RECEIPT_RECORDS:
+                    raise CaptureError("host-input receipt exceeds the recorder record cap")
+                footer = int(footer_match.group(1)), int(footer_match.group(2))
+                continue
         match = HOST_KEY_LINE.fullmatch(line)
         if not match:
             raise CaptureError("host-input receipt contains an invalid recorder record")
-        if int(match.group(1)) != expected:
+        ordinal = int(match.group(1))
+        if ordinal != count + 1:
             raise CaptureError("host-input receipt record ordinals are not contiguous")
-        count = expected
+        if (int(match.group(2)) > 0xFFFFFFFF or int(match.group(4), 16) > 0xFFFFFFFF
+                or int(match.group(5), 16) > 0xFFFFFFFF or int(match.group(6), 16) > 0xFFFFFFFF):
+            raise CaptureError("host-input receipt field exceeds the SDL recorder range")
+        count = ordinal
         if count > MAX_INPUT_RECEIPT_RECORDS:
             raise CaptureError("host-input receipt exceeds the recorder record cap")
+    if recorder_protocol == "millennium-titles-dos-service-returns-v1":
+        if footer is None or footer[0] != count or footer[1] != 0:
+            raise CaptureError("host-input receipt is incomplete or overflowed")
     return count
 
 
@@ -732,7 +830,8 @@ def driver_load_return_status(path: Path, recorder_protocol: str) -> str:
     Register values and the guest-buffer digest are preserved as opaque
     observations. This parser does not infer DOS success or file identity.
     """
-    if recorder_protocol != "millennium-dos-en-driver-load-return-v1":
+    if recorder_protocol not in {"millennium-dos-en-driver-load-return-v1",
+                                 "millennium-titles-dos-service-returns-v1"}:
         return ""
     try:
         info = path.lstat()
@@ -815,6 +914,94 @@ def driver_load_return_status(path: Path, recorder_protocol: str) -> str:
             f"driver_load_return_records={len(records)}\n"
             f"driver_load_return_site_counts={site_counts}\n"
             f"driver_load_return_buffer_digests={buffer_records}\n")
+
+
+def titles_dos_result_status(path: Path, recorder_protocol: str,
+                             recorder_sha256: str | None = None) -> str:
+    """Validate the candidate's bounded TITLES.EXE return observer sidecar.
+
+    Register values remain raw observations. The parser checks the complete
+    site grammar and lifecycle footer, but assigns no DOS service semantics.
+    """
+    if recorder_sha256 != TITLES_DOS_RESULT_OBSERVER_HASHES.get(recorder_protocol):
+        return ""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return "titles_dos_result=absent\n"
+    except OSError as error:
+        raise CaptureError(f"TITLES DOS-result sidecar is unavailable: {error}") from error
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        raise CaptureError("TITLES DOS-result sidecar is not a regular non-symlink file")
+    if info.st_size > MAX_TITLES_DOS_RESULT_BYTES:
+        raise CaptureError("TITLES DOS-result sidecar exceeds the bounded recorder contract")
+    if stat.S_IMODE(info.st_mode) != 0o600:
+        raise CaptureError("TITLES DOS-result sidecar mode does not match the recorder contract")
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                     | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(fd, "rb") as stream:
+            current = os.fstat(stream.fileno())
+            if not stat.S_ISREG(current.st_mode) or stat.S_IMODE(current.st_mode) != 0o600:
+                raise CaptureError("TITLES DOS-result sidecar changed during validation")
+            raw = stream.read(MAX_TITLES_DOS_RESULT_BYTES + 1)
+    except CaptureError:
+        raise
+    except OSError as error:
+        raise CaptureError(f"TITLES DOS-result sidecar is unavailable: {error}") from error
+    if len(raw) > MAX_TITLES_DOS_RESULT_BYTES:
+        raise CaptureError("TITLES DOS-result sidecar exceeds the bounded recorder contract")
+    if not raw.startswith(TITLES_DOS_RESULT_HEADER) or b"\r" in raw or not raw.endswith(b"\n"):
+        raise CaptureError("TITLES DOS-result sidecar has an invalid header or line ending")
+    try:
+        lines = raw[len(TITLES_DOS_RESULT_HEADER):].decode("ascii").splitlines(keepends=True)
+    except UnicodeDecodeError as error:
+        raise CaptureError("TITLES DOS-result sidecar is not ASCII recorder output") from error
+    if not lines or len(lines) > MAX_TITLES_DOS_RESULT_RECORDS + 1:
+        raise CaptureError("TITLES DOS-result sidecar is empty or exceeds its record cap")
+    sites: dict[int, int] = {}
+    footer: tuple[str, int, int, int] | None = None
+    for line_index, line in enumerate(lines, start=1):
+        end_match = TITLES_DOS_RESULT_END_LINE.fullmatch(line)
+        if end_match:
+            if line_index != len(lines) or footer is not None:
+                raise CaptureError("TITLES DOS-result completion footer is not terminal")
+            footer = (end_match.group(1), int(end_match.group(2)),
+                      int(end_match.group(3)), int(end_match.group(4)))
+            continue
+        match = TITLES_DOS_RESULT_EVENT_LINE.fullmatch(line)
+        if not match or footer is not None:
+            raise CaptureError("TITLES DOS-result sidecar contains an invalid recorder record")
+        sequence, site_text, return_text, *register_text = match.groups()
+        site = int(site_text, 16)
+        return_ip = int(return_text, 16)
+        if int(sequence) != line_index or int(sequence) > MAX_TITLES_DOS_RESULT_RECORDS:
+            raise CaptureError("TITLES DOS-result event sequences exceed the reviewed sample cap")
+        if site not in TITLES_DOS_RESULT_AHS or return_ip != site + 2:
+            raise CaptureError("TITLES DOS-result event uses an unreviewed call site")
+        registers = [int(value, 16) for value in register_text]
+        before = dict(zip(TITLES_DOS_RESULT_REGISTER_NAMES, registers[:len(TITLES_DOS_RESULT_REGISTER_NAMES)]))
+        after = dict(zip(TITLES_DOS_RESULT_REGISTER_NAMES, registers[len(TITLES_DOS_RESULT_REGISTER_NAMES):]))
+        if (before["ip"] != return_ip or after["ip"] != return_ip
+                or before["cs"] != after["cs"]
+                or (before["ax"] >> 8) != TITLES_DOS_RESULT_AHS[site]):
+            raise CaptureError("TITLES DOS-result event register state does not match its call site")
+        sites[site] = sites.get(site, 0) + 1
+    if footer is None:
+        raise CaptureError("TITLES DOS-result sidecar has no completion footer")
+    flush, event_count, pending, overflowed = footer
+    if (flush != "observer-flushed" or pending != 0 or overflowed != 0
+            or event_count != sum(sites.values())):
+        raise CaptureError("TITLES DOS-result sidecar is incomplete or overflowed")
+    if not 1 <= event_count <= MAX_TITLES_DOS_RESULT_RECORDS:
+        raise CaptureError("TITLES DOS-result event count is outside the reviewed bound")
+    digest, size = hashlib.sha256(raw).hexdigest(), len(raw)
+    site_counts = ",".join(f"0x{site:04x}:{sites[site]}" for site in TITLES_DOS_RESULT_AHS if site in sites)
+    return ("titles_dos_result=present\n"
+            f"titles_dos_result_sha256={digest}\n"
+            f"titles_dos_result_bytes={size}\n"
+            f"titles_dos_result_records={event_count}\n"
+            f"titles_dos_result_site_counts={site_counts}\n")
 
 
 def raw_result_labels(path: Path, recorder_protocol: str = "v11") -> list[str]:
@@ -939,6 +1126,152 @@ KNOWN_V10_EARLY_STOP_SEQUENCE = (
     "mill.com:020e", "mill.com:0213", "private-vector", "private-handler-entry",
     "private-handler-return", "titles.exe:0129", "titles.exe:0129", "fault",
 )
+MAX_VIDEO_FUNCTION_ZERO_BYTES = 16 * 1024
+VIDEO_FUNCTION_ZERO_REGISTER_NAMES = (
+    "ax", "bx", "cx", "dx", "si", "di", "bp", "cs", "ip", "ds", "es", "ss", "sp", "flags")
+_video_function_zero_register_pattern = "".join(
+    rf" {name}=([0-9a-f]{{4}})" for name in VIDEO_FUNCTION_ZERO_REGISTER_NAMES)
+VIDEO_FUNCTION_ZERO_HEADER_LINE = re.compile(
+    r"# schema=project-eon\.millennium-video-function-zero/v1;driver=(EGA640|MCGA);"
+    r"driver_sha256=([0-9a-f]{64});driver_segment=([0-9a-f]{4});cache=([0-9a-f]{2});"
+    r"complete=([01]);overflow=([01]);protocol_error=([01])\n")
+VIDEO_FUNCTION_ZERO_EVENT_LINE = re.compile(
+    r"event sequence=([1-9][0-9]?) type=(title-entry|int10-entry|int10-return|title-return)"
+    r" site=([0-9a-f]{4})" + _video_function_zero_register_pattern + r"\n")
+VIDEO_FUNCTION_ZERO_FOOTER_LINE = re.compile(
+    r"footer events=(0|[1-9][0-9]?) bios_returns=(0|[1-9][0-9]?) complete=([01])"
+    r" overflow=([01]) protocol_error=([01]) pending=([01])\n")
+VIDEO_FUNCTION_ZERO_DRIVER_HASHES = {
+    "EGA640": "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a",
+    "MCGA": "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228",
+}
+
+
+def video_function_zero_status(path: Path, recorder_protocol: str,
+                               recorder_sha256: str | None = None) -> str:
+    """Validate the bounded experimental first video-handler trace."""
+    if (recorder_protocol != "millennium-dos-video-function-zero-v1"
+            or recorder_sha256 != VIDEO_FUNCTION_ZERO_OBSERVER_SHA256):
+        return ""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return "millennium_video_function_zero=absent\n"
+    except OSError as error:
+        raise CaptureError(f"video function-zero sidecar is unavailable: {error}") from error
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        raise CaptureError("video function-zero sidecar is not a regular non-symlink file")
+    if info.st_size > MAX_VIDEO_FUNCTION_ZERO_BYTES:
+        raise CaptureError("video function-zero sidecar exceeds the bounded contract")
+    if stat.S_IMODE(info.st_mode) != 0o600:
+        raise CaptureError("video function-zero sidecar mode does not match the recorder contract")
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                     | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(fd, "rb") as stream:
+            current = os.fstat(stream.fileno())
+            if not stat.S_ISREG(current.st_mode) or stat.S_IMODE(current.st_mode) != 0o600:
+                raise CaptureError("video function-zero sidecar changed during validation")
+            raw = stream.read(MAX_VIDEO_FUNCTION_ZERO_BYTES + 1)
+    except CaptureError:
+        raise
+    except OSError as error:
+        raise CaptureError(f"video function-zero sidecar is unavailable: {error}") from error
+    if len(raw) > MAX_VIDEO_FUNCTION_ZERO_BYTES:
+        raise CaptureError("video function-zero sidecar exceeds the bounded contract")
+    if b"\r" in raw or not raw.endswith(b"\n"):
+        raise CaptureError("video function-zero sidecar has invalid line endings")
+    try:
+        lines = raw.decode("ascii").splitlines(keepends=True)
+    except UnicodeDecodeError as error:
+        raise CaptureError("video function-zero sidecar is not ASCII") from error
+    if len(lines) < 3 or len(lines) > 10:
+        raise CaptureError("video function-zero sidecar has an invalid record count")
+    header = VIDEO_FUNCTION_ZERO_HEADER_LINE.fullmatch(lines[0])
+    if not header:
+        raise CaptureError("video function-zero sidecar header is invalid")
+    driver, driver_hash, segment_text, cache_text, complete, overflow, protocol_error = header.groups()
+    if driver_hash != VIDEO_FUNCTION_ZERO_DRIVER_HASHES[driver]:
+        raise CaptureError("video function-zero sidecar driver identity does not match its label")
+    segment = int(segment_text, 16)
+    if segment == 0:
+        raise CaptureError("video function-zero driver segment is null")
+    cache = int(cache_text, 16)
+    events: list[tuple[str, int, dict[str, int]]] = []
+    footer = None
+    for line_index, line in enumerate(lines[1:], start=1):
+        footer_match = VIDEO_FUNCTION_ZERO_FOOTER_LINE.fullmatch(line)
+        if footer_match:
+            if line_index != len(lines) - 1 or footer is not None:
+                raise CaptureError("video function-zero footer is not terminal")
+            footer = tuple(footer_match.groups())
+            continue
+        match = VIDEO_FUNCTION_ZERO_EVENT_LINE.fullmatch(line)
+        if not match or footer is not None:
+            raise CaptureError("video function-zero sidecar has an invalid event")
+        sequence, kind, site_text, *register_text = match.groups()
+        if int(sequence) != len(events) + 1 or len(events) >= 8:
+            raise CaptureError("video function-zero event sequence is not contiguous or exceeds its cap")
+        registers = dict(zip(VIDEO_FUNCTION_ZERO_REGISTER_NAMES,
+                             (int(value, 16) for value in register_text)))
+        events.append((kind, int(site_text, 16), registers))
+    if footer is None:
+        raise CaptureError("video function-zero sidecar has no footer")
+    event_count, bios_returns, footer_complete, footer_overflow, footer_error, pending = footer
+    if (complete != "1" or overflow != "0" or protocol_error != "0"
+            or footer_complete != "1" or footer_overflow != "0" or footer_error != "0"
+            or pending != "0" or int(event_count) != len(events)):
+        raise CaptureError("video function-zero trace is incomplete, overflowed, or invalid")
+    query = cache == 0xff
+    sites = ([0x01d6, 0x01de, 0x01e2] if driver == "EGA640"
+             else [0x01f4, 0x01fc, 0x0200])
+    phases = sites if query else sites[1:]
+    expected_kinds = ["title-entry"] + [kind for _ in phases
+                                        for kind in ("int10-entry", "int10-return")] + ["title-return"]
+    if [event[0] for event in events] != expected_kinds:
+        raise CaptureError("video function-zero events are missing or out of order")
+    title_cs = events[0][2]["cs"]
+    entry = events[0][2]
+    if (title_cs == 0 or events[0][1] != 0x0127 or entry["ip"] != 0x0129 or entry["ax"] != 0
+            or entry["bx"] != 0x1ac4 or entry["es"] != title_cs):
+        raise CaptureError("video function-zero title entry does not match the recovered INT 91h request")
+    set_al = 0
+    for index, site in enumerate(phases):
+        in_kind, in_site, before = events[1 + index * 2]
+        out_kind, out_site, after = events[2 + index * 2]
+        expected_ax = (0x0f00 if index == 0 else None)
+        if query:
+            expected_ax = 0x0f00 if index == 0 else (
+                (0x000e if driver == "EGA640" else 0x0013) if index == 1
+                else (0x0f00 | set_al))
+        else:
+            expected_ax = ((0x000e if driver == "EGA640" else 0x0013)
+                           if index == 0 else (0x0f00 | set_al))
+        if (in_kind != "int10-entry" or out_kind != "int10-return"
+                or in_site != site or out_site != site
+                or before["cs"] != segment or after["cs"] != segment
+                or before["ip"] != site + 2 or after["ip"] != site + 2):
+            raise CaptureError("video function-zero BIOS registers are detached from their site")
+        if index == 0 and query:
+            if before["ax"] & 0xff00 != expected_ax:
+                raise CaptureError("video function-zero cached-mode query uses the wrong AH")
+        elif before["ax"] != expected_ax:
+            raise CaptureError("video function-zero BIOS input AX does not match its call phase")
+        if (query and index == 1) or (not query and index == 0):
+            set_al = after["ax"] & 0xff
+    returned_kind, returned_site, returned = events[-1]
+    if (returned_kind != "title-return" or returned_site != 0x0129
+            or returned["cs"] != title_cs or returned["ip"] != 0x0129):
+        raise CaptureError("video function-zero handler did not return to the exact title boundary")
+    if int(bios_returns) != len(phases):
+        raise CaptureError("video function-zero BIOS return count does not match its call sequence")
+    digest, size = hashlib.sha256(raw).hexdigest(), len(raw)
+    return ("millennium_video_function_zero=present\n"
+            f"millennium_video_function_zero_sha256={digest}\n"
+            f"millennium_video_function_zero_bytes={size}\n"
+            f"millennium_video_function_zero_driver={driver}\n"
+            f"millennium_video_function_zero_driver_segment={segment_text}\n"
+            f"millennium_video_function_zero_bios_returns={bios_returns}\n")
 
 # This is the complete, twice-observed recorder diagnostic that terminates the
 # host process.  It is deliberately a recorder receipt, not a DOS interrupt
@@ -1105,7 +1438,8 @@ def run_capture(args: argparse.Namespace) -> Path:
     if args.recorder_protocol in EXPERIMENTAL_ONLY_PROTOCOLS and not args.experimental_observer:
         raise CaptureError("this DOSBox-X build is experimental-only and requires --experimental-observer")
     if (args.recorder_protocol in EXPERIMENTAL_ONLY_PROTOCOLS
-            and args.capture_intent != "diagnostic-no-input"):
+            and args.capture_intent != "diagnostic-no-input"
+            and args.recorder_protocol not in EXPERIMENTAL_PHYSICAL_INPUT_PROTOCOLS):
         raise CaptureError("the sidecar-only experimental observer supports diagnostic-no-input only")
     reviewed = RECORDER_PROTOCOLS.get(args.recorder_protocol)
     if reviewed is None:
@@ -1123,6 +1457,15 @@ def run_capture(args: argparse.Namespace) -> Path:
         recorder_admission = "experimental-observer-not-for-recovery"
     recorder_identity = validate_recorder(recorder, recorder_hash)
     output = reject_unsafe_output(source, Path(args.output))
+    titles_result_candidate = recorder_identity[0] in TITLES_DOS_RESULT_OBSERVER_HASHES.values()
+    if titles_result_candidate and not str(output).startswith("/home/trv2/.cache/project-eon-tools/"):
+        raise CaptureError("TITLES DOS-result observer output must stay in trv2's scoped external cache")
+    video_function_zero_candidate = (
+        args.recorder_protocol == "millennium-dos-video-function-zero-v1"
+        and recorder_identity[0] == VIDEO_FUNCTION_ZERO_OBSERVER_SHA256)
+    if video_function_zero_candidate and not str(output).startswith(
+            "/home/trv2/.cache/project-eon-tools/"):
+        raise CaptureError("video function-zero observer output must stay in trv2's scoped external cache")
     if not MIN_DURATION_SECONDS <= args.duration_seconds <= MAX_DURATION_SECONDS:
         raise CaptureError(f"duration must be between {MIN_DURATION_SECONDS} and {MAX_DURATION_SECONDS} seconds")
     if not 0 <= args.focus_settle_seconds <= MAX_FOCUS_SETTLE_SECONDS:
@@ -1161,8 +1504,14 @@ def run_capture(args: argparse.Namespace) -> Path:
             environment["PROJECT_EON_DOSBOX_X_TITLE_TRANSFER_RECORD"] = str(output / "title-entry-transfer.raw")
         if args.recorder_protocol == "v21-int93-installation":
             environment["PROJECT_EON_DOSBOX_X_INT93_INSTALL_RECORD"] = str(output / "int93-installation.raw")
-        if args.recorder_protocol == "millennium-dos-en-driver-load-return-v1":
+        if args.recorder_protocol in {"millennium-dos-en-driver-load-return-v1",
+                                      "millennium-titles-dos-service-returns-v1"}:
             environment["PROJECT_EON_DOS_DRIVER_LOAD_RETURN_RECORD"] = str(output / "driver-load-return.raw")
+        if titles_result_candidate:
+            environment["PROJECT_EON_DOS_TITLES_RESULT_RECORD"] = str(output / "titles-dos-result.raw")
+        if video_function_zero_candidate:
+            environment["PROJECT_EON_DOS_VIDEO_INIT_RECORD"] = str(
+                output / "video-function-zero.raw")
         instructions = (experimental_driver_return_operator_instructions()
                         if args.recorder_protocol == "millennium-dos-en-driver-load-return-v1"
                         else capture_operator_instructions(args.capture_intent))
@@ -1220,7 +1569,9 @@ def run_capture(args: argparse.Namespace) -> Path:
                 break
             remaining = (settle_deadline - now if deadline is None else deadline - now)
             if remaining <= 0:
-                if (args.recorder_protocol == "millennium-dos-en-driver-load-return-v1"
+                if (args.recorder_protocol in {"millennium-dos-en-driver-load-return-v1",
+                                               "millennium-titles-dos-service-returns-v1",
+                                               "millennium-dos-video-function-zero-v1"}
                         and operator_shutdown_deadline is None):
                     operator_shutdown_deadline = now + MAX_OPERATOR_SHUTDOWN_SECONDS
                     deadline = operator_shutdown_deadline
@@ -1241,7 +1592,7 @@ def run_capture(args: argparse.Namespace) -> Path:
         after_hash, after_size = validate_source_release(source)
         if (source_hash, source_size) != (after_hash, after_size):
             raise CaptureError("source archive changed during capture; evidence is rejected")
-        receipt_status = input_receipt_status(output / "host-input-receipt.raw")
+        receipt_status = input_receipt_status(output / "host-input-receipt.raw", args.recorder_protocol)
         intent_status = capture_intent_status(args.capture_intent, receipt_status,
                                               live_input_observed)
         observation_status = (experimental_observer_raw_status() if args.experimental_observer else
@@ -1262,7 +1613,15 @@ def run_capture(args: argparse.Namespace) -> Path:
                                                         args.recorder_protocol)
         driver_load_status = driver_load_return_status(
             output / "driver-load-return.raw", args.recorder_protocol)
-        if (args.recorder_protocol == "millennium-dos-en-driver-load-return-v1"
+        titles_result_status = titles_dos_result_status(
+            output / "titles-dos-result.raw", args.recorder_protocol, recorder_identity[0])
+        video_function_zero_receipt = video_function_zero_status(
+            output / "video-function-zero.raw", args.recorder_protocol, recorder_identity[0])
+        if video_function_zero_candidate and not video_function_zero_receipt.startswith(
+                "millennium_video_function_zero=present\n"):
+            raise CaptureError("video function-zero recorder did not produce a complete sidecar")
+        if (args.recorder_protocol in {"millennium-dos-en-driver-load-return-v1",
+                                       "millennium-titles-dos-service-returns-v1"}
                 and not driver_load_status.startswith("driver_load_return=present\n")):
             raise CaptureError("experimental driver-load recorder did not produce a complete sidecar")
         title_checkpoint_status = ("title_input_checkpoint=not-collected\n" if args.experimental_observer else
@@ -1283,6 +1642,8 @@ def run_capture(args: argparse.Namespace) -> Path:
                         + intent_status + receipt_status + observation_status + history_status + history_boundary_status
                         + anomaly_status + int93_status + title_transfer_status + installation_status
                         + driver_load_status
+                        + titles_result_status
+                        + video_function_zero_receipt
                         + title_checkpoint_status
                         + recorder_console_status(console_result[0]))
         if console_result[0].over_limit:

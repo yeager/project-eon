@@ -27,6 +27,8 @@ public:
 
     [[nodiscard]] const AmigaLoadStage& stage() const noexcept { return stage_; }
     [[nodiscard]] const DeuterosAmigaTitleStageProfile& profile() const noexcept { return profile_; }
+    [[nodiscard]] const DeuterosAmigaTitleCallbackRegistrationProfile& callback_registration_profile() const noexcept { return callback_registration_; }
+    [[nodiscard]] const DeuterosAmigaTitleResponseQueueProfile& response_queue_profile() const noexcept { return response_queue_; }
     // The literal local entry prefix selected by the live bootstrap handoff.
     // It stops before the original Exec ABI boundary.
     [[nodiscard]] const DeuterosAmigaTitleEntryPrefix& entry_prefix() const noexcept {
@@ -82,6 +84,7 @@ public:
     main_stage_loop_prepare_body_plan() const { return service_batch_boundary_session_.main_stage_loop_prepare_body_plan(); }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan>
     main_stage_loop_graphics_plan() const { return service_batch_boundary_session_.main_stage_loop_graphics_plan(); }
+    [[nodiscard]] std::optional<std::uint16_t> main_stage_initial_resource_index() const { return service_batch_boundary_session_.main_stage_initial_resource_index(); }
     [[nodiscard]] std::span<const std::uint8_t> main_stage_cia_prefix_code() const noexcept {
         return service_batch_boundary_session_.main_stage_cia_prefix_code();
     }
@@ -428,6 +431,7 @@ public:
     [[nodiscard]] std::optional<DeuterosAmigaTitlePostCommandNestedCallReturnPlan> observe_post_adjusted_repeated_nested_call_return(const DeuterosAmigaObservedLocalCallReturn& o) { return service_batch_boundary_session_.observe_post_adjusted_repeated_nested_call_return(o); }
     [[nodiscard]] std::optional<DeuterosAmigaTitlePostCommandNestedLoopAdvancePlan> advance_post_adjusted_repeated_nested_loop() { return service_batch_boundary_session_.advance_post_adjusted_repeated_nested_loop(); }
     [[nodiscard]] std::optional<DeuterosAmigaTitlePostAdjustedCallerIndirectPlan> advance_post_adjusted_caller_indirect() { return service_batch_boundary_session_.advance_post_adjusted_caller_indirect(); }
+    [[nodiscard]] std::optional<DeuterosAmigaTitlePostAdjustedCallerIndirectPlan> pending_post_adjusted_caller_indirect_plan() const { return service_batch_boundary_session_.pending_post_adjusted_caller_indirect_plan(); }
     [[nodiscard]] std::optional<DeuterosAmigaTitlePostAdjustedIndirectReturnPlan> observe_post_adjusted_caller_indirect_return(const DeuterosAmigaObservedTitlePostAdjustedIndirectReturn& o) { return service_batch_boundary_session_.observe_post_adjusted_caller_indirect_return(o); }
     [[nodiscard]] std::optional<DeuterosAmigaTitlePostAdjusted37180ReturnPlan> observe_post_adjusted_caller_37180_return(const DeuterosAmigaObservedTitlePostAdjusted37180Return& o) { return service_batch_boundary_session_.observe_post_adjusted_caller_37180_return(o); }
     [[nodiscard]] std::optional<DeuterosAmigaTitlePostAdjustedModeReturnPlan> observe_post_adjusted_mode_return(const DeuterosAmigaObservedLocalCallReturn& o) { return service_batch_boundary_session_.observe_post_adjusted_mode_return(o); }
@@ -473,10 +477,13 @@ public:
     [[nodiscard]] std::optional<DeuterosAmigaMainStage209f0ExecReturnPlan> observe_main_stage_209f0_exec_return(const DeuterosAmigaObservedMainStageExecReturn&o) { return service_batch_boundary_session_.observe_main_stage_209f0_exec_return(o); }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageCiaABitSetPlan> observe_main_stage_cia_a_bit_set(const DeuterosAmigaObservedMainStageCiaABitSet&o) { return service_batch_boundary_session_.observe_main_stage_cia_a_bit_set(o); }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageResourceLoadPlan> observe_main_stage_resource_load(const DeuterosAmigaObservedMainStageResourceLoad&o,std::uint32_t restart_d0=0) { return service_batch_boundary_session_.observe_main_stage_resource_load(o,restart_d0); }
+    [[nodiscard]] std::optional<DeuterosAmigaEonMainStageResourceLoadPlan> advance_main_stage_eon_resource_load(std::uint8_t retry_port_value,std::uint32_t restart_d0=0) { return service_batch_boundary_session_.advance_main_stage_eon_resource_load(retry_port_value,restart_d0); }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopServiceReturnPlan> observe_main_stage_loop_service_return(const DeuterosAmigaObservedLocalCallReturn&o) { return service_batch_boundary_session_.observe_main_stage_loop_service_return(o); }
+    [[nodiscard]] bool advance_main_stage_eon_initial_loop_service_return() { return service_batch_boundary_session_.advance_main_stage_eon_initial_loop_service_return(); }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopPrepareBodyPlan> advance_main_stage_loop_prepare_body(const std::uint32_t a1=0,const std::uint32_t a6=0) { return service_batch_boundary_session_.advance_main_stage_loop_prepare_body(a1,a6); }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> advance_main_stage_loop_graphics_return(const DeuterosAmigaObservedMainStageExecReturn&o,std::uint32_t a1,std::uint32_t a6) { return service_batch_boundary_session_.advance_main_stage_loop_graphics_return(o,a1,a6); }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> execute_native_main_stage_load_rgb4() { return service_batch_boundary_session_.execute_native_main_stage_load_rgb4(); }
+    [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> execute_native_main_stage_first_load_rgb4(std::uint32_t a1,std::uint32_t a6) { return service_batch_boundary_session_.execute_native_main_stage_first_load_rgb4(a1,a6); }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopPrepareReturnPlan> observe_main_stage_loop_prepare_return(const DeuterosAmigaObservedLocalCallReturn&o) { return service_batch_boundary_session_.observe_main_stage_loop_prepare_return(o); }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopSchedulerReturnPlan> observe_main_stage_loop_scheduler_return(const DeuterosAmigaObservedLocalCallReturn&o) { return service_batch_boundary_session_.observe_main_stage_loop_scheduler_return(o); }
 
@@ -490,6 +497,7 @@ private:
     DeuterosAmigaTitleGraphicsSetupProfile graphics_setup_;
     DeuterosAmigaTitleDisplayClearProfile display_clear_;
     DeuterosAmigaTitleCallbackRegistrationProfile callback_registration_;
+    DeuterosAmigaTitleResponseQueueProfile response_queue_;
     DeuterosAmigaTitleExecBoundarySession exec_boundary_session_;
     std::optional<DeuterosAmigaTitleOpenLibraryBoundarySession>
         open_library_boundary_session_;

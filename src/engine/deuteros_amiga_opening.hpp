@@ -51,6 +51,11 @@ public:
     [[nodiscard]] std::optional<DeuterosAmigaOpeningCheckpoint> checkpoint() const;
     [[nodiscard]] bool frame_composed_on_last_tick() const { return frame_composed_on_last_tick_; }
     [[nodiscard]] std::uint64_t ticks() const { return ticks_; }
+    // The title's virtual trackdisk service borrows this session-owned,
+    // immutable ADF; callers must not retain the reference beyond the opening.
+    [[nodiscard]] const AmigaAdf& system_disk() const noexcept { return disk_; }
+    [[nodiscard]] const DeuterosAmigaLoadPlan& load_plan() const noexcept { return load_plan_; }
+    [[nodiscard]] const AmigaAdf& data_disk() const noexcept { return data_disk_; }
     [[nodiscard]] const AmigaLoadStage& bootstrap_load_stage() const {
         return load_plan_.bootstrap_loader;
     }
@@ -269,8 +274,11 @@ public:
     [[nodiscard]] std::optional<DeuterosAmigaMainStage209f0ExecReturnPlan> observe_main_stage_209f0_exec_return(const DeuterosAmigaObservedMainStageExecReturn&o) { return title_stage_session_ ? title_stage_session_->observe_main_stage_209f0_exec_return(o) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageCiaABitSetPlan> observe_main_stage_cia_a_bit_set(const DeuterosAmigaObservedMainStageCiaABitSet&o) { return title_stage_session_ ? title_stage_session_->observe_main_stage_cia_a_bit_set(o) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageResourceLoadPlan> observe_main_stage_resource_load(const DeuterosAmigaObservedMainStageResourceLoad&o,std::uint32_t restart_d0=0) { return title_stage_session_ ? title_stage_session_->observe_main_stage_resource_load(o,restart_d0) : std::nullopt; }
+    [[nodiscard]] std::optional<DeuterosAmigaEonMainStageResourceLoadPlan> advance_main_stage_eon_resource_load(std::uint8_t retry_port_value,std::uint32_t restart_d0=0) { return title_stage_session_ ? title_stage_session_->advance_main_stage_eon_resource_load(retry_port_value,restart_d0) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaMainResourceTransfer> main_resource_transfer(const std::uint16_t index) const { return read_deuteros_amiga_main_resource(disk_,load_plan_,index); }
+    [[nodiscard]] std::optional<std::uint16_t> main_stage_initial_resource_index() const { return title_stage_session_ ? title_stage_session_->main_stage_initial_resource_index() : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopServiceReturnPlan> observe_main_stage_loop_service_return(const DeuterosAmigaObservedLocalCallReturn&o) { return title_stage_session_ ? title_stage_session_->observe_main_stage_loop_service_return(o) : std::nullopt; }
+    [[nodiscard]] bool advance_main_stage_eon_initial_loop_service_return() { return title_stage_session_ && title_stage_session_->advance_main_stage_eon_initial_loop_service_return(); }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopPrepareBodyPlan> advance_main_stage_loop_prepare_body(const std::uint32_t a1=0,const std::uint32_t a6=0) { return title_stage_session_ ? title_stage_session_->advance_main_stage_loop_prepare_body(a1,a6) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> observe_main_stage_outer_input(const DeuterosAmigaObservedOuterInput&o,DeuterosAmigaOuterInputRoute route) { return title_stage_session_ ? title_stage_session_->observe_main_stage_outer_input(o,route) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> advance_main_stage_command_palette(std::uint32_t palette,std::uint32_t library) { return title_stage_session_ ? title_stage_session_->advance_main_stage_command_palette(palette,library) : std::nullopt; }
@@ -290,6 +298,7 @@ public:
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> observe_main_stage_optional_resource_cia(const DeuterosAmigaObservedOptionalResourceCia&o,const DeuterosAmigaOptionalResourceInitResult&r) { return title_stage_session_ ? title_stage_session_->observe_main_stage_optional_resource_cia(o,r) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> advance_main_stage_loop_graphics_return(const DeuterosAmigaObservedMainStageExecReturn&o,std::uint32_t a1,std::uint32_t a6) { return title_stage_session_ ? title_stage_session_->advance_main_stage_loop_graphics_return(o,a1,a6) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> execute_native_main_stage_load_rgb4() { return title_stage_session_ ? title_stage_session_->execute_native_main_stage_load_rgb4() : std::nullopt; }
+    [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> execute_native_main_stage_first_load_rgb4(std::uint32_t a1,std::uint32_t a6) { return title_stage_session_ ? title_stage_session_->execute_native_main_stage_first_load_rgb4(a1,a6) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopPrepareReturnPlan> observe_main_stage_loop_prepare_return(const DeuterosAmigaObservedLocalCallReturn&o) { return title_stage_session_ ? title_stage_session_->observe_main_stage_loop_prepare_return(o) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopSchedulerReturnPlan> observe_main_stage_loop_scheduler_return(const DeuterosAmigaObservedLocalCallReturn&o) { return title_stage_session_ ? title_stage_session_->observe_main_stage_loop_scheduler_return(o) : std::nullopt; }
     [[nodiscard]] const std::optional<DeuterosAmigaTitleBootstrapSession>&

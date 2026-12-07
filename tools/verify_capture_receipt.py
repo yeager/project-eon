@@ -443,7 +443,8 @@ def verify_millennium_host_input_summary(fields: dict[str, str], directory: Path
     if fields.get("host_input_receipt") != "present":
         return
     tool = load_tool("run_millennium_dos_capture")
-    count = tool.parse_host_input_receipt(directory / "host-input-receipt.raw")
+    count = tool.parse_host_input_receipt(
+        directory / "host-input-receipt.raw", fields.get("recorder_protocol", "v11"))
     if fields.get("host_input_receipt_records") != str(count):
         raise ValueError("host-input receipt grammar/count mismatch")
 
@@ -569,8 +570,10 @@ def verify_millennium_int93_installation(fields: dict[str, str], directory: Path
 
 def verify_millennium_driver_load_returns(fields: dict[str, str], directory: Path) -> None:
     """Recompute the experimental raw post-INT loader return receipt."""
-    protocol = "millennium-dos-en-driver-load-return-v1"
-    if fields.get("recorder_protocol") != protocol:
+    protocols = {"millennium-dos-en-driver-load-return-v1",
+                 "millennium-titles-dos-service-returns-v1"}
+    protocol = fields.get("recorder_protocol")
+    if protocol not in protocols:
         if any(key == "driver_load_return" or key.startswith("driver_load_return_")
                for key in fields):
             raise ValueError("driver-load return sidecar requires its exact recorder protocol")
@@ -589,6 +592,58 @@ def verify_millennium_driver_load_returns(fields: dict[str, str], directory: Pat
         raise ValueError("experimental driver-load return sidecar is missing")
     if any(fields.get(key) != value for key, value in expected.items()):
         raise ValueError("driver-load return receipt hash/count mismatch")
+
+
+def verify_millennium_titles_dos_results(fields: dict[str, str], directory: Path) -> None:
+    """Recompute the candidate-only TITLES DOS-service return sidecar receipt."""
+    prefix = "titles_dos_result"
+    protocols = {"millennium-dos-en-driver-load-return-v1",
+                 "millennium-titles-dos-service-returns-v1"}
+    protocol = fields.get("recorder_protocol")
+    tool = load_tool("run_millennium_dos_capture")
+    actual_keys = {key for key in fields if key == prefix or key.startswith(prefix + "_")}
+    sidecar = directory / "titles-dos-result.raw"
+    candidate = (protocol in protocols
+                 and fields.get("recorder_sha256") ==
+                 tool.TITLES_DOS_RESULT_OBSERVER_HASHES.get(protocol))
+    if not candidate:
+        if actual_keys or sidecar.exists() or sidecar.is_symlink():
+            raise ValueError("TITLES DOS-result sidecar requires its exact experimental recorder")
+        return
+    try:
+        status = tool.titles_dos_result_status(sidecar, protocol, fields.get("recorder_sha256"))
+    except tool.CaptureError as error:
+        raise ValueError(f"TITLES DOS-result sidecar is invalid: {error}") from error
+    expected = dict(line.split("=", 1) for line in status.splitlines())
+    if actual_keys != set(expected):
+        raise ValueError("TITLES DOS-result receipt fields are incomplete or unexpected")
+    if any(fields.get(key) != value for key, value in expected.items()):
+        raise ValueError("TITLES DOS-result receipt hash/count mismatch")
+
+
+def verify_millennium_video_function_zero(fields: dict[str, str], directory: Path) -> None:
+    """Recompute the bounded experimental first video-handler receipt."""
+    prefix = "millennium_video_function_zero"
+    protocol = fields.get("recorder_protocol")
+    tool = load_tool("run_millennium_dos_capture")
+    actual_keys = {key for key in fields if key == prefix or key.startswith(prefix + "_")}
+    sidecar = directory / "video-function-zero.raw"
+    candidate = (protocol == "millennium-dos-video-function-zero-v1"
+                 and fields.get("recorder_sha256") == tool.VIDEO_FUNCTION_ZERO_OBSERVER_SHA256)
+    if not candidate:
+        if actual_keys or sidecar.exists() or sidecar.is_symlink():
+            raise ValueError("video function-zero sidecar requires its exact experimental recorder")
+        return
+    try:
+        status = tool.video_function_zero_status(
+            sidecar, protocol, fields.get("recorder_sha256"))
+    except tool.CaptureError as error:
+        raise ValueError(f"video function-zero sidecar is invalid: {error}") from error
+    expected = dict(line.split("=", 1) for line in status.splitlines())
+    if actual_keys != set(expected):
+        raise ValueError("video function-zero receipt fields are incomplete or unexpected")
+    if any(fields.get(key) != value for key, value in expected.items()):
+        raise ValueError("video function-zero receipt hash or count mismatch")
 
 
 def verify_deuteros_source_contract(fields: dict[str, str], version: str, tool) -> None:
@@ -806,9 +861,14 @@ def verify(kind: str, directory: Path, *, allow_experimental_observer: bool = Fa
                 verify_millennium_int93_installation(fields, directory)
             elif fields.get("int93_installation") != "absent":
                 raise ValueError("INT 93h installation receipt has an invalid optional state")
-        if version == "22" and recorder_protocol == "millennium-dos-en-driver-load-return-v1":
+        if version == "22" and recorder_protocol in {
+                "millennium-dos-en-driver-load-return-v1",
+                "millennium-titles-dos-service-returns-v1"}:
             verify_file(fields, directory, "driver_load_return", "driver-load-return.raw")
             verify_millennium_driver_load_returns(fields, directory)
+        if version == "22":
+            verify_millennium_titles_dos_results(fields, directory)
+            verify_millennium_video_function_zero(fields, directory)
         if version == "22":
             verify_capture_intent(fields, tool)
     else:

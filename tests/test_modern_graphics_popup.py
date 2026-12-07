@@ -13,6 +13,12 @@ OPENING_RUNNER_HEADER = (ROOT / "src" / "engine" / "deuteros_amiga_opening_runne
 
 
 class ModernGraphicsPopupTests(unittest.TestCase):
+    def test_virtual_millennium_ega_frame_is_modern_only(self) -> None:
+        overlay = SOURCE.index("millennium_dos_ega_planar_overlay_rgba(")
+        guard = SOURCE.rfind("if (const auto ega = runtime.millennium_dos_title_compatibility_checkpoint();", 0, overlay)
+        self.assertGreaterEqual(guard, 0)
+        self.assertIn("modern && ega", SOURCE[guard:overlay])
+
     def test_f10_opens_renderer_only_settings(self) -> None:
         self.assertIn("SDLK_F10", SOURCE)
         self.assertIn("show_modern_graphics_settings", SOURCE)
@@ -273,6 +279,7 @@ class ModernGraphicsPopupTests(unittest.TestCase):
         self.assertIn("std::span<const std::uint8_t>(main_stage_frame->rgba)", SOURCE)
         self.assertIn("std::span<const std::uint8_t>(bootstrap_frame->rgba)", SOURCE)
         self.assertIn("bootstrap_frame->runtime_memory_checksum", SOURCE)
+        self.assertIn(": main_stage_frame ? main_stage_frame->runtime_memory_revision : 0;", SOURCE)
         self.assertIn("SDL_DestroyTexture(modern_preview_texture)", SOURCE)
 
     def test_deuteros_external_opening_pack_is_modern_only_and_tick_bound(self) -> None:
@@ -331,9 +338,8 @@ class ModernGraphicsPopupTests(unittest.TestCase):
 
     def test_active_native_driver_runs_once_per_launch_frame_outside_rendering(self) -> None:
         """Renderer visibility must never decide whether native code advances."""
-        # The two explicit CLI preservation probes may use the same typed
-        # facade before SDL exists. The last call is the sole per-frame SDL
-        # driver.
+        # Two explicit CLI probes, the sole per-frame SDL driver, and one
+        # resume after a typed Deuteros resource return use the same facade.
         frame_driver = SOURCE.rindex("runtime.drive_active_native_session()")
         scanner = SOURCE.index("if (!scanner->done())", frame_driver)
         render_start = SOURCE.index("const bool modern", frame_driver)
@@ -341,7 +347,7 @@ class ModernGraphicsPopupTests(unittest.TestCase):
         self.assertLess(frame_driver, scanner)
         self.assertLess(scanner, render_start)
         self.assertLess(render_start, deuteros_preview)
-        self.assertEqual(SOURCE.count("runtime.drive_active_native_session()"), 3)
+        self.assertEqual(SOURCE.count("runtime.drive_active_native_session("), 4)
         self.assertIn("active_native_session_drive.emplace(runtime.snapshot().generation", SOURCE)
         self.assertIn("active_native_session_drive.reset();", SOURCE)
         self.assertNotIn("runtime.drive_millennium_dos_session()", SOURCE)

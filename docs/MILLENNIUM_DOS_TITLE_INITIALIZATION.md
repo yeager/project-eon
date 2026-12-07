@@ -30,13 +30,76 @@ the instruction-defined register values but does not synthesize x86 stack
 words. It also does not assign an interrupt return, BIOS mode, driver write,
 title transition, or frame. Those remain separate evidence boundaries.
 
-The production compatibility runner performs this continuation atomically
-after loading the exact child leaf and executing its `$0100 -> $1b80` prefix.
-The checkpoint retains the compatibility-arena child segment, monotonically
-sequenced register effects, exact call/wrapper/interrupt addresses, record
-pointer, and explicit `result_observed=false` and
-`stack_storage_modeled=false` diagnostics. Reset and release revocation destroy
-the owned session.
+The observation-only child-entry API still requires a separately observed
+`TITLES.EXE` process entry after the exact parent `$4B00` request. That record
+must include the child `CS:IP` and `SS:SP`; the `$0100` prefix contains two
+`PUSH CS` instructions and writes the word at `SS:(SP-2)`. This path loads the
+exact hash-verified child at the observed segment and remains separate from
+any compatibility process.
+
+The active Eon native session driver also has an explicitly Eon-owned COM
+compatibility path after the same hash-bound request. It allocates a 64-KiB
+process segment and minimal PSP/environment under its declared compatibility
+contract, maps the exact child bytes at `CS:$0100`, executes the seven-byte
+entry prefix, and continues the recovered `$1b80` startup to the first
+private `INT $91` boundary. Its segment, PSP, environment, stack, and process
+state are Eon choices, not observations or claims about DOS. Before that
+boundary, the Eon path hash-admits and loads the selected English EGA640 or
+MCGA driver into its own runtime segment and writes its Eon-owned `INT $91`
+pointer. CLI option `--dos-video-profile ega640|mcga` selects the Eon profile;
+the default is explicitly Eon portable MCGA. Neither the profile nor its
+vector is a `MILL.COM` selector, DOS `SetVect`, or observed IVT result. The
+Eon virtual VGA path records its count-one return separately and stops at the
+next function-$0004 request; the observation-only path still stops at its
+first `$0127` result boundary.
+Reset and release revocation destroy these generation-owned states.
+
+The Eon video path now has a separate virtual VGA service for the admitted
+function-zero driver sequence. Its explicit Eon host startup contract begins
+at virtual text mode `$03`, active page zero; this is a compatibility choice,
+not an observation of the original DOS installation. For a hash-admitted MCGA
+or EGA640 leaf, the service executes the exact selected driver's optional
+`INT $10` AH=`$0f` mode query, AH=`$00` mode set, and final AH=`$0f` query. The
+query result models AL as the current mode, AH as text columns, and BH as the
+active page. The mode set accepts only the selected leaf's requested mode:
+MCGA `$13` or EGA640 `$0e`. If the driver's exact cache sentinel requires an
+initial query, its returned mode is written only to Eon's loaded driver copy.
+The Eon AH=`$0f`/AH=`$00` contract preserves `CX`; this is explicitly an Eon
+host behavior, not an original BIOS claim.
+
+This establishes an Eon virtual mode outcome, not an SDL presentation. The
+request remains `sdl_applied=false`, the SDL renderer still owns the
+1280×720 launcher presentation, and no game frame has been rendered. The
+observation-only checkpoint remains at the first `$0127` boundary; its
+observed-return API still requires genuine BIOS/video evidence and is not
+satisfied by the Eon virtual VGA state.
+
+## Private function-zero return audit
+
+The Eon COM image loads the complete hash-admitted title at `CS:$0100`. Its
+function-zero record is therefore initialized: `ES:BX=CS:$1ac4` maps to file
+offset `TITLES.EXE+$19c4`, whose byte is `$01`. Both admitted driver leaves
+begin function zero by loading that byte into `CL` and clearing `CH`, so the
+count entering their mode-query sequence is one. The title prefix from
+`$1b80` through its call at `$1b95` consists only of register/segment moves,
+stack setup, and the call; it does not establish a FLAGS value.
+
+The Eon COM image's byte at `CS:$1ac4` is one. The service loads that count
+into `CX`, preserves it across its virtual BIOS calls, and executes only the
+exact count-one driver tail: MCGA returns `AX=$0101`; EGA640 returns
+`AX=$0401`. The Eon COM host explicitly chooses startup FLAGS `$0202`; the
+wrapper's pushes/pops preserve them and the driver dispatcher's `IRET`
+restores them. A separately provenance-tagged Eon result records both
+registers, applies the hash-bound driver/title caller writes, selects the
+matching `$0004` callee, and stops before its next private interrupt at
+`$0127` with `ES:BX=CS:$1ac5`, `AX=$0004`, caller return `$1ad1`, and the
+post-`CMP AL,1` FLAGS value `$0246`. Non-one counts are rejected. This result
+never enters or advances the observation-only BIOS session, whose API still
+requires genuine observation evidence.
+
+This Eon continuation is not evidence about the original DOS FLAGS or BIOS,
+and it does not establish SDL presentation. The renderer still owns the
+1280×720 launcher presentation; no game frame has been rendered.
 
 ## Observed function-zero return
 
@@ -649,3 +712,55 @@ The second library record's 28-byte header at `TITLE.LIB+$2a16` retains
 SHA-256 `712ac8e1ed83e6beb18680960f1d44899a812c0d5271c0ad68016aebf2440d10`.
 Its six-byte stream span at `TITLE.LIB+$2a34..+$2a39` retains SHA-256
 `f5e49eddff72cad076c01cc7d4b884404224ea78a24ebe659e320951bca14b29`.
+
+## Eon-owned P00 codec continuation
+
+For the exact English release and explicit EGA640 profile, the native title
+path now continues the codec-2 record at `$1406`. It validates the exact
+decoder instruction hash, the loaded P00 source pointer at `TITLE.LIB+$000006`,
+selector `$02`, output count `$fa00`, and the first 64 KiB title buffer owned
+by Eon's DOS paragraph arena. The existing bounded codec decodes P00's 64,000
+indices; one admitted runtime-memory batch writes them to the live `ES:DI`, and
+the service hashes a readback of that buffer before advancing to `$1488`.
+The 2026-12-06 diagnostic reports destination `$4124:0000` for that run and
+pixel SHA-256
+`85ec11c9f943672df2ba2a4e2837ce1f3158d61648ec07bcdc84b381bd24f4ee`.
+This is an Eon-owned continuation, not a claim that the original decoder
+returned. The remaining mode/palette continuation from `$14f0` and SDL display
+from this runtime buffer remain open. The Eon mode-dispatch continuation
+described below supersedes the earlier `$1488` stop.
+
+The Eon P00 route now verifies the exact 23-byte post-record dispatch at
+`$1488..$149e` (file `+$1388`, SHA-256
+`7967c8650f118732cc5c884ea6d332a8dbe6dc060e5736088e7b5d0f1fb081ad`) and
+continues to the explicit EGA640 header-byte boundary at `$14f0`. That byte
+and the remaining bounded EGA640 header operands are read only when their
+segmented addresses resolve into the exact loaded `TITLE.LIB` bytes and match
+owned runtime memory. A 2026-12-06 trace then waited at `$13aa` for two bytes
+at `$6546:0003`. With the owned TITLE.LIB base `$60c5`, this aliases
+`TITLE.LIB+$4813`, the P00 directory pair `$0006/$0000`; those bytes are
+present in the hash-verified allocation. A fresh 2026-12-07 CLI recheck with
+EGA640 and startup inputs `0`, `1`, and `2` stopped at the same boundary but
+did not report a P00 codec output. The current caller state does not prove
+that the P00 directory entry is the descriptor-loop item requested here, so
+native continuation still stops. All three runs report
+`WAIT=FAR-WORDS @$13aa SRC=$6546:3 WIDTH=2`. The later Dec 7 continuation
+below supersedes this historical stop.
+
+### 2026-12-07 Eon-owned EGA640 descriptor continuation
+
+The startup setup now attaches the hash-verified `MillenniumDosTitleLibraryReadEonCheckpoint`
+to the native title session. Admission checks bind the exact 18,907-byte
+`TITLE.LIB`, its `$049e`-paragraph Eon allocation, all nine bounded read calls,
+the initial read length, and the relocated directory writes at `$0e5d`,
+`$0e4a`, and `$0e4c`. The `$13aa` caller at `$6546:0003` then resolves to
+`TITLE.LIB+$4813`, pair `$0006/$0000`.
+
+The Eon P00 codec writes and verifies 64,000 indices at `$4124:0000`. The
+first mode-four planar pass is bound to the P00 record at `+$0006` and its
+lookup table at `+$291d`; the descriptor-loop index starts at zero for that
+P00 pass and advances to directory index one only after its return. EGA640's
+hash-bounded loop then processes all 37 entries. The diagnostics CLI now uses
+a finite 256-step budget and the exact-media run accepts 130 steps before
+waiting at `$0127`, private INT `$91` function `$0013`. Display, return from
+that private call, and gameplay input remain unproven.

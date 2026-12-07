@@ -93,6 +93,12 @@ DeuterosAmigaTitleExecBoundarySession::observe_exec_return(
         return std::nullopt;
     }
     const auto& expected = checkpoint_.deferred_calls[index];
+    const bool supervisor = (observation.result_sr & 0x2000U) != 0;
+    // Kickstart 1.3 SuperState's user-mode callback restores the saved SR
+    // with S set, then moves USP into A7 before returning. UserState also
+    // returns on USP. Both original call boundaries therefore use USP as
+    // the active stack, despite the first return being in supervisor mode.
+    const auto expected_active_stack = observation.user_stack_pointer;
     if (observation.trace_sequence == 0
         || (index != 0 && (!checkpoint_.observed_returns[0]
             || observation.trace_sequence
@@ -100,7 +106,15 @@ DeuterosAmigaTitleExecBoundarySession::observe_exec_return(
         || observation.exec_base_source_address != expected.exec_base_source_address
         || observation.call_address != expected.call_address
         || observation.vector != expected.vector
-        || observation.return_address != expected.return_address) {
+        || observation.return_address != expected.return_address
+        || observation.user_stack_pointer == 0
+        || observation.interrupt_stack_pointer == 0
+        || observation.active_stack_pointer == 0
+        || (observation.user_stack_pointer & 1U) != 0
+        || (observation.interrupt_stack_pointer & 1U) != 0
+        || (observation.active_stack_pointer & 1U) != 0
+        || (index == 0 ? !supervisor : supervisor)
+        || observation.active_stack_pointer != expected_active_stack) {
         throw std::runtime_error("Deuteros title Exec return does not match the next boundary");
     }
     checkpoint_.observed_returns[index] = observation;

@@ -31,15 +31,30 @@ class DeuterosAmigaCaptureRunnerTests(LfTextFixtureWrites, unittest.TestCase):
             sidecar.write_text(
                 "exec-boundary 1 cycles=10 pc=0x00040450 opcode=0x2e7c d0=0x00000001 "
                 "a6=0x00000002 sr=0x2000 usp=0x00070000 isp=0x00080000 sp=0x00080000\n"
-                "exec-boundary 2 cycles=20 pc=0x0004045e opcode=0x4eb9 d0=0x00000001 "
-                "a6=0x00000002 sr=0x2000 usp=0x00070000 isp=0x00080000 sp=0x00080000\n",
+                "exec-boundary 2 cycles=20 pc=0x0004045e opcode=0x203c d0=0x0007fff0 "
+                "a6=0x00c00276 sr=0x2000 usp=0x00070000 isp=0x00080000 sp=0x00070000\n"
+                "exec-boundary 3 cycles=30 pc=0x0004046c opcode=0x4eb9 d0=0x0007fff0 "
+                "a6=0x00c00276 sr=0x0000 usp=0x00070000 isp=0x00080000 sp=0x00070000\n",
                 encoding="ascii")
             status = dict(line.split("=", 1) for line in
                           TOOL.exec_boundary_receipt_status(sidecar).splitlines())
             self.assertEqual(status["exec_boundary"], "present")
-            self.assertEqual(status["exec_boundary_records"], "2")
+            self.assertEqual(status["exec_boundary_records"], "3")
             self.assertEqual(status["exec_boundary_site_counts"],
-                             "0x00040450:1,0x0004045e:1")
+                             "0x00040450:1,0x0004045e:1,0x0004046c:1")
+            observations = TOOL.parse_deuteros_exec_return_observations(
+                sidecar, TOOL.TRV2_RECORDER_V25_EXEC_SHA256)
+            self.assertEqual(len(observations), 2)
+            self.assertEqual((observations[0].call_address, observations[0].vector,
+                              observations[0].return_address, observations[0].result_d0,
+                              observations[0].active_sp),
+                              (0x4045a, -0x96, 0x4045e, 0x7fff0, 0x70000))
+            self.assertEqual((observations[1].call_address, observations[1].vector,
+                              observations[1].return_address, observations[1].sr,
+                              observations[1].active_sp),
+                             (0x40468, -0x9c, 0x4046c, 0, 0x70000))
+            with self.assertRaisesRegex(TOOL.CaptureError, "exact reviewed v25"):
+                TOOL.parse_deuteros_exec_return_observations(sidecar, "0" * 64)
             valid = sidecar.read_text(encoding="ascii")
             sidecar.write_text(valid.replace("pc=0x0004045e", "pc=0x0004045f"), encoding="ascii")
             with self.assertRaisesRegex(TOOL.CaptureError, "unreviewed PC/opcode"):
@@ -47,6 +62,17 @@ class DeuterosAmigaCaptureRunnerTests(LfTextFixtureWrites, unittest.TestCase):
             sidecar.write_text(valid.replace("cycles=20", "cycles=9"), encoding="ascii")
             with self.assertRaisesRegex(TOOL.CaptureError, "strictly monotonic"):
                 TOOL.exec_boundary_receipt_status(sidecar)
+            with self.assertRaisesRegex(TOOL.CaptureError, "ends before the UserState"):
+                sidecar.write_text("\n".join(valid.splitlines()[:2]) + "\n",
+                                   encoding="ascii")
+                TOOL.parse_deuteros_exec_return_observations(
+                    sidecar, TOOL.TRV2_RECORDER_V25_EXEC_SHA256)
+            with self.assertRaisesRegex(TOOL.CaptureError, "precedes SuperState"):
+                sidecar.write_text("\n".join((valid.splitlines()[0],
+                    valid.splitlines()[2].replace(" 3 cycles=", " 2 cycles="))) + "\n",
+                    encoding="ascii")
+                TOOL.parse_deuteros_exec_return_observations(
+                    sidecar, TOOL.TRV2_RECORDER_V25_EXEC_SHA256)
 
     def test_v25_recorder_pin_and_size_are_exact(self) -> None:
         self.assertEqual(TOOL.reviewed_recorder_hashes()["reviewed-fs-uae-trv2-v25-exec"],

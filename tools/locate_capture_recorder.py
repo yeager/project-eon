@@ -66,14 +66,27 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def reviewed_hashes(kind: str, protocol: str | None) -> dict[str, str]:
+def reviewed_hashes(kind: str, protocol: str | None,
+                    include_experimental: bool = False) -> dict[str, str]:
+    if include_experimental and kind != "millennium-dos":
+        raise LocatorError("experimental observer lookup is currently available only for Millennium DOS")
     if kind == "millennium-dos":
         runner = load_runner("run_millennium_dos_capture")
         if protocol:
-            if protocol not in runner.RECORDER_PROTOCOLS:
+            if protocol in runner.RECORDER_PROTOCOLS:
+                return {protocol: runner.RECORDER_PROTOCOLS[protocol][1]}
+            if include_experimental and protocol in runner.EXPERIMENTAL_OBSERVER_PROTOCOLS:
+                hashes = runner.EXPERIMENTAL_OBSERVER_PROTOCOLS[protocol]
+                return {f"{protocol}:experimental:{digest[:12]}": digest
+                        for digest in hashes}
+            else:
                 raise LocatorError("recorder protocol is not in the reviewed finite set")
-            return {protocol: runner.RECORDER_PROTOCOLS[protocol][1]}
-        return {name: value[1] for name, value in sorted(runner.RECORDER_PROTOCOLS.items())}
+        expected = {name: value[1] for name, value in sorted(runner.RECORDER_PROTOCOLS.items())}
+        if include_experimental:
+            for name, hashes in sorted(runner.EXPERIMENTAL_OBSERVER_PROTOCOLS.items()):
+                for digest in sorted(hashes):
+                    expected[f"{name}:experimental:{digest[:12]}"] = digest
+        return expected
     if protocol:
         raise LocatorError("--recorder-protocol is valid only for millennium-dos")
     runner = load_runner("run_deuteros_amiga_capture")
@@ -131,14 +144,16 @@ def iter_candidates(roots: list[Path], max_files: int,
 
 
 def locate_with_diagnostics(kind: str, roots: list[Path], protocol: str | None,
-                            max_files: int) -> tuple[list[dict[str, object]], dict[str, int]]:
+                            max_files: int, *, include_experimental: bool = False
+                            ) -> tuple[list[dict[str, object]], dict[str, int]]:
     """Locate reviewed recorders while retaining only aggregate scan facts.
 
     The diagnostic counts explain an empty lookup without exposing arbitrary
     executable paths, bytes, or digests from an external developer machine.
     They are operational recovery facts, never capture evidence.
     """
-    expected = reviewed_hashes(kind, protocol)
+    expected = (reviewed_hashes(kind, protocol, include_experimental)
+                if include_experimental else reviewed_hashes(kind, protocol))
     matches: list[dict[str, object]] = []
     diagnostics = {
         "roots": len(roots),
@@ -168,6 +183,8 @@ def parse_arguments(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--root", type=Path, action="append", required=True,
                         help="Absolute external directory to search; repeat as needed")
     parser.add_argument("--recorder-protocol", help="Reviewed Millennium DOS recorder protocol")
+    parser.add_argument("--experimental-observer", action="store_true",
+                        help="Also locate explicitly experimental, non-recovery DOSBox-X observers")
     parser.add_argument("--max-files", type=int, default=DEFAULT_MAX_FILES,
                         help=f"Maximum executable candidates to hash (1-{DEFAULT_MAX_FILES}; default: {DEFAULT_MAX_FILES})")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable match records")
@@ -183,7 +200,8 @@ def main(argv: list[str] | None = None) -> int:
             raise LocatorError(f"max-files must be between 1 and {DEFAULT_MAX_FILES}")
         roots = [require_root(path) for path in args.root]
         matches, diagnostics = locate_with_diagnostics(
-            args.kind, roots, args.recorder_protocol, args.max_files)
+            args.kind, roots, args.recorder_protocol, args.max_files,
+            include_experimental=args.experimental_observer)
     except LocatorError as error:
         print(f"RECORDER LOCATOR REJECTED  {error}", file=sys.stderr)
         return 2
@@ -195,7 +213,9 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(payload, sort_keys=True))
     elif matches:
         for match in matches:
-            print(f"REVIEWED RECORDER FOUND  {match['protocol']}  {match['sha256']}  {match['path']}")
+            experimental = ":experimental:" in str(match["protocol"])
+            label = "EXPERIMENTAL OBSERVER FOUND" if experimental else "REVIEWED RECORDER FOUND"
+            print(f"{label}  {match['protocol']}  {match['sha256']}  {match['path']}")
     else:
         print("REVIEWED RECORDER NOT FOUND  no supplied executable matched a pinned recorder hash")
         if args.diagnose:

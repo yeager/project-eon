@@ -3,10 +3,23 @@
 #include "engine/millennium_dos_video_function_13_session.hpp"
 #include "engine/millennium_dos_video_function_13_interrupt_session.hpp"
 #include "engine/millennium_dos_video_function_zero_session.hpp"
+#include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
+#include "engine/millennium_dos_video_function_four_eon_compatibility.hpp"
+#include "engine/millennium_dos_virtual_vga_eon_palette.hpp"
+#include "engine/millennium_dos_title_memory_eon_compatibility.hpp"
+#include "engine/millennium_dos_title_file_eon_compatibility.hpp"
+#include "engine/millennium_dos_virtual_vga_eon_compatibility.hpp"
 #include "engine/millennium_dos_video_function_six_clip_session.hpp"
+#include "engine/millennium_dos_video_function_six_ega_address_session.hpp"
+#include "engine/millennium_dos_video_function_six_ega_register_select_session.hpp"
+#include "engine/millennium_dos_video_function_six_ega_prepare_session.hpp"
+#include "engine/millennium_dos_video_function_six_ega_address_call_session.hpp"
+#include "engine/millennium_dos_video_function_six_ega_lookup_session.hpp"
+#include "engine/millennium_dos_video_function_six_ega_alignment_session.hpp"
 #include "engine/millennium_dos_video_function_six_mcga_table_session.hpp"
 #include "engine/millennium_dos_video_function_six_mcga_pointer_setup_session.hpp"
 
+#include <array>
 #include <cassert>
 #include <cstdlib>
 #include <filesystem>
@@ -42,6 +55,33 @@ std::vector<std::uint8_t> read_driver(const std::filesystem::path& path,
     if (!stream.eof() || stream.bad()) {
         throw std::runtime_error("Unable to finish reading Millennium DOS video-driver leaf");
     }
+    return bytes;
+}
+
+std::vector<std::uint8_t> read_title(const std::filesystem::path& path) {
+    std::ifstream stream(path, std::ios::binary);
+    if (!stream) throw std::runtime_error("Missing real Millennium TITLES.EXE");
+    std::vector<std::uint8_t> bytes(7022);
+    stream.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    if (stream.gcount() != static_cast<std::streamsize>(bytes.size()))
+        throw std::runtime_error("Millennium TITLES.EXE changed size while being read");
+    char trailing = 0;
+    if (stream.get(trailing) || !stream.eof() || stream.bad())
+        throw std::runtime_error("Millennium TITLES.EXE exceeds its bounded size");
+    return bytes;
+}
+
+std::vector<std::uint8_t> read_title_library(const std::filesystem::path& path) {
+    std::ifstream stream(path, std::ios::binary);
+    if (!stream) throw std::runtime_error("Missing real Millennium TITLE.LIB");
+    std::vector<std::uint8_t> bytes(18'907);
+    stream.read(reinterpret_cast<char*>(bytes.data()),
+        static_cast<std::streamsize>(bytes.size()));
+    if (stream.gcount() != static_cast<std::streamsize>(bytes.size()))
+        throw std::runtime_error("Millennium TITLE.LIB changed size while being read");
+    char trailing = 0;
+    if (stream.get(trailing) || !stream.eof() || stream.bad())
+        throw std::runtime_error("Millennium TITLE.LIB exceeds its bounded size");
     return bytes;
 }
 
@@ -131,6 +171,10 @@ int main(const int argc, char** argv) {
     const auto driver_paths = find_hash_admitted_driver_pair(root);
     const auto ega_bytes = read_driver(driver_paths.ega, 4'632);
     const auto mcga_bytes = read_driver(driver_paths.mcga, 4'366);
+    const auto title_bytes = read_title(driver_paths.mcga.parent_path() / "TITLES.EXE");
+    const auto title_library_bytes = read_title_library(
+        driver_paths.mcga.parent_path() / "TITLE.LIB");
+    constexpr std::uint16_t eon_title_segment = 0x3000;
     const auto ega = eon::parse_millennium_dos_video_driver(
         ega_bytes, eon::MillenniumDosVideoDriverKind::ega640);
     const auto mcga = eon::parse_millennium_dos_video_driver(
@@ -149,10 +193,525 @@ int main(const int argc, char** argv) {
     assert(mcga.function_zero_mode_match_branch_target == 0x209);
     assert(mcga.function_zero_mode_mismatch_return == 0x208);
 
+    const auto exercise_virtual_vga = [&title_bytes, &title_library_bytes](const auto& bytes,
+        const eon::MillenniumDosVideoDriverKind kind,
+        const eon::MillenniumDosVideoDriverEonProvenance provenance,
+        const std::uint64_t generation, const std::uint16_t segment,
+        const std::uint8_t expected_mode, const std::uint8_t expected_columns) {
+        eon::MillenniumDosVideoDriverEonCheckpoint driver_checkpoint;
+        driver_checkpoint.provenance = provenance;
+        driver_checkpoint.driver_kind = kind;
+        driver_checkpoint.load_segment = segment;
+        driver_checkpoint.admitted_byte_count = bytes.size();
+        driver_checkpoint.vector_segment = segment;
+        driver_checkpoint.exact_leaf_hash_admitted = true;
+        driver_checkpoint.driver_bytes_loaded = true;
+        driver_checkpoint.eon_owned_vector_installed = true;
+        driver_checkpoint.video_mode_request.mode = expected_mode;
+        driver_checkpoint.video_mode_request.width = expected_mode == 0x13 ? 320 : 640;
+        driver_checkpoint.video_mode_request.height = 200;
+
+        const eon::MillenniumDosVideoFunctionZeroEonCompatibilityService pending(
+            bytes, provenance, kind, generation, segment);
+        eon::MillenniumDosVirtualVgaEonCompatibilityService virtual_vga(
+            generation,
+            eon::MillenniumDosVirtualVgaEonStartupContract::eon_host_initial_text_mode_03);
+        const auto executed = virtual_vga.execute_function_zero(
+            bytes, title_bytes, driver_checkpoint, pending.checkpoint());
+        assert(executed.accepted && executed.backend_result
+            && executed.backend_result->mode_before == 0x03
+            && executed.backend_result->mode_after == expected_mode
+            && executed.backend_result->set_mode_accepted
+            && executed.checkpoint.initial_mode == 0x03
+            && executed.checkpoint.current_mode == expected_mode
+            && executed.checkpoint.requested_mode == expected_mode
+            && executed.checkpoint.active_text_columns == expected_columns
+            && executed.checkpoint.active_display_page == 0
+            && executed.checkpoint.function_zero_complete
+            && !executed.checkpoint.original_bios_observed
+            && !executed.checkpoint.sdl_renderer_attached
+            && executed.checkpoint.private_int91_return_created
+            && executed.checkpoint.function_zero_request_count == 1
+            && executed.checkpoint.private_int91_return
+            && executed.checkpoint.private_int91_return->provenance
+                == eon::MillenniumDosPrivateInt91EonProvenance::eon_virtual_vga_count_one_path
+            && !executed.checkpoint.private_int91_return->original_bios_observed
+            && !executed.checkpoint.private_int91_return->observer_api_advanced
+            && executed.checkpoint.private_int91_return->driver_return_flags == 0x0202
+            && executed.checkpoint.private_int91_return->driver_return_ax
+                == (kind == eon::MillenniumDosVideoDriverKind::mcga ? 0x0101 : 0x0401)
+            && executed.checkpoint.private_int91_return->selected_mode_callee
+                == 0x1ac6
+            && executed.checkpoint.private_int91_return->next_request_ax == 4
+            && executed.checkpoint.private_int91_return->next_request_bx == 0x1ac5
+            && executed.checkpoint.private_int91_return->next_interrupt_address == 0x0127
+            && executed.checkpoint.private_int91_return->next_request_flags == 0x0246
+            && executed.checkpoint.private_int91_return->next_wrapper_return_address == 0x1ad1
+            && executed.checkpoint.call_count
+                == (pending.checkpoint().cached_mode_query_required ? 3U : 2U));
+        if (pending.checkpoint().cached_mode_query_required) {
+            assert(executed.checkpoint.calls[0].operation
+                    == eon::MillenniumDosVirtualVgaEonInt10Operation::query_mode_0f
+                && executed.checkpoint.calls[0].result_al == 0x03
+                && executed.checkpoint.calls[0].result_ah_columns == 80
+                && executed.checkpoint.calls[0].result_bh_active_page == 0);
+        }
+        const auto& verify = executed.checkpoint.calls[
+            executed.checkpoint.call_count - 1U];
+        assert(verify.operation
+                == eon::MillenniumDosVirtualVgaEonInt10Operation::query_mode_0f
+            && verify.result_al == expected_mode
+            && verify.result_ah_columns == expected_columns
+            && verify.result_bh_active_page == 0
+            && verify.input_cx == 1 && verify.result_cx == 1
+            && verify.cx_preserved_by_eon_contract);
+
+        const eon::MillenniumDosVideoFunctionZeroEonCompatibilityService completed(
+            bytes, provenance, kind, generation, segment, *executed.backend_result);
+        assert(completed.checkpoint().outcome
+                == eon::MillenniumDosVideoFunctionZeroEonOutcome::mode_match
+            && !completed.checkpoint().original_bios_observed);
+
+        eon::MillenniumDosVideoFunctionFourEonCompatibilityService function_four;
+        const auto profile = eon::parse_millennium_dos_video_driver(bytes, kind);
+        const auto continued = function_four.execute(bytes, title_bytes, driver_checkpoint,
+            completed.checkpoint(), executed.checkpoint, eon_title_segment,
+            title_bytes[0x19c5], bytes[profile.function_four_state_address]);
+        const auto& continuation = continued.checkpoint;
+        assert(continued.accepted && continuation.generation == generation
+            && continuation.provenance == provenance
+            && continuation.driver_kind == kind
+            && continuation.interrupt_address == 0x0127
+            && continuation.request_ax == 4 && continuation.request_bx == 0x1ac5
+            && continuation.wrapper_return_address == 0x1ad1
+            && continuation.function_address == profile.function_four_address
+            && continuation.input_record_byte == 0
+            && continuation.state_before == bytes[profile.function_four_state_address]
+            && continuation.state_after == 0 && continuation.driver_return_ax == 0
+            && continuation.exact_title_hash_admitted
+            && continuation.exact_driver_hash_admitted
+            && continuation.selected_caller_admitted
+            && continuation.driver_bytes_match_loaded_state
+            && !continuation.original_bios_observed
+            && !continuation.observer_api_advanced
+            && continuation.memory_effects.size() == 2
+            && continuation.memory_effects[0].segment == segment
+            && continuation.memory_effects[0].offset == profile.function_four_state_address
+            && continuation.memory_effects[0].value == 0
+            && continuation.memory_effects[1].segment == eon_title_segment
+            && continuation.memory_effects[1].offset == 0x0107
+            && continuation.memory_effects[1].value == 1
+            && continuation.first_int10
+            && continuation.first_int10->instruction_address == 0x046d
+            && continuation.first_int10->interrupt_number == 0x10
+            && continuation.first_int10->ah == 0x10
+            && continuation.first_int10->al == 0x10
+            && continuation.first_int10->bx == 0
+            && continuation.first_int10->cx == 0
+            && continuation.first_int10->ds == eon_title_segment
+            && continuation.first_int10->es == eon_title_segment
+            && continuation.first_int10->si == 0x014f
+            && continuation.first_int10->dh == 0);
+        auto wrong_loaded_state = function_four.execute(bytes, title_bytes,
+            driver_checkpoint, completed.checkpoint(), executed.checkpoint, eon_title_segment,
+            title_bytes[0x19c5], static_cast<std::uint8_t>(
+                bytes[profile.function_four_state_address] ^ 1U));
+        assert(!wrong_loaded_state.accepted && !wrong_loaded_state.checkpoint.first_int10);
+
+        eon::MillenniumDosVirtualVgaEonPaletteService palette_service;
+        const auto loaded_palette = std::span<const std::uint8_t>(title_bytes).subspan(0x4c, 48);
+        const auto palette = palette_service.execute(bytes, title_bytes, loaded_palette,
+            driver_checkpoint, completed.checkpoint(), continuation);
+        assert(palette.accepted
+            && palette.checkpoint.generation == generation
+            && palette.checkpoint.service_provenance
+                == eon::MillenniumDosVirtualVgaEonPaletteProvenance::eon_virtual_vga_palette_service
+            && palette.checkpoint.provenance == provenance
+            && palette.checkpoint.driver_kind == kind
+            && palette.checkpoint.driver_segment == segment
+            && palette.checkpoint.title_segment == eon_title_segment
+            && palette.checkpoint.title_sha256
+                == "3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6"
+            && palette.checkpoint.palette_sha256
+                == "9d1fdeadf710e7f0a6736f172415e15d7db87480588ec771327f30128afb43e9"
+            && palette.checkpoint.request_count == 16
+            && palette.checkpoint.remaining_loop_iterations_executed == 15
+            && palette.checkpoint.eon_palette_updated
+            && !palette.checkpoint.sdl_renderer_applied
+            && !palette.checkpoint.original_bios_observed
+            && !palette.checkpoint.observer_api_advanced
+            && palette.checkpoint.memory_effects.size() == 1
+            && palette.checkpoint.memory_effects[0].segment == eon_title_segment
+            && palette.checkpoint.memory_effects[0].offset == 0x0107
+            && palette.checkpoint.memory_effects[0].value == 1
+            && palette.checkpoint.next_dos_boundary
+            && palette.checkpoint.next_dos_boundary->instruction_address == 0x1b26
+            && palette.checkpoint.next_dos_boundary->return_address == 0x1b28
+            && palette.checkpoint.next_dos_boundary->interrupt_number == 0x21
+            && palette.checkpoint.next_dos_boundary->ah == 0x4a
+            && palette.checkpoint.next_dos_boundary->al == 0x01
+            && palette.checkpoint.next_dos_boundary->bx == 0x1000
+            && palette.checkpoint.next_dos_boundary->es == eon_title_segment
+            && !palette.checkpoint.next_dos_boundary->carry_known);
+        for (std::size_t index = 0; index < palette.checkpoint.palette.size(); ++index) {
+            const auto offset = 0x4c + index * 3U;
+            const auto& color = palette.checkpoint.palette[index];
+            assert(color.red == title_bytes[offset]
+                && color.green == title_bytes[offset + 1U]
+                && color.blue == title_bytes[offset + 2U]
+                && palette.checkpoint.writes[index].bios_instruction_address == 0x046d
+                && palette.checkpoint.writes[index].register_index == index
+                && palette.checkpoint.writes[index].source_address == 0x014c + index * 3U
+                && palette.checkpoint.writes[index].color == color);
+        }
+        auto wrong_palette = std::vector<std::uint8_t>(loaded_palette.begin(), loaded_palette.end());
+        wrong_palette[1] ^= 1U;
+        const auto rejected_palette = palette_service.execute(bytes, title_bytes, wrong_palette,
+            driver_checkpoint, completed.checkpoint(), continuation);
+        assert(!rejected_palette.accepted
+            && !rejected_palette.checkpoint.eon_palette_updated
+            && !rejected_palette.checkpoint.next_dos_boundary);
+
+        const auto exercise_memory_chain = [&](bool exhaust_arena) {
+            eon::MillenniumDosCompatibilityRunner runner(generation, 1,
+                eon_title_segment);
+            const auto process_allocation = runner.allocate_title_paragraphs(0x1000);
+            const auto environment_allocation = runner.allocate_title_paragraphs(2);
+            const auto driver_allocation = runner.allocate_title_paragraphs(
+                static_cast<std::uint32_t>((bytes.size() + 15U) / 16U));
+            assert(process_allocation.allocation && environment_allocation.allocation
+                && driver_allocation.allocation
+                && process_allocation.allocation->segment == eon_title_segment);
+            eon::MillenniumDosTitleComCompatibilityService process(title_bytes,
+                *process_allocation.allocation, *environment_allocation.allocation,
+                runner.next_sequence() - 1U);
+            if (exhaust_arena) {
+                const auto remaining = runner.remaining_title_paragraphs();
+                assert(remaining != 0);
+                const auto fill = runner.allocate_title_paragraphs(remaining);
+                assert(fill.allocation);
+            }
+            eon::MillenniumDosTitleMemoryEonCompatibilityService memory_service;
+            return memory_service.execute(title_bytes, palette.checkpoint,
+                process.checkpoint(), runner);
+        };
+        const auto memory_chain = exercise_memory_chain(false);
+        assert(memory_chain.accepted
+            && memory_chain.checkpoint.provenance
+                == eon::MillenniumDosTitleMemoryEonProvenance::eon_compatibility_paragraph_arena
+            && memory_chain.checkpoint.generation == generation
+            && memory_chain.checkpoint.resize_matched_eon_process_block
+            && memory_chain.checkpoint.oversized_allocation_failed_in_eon_arena
+            && memory_chain.checkpoint.invalid_free_failure_ignored
+            && memory_chain.checkpoint.completed_call_count == 5
+            && memory_chain.checkpoint.calls[0].ah == 0x4a
+            && memory_chain.checkpoint.calls[0].result_ax == 1
+            && !memory_chain.checkpoint.calls[0].carry
+            && memory_chain.checkpoint.calls[1].ah == 0x48
+            && memory_chain.checkpoint.calls[1].al == 1
+            && memory_chain.checkpoint.calls[1].result_ax == 8
+            && memory_chain.checkpoint.calls[1].carry
+            && memory_chain.checkpoint.calls[2].ah == 0x49
+            && memory_chain.checkpoint.calls[2].es == 8
+            && memory_chain.checkpoint.calls[2].result_ax == 9
+            && memory_chain.checkpoint.calls[2].carry
+            && memory_chain.checkpoint.calls[2].caller_ignores_carry
+            && memory_chain.checkpoint.calls[3].ah == 0x48
+            && memory_chain.checkpoint.calls[3].al == 9
+            && !memory_chain.checkpoint.calls[3].carry
+            && memory_chain.checkpoint.calls[4].ah == 0x48
+            && memory_chain.checkpoint.calls[4].bx == 0x0fa1
+            && !memory_chain.checkpoint.calls[4].carry
+            && memory_chain.checkpoint.stop
+                == eon::MillenniumDosTitleMemoryEonStop::next_file_open_request
+            && memory_chain.checkpoint.next_open_boundary
+            && memory_chain.checkpoint.next_open_boundary->instruction_address == 0x1af9
+            && memory_chain.checkpoint.next_open_boundary->ax == 0x3d00
+            && memory_chain.checkpoint.next_open_boundary->dx == 0x0e4e
+            && memory_chain.checkpoint.memory_writes.size() == 3
+            && !memory_chain.checkpoint.original_dos_observed
+            && !memory_chain.checkpoint.observer_api_advanced);
+        const auto failed_buffer = exercise_memory_chain(true);
+        assert(failed_buffer.accepted
+            && failed_buffer.checkpoint.stop
+                == eon::MillenniumDosTitleMemoryEonStop::first_buffer_allocation_failure
+            && failed_buffer.checkpoint.failure_address == 0x1c6a
+            && failed_buffer.checkpoint.completed_call_count == 4
+            && !failed_buffer.checkpoint.next_open_boundary
+            && failed_buffer.checkpoint.memory_writes.size() == 3
+            && failed_buffer.checkpoint.memory_writes[1].offset == 0x010e
+            && failed_buffer.checkpoint.memory_writes[2].offset == 0x1a9c);
+
+        const auto driver_paragraphs = static_cast<std::uint32_t>(
+            (bytes.size() + 15U) / 16U);
+        const auto constrained_end = static_cast<std::uint16_t>(0x3000U + 0x1000U
+            + 2U + driver_paragraphs + 0x1000U + 0x0fa1U);
+        eon::MillenniumDosCompatibilityRunner constrained_runner(generation, 1,
+            eon_title_segment, constrained_end);
+        const auto constrained_process_allocation =
+            constrained_runner.allocate_title_paragraphs(0x1000);
+        const auto constrained_environment_allocation =
+            constrained_runner.allocate_title_paragraphs(2);
+        const auto constrained_driver_allocation =
+            constrained_runner.allocate_title_paragraphs(driver_paragraphs);
+        assert(constrained_process_allocation.allocation
+            && constrained_environment_allocation.allocation
+            && constrained_driver_allocation.allocation);
+        eon::MillenniumDosTitleComCompatibilityService constrained_process(
+            title_bytes, *constrained_process_allocation.allocation,
+            *constrained_environment_allocation.allocation,
+            constrained_runner.next_sequence() - 1U);
+        eon::MillenniumDosTitleMemoryEonCompatibilityService constrained_memory_service;
+        const auto constrained_memory = constrained_memory_service.execute(title_bytes,
+            palette.checkpoint, constrained_process.checkpoint(), constrained_runner);
+        assert(constrained_memory.accepted
+            && constrained_memory.checkpoint.next_open_boundary
+            && constrained_memory.checkpoint.next_open_boundary->instruction_address == 0x1af9
+            && constrained_runner.remaining_title_paragraphs() == 0);
+        eon::MillenniumDosTitleFileEonCompatibilityService constrained_file_service;
+        const auto constrained_file = constrained_file_service.execute(title_bytes,
+            title_library_bytes, constrained_memory.checkpoint,
+            constrained_process.checkpoint(), constrained_runner);
+        assert(constrained_file.accepted
+            && constrained_file.checkpoint.stop
+                == eon::MillenniumDosTitleFileEonStop::sized_library_allocation_failure
+            && constrained_file.checkpoint.failure_address == 0x1c6a
+            && constrained_file.checkpoint.completed_call_count == 4
+            && !constrained_file.checkpoint.next_read_boundary
+            && constrained_file.checkpoint.calls[3].ax == 0x489e
+            && constrained_file.checkpoint.calls[3].result_ax == 8
+            && constrained_file.checkpoint.calls[3].carry
+            && constrained_file.checkpoint.memory_writes.size() == 1
+            && constrained_file.checkpoint.memory_writes[0].offset == 0x1a9c
+            && constrained_file.checkpoint.memory_writes[0].value == 8
+            && !constrained_file.checkpoint.original_dos_observed
+            && !constrained_file.checkpoint.observer_api_advanced);
+
+        auto wrong_generation = pending.checkpoint();
+        wrong_generation.generation += 1U;
+        eon::MillenniumDosVirtualVgaEonCompatibilityService rejected_vga(
+            generation,
+            eon::MillenniumDosVirtualVgaEonStartupContract::eon_host_initial_text_mode_03);
+        const auto rejected = rejected_vga.execute_function_zero(
+            bytes, title_bytes, driver_checkpoint, wrong_generation);
+        assert(!rejected.accepted && !rejected.backend_result
+            && rejected_vga.checkpoint().current_mode == 0x03
+            && rejected_vga.checkpoint().call_count == 0);
+        auto wrong_count_title = title_bytes;
+        wrong_count_title[0x19c4] = 2;
+        eon::MillenniumDosVirtualVgaEonCompatibilityService rejected_count_vga(
+            generation,
+            eon::MillenniumDosVirtualVgaEonStartupContract::eon_host_initial_text_mode_03);
+        const auto rejected_count = rejected_count_vga.execute_function_zero(
+            bytes, wrong_count_title, driver_checkpoint, pending.checkpoint());
+        assert(!rejected_count.accepted && !rejected_count.backend_result
+            && !rejected_count_vga.checkpoint().private_int91_return_created);
+    };
+    exercise_virtual_vga(mcga_bytes, eon::MillenniumDosVideoDriverKind::mcga,
+        eon::MillenniumDosVideoDriverEonProvenance::eon_portable_default_mcga,
+        77, 0x2200, 0x13, 40);
+    exercise_virtual_vga(ega_bytes, eon::MillenniumDosVideoDriverKind::ega640,
+        eon::MillenniumDosVideoDriverEonProvenance::eon_explicit_profile_preference,
+        78, 0x2300, 0x0e, 80);
+
     using FunctionSixClipSession = eon::MillenniumDosVideoFunctionSixClipSession;
     using FunctionSixClipState = eon::MillenniumDosVideoFunctionSixClipState;
     const std::uint16_t descriptor_es = 0x3210;
     const std::uint16_t descriptor_bx = 0xfff8;
+    const eon::MillenniumDosVideoFunctionSixEgaAddressSession ega_address(ega_bytes);
+    assert((ega_address.evaluate(0x0000, 0x0000)
+        == eon::MillenniumDosVideoFunctionSixEgaAddressOutcome{
+            0x0000, 0x0000, 0x0300, 0x0000, 0x0006, 0x03}));
+    assert((ega_address.evaluate(0x0001, 0x0001)
+        == eon::MillenniumDosVideoFunctionSixEgaAddressOutcome{
+            0x0001, 0x0001, 0x0310, 0x0050, 0x0004, 0x03}));
+    assert((ega_address.evaluate(0xffff, 0xffff)
+        == eon::MillenniumDosVideoFunctionSixEgaAddressOutcome{
+            0xffff, 0xffff, 0x03ef, 0x3faf, 0x0000, 0x03}));
+    using EgaRegisterSelect = eon::MillenniumDosVideoFunctionSixEgaRegisterSelectSession;
+    EgaRegisterSelect ega_register_select(ega_bytes, 0x3210, 0xfff8, 0x4000, 0x0100);
+    const eon::MillenniumDosVideoFunctionSixEgaByteRead ega_attribute_boundary{
+        1, 0x08be, 0x3210, 0x000a, 0};
+    assert(ega_register_select.byte_boundary()
+        && ega_register_select.byte_boundary()->sequence == ega_attribute_boundary.sequence
+        && ega_register_select.byte_boundary()->instruction_address
+            == ega_attribute_boundary.instruction_address
+        && ega_register_select.byte_boundary()->es == ega_attribute_boundary.es
+        && ega_register_select.byte_boundary()->offset == ega_attribute_boundary.offset);
+    ega_register_select.observe_attribute_byte({1, 0x08be, 0x3210, 0x000a, 0x01});
+    assert(ega_register_select.flags_boundary()
+        && ega_register_select.flags_boundary()->instruction_address == 0x08c4
+        && ega_register_select.flags_boundary()->ss == 0x4000
+        && ega_register_select.flags_boundary()->offset == 0x00fe);
+    ega_register_select.observe_flags_push({2, 0x08c4, 0x4000, 0x00fe, 0x0202});
+    assert(ega_register_select.state()
+            == eon::MillenniumDosVideoFunctionSixEgaRegisterSelectState::port_write_boundary
+        && ega_register_select.outcome()
+        && ega_register_select.outcome()->port_write_sequence == 3
+        && ega_register_select.outcome()->port_write_instruction_address == 0x08ce
+        && ega_register_select.outcome()->port == 0x03ce
+        && ega_register_select.outcome()->port_value == 0x0803
+        && ega_register_select.outcome()->flags_push.value == 0x0202);
+    EgaRegisterSelect ega_register_zero(ega_bytes, 0x3210, 0, 0x4000, 0);
+    ega_register_zero.observe_attribute_byte({1, 0x08be, 0x3210, 0x0012, 0});
+    ega_register_zero.observe_flags_push({2, 0x08c4, 0x4000, 0xfffe, 0x0246});
+    assert(ega_register_zero.outcome()
+        && ega_register_zero.outcome()->port_value == 0x0003);
+    EgaRegisterSelect ega_register_reject(ega_bytes, 0x3210, 0, 0x4000, 0x0100);
+    ega_register_reject.observe_attribute_byte({1, 0x08be, 0x3210, 0x0012, 0});
+    expect_rejected([&] {
+        ega_register_reject.observe_flags_push({2, 0x08c4, 0x4000, 0x00fe, 0x0202});
+    });
+    eon::MillenniumDosVideoFunctionSixEgaPrepareSession ega_prepare(
+        ega_bytes, *ega_register_select.outcome(), 0x3210, 0xfff8,
+        0x3210, 0x2345, 0x4000, 0x0100);
+    const std::array<eon::MillenniumDosVideoFunctionSixEgaMemoryRead, 9> ega_prepare_reads{{
+        {4,0x08cf,0x3210,0x0004,eon::MillenniumDosVideoFunctionSixEgaReadWidth::word,20,0},
+        {5,0x08d9,0x3210,0xfff8,eon::MillenniumDosVideoFunctionSixEgaReadWidth::far_pointer,0xfff8,0x5000},
+        {6,0x08dc,0x5000,0xfffc,eon::MillenniumDosVideoFunctionSixEgaReadWidth::word,0x0100,0},
+        {7,0x08df,0x5000,0xfffa,eon::MillenniumDosVideoFunctionSixEgaReadWidth::word,7,0},
+        {8,0x08eb,0x5000,0xfff8,eon::MillenniumDosVideoFunctionSixEgaReadWidth::word,9,0},
+        {9,0x08f3,0x3210,0x0002,eon::MillenniumDosVideoFunctionSixEgaReadWidth::word,12,0},
+        {10,0x08fb,0x5000,0xfffe,eon::MillenniumDosVideoFunctionSixEgaReadWidth::word,0x6000,0},
+        {11,0x0900,0x3210,0xfffe,eon::MillenniumDosVideoFunctionSixEgaReadWidth::word,18,0},
+        {12,0x0904,0x3210,0x0000,eon::MillenniumDosVideoFunctionSixEgaReadWidth::word,22,0}}};
+    for (const auto& read : ega_prepare_reads) ega_prepare.observe_read(read);
+    assert((ega_prepare.outcome()
+        && ega_prepare.outcome()->call_instruction_address == 0x0908
+        && ega_prepare.outcome()->source_buffer_offset == 0x0100
+        && ega_prepare.outcome()->source_segment == 0x6000
+        && ega_prepare.outcome()->source_height == 9
+        && ega_prepare.outcome()->source_width == 7
+        && ega_prepare.outcome()->width_groups == 2
+        && ega_prepare.outcome()->image_byte_count_low == 18
+        && ega_prepare.outcome()->bp_source_row_offset == 0x011d
+        && ega_prepare.outcome()->stack_writes[0]
+            == eon::MillenniumDosVideoFunctionSixEgaStackWrite{0x08f2,0x4000,0x00fc,2}
+        && ega_prepare.outcome()->stack_writes[1]
+            == eon::MillenniumDosVideoFunctionSixEgaStackWrite{0x08fb,0x4000,0x00fa,0x6000}
+        && ega_prepare.outcome()->cs_byte_count_write
+            == eon::MillenniumDosVideoFunctionSixEgaWordWrite{0x08ed,0x3210,0x01c3,18}
+        && ega_prepare.outcome()->address_helper_ax_input == 18
+        && ega_prepare.outcome()->address_helper_di_input == 22));
+    eon::MillenniumDosVideoFunctionSixEgaPrepareSession ega_prepare_reject(
+        ega_bytes, *ega_register_select.outcome(), 0x3210, 0xfff8,
+        0x3210, 0x2345, 0x4000, 0x0100);
+    ega_prepare_reject.observe_read(ega_prepare_reads[0]);
+    expect_rejected([&] {
+        ega_prepare_reject.observe_read({5,0x08d9,0x3210,0xfff8,
+            eon::MillenniumDosVideoFunctionSixEgaReadWidth::far_pointer,0xfff9,0x5000});
+    });
+    eon::MillenniumDosVideoFunctionSixEgaAddressCallSession ega_address_call(
+        ega_bytes, *ega_prepare.outcome());
+    assert((ega_address_call.call_boundary()
+        && *ega_address_call.call_boundary()
+            == eon::MillenniumDosVideoFunctionSixEgaAddressCallStackEffect{
+                13,0x0908,0x4000,0x00f8,0x090b}));
+    ega_address_call.observe_call_push({13,0x0908,0x4000,0x00f8,0x090b});
+    assert((ega_address_call.ret_boundary()
+        && *ega_address_call.ret_boundary()
+            == eon::MillenniumDosVideoFunctionSixEgaAddressCallStackEffect{
+                14,0x029a,0x4000,0x00f8,0x090b}));
+    ega_address_call.observe_helper_ret({14,0x029a,0x4000,0x00f8,0x090b});
+    assert(ega_address_call.outcome()
+        && ega_address_call.outcome()->registers.final_ax == 0x0325
+        && ega_address_call.outcome()->registers.final_di == 0x05a5
+        && ega_address_call.outcome()->final_sp == 0x00fa);
+    using EgaLookup = eon::MillenniumDosVideoFunctionSixEgaLookupSession;
+    using EgaLookupEffect = eon::MillenniumDosVideoFunctionSixEgaLookupStackEffect;
+    using EgaLookupByte = eon::MillenniumDosVideoFunctionSixEgaLookupByteRead;
+    using EgaLookupWord = eon::MillenniumDosVideoFunctionSixEgaLookupRead;
+    EgaLookup ega_lookup(ega_bytes, 0x0013, 0xabcd, 0x1234, {0x5000}, 0x4000, 0x0100);
+    assert((ega_lookup.call_boundary() && *ega_lookup.call_boundary()
+        == EgaLookupEffect{1,0x0917,0x4000,0x00fe,0x091a}));
+    ega_lookup.observe_call_push({1,0x0917,0x4000,0x00fe,0x091a});
+    assert((ega_lookup.threshold_boundary() && *ega_lookup.threshold_boundary()
+        == EgaLookupByte{2,0x0678,{0x5000},0x008a,0}));
+    ega_lookup.observe_byte_read({2,0x0678,{0x5000},0x008a,0x20});
+    assert((ega_lookup.stack_boundary() && *ega_lookup.stack_boundary()
+        == EgaLookupEffect{3,0x067e,0x4000,0x00fc,0xabcd}));
+    ega_lookup.observe_bx_push({3,0x067e,0x4000,0x00fc,0xabcd});
+    assert((ega_lookup.xlat_boundary() && *ega_lookup.xlat_boundary()
+        == EgaLookupByte{4,0x0682,{0x5000},0x00a1,0}));
+    ega_lookup.observe_byte_read({4,0x0682,{0x5000},0x00a1,0xff});
+    assert((ega_lookup.table_boundary() && *ega_lookup.table_boundary()
+        == EgaLookupWord{5,0x068e,{0x5000},0x006a,0}));
+    ega_lookup.observe_table_read({5,0x068e,{0x5000},0x006a,0x4321});
+    ega_lookup.observe_table_read({6,0x0690,{0x5000},0x006c,0x8765});
+    ega_lookup.observe_stack_effect({7,0x0693,0x4000,0x00fc,0xabcd});
+    ega_lookup.observe_stack_effect({8,0x0694,0x4000,0x00fe,0x091a});
+    assert(ega_lookup.outcome()
+        && ega_lookup.outcome()->table_offset == 0x006a
+        && ega_lookup.outcome()->final_ax == 0x4321
+        && ega_lookup.outcome()->final_dx == 0x8765
+        && ega_lookup.outcome()->final_bx == 0xabcd
+        && ega_lookup.outcome()->final_sp == 0x0100
+        && ega_lookup.outcome()->carry);
+    EgaLookup ega_lookup_overflow(
+        ega_bytes, 0x0013, 0x2222, 0x3333, {0x5000}, 0x4000, 0x0100);
+    ega_lookup_overflow.observe_call_push({1,0x0917,0x4000,0x00fe,0x091a});
+    ega_lookup_overflow.observe_byte_read({2,0x0678,{0x5000},0x008a,0x20});
+    ega_lookup_overflow.observe_bx_push({3,0x067e,0x4000,0x00fc,0x2222});
+    ega_lookup_overflow.observe_byte_read({4,0x0682,{0x5000},0x00a1,0x01});
+    assert(ega_lookup_overflow.table_boundary()
+        && ega_lookup_overflow.table_boundary()->offset == 0x0072);
+    // A positive XLAT result plus $6e does not wrap and clears CF.
+    ega_lookup_overflow.observe_table_read({5,0x068e,{0x5000},0x0072,0});
+    ega_lookup_overflow.observe_table_read({6,0x0690,{0x5000},0x0074,0});
+    ega_lookup_overflow.observe_stack_effect({7,0x0693,0x4000,0x00fc,0x2222});
+    ega_lookup_overflow.observe_stack_effect({8,0x0694,0x4000,0x00fe,0x091a});
+    assert(ega_lookup_overflow.outcome() && !ega_lookup_overflow.outcome()->carry);
+    using EgaAlignment = eon::MillenniumDosVideoFunctionSixEgaAlignmentSession;
+    using EgaAlignmentRead = eon::MillenniumDosVideoFunctionSixEgaAlignmentRead;
+    EgaAlignment ega_alignment(ega_bytes, *ega_lookup_overflow.outcome(), 0x3210, 0xfff8,
+        0x3210, 0x0200);
+    assert((ega_alignment.boundary() && *ega_alignment.boundary()
+        == EgaAlignmentRead{9,0x091e,0x3210,0x0000,0}));
+    ega_alignment.observe_read({9,0x091e,0x3210,0x0000,5});
+    ega_alignment.observe_read({10,0x0930,0x3210,0x0008,2});
+    ega_alignment.observe_read({11,0x0944,0x3210,0x0004,9});
+    const eon::MillenniumDosVideoFunctionSixEgaAlignmentByteWrite ega_first_mask{
+        0x092d,0x3210,0x01c5,0x3f};
+    const eon::MillenniumDosVideoFunctionSixEgaAlignmentByteWrite ega_second_mask{
+        0x0941,0x3210,0x01c6,0xfc};
+    assert(ega_alignment.outcome()
+        && ega_alignment.outcome()->endpoint
+            == eon::MillenniumDosVideoFunctionSixEgaAlignmentEndpoint::aligned_setup_boundary
+        && ega_alignment.outcome()->next_instruction_address == 0x0959
+        && ega_alignment.outcome()->final_di == 0x0200
+        && ega_alignment.outcome()->first_mask_write
+        && *ega_alignment.outcome()->first_mask_write == ega_first_mask
+        && ega_alignment.outcome()->second_mask_write
+        && *ega_alignment.outcome()->second_mask_write == ega_second_mask);
+    EgaAlignment ega_unaligned(ega_bytes, *ega_lookup_overflow.outcome(), 0x3210, 0xfff8,
+        0x3210, 0xffff);
+    ega_unaligned.observe_read({9,0x091e,0x3210,0x0000,5});
+    ega_unaligned.observe_read({10,0x0930,0x3210,0x0008,2});
+    ega_unaligned.observe_read({11,0x0944,0x3210,0x0004,8});
+    assert(ega_unaligned.outcome()
+        && ega_unaligned.outcome()->endpoint
+            == eon::MillenniumDosVideoFunctionSixEgaAlignmentEndpoint::unaligned_route
+        && ega_unaligned.outcome()->next_instruction_address == 0x0a5d
+        && ega_unaligned.outcome()->final_di == 0xffff);
+    EgaAlignment ega_carry(ega_bytes, *ega_lookup.outcome(), 0x3210, 0xfff8,
+        0x3210, 0x1234);
+    assert(ega_carry.state() == eon::MillenniumDosVideoFunctionSixEgaAlignmentState::complete
+        && ega_carry.outcome()
+        && ega_carry.outcome()->endpoint
+            == eon::MillenniumDosVideoFunctionSixEgaAlignmentEndpoint::carry_cleanup
+        && ega_carry.outcome()->next_instruction_address == 0x09ec
+        && ega_carry.outcome()->stack_adjustment == 8
+        && !ega_carry.boundary());
+    EgaLookup ega_lookup_failure(
+        ega_bytes, 0x0020, 0x4444, 0x5555, {0x5000}, 0x4000, 0x0100);
+    ega_lookup_failure.observe_call_push({1,0x0917,0x4000,0x00fe,0x091a});
+    ega_lookup_failure.observe_byte_read({2,0x0678,{0x5000},0x008a,0x20});
+    assert((ega_lookup_failure.stack_boundary() && *ega_lookup_failure.stack_boundary()
+        == EgaLookupEffect{3,0x0696,0x4000,0x00fe,0x091a}));
+    ega_lookup_failure.observe_stack_effect({3,0x0696,0x4000,0x00fe,0x091a});
+    assert(ega_lookup_failure.outcome() && ega_lookup_failure.outcome()->carry
+        && ega_lookup_failure.outcome()->final_sp == 0x0100
+        && ega_lookup_failure.outcome()->table_reads.empty());
     FunctionSixClipSession ega_clip(ega_bytes, eon::MillenniumDosVideoDriverKind::ega640,
         descriptor_es, descriptor_bx);
     const eon::MillenniumDosVideoFunctionSixClipBoundary ega_first_clip_read{

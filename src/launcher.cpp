@@ -189,6 +189,7 @@ std::string usage() {
         "  project-eon [--data|--data-dir <directory-or-archive>] --game millennium|deuteros\n"
         "               --platform dos|amiga|atari-st\n"
         "               [--release-language en|es] [--release-sha256 <64-lowercase-hex>]\n"
+        "               [--dos-video-profile ega640|mcga] (default: Eon portable MCGA)\n"
         "               [--presentation original|modern|custom] [--modern-pack <pack.eonmodern>]\n"
         "               [--graphics-preset clean|crt|cinematic|high-contrast|custom]\n"
         "               [--render-pacing vsync|120fps|uncapped]\n"
@@ -320,6 +321,14 @@ ParseResult parse_command_line(int argc, char** argv) {
         } else if (argument == "--platform") {
             request.platform = parse_platform(value);
             if (!request.platform) return {{}, "Unknown platform: " + std::string(value), false};
+        } else if (argument == "--dos-video-profile") {
+            if (value == "ega640")
+                request.dos_video_profile = MillenniumDosVideoProfilePreference::ega640;
+            else if (value == "mcga")
+                request.dos_video_profile = MillenniumDosVideoProfilePreference::mcga;
+            else
+                return {{}, "--dos-video-profile accepts ega640 or mcga", false};
+            request.dos_video_profile_explicit = true;
         } else if (argument == "--release-language") {
             if (value != "en" && value != "es") {
                 return {{}, "Unknown original release language: " + std::string(value), false};
@@ -449,6 +458,12 @@ ParseResult parse_command_line(int argc, char** argv) {
         return {{}, "--reference-trace-json requires --reference-trace", false};
     }
     if (request.platform && !request.game) return {{}, "--platform requires --game", false};
+    if (request.dos_video_profile_explicit
+        && (!request.game || *request.game != Game::millennium || !request.platform
+            || *request.platform != Platform::dos || request.inspect_data
+            || request.verify_game || request.inspect_save || request.reference_trace)) {
+        return {{}, "--dos-video-profile requires a direct Millennium DOS launch", false};
+    }
     if ((request.release_language || request.release_sha256) && (!request.game || !request.platform)) {
         return {{}, "--release-language and --release-sha256 require both --game and --platform", false};
     }
