@@ -13,6 +13,7 @@
 #include "engine/deuteros_amiga_trackdisk_eon_compatibility_service.hpp"
 #include "engine/deuteros_amiga_title_program_entry_session.hpp"
 #include "engine/deuteros_amiga_title_stage_session.hpp"
+#include "engine/deuteros_amiga_title_hit_selection_eon_compatibility_service.hpp"
 #include "engine/release_runtime.hpp"
 #include "engine/release_runtime_capability.hpp"
 #include "engine/menu_runtime_launch.hpp"
@@ -125,6 +126,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <vector>
 
@@ -1567,9 +1569,299 @@ int test_millennium_dos_title_runtime(const std::filesystem::path& root);
 int test_deuteros_amiga_exec_runtime(const std::filesystem::path& root);
 int test_millennium_dos_sdl_framebuffer_policy();
 
+int test_deuteros_amiga_title_hit_selection(const std::filesystem::path& root) {
+    constexpr std::string_view archive_sha256 =
+        "f4dc8dd1c27c5d389837783becd9b95ab09b78baf40e94e39e2b7e590e470e04";
+    constexpr std::string_view disk_sha256 =
+        "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38";
+    const auto releases = eon::find_release_archives(root);
+    const auto release = std::ranges::find_if(releases, [archive_sha256](const auto& item) {
+        return item.game == eon::Game::deuteros && item.platform == eon::Platform::amiga
+            && item.sha256 == archive_sha256;
+    });
+    if (release == releases.end()) {
+        std::cout << "SKIP: no hash-recognized English Deuteros Amiga Disk 1 archive\n";
+        return 77;
+    }
+    const auto media = eon::VerifiedReleaseMedia::open(*release);
+    const auto disk_bytes = media.extract(disk_sha256);
+    assert(disk_bytes);
+    const eon::AmigaAdf disk{std::span<const std::uint8_t>(*disk_bytes)};
+    const auto plan = eon::parse_deuteros_amiga_load_plan(disk);
+    const auto profile = eon::parse_deuteros_amiga_title_action_dispatch_profile(disk, plan);
+    const auto stage = disk.bytes(plan.title_stage.disk_offset, plan.title_stage.length);
+
+    const auto seed_memory = [&](const bool include_upper_record) {
+        eon::NativeRuntimeMemory memory;
+        constexpr std::array<std::pair<std::uint32_t, std::size_t>, 13> ranges{{
+            {0x13008, 2}, {0x1301a, 4}, {0x1301e, 2}, {0x13020, 4},
+            {0x214d8, 38}, {0x214fe, 28}, {0x2151a, 4}, {0x22292, 4},
+            {0x2229e, 2}, {0x222a0, 2}, {0x222ae, 4}, {0x20a13, 1},
+            {0x3f77c, 2},
+        }};
+        std::vector<eon::NativeRuntimeWriteEffect> effects;
+        std::size_t order = 1;
+        for (const auto& [address, size] : ranges) {
+            if (!include_upper_record && address == 0x13008) continue;
+            assert(address >= plan.title_stage.destination);
+            const auto offset = static_cast<std::size_t>(address - plan.title_stage.destination);
+            assert(offset <= stage.size() && size <= stage.size() - offset);
+            for (std::size_t index = 0; index < size; ++index) {
+                effects.push_back({order++,
+                    {eon::NativeRuntimeAddressSpace::linear, std::nullopt, address + index},
+                    eon::MemoryTransferElementWidth::byte,
+                    eon::NativeRuntimeByteOrder::big_endian, stage[offset + index]});
+            }
+        }
+        assert(memory.apply({"deuteros-hit-selection-test-stage-seed", true,
+            std::move(effects)}).accepted);
+        return memory;
+    };
+    const auto set_word = [](eon::NativeRuntimeMemory& memory, const std::string& id,
+        const std::uint32_t address, const std::uint16_t value) {
+        return memory.apply({id, true, {{1,
+            {eon::NativeRuntimeAddressSpace::linear, std::nullopt, address},
+            eon::MemoryTransferElementWidth::word,
+            eon::NativeRuntimeByteOrder::big_endian, value}}});
+    };
+    const auto read_word = [](const eon::NativeRuntimeMemory& memory,
+        const std::uint32_t address) -> std::optional<std::uint16_t> {
+        const auto bytes = memory.read_linear_range(address, 2);
+        if (!bytes) return std::nullopt;
+        return static_cast<std::uint16_t>(
+            (static_cast<std::uint16_t>((*bytes)[0]) << 8U) | (*bytes)[1]);
+    };
+    const auto read_long = [](const eon::NativeRuntimeMemory& memory,
+        const std::uint32_t address) -> std::optional<std::uint32_t> {
+        const auto bytes = memory.read_linear_range(address, 4);
+        if (!bytes) return std::nullopt;
+        return (static_cast<std::uint32_t>((*bytes)[0]) << 24U)
+            | (static_cast<std::uint32_t>((*bytes)[1]) << 16U)
+            | (static_cast<std::uint32_t>((*bytes)[2]) << 8U) | (*bytes)[3];
+    };
+
+    {
+        auto memory = seed_memory(true);
+        assert(set_word(memory, "deuteros-hit-upper-x", 0x1ffc8, 32).accepted);
+        assert(set_word(memory, "deuteros-hit-upper-y", 0x1ffce, 24).accepted);
+        eon::DeuterosAmigaTitleHitSelectionEonCompatibilityService service(7);
+        const auto upper = service.advance(1, 0x223f0, profile, stage,
+            plan.title_stage.destination, memory);
+        assert(upper.accepted && upper.outcome
+            && upper.outcome->branch == eon::DeuterosAmigaTitleHitMapBranch::upper
+            && upper.outcome->mouse_x == 32 && upper.outcome->mouse_y == 24
+            && upper.outcome->map_slot == 0
+            && upper.outcome->selector_identity == 0x1a
+            && upper.outcome->selector_index == 1
+            && upper.outcome->dispatch_target == 0x23f60
+            && upper.outcome->mode_flag_write_instruction_address == 0x22404
+            && upper.outcome->cursor_mode_write_instruction_address == 0x22414
+            && upper.outcome->map_slot_write_instruction_address == 0x22446
+            && upper.outcome->selector_index_write_instruction_address == 0x22458
+            && upper.outcome->selector_identity_write_instruction_address == 0x22468
+            && upper.outcome->selector_changed
+            && upper.outcome->stop_before_address == 0x2247e
+            && upper.outcome->caller_indirect_call_address == 0x2238e);
+        assert(read_word(memory, 0x222a0) == 0
+            && read_word(memory, 0x2229e) == 1
+            && read_long(memory, 0x22292) == 0x1a
+            && read_word(memory, 0x3f77c) == 4
+            && memory.read_byte({eon::NativeRuntimeAddressSpace::linear,
+                std::nullopt, 0x20a13}) == 0);
+
+        assert(set_word(memory, "deuteros-hit-upper-clear-x", 0x1ffc8, 32).accepted);
+        assert(set_word(memory, "deuteros-hit-upper-clear-y", 0x1ffce, 32).accepted);
+        const auto clear = service.advance(2, 0x223f0, profile, stage,
+            plan.title_stage.destination, memory);
+        assert(clear.accepted && clear.outcome
+            && clear.outcome->map_slot == 2
+            && clear.outcome->selector_identity == 0
+            && clear.outcome->selector_index == 0
+            && clear.outcome->map_slot_valid
+            && clear.outcome->map_slot_write_instruction_address == 0x22446
+            && clear.outcome->selector_index_write_instruction_address == 0x22458
+            && clear.outcome->selector_identity_write_instruction_address == 0x22468
+            && clear.outcome->selector_changed
+            && clear.outcome->stop_before_address == 0x22486
+            && read_long(memory, 0x22292) == 0);
+    }
+
+    {
+        auto memory = seed_memory(true);
+        assert(set_word(memory, "deuteros-hit-upper-same-x", 0x1ffc8, 32).accepted);
+        assert(set_word(memory, "deuteros-hit-upper-same-y", 0x1ffce, 24).accepted);
+        eon::DeuterosAmigaTitleHitSelectionEonCompatibilityService service(15);
+        const auto first = service.advance(1, 0x223f0, profile, stage,
+            plan.title_stage.destination, memory);
+        assert(first.accepted && first.outcome && first.outcome->selector_changed);
+        assert(set_word(memory, "deuteros-hit-upper-same-x2", 0x1ffc8, 32).accepted);
+        assert(set_word(memory, "deuteros-hit-upper-same-y2", 0x1ffce, 24).accepted);
+        const auto revision = memory.revision();
+        const auto same = service.advance(2, 0x223f0, profile, stage,
+            plan.title_stage.destination, memory);
+        assert(same.accepted && same.outcome && !same.outcome->selector_changed
+            && same.outcome->stop_before_address == 0x22466
+            && same.outcome->map_slot_write_instruction_address == 0x22446
+            && same.outcome->selector_index_write_instruction_address == 0x22458
+            && !same.outcome->selector_identity_write_instruction_address
+            && memory.revision() == revision + 1U
+            && read_word(memory, 0x222a0) == 0
+            && read_word(memory, 0x2229e) == 1
+            && read_long(memory, 0x22292) == 0x1a);
+    }
+
+    {
+        auto memory = seed_memory(true);
+        assert(set_word(memory, "deuteros-hit-lower-x", 0x1ffc8, 32).accepted);
+        assert(set_word(memory, "deuteros-hit-lower-y", 0x1ffce, 96).accepted);
+        eon::DeuterosAmigaTitleHitSelectionEonCompatibilityService service(8);
+        const auto lower = service.advance(1, 0x223f0, profile, stage,
+            plan.title_stage.destination, memory);
+        assert(lower.accepted && lower.outcome
+            && lower.outcome->branch == eon::DeuterosAmigaTitleHitMapBranch::lower
+            && lower.outcome->map_slot == 0
+            && lower.outcome->selector_identity == 0x0d
+            && lower.outcome->selector_index == 9
+            && lower.outcome->dispatch_target == 0x25128
+            && lower.outcome->mode_flag_write_instruction_address == 0x22404
+            && lower.outcome->cursor_mode_write_instruction_address == 0x2250e
+            && lower.outcome->map_slot_write_instruction_address == 0x22542
+            && lower.outcome->selector_index_write_instruction_address == 0x22558
+            && lower.outcome->selector_identity_write_instruction_address == 0x22568
+            && lower.outcome->stop_before_address == 0x2257a
+            && lower.outcome->caller_indirect_call_address == 0x2238e);
+    }
+
+    // The lower presence mask is $0bc1: slots 0, 6, 7, 8, 9 and 11 are
+    // active. The original arithmetic sets the selector word to 9 + slot;
+    // entries above 15 remain exact local state, with no admitted target.
+    for (const auto [slot, identity, table_index] : {
+            std::tuple<std::uint16_t, std::uint16_t, std::uint16_t>{0, 0x000d, 9},
+            {6, 0x000a, 15}, {7, 0x000c, 16}, {8, 0x0012, 17},
+            {9, 0x000b, 18}, {11, 0x0011, 20}}) {
+        auto memory = seed_memory(true);
+        const auto row = static_cast<std::uint16_t>(slot / 2U);
+        const auto x = static_cast<std::uint16_t>((slot & 1U) != 0 ? 64U : 32U);
+        const auto y = static_cast<std::uint16_t>(88U + row * 16U);
+        assert(set_word(memory, "deuteros-hit-lower-slot-x", 0x1ffc8, x).accepted);
+        assert(set_word(memory, "deuteros-hit-lower-slot-y", 0x1ffce, y).accepted);
+        const auto revision = memory.revision();
+        eon::DeuterosAmigaTitleHitSelectionEonCompatibilityService service(
+            static_cast<std::uint64_t>(100U + slot));
+        const auto selected = service.advance(1, 0x223f0, profile, stage,
+            plan.title_stage.destination, memory);
+        assert(selected.accepted && selected.outcome
+            && selected.outcome->map_slot == slot
+            && selected.outcome->selector_identity == identity
+            && selected.outcome->selector_index == table_index
+            && selected.outcome->dispatch_target
+                == (table_index < profile.target_addresses.size()
+                    ? std::optional<std::uint32_t>{profile.target_addresses[table_index]}
+                    : std::nullopt)
+            && read_word(memory, 0x222a0) == slot
+            && read_word(memory, 0x2229e) == table_index
+            && memory.revision() == revision + 1U);
+    }
+
+    {
+        auto memory = seed_memory(true);
+        assert(set_word(memory, "deuteros-hit-upper-bad-x", 0x1ffc8, 32).accepted);
+        assert(set_word(memory, "deuteros-hit-upper-bad-y", 0x1ffce, 24).accepted);
+        assert(memory.apply({"deuteros-hit-upper-pointer-mutation", true, {{1,
+            {eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0x1301a},
+            eon::MemoryTransferElementWidth::longword,
+            eon::NativeRuntimeByteOrder::big_endian, 0x1300a}}}).accepted);
+        const auto revision = memory.revision();
+        eon::DeuterosAmigaTitleHitSelectionEonCompatibilityService service(9);
+        const auto rejected = service.advance(1, 0x223f0, profile, stage,
+            plan.title_stage.destination, memory);
+        assert(!rejected.accepted && !rejected.outcome && memory.revision() == revision
+            && service.last_sequence() == 0);
+    }
+
+    {
+        auto memory = seed_memory(true);
+        assert(set_word(memory, "deuteros-hit-lower-bad-x", 0x1ffc8, 32).accepted);
+        assert(set_word(memory, "deuteros-hit-lower-bad-y", 0x1ffce, 96).accepted);
+        assert(memory.apply({"deuteros-hit-lower-link-mutation", true, {{1,
+            {eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0x13020},
+            eon::MemoryTransferElementWidth::longword,
+            eon::NativeRuntimeByteOrder::big_endian, 0x13022}}}).accepted);
+        const auto revision = memory.revision();
+        eon::DeuterosAmigaTitleHitSelectionEonCompatibilityService service(10);
+        const auto rejected = service.advance(1, 0x223f0, profile, stage,
+            plan.title_stage.destination, memory);
+        assert(!rejected.accepted && !rejected.outcome && memory.revision() == revision);
+    }
+
+    {
+        auto memory = seed_memory(true);
+        assert(set_word(memory, "deuteros-hit-underflow-x", 0x1ffc8, 32).accepted);
+        assert(set_word(memory, "deuteros-hit-underflow-y", 0x1ffce, 0x4f).accepted);
+        assert(set_word(memory, "deuteros-hit-underflow-previous-id", 0x22294, 0x1a).accepted);
+        // $2252c subtracts $58 in a word; Y=$4f..$57 underflows, then the
+        // $e row bound branches to $224f2 without a $222a0 write.
+        const auto old_slot = read_word(memory, 0x222a0);
+        assert(old_slot);
+        const auto revision = memory.revision();
+        eon::DeuterosAmigaTitleHitSelectionEonCompatibilityService service(14);
+        const auto underflow = service.advance(1, 0x223f0, profile, stage,
+            plan.title_stage.destination, memory);
+        assert(underflow.accepted && underflow.outcome
+            && underflow.outcome->branch == eon::DeuterosAmigaTitleHitMapBranch::lower
+            && !underflow.outcome->map_slot_valid
+            && underflow.outcome->selector_identity == 0
+            && underflow.outcome->selector_index_write_instruction_address == 0x224fe
+            && underflow.outcome->selector_identity_write_instruction_address == 0x22504
+            && !underflow.outcome->map_slot_write_instruction_address
+            && underflow.outcome->stop_before_address == 0x22486
+            && memory.revision() == revision + 1U
+            && read_word(memory, 0x222a0) == old_slot);
+    }
+
+    {
+        auto memory = seed_memory(false);
+        assert(set_word(memory, "deuteros-hit-upper-missing-x", 0x1ffc8, 32).accepted);
+        assert(set_word(memory, "deuteros-hit-upper-missing-y", 0x1ffce, 24).accepted);
+        const auto revision = memory.revision();
+        eon::DeuterosAmigaTitleHitSelectionEonCompatibilityService service(11);
+        const auto rejected = service.advance(1, 0x223f0, profile, stage,
+            plan.title_stage.destination, memory);
+        assert(!rejected.accepted && !rejected.outcome && memory.revision() == revision);
+    }
+
+    {
+        auto memory = seed_memory(true);
+        assert(set_word(memory, "deuteros-hit-descriptor-x", 0x1ffc8, 128).accepted);
+        assert(set_word(memory, "deuteros-hit-descriptor-y", 0x1ffce, 96).accepted);
+        const auto revision = memory.revision();
+        eon::DeuterosAmigaTitleHitSelectionEonCompatibilityService service(12);
+        const auto rejected = service.advance(1, 0x223f0, profile, stage,
+            plan.title_stage.destination, memory);
+        assert(!rejected.accepted && !rejected.outcome && memory.revision() == revision);
+    }
+
+    {
+        auto memory = seed_memory(true);
+        assert(set_word(memory, "deuteros-hit-mutated-x", 0x1ffc8, 32).accepted);
+        assert(set_word(memory, "deuteros-hit-mutated-y", 0x1ffce, 24).accepted);
+        auto altered_stage = std::vector<std::uint8_t>(stage.begin(), stage.end());
+        altered_stage[0x223f0 - plan.title_stage.destination + 0x20] ^= 1U;
+        const auto revision = memory.revision();
+        eon::DeuterosAmigaTitleHitSelectionEonCompatibilityService service(13);
+        const auto rejected = service.advance(1, 0x223f0, profile, altered_stage,
+            plan.title_stage.destination, memory);
+        assert(!rejected.accepted && !rejected.outcome && memory.revision() == revision);
+    }
+    std::cout << "PASS: hash-locked Deuteros upper/lower title hit maps stop before opaque dispatch\n";
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (argc == 3 && std::string_view(argv[1]) == "--direct-title-runtime")
         return test_millennium_dos_title_runtime(argv[2]);
+    if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-title-hit-selection")
+        return test_deuteros_amiga_title_hit_selection(argv[2]);
     if (argc == 2 && std::string_view(argv[1]) == "--millennium-dos-sdl-framebuffer")
         return test_millennium_dos_sdl_framebuffer_policy();
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-exec-runtime")
@@ -6040,6 +6332,24 @@ int main(int argc, char** argv) {
                 {0x21a40,0xbfe001,6,0}).accepted);
             hosted_opening.finish_source_revocation();
             assert(hosted_opening.snapshot().state == eon::NativeSessionState::menu);
+
+            eon::NativeSessionController delayed_opening_controller;
+            assert(delayed_opening_controller.launch_direct(opening_request, releases).accepted());
+            assert(delayed_opening_controller.start_deuteros_amiga_opening_scheduler(2'000));
+            for (std::uint64_t tick = 1; tick <= 90; ++tick) {
+                const auto advance = delayed_opening_controller
+                    .advance_deuteros_amiga_opening_scheduler(2'000 + tick * 20U);
+                assert(advance.events.size() == 1 && !advance.title_handoff);
+            }
+            assert(delayed_opening_controller.observe_input(
+                eon::RuntimeInputObservation::opening_input_held(true))
+                == eon::RuntimeInputDisposition::observed);
+            bool delayed_runtime_handoff = false;
+            for (std::uint64_t tick = 91; tick <= 346 && !delayed_runtime_handoff; ++tick) {
+                delayed_runtime_handoff = delayed_opening_controller
+                    .advance_deuteros_amiga_opening_scheduler(2'000 + tick * 20U).title_handoff;
+            }
+            assert(delayed_runtime_handoff);
 
             eon::NativeSessionController opening_controller;
             assert(opening_controller.launch_direct(opening_request, releases).accepted());
@@ -17345,6 +17655,25 @@ int main(int argc, char** argv) {
         assert(rejected);
     }
     const auto title_stage = eon::parse_deuteros_amiga_title_stage(system_disk, load_plan);
+    const auto title_actions = eon::parse_deuteros_amiga_title_action_dispatch_profile(
+        system_disk, load_plan);
+    assert(title_actions.coordinate_selector_address == 0x223f0
+        && title_actions.coordinate_selector_size == 0x370
+        && title_actions.coordinate_selector_sha256
+            == "82dadd8a4a30271e9051f57913a6281a9861c0ff5baa44f0b136443932ed922b");
+    {
+        auto altered_selector_disk = *amiga_disk1;
+        altered_selector_disk[0x6e000 + 0x223f0 - 0x13000 + 0x20] ^= 0x01;
+        bool rejected = false;
+        try {
+            const eon::AmigaAdf altered_disk(std::move(altered_selector_disk));
+            static_cast<void>(eon::parse_deuteros_amiga_title_action_dispatch_profile(
+                altered_disk, load_plan));
+        } catch (const std::runtime_error&) {
+            rejected = true;
+        }
+        assert(rejected);
+    }
     for (const auto offset : {0x7abeeU, 0x7ac2aU, 0x7aca4U}) {
         auto altered_selector_disk = *amiga_disk1;
         altered_selector_disk[offset] ^= 0x01;
@@ -19542,6 +19871,22 @@ int main(int argc, char** argv) {
     eon::DeuterosAmigaOpening live_input_opening(*amiga_disk1, *amiga_disk2);
     assert(live_input_opening.title_handoff_route().resource_relative_offset == 0x0b38);
     assert(live_input_opening.title_handoff_route().bootstrap_profile_value == 1);
+    {
+        // A player can press after the original splash has started. The
+        // recovered held signal must remain effective when the VM reaches
+        // its input wait later in the opening, rather than only when held
+        // from the first scheduler tick.
+        eon::DeuterosAmigaOpening delayed_input_opening(*amiga_disk1, *amiga_disk2);
+        for (std::size_t tick = 0; tick < 90; ++tick) {
+            const auto events = delayed_input_opening.tick(false);
+            assert(!events.title_handoff);
+        }
+        bool delayed_title_handoff = false;
+        for (std::size_t tick = 0; tick < 256 && !delayed_title_handoff; ++tick) {
+            delayed_title_handoff = delayed_input_opening.tick(true).title_handoff;
+        }
+        assert(delayed_title_handoff);
+    }
     std::optional<std::uint32_t> live_input_alternate;
     // Every checkpoint is an RGBA SHA-256 derived locally from the clean,
     // hash-recognised Amiga ADF. This covers the complete caller-proven held

@@ -3245,6 +3245,11 @@ public:
             0x389fa, load_service_.selector_word_address, 0x389fa};
     }
 
+    [[nodiscard]] bool title_load_reads_complete() const noexcept {
+        return load_doio_gate_ && load_doio_gate_->complete()
+            && observed_load_service_return_.has_value();
+    }
+
     [[nodiscard]] std::optional<DeuterosAmigaTitleLoadDoIoReturnPlan>
     observe_load_doio_return(const DeuterosAmigaObservedTitleLoadDoIoReturn& observation) {
         if (!observed_tail_exec_return_ || observed_load_service_return_ || !load_doio_gate_)

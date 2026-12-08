@@ -36,7 +36,8 @@ DeuterosAmigaInputDeviceEonResult
 DeuterosAmigaInputDeviceEonCompatibilityService::reject(std::string message) const {
     return {false, std::move(message), checkpoint_,
         DeuterosAmigaInputDeviceEonHostEventDisposition::ignored_by_eon_mapping,
-        0, std::nullopt, std::nullopt, std::nullopt};
+        0, std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+        std::nullopt, std::nullopt, std::nullopt};
 }
 
 DeuterosAmigaInputDeviceEonResult
@@ -54,7 +55,8 @@ DeuterosAmigaInputDeviceEonCompatibilityService::open_device(
     checkpoint_.stop_before_address = checkpoint_.add_handler_call_address;
     return {true, {}, checkpoint_,
         DeuterosAmigaInputDeviceEonHostEventDisposition::ignored_by_eon_mapping,
-        0, std::nullopt, std::nullopt, std::nullopt};
+        0, std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+        std::nullopt, std::nullopt, std::nullopt};
 }
 
 DeuterosAmigaInputDeviceEonResult
@@ -79,7 +81,8 @@ DeuterosAmigaInputDeviceEonCompatibilityService::add_handler(
     checkpoint_.stop_before_address = checkpoint_.callback_address;
     return {true, {}, checkpoint_,
         DeuterosAmigaInputDeviceEonHostEventDisposition::ignored_by_eon_mapping,
-        0, std::nullopt, std::nullopt, std::nullopt};
+        0, std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+        std::nullopt, std::nullopt, std::nullopt};
 }
 
 } // namespace eon

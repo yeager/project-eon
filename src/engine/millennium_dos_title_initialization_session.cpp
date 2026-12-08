@@ -134,6 +134,12 @@ void MillenniumDosTitleInitializationSession::advance_owned_descriptor_loop_call
     auto next = *this;
     next.effects_.insert(next.effects_.end(), {{0x1c20,"AX",word},
         {0x1c23,"AX",count},{0x1931,"CX",count},{0x1934,"AX",0x0013}});
+    next.eon_draw_outer_cx_initial_ = count;
+    next.eon_draw_outer_cx_remaining_ = count;
+    next.eon_draw_outer_pass_count_ = 0;
+    next.eon_draw_outer_loop_completed_ = false;
+    next.eon_draw_outer_pass_base_ = 0;
+    next.eon_draw_outer_terminal_address_ = 0x1c28;
     // The call and wrapper save registers on the guest stack; their storage
     // is not modeled. Function $13 has no established record-pointer ABI.
     next.boundary_ = {0x1937,0x0122,0x0127,0x91,0x0013,0,0,false,false};
@@ -165,6 +171,10 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_descriptor_r
         || boundary_.wrapper_address != 0x0122 || boundary_.interrupt_address != 0x0127
         || boundary_.interrupt != 0x91 || boundary_.function != 0x0013
         || boundary_.result_observed || interrupt.ax != 0x0008
+        || eon_draw_outer_cx_initial_ == 0 || eon_draw_outer_cx_initial_ > 32U
+        || eon_draw_outer_cx_remaining_ == 0
+        || eon_draw_outer_cx_remaining_ > eon_draw_outer_cx_initial_
+        || eon_draw_outer_loop_completed_
         || interrupt.dx != 0x03da || interrupt.di != 0x0026 || interrupt.ds == 0
         || interrupt.return_ip != 0x0129 || interrupt.return_cs != child_code_segment_
         || !ports_match) {
@@ -183,12 +193,72 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_descriptor_r
     state_ = MillenniumDosTitleInitializationState::descriptor_loop_draw_helper_boundary;
 }
 
+void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_post_input_call(
+    const std::uint64_t sequence,
+    const std::span<const std::uint8_t> exact_titles_executable) {
+    constexpr std::string_view expected_title_sha =
+        "3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6";
+    constexpr std::size_t call_offset = 0x1868;
+    constexpr std::size_t call_size = 7;
+    constexpr std::string_view expected_call_sha =
+        "964b6704df7b2a452669a3a4acbf934eaea023fc29343430e70b02b62c0d888f";
+    if (sequence != last_sequence_ + 1U
+        || state_ != MillenniumDosTitleInitializationState::
+            descriptor_loop_outer_wait_complete_boundary
+        || continuation_address_ != 0x1c28 || !eon_draw_outer_loop_completed_
+        || eon_draw_outer_pass_count_ != 5U
+        || exact_titles_executable.size() != 7022U
+        || to_hex(sha256(exact_titles_executable)) != expected_title_sha
+        || call_offset > exact_titles_executable.size()
+        || call_size > exact_titles_executable.size() - call_offset
+        || to_hex(sha256(exact_titles_executable.subspan(call_offset, call_size)))
+            != expected_call_sha
+        || exact_titles_executable[call_offset] != 0xb8
+        || exact_titles_executable[call_offset + 1U] != 0x05
+        || exact_titles_executable[call_offset + 2U] != 0x00
+        || exact_titles_executable[call_offset + 3U] != 0xe8
+        || exact_titles_executable[call_offset + 4U] != 0xc3
+        || exact_titles_executable[call_offset + 5U] != 0xff
+        || exact_titles_executable[call_offset + 6U] != 0x0e) {
+        throw std::runtime_error("Millennium EGA post-input call does not match the owned $1968 boundary");
+    }
+    auto next = *this;
+    next.effects_.insert(next.effects_.end(), {{0x1968,"AX",0x0005},
+        {0x196b,"CALL_TARGET",0x1931},{0x196e,"RETURN_IP",0x196e}});
+    next.eon_draw_outer_cx_initial_ = 5;
+    next.eon_draw_outer_cx_remaining_ = 5;
+    next.eon_draw_outer_pass_base_ = static_cast<std::uint16_t>(
+        eon_draw_outer_pass_base_ + eon_draw_outer_pass_count_);
+    next.eon_draw_outer_pass_count_ = 0;
+    next.eon_draw_outer_loop_completed_ = false;
+    next.eon_draw_outer_terminal_address_ = 0x196e;
+    next.eon_ega_draw_caller_.reset();
+    next.boundary_ = {0x1937,0x0122,0x0127,0x91,0x0013,0,0,false,false};
+    next.last_sequence_ = sequence;
+    next.continuation_address_ = 0x0127;
+    next.state_ = MillenniumDosTitleInitializationState::
+        descriptor_loop_wait_private_interrupt_boundary;
+    *this = std::move(next);
+}
+
 void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller(
     const std::uint64_t sequence, const std::uint64_t expected_generation,
     const std::span<const std::uint8_t> exact_titles_executable,
     const std::span<const std::uint8_t> exact_ega_driver,
     const std::uint16_t exact_ega_driver_segment,
     NativeRuntimeMemory& runtime_memory) {
+    advance_eon_owned_ega_draw_caller_iteration(sequence, expected_generation,
+        exact_titles_executable, exact_ega_driver, exact_ega_driver_segment,
+        0x1768, 0x000f, 0, runtime_memory);
+}
+
+void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller_iteration(
+    const std::uint64_t sequence, const std::uint64_t expected_generation,
+    const std::span<const std::uint8_t> exact_titles_executable,
+    const std::span<const std::uint8_t> exact_ega_driver,
+    const std::uint16_t exact_ega_driver_segment,
+    const std::uint16_t row_si, const std::uint16_t row_cx,
+    const unsigned row_index, NativeRuntimeMemory& runtime_memory) {
     constexpr std::string_view expected_title_sha =
         "3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6";
     constexpr std::size_t draw_helper_file_offset = 0x1612U;
@@ -215,14 +285,25 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller(
         "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a";
     constexpr std::size_t function_six_table_entry = 0x2c;
     constexpr std::uint16_t function_six_handler = 0x08a6;
-    if (state_ != MillenniumDosTitleInitializationState::descriptor_loop_draw_helper_boundary
+    const bool first_row = row_index == 0;
+    const bool valid_entry = first_row
+        ? state_ == MillenniumDosTitleInitializationState::descriptor_loop_draw_helper_boundary
+            && !eon_ega_draw_caller_ && row_si == draw_table_segment_offset && row_cx == 15
+        : state_ == MillenniumDosTitleInitializationState::descriptor_loop_function_six_call_boundary
+            && eon_ega_draw_caller_ && eon_ega_draw_caller_->eon_draw_loop_tail_completed
+            && (eon_ega_draw_caller_->eon_draw_loop_row_index + 1U) == row_index
+            && eon_ega_draw_caller_->eon_draw_loop_next_si == row_si
+            && eon_ega_draw_caller_->eon_draw_loop_next_cx == row_cx
+            && row_si == static_cast<std::uint16_t>(draw_table_segment_offset + 4U * row_index)
+            && row_cx == 15U - row_index;
+    if (!valid_entry || row_index >= 15
         || sequence != last_sequence_ + 1U || expected_generation == 0
         || !eon_ega_retrace_result_
         || eon_ega_retrace_result_->generation != expected_generation
         || eon_ega_retrace_result_->provenance
             != MillenniumDosTitleEgaRetraceEonProvenance::host_display_tick
         || eon_ega_retrace_result_->host_vblank_tick == 0
-        || continuation_address_ != 0x193a || eon_ega_draw_caller_
+        || (first_row && continuation_address_ != 0x193a)
         || exact_titles_executable.size() != 7'022
         || to_hex(sha256(exact_titles_executable)) != expected_title_sha
         || exact_titles_executable.size() - draw_helper_file_offset < draw_helper_size
@@ -282,17 +363,18 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller(
     // directly to $174a, so this reached row is read from the hash-bound
     // 15-record table at TITLES.EXE+$1668; it does not execute $1745's
     // separate CS:$170c+AX lookup path.
-    const auto first_table_word = read_word(draw_table_segment_offset);
+    const auto first_table_word = read_word(row_si);
     const auto second_table_word = read_word(
-        static_cast<std::uint16_t>(draw_table_segment_offset + 2U));
+        static_cast<std::uint16_t>(row_si + 2U));
+    const auto row_file_offset = draw_table_file_offset + 4U * row_index;
     if (!first_table_word || !second_table_word
         || *first_table_word != static_cast<std::uint16_t>(
-            exact_titles_executable[draw_table_file_offset]
-            | (static_cast<std::uint16_t>(exact_titles_executable[draw_table_file_offset + 1U])
+            exact_titles_executable[row_file_offset]
+            | (static_cast<std::uint16_t>(exact_titles_executable[row_file_offset + 1U])
                 << 8U))
         || *second_table_word != static_cast<std::uint16_t>(
-            exact_titles_executable[draw_table_file_offset + 2U]
-            | (static_cast<std::uint16_t>(exact_titles_executable[draw_table_file_offset + 3U])
+            exact_titles_executable[row_file_offset + 2U]
+            | (static_cast<std::uint16_t>(exact_titles_executable[row_file_offset + 3U])
                 << 8U))) {
         throw std::runtime_error(
             "Eon EGA draw caller lacks its exact owned first TITLES.EXE row");
@@ -392,7 +474,8 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller(
             const auto& write = *clip.outcome()->write;
             NativeRuntimeEffectBatch clip_batch{
                 "millennium-dos-title-eon-ega-function-six-clip-"
-                    + std::to_string(expected_generation), true,
+                    + std::to_string(expected_generation) + "-"
+                    + std::to_string(row_index), true,
                 {{1,{NativeRuntimeAddressSpace::dos_segmented,write.es,write.offset},
                     MemoryTransferElementWidth::word,NativeRuntimeByteOrder::little_endian,
                     write.value}}};
@@ -448,6 +531,13 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller(
         0x1764,0x0122,0x0127,0x0006,
         child_code_segment_,0xd9f8,0xd9e6,0x0000,
         static_cast<std::uint16_t>(function_six_table_entry),function_six_handler,false};
+    next.eon_ega_draw_caller_->eon_draw_loop_iteration =
+        static_cast<std::uint16_t>(row_index);
+    next.eon_ega_draw_caller_->eon_draw_loop_row_index =
+        static_cast<std::uint16_t>(row_index);
+    next.eon_ega_draw_caller_->eon_draw_loop_outer_pass =
+        static_cast<std::uint16_t>(next.eon_draw_outer_pass_base_
+            + next.eon_draw_outer_pass_count_);
     next.eon_ega_draw_caller_->eon_function_six_handler_initial_sp = function_six_handler_sp;
     next.eon_ega_draw_caller_->eon_function_six_next_instruction = function_six_next_instruction;
     next.eon_ega_draw_caller_->eon_function_six_descriptor_x = function_six_x;
@@ -470,13 +560,13 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller(
             descriptor_loop_draw_source_boundary;
     }
     next.effects_.reserve(next.effects_.size() + 24);
-    next.effects_.insert(next.effects_.end(), {{0x191c,"SI",draw_table_segment_offset},
+    next.effects_.insert(next.effects_.end(), {{0x191c,"SI",row_si},
         {0x18f9,"AX",selector_address},{0x1909,"AL",*selector_byte},
         {0x190b,"AX",selector},{0x1924,"AL",selector},
-        {0x1712,"AX",buffer_offset},{0x171e,"SI",draw_table_segment_offset},
+        {0x1712,"AX",buffer_offset},{0x171e,"SI",row_si},
         {0x1720,"DS",child_code_segment_},{0x1722,"ES",child_code_segment_},
-        {0x174a,"AX",*first_table_word},{0x174a,"SI",draw_table_segment_offset + 2U},
-        {0x174f,"AX",*second_table_word},{0x174f,"SI",draw_table_segment_offset + 4U},
+        {0x174a,"AX",*first_table_word},{0x174a,"SI",static_cast<std::uint16_t>(row_si + 2U)},
+        {0x174f,"AX",*second_table_word},{0x174f,"SI",static_cast<std::uint16_t>(row_si + 4U)},
         {0x1754,"DI",0x133d},{0x1757,"SI",0x1357}});
     if (first_dimension)
         next.effects_.insert(next.effects_.end(), {{0x175a,"SI",0x1359},
@@ -495,6 +585,23 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller(
         next.effects_.push_back({0x08a6,"DESCRIPTOR_X",function_six_x});
         next.effects_.push_back({0x08a6,"DESCRIPTOR_WIDTH",function_six_width});
         next.effects_.push_back({0x08ba,"CLIPPED_WIDTH",function_six_clipped_width});
+    }
+    if (!first_row && first_dimension && second_dimension) {
+        NativeRuntimeEffectBatch restore_dimensions{
+            "millennium-dos-title-eon-ega-row-dimensions-"
+                + std::to_string(expected_generation) + "-"
+                + std::to_string(eon_draw_outer_pass_base_ + eon_draw_outer_pass_count_) + "-"
+                + std::to_string(row_index), true,
+            {{1,{NativeRuntimeAddressSpace::dos_segmented,child_code_segment_,0x133d},
+                MemoryTransferElementWidth::word,NativeRuntimeByteOrder::little_endian,*first_dimension},
+             {2,{NativeRuntimeAddressSpace::dos_segmented,child_code_segment_,0x133f},
+                MemoryTransferElementWidth::word,NativeRuntimeByteOrder::little_endian,*second_dimension}}};
+        const auto restored = next_memory.apply(restore_dimensions);
+        if (!restored.accepted) throw std::runtime_error(restored.error);
+        next.memory_effects_.push_back({0x175a,0x133d,
+            MillenniumDosTitleInitializationEffectWidth::word,*first_dimension});
+        next.memory_effects_.push_back({0x175b,0x133f,
+            MillenniumDosTitleInitializationEffectWidth::word,*second_dimension});
     }
     *this = std::move(next);
     runtime_memory = std::move(next_memory);
@@ -586,7 +693,8 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_function_six
     }
     const auto flags_applied = memory.apply({
         "millennium-dos-title-eon-ega-function-six-pushf-"
-            + std::to_string(expected_generation),true,{{1,
+            + std::to_string(expected_generation) + "-"
+            + std::to_string(eon_ega_draw_rows_.size()),true,{{1,
             {NativeRuntimeAddressSpace::dos_segmented,descriptor_es,stack_after_pushf},
             MemoryTransferElementWidth::word,NativeRuntimeByteOrder::little_endian,flags}}});
     if (!flags_applied.accepted) throw std::runtime_error(flags_applied.error);
@@ -626,7 +734,8 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_function_six
     const auto& prepared = *prepare.outcome();
     NativeRuntimeEffectBatch setup_writes{
         "millennium-dos-title-eon-ega-function-six-prepare-"
-            + std::to_string(expected_generation),true,{}};
+            + std::to_string(expected_generation) + "-"
+            + std::to_string(eon_ega_draw_rows_.size()),true,{}};
     for (const auto& write : prepared.stack_writes) {
         setup_writes.effects.push_back({setup_writes.effects.size()+1U,
             {NativeRuntimeAddressSpace::dos_segmented,write.segment,write.offset},
@@ -660,7 +769,8 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_function_six
     if (!push) throw std::runtime_error("Eon EGA function-six address helper call is absent");
     const auto push_applied = memory.apply({
         "millennium-dos-title-eon-ega-address-helper-call-"
-            + std::to_string(expected_generation),true,{{1,
+            + std::to_string(expected_generation) + "-"
+            + std::to_string(eon_ega_draw_rows_.size()),true,{{1,
             {NativeRuntimeAddressSpace::dos_segmented,push->ss,push->offset},
             MemoryTransferElementWidth::word,NativeRuntimeByteOrder::little_endian,push->value}}});
     if (!push_applied.accepted) throw std::runtime_error(push_applied.error);
@@ -696,7 +806,8 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_function_six
     const auto lookup_sp = static_cast<std::uint16_t>(address_call.outcome()->final_sp - 2U);
     const auto width_push_applied = memory.apply({
         "millennium-dos-title-eon-ega-lookup-width-push-"
-            + std::to_string(expected_generation),true,{{1,
+            + std::to_string(expected_generation) + "-"
+            + std::to_string(eon_ega_draw_rows_.size()),true,{{1,
             {NativeRuntimeAddressSpace::dos_segmented,descriptor_es,lookup_sp},
             MemoryTransferElementWidth::word,NativeRuntimeByteOrder::little_endian,
             *descriptor_lookup_word}}});
@@ -717,7 +828,8 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_function_six
     if (!call_push) throw std::runtime_error("Eon EGA lookup CALL boundary is absent");
     const auto lookup_call_applied = memory.apply({
         "millennium-dos-title-eon-ega-lookup-call-"
-            + std::to_string(expected_generation),true,{{1,
+            + std::to_string(expected_generation) + "-"
+            + std::to_string(eon_ega_draw_rows_.size()),true,{{1,
             {NativeRuntimeAddressSpace::dos_segmented,call_push->ss,call_push->offset},
             MemoryTransferElementWidth::word,NativeRuntimeByteOrder::little_endian,
             call_push->value}}});
@@ -754,7 +866,8 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_function_six
         if (stack_effect->instruction_address == 0x067e) {
             const auto applied = memory.apply({
                 "millennium-dos-title-eon-ega-lookup-bx-push-"
-                    + std::to_string(expected_generation),true,{{1,
+                    + std::to_string(expected_generation) + "-"
+                    + std::to_string(eon_ega_draw_rows_.size()),true,{{1,
                     {NativeRuntimeAddressSpace::dos_segmented,stack_effect->ss,
                         stack_effect->offset},MemoryTransferElementWidth::word,
                     NativeRuntimeByteOrder::little_endian,stack_effect->value}}});
@@ -792,7 +905,8 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_function_six
         const std::string_view suffix) {
         const auto applied = memory.apply({
             "millennium-dos-title-eon-ega-alignment-" + std::string(suffix) + "-"
-                + std::to_string(expected_generation),true,{{1,
+                + std::to_string(expected_generation) + "-"
+                + std::to_string(eon_ega_draw_rows_.size()),true,{{1,
                 {NativeRuntimeAddressSpace::dos_segmented,write.cs,write.offset},
                 MemoryTransferElementWidth::byte,NativeRuntimeByteOrder::little_endian,
                 write.value}}});
@@ -807,6 +921,7 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_function_six
 
     std::uint16_t active_next_instruction = alignment.outcome()->next_instruction_address;
     std::optional<MillenniumDosVideoFunctionSixEgaSetupOutcome> aligned_setup;
+    std::optional<MillenniumDosEgaUnalignedEntryOutcome> unaligned_entry;
     if (alignment.outcome()->endpoint
             == MillenniumDosVideoFunctionSixEgaAlignmentEndpoint::aligned_setup_boundary) {
         const auto stack_pointer = lookup.outcome()->final_sp;
@@ -855,7 +970,8 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_function_six
         if (aligned_setup->cleanup_path) {
             const auto writes_applied = memory.apply({
                 "millennium-dos-title-eon-ega-aligned-mask-cleanup-"
-                    + std::to_string(expected_generation),true,{{1,
+                    + std::to_string(expected_generation) + "-"
+                    + std::to_string(eon_ega_draw_rows_.size()),true,{{1,
                     {NativeRuntimeAddressSpace::dos_segmented,exact_ega_driver_segment,0x01c5},
                     MemoryTransferElementWidth::byte,NativeRuntimeByteOrder::little_endian,
                     aligned_setup->first_mask},{2,
@@ -881,6 +997,14 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_function_six
             {0x0990,"SP",aligned_setup->stack_pointer},
             {0x0990,"NEXT_IP",aligned_setup->next_instruction_address}});
         active_next_instruction = aligned_setup->next_instruction_address;
+    } else if (alignment.outcome()->endpoint
+            == MillenniumDosVideoFunctionSixEgaAlignmentEndpoint::unaligned_route) {
+        unaligned_entry = MillenniumDosEgaUnalignedEntrySession::derive(
+            exact_ega_driver,memory,exact_ega_driver_segment,descriptor_es,descriptor_bx,
+            descriptor_es,lookup.outcome()->final_sp,lookup.outcome()->final_dx,
+            alignment.outcome()->final_di,lookup.outcome()->final_ax,
+            caller.eon_function_six_flags_push,prepared,
+            *alignment.outcome());
     }
 
     auto& next_caller = *next.eon_ega_draw_caller_;
@@ -889,6 +1013,7 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_function_six
     next_caller.eon_function_six_source_segment = prepared.source_segment;
     next_caller.eon_function_six_source_offset = prepared.source_buffer_offset;
     next_caller.eon_function_six_source_width = prepared.source_width;
+    next_caller.eon_function_six_source_width_groups = prepared.width_groups;
     next_caller.eon_function_six_source_height = prepared.source_height;
         next_caller.eon_function_six_source_plane_stride = prepared.image_byte_count_low;
     next_caller.eon_function_six_row_offset = prepared.bp_source_row_offset;
@@ -899,10 +1024,16 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_function_six
     next_caller.eon_function_six_lookup_initial_dx = lookup.outcome()->initial_dx;
     next_caller.eon_function_six_lookup_dx = lookup.outcome()->final_dx;
     next_caller.eon_function_six_lookup_table_offset = lookup.outcome()->table_offset.value_or(0);
+    next_caller.eon_function_six_lookup_final_sp = lookup.outcome()->final_sp;
     next_caller.eon_function_six_lookup_di = address_call.outcome()->registers.final_di;
     next_caller.eon_function_six_alignment_di = alignment.outcome()->final_di;
+    if (!alignment.outcome()->first_mask_write || !alignment.outcome()->second_mask_write)
+        throw std::runtime_error("Eon EGA alignment masks are absent");
+    next_caller.eon_function_six_first_mask = alignment.outcome()->first_mask_write->value;
+    next_caller.eon_function_six_second_mask = alignment.outcome()->second_mask_write->value;
     next_caller.eon_function_six_alignment_next_instruction =
         alignment.outcome()->next_instruction_address;
+    next_caller.eon_function_six_unaligned_entry = std::move(unaligned_entry);
     if (aligned_setup) {
         next_caller.eon_function_six_destination_segment = aligned_setup->destination_segment;
         next_caller.eon_function_six_destination_offset = aligned_setup->destination_offset;
@@ -983,7 +1114,8 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_planar_copy(
     const auto& output = copy.outcome();
     NativeRuntimeEffectBatch batch{
         "millennium-dos-title-eon-ega-planar-copy-"
-            + std::to_string(expected_generation),true,{}};
+            + std::to_string(expected_generation) + "-"
+            + std::to_string(eon_ega_draw_rows_.size()),true,{}};
     batch.effects.reserve(output.writes.size());
     for (const auto& write : output.writes) {
         batch.effects.push_back({batch.effects.size() + 1U,
@@ -999,6 +1131,8 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_planar_copy(
     next_caller.eon_function_six_copy_height = output.height;
     next_caller.eon_function_six_plane_write_count =
         static_cast<std::uint32_t>(output.writes.size());
+    next_caller.eon_function_six_unknown_masked_write_count =
+        output.unknown_masked_write_count;
     next_caller.eon_function_six_plane_write_sha256 = output.copied_source_sha256;
     next_caller.eon_function_six_next_instruction = output.next_instruction_address;
     next.effects_.push_back({0x099a,"EGA_PLANAR_COPY_WRITES",
@@ -1008,6 +1142,666 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_planar_copy(
     next.continuation_address_ = output.next_instruction_address;
     *this = std::move(next);
     runtime_memory = std::move(memory);
+}
+
+void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_unaligned_first_xchg(
+    const std::uint64_t sequence, const std::uint64_t expected_generation,
+    const std::span<const std::uint8_t> exact_ega_driver,
+    MillenniumDosVirtualVgaEonCompatibilityService& virtual_vga,
+    NativeRuntimeMemory& runtime_memory) {
+    if (expected_generation == 0 || sequence != last_sequence_ + 1U
+        || state_ != MillenniumDosTitleInitializationState::descriptor_loop_function_six_call_boundary
+        || !eon_ega_draw_caller_
+        || eon_ega_draw_caller_->generation != expected_generation
+        || !eon_ega_draw_caller_->eon_function_six_prefix_completed
+        || !eon_ega_draw_caller_->eon_function_six_alignment_completed
+        || eon_ega_draw_caller_->eon_function_six_alignment_next_instruction != 0x0a5d
+        || eon_ega_draw_caller_->eon_function_six_next_instruction != 0x0a5d
+        || !eon_ega_draw_caller_->eon_function_six_unaligned_entry
+        || eon_ega_draw_caller_->eon_function_six_unaligned_first_xchg
+        || virtual_vga.checkpoint().generation != expected_generation
+        || virtual_vga.checkpoint().current_mode != 0x0e
+        || virtual_vga.checkpoint().ega_mode_register_profile
+            != MillenniumDosVirtualVgaEonModeRegisterProfile::ega_mode_0e_reference_defaults
+        || (virtual_vga.checkpoint().ega_mode_graphics_controller_known_mask & 0x007fU)
+            != 0x007fU
+        || (virtual_vga.checkpoint().ega_sequencer_known_mask & (1U << 2U)) == 0) {
+        throw std::runtime_error("Detached Eon EGA unaligned first-XCHG continuation");
+    }
+    auto next = *this;
+    auto memory = runtime_memory;
+    auto vga = virtual_vga.checkpoint();
+    auto& caller = *next.eon_ega_draw_caller_;
+    constexpr std::uint16_t descriptor_bx = 0x1349;
+    const auto read_word = [&](const std::uint16_t segment, const std::uint16_t offset)
+        -> std::optional<std::uint16_t> {
+        const auto low = memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+            segment,offset});
+        const auto high = memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+            segment,static_cast<std::uint16_t>(offset + 1U)});
+        if (!low || !high) return std::nullopt;
+        return static_cast<std::uint16_t>(*low
+            | (static_cast<std::uint16_t>(*high) << 8U));
+    };
+    const auto x = read_word(caller.required_source_segment,
+        static_cast<std::uint16_t>(descriptor_bx + 8U));
+    const auto y = read_word(caller.required_source_segment,
+        static_cast<std::uint16_t>(descriptor_bx + 0x0cU));
+    if (!x || !y || *x != caller.eon_function_six_descriptor_x
+        || (((*x ^ *y) & 3U) == 0)) {
+        throw std::runtime_error("Eon EGA unaligned descriptor coordinates changed");
+    }
+    const auto x_phase = static_cast<std::uint8_t>(*x & 3U);
+    const auto y_phase = static_cast<std::uint8_t>(*y & 3U);
+    const auto shift_count = static_cast<std::uint8_t>(
+        ((x_phase - y_phase) & 3U) * 2U);
+    auto source_offset = caller.eon_function_six_row_offset;
+    // $0a68 decrements SI; the borrow path at $0a6d increments it back.
+    if (x_phase >= y_phase) {
+        if (source_offset == 0)
+            throw std::runtime_error("Eon EGA unaligned source adjustment underflows");
+        --source_offset;
+    }
+    const auto first_mask = memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+        caller.eon_function_six_code_segment,0x01c5});
+    const auto plane_bitmap = memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+        caller.eon_function_six_code_segment,0x0193});
+    const auto& entry = *caller.eon_function_six_unaligned_entry;
+    if (!first_mask || !plane_bitmap
+        || *first_mask != static_cast<std::uint8_t>(0xffU >> (x_phase * 2U))) {
+        throw std::runtime_error("Eon EGA unaligned first mask or plane bitmap is unknown");
+    }
+    // $0a8e initializes CH=1 and AX=$0102; the first $0abd OUT therefore
+    // selects sequencer map mask 1. $0aae tests the same plane bit first.
+    constexpr std::uint8_t first_plane_mask = 0x01;
+    if (entry.entry_instruction_address != 0x0a5d
+        || entry.next_instruction_address != 0x0aae
+        || entry.mask_cleanup_taken
+        || entry.destination_segment != caller.eon_function_six_lookup_dx
+        || entry.destination_offset != caller.eon_function_six_alignment_di
+        || entry.source_offset != source_offset
+        || entry.shift_count != shift_count
+        || entry.selected_plane_mask != first_plane_mask
+        || !entry.selected_plane
+        || (*plane_bitmap & first_plane_mask) == 0
+        || caller.eon_function_six_lookup_dx != 0xa000
+        || caller.eon_function_six_alignment_di >= 16'000U
+        || vga.ega_graphics_controller_write_count
+            == std::numeric_limits<std::uint64_t>::max()) {
+        throw std::runtime_error("Eon EGA unaligned first plane is outside the owned mode-$0e path");
+    }
+
+    const auto map_mask_write = virtual_vga.execute_ega_unaligned_map_mask_write(
+        exact_ega_driver,expected_generation,first_plane_mask);
+    if (!map_mask_write.accepted)
+        throw std::runtime_error(map_mask_write.error.empty()
+            ? "Eon EGA unaligned sequencer map-mask write was rejected"
+            : map_mask_write.error);
+    if (*first_mask == 0xffU)
+        throw std::runtime_error("Eon EGA unaligned first byte has no admitted first-edge write");
+    const auto bit_mask_write = virtual_vga.execute_ega_unaligned_bit_mask_write(
+        exact_ega_driver,expected_generation,0x0adc,*first_mask);
+    if (!bit_mask_write.accepted)
+        throw std::runtime_error(bit_mask_write.error.empty()
+            ? "Eon EGA unaligned graphics bit-mask write was rejected"
+            : bit_mask_write.error);
+    vga = virtual_vga.checkpoint();
+
+    MillenniumDosEgaLatchRegisterState registers;
+    registers.graphics_controller = vga.ega_mode_graphics_controller_registers;
+    registers.graphics_controller[8] = *first_mask == 0xffU ? 0xffU : *first_mask;
+    registers.graphics_controller_known_mask = static_cast<std::uint16_t>(
+        vga.ega_mode_graphics_controller_known_mask | (1U << 8U));
+    registers.sequencer_map_mask = first_plane_mask;
+    registers.sequencer_map_mask_known = true;
+    const auto instruction = *first_mask == 0xffU ? std::uint16_t{0x0af8}
+                                                   : std::uint16_t{0x0ae4};
+    auto output = MillenniumDosEgaUnalignedCopySession::execute_first_xchg(
+        exact_ega_driver,registers,memory,caller.eon_function_six_source_segment,
+        source_offset,caller.eon_function_six_alignment_di,shift_count,instruction,
+        "millennium-dos-title-eon-ega-unaligned-first-xchg-"
+            + std::to_string(expected_generation) + "-"
+            + std::to_string(caller.eon_draw_loop_outer_pass) + "-"
+            + std::to_string(caller.eon_draw_loop_iteration));
+
+    caller.eon_function_six_unaligned_first_xchg = output;
+    caller.eon_function_six_next_instruction = output.next_instruction_address;
+    next.effects_.insert(next.effects_.end(), {
+        {0x0a5d,"UNALIGNED_X",*x},{0x0a5d,"UNALIGNED_Y",*y},
+        {0x0a72,"SOURCE_SHIFT",shift_count},
+        {0x0abe,"SEQUENCER_MAP_MASK",first_plane_mask},
+        {output.xchg_instruction_address,"XCHG_AL_SOURCE",output.cpu_data_written},
+        {output.xchg_instruction_address,"XCHG_AL_READ_RETURN",
+            output.xchg.read_data_returned_in_al},
+        {output.next_instruction_address,"NEXT_IP",output.next_instruction_address}});
+    for (std::uint8_t plane = 0; plane < 4U; ++plane) {
+        if ((output.xchg.plane_write_mask & (1U << plane)) == 0) continue;
+        next.memory_effects_.push_back({output.xchg_instruction_address,
+            caller.eon_function_six_alignment_di,
+            MillenniumDosTitleInitializationEffectWidth::byte,
+            output.xchg.plane_values_after_write[plane],plane,true});
+    }
+    next.last_sequence_ = sequence;
+    next.continuation_address_ = output.next_instruction_address;
+    *this = std::move(next);
+    runtime_memory = std::move(memory);
+}
+
+void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_unaligned_full_byte_xchg(
+    const std::uint64_t sequence, const std::uint64_t expected_generation,
+    const std::span<const std::uint8_t> exact_ega_driver,
+    MillenniumDosVirtualVgaEonCompatibilityService& virtual_vga,
+    NativeRuntimeMemory& runtime_memory) {
+    if (expected_generation == 0 || sequence != last_sequence_ + 1U
+        || state_ != MillenniumDosTitleInitializationState::descriptor_loop_function_six_call_boundary
+        || !eon_ega_draw_caller_
+        || eon_ega_draw_caller_->generation != expected_generation
+        || !eon_ega_draw_caller_->eon_function_six_unaligned_first_xchg
+        || !eon_ega_draw_caller_->eon_function_six_unaligned_entry
+        || eon_ega_draw_caller_->eon_function_six_unaligned_second_xchg
+        || eon_ega_draw_caller_->eon_function_six_next_instruction != 0x0ae7
+        || virtual_vga.checkpoint().generation != expected_generation
+        || virtual_vga.checkpoint().current_mode != 0x0e
+        || virtual_vga.checkpoint().ega_mode_register_profile
+            != MillenniumDosVirtualVgaEonModeRegisterProfile::ega_mode_0e_reference_defaults
+        || (virtual_vga.checkpoint().ega_mode_graphics_controller_known_mask & 0x007fU)
+            != 0x007fU
+        || (virtual_vga.checkpoint().ega_sequencer_known_mask & (1U << 2U)) == 0) {
+        throw std::runtime_error("Detached Eon EGA unaligned full-byte XCHG continuation");
+    }
+
+    auto next = *this;
+    auto memory = runtime_memory;
+    auto& caller = *next.eon_ega_draw_caller_;
+    const auto& edge = *caller.eon_function_six_unaligned_first_xchg;
+    const auto read_word = [&](const std::uint16_t segment, const std::uint16_t offset)
+        -> std::optional<std::uint16_t> {
+        const auto low = memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+            segment,offset});
+        const auto high = memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+            segment,static_cast<std::uint16_t>(offset + 1U)});
+        if (!low || !high) return std::nullopt;
+        return static_cast<std::uint16_t>(*low
+            | (static_cast<std::uint16_t>(*high) << 8U));
+    };
+
+    // The previous hash-bound setup consumed and validated the three caller
+    // words at SS:$d9dc..$d9e2. Carry those owned values forward rather than
+    // treating popped stack bytes as still initialized.
+    const auto x = read_word(caller.required_source_segment,0x1351);
+    const auto first_mask = memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+        caller.eon_function_six_code_segment,0x01c5});
+    const auto second_mask = memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+        caller.eon_function_six_code_segment,0x01c6});
+    const auto& entry = *caller.eon_function_six_unaligned_entry;
+    if (!x || !first_mask || !second_mask
+        || *x != caller.eon_function_six_descriptor_x
+        || *first_mask != caller.eon_function_six_first_mask
+        || *second_mask != caller.eon_function_six_second_mask
+        || *first_mask == 0xffU
+        || edge.xchg_instruction_address != 0x0ae4
+        || edge.next_instruction_address != 0x0ae7
+        || edge.source_offset == 0xfffeU
+        || edge.destination_offset >= 15'999U
+        || edge.shift_count > 7U) {
+        throw std::runtime_error("Eon EGA unaligned full-byte caller inputs changed");
+    }
+
+    // $a80..$a85 computes ceil((source width + X phase) / 4). After
+    // subtracting the first edge byte and any nonzero trailing edge mask,
+    // $ae8's DEC BX leaves the JNG branch counter for the full-byte loop.
+    const auto grouped_width = entry.grouped_width;
+    const auto trailing_edge = static_cast<std::uint16_t>(entry.second_mask != 0 ? 1U : 0U);
+    if (caller.eon_function_six_source_width_groups != entry.source_width_groups
+        || grouped_width < static_cast<std::uint16_t>(trailing_edge + 1U))
+        throw std::runtime_error("Eon EGA unaligned loop dimensions changed");
+    const auto remaining_bx_after_ae8 = entry.interior_full_byte_count;
+    const auto last_destination = static_cast<std::uint32_t>(edge.destination_offset) +
+        remaining_bx_after_ae8 + trailing_edge;
+    if (last_destination >= 16'000U
+        || static_cast<std::uint32_t>(edge.source_offset) + 1U
+            + remaining_bx_after_ae8 + trailing_edge >= 0x10000U) {
+        throw std::runtime_error("Eon EGA unaligned full-byte loop exceeds its owned span");
+    }
+
+    auto next_virtual_vga = virtual_vga;
+    if (remaining_bx_after_ae8 != 0) {
+        const auto bit_mask_write = next_virtual_vga.execute_ega_unaligned_bit_mask_write(
+            exact_ega_driver,expected_generation,0x0af0,0xffU);
+        if (!bit_mask_write.accepted)
+            throw std::runtime_error(bit_mask_write.error.empty()
+                ? "Eon EGA unaligned full-byte bit-mask write was rejected"
+                : bit_mask_write.error);
+    }
+    const auto vga = next_virtual_vga.checkpoint();
+    if (vga.ega_sequencer_registers[2] != 0x01U)
+        throw std::runtime_error("Eon EGA unaligned interior copy lost its plane-0 map mask");
+
+    MillenniumDosEgaLatchRegisterState registers;
+    registers.graphics_controller = vga.ega_mode_graphics_controller_registers;
+    registers.graphics_controller_known_mask = static_cast<std::uint16_t>(
+        vga.ega_mode_graphics_controller_known_mask | (1U << 8U));
+    registers.sequencer_map_mask = vga.ega_sequencer_registers[2];
+    registers.sequencer_map_mask_known = true;
+    std::optional<MillenniumDosEgaUnalignedCopyOutcome> first_output;
+    for (std::uint16_t byte_index = 0; byte_index < remaining_bx_after_ae8; ++byte_index) {
+        auto output = MillenniumDosEgaUnalignedCopySession::execute_first_xchg(
+            exact_ega_driver,registers,memory,edge.source_segment,
+            static_cast<std::uint16_t>(edge.source_offset + 1U + byte_index),
+            static_cast<std::uint16_t>(edge.destination_offset + 1U + byte_index),
+            edge.shift_count,0x0af8,
+            "millennium-dos-title-eon-ega-unaligned-full-byte-xchg-"
+                + std::to_string(expected_generation) + "-"
+                + std::to_string(caller.eon_draw_loop_outer_pass) + "-"
+                + std::to_string(caller.eon_draw_loop_iteration) + "-"
+                + std::to_string(byte_index));
+        if (!first_output) first_output = output;
+        next.effects_.insert(next.effects_.end(), {
+            {0x0af1,"LODSB_SOURCE",output.second_source_byte},
+            {0x0af8,"XCHG_AL_SOURCE",output.cpu_data_written},
+            {0x0af8,"XCHG_AL_READ_RETURN",output.xchg.read_data_returned_in_al}});
+        next.memory_effects_.reserve(next.memory_effects_.size() + 4U);
+        for (std::uint8_t plane = 0; plane < 4U; ++plane) {
+            if ((output.xchg.plane_write_mask & (1U << plane)) == 0) continue;
+            next.memory_effects_.push_back({output.xchg_instruction_address,
+                output.xchg.destination_offset,
+                MillenniumDosTitleInitializationEffectWidth::byte,
+                output.xchg.plane_values_after_write[plane],plane,true});
+        }
+    }
+
+    std::optional<MillenniumDosEgaUnalignedCopyOutcome> trailing_output;
+    if (trailing_edge != 0) {
+        const auto bit_mask_write = next_virtual_vga.execute_ega_unaligned_bit_mask_write(
+            exact_ega_driver,expected_generation,0x0b0a,
+            caller.eon_function_six_second_mask);
+        if (!bit_mask_write.accepted)
+            throw std::runtime_error(bit_mask_write.error.empty()
+                ? "Eon EGA unaligned trailing-edge bit-mask write was rejected"
+                : bit_mask_write.error);
+        const auto tail_vga = next_virtual_vga.checkpoint();
+        MillenniumDosEgaLatchRegisterState tail_registers;
+        tail_registers.graphics_controller = tail_vga.ega_mode_graphics_controller_registers;
+        tail_registers.graphics_controller_known_mask = static_cast<std::uint16_t>(
+            tail_vga.ega_mode_graphics_controller_known_mask | (1U << 8U));
+        tail_registers.sequencer_map_mask = tail_vga.ega_sequencer_registers[2];
+        tail_registers.sequencer_map_mask_known = true;
+        trailing_output = MillenniumDosEgaUnalignedCopySession::execute_first_xchg(
+            exact_ega_driver,tail_registers,memory,edge.source_segment,
+            static_cast<std::uint16_t>(edge.source_offset + remaining_bx_after_ae8 + 1U),
+            static_cast<std::uint16_t>(edge.destination_offset + remaining_bx_after_ae8 + 1U),
+            edge.shift_count,0x0b10,
+            "millennium-dos-title-eon-ega-unaligned-trailing-edge-xchg-"
+                + std::to_string(expected_generation) + "-"
+                + std::to_string(caller.eon_draw_loop_outer_pass) + "-"
+                + std::to_string(caller.eon_draw_loop_iteration));
+        next.effects_.insert(next.effects_.end(), {
+            {0x0b0a,"GC8_TRAILING_MASK",caller.eon_function_six_second_mask},
+            {0x0b0b,"LODSB_SOURCE",trailing_output->second_source_byte},
+            {0x0b10,"XCHG_AL_SOURCE",trailing_output->cpu_data_written},
+            {0x0b10,"XCHG_AL_READ_RETURN",
+                trailing_output->xchg.read_data_returned_in_al}});
+        next.memory_effects_.reserve(next.memory_effects_.size() + 4U);
+        for (std::uint8_t plane = 0; plane < 4U; ++plane) {
+            if ((trailing_output->xchg.plane_write_mask & (1U << plane)) == 0) continue;
+            next.memory_effects_.push_back({trailing_output->xchg_instruction_address,
+                trailing_output->xchg.destination_offset,
+                MillenniumDosTitleInitializationEffectWidth::byte,
+                trailing_output->xchg.plane_values_after_write[plane],plane,true});
+        }
+    }
+
+    // At $0b14 the routine restores the per-row shadow registers, advances
+    // DI/SI, and repeats for BP rows. It then advances the source by CS:$01c3,
+    // tests CH against the four plane bits, and returns through $09ec. The
+    // entry session owns the row/plane bounds and the exact code span.
+    const auto& loop = *caller.eon_function_six_unaligned_entry;
+    if (loop.height == 0 || loop.source_width_groups == 0
+        || loop.destination_row_advance + loop.grouped_width != 80U
+        || static_cast<std::uint16_t>(loop.source_row_advance_at_push
+                + loop.grouped_width + 1U) != loop.source_width_groups
+        || loop.destination_xchg_count != loop.grouped_width
+        || loop.selected_plane_mask != 0x01U || !loop.selected_plane
+        || loop.plane_bitmap == 0 || caller.eon_function_six_source_plane_stride == 0
+        || *first_mask == 0xffU) {
+        throw std::runtime_error("Eon EGA unaligned row/plane loop inputs are not owned");
+    }
+    const auto completed_xchg_count = static_cast<std::uint32_t>(
+        loop.destination_xchg_count);
+    const auto append_repeated_output = [&](
+        const MillenniumDosEgaUnalignedCopyOutcome& output,
+        const std::uint8_t plane_mask, const std::uint16_t row_index) {
+        caller.eon_function_six_unaligned_repeated_xchgs.push_back(output);
+        caller.eon_function_six_unaligned_repeated_plane_masks.push_back(plane_mask);
+        caller.eon_function_six_unaligned_repeated_row_indices.push_back(row_index);
+        next.effects_.insert(next.effects_.end(), {
+            {output.xchg_instruction_address,"UNALIGNED_PLANE_MASK",plane_mask},
+            {output.xchg_instruction_address,"UNALIGNED_ROW_INDEX",row_index},
+            {output.xchg_instruction_address,"XCHG_AL_SOURCE",output.cpu_data_written},
+            {output.xchg_instruction_address,"XCHG_AL_READ_RETURN",
+                output.xchg.read_data_returned_in_al}});
+        for (std::uint8_t plane = 0; plane < 4U; ++plane) {
+            if ((output.xchg.plane_write_mask & (1U << plane)) == 0) continue;
+            next.memory_effects_.push_back({output.xchg_instruction_address,
+                output.xchg.destination_offset,
+                MillenniumDosTitleInitializationEffectWidth::byte,
+                output.xchg.plane_values_after_write[plane],plane,true});
+        }
+    };
+    const auto execute_repeated_row = [&](const std::uint8_t plane_mask,
+        const std::uint16_t plane_index, const std::uint16_t row_index) {
+        const auto source_base = static_cast<std::uint32_t>(edge.source_offset)
+            + static_cast<std::uint32_t>(plane_index)
+                * caller.eon_function_six_source_plane_stride
+            + static_cast<std::uint32_t>(row_index) * loop.source_width_groups;
+        const auto destination_base = static_cast<std::uint32_t>(edge.destination_offset)
+            + static_cast<std::uint32_t>(row_index) * 80U;
+        const auto row_extent = completed_xchg_count;
+        if (source_base + row_extent + 1U > 0xffffU
+            || destination_base + row_extent >= 16'000U
+            || destination_base % 80U + loop.grouped_width > 80U) {
+            throw std::runtime_error("Eon EGA unaligned repeated row exceeds owned memory");
+        }
+        const auto write_first_mask = next_virtual_vga.execute_ega_unaligned_bit_mask_write(
+            exact_ega_driver,expected_generation,0x0adc,*first_mask);
+        if (!write_first_mask.accepted)
+            throw std::runtime_error(write_first_mask.error.empty()
+                ? "Eon EGA repeated first-edge mask write was rejected"
+                : write_first_mask.error);
+        auto current_vga = next_virtual_vga.checkpoint();
+        MillenniumDosEgaLatchRegisterState row_registers;
+        row_registers.graphics_controller = current_vga.ega_mode_graphics_controller_registers;
+        row_registers.graphics_controller_known_mask = static_cast<std::uint16_t>(
+            current_vga.ega_mode_graphics_controller_known_mask | (1U << 8U));
+        row_registers.sequencer_map_mask = current_vga.ega_sequencer_registers[2];
+        row_registers.sequencer_map_mask_known = true;
+        auto first_row_output = MillenniumDosEgaUnalignedCopySession::execute_first_xchg(
+            exact_ega_driver,row_registers,memory,edge.source_segment,
+            static_cast<std::uint16_t>(source_base),
+            static_cast<std::uint16_t>(destination_base),edge.shift_count,0x0ae4,
+            "millennium-dos-title-eon-ega-repeat-first-edge-"
+                + std::to_string(expected_generation) + "-"
+                + std::to_string(caller.eon_draw_loop_outer_pass) + "-"
+                + std::to_string(caller.eon_draw_loop_iteration) + "-"
+                + std::to_string(plane_mask) + "-" + std::to_string(row_index));
+        append_repeated_output(first_row_output,plane_mask,row_index);
+
+        if (remaining_bx_after_ae8 != 0) {
+            const auto write_full_mask = next_virtual_vga.execute_ega_unaligned_bit_mask_write(
+                exact_ega_driver,expected_generation,0x0af0,0xffU);
+            if (!write_full_mask.accepted)
+                throw std::runtime_error(write_full_mask.error.empty()
+                    ? "Eon EGA repeated full-byte mask write was rejected"
+                    : write_full_mask.error);
+            for (std::uint16_t byte_index = 0;
+                byte_index < remaining_bx_after_ae8; ++byte_index) {
+                current_vga = next_virtual_vga.checkpoint();
+                row_registers.graphics_controller = current_vga.ega_mode_graphics_controller_registers;
+                row_registers.graphics_controller_known_mask = static_cast<std::uint16_t>(
+                    current_vga.ega_mode_graphics_controller_known_mask | (1U << 8U));
+                row_registers.sequencer_map_mask = current_vga.ega_sequencer_registers[2];
+                const auto output = MillenniumDosEgaUnalignedCopySession::execute_first_xchg(
+                    exact_ega_driver,row_registers,memory,edge.source_segment,
+                    static_cast<std::uint16_t>(source_base + 1U + byte_index),
+                    static_cast<std::uint16_t>(destination_base + 1U + byte_index),
+                    edge.shift_count,0x0af8,
+                    "millennium-dos-title-eon-ega-repeat-full-byte-"
+                        + std::to_string(expected_generation) + "-"
+                        + std::to_string(caller.eon_draw_loop_outer_pass) + "-"
+                        + std::to_string(caller.eon_draw_loop_iteration) + "-"
+                        + std::to_string(plane_mask) + "-" + std::to_string(row_index)
+                        + "-" + std::to_string(byte_index));
+                append_repeated_output(output,plane_mask,row_index);
+            }
+        }
+        if (trailing_edge != 0) {
+            const auto write_tail_mask = next_virtual_vga.execute_ega_unaligned_bit_mask_write(
+                exact_ega_driver,expected_generation,0x0b0a,*second_mask);
+            if (!write_tail_mask.accepted)
+                throw std::runtime_error(write_tail_mask.error.empty()
+                    ? "Eon EGA repeated trailing-edge mask write was rejected"
+                    : write_tail_mask.error);
+            current_vga = next_virtual_vga.checkpoint();
+            row_registers.graphics_controller = current_vga.ega_mode_graphics_controller_registers;
+            row_registers.graphics_controller_known_mask = static_cast<std::uint16_t>(
+                current_vga.ega_mode_graphics_controller_known_mask | (1U << 8U));
+            row_registers.sequencer_map_mask = current_vga.ega_sequencer_registers[2];
+            const auto output = MillenniumDosEgaUnalignedCopySession::execute_first_xchg(
+                exact_ega_driver,row_registers,memory,edge.source_segment,
+                static_cast<std::uint16_t>(source_base + remaining_bx_after_ae8 + 1U),
+                static_cast<std::uint16_t>(destination_base + remaining_bx_after_ae8 + 1U),
+                edge.shift_count,0x0b10,
+                "millennium-dos-title-eon-ega-repeat-trailing-edge-"
+                    + std::to_string(expected_generation) + "-"
+                    + std::to_string(caller.eon_draw_loop_outer_pass) + "-"
+                    + std::to_string(caller.eon_draw_loop_iteration) + "-"
+                    + std::to_string(plane_mask) + "-" + std::to_string(row_index));
+            append_repeated_output(output,plane_mask,row_index);
+        }
+    };
+
+    std::uint16_t completed_rows = 1U;
+    for (std::uint16_t row_index = 1U; row_index < loop.height; ++row_index) {
+        execute_repeated_row(0x01U,0U,row_index);
+        ++completed_rows;
+    }
+    std::uint8_t completed_planes = 1U;
+    for (std::uint16_t plane_index = 1U; plane_index < 4U; ++plane_index) {
+        const auto plane_mask = static_cast<std::uint8_t>(1U << plane_index);
+        if ((loop.plane_bitmap & plane_mask) == 0) continue;
+        const auto map_mask = next_virtual_vga.execute_ega_unaligned_map_mask_write(
+            exact_ega_driver,expected_generation,plane_mask);
+        if (!map_mask.accepted)
+            throw std::runtime_error(map_mask.error.empty()
+                ? "Eon EGA unaligned plane iteration was rejected"
+                : map_mask.error);
+        ++completed_planes;
+        for (std::uint16_t row_index = 0; row_index < loop.height; ++row_index) {
+            execute_repeated_row(plane_mask,plane_index,row_index);
+            ++completed_rows;
+        }
+    }
+    if (completed_planes != std::popcount(static_cast<std::uint8_t>(loop.plane_bitmap & 0x0fU))
+        || completed_rows != static_cast<std::uint16_t>(completed_planes * loop.height)) {
+        throw std::runtime_error("Eon EGA unaligned row/plane loop ended outside its bitmap");
+    }
+    const auto restored = next_virtual_vga.execute_ega_unaligned_restore_writes(
+        exact_ega_driver,expected_generation);
+    if (!restored.accepted)
+        throw std::runtime_error(restored.error.empty()
+            ? "Eon EGA unaligned return register writes were rejected"
+            : restored.error);
+
+    caller.eon_function_six_unaligned_remaining_bx = 0;
+    caller.eon_function_six_unaligned_full_byte_xchg_count = remaining_bx_after_ae8;
+    caller.eon_function_six_unaligned_second_xchg = first_output;
+    caller.eon_function_six_unaligned_trailing_edge_xchg = trailing_output;
+    caller.eon_function_six_unaligned_completed_row_count = completed_rows;
+    caller.eon_function_six_unaligned_completed_plane_count = completed_planes;
+    caller.eon_function_six_next_instruction = 0x09fd;
+    next.effects_.insert(next.effects_.end(), {
+        {0x0ae7,"INC_DI",static_cast<std::uint16_t>(edge.destination_offset + 1U)},
+        {0x0ae8,"DEC_BX",remaining_bx_after_ae8},
+        {0x0af0,"GC8_BIT_MASK",0xffU},
+        {0x0b14,"EON_UNALIGNED_COMPLETED_ROWS",completed_rows},
+        {0x0b22,"EON_UNALIGNED_COMPLETED_PLANES",completed_planes},
+        {0x09ec,"GC3_RESTORE",0},
+        {0x09f3,"GC8_RESTORE",0xffU},
+        {0x09f7,"SEQUENCER_MAP_MASK_RESTORE",0x0fU},
+        {0x09fd,"NEXT_IP",0x09fd}});
+    next.last_sequence_ = sequence;
+    next.continuation_address_ = 0x09fd;
+    *this = std::move(next);
+    runtime_memory = std::move(memory);
+    virtual_vga = std::move(next_virtual_vga);
+}
+
+void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_loop_tail(
+    const std::uint64_t sequence, const std::uint64_t expected_generation,
+    const std::span<const std::uint8_t> exact_titles_executable,
+    const std::span<const std::uint8_t> exact_ega_driver) {
+    constexpr std::string_view expected_title_sha =
+        "3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6";
+    constexpr std::string_view draw_loop_sha =
+        "d006afa900700e8775106dc025fb4efc8051ec789ad2ea74b62e98e3f29d7925";
+    constexpr std::string_view outer_loop_tail_sha =
+        "780b482cea1ea1015d840054b79cac974fe570382f49bc4abd93e2457544d2ca";
+    constexpr std::string_view draw_helper_sha =
+        "073684a388877e8cb3ffa5184e1dbd7d4a8e1d965487ea0e074106fd71fe61e1";
+    constexpr std::string_view title_wrapper_sha =
+        "5d17daad68e9062dc6852ae76740db4afdcb81555ba9fb7d15d4e4aa8d088175";
+    constexpr std::string_view expected_ega_driver_sha =
+        "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a";
+    constexpr std::string_view ega_dispatcher_sha =
+        "a7d507882cf6bfe5b51db64b2dfb3ea8dd66f9d032b52622af2edac0a5ba81aa";
+    constexpr std::uint16_t initial_si = 0x1768;
+    constexpr std::uint16_t initial_cx = 0x000f;
+    const bool aligned_transfer_complete = eon_ega_draw_caller_
+        && eon_ega_draw_caller_->eon_function_six_planar_copy_completed
+        && eon_ega_draw_caller_->eon_function_six_next_instruction == 0x09fd;
+    const bool unaligned_transfer_complete = eon_ega_draw_caller_
+        && eon_ega_draw_caller_->eon_function_six_unaligned_entry
+        && eon_ega_draw_caller_->eon_function_six_next_instruction == 0x09fd
+        && eon_ega_draw_caller_->eon_function_six_unaligned_completed_plane_count != 0
+        && eon_ega_draw_caller_->eon_function_six_unaligned_completed_row_count
+            == static_cast<std::uint16_t>(
+                eon_ega_draw_caller_->eon_function_six_unaligned_completed_plane_count
+                * eon_ega_draw_caller_->eon_function_six_unaligned_entry->height);
+    if (expected_generation == 0 || !eon_ega_draw_caller_)
+        throw std::runtime_error("Eon EGA draw-loop caller is absent");
+    const auto& active_caller = *eon_ega_draw_caller_;
+    if (active_caller.generation != expected_generation
+        || active_caller.eon_draw_loop_tail_completed)
+        throw std::runtime_error("Eon EGA draw-loop generation or tail state is detached");
+    if (active_caller.eon_call_stack_segment != child_code_segment_
+        || active_caller.eon_call_stack_pointer != 0xd9f8
+        || active_caller.eon_dispatch_stack_pointer != 0xd9e6
+        || active_caller.eon_function_six_handler_initial_sp != 0xd9e4)
+        throw std::runtime_error("Eon EGA draw-loop shadow stack does not match the caller");
+    if (active_caller.table_word_zero != static_cast<std::uint16_t>(
+            0x001cU + 0x12U * active_caller.eon_draw_loop_iteration)
+        || active_caller.table_word_two != 0x007c)
+        throw std::runtime_error("Eon EGA draw-loop row descriptor is detached");
+    if (sequence != last_sequence_ + 1U)
+        throw std::runtime_error("Eon EGA draw-loop sequence is detached");
+    if (!aligned_transfer_complete && !unaligned_transfer_complete)
+        throw std::runtime_error("Eon EGA transfer did not reach the hash-bound RET at $09fd");
+    if (exact_titles_executable.size() != 7'022
+        || to_hex(sha256(exact_titles_executable)) != expected_title_sha
+        || exact_titles_executable.size() < 0x1829U + 7U
+        || exact_titles_executable.size() < 0x183dU + 4U
+        || to_hex(sha256(exact_titles_executable.subspan(0x1817U, 0x1aU)))
+            != draw_loop_sha
+        || to_hex(sha256(exact_titles_executable.subspan(0x183dU, 4U)))
+            != outer_loop_tail_sha
+        || to_hex(sha256(exact_titles_executable.subspan(0x1612U, 0x56U)))
+            != draw_helper_sha
+        || to_hex(sha256(exact_titles_executable.subspan(0x22U, 13U)))
+            != title_wrapper_sha
+        || exact_ega_driver.size() != 4'632
+        || to_hex(sha256(exact_ega_driver)) != expected_ega_driver_sha
+        || to_hex(sha256(exact_ega_driver.first(19U))) != ega_dispatcher_sha
+        || exact_ega_driver[0x09fdU] != 0xc3U)
+        throw std::runtime_error("Detached Eon EGA draw-loop media spans");
+
+    // At $1764 the title helper's exact local calls leave SP=$d9f8. Track the
+    // wrapper CALL, five saved registers, INT frame, dispatcher CALL, handler
+    // RET, IRET, wrapper pops/RET, and helper RET as Eon shadow-stack effects.
+    // No bytes are read from or written to guest stack memory here.
+    auto next = *this;
+    auto& caller = *next.eon_ega_draw_caller_;
+    auto shadow_sp = caller.eon_call_stack_pointer;
+    const auto apply_stack_delta = [&shadow_sp](const int delta) {
+        const auto candidate = static_cast<int>(shadow_sp) + delta;
+        if (candidate < 0 || candidate > 0xffff)
+            throw std::runtime_error("Eon EGA shadow stack exceeds the DOS segment");
+        shadow_sp = static_cast<std::uint16_t>(candidate);
+    };
+    apply_stack_delta(-2); // CALL $0122 stores return $1767.
+    for (unsigned index = 0; index < 5; ++index) apply_stack_delta(-2);
+    apply_stack_delta(-6); // INT $91 frame: IP, CS, FLAGS.
+    if (shadow_sp != caller.eon_dispatch_stack_pointer)
+        throw std::runtime_error("Eon EGA shadow INT frame misses dispatcher SP");
+    apply_stack_delta(-2); // Dispatcher CALL [DI+$20] stores return $0012.
+    if (shadow_sp != caller.eon_function_six_handler_initial_sp)
+        throw std::runtime_error("Eon EGA shadow handler entry SP is inconsistent");
+    apply_stack_delta(2); // Handler RET at $09fd.
+    caller.eon_draw_loop_sp_at_handler_ret = shadow_sp;
+    apply_stack_delta(6); // Dispatcher IRET at $0012.
+    caller.eon_draw_loop_sp_at_dispatch_iret = shadow_sp;
+    for (unsigned index = 0; index < 5; ++index) apply_stack_delta(2);
+    apply_stack_delta(2); // Wrapper RET at $012e to $1767.
+    caller.eon_draw_loop_sp_at_wrapper_ret = shadow_sp;
+    apply_stack_delta(2); // Helper RET at $1767 to $1929.
+    caller.eon_draw_loop_sp_at_helper_ret = shadow_sp;
+    if (shadow_sp != 0xd9faU)
+        throw std::runtime_error("Eon EGA shadow return chain did not reach caller SI");
+    caller.eon_draw_loop_sp_at_loop_tail = shadow_sp;
+    caller.eon_draw_loop_tail_completed = true;
+    caller.eon_draw_loop_return_chain_completed = true;
+    caller.eon_draw_loop_shadow_stack_segment = child_code_segment_;
+    caller.eon_draw_loop_saved_si_address = static_cast<std::uint16_t>(
+        caller.eon_call_stack_pointer + 2U);
+    caller.eon_draw_loop_saved_cx_address = static_cast<std::uint16_t>(
+        caller.eon_call_stack_pointer + 4U);
+    const auto row_index = active_caller.eon_draw_loop_row_index;
+    if (row_index >= 15U || active_caller.eon_draw_loop_outer_pass
+            != eon_draw_outer_pass_base_ + eon_draw_outer_pass_count_)
+        throw std::runtime_error("Eon EGA inner draw row is detached from its outer pass");
+    const auto iteration = static_cast<std::uint16_t>(eon_ega_draw_rows_.size() + 1U);
+    const auto current_si = static_cast<std::uint16_t>(initial_si + 4U * row_index);
+    const auto current_cx = static_cast<std::uint16_t>(initial_cx - row_index);
+    caller.eon_draw_loop_saved_si = current_si;
+    caller.eon_draw_loop_saved_cx = current_cx;
+    caller.eon_draw_loop_row_index = row_index;
+    caller.eon_draw_loop_outer_pass = static_cast<std::uint16_t>(
+        eon_draw_outer_pass_base_ + eon_draw_outer_pass_count_);
+    caller.eon_draw_loop_next_si = static_cast<std::uint16_t>(current_si + 4U);
+    caller.eon_draw_loop_next_cx = static_cast<std::uint16_t>(current_cx - 1U);
+    caller.eon_draw_loop_next_sp = static_cast<std::uint16_t>(shadow_sp + 4U);
+    caller.eon_draw_loop_next_instruction =
+        caller.eon_draw_loop_next_cx != 0 ? 0x191fU : 0x1930U;
+    caller.eon_draw_loop_iteration = iteration;
+    next.eon_ega_draw_rows_.push_back(caller);
+    next.effects_.insert(next.effects_.end(), {
+        {0x1929,"EON_SHADOW_POP_SI",current_si},
+        {0x192a,"EON_SHADOW_POP_CX",current_cx},
+        {0x192b,"SI",caller.eon_draw_loop_next_si},
+        {0x192e,"CX",caller.eon_draw_loop_next_cx},
+        {0x192e,"NEXT_IP",caller.eon_draw_loop_next_instruction}});
+    next.last_sequence_ = sequence;
+    if (row_index == 14U) {
+        if (caller.eon_draw_loop_next_instruction != 0x1930U
+            || next.eon_draw_outer_cx_initial_ == 0
+            || next.eon_draw_outer_cx_remaining_ == 0
+            || next.eon_draw_outer_cx_remaining_ > 32U
+            || next.eon_draw_outer_pass_count_ >= next.eon_draw_outer_cx_initial_) {
+            throw std::runtime_error("Eon EGA outer wait loop lacks a bounded owned CX");
+        }
+        const auto popped_cx = next.eon_draw_outer_cx_remaining_;
+        const auto loop_cx = static_cast<std::uint16_t>(popped_cx - 1U);
+        ++next.eon_draw_outer_pass_count_;
+        next.eon_draw_outer_cx_remaining_ = loop_cx;
+        next.effects_.insert(next.effects_.end(), {
+            {0x193d,"EON_SHADOW_POP_OUTER_CX",popped_cx},
+            {0x193e,"CX",loop_cx},
+            {0x193e,"NEXT_IP",static_cast<std::uint16_t>(
+                loop_cx != 0 ? 0x1933U : 0x1940U)}});
+        if (loop_cx != 0) {
+            next.eon_ega_draw_caller_.reset();
+            next.state_ = MillenniumDosTitleInitializationState::
+                descriptor_loop_wait_private_interrupt_boundary;
+            next.boundary_ = {0x1937,0x0122,0x0127,0x91,0x0013,
+                0,0,false,false};
+            next.continuation_address_ = 0x0127;
+        } else {
+            next.eon_draw_outer_loop_completed_ = true;
+            next.state_ = MillenniumDosTitleInitializationState::
+                descriptor_loop_outer_wait_complete_boundary;
+            next.continuation_address_ = next.eon_draw_outer_terminal_address_;
+        }
+    }
+    *this = std::move(next);
 }
 
 void MillenniumDosTitleInitializationSession::advance_descriptor_mode_two_return() {
@@ -5318,7 +6112,9 @@ MillenniumDosTitleInitializationSession::checkpoint() const {
         eon_planar_plane_stride_, eon_planar_output_byte_count_,
         eon_planar_descriptor_iteration_, eon_planar_lookup_file_offset_,
         eon_planar_output_sha256_, eon_planar_outputs_, eon_ega_retrace_result_,
-        eon_ega_draw_caller_};
+        eon_ega_draw_caller_, eon_ega_draw_rows_,
+        eon_draw_outer_cx_initial_, eon_draw_outer_cx_remaining_,
+        eon_draw_outer_pass_count_, eon_draw_outer_loop_completed_};
 }
 
 } // namespace eon

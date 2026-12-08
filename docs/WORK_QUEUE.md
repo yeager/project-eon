@@ -36,10 +36,14 @@ observation records, installs the hash-locked title timer entry, and reaches
 the keyboard-vector read at `$12ad`. A separate Eon null-prior-handler policy
 then installs the exact title INT 9 handler without recording the null pointer
 as an observation or invoking that handler. The selected video-mode call now
-reaches the private INT `$91` result at `$0127`. These policies do not claim
-DOS observed empty vectors or establish an original BIOS-equivalence result.
-`$0127` remains unresolved; neither timer cadence nor direct SDL-to-scan-state
-updates are wired into the runtime.
+reaches private INT `$91` at `$0127`. For the English EGA640 profile, the Eon
+host-clock retrace path and hash-bound function-six drawing continuation carry
+the title through all 15 draw records. A separate SDL scan-code service writes
+the title handler's local key-state bytes under Eon provenance. These paths do
+not claim DOS observed empty vectors, original BIOS equivalence, or execution
+of the old INT 9 chain. The remaining playability blocker is the
+evidence-backed transition from Eon's key state to a title action and native
+game state; `$0127` itself is the video-driver boundary, not a gameplay action.
 
 Millennium's exact DOS `Set Vector` result boundaries now commit the
 hash-bound caller's `CS:$1124` handler pointer into owned IVT memory for
@@ -2212,9 +2216,20 @@ Therefore a retrace return by itself would skip the title's per-frame graphics
 work. The table, request builder, and EGA function-`$0006` entry are already
 hash-bound. The source descriptor is now understood: `$133d/$133f` hold height
 and width, `$1341/$1343` hold source offset and segment, and EGA function `$0006`
-reads those fields. `$1712` selects source offset `index * $0170`. The remaining
-work is to verify the selected buffer's content and reproduce the driver's
-clipped EGA plane writes.
+reads those fields. `$1712` selects source offset `index * $0170`. Eon resolves
+the first table record and applies the admitted full-byte/all-plane transfer
+to owned planar memory. The second row's exact X=`$002e` reaches unaligned
+entry `$0a5d`; Eon follows its bounded row and four-plane loops, restores the
+hash-bound EGA registers, and returns at `$09fd`. The admitted title test
+checks 92 plane-rows, 455 repeated XCHGs, and all 15 draw records. The Eon
+session now retains the exact English title input adapter through the
+five-pass outer loop, ignores an early availability signal, and prepares the
+title-to-game bridge at `$1c28`. The next guest call is `$1c54->$1968`, a
+second five-pass draw path; its private-call returns and visible effects are
+not supplied by this input observation, so Eon stops at that boundary. The
+bridge also lacks a completed DOS child EXEC result and `2200AD.EXE` process
+entry; gameplay is not established. Other branches, reference-frame
+comparison, and original VGA equivalence remain open.
 For the admitted English `TITLES.EXE` SHA-256
 `3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6`, the
 table is file offset `$1668`, 60 bytes, SHA-256
@@ -2225,20 +2240,25 @@ wait loop `$1931..$1940` is file offset `$1831`, 16 bytes, SHA-256
 `5eebd21fcd4da98b08e7b29a27c3ee7b88405949ff3c1838b31aecc3ebf596fb`; the
 15-draw loop `$1917..$1930` is file offset `$1817`, 26 bytes, SHA-256
 `d006afa900700e8775106dc025fb4efc8051ec789ad2ea74b62e98e3f29d7925`.
-Recover and verify those source reads and destination writes before converting
-the resulting 64,000-byte arena into an SDL frame. Keep host retrace timing
-and any Eon return policy labeled separately from original port/interrupt
-observations.
-The Eon runtime now completes the first dynamic caller iteration through
+Continue recovering the clipped and alternate-mask branches and connect the
+outer wait/draw cadence before claiming a complete SDL frame. Keep host
+retrace timing and any Eon return policy labeled separately from original
+port/interrupt observations.
+The Eon runtime follows the first dynamic caller iteration through
 `$193a->$1917->$18f9->$1712->$174a` from owned memory. For the active English
 COM contract, `$1181=0`, `$18f7=0`, and `CS:$0000=$cd` from the Eon PSP,
-producing selector `$0e` and buffer displacement `$1420`. The first SI row is
-the hash-bound table at `TITLES.EXE+$1668` / `CS:$1768`; `$1712` preserves SI
-and jumps to `$174a`, bypassing `$1745` and its separate `$170c+AX` lookup.
-The caller copies that reached row and the exact owned `$1357/$1359` dimensions,
-then stops before private function `$0006` at `$1764`. The remaining 14 rows,
-the private call/result, title frame, and gameplay are not established. The
-uninitialized `$2b2c` address is not read on this first path.
+producing selector `$0e` and buffer displacement `$1420`. Each current SI row
+is hash-bound to the table at `TITLES.EXE+$1668` / `CS:$1768`; `$1712` preserves
+SI and jumps to `$174a`, bypassing `$1745` and its separate `$170c+AX` lookup.
+The caller copies the first reached row and exact owned dimensions, dispatches
+private function `$0006` at `$1764`, and executes the aligned `$099a` transfer.
+For row two, hash-bound X=`$002e` takes the unaligned `$0a5d` route. Eon
+executes its edge and interior latch operations across the bounded rows and
+enabled planes, restores EGA registers, and returns at `$09fd`. The real-media
+test checks the first row's 92 bytes per plane, 92 plane-rows, 455 repeated
+XCHGs, and the exact return address. Reference-frame comparison, full-frame
+cadence, and gameplay remain open. The
+uninitialized `$2b2c` address is not read on this path.
 
 The EGA640 address helper at `$027a` is now modeled as a separate
 hash-validated 16-bit register step and covered by the real-media video-driver
@@ -2262,8 +2282,9 @@ span into `$0678`, and evaluates the owned driver-local lookup table. The
 `$091a..$0959` alignment prefix now reads owned descriptor bytes and applies
 its `$01c5/$01c6` mask bytes in Eon memory. The preceding vblank handler
 establishes DX=`$03da`; the indexed helper replaces it with the second table
-word. No original hardware state is asserted, and the pixel loop/SDL frame
-remain unimplemented.
+word. No original hardware state is asserted. The active runtime executes the
+first aligned row and bounded row-two EGA operations, but does not complete
+the remaining rows/planes or present a complete title frame.
 
 ### 2026-12-07 Millennium EGA640 lookup helper
 
@@ -2274,13 +2295,13 @@ checks the exact helper stack writes, and tracks DX from the vblank return
 through the optional table replacement. The `$091a..$0959` alignment prefix
 now uses the owned descriptor and applies its mask-byte writes to Eon memory.
 The aligned branch continues through the actual stack reads, setup arithmetic,
-and POPF branch to its selected target; no VGA register or plane writes have
-been modeled. The first dynamic `$193a` caller and `$1764` dispatch entry
-remain Eon-owned; no EGA latch/plane output or frame is rendered. Continue by
-resolving the source-buffer structure and VGA register semantics before adding
-a bounded pixel transfer.
-No visual result should be inferred from helper
-registers or planar hashes alone. Deuteros remains short
+and POPF branch to its selected target. The hash-bound `$193a` caller and
+`$1764` dispatch entry render the first title row into Eon-owned EGA planes.
+For row two, Eon now executes the hash-bound edge and interior latch
+operations across the bounded rows and enabled planes, restores EGA registers,
+and returns at `$09fd`. It also advances the 15 title draw records. This is
+bounded Eon title rendering, not a reference-captured complete frame or
+gameplay claim. Deuteros remains short
 of an evidenced title action because selector index 14 reaches a
 custom-chip-polled routine with uninitialized action objects in the clean
 title image. Static hardware documentation identifies its `$DFF01F` byte
@@ -2294,18 +2315,28 @@ The EGA640 planar overlay is now rendered in Original as well as Modern mode.
 It composites only pixels initialized across all four runtime-owned planes
 and uses the admitted RGB6 palette; unknown pixels remain transparent. This
 exposes the recovered EGA pixels without presenting guessed pixels as original
-output. The title still stops at the private INT `$91/$0006` boundary before
-the dispatcher entry stack is established, so this is not a complete title
-frame or playable state.
+output. The draw reaches the private INT `$91/$0006` handler through an
+Eon-owned dispatcher path and renders the first hash-bound title-table row.
+For the next row, the runtime applies the edge and full-byte latch writes,
+then models the hash-bound row and plane epilogue through `$0b2e` and register
+restoration at `$09ec..$09fc`. The real-media test checks 23 rows across four
+planes, 455 repeated XCHGs, all 15 title draw records, initialized plane
+bytes, and continuation at `$09fd`. The Eon title path still lacks a reference
+capture and does not establish a playable gameplay state.
 
 The hash-bound EGA640 `$1937` function-$0013 wait is now connected to the
 native title runtime through an Eon-owned 50 Hz SDL host tick. The Eon tick
 path validates the loaded English EGA640 driver and active runtime generation,
 executes typed `$03da` clear/set reads and IRET, then enters the first
-`$193a->$1917->$18f9->$1712` caller iteration using owned COM memory.
+`$193a->$1917->$18f9->$1712` caller iterations using owned COM memory.
 The runtime does not expose that result as an original hardware observation.
 The wrapper's saved registers and balanced stack delta are byte-verified;
-stack bytes remain unmodeled. MCGA keeps its distinct callback boundary.
+original stack bytes remain unmodeled. After the first function-six copy, a
+separate Eon shadow-stack step walks the exact handler RET, dispatcher IRET,
+wrapper/helper returns and `$1929..$192e` loop tail. It derives row two SI
+`$176c`, CX 14, and next PC `$191f`; the next descriptor resolves X=`$002e`
+and the unaligned `$0a5d` route. The checkpoint does not claim guest stack
+memory observations. MCGA keeps its distinct callback boundary.
 
 The EGA640 function-six session covers `$091a..$0959`, including carry cleanup
 and the aligned-versus-clipped branch after the `$0678` lookup. Its aligned
@@ -2322,11 +2353,29 @@ now composites initialized four-plane pixels with the admitted RGB6 palette
 and leaves unknown pixels transparent. Next, recover and model the other
 mask/branch cases and full plane initialization before claiming a complete
 title image.
+
+The unaligned row-two continuation is now independently disassembled from the
+exact English `EGA640.BIN`: file `+$0a5d..+$0b2d`, 209 bytes, SHA-256
+`eebda597796fd3b5528fe6f1700589ca28f7cfb91c3d06ae7690c82df6fa5e7e`. It
+programs the sequencer map mask and graphics-controller bit mask around VRAM
+read/write cycles that use VGA latches. The runtime derives transfer inputs
+from the owned descriptor and exact driver prefix, verifies register writes,
+applies edge and full-byte XCHGs to initialized planes, and follows bounded
+row/plane transitions through `$0b2e`. It restores the hash-bound EGA registers
+and reaches `$09fd` for the admitted title caller. Do not treat this Eon model
+or disassembly as original VGA equivalence or a reference-captured image.
+The Eon INT `$10` mode-$0e path now owns the documented mode-set clear as
+64,000 zero bytes across four 16,000-byte EGA planes. This provides explicit
+destination preimages without claiming an original BIOS observation; it does
+not supply the complete row inputs or run the title display loop.
+
 The first active-runtime title caller reaches the private INT `$91/$0006`
 boundary at `$1764` using the executable's hash-bound `$1768` row and owned
-descriptor dimensions. It stops before the call because the dispatcher's live
-entry `SS:SP` is not established by the initial COM stack. No title frame or
-gameplay is established.
+descriptor dimensions. Eon's explicit compatibility stack contract establishes
+the call frame for its own policy path; this is not evidence of an original DOS
+stack observation. The Eon path now models one function-six draw and its return
+to the next loop iteration. It has not yet executed that row or established a
+complete title frame or gameplay.
 
 Deuteros title code does contain an initializer: action-table index 7 points
 to `$20cfe`, and the local body at `$20d62` writes `$19dc6` to `$19d1e` and
@@ -2384,12 +2433,206 @@ custom-write capture or an evidence-backed UI action/frame path; do not infer
 an action from host delivery alone or free trv2 space by deleting other
 projects' caches.
 
-### FS-UAE v29 candidate remains blocked
+### 2026-12-07 Deuteros v28 manual-control probe
 
-A local external x86_64 build now exists, but it is not reproducible from the
-incomplete source tree and mixed GCC/Clang objects. The runner explicitly
-rejects its pinned hash and schema 39 remains unsupported. Do not retry a build
-on trv2's full root volume and do not delete other projects' caches. Continue
-with the already reviewed v28 recorder or obtain a larger dedicated build
-volume; admit a new recorder only after a clean source rebuild and independent
-review.
+A third schema-38 run at
+`/home/trv2/.cache/project-eon-tools/deuteros-playability-v28-20261207-08/`
+passes `verify_capture_receipt.py --kind deuteros-amiga`. It used the pinned
+v28 recorder and the exact read-only English disk pair and Kickstart archives.
+The visible session reached the English selector, disk-change prompt, and
+`THE SUN` main scene. Four manual mouse clicks on visible control/panel/scene
+areas produced no clearly attributable visible state change. The receipt
+contains 24 delivered host-input records (SHA-256
+`941a0f438eb4fc5ca2ffce928b665d36451659397461fd112044ccc7573ce5cf`); the
+seven-record Exec sidecar again reaches `$1eda6` and the `$12ff4` display-base
+read. No raw-PC or title-display sidecar was produced. Delivery and the stable
+view do not prove an accepted action. Keep the main-stage input boundary open;
+do not map the title-stage hit table onto these controls.
+
+### FS-UAE v29 clean recorder admitted for startup diagnostics
+
+A clean x86_64 build now exists on trv2 from pinned upstream commit
+`4ae7ddaec50b567ed80d71ffbff067cb58e945a3` and observer patch SHA-256
+`b2e1290ea092d7578b60e0615b0dc97281ea1964a959f2b22df0397d33163bba`.
+The binary is 61,999,744 bytes, SHA-256
+`723f7d3073675023f35f6404d2cc298061817dde9994627e01175f6aec46748e`.
+Its build manifest and binary remain in the scoped trv2 cache. The build's
+regenerable object and archive files were removed after hash verification.
+Independent review of the clean source and schema-39 parser is complete. The
+runner and verifier now bind this digest and protocol to schema 39. The
+capture may record only bounded CPU-side startup writes and cannot establish a
+hardware effect, accepted action, or gameplay. A visible diagnostic capture
+is still required to determine whether those startup writes are reached on the
+current Deuteros path.
+
+### 2026-12-07 Millennium title scan-state readers
+
+The exact English `TITLES.EXE` contains a bounded pointer-navigation routine
+at `$096e..$09f9` that reads key state `$1a1c+0x36` and 13 following scan-state
+bytes, combines a local `$07d6` flag table, and updates pointer coordinates
+`$07c6/$07c8`. Two adjacent wait routines at `$0a93..$0ae1` poll
+`$1a1c+0x4c` or mouse-button state. Their source spans and hashes are recorded
+in `PRESERVATION.md`; no original caller edge or game-start action is yet
+owned by the runtime. Recover that call/dispatch path before modeling the
+state changes as gameplay.
+
+### 2026-12-07 Millennium EGA640 aligned mask-copy continuation
+
+The hash-bound `$099a..$09fd` transfer model now accepts the routine's first
+and last byte masks and honors each of the four plane bits tested by `$0993`.
+Masked writes blend with an already initialized Eon plane byte; if no
+preimage exists, the output records the unknown masked write and leaves the
+pixel data absent. Source and destination row spans and the optional trailing
+masked byte are checked against the exact runtime inputs. Regression coverage
+uses the original hash-admitted EGA640 driver and checks masked edges, disabled
+planes, and unknown destinations. The real-media EGA driver-profile and DOS
+title-runtime tests pass. Subsequent runtime integration completed the
+unaligned `$0a5d` row/plane route, restored the EGA registers at `$09ec..$09fc`,
+and returned at `$09fd`; the direct-media test checks 92 plane-rows, 455
+repeated XCHGs, and all 15 title draw records. The remaining EGA rendering
+work is the clipped/alternate-mask cases and reference-frame comparison. The
+active playability boundary is the missing title-action/game transition: SDL
+scan codes reach Eon's hash-bound local key-state cells, but there is no
+evidence that the original IRQ chain consumed them or that a title action was
+accepted. The video INT `$91` boundary at `$0127` is a distinct setup path.
+
+### 2026-12-07 Deuteros initializer `$1fb9a` data ownership
+
+The initializer's `$20e6a` call reaches the already profiled `$1fb9a`
+dispatcher with D0=`$f9`, then enters `$1fa00`. The initial stage image has a
+candidate `$1c674` word `$1235`, but the earlier `$389e2` path can overwrite
+that cell from a four-chunk Disk 1 read. Selector 2 yields candidate word
+`$6c65` and stream `$230e7`; other nonzero selectors yield `$0800` and stream
+`$1cc82`. Hashes and exact source offsets are recorded in `PRESERVATION.md`.
+Static media analysis does not establish a selector value. At the selector boundary following four
+typed DoIO return/status pairs and the typed `$208c0` local return, the
+separately named Eon Trackdisk policy now reads the exact four Disk 1 extents
+and stages their contiguous `$5800` bytes into private runtime memory at
+`$26cc0`. It revalidates the caller, loader, read-loop, vector-helper and command
+interpreter hashes, plus the Eon-seeded IORequest and dispatch-table pointers.
+Its checkpoint records the Disk 1 and
+payload hashes, request count and byte count while leaving
+`original_doio_payload_observed` false. Focused media tests check source-byte
+equality and exact media identity. After the actual `$389fa` selector passes
+its boundary gate, a nonzero branch copies its selected `$2880` bytes to
+`$1c482` under a separate Eon policy. The checkpoint records the actual
+selector, selected source and copy hash while leaving original copy payload
+unobserved, then resolves the active `$1c674` word and signed-relative target
+from the owned destination bytes after checking the active base pointer. For
+selectors other than 2, the target `$1cc82` lies inside the copy and its command
+bytes come from ADF `+$17080`. When an index-7 click candidate also exists,
+the detached Eon branch may copy the stream only after its generation-bound
+Trackdisk checkpoint confirms selector >2, the selected source/destination,
+active `$1f97c` base, `$0800` word, `$1cc82` target, and 11-byte stream hash.
+It admits only first opcode `$20`, maps it through the hash-verified
+`$1fa00` interpreter to the unresolved `$1fac2->$1fbe6` call, and stops before
+executing that call. The candidate records Eon ownership and leaves
+`original_command_bytes_observed` false; it is not an original payload
+observation or playable action. Selector 2 targets `$230e7`, outside this copy;
+its candidate bytes at ADF `+$1ac65` are beyond the `$14000..$19800` read span
+and do not establish that runtime stream. Zero and one selectors retain their
+separately modeled retry/exit routes. For the `$20` candidate, the next boundary
+requires a typed `$1fbe6` result and evidence-backed effects before any later
+command can be admitted. Neither title completion nor a playable action is
+established.
+
+### 2026-12-07 Deuteros SDL pointer hit-map integration
+
+SDL mouse motion and button-down now pass the absolute, viewport-mapped
+320x200 coordinates through an explicit Eon host-policy write at
+`$1ffc8/$1ffce`, then through the hash-locked title hit-map service. This does
+not claim those stores came from the original callback. The real-media native
+runtime test moves to upper-map slot 0 at `(32,24)`, yielding selector index 1
+and identity `$1a`, then clicks upper slot 6 at `(32,64)`, yielding index 7,
+identity `$04`, and target `$20cfe`. The click preserves the input callback's
+rawmouse state update. The hash-locked zero-`$222be` pre-dispatch prefix applies
+under Eon ownership, then a separate Eon memory fork applies only the selected
+target's local `$20e18..$20e69` initializer prefix. It stops before
+`$20e6a->$1fb9a`; the original `$2238e` indirect JSR is not executed, and the
+fork is not merged into canonical runtime memory. This provides a concrete
+candidate continuation without proving original click acceptance or game
+start. `$1fb9a` still lacks its selector-dependent active table and command
+bytes; recover that state before claiming a playable action.
+
+### 2026-12-07 Millennium EGA outer wait/draw loop
+
+The EGA640 runtime now preserves the `$1c20` current-memory-derived outer
+CX in an Eon shadow state, completes the hash-bound `$193d..$1940`
+`POP CX; LOOP` after each 15-row draw pass, and accepts a fresh increasing Eon
+host tick for each remaining function-$0013 wait and draw. It is bounded to
+counts 1..32 and stops at `$1c28` before the unresolved `$0d0a` call. Regression
+coverage uses the active loaded-memory count (5), verifies five ticks and 75
+row checkpoints, and rejects a repeated final tick. This advances the title
+display loop only; no input action or gameplay is established.
+
+### 2026-12-07 Millennium Eon game-entry function-$1f return
+
+When `2200AD.EXE` enters through the explicit Eon DOS child-process contract,
+the first `$d2c5 -> $0124` request now advances through the exact loaded video
+driver's six-byte function-$31 leaf. The path requires the exact English game
+startup image, admitted Eon driver residency/vector, and the live driver-local
+state byte in runtime memory; it applies the handler's `$0235` EGA640 or
+`$024c` MCGA return through the first native-process interrupt boundary. No
+original INT `$91` result is claimed. The entry still requires an Eon child
+process to be supplied by the title-to-game path, which is not yet wired to
+interactive input. The following private call, BIOS palette result, and
+gameplay remain unresolved.
+
+### 2026-12-08 Millennium EGA post-input loading draw
+
+The EGA availability poll at `$1c28` now continues through the exact
+`$1c54->$1968` call: the hash-bound seven-byte entry loads `AX=5`, calls
+`$1931`, and returns to `$196e`. Eon reuses its existing function-$0013
+host-tick and 15-row EGA draw services for five additional passes, with a
+separate pass identity so runtime memory batches cannot collide with the first
+five title passes. Real-media coverage checks 150 total row checkpoints and
+the `$196e` boundary. The original code after `$196e`, DOS cleanup, process
+handoff, `2200AD.EXE` entry, and gameplay input remain unresolved; this is not
+a playable game path.
+
+### 2026-12-08 Deuteros v28 prompt-continuation capture
+
+The fresh, receipt-verified v28 run at
+`/home/trv2/.cache/project-eon-tools/deuteros-playability-v28-20261208-02/`
+reached the visible English and Disk 2 prompts. After “Press Any Key When
+Ready,” the view stayed black through the remaining capture window. Its 34
+host-input rows and seven Exec-boundary records confirm delivery and the
+repeated `$1eda6` read of `$12ff4=$0000ab00`; raw-PC, selector, title-display,
+and custom-chip-write sidecars are absent. The run does not show Disk 2
+acceptance, a game scene, or an accepted action. Next work remains a native
+continuation from the already owned display setup boundary and a separate
+main-stage input/action path. Do not infer guest acceptance from host delivery.
+
+### 2026-12-08 Millennium next local title continuation
+
+The EGA loading draw now returns at runtime `$196e` after the exact
+`$1968->$1931` five-pass path. The next six instructions are local to the same
+hash-admitted English `TITLES.EXE`: file `+$186e`, runtime `$196e..$1973`,
+bytes `0e 1f be 84 18 e9 41 ff`, SHA-256
+`07622f2d714f7dada4dfeef5e27f3d195c771edd7298b7ae08fb0cf586a51932`.
+They set `DS=CS`, load `SI=$1884`, and jump to `$18b7`. The helper at runtime
+`$18b7..$18f6` (file `+$17b7`, 64 bytes) is hash-bound to
+`5dd6c91b71a610f979519a1e500f906aff34cdc707fabef9688ebb1526e83927` and
+draws the 15-character `LOADING 2` string through the existing `$1712` title
+glyph path, then stores `$0032` at `CS:$1896` and returns to `$1c57`.
+Its source string is file `+$1784`, 16 bytes, SHA-256
+`1db412f70481caefc39f1fd0d330b05cef0638ce34735f44d6ec56e7b2318595`.
+This is the next native implementation boundary; the current Eon continuation
+still stops before executing the helper, so the string has not yet been
+rendered by Project Eon.
+
+The next local caller at `$1c57` invokes `$12c0`, whose exact bytes are file
+`+$11c0` and restore the saved INT 9 vector. Its source hash is
+`1490ba4264b70dfa31df5941a3fc1e6c832a753160da9fdf5ff2f6870b3a2ff1`.
+After this restore, execution reaches `$0916` and INT `$33`; Millennium's DOS
+mouse service and the subsequent full cleanup/EXEC path remain unimplemented.
+Do not treat the known local bytes as proof that the title input reaches this
+continuation in an original run.
+
+Deuteros remains at a different evidence boundary. The detached Eon click
+candidate stops before `$1fac2->$1fbe6`; the latest admitted physical-input
+capture does not contain selector, raw-PC, late-input/display-write or
+custom-chip-write sidecars that link an actual click to an accepted action.
+Do not synthesize the missing `$1fbe6` result. The next progress requires a
+capture whose ordered input, selector, indirect target, typed call result and
+canonical state/display change all agree.

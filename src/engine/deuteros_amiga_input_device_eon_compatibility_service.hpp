@@ -1,6 +1,8 @@
 #pragma once
 
 #include "data/deuteros_amiga_title_stage.hpp"
+#include "engine/deuteros_amiga_title_hit_selection_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_title_initializer_eon_compatibility_service.hpp"
 #include "engine/native_runtime_memory.hpp"
 
 #include <array>
@@ -155,6 +157,11 @@ struct DeuterosAmigaInputDeviceEonResult {
     std::optional<std::uint8_t> queued_byte;
     std::optional<DeuterosAmigaTitleZeroResponseLoopStep> title_response_loop_step;
     std::optional<DeuterosAmigaInputSelectionEonCheckpoint> selection_checkpoint;
+    std::optional<DeuterosAmigaTitleHitSelectionOutcome> title_hit_selection;
+    std::optional<std::string> title_hit_selection_boundary;
+    std::optional<DeuterosAmigaTitlePreDispatchOutcome> title_pre_dispatch;
+    std::optional<DeuterosAmigaTitleInitializerEonCheckpoint>
+        title_initializer_eon_candidate;
 };
 
 struct DeuterosAmigaInputSelectionEonResult {

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(project_eon VERSION 0.1.10 LANGUAGES C CXX)
+project(project_eon VERSION 0.1.11 LANGUAGES C CXX)
 
 option(EON_DEVELOPER_RESOURCE_FALLBACKS
     "Allow launcher resource lookup to fall back to the source checkout" OFF)
@@ -129,6 +129,7 @@ add_executable(project-eon
     src/engine/deuteros_amiga_post_exec_graphics_eon_compatibility_service.cpp
     src/engine/deuteros_amiga_input_device_eon_compatibility_service.cpp
     src/engine/deuteros_amiga_input_selection_eon_compatibility_service.cpp
+    src/engine/deuteros_amiga_title_hit_selection_eon_compatibility_service.cpp
     src/engine/deuteros_amiga_trackdisk_eon_compatibility_service.cpp
     src/engine/deuteros_amiga_input_device_eon_event_adapter.cpp
     src/engine/deuteros_amiga_response_queue_eon_compatibility_service.cpp
@@ -176,6 +177,9 @@ add_executable(project-eon
     src/engine/millennium_dos_video_function_six_ega_alignment_session.cpp
     src/engine/millennium_dos_video_function_six_ega_setup_session.cpp
     src/engine/millennium_dos_video_function_six_ega_plane_copy_session.cpp
+    src/engine/millennium_dos_ega_latch_xchg.cpp
+    src/engine/millennium_dos_ega_unaligned_copy_session.cpp
+    src/engine/millennium_dos_ega_unaligned_entry_session.cpp
     src/engine/millennium_dos_video_function_six_mcga_table_session.cpp
     src/engine/millennium_dos_video_function_six_mcga_pointer_setup_session.cpp
     src/engine/millennium_dos_video_function_six_mcga_register_setup_session.cpp
@@ -546,6 +550,9 @@ if(BUILD_TESTING)
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
         set_tests_properties(millennium-dos-title-direct-runtime PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}")
+        add_test(NAME deuteros-amiga-title-hit-selection-real-media
+            COMMAND eon-native-tests --deuteros-amiga-title-hit-selection
+                "${EON_DIRECT_DATA_DIR}")
     endif()
     add_executable(eon-deuteros-amiga-exec-compatibility-test
         tests/deuteros_amiga_exec_compatibility_test.cpp
@@ -659,6 +666,9 @@ if(BUILD_TESTING)
             src/engine/millennium_dos_video_function_six_ega_alignment_session.cpp
             src/engine/millennium_dos_video_function_six_ega_setup_session.cpp
             src/engine/millennium_dos_video_function_six_ega_plane_copy_session.cpp
+            src/engine/millennium_dos_ega_latch_xchg.cpp
+            src/engine/millennium_dos_ega_unaligned_copy_session.cpp
+            src/engine/millennium_dos_ega_unaligned_entry_session.cpp
             src/engine/millennium_dos_video_function_six_mcga_table_session.cpp
             src/engine/millennium_dos_video_function_six_mcga_pointer_setup_session.cpp
             src/engine/millennium_dos_video_function_six_mcga_register_setup_session.cpp
@@ -957,6 +967,10 @@ if(BUILD_TESTING)
             src/engine/millennium_dos_video_function_six_ega_alignment_session.cpp
             src/engine/millennium_dos_video_function_six_ega_setup_session.cpp
             src/engine/millennium_dos_video_function_six_ega_plane_copy_session.cpp
+            src/engine/millennium_dos_ega_latch_xchg.cpp
+            src/engine/millennium_dos_ega_unaligned_copy_session.cpp
+            src/engine/millennium_dos_ega_unaligned_entry_session.cpp
+            src/engine/millennium_dos_virtual_vga_eon_compatibility.cpp
             src/engine/millennium_dos_paragraph_arena.cpp
             src/engine/native_runtime_memory.cpp
             src/data/millennium_dos_video_driver.cpp

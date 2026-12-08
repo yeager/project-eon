@@ -109,6 +109,47 @@ int main() {
     assert(!service.open_device({0x20732, -0x1bc, 0x206ac,
         "trackdisk.device", 0x205e4, 0, 0, 0x20736}).accepted);
 
+    DeuterosAmigaTrackdiskEonCompatibilityService title_media_service(disk, data_disk);
+    assert(title_media_service.open_device({0x20732, -0x1bc, 0x206ac,
+        "trackdisk.device", 0x205e4, 0, 0, 0x20736}).accepted);
+    const auto title_media = title_media_service.read_title_load_media(0x205e4);
+    assert(title_media.accepted && title_media.bytes.size() == 0x5800
+        && title_media.source_disk_sha256 == disk_hash
+        && title_media.first_disk_offset == 0x14000
+        && title_media.destination_address == 0x26cc0
+        && title_media.request_count == 4
+        && !title_media.original_doio_payload_observed
+        && std::equal(title_media.bytes.begin(), title_media.bytes.end(),
+            disk.bytes(0x14000, 0x5800).begin())
+        && title_media_service.completed_read_count() == 4);
+    const auto selector_two_word = std::span<const std::uint8_t>(title_media.bytes)
+        .subspan(0x1f2, 2);
+    const auto other_selector_word = std::span<const std::uint8_t>(title_media.bytes)
+        .subspan(0x2880 + 0x1f2, 2);
+    assert(std::equal(selector_two_word.begin(), selector_two_word.end(),
+            disk.bytes(0x141f2, 2).begin())
+        && selector_two_word[0] == 0x6c && selector_two_word[1] == 0x65
+        && to_hex(sha256(selector_two_word))
+            == "61098a4bf2a5e216533e5f2994d8f290308b310f2efa046548a96302afe412ea"
+        && 0x1c482U + static_cast<std::int16_t>(0x6c65) == 0x230e7U);
+    assert(std::equal(other_selector_word.begin(), other_selector_word.end(),
+            disk.bytes(0x16a72, 2).begin())
+        && other_selector_word[0] == 0x08 && other_selector_word[1] == 0x00
+        && to_hex(sha256(other_selector_word))
+            == "e545d395bb3fd971f91bf9a2b6722831df704efae6c1aa9da0989ed0970b77bb"
+        && 0x1c482U + static_cast<std::int16_t>(0x0800) == 0x1cc82U);
+    const auto selector_two_unloaded_source = disk.bytes(0x1ac65, 2);
+    const auto other_selector_buffer_stream = std::span<const std::uint8_t>(title_media.bytes)
+        .subspan(0x2880 + 0x800, 11);
+    assert(to_hex(sha256(selector_two_unloaded_source))
+            == "7e46dde720f00e74467c313a1142b572a18a5f03561bc08d6633de9a09d9eaa6"
+        && 0x6c65U >= 0x5800U
+        && 0x14000U + 0x6c65U > 0x14000U + 0x5800U);
+    assert(to_hex(sha256(other_selector_buffer_stream))
+            == "4ab1f73ebb6abe3ed3eb4bf093c268c6019bf834fedd00ba19201bd0b9b897f5"
+        && 0x800U < 0x2880U);
+    assert(!title_media_service.read_title_load_media(0x205e4).accepted);
+
     constexpr std::array<std::uint32_t, 4> offsets{
         0x14000, 0x15600, 0x16c00, 0x18200};
     constexpr std::array<std::uint32_t, 4> buffers{

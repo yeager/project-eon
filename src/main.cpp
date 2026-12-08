@@ -5552,6 +5552,7 @@ int main(int argc, char** argv) {
 
     Screen screen = request.game ? Screen::launching : Screen::menu;
     bool deuteros_fire_held = false;
+    bool deuteros_opening_input_accepted = false;
     bool deuteros_keyboard_fire_held = false;
     bool deuteros_gamepad_fire_held = false;
     bool deuteros_mouse_fire_held = false;
@@ -5614,6 +5615,13 @@ int main(int argc, char** argv) {
         // must cancel any prior host hold rather than letting it leak behind
         // the F10 renderer settings dialog or into a fresh opening session.
         runtime.set_input_suppressed(true);
+    };
+    const auto observe_deuteros_opening_held = [&](const bool held) {
+        const auto disposition = runtime.observe_input(
+            eon::RuntimeInputObservation::opening_input_held(held));
+        deuteros_opening_input_accepted =
+            disposition == eon::RuntimeInputDisposition::observed;
+        return disposition;
     };
     std::optional<std::uint32_t> deuteros_title_resource;
     std::optional<eon::MillenniumDosStartupInputSnapshot> millennium_startup_input;
@@ -5840,6 +5848,11 @@ int main(int argc, char** argv) {
     const auto start_deuteros = [&] {
         stop_millennium_title();
         reset_deuteros_runtime();
+        // Reset closes the host input gate to cancel any signal belonging to
+        // the previous generation. Reopen it only after that old session's
+        // SDL state has been discarded and before the newly admitted opening
+        // receives its first physical input event.
+        runtime.set_input_suppressed(false);
         if (!resolve_active_release(eon::Game::deuteros)) return;
         create_deuteros_opening_texture();
         start_deuteros_audio();
@@ -6361,6 +6374,24 @@ int main(int argc, char** argv) {
         }
         return position;
     };
+    const auto deuteros_game_position = [&](const float window_x,
+        const float window_y) -> std::optional<SDL_FPoint> {
+        SDL_FPoint renderer_position{};
+        if (!SDL_RenderCoordinatesFromWindow(renderer, window_x, window_y,
+                &renderer_position.x, &renderer_position.y)) {
+            return std::nullopt;
+        }
+        const auto viewport = aspect_viewport(64.0F, 350.0F, 576.0F,
+            350.0F, modern_graphics_settings);
+        if (renderer_position.x < viewport.x || renderer_position.y < viewport.y
+            || renderer_position.x >= viewport.x + viewport.w
+            || renderer_position.y >= viewport.y + viewport.h) {
+            return std::nullopt;
+        }
+        return SDL_FPoint{
+            (renderer_position.x - viewport.x) * eon::DeuterosAmigaFrame::width / viewport.w,
+            (renderer_position.y - viewport.y) * eon::DeuterosAmigaFrame::height / viewport.h};
+    };
     const auto recovery_function_map_page_count = [&] {
         constexpr std::size_t rows_per_page = 3;
         const auto function_count = current_modern_runtime_diagnostics().recovery_functions.size();
@@ -6505,8 +6536,7 @@ int main(int argc, char** argv) {
                 // loses focus. Clear the single recovered held signal so a
                 // stale Space/Enter or gamepad press cannot continue the
                 // original opening after focus returns.
-                static_cast<void>(runtime.observe_input(
-                    eon::RuntimeInputObservation::opening_input_held(false)));
+                static_cast<void>(observe_deuteros_opening_held(false));
                 deuteros_fire_held = false;
                 deuteros_keyboard_fire_held = false;
                 deuteros_gamepad_fire_held = false;
@@ -6690,9 +6720,8 @@ int main(int argc, char** argv) {
                 // $14 consumes the input word last polled by the original loop.
                 // Feed the physical held state, leaving acceptance to the VM's
                 // recovered timing and input-gate logic.
-                static_cast<void>(runtime.observe_input(
-                    eon::RuntimeInputObservation::opening_input_held(
-                        event.type == SDL_EVENT_KEY_DOWN)));
+                static_cast<void>(observe_deuteros_opening_held(
+                    event.type == SDL_EVENT_KEY_DOWN));
                 deuteros_keyboard_fire_held = event.type == SDL_EVENT_KEY_DOWN;
                 deuteros_fire_held = deuteros_keyboard_fire_held
                     || deuteros_gamepad_fire_held || deuteros_mouse_fire_held;
@@ -6714,9 +6743,8 @@ int main(int argc, char** argv) {
                 // The sole gamepad route into the recovered Amiga opening is
                 // the same physical held signal as Space/Enter. It does not
                 // manufacture a title or gameplay action.
-                static_cast<void>(runtime.observe_input(
-                    eon::RuntimeInputObservation::opening_input_held(
-                        event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)));
+                static_cast<void>(observe_deuteros_opening_held(
+                    event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN));
                 deuteros_gamepad_fire_held = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
                 deuteros_fire_held = deuteros_keyboard_fire_held
                     || deuteros_gamepad_fire_held || deuteros_mouse_fire_held;
@@ -6729,6 +6757,15 @@ int main(int argc, char** argv) {
                     deuteros_mouse_fire_held = held;
                     deuteros_fire_held = deuteros_keyboard_fire_held
                         || deuteros_gamepad_fire_held || deuteros_mouse_fire_held;
+                    if (runtime.state() == eon::NativeSessionState::deuteros_amiga_opening) {
+                        // The opening VM has one recovered held-input signal.
+                        // Map the primary mouse button to that same signal so
+                        // hosts without reliable key forwarding can continue
+                        // the original wait command without inventing a
+                        // separate title or gameplay action.
+                        static_cast<void>(observe_deuteros_opening_held(
+                            deuteros_fire_held));
+                    }
                 }
                 if (event.button.button == SDL_BUTTON_RIGHT) deuteros_right_mouse_held = held;
                 if (runtime.state() == eon::NativeSessionState::deuteros_amiga_title_stage_boundary) {
@@ -6740,42 +6777,32 @@ int main(int argc, char** argv) {
                     const auto kind = held
                         ? eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_down
                         : eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_up;
-                    static_cast<void>(runtime.observe_deuteros_amiga_sdl_input_event({
-                        kind, 0, event.button.button,
-                        eon_deuteros_mouse_qualifier(left_down, right_down),
-                        0, 0, false}));
+                    if (const auto game_position = deuteros_game_position(
+                            event.button.x, event.button.y)) {
+                        static_cast<void>(runtime.observe_deuteros_amiga_sdl_input_event({
+                            kind, 0, event.button.button,
+                            eon_deuteros_mouse_qualifier(left_down, right_down),
+                            eon_window_coordinate(game_position->x),
+                            eon_window_coordinate(game_position->y), false}));
+                    }
                 }
             }
             if (event.type == SDL_EVENT_MOUSE_MOTION && screen == Screen::launching
                 && selected == eon::Game::deuteros
                 && event.motion.which != SDL_TOUCH_MOUSEID
                 && runtime.state() == eon::NativeSessionState::deuteros_amiga_title_stage_boundary) {
-                SDL_FPoint renderer_position{};
-                if (SDL_RenderCoordinatesFromWindow(renderer, event.motion.x, event.motion.y,
-                        &renderer_position.x, &renderer_position.y)) {
-                    // This is the native Deuteros title boundary. The 320x200
-                    // surface is currently presented in the same fixed preview
-                    // region used by the title stage.
-                    const auto game_viewport = aspect_viewport(64.0F, 350.0F, 576.0F,
-                        350.0F, modern_graphics_settings);
-                    if (renderer_position.x >= game_viewport.x
-                        && renderer_position.y >= game_viewport.y
-                        && renderer_position.x < game_viewport.x + game_viewport.w
-                        && renderer_position.y < game_viewport.y + game_viewport.h) {
-                        const auto game_x = (renderer_position.x - game_viewport.x)
-                            * eon::DeuterosAmigaFrame::width / game_viewport.w;
-                        const auto game_y = (renderer_position.y - game_viewport.y)
-                            * eon::DeuterosAmigaFrame::height / game_viewport.h;
-                        const auto mouse_state = SDL_GetMouseState(nullptr, nullptr);
-                        const auto input_result = runtime.observe_deuteros_amiga_sdl_input_event({
-                            eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion, 0, 0,
-                            eon_deuteros_mouse_qualifier(
-                                (mouse_state & SDL_BUTTON_LMASK) != 0,
-                                (mouse_state & SDL_BUTTON_RMASK) != 0),
-                            eon_window_coordinate(game_x), eon_window_coordinate(game_y), false});
-                        if (input_result.accepted && input_result.selection_checkpoint) {
-                            deuteros_modern_selection_guide = input_result.selection_checkpoint;
-                        }
+                if (const auto game_position = deuteros_game_position(
+                        event.motion.x, event.motion.y)) {
+                    const auto mouse_state = SDL_GetMouseState(nullptr, nullptr);
+                    const auto input_result = runtime.observe_deuteros_amiga_sdl_input_event({
+                        eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion, 0, 0,
+                        eon_deuteros_mouse_qualifier(
+                            (mouse_state & SDL_BUTTON_LMASK) != 0,
+                            (mouse_state & SDL_BUTTON_RMASK) != 0),
+                        eon_window_coordinate(game_position->x),
+                        eon_window_coordinate(game_position->y), false});
+                    if (input_result.accepted && input_result.selection_checkpoint) {
+                        deuteros_modern_selection_guide = input_result.selection_checkpoint;
                     }
                 }
             }
@@ -7876,7 +7903,9 @@ int main(int argc, char** argv) {
                                       << "; VBL=0x" << std::hex << opening->checkpoint.vblank_counter
                                       << "; PAL=" << std::dec << opening->palette_index
                                       << "; CH=" << opening->active_channel_count
-                                      << "; $2171e=" << (opening->checkpoint.input_gate ? 1 : 0);
+                                      << "; $2171e=" << (opening->checkpoint.input_gate ? 1 : 0)
+                                      << "; H=" << (deuteros_fire_held ? 1 : 0)
+                                      << "; A=" << (deuteros_opening_input_accepted ? 1 : 0);
                     draw_text(renderer, 760, 238, opening_provenance.str());
                 }
                 if (deuteros_title_resource) {

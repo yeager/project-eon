@@ -68,6 +68,8 @@ parse_deuteros_amiga_title_action_dispatch_profile(
         "cf578644be98bd6cbbd3e3f3da8053d393b7d3cd111fb9ff02a320aa10821c78";
     constexpr std::string_view lower_hit_map_sha256 =
         "4663b8959a0bc6828d5b907f2341f98cc779305068704d43a398ae0436af3562";
+    constexpr std::string_view coordinate_selector_sha256 =
+        "82dadd8a4a30271e9051f57913a6281a9861c0ff5baa44f0b136443932ed922b";
     constexpr std::uint32_t table_address = 0x212b0;
     constexpr std::uint32_t caller_address = 0x22354;
     constexpr std::uint32_t upper_hit_map_address = 0x214d8;
@@ -76,6 +78,8 @@ parse_deuteros_amiga_title_action_dispatch_profile(
     constexpr std::size_t caller_size = 0x3c;
     constexpr std::size_t upper_hit_map_size = 38;
     constexpr std::size_t lower_hit_map_size = 28;
+    constexpr std::uint32_t coordinate_selector_address = 0x223f0;
+    constexpr std::size_t coordinate_selector_size = 0x370;
     constexpr std::array<std::uint32_t, 16> expected_targets{
         0, 0x23f60, 0x36a8c, 0x36e60, 0x358b6, 0x38380, 0x39632, 0x20cfe,
         0x210d4, 0x25128, 0x24b00, 0x324d6, 0x32466, 0x30118, 0x35d86,
@@ -91,7 +95,11 @@ parse_deuteros_amiga_title_action_dispatch_profile(
         || upper_hit_map_address - stage.destination > stage.length
         || upper_hit_map_size > stage.length - (upper_hit_map_address - stage.destination)
         || lower_hit_map_address - stage.destination > stage.length
-        || lower_hit_map_size > stage.length - (lower_hit_map_address - stage.destination)) {
+        || lower_hit_map_size > stage.length - (lower_hit_map_address - stage.destination)
+        || coordinate_selector_address < stage.destination
+        || coordinate_selector_address - stage.destination > stage.length
+        || coordinate_selector_size > stage.length
+            - (coordinate_selector_address - stage.destination)) {
         throw std::runtime_error("Unsupported Deuteros title action-dispatch source range");
     }
     const auto stage_bytes = disk.bytes(stage.disk_offset, stage.length);
@@ -104,10 +112,13 @@ parse_deuteros_amiga_title_action_dispatch_profile(
         upper_hit_map_address - stage.destination, upper_hit_map_size);
     const auto lower_hit_map = stage_bytes.subspan(
         lower_hit_map_address - stage.destination, lower_hit_map_size);
+    const auto coordinate_selector = stage_bytes.subspan(
+        coordinate_selector_address - stage.destination, coordinate_selector_size);
     if (to_hex(sha256(table)) != dispatch_table_sha256
         || to_hex(sha256(caller)) != caller_sha256
         || to_hex(sha256(upper_hit_map)) != upper_hit_map_sha256
-        || to_hex(sha256(lower_hit_map)) != lower_hit_map_sha256) {
+        || to_hex(sha256(lower_hit_map)) != lower_hit_map_sha256
+        || to_hex(sha256(coordinate_selector)) != coordinate_selector_sha256) {
         throw std::runtime_error("Deuteros title action-dispatch bytes changed");
     }
 
@@ -122,6 +133,7 @@ parse_deuteros_amiga_title_action_dispatch_profile(
     require_word(caller, 14, 0x6746); // beq.b $223aa
     require_word(caller, 16, 0x4a39); // tst.b $222be
     require_long(caller, 18, 0x000222be);
+    require_word(caller, 22, 0x6610); // bne.b $2237c (skip the zero-state prefix)
     require_word(caller, 40, 0x41f9); // lea $212b0,a0
     require_long(caller, 42, table_address);
     require_word(caller, 46, 0xe548); // lsl.w #2,d0
@@ -136,6 +148,7 @@ parse_deuteros_amiga_title_action_dispatch_profile(
     result.caller_sha256 = std::string(caller_sha256);
     result.upper_hit_map_sha256 = std::string(upper_hit_map_sha256);
     result.lower_hit_map_sha256 = std::string(lower_hit_map_sha256);
+    result.coordinate_selector_sha256 = std::string(coordinate_selector_sha256);
     for (std::size_t index = 0; index < result.target_addresses.size(); ++index) {
         result.target_addresses[index] = big32(table, index * 4U);
     }

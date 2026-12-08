@@ -14,7 +14,7 @@ MillenniumDosVideoFunctionSixEgaPlaneCopySession(
     const std::uint16_t source_plane_stride, const std::uint16_t source_width_groups,
     const std::uint16_t source_row_advance, const std::uint16_t destination_segment,
     const std::uint16_t destination_offset, const std::uint16_t destination_row_advance,
-    const std::uint16_t width_bytes, const std::uint16_t height,
+    const std::uint16_t copy_byte_count, const std::uint16_t height,
     const std::uint8_t first_mask, const std::uint8_t second_mask,
     const std::uint8_t graphics_function, const std::uint16_t entry_address,
     const std::uint8_t plane_control_mask) {
@@ -27,39 +27,89 @@ MillenniumDosVideoFunctionSixEgaPlaneCopySession(
         || to_hex(sha256(driver.subspan(entry, span_size)))
             != "c0f57a5978263b18ff8afa15d7913d432d3b5560441aadf19c0f37198a00cf15"
         || source_segment == 0 || source_plane_stride == 0 || source_width_groups == 0
-        || width_bytes == 0 || height == 0
-        || static_cast<std::uint32_t>(source_row_advance) + width_bytes
-            != source_width_groups
-        || static_cast<std::uint32_t>(destination_row_advance) + width_bytes != 80U
+        || height == 0 || plane_control_mask > 0x0fU
         || destination_segment != 0xa000 || destination_offset >= 16'000U
-        || first_mask != 0xffU || second_mask != 0 || graphics_function != 0
-        || entry_address != 0x099a || plane_control_mask != 0x0fU) {
-        throw std::runtime_error("Unsupported EGA640 full-byte four-plane copy state");
+        || graphics_function != 0 || entry_address != 0x099a) {
+        throw std::runtime_error("Unsupported EGA640 aligned plane-copy state");
+    }
+    if (destination_row_advance > 80U || source_row_advance > source_width_groups) {
+        throw std::runtime_error("EGA640 row advances exceed their bounded widths");
+    }
+    const auto row_span_bytes = static_cast<std::uint16_t>(80U - destination_row_advance);
+    const auto source_row_span_bytes = static_cast<std::uint16_t>(
+        source_width_groups - source_row_advance);
+    const auto expected_copy_byte_count = static_cast<std::uint16_t>(
+        row_span_bytes - (second_mask != 0 ? 1U : 0U));
+    if (row_span_bytes == 0 || row_span_bytes != source_row_span_bytes
+        || static_cast<std::uint32_t>(destination_row_advance) + row_span_bytes != 80U
+        || copy_byte_count != expected_copy_byte_count
+        || (copy_byte_count == 0 && first_mask == 0xffU && second_mask == 0)) {
+        throw std::runtime_error("EGA640 edge masks do not match the source and destination row spans");
     }
     const auto first_row = static_cast<std::uint32_t>(destination_offset / 80U);
     const auto first_column = static_cast<std::uint32_t>(destination_offset % 80U);
-    if (first_row + height > 200U || first_column + width_bytes > 80U) {
+    if (first_row + height > 200U || first_column + row_span_bytes > 80U) {
         throw std::runtime_error("EGA640 copy exceeds the native 640x200 plane surface");
     }
-    const auto source_last = static_cast<std::uint32_t>(source_offset)
-        + 3U * source_plane_stride
-        + static_cast<std::uint32_t>(height - 1U) * source_width_groups + width_bytes;
-    if (source_last > 0x10000U) {
-        throw std::runtime_error("EGA640 source plane range wraps its DOS segment");
+    std::uint32_t last_enabled_plane = 0;
+    bool any_plane_enabled = false;
+    for (std::uint32_t plane = 0; plane < 4U; ++plane) {
+        if ((plane_control_mask & (1U << plane)) != 0) {
+            last_enabled_plane = plane;
+            any_plane_enabled = true;
+        }
+    }
+    if (any_plane_enabled) {
+        const auto source_last = static_cast<std::uint32_t>(source_offset)
+            + last_enabled_plane * source_plane_stride
+            + static_cast<std::uint32_t>(height - 1U) * source_width_groups
+            + row_span_bytes;
+        if (source_last > 0x10000U) {
+            throw std::runtime_error("EGA640 source plane range wraps its DOS segment");
+        }
     }
 
     outcome_.destination_offset = destination_offset;
     outcome_.source_offset = source_offset;
     outcome_.source_plane_stride = source_plane_stride;
-    outcome_.width_bytes = width_bytes;
+    outcome_.width_bytes = row_span_bytes;
     outcome_.height = height;
-    outcome_.writes.reserve(static_cast<std::size_t>(width_bytes) * height * 4U);
+    outcome_.writes.reserve(static_cast<std::size_t>(row_span_bytes) * height * 4U);
     std::vector<std::uint8_t> copied;
     copied.reserve(outcome_.writes.capacity());
 
-    // At $099a the saved CX is 0102h. Each $09e0 iteration shifts CH to the
-    // next EGA map-mask bit; $0993 admits exactly the four bits in 0193h=0fh.
+    const auto append_source_byte = [&](const std::uint32_t address) {
+        const auto value = source_memory.read_byte({
+            NativeRuntimeAddressSpace::dos_segmented,source_segment,address});
+        if (!value)
+            throw std::runtime_error("EGA640 source byte was not initialized in Eon memory");
+        copied.push_back(*value);
+        return *value;
+    };
+    const auto append_destination_write = [&](const std::uint8_t plane,
+        const std::uint32_t address, const std::uint8_t source_value,
+        const std::uint8_t bit_mask) {
+        if (bit_mask == 0) return;
+        const NativeRuntimeLocation location{
+            NativeRuntimeAddressSpace::ega_planar,plane,address};
+        auto value = source_value;
+        if (bit_mask != 0xffU) {
+            const auto previous = source_memory.read_byte(location);
+            if (!previous) {
+                ++outcome_.unknown_masked_write_count;
+                return;
+            }
+            value = static_cast<std::uint8_t>(
+                (*previous & static_cast<std::uint8_t>(~bit_mask))
+                | (source_value & bit_mask));
+        }
+        outcome_.writes.push_back({plane,static_cast<std::uint16_t>(address),value});
+    };
+
+    // At $099a the saved CH plane selector advances 1,2,4,8 at $09e5.
+    // $0993 skips any plane whose bit is clear in the hash-bound $0193 mask.
     for (std::uint8_t plane = 0; plane < 4U; ++plane) {
+        if ((plane_control_mask & (1U << plane)) == 0) continue;
         const auto plane_base = static_cast<std::uint32_t>(source_offset)
             + static_cast<std::uint32_t>(plane) * source_plane_stride;
         for (std::uint16_t row = 0; row < height; ++row) {
@@ -67,18 +117,32 @@ MillenniumDosVideoFunctionSixEgaPlaneCopySession(
                 + static_cast<std::uint32_t>(row) * source_width_groups;
             const auto destination_row = static_cast<std::uint32_t>(destination_offset)
                 + static_cast<std::uint32_t>(row) * 80U;
-            for (std::uint16_t column = 0; column < width_bytes; ++column) {
-                const auto value = source_memory.read_byte({
-                    NativeRuntimeAddressSpace::dos_segmented,source_segment,
-                    source_row + column});
-                if (!value)
-                    throw std::runtime_error("EGA640 source byte was not initialized in Eon memory");
-                outcome_.writes.push_back({plane,
-                    static_cast<std::uint16_t>(destination_row + column),*value});
-                copied.push_back(*value);
+            std::uint32_t source_column = 0;
+            std::uint32_t destination_column = 0;
+            std::uint16_t full_byte_count = copy_byte_count;
+            if (first_mask != 0xffU) {
+                const auto value = append_source_byte(source_row + source_column++);
+                append_destination_write(plane,destination_row + destination_column++,
+                    value,first_mask);
+                if (full_byte_count != 0) --full_byte_count;
+            }
+            for (std::uint16_t column = 0; column < full_byte_count; ++column) {
+                const auto value = append_source_byte(source_row + source_column++);
+                append_destination_write(plane,destination_row + destination_column++,
+                    value,0xffU);
+            }
+            if (second_mask != 0) {
+                const auto value = append_source_byte(source_row + source_column++);
+                append_destination_write(plane,destination_row + destination_column++,
+                    value,second_mask);
+            }
+            if (destination_column != row_span_bytes || source_column != row_span_bytes) {
+                throw std::runtime_error("EGA640 edge-copy loop did not cover its bounded row span");
             }
         }
     }
+    // $09fd returns after restoring the four-plane register defaults, even if
+    // the active map mask skipped some or all planes.
     outcome_.copied_source_sha256 = to_hex(sha256(copied));
 }
 

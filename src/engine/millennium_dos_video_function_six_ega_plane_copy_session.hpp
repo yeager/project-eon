@@ -24,10 +24,13 @@ struct MillenniumDosVideoFunctionSixEgaPlaneCopyOutcome {
     std::uint16_t next_instruction_address = 0x09fd;
     std::vector<MillenniumDosVideoFunctionSixEgaPlaneWrite> writes;
     std::string copied_source_sha256;
+    std::uint32_t unknown_masked_write_count = 0;
 };
 
-// Models only the observed English EGA640 aligned full-byte loop. The
-// hash-bound native routine runs one BP-row pass for each CH plane mask 1,2,4,8.
+// Models the hash-bound English EGA640 aligned transfer loop. Masked edge
+// writes preserve only destination bytes already owned by Eon memory; unknown
+// prior pixels remain unknown. The native routine selects planes with CH masks
+// 1,2,4,8.
 class MillenniumDosVideoFunctionSixEgaPlaneCopySession final {
 public:
     MillenniumDosVideoFunctionSixEgaPlaneCopySession(
@@ -37,7 +40,7 @@ public:
         std::uint16_t source_plane_stride, std::uint16_t source_width_groups,
         std::uint16_t source_row_advance, std::uint16_t destination_segment,
         std::uint16_t destination_offset, std::uint16_t destination_row_advance,
-        std::uint16_t width_bytes, std::uint16_t height,
+        std::uint16_t copy_byte_count, std::uint16_t height,
         std::uint8_t first_mask, std::uint8_t second_mask,
         std::uint8_t graphics_function, std::uint16_t entry_address,
         std::uint8_t plane_control_mask);

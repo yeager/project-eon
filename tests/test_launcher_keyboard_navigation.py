@@ -251,6 +251,12 @@ class LauncherKeyboardNavigationTests(unittest.TestCase):
         self.assertIn("[this] { return tick_deuteros_amiga_opening(); }", native_source)
         self.assertIn("runtime.advance(SDL_GetTicks())", SOURCE)
         self.assertNotIn("deuteros_opening_runner->advance", SOURCE)
+        start_deuteros = SOURCE[SOURCE.index("const auto start_deuteros = [&]"):]
+        start_deuteros = start_deuteros[:start_deuteros.index("const auto launch_menu_selection =")]
+        self.assertLess(start_deuteros.index("reset_deuteros_runtime()"),
+            start_deuteros.index("runtime.set_input_suppressed(false)"))
+        self.assertLess(start_deuteros.index("runtime.set_input_suppressed(false)"),
+            start_deuteros.index("resolve_active_release(eon::Game::deuteros)"))
 
     def test_millennium_terminal_startup_observations_close_input_routing(self) -> None:
         session_header = (ROOT / "src" / "engine" / "runtime_session.hpp").read_text(encoding="utf-8")
@@ -391,6 +397,12 @@ class LauncherKeyboardNavigationTests(unittest.TestCase):
         self.assertIn("runtime.advance(SDL_GetTicks())", SOURCE)
         self.assertIn("tick_source_ ? tick_source_()", OPENING_RUNNER_SOURCE)
         self.assertIn("RuntimeInputObservation::opening_input_held", SOURCE)
+        mouse_input = SOURCE[SOURCE.index("event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP"):]
+        mouse_input = mouse_input[:mouse_input.index("SDL_EVENT_MOUSE_MOTION")]
+        self.assertIn("runtime.state() == eon::NativeSessionState::deuteros_amiga_opening", mouse_input)
+        self.assertIn("observe_deuteros_opening_held(\n                            deuteros_fire_held)", mouse_input)
+        self.assertIn('"; H=" << (deuteros_fire_held ? 1 : 0)', SOURCE)
+        self.assertIn('"; A=" << (deuteros_opening_input_accepted ? 1 : 0)', SOURCE)
         self.assertIn("OriginalDataSourceDialogKind::directory", SOURCE)
         self.assertIn("OriginalDataSourceDialogKind::archive", SOURCE)
         self.assertIn("eon::classify_original_data_source", SOURCE)

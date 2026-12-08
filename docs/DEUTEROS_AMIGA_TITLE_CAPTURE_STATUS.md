@@ -1251,12 +1251,91 @@ The `$1eda6` observation and single VBL read recur; raw-PC, title-display,
 late-input-PC, and late-display receipts are absent. Full capture data remains
 external.
 
-### v29 recorder candidate blocked
+### 2026-12-07 v28 third visible-control probe
 
-The custom-chip-write recorder candidate has SHA-256
-`69c6c701a53b64a810ce522e6c41f0933036cb6db7cc4f5c4a04187e7eaf0f1a` and
-36,291,936 bytes. It was built from an incomplete FS-UAE tree with mixed GCC
-and Clang objects after GCC crashed under QEMU user-mode. The capture runner
-rejects it; schema 39 is unsupported. No capture was run. Continue with the
-reviewed v28 binary or repeat the candidate build from a complete clean source
-tree before considering another visible session.
+A third fresh 300-second realtime physical-input capture used the same pinned
+v28 recorder at
+`/home/trv2/.cache/project-eon-tools/deuteros-playability-v28-20261207-08/`.
+The schema-38 receipt verifies. Run-status SHA-256 is
+`2d149d5222b4b9bd7817d8f876845c81e7a2914396447f20b0d514fa022e136a`; its
+24-row host-input receipt SHA-256 is
+`941a0f438eb4fc5ca2ffce928b665d36451659397461fd112044ccc7573ce5cf`.
+Visible input advanced the logo, selected English at the language selector,
+inserted Disk 2 at the visible disk prompt, and continued at “Press Any Key
+When Ready”. The game reached “THE SUN”. Four manual clicks across the left
+control area, panel, system-name plate, and central scene produced no clearly
+attributable screen change.
+
+The seven-record Exec sidecar SHA-256 is
+`6054f7c6fe72d6b280972e937783ed0cdb8ee957541bd92f909b83f9bc8772d7`; it
+repeats the `$1eda6` opcode `$2039` read from `$12ff4`. The one-record VBL
+sidecar repeats the `$2143a` read of `$dff01f`. Raw-PC, title-display,
+late-input-PC, late-display, selector, and custom-chip-write sidecars are
+absent. Exit status 124 reflects the requested 300-second operator window.
+The runner's before/after checks retained the exact original archive
+identities and its read-only mount cleanup. Receipt verification establishes
+host delivery and those bounded observations only; it does not establish an
+accepted action or game-state transition. Full capture data remains external.
+
+### 2026-12-08 v28 visible-input follow-up
+
+A fourth fresh 300-second realtime physical-input capture used the same pinned
+v28 recorder at
+`/home/trv2/.cache/project-eon-tools/deuteros-playability-v28-20261208-01/`.
+The schema-38 receipt verifies. Run-status SHA-256 is
+`a168c276f42b4ac58351be210a5b2b33aec627567e2018330dc697f64b0ce763`; its
+34-row host-input receipt SHA-256 is
+`df6d7442f8b359045ae9f182084826266285fe0129e26793c7feb177ceb450f9`.
+Visible input reached the Disk 2 insertion prompt. The final noVNC view after
+the bounded run was black; this run provides no retained game-scene screenshot
+or accepted control transition.
+
+The seven-record Exec sidecar SHA-256 is
+`3113156e4bb86b5d74b5d795b17921bff1643efd8768e59b5ffef8d2e9fb7570`; it
+repeats `$40450/$4045e/$4046c`, `$1ed80/$1ed8c/$1ed90`, and `$1eda6`. The
+`$1eda6` observation reads `$12ff4=$0000ab00`. The one-record VBL sidecar
+retains SHA-256
+`6d38877c3c14ecb4cd1f5fba93c5bfba37408433534d9aa3d39c76a139fa6a70`.
+Raw-PC, selector-dispatch, title-display, and custom-chip-write sidecars are
+absent. Receipt verification confirms unchanged read-only archive identities
+and host-event delivery only; it does not establish Disk 2 acceptance,
+gameplay rendering, an accepted action, or playability. Full output remains
+external.
+
+### 2026-12-08 v28 prompt-continuation follow-up
+
+A fifth fresh 300-second realtime physical-input capture used the same pinned
+v28 recorder at
+`/home/trv2/.cache/project-eon-tools/deuteros-playability-v28-20261208-02/`.
+The schema-38 receipt verifies. Run-status SHA-256 is
+`511d672b90744d9ebb6148ebb521eae8ff5c6c3ae3cdf411e1af6bf0b6000023`; its
+34-row host-input receipt SHA-256 is
+`184dd04be4474992504c7c3d3f24bbd1e175ee01e89c18932ff74f39aa7a4b6f`.
+Visible input reached the language selector, the English selection advanced
+to the Disk 2 prompt, and the visible “Press Any Key When Ready” prompt was
+continued. The display then remained black through the rest of the operator
+window; no game scene or control transition was observed.
+
+The seven-record Exec sidecar SHA-256 is
+`3647e98213430ce7152a9f4d78b215094ea40e4a5aeee2b6a6d28282035db75d`. Its
+sites again end at `$1eda6`, whose `$2039` instruction reads
+`$12ff4=$0000ab00`; the one-record VBL sidecar repeats the `$2143a` read with
+SHA-256 `6d38877c3c14ecb4cd1f5fba93c5bfba37408433534d9aa3d39c76a139fa6a70`.
+Raw-PC, selector-dispatch, title-display, and custom-chip-write sidecars are
+absent. Receipt verification confirms host-event delivery and unchanged
+read-only archive identities only. It does not show Disk 2 acceptance, game
+rendering, an accepted action, or playability. Keep full output external.
+
+### v29 clean recorder admitted for diagnostic capture
+
+The earlier mixed-compiler candidate has SHA-256
+`69c6c701a53b64a810ce522e6c41f0933036cb6db7cc4f5c4a04187e7eaf0f1a` and is
+superseded. Independent review confirmed that the clean trv2 build from the
+pinned FS-UAE source commit and patch has only bounded observers for host
+delivery, VBL reads, Exec boundaries, and the four exact CPU-side custom-chip
+writes. Its SHA-256 is
+`723f7d3073675023f35f6404d2cc298061817dde9994627e01175f6aec46748e`, size
+61,999,744 bytes. The capture runner and receipt verifier now bind this hash
+to protocol `deuteros-amiga-fsuae-v29-custom-chip-write`, schema 39. The
+recorder has not yet been run; a successful receipt would still establish CPU
+writes only, not hardware response or accepted gameplay.

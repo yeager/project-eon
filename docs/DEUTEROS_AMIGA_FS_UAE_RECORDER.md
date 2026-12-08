@@ -33,7 +33,7 @@ configuration and supplied media remain outside this repository.
 | Reviewed v25 Exec-boundary recorder | trv2 x86_64 Linux, 61,978,520 bytes, SHA-256 `c6fe574f8b7b508770bac46602f6664a7b7fecf549fac1b31061146d0369ea09`; v24-compatible observers plus register/stack snapshots at five exact PCs; independently reviewed for raw visible-capture evidence only; no game behavior or ABI effect is inferred |
 | Reviewed v26 host-input recorder | trv2 x86_64 Linux, 61,988,208 bytes, SHA-256 `06ce96eb793f65ea29b73e329caec9e366b55b52ad6a4f5ef566951995f189ab`; retains v25 observers and adds a bounded receipt only after successful host-to-core input delivery; schema 36; visible capture verified 2026-12-07 |
 | Reviewed v27 OpenLibrary-return recorder | trv2 x86_64 Linux, 61,988,192 bytes, SHA-256 `446658488ed2ac0c8f8433b6d57769496e6e094cc834faa522c18c201b7ff05e`; retains v26 input receipt and adds only `$1ed90/$1edf6`; schema-37 receipt verified 2026-12-07; one key was sent before a visible prompt, so the run supports no input-driven claim and establishes no playable state |
-| Reviewed v28 display-base recorder | trv2 x86_64 Linux, 61,988,744 bytes, SHA-256 `1344c322c33e97fb7ea47537c93a567ae2b2e970f9872e2677aa91f5d8c7a3be`; schema 38 retains v27 sites and adds guarded `$1eda6` opcode `$2039` read-value observation from `$12ff4`; two visible captures pass receipt verification, neither establishes an accepted gameplay action |
+| Reviewed v28 display-base recorder | trv2 x86_64 Linux, 61,988,744 bytes, SHA-256 `1344c322c33e97fb7ea47537c93a567ae2b2e970f9872e2677aa91f5d8c7a3be`; schema 38 retains v27 sites and adds guarded `$1eda6` opcode `$2039` read-value observation from `$12ff4`; three visible captures pass receipt verification, none establishes an accepted gameplay action |
 
 The v16 source patch SHA-256 is
 `1fa61e7984fe5535b42c07614be4f10a219323bf8536a3dc271a80c0b6f5f361`.
@@ -750,22 +750,36 @@ capture is still required.
 
 ## v29 isolated custom-chip write recorder candidate
 
-An x86_64 Linux FS-UAE candidate was built from upstream commit
-`4ae7ddaec50b567ed80d71ffbff067cb58e945a3`. Its current binary is 36,291,936
-bytes, SHA-256
-`69c6c701a53b64a810ce522e6c41f0933036cb6db7cc4f5c4a04187e7eaf0f1a`, and
-reports FS-UAE `3.2.35`. The modified source files and four observer headers
-are retained under the external cache
-`/Volumes/Extern-disk/cache-relocation-20261025/project-eon-tools/current-turn-20261207/fsuae-v29-linux/source`;
-the custom-chip observer header SHA-256 is
-`11d30a521287de2a49f33343687b3c7bfe82676a5d2c34518fdb67402bb757ae2`.
+The exact observer patch is now preserved in-repository at
+`tools/recorder_patches/fsuae-v29-custom-chip-write.patch` (SHA-256
+`b2e1290ea092d7578b60e0615b0dc97281ea1964a959f2b22df0397d33163bba`). An
+independent source review confirmed that it applies to the pinned upstream
+commit and that the hooks are bounded observers. The new manually dispatched
+`Build Deuteros recorder candidate` workflow builds it from a complete clean
+checkout under the runner's external cache and uploads only the candidate
+binary and build manifest for three days. This improves reproducibility but
+does not admit any binary or capture; the clean artifact must still be
+independently reviewed and pinned before the capture runner accepts it.
 
-This build is a pinned candidate, not an admitted capture recorder. GCC
-compilation crashed under QEMU user-mode, so the final executable reused
-already compiled GCC objects and rebuilt missing objects with Clang 18 at
-`-O0`. The source worktree also lacks unrelated tracked upstream assets.
-That process has not been reproduced from a clean source tree and the binary
-must not be used for a capture.
+An x86_64 Linux FS-UAE candidate was built on trv2 from a clean clone of
+upstream commit `4ae7ddaec50b567ed80d71ffbff067cb58e945a3` using the pinned
+patch above and the repository build script. Its binary is 61,999,744 bytes,
+SHA-256
+`723f7d3073675023f35f6404d2cc298061817dde9994627e01175f6aec46748e`, and
+reports FS-UAE `3.2.35`. The binary and build manifest are retained under
+`/home/trv2/.cache/project-eon-tools/current-turn-20261207/recorders/fs-uae-v29-clean-build/`.
+The patched source checkout is retained at
+`/home/trv2/.cache/project-eon-tools/current-turn-20261207/v29-build-output/fs-uae-source/`;
+its generated object and archive files were removed after the candidate was
+copied and hash-verified.
+
+This clean build supersedes the earlier mixed-compiler candidate described in
+the previous recorder notes. An independent source and parser review confirmed
+that the hooks observe only the bounded CPU-side records below, and that schema
+39 rejects raw-PC and title-display claims. The runner and verifier now pin
+this clean binary and bind its receipt protocol to schema 39. The recorder is
+admitted for visible diagnostic capture only; its records do not establish
+hardware effects, an accepted action, or gameplay.
 
 Static source review found four observers only: the existing host-input
 receipt, `$dff01f` byte reads, exact Exec-boundary snapshots, and four ordered
@@ -773,6 +787,6 @@ CPU writes at `$40498/$4049e/$404a4/$404aa` to `$dff040/$dff042/$dff09a/$dff096`
 The candidate's proposed schema-39 parser requires these exact four writes
 when present and rejects raw-PC or title-display claims. Schema 39 remains
 unsupported by the receipt verifier and the capture runner refuses this hash.
-No v29 game capture has been run, and neither a hardware effect nor gameplay
-is established. Rebuild and review it from a complete clean source tree before
-admitting it.
+No v29 game capture has yet been run, and neither a hardware effect nor
+gameplay is established. The prior mixed-compiler candidate remains rejected;
+only the clean binary above is admitted.

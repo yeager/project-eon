@@ -702,6 +702,20 @@ int test_millennium_dos_title_runtime(const std::filesystem::path& root) {
             == eon::MillenniumDosTitleInitializationState::
                 descriptor_loop_wait_private_interrupt_boundary);
     const auto generation = ega_runtime_checkpoint->generation;
+    const auto early_input = ega_runtime.observe_input(
+        eon::RuntimeInputObservation::available_character());
+    if (early_input != eon::RuntimeInputDisposition::ignored) {
+        const auto snapshot = ega_runtime.session_snapshot();
+        throw std::runtime_error("Early EGA title input was not ignored; disposition="
+            + std::to_string(static_cast<int>(early_input)) + ", session="
+            + (snapshot ? std::to_string(static_cast<int>(snapshot->kind)) : "none")
+            + ", contract=" + (snapshot
+                ? std::to_string(static_cast<int>(snapshot->input_contract)) : "none"));
+    }
+    const auto early_input_checkpoint = ega_runtime.millennium_dos_title_compatibility_checkpoint();
+    assert(early_input_checkpoint && early_input_checkpoint->title_initialization
+        && early_input_checkpoint->title_initialization->continuation_address == 0x0127
+        && !ega_runtime.millennium_dos_title_to_game_checkpoint());
     const auto stale_retrace = ega_runtime.tick_millennium_dos_title_ega_retrace(
         generation + 1U, 1);
     assert(!stale_retrace.accepted && stale_retrace.generation == generation + 1U);
@@ -712,117 +726,118 @@ int test_millennium_dos_title_runtime(const std::filesystem::path& root) {
     }
     assert(accepted_retrace.accepted && accepted_retrace.generation == generation
         && accepted_retrace.host_tick == 1);
+    const auto first_pass_checkpoint = ega_runtime.millennium_dos_title_compatibility_checkpoint();
+    assert(first_pass_checkpoint && first_pass_checkpoint->title_initialization
+        && first_pass_checkpoint->title_initialization->eon_ega_draw_rows.size() == 15
+        && first_pass_checkpoint->title_initialization->eon_draw_outer_cx_initial == 5
+        && first_pass_checkpoint->title_initialization->eon_draw_outer_cx_remaining == 4
+        && first_pass_checkpoint->title_initialization->eon_draw_outer_pass_count == 1
+        && !first_pass_checkpoint->title_initialization->eon_draw_outer_loop_completed
+        && first_pass_checkpoint->title_initialization->continuation_address == 0x0127);
+    for (std::uint64_t host_tick = 2; host_tick <= 5; ++host_tick) {
+        const auto repeated_pass = ega_runtime.tick_millennium_dos_title_ega_retrace(
+            generation, host_tick);
+        if (!repeated_pass.accepted) throw std::runtime_error(repeated_pass.error);
+        assert(repeated_pass.accepted && repeated_pass.host_tick == host_tick);
+    }
     const auto retrace_checkpoint = ega_runtime.millennium_dos_title_compatibility_checkpoint();
-    const auto setup_branch_matches = [&] {
+    const eon::MillenniumDosTitleEgaDrawCallerCheckpoint* unaligned_draw = nullptr;
+    if (retrace_checkpoint && retrace_checkpoint->title_initialization) {
+        const auto& rows = retrace_checkpoint->title_initialization->eon_ega_draw_rows;
+        const auto found = std::ranges::find_if(rows, [](const auto& row) {
+            return row.table_word_zero == 0x002e;
+        });
+        if (found != rows.end()) unaligned_draw = &*found;
+    }
+    const auto has_completed_first_ega_row = [&] {
         if (!retrace_checkpoint || !retrace_checkpoint->title_initialization
-            || !retrace_checkpoint->title_initialization->eon_ega_draw_caller) return false;
-        const auto& caller = *retrace_checkpoint->title_initialization->eon_ega_draw_caller;
-        if ((caller.eon_function_six_setup_saved_flags & 0x0040U) == 0) {
-            return !caller.eon_function_six_setup_driver_branch_byte_read
-                && caller.eon_function_six_setup_next_instruction == 0x09fe;
-        }
-        return caller.eon_function_six_setup_driver_branch_byte_read
-            && caller.eon_function_six_setup_next_instruction
-                == ((caller.eon_function_six_setup_driver_branch_byte & 1U) != 0
-                    ? 0x099a : 0x09e0);
+            || retrace_checkpoint->title_initialization->eon_ega_draw_rows.empty())
+            return false;
+        const auto& row = retrace_checkpoint->title_initialization->eon_ega_draw_rows.front();
+        return row.table_word_zero == 0x001c && row.table_word_two == 0x007c
+            && row.eon_function_six_next_instruction == 0x09fd
+            && row.eon_function_six_aligned_setup_completed
+            && row.eon_function_six_setup_next_instruction == 0x099a
+            && row.eon_function_six_planar_copy_completed
+            && row.eon_function_six_copy_byte_count == 4
+            && row.eon_function_six_copy_height == 23
+            && row.eon_function_six_plane_write_count == 4U * 4U * 23U
+            && row.eon_function_six_unknown_masked_write_count == 0
+            && row.eon_function_six_plane_write_sha256.size() == 64
+            && row.eon_draw_loop_return_chain_completed
+            && row.eon_draw_loop_saved_si == 0x1768
+            && row.eon_draw_loop_saved_cx == 0x000f
+            && row.eon_draw_loop_next_si == 0x176c
+            && row.eon_draw_loop_next_cx == 0x000e
+            && row.eon_draw_loop_next_instruction == 0x191f
+            && row.eon_draw_loop_iteration == 1;
     }();
     assert(retrace_checkpoint && retrace_checkpoint->title_initialization
-        && retrace_checkpoint->title_initialization->state
-            == eon::MillenniumDosTitleInitializationState::descriptor_loop_function_six_call_boundary
         && retrace_checkpoint->title_initialization->eon_ega_retrace_result
         && retrace_checkpoint->title_initialization->eon_ega_retrace_result->generation
             == generation
-        && retrace_checkpoint->title_initialization->eon_ega_retrace_result->host_vblank_tick == 1
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->timer_counter == 0
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->selector_state_before == 0
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->selector_address == 0
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->selector_byte == 0xcd
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->selector_provenance
-            == eon::MillenniumDosTitleEgaSelectorByteProvenance::eon_com_psp
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->selected_index == 0x0e
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->selected_buffer_offset == 0x1420
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->next_instruction_address == 0x1764
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->required_source_segment
-            == retrace_checkpoint->title_initialization->child_code_segment
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->required_source_offset == 0x1349
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->table_word_zero == 0x001c
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->table_word_two == 0x007c
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->selected_table_words_available
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->descriptor_dimensions_available
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->eon_call_stack_segment
-            == retrace_checkpoint->title_initialization->child_code_segment
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->eon_call_stack_pointer == 0xd9f8
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->eon_dispatch_stack_pointer == 0xd9e6
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->eon_dispatcher_entry == 0
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->eon_function_six_table_entry == 0x2c
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->eon_function_six_handler == 0x08a6
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->eon_function_six_handler_initial_sp == 0xd9e4
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_next_instruction == 0x09fd
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->eon_function_six_descriptor_x == 0x001c
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->eon_function_six_prefix_completed
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->eon_function_six_port_write_executed
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->eon_function_six_prepare_completed
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->eon_function_six_address_helper_completed
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->eon_function_six_lookup_completed
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->eon_function_six_lookup_dx_known
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->eon_function_six_lookup_initial_dx == 0x03da
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller->eon_function_six_alignment_completed
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_alignment_next_instruction == 0x0959
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_aligned_setup_completed
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_destination_segment != 0
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_destination_offset
-            == retrace_checkpoint->title_initialization->eon_ega_draw_caller
-                ->eon_function_six_alignment_di
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_setup_stack_pointer == 0xd9e4
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_setup_stack_pointer_before_popf == 0xd9e2
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_setup_popf_completed
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_planar_copy_completed
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_copy_byte_count == 4
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_copy_height == 23
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_plane_write_count == 4U * 4U * 23U
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_plane_write_sha256.size() == 64
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_setup_next_instruction == 0x099a
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_setup_driver_branch_byte == 0x0f
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_setup_saved_flags
-            == retrace_checkpoint->title_initialization->eon_ega_draw_caller
-                ->eon_function_six_flags_push
-        && setup_branch_matches
-        && retrace_checkpoint->title_initialization->eon_ega_draw_caller
-            ->eon_function_six_next_instruction == 0x09fd
+        && retrace_checkpoint->title_initialization->eon_ega_draw_rows.size() == 75
+        && has_completed_first_ega_row
+        && unaligned_draw
+        && unaligned_draw->table_word_zero == 0x002e
+        && unaligned_draw->eon_function_six_alignment_next_instruction == 0x0a5d
+        && unaligned_draw->eon_function_six_next_instruction == 0x09fd
+        && unaligned_draw->eon_function_six_unaligned_entry
+        && unaligned_draw->eon_function_six_unaligned_entry->entry_instruction_address == 0x0a5d
+        && unaligned_draw->eon_function_six_unaligned_entry->next_instruction_address == 0x0aae
+        && unaligned_draw->eon_function_six_unaligned_entry->stack_pointer_before == 0xd9dc
+        && unaligned_draw->eon_function_six_unaligned_entry->stack_pointer_after_pops == 0xd9e4
+        && unaligned_draw->eon_function_six_unaligned_entry->height == 23
+        && unaligned_draw->eon_function_six_unaligned_entry->interior_full_byte_count == 3
+        && unaligned_draw->eon_function_six_unaligned_entry->plane_bitmap == 0x0f
+        && unaligned_draw->eon_function_six_unaligned_entry->destination_xchg_count == 5
+        && unaligned_draw->eon_function_six_unaligned_entry->selected_plane
+        && unaligned_draw->eon_function_six_unaligned_first_xchg
+        && unaligned_draw->eon_function_six_unaligned_first_xchg->xchg_instruction_address == 0x0ae4
+        && unaligned_draw->eon_function_six_unaligned_first_xchg->xchg.memory_applied
+        && unaligned_draw->eon_function_six_unaligned_second_xchg
+        && unaligned_draw->eon_function_six_unaligned_second_xchg->xchg_instruction_address == 0x0af8
+        && unaligned_draw->eon_function_six_unaligned_full_byte_xchg_count == 3
+        && unaligned_draw->eon_function_six_unaligned_trailing_edge_xchg
+        && unaligned_draw->eon_function_six_unaligned_trailing_edge_xchg->xchg_instruction_address == 0x0b10
+        && unaligned_draw->eon_function_six_unaligned_completed_row_count == 92
+        && unaligned_draw->eon_function_six_unaligned_completed_plane_count == 4
+        && unaligned_draw->eon_function_six_unaligned_repeated_xchgs.size() == 455
+        && unaligned_draw->eon_draw_loop_tail_completed
+        && retrace_checkpoint->title_initialization->continuation_address == 0x1c28
+        && retrace_checkpoint->title_initialization->eon_draw_outer_cx_initial == 5
+        && retrace_checkpoint->title_initialization->eon_draw_outer_cx_remaining == 0
+        && retrace_checkpoint->title_initialization->eon_draw_outer_pass_count == 5
+        && retrace_checkpoint->title_initialization->eon_draw_outer_loop_completed
         && retrace_checkpoint->eon_virtual_vga
-        && retrace_checkpoint->eon_virtual_vga->ega_graphics_controller_known_mask == (1U << 3U)
-        && retrace_checkpoint->eon_virtual_vga->ega_graphics_controller_write_count == 1
-        && retrace_checkpoint->eon_virtual_vga->last_ega_graphics_controller_instruction == 0x08ce
-        && retrace_checkpoint->eon_virtual_vga->last_ega_graphics_controller_port == 0x03ce
-        && retrace_checkpoint->eon_virtual_vga->ega_graphics_controller_registers[3]
-            == static_cast<std::uint8_t>(retrace_checkpoint->title_initialization
-                ->eon_ega_draw_caller->eon_function_six_port_value >> 8U)
+        && retrace_checkpoint->eon_virtual_vga->ega_mode_memory_clear_completed
+        && retrace_checkpoint->eon_virtual_vga->ega_mode_memory_clear_byte_count
+            == 4U * 16'000U
+        && retrace_checkpoint->eon_virtual_vga->ega_sequencer_registers[2] == 0x0f
         && retrace_checkpoint->eon_virtual_vga->ega_graphics_controller_write_is_eon_owned
-        && !retrace_checkpoint->title_initialization->eon_ega_draw_caller->function_six_executed
+        && std::ranges::any_of(
+            retrace_checkpoint->title_initialization->register_effects, [](const auto& effect) {
+                return effect.instruction_address == 0x09ec
+                    && effect.register_name == "GC3_RESTORE" && effect.value == 0;
+            })
+        && std::ranges::any_of(
+            retrace_checkpoint->title_initialization->register_effects, [](const auto& effect) {
+                return effect.instruction_address == 0x09f3
+                    && effect.register_name == "GC8_RESTORE" && effect.value == 0xff;
+            })
+        && std::ranges::any_of(
+            retrace_checkpoint->title_initialization->register_effects, [](const auto& effect) {
+                return effect.instruction_address == 0x09f7
+                    && effect.register_name == "SEQUENCER_MAP_MASK_RESTORE"
+                    && effect.value == 0x0f;
+            })
         && retrace_checkpoint->title_initialization->boundary.call_address == 0x1764
-        && retrace_checkpoint->title_initialization->boundary.wrapper_address == 0x0122
         && retrace_checkpoint->title_initialization->boundary.interrupt_address == 0x0127
         && retrace_checkpoint->title_initialization->boundary.function == 0x0006
         && !retrace_checkpoint->title_initialization->boundary.result_observed);
+
     const auto repeated_retrace = ega_runtime.tick_millennium_dos_title_ega_retrace(
-        generation, 1);
+        generation, 5);
     assert(!repeated_retrace.accepted);
     const auto ega_native_memory = ega_runtime.native_runtime_memory_checkpoint();
     assert(ega_native_memory);
@@ -833,7 +848,21 @@ int test_millennium_dos_title_runtime(const std::filesystem::path& root) {
             ++ega_written_bytes_by_plane[*cell.location.segment];
         }
     }
-    assert((ega_written_bytes_by_plane == std::array<std::size_t, 4>{92, 92, 92, 92}));
+    assert((ega_written_bytes_by_plane
+        == std::array<std::size_t, 4>{16'000, 16'000, 16'000, 16'000}));
+    for (std::uint8_t plane = 0; plane < 4U; ++plane) {
+        for (const auto offset : {0U, 15'999U}) {
+            const auto cleared = std::ranges::find_if(ega_native_memory->initialized_bytes,
+                [plane, offset](const auto& cell) {
+                    return cell.location.address_space
+                            == eon::NativeRuntimeAddressSpace::ega_planar
+                        && cell.location.segment == plane
+                        && cell.location.offset == offset;
+                });
+            assert(cleared != ega_native_memory->initialized_bytes.end()
+                && cleared->value == 0);
+        }
+    }
     const auto& ega_planar = *ega_runtime_checkpoint->title_initialization;
     assert(ega_planar.eon_planar_output_present
         && ega_planar.eon_planar_output_segment != 0
@@ -1122,5 +1151,34 @@ int test_millennium_dos_title_runtime(const std::filesystem::path& root) {
     assert(colliding_runtime.session_snapshot()
         && colliding_runtime.session_snapshot()->kind
             == eon::RuntimeSessionKind::millennium_dos_sound_driver_boundary);
+    assert(ega_runtime.observe_input(eon::RuntimeInputObservation::available_character())
+        == eon::RuntimeInputDisposition::boundary_reached);
+    auto post_input = ega_runtime.millennium_dos_title_compatibility_checkpoint();
+    assert(post_input && post_input->title_initialization
+        && post_input->title_initialization->continuation_address == 0x0127
+        && post_input->title_initialization->eon_draw_outer_cx_initial == 5
+        && post_input->title_initialization->eon_draw_outer_pass_count == 0
+        && !post_input->title_initialization->eon_draw_outer_loop_completed
+        && ega_runtime.session_snapshot()
+        && ega_runtime.session_snapshot()->kind == eon::RuntimeSessionKind::millennium_dos_title
+        && !ega_runtime.millennium_dos_title_to_game_checkpoint());
+    for (std::uint64_t host_tick = 6; host_tick <= 10; ++host_tick) {
+        const auto repeated_pass = ega_runtime.tick_millennium_dos_title_ega_retrace(
+            generation, host_tick);
+        if (!repeated_pass.accepted) throw std::runtime_error(repeated_pass.error);
+    }
+    post_input = ega_runtime.millennium_dos_title_compatibility_checkpoint();
+    assert(post_input && post_input->title_initialization
+        && post_input->title_initialization->continuation_address == 0x196e
+        && post_input->title_initialization->eon_ega_draw_rows.size() == 150
+        && post_input->title_initialization->eon_draw_outer_cx_initial == 5
+        && post_input->title_initialization->eon_draw_outer_cx_remaining == 0
+        && post_input->title_initialization->eon_draw_outer_pass_count == 5
+        && post_input->title_initialization->eon_draw_outer_loop_completed
+        && ega_runtime.session_snapshot()
+        && ega_runtime.session_snapshot()->kind == eon::RuntimeSessionKind::millennium_dos_title
+        && !ega_runtime.millennium_dos_title_to_game_checkpoint());
+    assert(ega_runtime.observe_input(eon::RuntimeInputObservation::available_character())
+        == eon::RuntimeInputDisposition::ignored);
     return 0;
 }

@@ -249,6 +249,9 @@ public:
     observe_load_service_return(const DeuterosAmigaObservedLocalCallReturn& observation) {
         return service_batch_boundary_session_.observe_load_service_return(observation);
     }
+    [[nodiscard]] bool title_load_reads_complete() const noexcept {
+        return service_batch_boundary_session_.title_load_reads_complete();
+    }
     [[nodiscard]] std::optional<DeuterosAmigaTitleLoadDoIoReturnPlan>
     observe_load_doio_return(const DeuterosAmigaObservedTitleLoadDoIoReturn& observation) {
         return service_batch_boundary_session_.observe_load_doio_return(observation);

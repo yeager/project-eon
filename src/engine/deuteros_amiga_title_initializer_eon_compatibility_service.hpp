@@ -1,7 +1,9 @@
 #pragma once
 
 #include "data/deuteros_amiga_title_stage.hpp"
+#include "engine/deuteros_amiga_title_hit_selection_eon_compatibility_service.hpp"
 #include "engine/deuteros_amiga_title_service_batch_boundary_session.hpp"
+#include "engine/deuteros_amiga_trackdisk_eon_compatibility_service.hpp"
 #include "engine/native_runtime_memory.hpp"
 
 #include <array>
@@ -15,6 +17,7 @@ namespace eon {
 struct DeuterosAmigaTitleInitializerEonCheckpoint {
     std::uint64_t generation = 0;
     std::uint32_t caller_address = 0x40536;
+    std::uint32_t call_address = 0x4053c;
     std::uint32_t target_address = 0x20cfe;
     std::uint32_t local_entry_address = 0x20e18;
     std::uint32_t entry_d0 = 0;
@@ -27,6 +30,20 @@ struct DeuterosAmigaTitleInitializerEonCheckpoint {
     std::string initializer_prefix_sha256;
     std::string local_prefix_sha256;
     std::string evidence_scope = "bounded-initializer-prefix";
+    std::uint16_t selected_selector_index = 0;
+    std::uint32_t selected_selector_identity = 0;
+    std::uint32_t selected_action_target = 0;
+    bool title_action_candidate = false;
+    bool title_action_call_executed = false;
+    std::uint32_t command_stream_address = 0;
+    std::uint32_t command_stream_bytes = 0;
+    std::string command_stream_sha256;
+    std::uint8_t command_opcode = 0;
+    std::uint32_t command_opcode_address = 0;
+    std::uint32_t command_call_address = 0;
+    std::uint32_t command_call_target = 0;
+    bool eon_command_candidate = false;
+    bool original_command_bytes_observed = false;
     bool eon_branch_only = true;
     bool merged_into_observed_guest_state = false;
     bool gameplay_action_selection = false;
@@ -45,10 +62,23 @@ public:
         "ed9b6fe66a8c55c46eb32cf367b6c3066ae7cc8bad91c0eb666f8b7c0e3d3a72";
     static constexpr std::string_view local_prefix_sha256 =
         "6de68afbef20846f036e9a3a886a275306820fa0c4081fdba060f7d1499a8992";
+    static void advance_first_command_candidate(
+        DeuterosAmigaTitleInitializerEonCheckpoint&,
+        const DeuterosAmigaTrackdiskEonCheckpoint&,
+        const NativeRuntimeMemory& active_memory,
+        NativeRuntimeMemory& eon_branch_memory);
 
     DeuterosAmigaTitleInitializerEonCompatibilityService(
         std::uint64_t generation,
         const DeuterosAmigaTitlePostAdjustedCallerIndirectPlan& caller,
+        std::span<const std::uint8_t> original_stage_bytes,
+        const NativeRuntimeMemory& memory);
+
+    DeuterosAmigaTitleInitializerEonCompatibilityService(
+        std::uint64_t generation,
+        const DeuterosAmigaTitleHitSelectionOutcome& title_selection,
+        const DeuterosAmigaTitlePreDispatchOutcome& title_pre_dispatch,
+        const DeuterosAmigaTitleActionDispatchProfile& profile,
         std::span<const std::uint8_t> original_stage_bytes,
         const NativeRuntimeMemory& memory);
 
@@ -59,6 +89,11 @@ public:
     }
 
 private:
+    void initialize_prefix(std::uint64_t generation, std::uint32_t caller_address,
+        std::uint32_t call_address,
+        std::string evidence_scope, std::span<const std::uint8_t> original_stage_bytes,
+        const NativeRuntimeMemory& memory);
+
     DeuterosAmigaTitleInitializerEonCheckpoint checkpoint_;
     NativeRuntimeEffectBatch effects_;
 };

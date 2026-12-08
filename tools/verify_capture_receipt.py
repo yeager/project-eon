@@ -11,7 +11,7 @@ import stat
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CAPTURE_RECEIPT_VERSIONS = {"2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38"}
+CAPTURE_RECEIPT_VERSIONS = {"2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39"}
 
 
 def load_tool(name: str):
@@ -724,7 +724,11 @@ def verify_deuteros_recorder_identity(fields: dict[str, str], version: str, tool
     """Bind the recorder generation to its receipt grammar, preserving old receipts."""
     digest = fields.get("recorder_sha256")
     if version == "39":
-        raise ValueError("v29 custom-chip recorder candidate has not been admitted")
+        require_identity(fields, "recorder", (tool.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256,
+                                                 tool.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE))
+        if fields.get("recorder_protocol") != "deuteros-amiga-fsuae-v29-custom-chip-write":
+            raise ValueError("recorder protocol does not match the v29 receipt schema")
+        return
     if version == "38":
         require_identity(fields, "recorder", (tool.TRV2_RECORDER_V28_DISPLAY_BASE_SHA256,
                                                  tool.TRV2_RECORDER_V28_DISPLAY_BASE_SIZE))

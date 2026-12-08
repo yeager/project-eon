@@ -7,6 +7,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace eon {
 
@@ -40,6 +41,19 @@ struct DeuterosAmigaTrackdiskEonResult {
     std::uint32_t request_ordinal = 0;
 };
 
+// Bytes supplied by Eon's hash-bound read-only Disk 1 policy. This is not a
+// claim about payload bytes returned by an original Exec DoIO call.
+struct DeuterosAmigaTitleLoadEonMediaResult {
+    bool accepted = false;
+    std::string error;
+    std::vector<std::uint8_t> bytes;
+    std::string source_disk_sha256;
+    std::uint32_t first_disk_offset = 0;
+    std::uint32_t destination_address = 0;
+    std::uint32_t request_count = 0;
+    bool original_doio_payload_observed = false;
+};
+
 enum class DeuterosAmigaTrackdiskEonRuntimeProvenance : std::uint8_t {
     eon_virtual_read_only_disk1_device,
 };
@@ -68,6 +82,27 @@ struct DeuterosAmigaTrackdiskEonCheckpoint {
     bool disk_source_mutated = false;
     bool original_open_device_result_observed = false;
     bool original_exec_boundary_mutated = false;
+    bool title_load_media_staged_by_eon = false;
+    bool title_load_original_doio_payload_observed = false;
+    std::string title_load_media_sha256;
+    std::uint32_t title_load_media_bytes = 0;
+    bool title_load_selector_observed = false;
+    std::uint16_t title_load_selector_value = 0;
+    bool title_load_copy_staged_by_eon = false;
+    bool title_load_original_copy_observed = false;
+    std::uint32_t title_load_copy_source_address = 0;
+    std::uint32_t title_load_copy_destination_address = 0;
+    std::uint32_t title_load_copy_bytes = 0;
+    std::string title_load_copy_sha256;
+    std::uint32_t active_dispatch_table_base = 0;
+    std::optional<std::uint16_t> active_dispatch_table_word;
+    std::string active_dispatch_table_word_sha256;
+    std::uint32_t active_dispatch_table_target = 0;
+    bool eon_command_stream_loaded = false;
+    bool original_command_bytes_observed = false;
+    std::uint32_t eon_command_stream_address = 0;
+    std::uint32_t eon_command_stream_bytes = 0;
+    std::string eon_command_stream_sha256;
 };
 
 // Eon-native, read-only media service for the hash-identified Deuteros
@@ -93,6 +128,8 @@ public:
         const DeuterosAmigaTrackdiskOpenCall& call);
     [[nodiscard]] DeuterosAmigaTrackdiskEonResult read(
         const DeuterosAmigaTrackdiskReadCall& call);
+    [[nodiscard]] DeuterosAmigaTitleLoadEonMediaResult read_title_load_media(
+        std::uint32_t request_address);
     [[nodiscard]] bool opened() const noexcept { return opened_; }
     [[nodiscard]] std::uint32_t completed_read_count() const noexcept { return completed_reads_; }
 

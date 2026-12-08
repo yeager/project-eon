@@ -1,0 +1,49 @@
+name: Build Deuteros recorder candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deuteros-recorder-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-v29-candidate:
+    name: Clean x86_64 FS-UAE recorder build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install pinned source build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake build-essential gettext \
+            libfreetype6-dev libglew-dev libglib2.0-dev libjpeg-dev \
+            libopenal-dev libpng-dev libsdl2-dev libsdl2-ttf-dev libtool \
+            libxi-dev libxtst-dev pkg-config zip zlib1g-dev
+
+      - id: build
+        name: Build from the reviewed FS-UAE source commit
+        run: |
+          cache_root="$HOME/.cache/project-eon-tools/fsuae-v29-${GITHUB_RUN_ID}"
+          mkdir -p "$cache_root/tmp"
+          export TMPDIR="$cache_root/tmp"
+          echo "cache_root=$cache_root" >> "$GITHUB_OUTPUT"
+          bash tools/build_fsuae_v29_recorder.sh \
+            "$cache_root"
+
+      - name: Upload candidate and build manifest
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v4.6.2
+        with:
+          name: deuteros-fsuae-v29-candidate
+          path: |
+            ${{ steps.build.outputs.cache_root }}/fs-uae-v29-candidate
+            ${{ steps.build.outputs.cache_root }}/build-manifest.txt
+          if-no-files-found: error
+          retention-days: 3

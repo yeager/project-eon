@@ -32,6 +32,7 @@ cache before asking Project Eon to run an evidence capture:
 | Deuteros Amiga | reviewed FS-UAE v26 host-input, trv2 x86_64 | `06ce96eb793f65ea29b73e329caec9e366b55b52ad6a4f5ef566951995f189ab` | Adds a bounded receipt after successful core delivery of visible host input; schema 36; receipt-verified 2026-12-07; reached English selector and Disk 2 prompt, then black display without gameplay |
 | Deuteros Amiga | reviewed FS-UAE v27 OpenLibrary return, trv2 x86_64 | `446658488ed2ac0c8f8433b6d57769496e6e094cc834faa522c18c201b7ff05e` | Schema 37 adds `$1ed90/$1edf6` with opcodes `$4a80/$60fe`; receipt verified, but a key was sent before a prompt, so it admits no input-driven route |
 | Deuteros Amiga | reviewed FS-UAE v28 display-base read, trv2 x86_64 | `1344c322c33e97fb7ea47537c93a567ae2b2e970f9872e2677aa91f5d8c7a3be` | Schema 38 adds only `$1eda6` opcode `$2039` and bounded `$12ff4` value observation; two captures pass receipt verification but show no accepted gameplay action |
+| Deuteros Amiga | reviewed FS-UAE v29 custom-chip write, trv2 x86_64 | `723f7d3073675023f35f6404d2cc298061817dde9994627e01175f6aec46748e` | Schema 39 adds four exact ordered CPU-side custom-chip writes; diagnostic startup evidence only, not hardware effect or accepted gameplay action |
 
 ### Experimental Millennium DOS observer
 

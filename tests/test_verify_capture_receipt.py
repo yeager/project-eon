@@ -929,11 +929,13 @@ class ReceiptVerifierTests(LfTextFixtureWrites, unittest.TestCase):
             "recorder_bytes": str(runner.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE),
             "recorder_protocol": "deuteros-amiga-fsuae-v29-custom-chip-write",
         }
-        self.assertNotIn("39", TOOL.CAPTURE_RECEIPT_VERSIONS)
-        with self.assertRaisesRegex(ValueError, "has not been admitted"):
-            TOOL.verify_deuteros_recorder_identity(identity, "39", runner)
-        with self.assertRaisesRegex(ValueError, "schema is unsupported"):
-            TOOL.require_receipt_schema({"capture_receipt_version": "39"})
+        self.assertIn("39", TOOL.CAPTURE_RECEIPT_VERSIONS)
+        self.assertIsNone(TOOL.verify_deuteros_recorder_identity(identity, "39", runner))
+        with self.assertRaisesRegex(ValueError, "v29 receipt schema"):
+            TOOL.verify_deuteros_recorder_identity({
+                **identity, "recorder_protocol": "deuteros-amiga-fsuae-v28-display-base",
+            }, "39", runner)
+        self.assertEqual(TOOL.require_receipt_schema({"capture_receipt_version": "39"}), "39")
         with temporary_directory() as directory:
             root = Path(directory)
             sidecar = root / "custom-chip-write.txt"

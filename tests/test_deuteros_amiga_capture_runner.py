@@ -165,8 +165,8 @@ class DeuterosAmigaCaptureRunnerTests(LfTextFixtureWrites, unittest.TestCase):
                     require_display_base_read=True)
 
     def test_v29_custom_chip_write_receipt_is_exact_bounded_and_ordered(self) -> None:
-        self.assertNotIn(TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256,
-                         TOOL.reviewed_recorder_hashes().values())
+        self.assertIn(TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256,
+                      TOOL.reviewed_recorder_hashes().values())
         with temporary_directory() as directory:
             sidecar = CanonicalReceiptPath(Path(directory) / "custom-chip-write.txt")
             self.assertEqual(TOOL.custom_chip_write_receipt_status(sidecar),
@@ -195,8 +195,8 @@ class DeuterosAmigaCaptureRunnerTests(LfTextFixtureWrites, unittest.TestCase):
             with self.assertRaisesRegex(TOOL.CaptureError, "invalid recorder record"):
                 TOOL.custom_chip_write_receipt_status(sidecar)
 
-    def test_v29_candidate_recorder_is_rejected_until_clean_review(self) -> None:
-        self.assertEqual(TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE, 36_291_936)
+    def test_v29_clean_custom_chip_recorder_is_hash_pinned(self) -> None:
+        self.assertEqual(TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE, 61_999_744)
         with temporary_directory() as directory:
             recorder = Path(directory) / "reviewed-fs-uae"
             recorder.write_bytes(b"reviewed")
@@ -204,12 +204,13 @@ class DeuterosAmigaCaptureRunnerTests(LfTextFixtureWrites, unittest.TestCase):
             with mock.patch.object(TOOL, "sha256_file", return_value=(
                     TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256,
                     TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE)):
-                with self.assertRaisesRegex(TOOL.CaptureError, "unadmitted candidate"):
-                    TOOL.validate_recorder(recorder)
+                self.assertEqual(TOOL.validate_recorder(recorder), (
+                    TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256,
+                    TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE))
             with mock.patch.object(TOOL, "sha256_file", return_value=(
                     TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256,
                     TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE - 1)):
-                with self.assertRaisesRegex(TOOL.CaptureError, "unadmitted candidate"):
+                with self.assertRaisesRegex(TOOL.CaptureError, "size does not match"):
                     TOOL.validate_recorder(recorder)
 
     def test_v24_reviewed_hash_is_available_for_diagnostic_capture(self) -> None:
@@ -970,6 +971,59 @@ class DeuterosAmigaCaptureRunnerTests(LfTextFixtureWrites, unittest.TestCase):
             self.assertIn(f"content_release_sha256={TOOL.EXPECTED_RELEASE_SHA256}\n", receipt)
             self.assertNotIn("source_release_sha256=", receipt)
             self.assertNotIn("source_release_bytes=", receipt)
+
+    def test_v29_enables_retained_vblank_and_exec_observers_only(self) -> None:
+        with temporary_directory() as directory:
+            root = Path(directory)
+            media, cache = root / "media", root / "cache"
+            media.mkdir()
+            cache.mkdir()
+            disk1, disk2, kickstart, recorder = (media / name for name in
+                ("disk1.zip", "disk2.zip", "kickstart.zip", "recorder"))
+            for path in (disk1, disk2, kickstart, recorder):
+                path.write_bytes(b"placeholder")
+            recorder.chmod(0o700)
+            output = (cache / "capture").resolve()
+            args = SimpleNamespace(source_release=None, disk1_archive=str(disk1),
+                disk2_archive=str(disk2), kickstart_archive=str(kickstart),
+                recorder=str(recorder), output=str(output), duration_seconds=15,
+                focus_settle_seconds=0, capture_intent="diagnostic-no-input",
+                timing_profile="realtime")
+            process = SimpleNamespace(stdout=io.BytesIO(b"bounded test console\n"),
+                                      poll=lambda: 0)
+
+            def identity(path, label, expected_hash, expected_size):
+                return expected_hash, expected_size
+
+            with mock.patch.object(TOOL, "require_visible_operator_input"), \
+                    mock.patch.object(TOOL, "validate_identity", side_effect=identity), \
+                    mock.patch.object(TOOL, "validate_recorder", return_value=(
+                        TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256,
+                        TOOL.TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE)), \
+                    mock.patch.object(TOOL, "mount_read_only"), \
+                    mock.patch.object(TOOL, "unmount"), \
+                    mock.patch.object(TOOL, "vblank_read_receipt_status",
+                                      return_value="vblank_read=empty\n"), \
+                    mock.patch.object(TOOL, "exec_boundary_receipt_status",
+                                      return_value="exec_boundary=present\n"), \
+                    mock.patch.object(TOOL.subprocess, "Popen", return_value=process) as popen, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                TOOL.run_capture(args)
+
+            environment = popen.call_args.kwargs["env"]
+            self.assertEqual(environment["PROJECT_EON_FS_UAE_VBL_READ_RECORD"],
+                             str(output / "vblank-read.txt"))
+            self.assertEqual(environment["PROJECT_EON_FS_UAE_EXEC_BOUNDARY_RECORD"],
+                             str(output / "exec-boundary.txt"))
+            self.assertEqual(environment["PROJECT_EON_FS_UAE_CUSTOM_CHIP_WRITE_RECORD"],
+                             str(output / "custom-chip-write.txt"))
+            self.assertNotIn("PROJECT_EON_FS_UAE_RAW_RECORD", environment)
+            self.assertNotIn("PROJECT_EON_FS_UAE_LATE_RAW_RECORD", environment)
+            receipt = (output / "run-status.txt").read_text(encoding="utf-8")
+            self.assertIn("capture_receipt_version=39\n", receipt)
+            self.assertIn("recorder_protocol=deuteros-amiga-fsuae-v29-custom-chip-write\n",
+                          receipt)
+            self.assertIn("exec_boundary=present\n", receipt)
 
     def test_standalone_capture_rejects_disk_change_and_unmounts_all_views(self) -> None:
         with temporary_directory() as directory:

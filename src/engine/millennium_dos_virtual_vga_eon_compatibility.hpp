@@ -30,6 +30,11 @@ enum class MillenniumDosVirtualVgaEonInt10RegisterContract : std::uint8_t {
     eon_preserve_cx_count_one,
 };
 
+enum class MillenniumDosVirtualVgaEonModeRegisterProfile : std::uint8_t {
+    none,
+    ega_mode_0e_reference_defaults,
+};
+
 enum class MillenniumDosPrivateInt91EonProvenance : std::uint8_t {
     eon_virtual_vga_count_one_path,
 };
@@ -94,6 +99,21 @@ struct MillenniumDosVirtualVgaEonCheckpoint {
     std::uint8_t requested_mode = 0;
     bool mode_set_accepted = false;
     bool function_zero_complete = false;
+    // This is an Eon-owned INT 10h mode-set effect, not an observed BIOS
+    // memory write. EGA mode 0Eh with AL bit 7 clear clears all four 16 KiB
+    // graphics planes before title drawing begins.
+    bool ega_mode_memory_clear_completed = false;
+    std::uint32_t ega_mode_memory_clear_byte_count = 0;
+    // Explicit Eon compatibility state derived from the documented EGA
+    // mode-$0e defaults. This is not a trace of BIOS port writes. Only
+    // registers with source-backed defaults are marked known; register 8
+    // (bit mask) remains unknown until the title writes it explicitly.
+    MillenniumDosVirtualVgaEonModeRegisterProfile ega_mode_register_profile =
+        MillenniumDosVirtualVgaEonModeRegisterProfile::none;
+    std::array<std::uint8_t, 5> ega_sequencer_registers{};
+    std::uint8_t ega_sequencer_known_mask = 0;
+    std::array<std::uint8_t, 9> ega_mode_graphics_controller_registers{};
+    std::uint16_t ega_mode_graphics_controller_known_mask = 0;
     bool original_bios_observed = false;
     bool sdl_renderer_attached = false;
     bool private_int91_return_created = false;
@@ -143,6 +163,16 @@ public:
     execute_ega_graphics_controller_write(std::span<const std::uint8_t> exact_driver_bytes,
         std::uint64_t generation, std::uint16_t instruction_address,
         std::uint16_t port, std::uint16_t value);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_unaligned_map_mask_write(std::span<const std::uint8_t> exact_driver_bytes,
+        std::uint64_t generation, std::uint8_t plane_mask);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_unaligned_bit_mask_write(std::span<const std::uint8_t> exact_driver_bytes,
+        std::uint64_t generation, std::uint16_t instruction_address,
+        std::uint8_t bit_mask);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_unaligned_restore_writes(std::span<const std::uint8_t> exact_driver_bytes,
+        std::uint64_t generation);
 
     [[nodiscard]] const MillenniumDosVirtualVgaEonCheckpoint& checkpoint() const noexcept {
         return checkpoint_;

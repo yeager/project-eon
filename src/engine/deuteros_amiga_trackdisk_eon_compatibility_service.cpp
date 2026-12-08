@@ -95,4 +95,42 @@ DeuterosAmigaTrackdiskEonCompatibilityService::read(
     return {true, {}, source, ordinal};
 }
 
+DeuterosAmigaTitleLoadEonMediaResult
+DeuterosAmigaTrackdiskEonCompatibilityService::read_title_load_media(
+    const std::uint32_t request_address) {
+    constexpr std::array<std::uint32_t, 4> offsets{
+        0x14000, 0x15600, 0x16c00, 0x18200};
+    constexpr std::array<std::uint32_t, 4> buffers{
+        0x26cc0, 0x282c0, 0x298c0, 0x2aec0};
+    constexpr std::uint32_t chunk_bytes = 0x1600;
+
+    DeuterosAmigaTitleLoadEonMediaResult result;
+    result.source_disk_sha256 = std::string(disk_sha256);
+    result.first_disk_offset = offsets.front();
+    result.destination_address = buffers.front();
+    if (completed_reads_ != 0) {
+        result.error = "ETD title-load media requires a fresh four-request read sequence";
+        return result;
+    }
+    result.bytes.reserve(offsets.size() * chunk_bytes);
+    for (std::size_t index = 0; index < offsets.size(); ++index) {
+        const auto read_result = read({0x20934, -0x1c8, 0x20938,
+            request_address, 0x8002, 0, offsets[index], buffers[index], chunk_bytes});
+        if (!read_result.accepted) {
+            result.bytes.clear();
+            result.error = read_result.error;
+            return result;
+        }
+        result.bytes.insert(result.bytes.end(), read_result.bytes.begin(),
+            read_result.bytes.end());
+        ++result.request_count;
+    }
+    result.accepted = result.bytes.size() == 0x5800;
+    if (!result.accepted) {
+        result.bytes.clear();
+        result.error = "ETD title-load media did not produce the exact recovered extent";
+    }
+    return result;
+}
+
 } // namespace eon

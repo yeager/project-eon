@@ -10,6 +10,7 @@
 #include "engine/deuteros_amiga_graphics_eon_compatibility_service.hpp"
 #include "engine/deuteros_amiga_post_exec_graphics_eon_compatibility_service.hpp"
 #include "engine/deuteros_amiga_input_device_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_title_hit_selection_eon_compatibility_service.hpp"
 #include "engine/deuteros_amiga_response_queue_eon_compatibility_service.hpp"
 #include "engine/deuteros_amiga_title_startup_eon_compatibility_service.hpp"
 #include "engine/deuteros_amiga_title_initializer_eon_compatibility_service.hpp"
@@ -1245,6 +1246,8 @@ public:
     advance_deuteros_amiga_add_port_eon_compatibility();
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult
     advance_deuteros_amiga_trackdisk_eon_open_device();
+    [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult
+    advance_deuteros_amiga_title_load_eon_media();
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_title_exec_return(DeuterosAmigaObservedExecReturn);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_title_open_library_return(DeuterosAmigaObservedOpenLibraryReturn);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult advance_deuteros_amiga_title_post_open_library_local_path();
@@ -1821,6 +1824,10 @@ private:
         deuteros_amiga_input_device_eon_compatibility_;
     std::optional<DeuterosAmigaInputSelectionEonCompatibilityService>
         deuteros_amiga_input_selection_eon_compatibility_;
+    std::optional<DeuterosAmigaTitleActionDispatchProfile>
+        deuteros_amiga_title_action_dispatch_profile_;
+    std::optional<DeuterosAmigaTitleHitSelectionEonCompatibilityService>
+        deuteros_amiga_title_hit_selection_eon_compatibility_;
     std::optional<DeuterosAmigaResponseQueueEonCompatibilityService>
         deuteros_amiga_response_queue_eon_compatibility_;
     std::optional<DeuterosAmigaFindTaskEonCompatibilityService>

@@ -1,4 +1,10 @@
 #include "engine/runtime_host.hpp"
+#include "data/amiga_adf.hpp"
+#include "data/deuteros_amiga_loader.hpp"
+#include "data/sha256.hpp"
+#include "engine/deuteros_amiga_title_hit_selection_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_title_initializer_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_trackdisk_eon_compatibility_service.hpp"
 #include "platform/game_data.hpp"
 
 #include <algorithm>
@@ -8,6 +14,7 @@
 #include <filesystem>
 #include <unordered_map>
 #include <optional>
+#include <stdexcept>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -299,6 +306,203 @@ int test_deuteros_amiga_exec_runtime(const std::filesystem::path& root) {
         return bytes;
     }();
     assert(std::ranges::all_of(title_buffer, [](const auto value) { return value == 0; }));
+    const auto mouse_motion = host.observe_deuteros_amiga_sdl_input_event({
+        eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion,
+        0, 0, 0, 32, 24, false});
+    assert(mouse_motion.accepted && mouse_motion.selection_checkpoint
+        && mouse_motion.title_hit_selection
+        && mouse_motion.title_hit_selection->selector_entry_address == 0x223f0
+        && mouse_motion.title_hit_selection->selector_index == 1
+        && mouse_motion.title_hit_selection->caller_indirect_call_address == 0x2238e
+        && mouse_motion.title_hit_selection->stop_before_address == 0x2247e
+        && !mouse_motion.title_hit_selection_boundary);
+    const auto mouse_click = host.observe_deuteros_amiga_sdl_input_event({
+        eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_down,
+        0, 1, 0x2000, 32, 64, false});
+    assert(mouse_click.accepted && mouse_click.title_hit_selection
+        && mouse_click.title_hit_selection->selector_index == 7
+        && mouse_click.title_hit_selection->selector_identity == 0x04
+        && mouse_click.title_hit_selection->dispatch_target == 0x20cfe
+        && mouse_click.title_hit_selection->caller_indirect_call_address == 0x2238e
+        && mouse_click.checkpoint.last_event_code == 0x68
+        && mouse_click.disposition
+            == eon::DeuterosAmigaInputDeviceEonHostEventDisposition::wrote_rawmouse_state
+        && mouse_click.title_pre_dispatch
+        && mouse_click.title_pre_dispatch->action_target == 0x20cfe
+        && mouse_click.title_initializer_eon_candidate
+        && mouse_click.title_initializer_eon_candidate->caller_address == 0x22354
+        && mouse_click.title_initializer_eon_candidate->call_address == 0x2238e
+        && mouse_click.title_initializer_eon_candidate->selected_selector_index == 7
+        && mouse_click.title_initializer_eon_candidate->selected_selector_identity == 0x04
+        && mouse_click.title_initializer_eon_candidate->selected_action_target == 0x20cfe
+        && mouse_click.title_initializer_eon_candidate->evidence_scope
+            == "title-hit-selected-initializer-prefix"
+        && mouse_click.title_initializer_eon_candidate->stop_before_address == 0x20e6a
+        && mouse_click.title_initializer_eon_candidate->unresolved_call_target == 0x1fb9a
+        && mouse_click.title_initializer_eon_candidate->title_action_candidate
+        && mouse_click.title_initializer_eon_candidate->eon_branch_only
+        && !mouse_click.title_initializer_eon_candidate->merged_into_observed_guest_state
+        && !mouse_click.title_initializer_eon_candidate->title_action_call_executed
+        && !mouse_click.title_initializer_eon_candidate->gameplay_action_selection);
+
+    // Continue only the detached Eon click candidate when the exact original
+    // Disk 1 extents and selector-selected copy establish the first command.
+    constexpr std::string_view disk_sha =
+        "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38";
+    const auto disk_asset = eon::extract_verified_release_asset(*release, disk_sha);
+    assert(disk_asset && disk_asset->size() == eon::AmigaAdf::standard_size);
+    const eon::AmigaAdf original_disk{std::span<const std::uint8_t>(*disk_asset)};
+    const auto load_plan = eon::parse_deuteros_amiga_load_plan(original_disk);
+    const auto original_stage = original_disk.bytes(
+        load_plan.title_stage.disk_offset, load_plan.title_stage.length);
+    const auto action_profile = eon::parse_deuteros_amiga_title_action_dispatch_profile(
+        original_disk, load_plan);
+    eon::NativeRuntimeMemory click_branch;
+    eon::NativeRuntimeEffectBatch stage_image{"deuteros-test-original-title-stage", true, {}};
+    stage_image.effects.reserve(original_stage.size());
+    for (std::size_t index = 0; index < original_stage.size(); ++index) {
+        stage_image.effects.push_back({index + 1U,
+            {eon::NativeRuntimeAddressSpace::linear, std::nullopt,
+                load_plan.title_stage.destination + index},
+            eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::big_endian,
+            original_stage[index]});
+    }
+    assert(click_branch.apply(stage_image).accepted);
+    assert(click_branch.apply({"deuteros-test-eon-dispatch-table-base", true, {
+        {1, {eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0x1f97c},
+            eon::MemoryTransferElementWidth::longword, eon::NativeRuntimeByteOrder::big_endian,
+            0x1c482}}}).accepted);
+    assert(click_branch.apply({"deuteros-test-eon-pointer", true, {
+        {1, {eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0x1ffc8},
+            eon::MemoryTransferElementWidth::word, eon::NativeRuntimeByteOrder::big_endian, 32},
+        {2, {eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0x1ffce},
+            eon::MemoryTransferElementWidth::word, eon::NativeRuntimeByteOrder::big_endian, 64}}}).accepted);
+    eon::DeuterosAmigaTitleHitSelectionEonCompatibilityService branch_hit(1);
+    const auto branch_selection = branch_hit.advance(1, 0x223f0, action_profile,
+        original_stage, load_plan.title_stage.destination, click_branch);
+    assert(branch_selection.accepted && branch_selection.outcome
+        && branch_selection.outcome->selector_index == 7
+        && branch_selection.outcome->selector_identity == 0x04
+        && branch_selection.outcome->dispatch_target == 0x20cfe);
+    const auto branch_pre_dispatch = branch_hit.advance_pre_dispatch(1,
+        *branch_selection.outcome, action_profile, original_stage,
+        load_plan.title_stage.destination, click_branch);
+    assert(branch_pre_dispatch.accepted && branch_pre_dispatch.outcome);
+    eon::DeuterosAmigaTitleInitializerEonCompatibilityService initializer(
+        1, *branch_selection.outcome, *branch_pre_dispatch.outcome,
+        action_profile, original_stage, click_branch);
+    assert(click_branch.apply(initializer.effects()).accepted);
+    auto action_candidate = initializer.checkpoint();
+
+    eon::DeuterosAmigaTrackdiskEonCompatibilityService disk_policy(original_disk);
+    assert(disk_policy.open_device({0x20732, -0x1bc, 0x206ac,
+        "trackdisk.device", 0x205e4, 0, 0, 0x20736}).accepted);
+    const auto media = disk_policy.read_title_load_media(0x205e4);
+    assert(media.accepted && media.bytes.size() == 0x5800
+        && media.source_disk_sha256 == disk_sha && !media.original_doio_payload_observed);
+    eon::NativeRuntimeMemory active_memory = click_branch;
+    eon::NativeRuntimeEffectBatch media_load{"deuteros-test-eon-disk1-read", true, {}};
+    media_load.effects.reserve(media.bytes.size());
+    for (std::size_t index = 0; index < media.bytes.size(); ++index) {
+        media_load.effects.push_back({index + 1U,
+            {eon::NativeRuntimeAddressSpace::linear, std::nullopt,
+                media.destination_address + index},
+            eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::big_endian,
+            media.bytes[index]});
+    }
+    assert(active_memory.apply(media_load).accepted);
+    const auto selected_source = active_memory.read_linear_range(0x29540, 0x2880);
+    assert(selected_source);
+    eon::NativeRuntimeEffectBatch selected_copy{"deuteros-test-eon-selected-copy", true, {}};
+    selected_copy.effects.reserve(selected_source->size());
+    for (std::size_t index = 0; index < selected_source->size(); ++index) {
+        selected_copy.effects.push_back({index + 1U,
+            {eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0x1c482U + index},
+            eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::big_endian,
+            (*selected_source)[index]});
+    }
+    assert(active_memory.apply(selected_copy).accepted);
+    const auto active_table_word_bytes = active_memory.read_linear_range(0x1c674, 2);
+    assert(active_table_word_bytes);
+    const auto active_table_word = static_cast<std::uint16_t>(
+        (static_cast<std::uint16_t>((*active_table_word_bytes)[0]) << 8U)
+        | (*active_table_word_bytes)[1]);
+    const auto active_target = static_cast<std::uint32_t>(0x1c482
+        + static_cast<std::int16_t>(active_table_word));
+    assert(active_target == 0x1cc82);
+    const auto command_bytes = active_memory.read_linear_range(active_target, 11);
+    assert(command_bytes && eon::to_hex(eon::sha256(*command_bytes))
+        == "4ab1f73ebb6abe3ed3eb4bf093c268c6019bf834fedd00ba19201bd0b9b897f5"
+        && (*command_bytes)[0] == 0x20);
+    eon::DeuterosAmigaTrackdiskEonCheckpoint load_checkpoint;
+    load_checkpoint.generation = 1;
+    load_checkpoint.disk_sha256 = std::string(disk_sha);
+    load_checkpoint.title_load_media_staged_by_eon = true;
+    load_checkpoint.title_load_media_bytes = 0x5800;
+    load_checkpoint.title_load_media_sha256 = eon::to_hex(eon::sha256(media.bytes));
+    load_checkpoint.title_load_selector_observed = true;
+    load_checkpoint.title_load_selector_value = 3;
+    load_checkpoint.title_load_copy_staged_by_eon = true;
+    load_checkpoint.title_load_copy_source_address = 0x29540;
+    load_checkpoint.title_load_copy_destination_address = 0x1c482;
+    load_checkpoint.title_load_copy_bytes = 0x2880;
+    load_checkpoint.active_dispatch_table_base = 0x1c482;
+    load_checkpoint.active_dispatch_table_word = active_table_word;
+    load_checkpoint.active_dispatch_table_word_sha256 =
+        eon::to_hex(eon::sha256(*active_table_word_bytes));
+    load_checkpoint.active_dispatch_table_target = active_target;
+    load_checkpoint.eon_command_stream_loaded = true;
+    load_checkpoint.eon_command_stream_address = active_target;
+    load_checkpoint.eon_command_stream_bytes = 11;
+    load_checkpoint.eon_command_stream_sha256 = eon::to_hex(eon::sha256(*command_bytes));
+    const auto active_checksum = active_memory.diagnostics().checksum;
+    const auto branch_checksum_before_command = click_branch.diagnostics().checksum;
+    eon::DeuterosAmigaTitleInitializerEonCompatibilityService::
+        advance_first_command_candidate(action_candidate, load_checkpoint,
+            active_memory, click_branch);
+    assert(action_candidate.eon_command_candidate
+        && action_candidate.command_stream_address == 0x1cc82
+        && action_candidate.command_opcode == 0x20
+        && action_candidate.command_opcode_address == 0x1cc82
+        && action_candidate.command_call_address == 0x1fac2
+        && action_candidate.command_call_target == 0x1fbe6
+        && action_candidate.stop_before_address == 0x1fac2
+        && action_candidate.unresolved_call_target == 0x1fbe6
+        && !action_candidate.original_command_bytes_observed
+        && !action_candidate.title_action_call_executed
+        && !action_candidate.gameplay_action_selection
+        && click_branch.diagnostics().checksum != branch_checksum_before_command
+        && active_memory.diagnostics().checksum == active_checksum);
+    auto rejected_load = load_checkpoint;
+    rejected_load.title_load_selector_observed = false;
+    auto invalid_candidate = initializer.checkpoint();
+    auto invalid_branch = click_branch;
+    const auto invalid_branch_checksum = invalid_branch.diagnostics().checksum;
+    bool invalid_load_rejected = false;
+    try {
+        eon::DeuterosAmigaTitleInitializerEonCompatibilityService::
+            advance_first_command_candidate(invalid_candidate, rejected_load,
+                active_memory, invalid_branch);
+    } catch (const std::runtime_error&) {
+        invalid_load_rejected = true;
+    }
+    assert(invalid_load_rejected && !invalid_candidate.eon_command_candidate
+        && invalid_branch.diagnostics().checksum == invalid_branch_checksum
+        && active_memory.diagnostics().checksum == active_checksum);
+    const auto initializer_candidate = host.observe_deuteros_amiga_sdl_input_event({
+        eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion,
+        0, 0, 0, 32, 64, false});
+    assert(initializer_candidate.accepted && initializer_candidate.title_hit_selection
+        && initializer_candidate.title_hit_selection->map_slot == 6
+        && initializer_candidate.title_hit_selection->selector_identity == 0x04
+        && initializer_candidate.title_hit_selection->selector_index == 7
+        && initializer_candidate.title_hit_selection->dispatch_target == 0x20cfe);
+    const auto unmapped_button = host.observe_deuteros_amiga_sdl_input_event({
+        eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_down,
+        0, 2, 0, 32, 64, false});
+    assert(unmapped_button.accepted && !unmapped_button.title_hit_selection
+        && unmapped_button.disposition
+            == eon::DeuterosAmigaInputDeviceEonHostEventDisposition::ignored_by_eon_mapping);
     const auto key_down = host.observe_deuteros_amiga_sdl_input_event({
         eon::DeuterosAmigaInputDeviceEonHostEventKind::physical_key_down,
         4, 0, 0, 0, 0, false}); // SDL physical A -> Eon Amiga rawkey $20.

@@ -18,7 +18,7 @@ WORKFLOW = (Path(__file__).resolve().parents[1] / ".github/workflows/build.yml")
 class ReleasePublicationTests(unittest.TestCase):
     def test_next_release_version_is_consistent_across_package_metadata(self):
         root = Path(__file__).resolve().parents[1]
-        release_version = "0.1.10"
+        release_version = "0.1.11"
         for path in (
                 root / "CMakeLists.txt",
                 root / "packaging/debian/changelog.Debian",

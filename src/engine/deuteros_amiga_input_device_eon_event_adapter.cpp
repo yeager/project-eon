@@ -87,7 +87,8 @@ DeuterosAmigaInputDeviceEonCompatibilityService::submit_host_event(
         || (mouse_button_event && host_event.mouse_button != 1 && host_event.mouse_button != 3)) {
         auto ignored = DeuterosAmigaInputDeviceEonResult{true, {}, checkpoint_,
             Disposition::ignored_by_eon_mapping, 0, std::nullopt,
-            std::nullopt, std::nullopt};
+            std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+            std::nullopt};
         ignored.disposition = Disposition::ignored_by_eon_mapping;
         return ignored;
     }
@@ -141,7 +142,8 @@ DeuterosAmigaInputDeviceEonCompatibilityService::submit_host_event(
         } else {
             auto ignored = DeuterosAmigaInputDeviceEonResult{true, {}, checkpoint_,
                 Disposition::ignored_by_eon_mapping, 0, std::nullopt,
-                std::nullopt, std::nullopt};
+                std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+                std::nullopt};
             ignored.disposition = Disposition::ignored_by_eon_mapping;
             return ignored;
         }
@@ -194,7 +196,8 @@ DeuterosAmigaInputDeviceEonCompatibilityService::submit_host_event(
     checkpoint_.stop_before_address = stop_before;
     auto result = DeuterosAmigaInputDeviceEonResult{true, {}, checkpoint_,
         Disposition::ignored_by_eon_mapping, 0, std::nullopt,
-        std::nullopt, std::nullopt};
+        std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+        std::nullopt};
     result.disposition = disposition;
     result.callback_stop_address = stop_before;
     result.queued_byte = queued_byte;

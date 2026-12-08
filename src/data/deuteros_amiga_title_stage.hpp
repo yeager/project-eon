@@ -209,10 +209,13 @@ struct DeuterosAmigaTitleActionDispatchProfile {
     std::array<std::pair<std::uint16_t, std::uint16_t>, 8> upper_hit_map_entries{};
     std::uint32_t lower_hit_map_address = 0x214fe;
     std::array<std::uint16_t, 14> lower_hit_map_words{};
+    std::uint32_t coordinate_selector_address = 0x223f0;
+    std::uint32_t coordinate_selector_size = 0x370;
     std::string dispatch_table_sha256;
     std::string caller_sha256;
     std::string upper_hit_map_sha256;
     std::string lower_hit_map_sha256;
+    std::string coordinate_selector_sha256;
 };
 
 // Validates the exact title-stage selector-to-function-pointer table and the

@@ -1,0 +1,576 @@
+diff --git a/src/custom.cpp b/src/custom.cpp
+index 9ba69b577..66c408e8d 100644
+--- a/src/custom.cpp
++++ b/src/custom.cpp
+@@ -24,6 +24,8 @@
+ #include "uae/memory.h"
+ #include "custom.h"
+ #include "newcpu.h"
++#include "eon_vblank_read_observer.hpp"
++#include "eon_custom_chip_write_observer.hpp"
+ #include "cia.h"
+ #include "disk.h"
+ #include "blitter.h"
+@@ -8979,6 +8981,7 @@ static uae_u32 REGPARAM2 custom_bget (uaecptr addr)
+ 		return dummy_get(addr, 1, false, 0);
+ 	v = custom_wget2 (addr & ~1, true);
+ 	v >>= (addr & 1 ? 0 : 8);
++	eon_vblank_read_observer::observe(regs.instruction_pc, addr, (uae_u8)v, get_cycles());
+ 	return v;
+ }
+ 
+@@ -9219,6 +9222,8 @@ static void REGPARAM2 custom_wput (uaecptr addr, uae_u32 value)
+ 		return;
+ 	}
+ 	custom_wput_1 (hpos, addr, value, 0);
++	eon_custom_chip_write_observer::observe(regs.instruction_pc, addr,
++		value & 0xffff, hpos, vpos, get_cycles());
+ }
+ 
+ static void REGPARAM2 custom_bput (uaecptr addr, uae_u32 value)
+diff --git a/src/eon_custom_chip_write_observer.hpp b/src/eon_custom_chip_write_observer.hpp
+new file mode 100644
+index 000000000..da46fa9a2
+--- /dev/null
++++ b/src/eon_custom_chip_write_observer.hpp
+@@ -0,0 +1,131 @@
++#pragma once
++
++#include <cerrno>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <fcntl.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++namespace eon_custom_chip_write_observer {
++
++// Observe only the four CPU-side writes that the current native title path
++// already admits. This hook runs after custom_wput_1 dispatches the write.
++inline void observe(const std::uint32_t pc, const std::uint32_t address,
++    const std::uint32_t value, const int hpos, const int vpos,
++    const std::uint64_t cycles) noexcept {
++    static const std::uint32_t pcs[4] = {
++        0x00040498U, 0x0004049eU, 0x000404a4U, 0x000404aaU};
++    static const std::uint16_t offsets[4] = {0x0040U, 0x0042U, 0x009aU, 0x0096U};
++    static const std::uint16_t values[4] = {0x7fffU, 0x7fffU, 0xc000U, 0x87ffU};
++    struct State {
++        int fd = -1;
++        std::uint32_t count = 0;
++        std::size_t bytes = 0;
++        std::uint64_t last_cycles = 0;
++        bool disabled = false;
++    };
++    static State state;
++
++    if (state.disabled || state.count >= 4) return;
++    bool selected_pc = false;
++    for (unsigned int index = 0; index < 4; ++index)
++        selected_pc = selected_pc || pc == pcs[index];
++    if (!selected_pc) return;
++
++    const auto index = state.count;
++    const auto expected_address = 0x00dff000U + offsets[index];
++    if (pc != pcs[index] || address != expected_address
++        || (value & 0xffffU) != values[index] || cycles <= state.last_cycles) {
++        state.disabled = true;
++        if (state.fd >= 0) { ::close(state.fd); state.fd = -1; }
++        return;
++    }
++
++    if (state.fd < 0) {
++        const char *raw = std::getenv("PROJECT_EON_FS_UAE_CUSTOM_CHIP_WRITE_RECORD");
++        if (!raw || raw[0] != '/') { state.disabled = true; return; }
++        const auto path_length = std::strlen(raw);
++        if (path_length < 3 || path_length > 4096) { state.disabled = true; return; }
++        char path[4097]{};
++        std::memcpy(path, raw, path_length);
++        std::size_t separator = path_length;
++        while (separator > 0 && path[separator - 1] != '/') --separator;
++        if (separator == 0 || separator >= path_length) { state.disabled = true; return; }
++        const auto leaf_length = path_length - separator;
++        const char *leaf = path + separator;
++        if ((leaf_length == 1 && leaf[0] == '.')
++            || (leaf_length == 2 && leaf[0] == '.' && leaf[1] == '.')) {
++            state.disabled = true; return;
++        }
++        const auto parent_length = separator == 1 ? 1 : separator - 1;
++        char parent[4097]{};
++        std::memcpy(parent, path, parent_length);
++        char canonical_parent[4097]{};
++        if (!::realpath(parent, canonical_parent)
++            || std::strcmp(parent, canonical_parent) != 0) {
++            state.disabled = true; return;
++        }
++
++        int parent_fd = ::open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
++        if (parent_fd < 0) { state.disabled = true; return; }
++        std::size_t component_start = 1;
++        while (component_start < parent_length) {
++            std::size_t end = component_start;
++            while (end < parent_length && parent[end] != '/') ++end;
++            const auto component_length = end - component_start;
++            if (component_length == 0 || component_length > 4096) {
++                ::close(parent_fd); state.disabled = true; return;
++            }
++            char component[4097]{};
++            std::memcpy(component, parent + component_start, component_length);
++            if ((component_length == 1 && component[0] == '.')
++                || (component_length == 2 && component[0] == '.' && component[1] == '.')) {
++                ::close(parent_fd); state.disabled = true; return;
++            }
++            const int next_fd = ::openat(parent_fd, component,
++                O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
++            ::close(parent_fd);
++            if (next_fd < 0) { state.disabled = true; return; }
++            parent_fd = next_fd;
++            component_start = end + 1;
++        }
++        state.fd = ::openat(parent_fd, leaf,
++            O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
++        ::close(parent_fd);
++        if (state.fd < 0) { state.disabled = true; return; }
++        struct stat info{};
++        if (::fstat(state.fd, &info) != 0 || !S_ISREG(info.st_mode)
++            || info.st_nlink != 1 || (info.st_mode & 0777) != 0600) {
++            ::close(state.fd); state.fd = -1; state.disabled = true; return;
++        }
++    }
++
++    char line[192];
++    const int length = std::snprintf(line, sizeof(line),
++        "custom-write %u cycles=%llu pc=0x%08x address=0x%08x base=0x%08x register=0x%04x value=0x%04x hpos=%d vpos=%d origin=cpu\n",
++        state.count + 1U, static_cast<unsigned long long>(cycles), pc, address,
++        address & ~0x01feU, offsets[index], values[index], hpos, vpos);
++    if (length <= 0 || static_cast<std::size_t>(length) >= sizeof(line)
++        || state.bytes + static_cast<std::size_t>(length) > 1024) {
++        state.disabled = true; ::close(state.fd); state.fd = -1; return;
++    }
++    std::size_t written_total = 0;
++    while (written_total < static_cast<std::size_t>(length)) {
++        const auto written = ::write(state.fd, line + written_total,
++            static_cast<std::size_t>(length) - written_total);
++        if (written < 0 && errno == EINTR) continue;
++        if (written <= 0) {
++            state.disabled = true; ::close(state.fd); state.fd = -1; return;
++        }
++        written_total += static_cast<std::size_t>(written);
++    }
++    ++state.count;
++    state.last_cycles = cycles;
++    state.bytes += static_cast<std::size_t>(length);
++    if (state.count == 4) { ::close(state.fd); state.fd = -1; }
++}
++
++} // namespace eon_custom_chip_write_observer
+diff --git a/src/eon_exec_boundary_observer.hpp b/src/eon_exec_boundary_observer.hpp
+new file mode 100644
+index 000000000..5c15c719d
+--- /dev/null
++++ b/src/eon_exec_boundary_observer.hpp
+@@ -0,0 +1,48 @@
++#pragma once
++
++#include <cerrno>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <fcntl.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++namespace eon_exec_boundary_observer {
++struct Registers { std::uint32_t pc; std::uint16_t opcode; std::uint32_t d0; std::uint32_t a6; std::uint16_t sr; std::uint32_t usp; std::uint32_t isp; std::uint32_t sp; std::uint32_t read_source; std::uint32_t read_value; };
++inline bool selected(std::uint32_t pc) noexcept {
++    return pc == 0x40450U || pc == 0x4045eU || pc == 0x4046cU
++        || pc == 0x1ed80U || pc == 0x1ed8cU || pc == 0x1ed90U
++        || pc == 0x1edf6U || pc == 0x1eda6U;
++}
++inline void observe(const Registers& r, std::uint64_t cycles) noexcept {
++    if (!selected(r.pc)) return;
++    struct State { int fd=-1; std::uint32_t count=0; std::size_t bytes=0; bool disabled=false; }; static State state;
++    if (state.disabled || state.count >= 256) return;
++    if (state.fd < 0) {
++        const char *raw=std::getenv("PROJECT_EON_FS_UAE_EXEC_BOUNDARY_RECORD");
++        if (!raw || raw[0]!='/') { state.disabled=true; return; }
++        const auto n=std::strlen(raw); if(n<3 || n>4096) {state.disabled=true; return;}
++        char path[4097]{}; std::memcpy(path,raw,n); std::size_t sep=n; while(sep && path[sep-1]!='/') --sep;
++        if(!sep || sep>=n) {state.disabled=true; return;} const auto leaf_n=n-sep; const char *leaf=path+sep;
++        if((leaf_n==1 && leaf[0]=='.') || (leaf_n==2 && leaf[0]=='.' && leaf[1]=='.')) {state.disabled=true; return;}
++        const auto parent_n=sep==1 ? 1 : sep-1; char parent[4097]{}; std::memcpy(parent,path,parent_n); char canonical[4097]{};
++        if(!::realpath(parent,canonical) || std::strcmp(parent,canonical)) {state.disabled=true; return;}
++        int dir=::open("/",O_RDONLY|O_DIRECTORY|O_CLOEXEC); if(dir<0) {state.disabled=true; return;}
++        std::size_t start=1; while(start<parent_n) { std::size_t end=start; while(end<parent_n && parent[end]!='/') ++end; const auto len=end-start;
++            if(!len || len>4096) {::close(dir); state.disabled=true; return;} char component[4097]{}; std::memcpy(component,parent+start,len);
++            if((len==1 && component[0]=='.') || (len==2 && component[0]=='.' && component[1]=='.')) {::close(dir); state.disabled=true; return;}
++            const int next=::openat(dir,component,O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW); ::close(dir); if(next<0) {state.disabled=true; return;} dir=next; start=end+1; }
++        state.fd=::openat(dir,leaf,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0600); ::close(dir); if(state.fd<0) {state.disabled=true; return;}
++        struct stat st{}; if(::fstat(state.fd,&st) || !S_ISREG(st.st_mode) || st.st_nlink!=1 || (st.st_mode&0777)!=0600) {::close(state.fd); state.fd=-1; state.disabled=true; return;}
++    }
++    char line[256];
++    const int len = r.pc == 0x1eda6U && r.read_source == 0x12ff4U
++        ? std::snprintf(line,sizeof(line),"exec-boundary %u cycles=%llu pc=0x%08x opcode=0x%04x d0=0x%08x a6=0x%08x sr=0x%04x usp=0x%08x isp=0x%08x sp=0x%08x source=0x%08x value=0x%08x\n",state.count+1U,static_cast<unsigned long long>(cycles),r.pc,r.opcode,r.d0,r.a6,r.sr,r.usp,r.isp,r.sp,r.read_source,r.read_value)
++        : std::snprintf(line,sizeof(line),"exec-boundary %u cycles=%llu pc=0x%08x opcode=0x%04x d0=0x%08x a6=0x%08x sr=0x%04x usp=0x%08x isp=0x%08x sp=0x%08x\n",state.count+1U,static_cast<unsigned long long>(cycles),r.pc,r.opcode,r.d0,r.a6,r.sr,r.usp,r.isp,r.sp);
++    if(len<=0 || static_cast<std::size_t>(len)>=sizeof(line) || state.bytes+static_cast<std::size_t>(len)>65536) {state.disabled=true; return;}
++    std::size_t off=0; while(off<static_cast<std::size_t>(len)) {const auto wrote=::write(state.fd,line+off,static_cast<std::size_t>(len)-off); if(wrote<0 && errno==EINTR) continue; if(wrote<=0) {state.disabled=true; return;} off+=static_cast<std::size_t>(wrote);}
++    ++state.count; state.bytes+=static_cast<std::size_t>(len);
++}
++} // namespace eon_exec_boundary_observer
+diff --git a/src/eon_vblank_read_observer.hpp b/src/eon_vblank_read_observer.hpp
+new file mode 100644
+index 000000000..4fdd4e5fe
+--- /dev/null
++++ b/src/eon_vblank_read_observer.hpp
+@@ -0,0 +1,102 @@
++#pragma once
++
++#include <cerrno>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <fcntl.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++namespace eon_vblank_read_observer {
++
++inline void observe(const std::uint32_t pc, const std::uint32_t address,
++    const std::uint8_t value, const std::uint64_t cycles) noexcept {
++    if (pc != 0x0002143aU || address != 0x00dff01fU) return;
++    struct State { int fd = -1; std::uint32_t count = 0; std::size_t bytes = 0; bool disabled = false; bool have_value = false; std::uint8_t last_value = 0; };
++    static State state;
++    if (state.disabled || state.count >= 64
++        || (state.have_value && state.last_value == value)) return;
++    if (state.fd < 0) {
++        const char *raw = std::getenv("PROJECT_EON_FS_UAE_VBL_READ_RECORD");
++        if (!raw || raw[0] != 47) { state.disabled = true; return; }
++        const auto path_length = std::strlen(raw);
++        if (path_length == 0 || path_length > 4096) { state.disabled = true; return; }
++        char path[4097]{};
++        std::memcpy(path, raw, path_length);
++        std::size_t leaf_separator = path_length;
++        while (leaf_separator > 0 && path[leaf_separator - 1] != '/') --leaf_separator;
++        if (leaf_separator == 0 || leaf_separator >= path_length) {
++            state.disabled = true; return;
++        }
++        const auto leaf_length = path_length - leaf_separator;
++        const char *leaf = path + leaf_separator;
++        if ((leaf_length == 1 && leaf[0] == '.')
++            || (leaf_length == 2 && leaf[0] == '.' && leaf[1] == '.')) {
++            state.disabled = true; return;
++        }
++        const auto parent_length = leaf_separator == 1 ? 1 : leaf_separator - 1;
++        char parent[4097]{};
++        std::memcpy(parent, path, parent_length);
++        char canonical_parent[4097]{};
++        if (!::realpath(parent, canonical_parent)
++            || std::strcmp(parent, canonical_parent) != 0) {
++            state.disabled = true; return;
++        }
++        int parent_fd = ::open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
++        if (parent_fd < 0) { state.disabled = true; return; }
++        std::size_t component_start = 1;
++        while (component_start < parent_length) {
++            std::size_t end = component_start;
++            while (end < parent_length && parent[end] != '/') ++end;
++            const auto component_length = end - component_start;
++            if (component_length == 0 || component_length > 4096) {
++                ::close(parent_fd); state.disabled = true; return;
++            }
++            char component[4097]{};
++            std::memcpy(component, parent + component_start, component_length);
++            if ((component_length == 1 && component[0] == '.')
++                || (component_length == 2 && component[0] == '.' && component[1] == '.')) {
++                ::close(parent_fd); state.disabled = true; return;
++            }
++            const int next_fd = ::openat(parent_fd, component,
++                O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
++            ::close(parent_fd);
++            if (next_fd < 0) { state.disabled = true; return; }
++            parent_fd = next_fd;
++            component_start = end + 1;
++        }
++        state.fd = ::openat(parent_fd, leaf,
++            O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
++        ::close(parent_fd);
++        if (state.fd < 0) { state.disabled = true; return; }
++        struct stat st{};
++        if (::fstat(state.fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_nlink != 1
++            || (st.st_mode & 0777) != 0600) {
++            ::close(state.fd); state.fd = -1; state.disabled = true; return;
++        }
++    }
++    char line[160];
++    const int length = std::snprintf(line, sizeof(line),
++        "vblank-read %u cycles=%llu pc=0x%08x address=0x%08x value=0x%02x\n",
++        state.count + 1U, static_cast<unsigned long long>(cycles), pc, address, value);
++    if (length <= 0 || static_cast<std::size_t>(length) >= sizeof(line)
++        || state.bytes + static_cast<std::size_t>(length) > 16384) {
++        state.disabled = true; return;
++    }
++    std::size_t offset = 0;
++    while (offset < static_cast<std::size_t>(length)) {
++        const auto written = ::write(state.fd, line + offset,
++            static_cast<std::size_t>(length) - offset);
++        if (written < 0 && errno == EINTR) continue;
++        if (written <= 0) { state.disabled = true; return; }
++        offset += static_cast<std::size_t>(written);
++    }
++    ++state.count;
++    state.have_value = true;
++    state.last_value = value;
++    state.bytes += static_cast<std::size_t>(length);
++}
++
++} // namespace eon_vblank_read_observer
+diff --git a/src/fs-uae/main.c b/src/fs-uae/main.c
+index 4ea7aa949..98f849148 100644
+--- a/src/fs-uae/main.c
++++ b/src/fs-uae/main.c
+@@ -46,6 +46,8 @@
+ static int fs_uae_argc;
+ static char **fs_uae_argv;
+ static int g_warn_about_missing_config_file;
++extern int g_fs_uae_frame;
++void eon_host_input_record(int frame, int line, int action, int state);
+ 
+ #define LOG_LINE "---------------------------------------------------------" \
+         "-------------------\n"
+@@ -211,7 +213,12 @@ void fs_uae_process_input_event(int line, int action, int state, int playback)
+     if (record_event) {
+         fs_uae_record_input_event(line, action, state);
+     }
+-    amiga_send_input_event(action, state);
++    const int delivery_result = amiga_send_input_event(action, state);
++    if (!playback && delivery_result == 1
++            && action < INPUTEVENT_SPC_START
++            && action <= INPUTEVENT_PRIVATE_START) {
++        eon_host_input_record(g_fs_uae_frame, line, action, state);
++    }
+ 
+     if (load_state) {
+ #ifdef WITH_LUA
+diff --git a/src/newcpu.cpp b/src/newcpu.cpp
+index 05c5b1c28..cff016891 100644
+--- a/src/newcpu.cpp
++++ b/src/newcpu.cpp
+@@ -22,6 +22,7 @@
+ #include "uae/memory.h"
+ #include "custom.h"
+ #include "newcpu.h"
++#include "eon_exec_boundary_observer.hpp"
+ #include "cpummu.h"
+ #include "cpummu030.h"
+ #include "cpu_prefetch.h"
+@@ -4051,6 +4052,16 @@ static void m68k_run_1 (void)
+ 
+ #else
+ 
++static void eon_observe_exec_boundary(void)
++{
++	struct regstruct *r = &regs;
++	const auto observer_pc = m68k_getpc();
++	const auto display_base_source = observer_pc == 0x1eda6U
++		&& r->opcode == 0x2039U ? 0x12ff4U : 0U;
++	const auto display_base_value = display_base_source ? get_long(display_base_source) : 0U;
++	eon_exec_boundary_observer::observe({observer_pc,r->opcode,r->regs[0],r->regs[14],r->sr,r->usp,r->isp,r->regs[15],display_base_source,display_base_value},get_cycles());
++}
++
+ /* It's really sad to have two almost identical functions for this, but we
+ do it all for performance... :(
+ This version emulates 68000's prefetch "cache" */
+@@ -4063,6 +4074,7 @@ static void m68k_run_1 (void)
+ 		TRY (prb) {
+ 			while (!exit) {
+ 				r->opcode = r->ir;
++				eon_observe_exec_boundary();
+ 
+ 				count_instr (r->opcode);
+ 
+@@ -4156,6 +4168,7 @@ static void m68k_run_1_ce (void)
+ 
+ 			while (!exit) {
+ 				r->opcode = r->ir;
++				eon_observe_exec_boundary();
+ 
+ #if DEBUG_CD32CDTVIO
+ 				out_cd32io (m68k_getpc ());
+diff --git a/src/od-fs/eon_host_input_observer.hpp b/src/od-fs/eon_host_input_observer.hpp
+new file mode 100644
+index 000000000..679ff43b5
+--- /dev/null
++++ b/src/od-fs/eon_host_input_observer.hpp
+@@ -0,0 +1,144 @@
++#pragma once
++
++#include <cerrno>
++#include <cstddef>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <fcntl.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++namespace eon_host_input_observer {
++
++struct State {
++    int fd = -1;
++    unsigned count = 0;
++    std::size_t bytes = 0;
++    bool disabled = false;
++};
++
++inline State& state() noexcept {
++    static State value;
++    return value;
++}
++
++inline void invalidate(State& current) noexcept {
++    current.disabled = true;
++    if (current.fd >= 0) {
++        (void)::ftruncate(current.fd, 0);
++        (void)::fsync(current.fd);
++    }
++}
++
++inline bool write_all(const int fd, const char* data, const std::size_t size) noexcept {
++    std::size_t offset = 0;
++    while (offset < size) {
++        const auto written = ::write(fd, data + offset, size - offset);
++        if (written < 0 && errno == EINTR) continue;
++        if (written <= 0) return false;
++        offset += static_cast<std::size_t>(written);
++    }
++    return true;
++}
++
++inline bool open_output(State& current) noexcept {
++    const char* raw = std::getenv("PROJECT_EON_FS_UAE_INPUT_RECORD");
++    if (!raw || raw[0] != '/') return false;
++    const auto path_length = std::strlen(raw);
++    if (path_length < 3 || path_length > 4096) return false;
++
++    char path[4097]{};
++    std::memcpy(path, raw, path_length);
++    std::size_t separator = path_length;
++    while (separator > 0 && path[separator - 1] != '/') --separator;
++    if (separator == 0 || separator >= path_length) return false;
++
++    const auto leaf_length = path_length - separator;
++    const char* leaf = path + separator;
++    if ((leaf_length == 1 && leaf[0] == '.')
++        || (leaf_length == 2 && leaf[0] == '.' && leaf[1] == '.')) return false;
++
++    const auto parent_length = separator == 1 ? 1 : separator - 1;
++    char parent[4097]{};
++    std::memcpy(parent, path, parent_length);
++    char canonical_parent[4097]{};
++    if (!::realpath(parent, canonical_parent)
++        || std::strcmp(parent, canonical_parent) != 0) return false;
++
++    int directory = ::open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
++    if (directory < 0) return false;
++    std::size_t start = 1;
++    while (start < parent_length) {
++        std::size_t end = start;
++        while (end < parent_length && parent[end] != '/') ++end;
++        const auto length = end - start;
++        if (length == 0 || length > 4096) {
++            (void)::close(directory);
++            return false;
++        }
++        char component[4097]{};
++        std::memcpy(component, parent + start, length);
++        if ((length == 1 && component[0] == '.')
++            || (length == 2 && component[0] == '.' && component[1] == '.')) {
++            (void)::close(directory);
++            return false;
++        }
++        const int next = ::openat(directory, component,
++            O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
++        (void)::close(directory);
++        if (next < 0) return false;
++        directory = next;
++        start = end + 1;
++    }
++
++    current.fd = ::openat(directory, leaf,
++        O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
++    (void)::close(directory);
++    if (current.fd < 0) return false;
++    struct stat status{};
++    if (::fstat(current.fd, &status) != 0 || !S_ISREG(status.st_mode)
++        || status.st_nlink != 1 || (status.st_mode & 0777) != 0600) {
++        (void)::close(current.fd);
++        current.fd = -1;
++        return false;
++    }
++    return true;
++}
++
++inline void observe(const int frame, const int line, const int action,
++    const int input_state) noexcept {
++    auto& current = state();
++    if (current.disabled) return;
++    if (current.count >= 256) {
++        static constexpr char overflow[] = "host-input-overflow\n";
++        if (current.fd >= 0
++            && current.bytes + sizeof(overflow) - 1 <= 65536
++            && write_all(current.fd, overflow, sizeof(overflow) - 1)) {
++            current.bytes += sizeof(overflow) - 1;
++            current.disabled = true;
++            return;
++        }
++        invalidate(current);
++        return;
++    }
++    if (current.fd < 0 && !open_output(current)) {
++        current.disabled = true;
++        return;
++    }
++
++    char record[192];
++    const int length = std::snprintf(record, sizeof(record),
++        "host-input %u frame=%d line=%d action=%d state=%d\n",
++        current.count + 1, frame, line, action, input_state);
++    if (length <= 0 || static_cast<std::size_t>(length) >= sizeof(record)
++        || current.bytes + static_cast<std::size_t>(length) > 65536
++        || !write_all(current.fd, record, static_cast<std::size_t>(length))) {
++        invalidate(current);
++        return;
++    }
++    ++current.count;
++    current.bytes += static_cast<std::size_t>(length);
++}
++
++} // namespace eon_host_input_observer
+diff --git a/src/od-fs/input.cpp b/src/od-fs/input.cpp
+index aaac1e8af..7e100367f 100644
+--- a/src/od-fs/input.cpp
++++ b/src/od-fs/input.cpp
+@@ -8,6 +8,7 @@
+ #include "options.h"
+ #include "xwin.h"
+ #include "uae/fs.h"
++#include "eon_host_input_observer.hpp"
+ 
+ int tablet_log = 0;
+ 
+@@ -161,6 +162,12 @@ int amiga_send_input_event(int input_event, int state)
+     return result;
+ }
+ 
++void eon_host_input_record(const int frame, const int line, const int action,
++    const int input_state)
++{
++    eon_host_input_observer::observe(frame, line, action, input_state);
++}
++
+ } // extern "C"
+ 
+ bool handle_events (void) {

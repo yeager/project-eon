@@ -238,8 +238,8 @@ TRV2_RECORDER_V27_OPENLIBRARY_SHA256 = "446658488ed2ac0c8f8433b6d57769496e6e094c
 TRV2_RECORDER_V27_OPENLIBRARY_SIZE = 61_988_192
 TRV2_RECORDER_V28_DISPLAY_BASE_SHA256 = "1344c322c33e97fb7ea47537c93a567ae2b2e970f9872e2677aa91f5d8c7a3be"
 TRV2_RECORDER_V28_DISPLAY_BASE_SIZE = 61_988_744
-TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256 = "69c6c701a53b64a810ce522e6c41f0933036cb6db7cc4f5c4a04187e7eaf0f1a"
-TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE = 36_291_936
+TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256 = "723f7d3073675023f35f6404d2cc298061817dde9994627e01175f6aec46748e"
+TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE = 61_999_744
 EXEC_BOUNDARY_V25_SITES = {0x00040450: 0x2e7c, 0x0004045e: 0x203c,
                            0x0004046c: 0x4eb9, 0x0001ed80: 0x43f9,
                            0x0001ed8c: 0x4eae}
@@ -465,6 +465,7 @@ def reviewed_recorder_hashes() -> dict[str, str]:
     hashes["reviewed-fs-uae-trv2-v26-host-input"] = TRV2_RECORDER_V26_INPUT_SHA256
     hashes["reviewed-fs-uae-trv2-v27-openlibrary-return"] = TRV2_RECORDER_V27_OPENLIBRARY_SHA256
     hashes["reviewed-fs-uae-trv2-v28-display-base"] = TRV2_RECORDER_V28_DISPLAY_BASE_SHA256
+    hashes["reviewed-fs-uae-trv2-v29-custom-chip-write"] = TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256
     return hashes
 
 
@@ -481,10 +482,6 @@ def raw_pc_sites_for_format(raw_format: str) -> tuple[int, ...]:
 
 def validate_recorder(path: Path) -> tuple[str, int]:
     digest, size = sha256_file(path)
-    if digest == TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256:
-        raise CaptureError(
-            "v29 custom-chip recorder remains an unadmitted candidate until it is rebuilt "
-            "and reviewed from a complete clean source tree")
     if digest not in reviewed_recorder_hashes().values():
         expected = ", ".join(sorted(reviewed_recorder_hashes().values()))
         raise CaptureError(
@@ -2008,11 +2005,14 @@ def run_capture(args: argparse.Namespace) -> Path:
     is_v29 = recorder_identity[0] == TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256
     is_v28_or_later = is_v28 or is_v29
     is_v26_or_later = is_v26 or is_v27 or is_v28
-    is_v24_or_later = is_v24 or is_v26_or_later
-    is_v25_or_later = is_v25 or is_v26_or_later
+    # v29 retains the reviewed v24 VBL and v25 Exec-boundary observers, but it
+    # deliberately omits the later raw-PC and late-input observer families.
+    is_v24_or_later = is_v24 or is_v26_or_later or is_v29
+    is_v25_or_later = is_v25 or is_v26_or_later or is_v29
     has_zero_route_observer = recorder_identity[0] in RECORDER_ZERO_ROUTE_OBSERVATION_HASHES
     has_zero_route_status = recorder_identity[0] in RECORDER_ZERO_ROUTE_STATUS_HASHES
-    has_late_input_sidecars = is_v19 or is_v20 or is_v21 or is_v22 or is_v23 or is_v24 or is_v25_or_later
+    has_late_input_sidecars = (is_v19 or is_v20 or is_v21 or is_v22 or is_v23
+                               or is_v24 or (is_v25_or_later and not is_v29))
     is_v16 = recorder_identity[0] == TRV2_RECORDER_V16_SHA256
     phased_raw = is_v16 or is_v17 or is_v18 or is_v19 or is_v20 or is_v21 or is_v22 or is_v23 or is_v24_or_later
     raw_format = ("v9-v24-phased" if is_v24_or_later else
@@ -2102,7 +2102,7 @@ def run_capture(args: argparse.Namespace) -> Path:
                 output / "late-input-pc.txt")
             environment["PROJECT_EON_FS_UAE_LATE_SELECTOR_RECORD"] = str(
                 output / "late-selector-dispatch.txt")
-        if is_v22 or is_v23 or is_v24_or_later:
+        if is_v22 or is_v23 or is_v24 or is_v26_or_later:
             environment["PROJECT_EON_FS_UAE_LATE_DISPLAY_RECORD"] = str(
                 output / "late-display.txt")
         else:

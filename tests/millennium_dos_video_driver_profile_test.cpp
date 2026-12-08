@@ -16,9 +16,14 @@
 #include "engine/millennium_dos_video_function_six_ega_address_call_session.hpp"
 #include "engine/millennium_dos_video_function_six_ega_lookup_session.hpp"
 #include "engine/millennium_dos_video_function_six_ega_alignment_session.hpp"
+#include "engine/millennium_dos_video_function_six_ega_plane_copy_session.hpp"
+#include "engine/millennium_dos_ega_latch_xchg.hpp"
+#include "engine/millennium_dos_ega_unaligned_copy_session.hpp"
+#include "engine/millennium_dos_ega_unaligned_entry_session.hpp"
 #include "engine/millennium_dos_video_function_six_mcga_table_session.hpp"
 #include "engine/millennium_dos_video_function_six_mcga_pointer_setup_session.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdlib>
@@ -192,6 +197,362 @@ int main(const int argc, char** argv) {
     assert(mcga.function_zero_verify_mode_interrupt_site == 0x200);
     assert(mcga.function_zero_mode_match_branch_target == 0x209);
     assert(mcga.function_zero_mode_mismatch_return == 0x208);
+
+    // The exact EGA640 $099a loop supports partial first/last bytes and skips
+    // planes disabled by the runtime $0193 map mask. Test its byte semantics
+    // with an owned destination preimage so unknown pixels are never filled.
+    constexpr std::uint16_t copy_source_segment = 0x2000;
+    constexpr std::uint16_t copy_source_offset = 0x0100;
+    constexpr std::uint16_t copy_destination_offset = 804;
+    eon::NativeRuntimeMemory edge_copy_memory;
+    eon::NativeRuntimeEffectBatch edge_copy_seed{
+        "millennium-ega-edge-copy-real-driver-fixture",true,{}};
+    for (std::uint8_t plane = 0; plane < 4U; ++plane) {
+        for (std::uint16_t row = 0; row < 2U; ++row) {
+            for (std::uint16_t column = 0; column < 3U; ++column) {
+                const auto source_value = static_cast<std::uint8_t>(
+                    0x20U + plane * 0x20U + row * 3U + column);
+                edge_copy_seed.effects.push_back({edge_copy_seed.effects.size() + 1U,
+                    {eon::NativeRuntimeAddressSpace::dos_segmented,copy_source_segment,
+                        copy_source_offset + static_cast<std::uint32_t>(plane) * 0x20U
+                            + static_cast<std::uint32_t>(row) * 5U + column},
+                    eon::MemoryTransferElementWidth::byte,
+                    eon::NativeRuntimeByteOrder::little_endian,source_value});
+                edge_copy_seed.effects.push_back({edge_copy_seed.effects.size() + 1U,
+                    {eon::NativeRuntimeAddressSpace::ega_planar,plane,
+                        copy_destination_offset + static_cast<std::uint32_t>(row) * 80U + column},
+                    eon::MemoryTransferElementWidth::byte,
+                    eon::NativeRuntimeByteOrder::little_endian,0xa5U});
+            }
+        }
+    }
+    assert(edge_copy_memory.apply(edge_copy_seed).accepted);
+    const eon::MillenniumDosVideoFunctionSixEgaPlaneCopySession edge_copy(
+        ega_bytes,edge_copy_memory,copy_source_segment,copy_source_offset,0x20,5,2,
+        0xa000,copy_destination_offset,77,2,2,0xf0,0x0f,0,0x099a,0x0f);
+    assert(edge_copy.outcome().width_bytes == 3
+        && edge_copy.outcome().height == 2
+        && edge_copy.outcome().writes.size() == 4U * 2U * 3U
+        && edge_copy.outcome().unknown_masked_write_count == 0
+        && edge_copy.outcome().next_instruction_address == 0x09fd);
+    eon::NativeRuntimeEffectBatch edge_copy_effects{
+        "millennium-ega-edge-copy-real-driver-effects",true,{}};
+    for (const auto& write : edge_copy.outcome().writes) {
+        edge_copy_effects.effects.push_back({edge_copy_effects.effects.size() + 1U,
+            {eon::NativeRuntimeAddressSpace::ega_planar,write.plane,write.offset},
+            eon::MemoryTransferElementWidth::byte,
+            eon::NativeRuntimeByteOrder::little_endian,write.value});
+    }
+    assert(edge_copy_memory.apply(edge_copy_effects).accepted);
+    for (std::uint8_t plane = 0; plane < 4U; ++plane) {
+        for (std::uint16_t row = 0; row < 2U; ++row) {
+            const auto source_base = copy_source_offset
+                + static_cast<std::uint32_t>(plane) * 0x20U
+                + static_cast<std::uint32_t>(row) * 5U;
+            const auto destination_base = copy_destination_offset
+                + static_cast<std::uint32_t>(row) * 80U;
+            const auto first_source = *edge_copy_memory.read_byte({
+                eon::NativeRuntimeAddressSpace::dos_segmented,copy_source_segment,source_base});
+            const auto middle_source = *edge_copy_memory.read_byte({
+                eon::NativeRuntimeAddressSpace::dos_segmented,copy_source_segment,source_base + 1U});
+            const auto last_source = *edge_copy_memory.read_byte({
+                eon::NativeRuntimeAddressSpace::dos_segmented,copy_source_segment,source_base + 2U});
+            assert(edge_copy_memory.read_byte({eon::NativeRuntimeAddressSpace::ega_planar,
+                plane,destination_base}) == static_cast<std::uint8_t>((0xa5U & 0x0fU)
+                    | (first_source & 0xf0U)));
+            assert(edge_copy_memory.read_byte({eon::NativeRuntimeAddressSpace::ega_planar,
+                plane,destination_base + 1U}) == middle_source);
+            assert(edge_copy_memory.read_byte({eon::NativeRuntimeAddressSpace::ega_planar,
+                plane,destination_base + 2U}) == static_cast<std::uint8_t>((0xa5U & 0xf0U)
+                    | (last_source & 0x0fU)));
+        }
+    }
+
+    // The row-two unaligned routine contains three hash-admitted XCHG sites.
+    // Exercise one instruction with fully owned plane preimages and explicit
+    // register knowledge; this does not model the caller or row loop.
+    constexpr std::uint16_t latch_offset = 1'200;
+    eon::NativeRuntimeMemory latch_memory;
+    eon::NativeRuntimeEffectBatch latch_seed{"ega-latch-owned-preimage",true,{}};
+    constexpr std::array<std::uint8_t, 4> latch_preimage{0xa5,0x33,0x5a,0xc3};
+    for (std::uint8_t plane = 0; plane < 4U; ++plane) {
+        latch_seed.effects.push_back({latch_seed.effects.size() + 1U,
+            {eon::NativeRuntimeAddressSpace::ega_planar,plane,latch_offset},
+            eon::MemoryTransferElementWidth::byte,
+            eon::NativeRuntimeByteOrder::little_endian,latch_preimage[plane]});
+    }
+    assert(latch_memory.apply(latch_seed).accepted);
+    eon::MillenniumDosEgaLatchRegisterState latch_registers;
+    latch_registers.graphics_controller = {0,0,0,0,0,0,0x05,0,0x0f};
+    latch_registers.graphics_controller_known_mask = (1U << 0U) | (1U << 1U)
+        | (1U << 3U) | (1U << 4U) | (1U << 5U) | (1U << 6U) | (1U << 8U);
+    latch_registers.sequencer_map_mask = 0x05;
+    latch_registers.sequencer_map_mask_known = true;
+    const auto latch_xchg = eon::MillenniumDosEgaLatchXchg::execute(ega_bytes,
+        latch_registers,0x0ae4,latch_offset,0x3c,latch_memory,"ega-latch-xchg-test");
+    assert(latch_xchg.instruction_address == 0x0ae4
+        && latch_xchg.read_data_returned_in_al == latch_preimage[0]
+        && latch_xchg.latches_before_write == latch_preimage
+        && latch_xchg.plane_write_mask == 0x05
+        && latch_xchg.memory_applied
+        && latch_memory.read_byte({eon::NativeRuntimeAddressSpace::ega_planar,0,latch_offset})
+            == 0xac
+        && latch_memory.read_byte({eon::NativeRuntimeAddressSpace::ega_planar,1,latch_offset})
+            == latch_preimage[1]
+        && latch_memory.read_byte({eon::NativeRuntimeAddressSpace::ega_planar,2,latch_offset})
+            == 0x5c
+        && latch_memory.read_byte({eon::NativeRuntimeAddressSpace::ega_planar,3,latch_offset})
+            == latch_preimage[3]);
+
+    auto set_reset_registers = latch_registers;
+    set_reset_registers.graphics_controller[0] = 0x01;
+    set_reset_registers.graphics_controller[1] = 0x01;
+    set_reset_registers.graphics_controller[8] = 0xff;
+    set_reset_registers.sequencer_map_mask = 0x01;
+    const auto set_reset = eon::MillenniumDosEgaLatchXchg::execute(ega_bytes,
+        set_reset_registers,0x0af8,latch_offset,0x00,latch_memory,
+        "ega-latch-set-reset-test");
+    assert(set_reset.read_data_returned_in_al == 0xac
+        && set_reset.plane_values_after_write[0] == 0xff
+        && set_reset.plane_write_mask == 0x01
+        && latch_memory.read_byte({eon::NativeRuntimeAddressSpace::ega_planar,0,latch_offset})
+            == 0xff);
+
+    auto rotate_registers = latch_registers;
+    rotate_registers.graphics_controller[3] = 0x01;
+    rotate_registers.graphics_controller[8] = 0xff;
+    rotate_registers.sequencer_map_mask = 0x02;
+    const auto rotated = eon::MillenniumDosEgaLatchXchg::execute(ega_bytes,
+        rotate_registers,0x0b10,latch_offset,0x03,latch_memory,
+        "ega-latch-rotate-test");
+    assert(rotated.plane_values_after_write[1] == 0x81
+        && latch_memory.read_byte({eon::NativeRuntimeAddressSpace::ega_planar,1,latch_offset})
+            == 0x81);
+
+    auto xor_registers = latch_registers;
+    xor_registers.graphics_controller[3] = 0x18;
+    xor_registers.graphics_controller[8] = 0xff;
+    xor_registers.sequencer_map_mask = 0x04;
+    const auto xored = eon::MillenniumDosEgaLatchXchg::execute(ega_bytes,
+        xor_registers,0x0ae4,latch_offset,0x0f,latch_memory,"ega-latch-xor-test");
+    assert(xored.plane_values_after_write[2] == 0x53
+        && latch_memory.read_byte({eon::NativeRuntimeAddressSpace::ega_planar,2,latch_offset})
+            == 0x53);
+
+    constexpr std::uint16_t unaligned_source_segment = 0x2100;
+    constexpr std::uint16_t unaligned_source_offset = 0x0200;
+    constexpr std::uint16_t unaligned_destination_offset = 1'300;
+    eon::NativeRuntimeMemory unaligned_memory;
+    eon::NativeRuntimeEffectBatch unaligned_seed{"ega-unaligned-first-xchg-inputs",true,{}};
+    unaligned_seed.effects.push_back({1,
+        {eon::NativeRuntimeAddressSpace::dos_segmented,unaligned_source_segment,
+            unaligned_source_offset},eon::MemoryTransferElementWidth::byte,
+        eon::NativeRuntimeByteOrder::little_endian,0x3c});
+    unaligned_seed.effects.push_back({2,
+        {eon::NativeRuntimeAddressSpace::dos_segmented,unaligned_source_segment,
+            unaligned_source_offset + 1U},eon::MemoryTransferElementWidth::byte,
+        eon::NativeRuntimeByteOrder::little_endian,0x96});
+    for (std::uint8_t plane = 0; plane < 4U; ++plane) {
+        unaligned_seed.effects.push_back({unaligned_seed.effects.size() + 1U,
+            {eon::NativeRuntimeAddressSpace::ega_planar,plane,unaligned_destination_offset},
+            eon::MemoryTransferElementWidth::byte,
+            eon::NativeRuntimeByteOrder::little_endian,latch_preimage[plane]});
+    }
+    assert(unaligned_memory.apply(unaligned_seed).accepted);
+    const auto unaligned_first =
+        eon::MillenniumDosEgaUnalignedCopySession::execute_first_xchg(ega_bytes,
+            latch_registers,unaligned_memory,unaligned_source_segment,
+            unaligned_source_offset,unaligned_destination_offset,2,0x0ae4,
+            "ega-unaligned-first-edge");
+    assert(unaligned_first.xchg_instruction_address == 0x0ae4
+        && unaligned_first.next_instruction_address == 0x0ae7
+        && unaligned_first.first_source_byte == 0x3c
+        && unaligned_first.second_source_byte == 0x96
+        && unaligned_first.cpu_data_written == 0x8f
+        && unaligned_first.xchg.cpu_data_before_read == 0x8f
+        && unaligned_first.xchg.read_data_returned_in_al == latch_preimage[0]
+        && unaligned_first.stopped_at_next_instruction_boundary
+        && unaligned_memory.read_byte({eon::NativeRuntimeAddressSpace::ega_planar,
+            0,unaligned_destination_offset}) == 0xaf
+        && unaligned_memory.read_byte({eon::NativeRuntimeAddressSpace::ega_planar,
+            1,unaligned_destination_offset}) == latch_preimage[1]
+        && unaligned_memory.read_byte({eon::NativeRuntimeAddressSpace::ega_planar,
+            2,unaligned_destination_offset}) == 0x5f);
+
+    eon::MillenniumDosVideoFunctionSixEgaPrepareOutcome unaligned_prepared;
+    unaligned_prepared.source_segment = 0x2100;
+    unaligned_prepared.ds_restored = 0x2800;
+    unaligned_prepared.source_width = 16;
+    unaligned_prepared.source_height = 2;
+    unaligned_prepared.width_groups = 4;
+    unaligned_prepared.image_byte_count_low = 8;
+    unaligned_prepared.bp_source_row_offset = 0x0200;
+    unaligned_prepared.stack_writes = {{{0x08f2,0x3000,0xd9e0,4},
+        {0x08fb,0x3000,0xd9de,0x2100}}};
+    eon::MillenniumDosVideoFunctionSixEgaAlignmentOutcome unaligned_alignment;
+    unaligned_alignment.endpoint =
+        eon::MillenniumDosVideoFunctionSixEgaAlignmentEndpoint::unaligned_route;
+    unaligned_alignment.next_instruction_address = 0x0a5d;
+    unaligned_alignment.final_di = 1'203;
+    unaligned_alignment.reads = {{1,0x091e,0x3000,0x1351,2},
+        {2,0x0930,0x3000,0x1359,16},{3,0x0944,0x3000,0x1355,3}};
+    unaligned_alignment.first_mask_write =
+        eon::MillenniumDosVideoFunctionSixEgaAlignmentByteWrite{0x092d,0x2800,0x01c5,0x0f};
+    unaligned_alignment.second_mask_write =
+        eon::MillenniumDosVideoFunctionSixEgaAlignmentByteWrite{0x0941,0x2800,0x01c6,0xf0};
+    const auto make_unaligned_entry_memory = [](const std::uint8_t bitmap) {
+        eon::NativeRuntimeMemory memory;
+        eon::NativeRuntimeEffectBatch seed{"ega-unaligned-entry-owned-register-inputs",true,{}};
+        const auto append_word = [&](const std::uint16_t segment, const std::uint16_t offset,
+            const std::uint16_t value) {
+            seed.effects.push_back({seed.effects.size() + 1U,
+                {eon::NativeRuntimeAddressSpace::dos_segmented,segment,offset},
+                eon::MemoryTransferElementWidth::word,
+                eon::NativeRuntimeByteOrder::little_endian,value});
+        };
+        const auto append_byte = [&](const std::uint16_t segment, const std::uint16_t offset,
+            const std::uint8_t value) {
+            seed.effects.push_back({seed.effects.size() + 1U,
+                {eon::NativeRuntimeAddressSpace::dos_segmented,segment,offset},
+                eon::MemoryTransferElementWidth::byte,
+                eon::NativeRuntimeByteOrder::little_endian,value});
+        };
+        append_word(0x3000,0x1351,2);
+        append_word(0x3000,0x1355,3);
+        append_word(0x3000,0x1357,2);
+        append_word(0x3000,0x1359,16);
+        append_word(0x3000,0xd9dc,16);
+        append_word(0x3000,0xd9de,0x2100);
+        append_word(0x3000,0xd9e0,4);
+        append_word(0x3000,0xd9e2,0x0246);
+        append_word(0x2800,0x01c3,8);
+        append_byte(0x2800,0x01c5,0x0f);
+        append_byte(0x2800,0x01c6,0xf0);
+        append_byte(0x2800,0x0193,bitmap);
+        assert(memory.apply(seed).accepted);
+        return memory;
+    };
+    auto unaligned_entry_memory = make_unaligned_entry_memory(0x0d);
+    const auto unaligned_entry = eon::MillenniumDosEgaUnalignedEntrySession::derive(
+        ega_bytes,unaligned_entry_memory,0x2800,0x3000,0x1349,0x3000,0xd9dc,
+        0xa000,1'203,0x1234,0x0246,unaligned_prepared,unaligned_alignment);
+    constexpr std::array<std::uint16_t,4> unaligned_consumed_words{
+        16,0x2100,4,0x0246};
+    assert(unaligned_entry.entry_instruction_address == 0x0a5d
+        && unaligned_entry.next_instruction_address == 0x0aae
+        && unaligned_entry.consumed_stack_words
+            == unaligned_consumed_words
+        && unaligned_entry.stack_pointer_after_pops == 0xd9e4
+        && unaligned_entry.entry_ax == 0x1201
+        && unaligned_entry.entry_bx == 0x1349
+        && unaligned_entry.entry_cx == 0x0204
+        && unaligned_entry.entry_dx == 0xa000
+        && unaligned_entry.entry_ds == 0x2800
+        && unaligned_entry.entry_es == 0x3000
+        && unaligned_entry.entry_si == 0x0200
+        && unaligned_entry.entry_di == 1'203
+        && unaligned_entry.entry_bp == 2
+        && unaligned_entry.entry_sp == 0xd9dc
+        && unaligned_entry.source_segment == 0x2100
+        && unaligned_entry.source_width_groups == 4
+        && unaligned_entry.destination_segment == 0xa000
+        && unaligned_entry.destination_offset == 1'203
+        && unaligned_entry.source_offset == 0x0200
+        && unaligned_entry.height == 2
+        && unaligned_entry.x_phase == 2 && unaligned_entry.y_phase == 3
+        && unaligned_entry.shift_count == 6
+        && unaligned_entry.grouped_width == 5
+        && unaligned_entry.destination_row_advance == 75
+        && unaligned_entry.source_row_advance_before_dec == 0xffff
+        && unaligned_entry.source_row_advance_at_push == 0xfffe
+        && unaligned_entry.adjusted_ax == 4
+        && unaligned_entry.bx_at_plane_test == 0xfffe
+        && unaligned_entry.cx_at_plane_test == 0x0102
+        && unaligned_entry.dx_at_plane_test == 75
+        && unaligned_entry.first_mask == 0x0f
+        && unaligned_entry.second_mask == 0xf0
+        && unaligned_entry.plane_bitmap == 0x0d
+        && unaligned_entry.selected_plane_mask == 0x01
+        && unaligned_entry.selected_plane
+        && unaligned_entry.interior_full_byte_count == 3
+        && unaligned_entry.destination_xchg_count == 5
+        && !unaligned_entry.mask_cleanup_taken
+        && unaligned_entry.stopped_before_plane_body);
+    auto unselected_entry_memory = make_unaligned_entry_memory(0x0e);
+    const auto unselected_entry = eon::MillenniumDosEgaUnalignedEntrySession::derive(
+        ega_bytes,unselected_entry_memory,0x2800,0x3000,0x1349,0x3000,0xd9dc,
+        0xa000,1'203,0x1234,0x0246,unaligned_prepared,unaligned_alignment);
+    assert(!unselected_entry.selected_plane
+        && unselected_entry.next_instruction_address == 0x0aae
+        && unselected_entry.interior_full_byte_count == 3
+        && unselected_entry.height == 2);
+    auto detached_stack_memory = make_unaligned_entry_memory(0x0d);
+    eon::NativeRuntimeEffectBatch detached_stack{"ega-unaligned-entry-detached-stack",true,{{1,
+        {eon::NativeRuntimeAddressSpace::dos_segmented,0x3000,0xd9e0},
+        eon::MemoryTransferElementWidth::word,
+        eon::NativeRuntimeByteOrder::little_endian,5}}};
+    assert(detached_stack_memory.apply(detached_stack).accepted);
+    expect_rejected([&] {
+        static_cast<void>(eon::MillenniumDosEgaUnalignedEntrySession::derive(
+            ega_bytes,detached_stack_memory,0x2800,0x3000,0x1349,0x3000,0xd9dc,
+            0xa000,1'203,0x1234,0x0246,unaligned_prepared,unaligned_alignment));
+    });
+
+    expect_rejected([&] {
+        auto unknown = latch_registers;
+        unknown.graphics_controller_known_mask &= static_cast<std::uint16_t>(~(1U << 5U));
+        static_cast<void>(eon::MillenniumDosEgaLatchXchg::execute(ega_bytes,unknown,
+            0x0ae4,latch_offset,0,latch_memory,"ega-latch-unknown-register"));
+    });
+    expect_rejected([&] {
+        auto unsupported = latch_registers;
+        unsupported.graphics_controller[5] = 1;
+        static_cast<void>(eon::MillenniumDosEgaLatchXchg::execute(ega_bytes,unsupported,
+            0x0af8,latch_offset,0,latch_memory,"ega-latch-write-mode-one"));
+    });
+    expect_rejected([&] {
+        auto changed_driver = ega_bytes;
+        changed_driver[0x0ae4] ^= 1U;
+        static_cast<void>(eon::MillenniumDosEgaLatchXchg::execute(changed_driver,
+            latch_registers,0x0ae4,latch_offset,0,latch_memory,"ega-latch-changed-driver"));
+    });
+    expect_rejected([&] {
+        eon::NativeRuntimeMemory uninitialized;
+        static_cast<void>(eon::MillenniumDosEgaLatchXchg::execute(ega_bytes,
+            latch_registers,0x0b10,latch_offset,0,uninitialized,
+            "ega-latch-missing-preimage"));
+    });
+    expect_rejected([&] {
+        static_cast<void>(eon::MillenniumDosEgaLatchXchg::execute(ega_bytes,
+            latch_registers,0x0ae4,16'000,0,latch_memory,"ega-latch-offset-bound"));
+    });
+
+    eon::NativeRuntimeMemory unknown_edge_memory;
+    eon::NativeRuntimeEffectBatch unknown_edge_seed{
+        "millennium-ega-edge-copy-unknown-destination",true,{}};
+    for (std::uint16_t row = 0; row < 2U; ++row) {
+        for (std::uint16_t column = 0; column < 3U; ++column) {
+            unknown_edge_seed.effects.push_back({unknown_edge_seed.effects.size() + 1U,
+                {eon::NativeRuntimeAddressSpace::dos_segmented,copy_source_segment,
+                    copy_source_offset + static_cast<std::uint32_t>(row) * 5U + column},
+                eon::MemoryTransferElementWidth::byte,
+                eon::NativeRuntimeByteOrder::little_endian,
+                static_cast<std::uint8_t>(0x40U + row * 3U + column)});
+        }
+    }
+    assert(unknown_edge_memory.apply(unknown_edge_seed).accepted);
+    const eon::MillenniumDosVideoFunctionSixEgaPlaneCopySession unknown_edge_copy(
+        ega_bytes,unknown_edge_memory,copy_source_segment,copy_source_offset,0x20,5,2,
+        0xa000,copy_destination_offset,77,3,2,0xf0,0,0,0x099a,0x01);
+    assert(unknown_edge_copy.outcome().writes.size() == 4
+        && unknown_edge_copy.outcome().unknown_masked_write_count == 2);
+
+    const eon::MillenniumDosVideoFunctionSixEgaPlaneCopySession selected_planes_copy(
+        ega_bytes,edge_copy_memory,copy_source_segment,copy_source_offset,0x20,5,2,
+        0xa000,copy_destination_offset,77,2,2,0xf0,0x0f,0,0x099a,0x05);
+    assert(selected_planes_copy.outcome().writes.size() == 2U * 2U * 3U
+        && std::ranges::all_of(selected_planes_copy.outcome().writes,
+            [](const auto& write) { return write.plane == 0U || write.plane == 2U; }));
 
     const auto exercise_virtual_vga = [&title_bytes, &title_library_bytes](const auto& bytes,
         const eon::MillenniumDosVideoDriverKind kind,
