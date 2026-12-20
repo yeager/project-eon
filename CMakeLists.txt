@@ -8,6 +8,11 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+if(MSVC)
+    # The recovered runtime contains many separately packaged inline services.
+    set_source_files_properties(src/engine/release_runtime.cpp PROPERTIES COMPILE_OPTIONS /bigobj)
+endif()
+
 # iPadOS IPAs are self-contained application bundles. Build all dependencies
 # fetched below statically for that target; package-ipa.sh deliberately never
 # invents or omits a Frameworks directory. Desktop targets retain their shared
