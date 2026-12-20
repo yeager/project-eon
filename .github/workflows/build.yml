@@ -362,7 +362,7 @@ jobs:
           # architecture artifact name.
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }}
-          ninja -C build
+          ninja -C build project-eon
           APP=ProjectEon.app
           mkdir -p "$APP/Contents/MacOS/assets/cards" "$APP/Contents/MacOS/assets/branding" "$APP/Contents/Resources/po"
           mkdir -p "$APP/Contents/Frameworks"
