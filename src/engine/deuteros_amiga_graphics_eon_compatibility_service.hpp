@@ -3,6 +3,7 @@
 #include "data/deuteros_amiga_title_stage.hpp"
 #include "engine/native_runtime_memory.hpp"
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -32,6 +33,26 @@ struct DeuterosAmigaGraphicsEonCheckpoint {
     std::uint32_t stop_before_address = 0x40498;
     bool title_plane_layout_established = false;
     bool observation_api_mutated = false;
+    // Eon-private simple-sprite allocation. No chipset output is implied.
+    bool title_sprite_allocated = false;
+    std::int16_t title_sprite_number = -1;
+    std::uint32_t title_sprite_descriptor = 0;
+    std::uint32_t title_sprite_stop_before = 0;
+    bool title_sprite_image_bound = false;
+    std::uint32_t title_sprite_image_address = 0;
+    std::uint32_t title_sprite_viewport = 0;
+    std::uint16_t title_sprite_x = 0;
+    std::uint16_t title_sprite_y = 0;
+    std::array<std::uint32_t, 8> eon_sprite_slots{};
+    bool title_sprite_move_prefix_applied = false;
+    // Eon policy, not an observed graphics.library or chipset result.
+    bool eon_sprite_viewport_initialized = false;
+    bool eon_sprite_control_written = false;
+    std::uint32_t eon_sprite_control = 0;
+    bool eon_sprite_list_updated = false;
+    bool eon_title_sprite_hidden = false;
+    std::uint32_t eon_sprite_list_address = 0;
+    std::array<std::uint32_t, 12> modern_title_sprite_rows{};
 };
 
 // Eon's explicitly owned semantic subset for this title's first
@@ -56,6 +77,34 @@ public:
         const DeuterosAmigaTitleGraphicsSetupProfile& setup,
         const DeuterosAmigaTitleDisplayClearProfile& clear,
         const NativeRuntimeMemory& memory);
+
+    // Execute the admitted FreeSprite(0), GetSprite(descriptor, -1) subset
+    // against Eon's initially empty private sprite registry.
+    [[nodiscard]] std::int16_t execute_title_sprite_setup(NativeRuntimeMemory& memory);
+    // Apply the image-pointer store of ChangeSprite. MoveSprite remains pending.
+    void bind_title_sprite_image(NativeRuntimeMemory& memory);
+    // Apply the empty-list MoveSprite prefix up to the viewport check.
+    void advance_title_sprite_move_prefix(NativeRuntimeMemory& memory);
+    // Supply Eon's virtual display origins and apply the bounded MoveSprite
+    // control-word calculation. Stops before the ROM's sprite-list helper.
+    void advance_title_sprite_control_eon(NativeRuntimeMemory& memory);
+    // Apply the unlinked sprite's virtual list update, using the private
+    // end marker outside the viewport. This does not establish hardware DMA.
+    [[nodiscard]] bool advance_title_sprite_list_eon(NativeRuntimeMemory& memory);
+
+    // Re-enter ChangeSprite for the same owned descriptor and image. The
+    // downstream MoveSprite viewport and chipset work remain pending.
+    [[nodiscard]] bool reenter_title_change_sprite(
+        std::uint32_t descriptor, std::uint32_t image, std::uint32_t library_base,
+        NativeRuntimeMemory& memory);
+
+    // Apply the title's ChangeSprite call with the original empty image.
+    [[nodiscard]] bool hide_title_sprite_eon(std::uint32_t descriptor,
+        std::uint32_t image, std::uint32_t library_base, NativeRuntimeMemory& memory);
+
+    [[nodiscard]] bool reenter_title_move_sprite(std::uint32_t viewport,
+        std::uint32_t descriptor, std::uint16_t x, std::uint16_t y,
+        std::uint32_t library_base, NativeRuntimeMemory& memory);
 
     [[nodiscard]] const DeuterosAmigaGraphicsEonCheckpoint& checkpoint() const noexcept {
         return checkpoint_;

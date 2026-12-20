@@ -15,7 +15,7 @@ constexpr std::array boundaries{
     StartupBoundary{"0056e9fe1bae35ba61660a4b563772e4037e8a6390d1f579ec160044e80a1d69", "millennium-atari-equinox-direct-bootstrap", "disk+0x0", "TOS executable-chain and runtime load map"},
     StartupBoundary{"ba1174123a0531abeab5788f4ac87a3c2500696bf1c87a7efd209441b3ebdf01", "millennium-atari-equinox-bootstrap", "disk+0x0", "TOS executable-chain and runtime load map"},
     StartupBoundary{"f4dc8dd1c27c5d389837783becd9b95ab09b78baf40e94e39e2b7e590e470e04", "deuteros-amiga-clean-main-stage", "ADF+0x5800 -> $20000", "Exec/graphics/callback returns and title input"},
-    StartupBoundary{"c6856d0a7ccda925289c60f0675e7aaed616f8a0289c74698e87e1ee11e6c653", "deuteros-atari-replicants-first-stage", "disk+0x4ec00 -> $1200", "XBIOS results, RAM vectors and callback dispatch"},
+    StartupBoundary{"c6856d0a7ccda925289c60f0675e7aaed616f8a0289c74698e87e1ee11e6c653", "deuteros-atari-replicants-first-stage", "disk+0x9d800 -> $1200", "XBIOS results, RAM vectors and callback dispatch"},
 };
 }
 std::optional<StartupBoundary> startup_boundary_for_release(const std::string_view hash) {

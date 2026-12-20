@@ -13,11 +13,49 @@ OPENING_RUNNER_HEADER = (ROOT / "src" / "engine" / "deuteros_amiga_opening_runne
 
 
 class ModernGraphicsPopupTests(unittest.TestCase):
+    def test_deuteros_native_display_does_not_require_opening_texture(self) -> None:
+        start = SOURCE.index("} else if (selected == eon::Game::deuteros) {")
+        block = SOURCE[start:SOURCE.index("} else {", SOURCE.index(
+            'draw_text(renderer, 64, 580, request.game ? tr("ESC: QUIT")', start))]
+        self.assertIn("runtime.deuteros_amiga_main_stage_frame()", block)
+        self.assertIn("runtime.deuteros_amiga_bootstrap_frame()", block)
+        self.assertIn("main_stage_frame || title_surface", block)
+        self.assertIn("create_deuteros_opening_texture();", block)
+        self.assertIn("if (preview_texture && deuteros_preview_rgba", block)
+        self.assertNotIn("&& preview_texture) {", block)
+
+    def test_millennium_menu_snapshot_also_creates_sdl_textures(self) -> None:
+        start = SOURCE.index("const auto load_millennium_assets_if_available =")
+        block = SOURCE[start:SOURCE.index("if (!millennium_assets || millennium_assets->assets.language", start)]
+        # The menu may populate the snapshot before this helper runs.
+        self.assertIn("\n        create_millennium_textures();", block)
+        self.assertNotIn("\n            create_millennium_textures();", block)
+
+    def test_release_card_artwork_falls_back_to_selected_game(self) -> None:
+        start = SOURCE.index("const auto release_language_cards =")
+        block = SOURCE[start:SOURCE.index("const auto focus_menu_card =", start)]
+        self.assertIn("card.platform == *active_platform", block)
+        self.assertIn("cards[static_cast<std::size_t>(focused)].texture", block)
+        self.assertIn("&& artwork->texture", block)
+        self.assertIn("? artwork->texture : game_artwork", block)
+        self.assertIn("identities[identity_index].sha256", block)
+
+    def test_f10_closes_settings_through_shared_cleanup(self) -> None:
+        start = SOURCE.index("event.key.key == SDLK_F10 && !event.key.repeat")
+        block = SOURCE[start:SOURCE.index("if (show_modern_graphics_settings) {", start)]
+        self.assertIn("show_modern_graphics_settings = true", block)
+        self.assertIn("close_modern_graphics_settings();", block)
+        close = SOURCE[SOURCE.index("const auto close_modern_graphics_settings ="):
+                       SOURCE.index("const auto visible_graphics_option_count =")]
+        self.assertIn("runtime.set_input_suppressed(false)", close)
+        self.assertIn("save_presentation_preferences", close)
+        self.assertIn("launcher_session.confirm_custom()", close)
+
     def test_recovered_millennium_ega_pixels_render_in_both_modes(self) -> None:
         overlay = SOURCE.index("millennium_dos_ega_planar_overlay_rgba(")
-        guard = SOURCE.rfind("if (const auto ega = runtime.millennium_dos_title_compatibility_checkpoint();", 0, overlay)
+        guard = SOURCE.rfind("if (const auto& ega = ega_presentation)", 0, overlay)
         self.assertGreaterEqual(guard, 0)
-        self.assertIn("if (const auto ega", SOURCE[guard:overlay])
+        self.assertIn("if (const auto& ega = ega_presentation)", SOURCE[guard:overlay])
         self.assertNotIn("modern && ega", SOURCE[guard:overlay])
 
     def test_f10_opens_renderer_only_settings(self) -> None:
@@ -61,7 +99,7 @@ class ModernGraphicsPopupTests(unittest.TestCase):
         self.assertIn("exact recognised manifest identity", source)
         self.assertIn("do not reopen user media", source)
 
-        popup_start = SOURCE.index("void draw_modern_runtime_diagnostics_popup")
+        popup_start = SOURCE.index("auto modern_runtime_diagnostic_rows")
         popup = SOURCE[popup_start:SOURCE.index("bool inside(", popup_start)]
         for label in (
             "MODERN RUNTIME DIAGNOSTICS", "RELEASE IDENTITY",
@@ -72,7 +110,14 @@ class ModernGraphicsPopupTests(unittest.TestCase):
         ):
             with self.subTest(label=label):
                 self.assertIn(label, popup)
-        self.assertIn("tr(rows[index].first)", popup)
+        self.assertIn("tr(pages[index].first)", popup)
+        self.assertIn("eon::diagnostic_text_pages(value)", popup)
+        self.assertIn("pages[index].second", popup)
+        self.assertIn("page % pages.size()", popup)
+        self.assertIn("move_diagnostic_page", SOURCE)
+        self.assertIn("diagnostic_page_count()", SOURCE)
+        self.assertIn("move_diagnostic_page(x < 640.0F)", SOURCE)
+        self.assertIn("event.key.key == SDLK_LEFT || event.key.key == SDLK_RIGHT", SOURCE)
         self.assertIn("render_pacing_names", popup)
         self.assertIn("RECOVERY FUNCTION MAP", SOURCE)
         self.assertIn("runtime_diagnostics_for_release(*release)", SOURCE)
@@ -133,15 +178,15 @@ class ModernGraphicsPopupTests(unittest.TestCase):
         self.assertIn('"DEVELOPER DIAGNOSTICS"', SOURCE)
         self.assertIn("show_modern_runtime_diagnostics = true", SOURCE)
         modal = SOURCE.index("if (show_modern_graphics_settings) {")
-        modal_block = SOURCE[modal:SOURCE.index("if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE)", modal)]
+        modal_block = SOURCE[modal:SOURCE.index("if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE\n", modal)]
         self.assertIn("if (show_modern_runtime_diagnostics)", modal_block)
         self.assertIn("event.key.key == SDLK_ESCAPE", modal_block)
         self.assertIn("SDL_GAMEPAD_BUTTON_BACK", modal_block)
-        self.assertIn("modal_pointer_position(event)", modal_block)
+        self.assertIn("launcher_pointer_position(event)", modal_block)
 
     def test_modal_pointer_route_supports_mouse_and_touch_without_game_input_leakage(self) -> None:
         """Custom's card click must remain usable after its F10 modal opens."""
-        start = SOURCE.index("const auto modal_pointer_position")
+        start = SOURCE.index("const auto launcher_pointer_position")
         end = SOURCE.index("std::optional<std::uint64_t> last_capped_present_ns", start)
         modal_pointer = SOURCE[start:end]
         self.assertIn("SDL_EVENT_MOUSE_BUTTON_DOWN", modal_pointer)
@@ -276,11 +321,12 @@ class ModernGraphicsPopupTests(unittest.TestCase):
         self.assertIn("opening->checkpoint.tick", SOURCE)
         self.assertIn("opening->rgba_frame", SOURCE)
         self.assertIn("runtime.deuteros_amiga_opening_presentation()", SOURCE)
-        self.assertIn("deuteros_modern_pipeline.resolve(requested_key,\n                            source_rgba", SOURCE)
+        self.assertRegex(SOURCE, r"deuteros_modern_pipeline\.resolve\(requested_key,\s*source_rgba")
         self.assertIn("std::span<const std::uint8_t>(main_stage_frame->rgba)", SOURCE)
         self.assertIn("std::span<const std::uint8_t>(bootstrap_frame->rgba)", SOURCE)
         self.assertIn("bootstrap_frame->runtime_memory_checksum", SOURCE)
-        self.assertIn(": main_stage_frame ? main_stage_frame->runtime_memory_revision : 0;", SOURCE)
+        self.assertIn("? main_stage_frame->runtime_memory_revision", SOURCE)
+        self.assertIn(": bootstrap_frame ? bootstrap_frame->runtime_memory_checksum : 0;", SOURCE)
         self.assertIn("SDL_DestroyTexture(modern_preview_texture)", SOURCE)
 
     def test_deuteros_external_opening_pack_is_modern_only_and_tick_bound(self) -> None:
@@ -299,10 +345,29 @@ class ModernGraphicsPopupTests(unittest.TestCase):
         self.assertIn("deuteros_external_modern_resolver.reset()", refresh_block)
         render_block = SOURCE[renderer:SOURCE.index("SDL_SetTextureScaleMode(texture", renderer)]
         self.assertIn("if (modern && !title_surface && !bootstrap_frame && !main_stage_frame)", render_block)
-        self.assertIn("if ((title_surface || bootstrap_frame || texture == preview_texture || main_stage_frame) && modern", render_block)
+        self.assertIn("(preview_texture && texture == preview_texture)", render_block)
         self.assertIn("refresh_deuteros_external_modern_texture(source_tick", render_block)
         self.assertLess(render_block.index("refresh_deuteros_external_modern_texture"),
                         render_block.index("deuteros_modern_pipeline.resolve(requested_key,"))
+
+    def test_deuteros_palette_only_changes_refresh_native_texture(self) -> None:
+        start = SOURCE.index("const auto update_native_frame_texture =")
+        block = SOURCE[start:SOURCE.index("if (opening) {", start)]
+        self.assertIn("deuteros_native_frame_rgba_identity == rgba_identity", block)
+        self.assertIn("deuteros_native_frame_rgba_identity = rgba_identity", block)
+        self.assertIn("main_stage_frame->rgba_sha256", block)
+        self.assertIn("bootstrap_frame->rgba_sha256", block)
+        self.assertIn("deuteros_native_frame_rgba_identity.clear()", SOURCE)
+
+    def test_deuteros_main_frame_takes_precedence_over_sparse_title(self) -> None:
+        start = SOURCE.index("const auto main_stage_frame = runtime.deuteros_amiga_main_stage_frame()")
+        block = SOURCE[start:SOURCE.index("SDL_SetTextureScaleMode(texture", start)]
+        self.assertIn("const auto title_surface = main_stage_frame", block)
+        self.assertIn("std::optional<eon::DeuterosAmigaTitlePlanarSurfaceSnapshot>{}", block)
+        self.assertIn("update_native_frame_texture(*main_stage_frame", block)
+        self.assertIn("native_frame_uploaded(*main_stage_frame", block)
+        self.assertIn("native_frame_uploaded(*bootstrap_frame", block)
+        self.assertIn("std::span<const std::uint8_t>(main_stage_frame->rgba)", block)
 
     def test_sparse_deuteros_title_surface_never_fabricates_missing_pixels(self) -> None:
         query = SOURCE.index("runtime.deuteros_amiga_title_planar_surface()")
@@ -311,9 +376,9 @@ class ModernGraphicsPopupTests(unittest.TestCase):
         self.assertIn("SDL_BLENDMODE_BLEND", block)
         self.assertIn("title_surface->rgba.data()", block)
         self.assertIn("title_surface->decoded_pixel_count", block)
-        self.assertIn("? deuteros_title_planar_texture", block)
-        self.assertIn(": (main_stage_frame || bootstrap_frame)", block)
-        self.assertIn("? deuteros_bootstrap_frame_texture : preview_texture", block)
+        self.assertIn("title_uploaded ? deuteros_title_planar_texture : nullptr", block)
+        self.assertIn("deuteros_title_planar_generation == title_surface->last_command_generation", block)
+        self.assertIn("deuteros_title_planar_memory_checksum == title_surface->runtime_memory_checksum", block)
         self.assertIn("if (modern && !title_surface && !bootstrap_frame && !main_stage_frame)", block)
         reset = SOURCE.index("const auto reset_deuteros_runtime")
         reset_block = SOURCE[reset:SOURCE.index("const auto reset_active_runtime", reset)]
@@ -341,15 +406,15 @@ class ModernGraphicsPopupTests(unittest.TestCase):
         """Renderer visibility must never decide whether native code advances."""
         # Two explicit CLI probes, the sole per-frame SDL driver, and one
         # resume after a typed Deuteros resource return use the same facade.
-        frame_driver = SOURCE.rindex("runtime.drive_active_native_session()")
+        frame_driver = SOURCE.index("auto drive = runtime.drive_active_native_session(64,")
         scanner = SOURCE.index("if (!scanner->done())", frame_driver)
         render_start = SOURCE.index("const bool modern", frame_driver)
-        deuteros_preview = SOURCE.index("selected == eon::Game::deuteros && preview_texture")
+        deuteros_preview = SOURCE.index("selected == eon::Game::deuteros) {", render_start)
         self.assertLess(frame_driver, scanner)
         self.assertLess(scanner, render_start)
         self.assertLess(render_start, deuteros_preview)
         self.assertEqual(SOURCE.count("runtime.drive_active_native_session("), 4)
-        self.assertIn("active_native_session_drive.emplace(runtime.snapshot().generation", SOURCE)
+        self.assertIn("active_native_session_drive.emplace(runtime.generation()", SOURCE)
         self.assertIn("active_native_session_drive.reset();", SOURCE)
         self.assertNotIn("runtime.drive_millennium_dos_session()", SOURCE)
         self.assertNotIn("runtime.drive_deuteros_amiga_session()", SOURCE)
@@ -391,7 +456,7 @@ class ModernGraphicsPopupTests(unittest.TestCase):
 
     def test_popup_makes_custom_settings_usable_with_touch_without_game_input(self) -> None:
         """A Custom card opened by touch must be dismissible on an iPad."""
-        pointer = SOURCE.index("const auto modal_pointer_position")
+        pointer = SOURCE.index("const auto launcher_pointer_position")
         handler = SOURCE[pointer:SOURCE.index("std::optional<std::uint64_t> last_capped_present_ns", pointer)]
         self.assertIn("SDL_EVENT_FINGER_DOWN", handler)
         self.assertIn("SDL_RenderCoordinatesFromWindow", handler)

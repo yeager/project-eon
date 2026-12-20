@@ -1,4 +1,8 @@
-# This script runs only while CPack installs into its private staging tree.
+# Normal installs retain their debug information and do not require patchelf.
+# CPack and the AppImage staging adapter explicitly enable this operation.
+if(NOT "$ENV{EON_PACKAGE_LINUX_RUNTIME}" STREQUAL "1")
+  return()
+endif()
 # @EON_INSTALL_LIBDIR@ and @EON_INSTALL_BINDIR@ are configure-time layout
 # values; CMAKE_INSTALL_PREFIX and DESTDIR remain install-time values.
 find_program(eon_patchelf_executable NAMES patchelf)

@@ -1,4 +1,5 @@
 #include "data/deuteros_amiga_interrupt_worker.hpp"
+#include "engine/deuteros_amiga_eon_vblank_sample_gate.hpp"
 
 #include <array>
 #include <cassert>
@@ -59,6 +60,22 @@ std::vector<std::uint8_t> fixture() {
 } // namespace
 
 int main() {
+    {
+        eon::DeuterosAmigaEonVblankSampleGate gate;
+        assert(!gate.sample(1, 10));
+        assert(!gate.sample(1, 10));
+        assert(!gate.sample(1, std::nullopt));
+        assert(gate.sample(1, 11));
+        assert(!gate.sample(1, 11));
+        assert(!gate.sample(1, 9));
+        assert(!gate.sample(2, 1));
+        assert(gate.sample(2, 2));
+        gate.reset();
+        assert(!gate.sample(2, std::nullopt));
+        assert(gate.sample(2, 3));
+        assert(!gate.sample(0, 4));
+        assert(!gate.sample(2, 4));
+    }
     {
         auto memory = fixture();
         memory[0x229e8 - base] = 0x05;

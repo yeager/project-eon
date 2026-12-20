@@ -1,4 +1,5 @@
 #include "data/millennium_dos_video_driver.hpp"
+#include "engine/millennium_dos_post_gx_mcga_setup_eon.hpp"
 #include "engine/millennium_dos_video_function_six_mcga_register_setup_session.hpp"
 
 #include <cassert>
@@ -86,6 +87,68 @@ int main(const int argc, char** argv) {
     const eon::MillenniumDosVideoFunctionSixMcgaRegisterSnapshot initial{
         3,0x0200,0x5678,0x9999,0x1000,0x2222,0x1111,0x3333,0x4444,0x0100};
     Session session(driver, initial);
+    {
+        eon::NativeRuntimeMemory memory;
+        expect_rejected([&] {
+            static_cast<void>(eon::execute_millennium_dos_post_gx_mcga_setup(driver, initial, memory));
+        });
+        eon::NativeRuntimeEffectBatch batch{"mcga-setup-test", true, {}};
+        for (std::uint16_t offset = 0x0200; offset < 0x0212; ++offset) {
+            batch.effects.push_back({batch.effects.size() + 1U,
+                {eon::NativeRuntimeAddressSpace::dos_segmented, initial.es, offset},
+                eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::little_endian,
+                static_cast<std::uint32_t>(offset & 0xffU)});
+        }
+        assert(memory.apply(batch).accepted);
+        const auto result = eon::execute_millennium_dos_post_gx_mcga_setup(driver, initial, memory);
+        assert(result.word_reads.size() == 5 && result.byte_reads.size() == 2);
+        assert(result.final_registers.ds == initial.cx && result.final_registers.sp == 0x00f6);
+        auto modified = driver;
+        modified[0] ^= 1U;
+        expect_rejected([&] {
+            static_cast<void>(eon::execute_millennium_dos_post_gx_mcga_setup(modified, initial, memory));
+        });
+        // The helper threshold is read from the selected driver segment.
+        // Force its carry path without inventing a table entry.
+        assert(memory.apply({"mcga-helper-threshold", true, {{1,
+            {eon::NativeRuntimeAddressSpace::dos_segmented, initial.cx, 0x00ac},
+            eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::little_endian,
+            0}}}).accepted);
+        const auto caller = eon::execute_millennium_dos_post_gx_mcga_caller(
+            driver, result, memory, 0x5b85, false);
+        assert(caller.instruction_boundary == 0x07a0 && caller.caller_return_ip == 0x5b85);
+        // Controlled overlay fixture, including overlapping source/destination.
+        eon::MillenniumDosVideoFunctionSixMcgaCallerOutcome overlay{};
+        overlay.instruction_boundary = 0x07b5;
+        overlay.final_sp = 0x0100;
+        overlay.overlay_registers = eon::MillenniumDosVideoFunctionSixMcgaOverlayRegisters{
+            2,0,1,0,0x0200,0x0201,1,0x3333,0x3333,0x4444,0x0100,false};
+        for (std::uint16_t i = 0; i < 5; ++i)
+            overlay.stack_reads.push_back({i+1U,static_cast<std::uint16_t>(0x0778U+i),
+                {0x4444},static_cast<std::uint16_t>(0x00f6U+i*2U),0});
+        overlay.mode_read = eon::MillenniumDosVideoFunctionSixMcgaCallerCodeByteRead{
+            6,0x077f,0x1111,0x07b9,0};
+        overlay.call_stack_write = {0x076f,{0x4444},0x00f4,0x0772};
+        const auto composed = eon::execute_millennium_dos_post_gx_mcga_overlay(
+            driver, overlay, memory, "mcga-overlay-test", 0x5b85);
+        assert(composed.return_ip == 0x5b85 && composed.loop.rows.size() == 1);
+        assert(memory.read_dos_owned_byte(0x3333, 0x0202) == 3);
+        assert(memory.apply({"mcga-overlay-aperture-seed", true, {
+            {1, {eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0xa0020},
+                eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::little_endian, 0x10},
+            {2, {eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0xa0021},
+                eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::little_endian, 0x20}}}).accepted);
+        overlay.overlay_registers->di = 0x20;
+        overlay.overlay_registers->es = 0xa000;
+        const auto aperture_overlay = eon::execute_millennium_dos_post_gx_mcga_overlay(
+            driver, overlay, memory, "mcga-overlay-aperture", 0x5b85);
+        assert(aperture_overlay.loop.rows.size() == 1);
+        for (unsigned i = 0; i < 2; ++i) {
+            const auto bus = memory.read_byte({eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0xa0020U + i});
+            assert(bus == (i == 0 ? 0x10 : 0x21)
+                && memory.read_byte({eon::NativeRuntimeAddressSpace::dos_segmented, 0xa000, 0x20U + i}) == bus);
+        }
+    }
     assert(session.state() == State::awaiting_signed_multiply_operand
         && session.registers().ds == initial.cx
         && session.registers().sp == 0x00fe

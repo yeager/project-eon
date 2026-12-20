@@ -18,10 +18,19 @@ const ModernReconstructedSurface* ModernPresentationPipeline::resolve(
         attempted_key_ = key;
         surface_.reset();
         failure_.reset();
+        if (key.reconstruction == ModernPixelReconstruction::off) return nullptr;
         try {
-            surface_ = key.reconstruction == ModernPixelReconstruction::scale4x
-                ? reconstruct_rgba_scale4x(rgba, width, height)
-                : reconstruct_rgba_scale2x(rgba, width, height);
+            switch (key.reconstruction) {
+            case ModernPixelReconstruction::scale2x:
+                surface_ = reconstruct_rgba_scale2x(rgba, width, height);
+                break;
+            case ModernPixelReconstruction::scale4x:
+                surface_ = reconstruct_rgba_scale4x(rgba, width, height);
+                break;
+            default:
+                failure_ = "Unknown Modern pixel reconstruction mode";
+                break;
+            }
         } catch (const std::exception& error) {
             failure_ = error.what();
         }

@@ -9,6 +9,9 @@
 
 int main(const int argc, const char* const argv[]) {
     assert(argc == 2);
+    constexpr const char* utf8_path = "caf\xC3\xA9/\xE6\x97\xA5\xE6\x9C\xAC";
+    assert(eon::sdl_resource_filename(eon::sdl_resource_path(utf8_path)) == utf8_path);
+    assert(eon::sdl_resource_path(nullptr).empty());
     constexpr std::string_view translated_probe = "RESURS-S\xC3\x96KV\xC3\x84G";
     const auto root = std::filesystem::path(argv[1]) / "relocated-resource-test";
     std::filesystem::remove_all(root);
@@ -36,6 +39,30 @@ int main(const int argc, const char* const argv[]) {
     assert(asset_paths[5] == std::filesystem::path("assets/cards/millennium.png"));
     assert(std::filesystem::is_regular_file(asset));
     assert(std::filesystem::is_regular_file(asset_paths[3]));
+    const auto bin = executable.parent_path();
+    assert(eon::is_installed_launcher_file(bin, asset));
+    assert(!eon::is_installed_launcher_file("relative/bin", asset));
+    assert(!eon::is_installed_launcher_file(bin, "relative/image.png"));
+    assert(!eon::is_installed_launcher_file(bin, root / "missing.png"));
+    assert(!eon::is_installed_launcher_file(bin, root));
+    const auto isolated_bin = root / "isolated" / "bin";
+    std::filesystem::create_directories(isolated_bin);
+    const auto outside = root / "external-resource-probe.png";
+    { std::ofstream(outside).put('x'); }
+    assert(!eon::is_installed_launcher_file(isolated_bin,
+        isolated_bin / ".." / ".." / outside.filename()));
+    std::error_code symlink_error;
+    const auto linked = asset.parent_path() / "external.png";
+    std::filesystem::create_symlink(outside, linked, symlink_error);
+    if (!symlink_error) {
+        assert(!eon::is_installed_launcher_file(isolated_bin, linked));
+        std::filesystem::remove(linked);
+    }
+    std::filesystem::remove(outside);
+    const auto internal_link = asset.parent_path() / "internal.png";
+    symlink_error.clear();
+    std::filesystem::create_symlink(asset, internal_link, symlink_error);
+    if (!symlink_error) assert(eon::is_installed_launcher_file(bin, internal_link));
 
     // SDL_GetBasePath returns the executable directory (not the executable
     // filename). Keep that form covered because the native macOS app bundle
@@ -89,6 +116,20 @@ int main(const int argc, const char* const argv[]) {
         == (root / "share/project-eon/po").lexically_normal());
     const auto translator = eon::Translator::from_language("sv", executable);
     assert(translator.translate("RESOURCE PATH PROBE") == translated_probe);
+    {
+        std::ofstream po(locale, std::ios::trunc);
+        po << "msgid \"first\"\nmsgstr \"första\"\n"
+              "#, c-format, fuzzy\nmsgid \"second\"\nmsgstr \"andra\"\n"
+              "#. translator comment\nmsgid \"third\"\nmsgstr \"tredje\"\n";
+    }
+    const auto adjacent = eon::Translator::from_language("sv", executable);
+    assert(adjacent.translate("first") == "första");
+    assert(adjacent.translate("second") == "second");
+    assert(adjacent.translate("third") == "tredje");
+    {
+        std::ofstream po(locale, std::ios::trunc);
+        po << "msgid \"RESOURCE PATH PROBE\"\nmsgstr \"" << translated_probe << "\"\n";
+    }
 
     const auto app_executable = root / "ProjectEon.app/Contents/MacOS/ProjectEon";
     const auto app_asset = root / "ProjectEon.app/Contents/Resources/assets/cards/deuteros.png";

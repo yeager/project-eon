@@ -12,6 +12,17 @@ TRACE_REGISTRY = ROOT / "src" / "data" / "reference_trace_registry.cpp"
 
 
 class ReferenceTraceFormatTests(unittest.TestCase):
+    def test_adapter_reads_and_hashes_only_the_admitted_extent(self):
+        source = (ROOT / "src" / "data" / "reference_trace.cpp").read_text(encoding="utf-8")
+        adapter = source.split("bool validate_adapter_events(", 1)[1].split(
+            "bool validate_millennium_dos_english_events(", 1
+        )[0]
+        self.assertIn("observed_size != expected_size", adapter)
+        self.assertIn("std::string contents(static_cast<std::size_t>(expected_size)", adapter)
+        self.assertIn("stream.peek()", adapter)
+        self.assertIn("stream.bad()", adapter)
+        self.assertLess(adapter.index("sha256(std::span"), adapter.index("validate(contents"))
+
     """Keep the public capture contract aligned with trace admission code."""
 
     adapters = {

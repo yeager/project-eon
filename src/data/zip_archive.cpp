@@ -3,6 +3,7 @@
 #include "data/sha256.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <fstream>
 #include <functional>
@@ -347,20 +348,38 @@ std::vector<std::uint8_t> ZipArchive::extract(const ZipEntry& entry) const {
     if (data_offset > bytes_.size() || entry.compressed_size > bytes_.size() - data_offset) {
         throw std::runtime_error("ZIP payload outside archive");
     }
-    std::vector<std::uint8_t> output(entry.uncompressed_size);
+    std::vector<std::uint8_t> output;
     if (entry.method == 0) {
         if (entry.compressed_size != entry.uncompressed_size) throw std::runtime_error("Invalid stored ZIP size");
+        output.resize(entry.uncompressed_size);
         std::copy_n(bytes_.begin() + static_cast<std::ptrdiff_t>(data_offset), entry.uncompressed_size, output.begin());
     } else if (entry.method == 8) {
         z_stream stream{};
-        std::uint8_t empty_sink = 0;
         stream.next_in = const_cast<Bytef*>(bytes_.data() + data_offset);
         stream.avail_in = entry.compressed_size;
-        stream.next_out = output.empty() ? &empty_sink : output.data();
-        stream.avail_out = output.empty() ? 1U : entry.uncompressed_size;
         if (inflateInit2(&stream, -MAX_WBITS) != Z_OK) throw std::runtime_error("Unable to initialise deflate");
-        const auto result = inflate(&stream, Z_FINISH);
-        const bool valid = result == Z_STREAM_END && stream.total_out == entry.uncompressed_size;
+        // Grow from actual decoded bytes. A corrupt size field must not cause
+        // an allocation of the entire advertised output before validation.
+        std::array<std::uint8_t, 16 * 1024> chunk{};
+        int result = Z_OK;
+        try {
+            while (result == Z_OK) {
+                stream.next_out = chunk.data();
+                stream.avail_out = static_cast<uInt>(chunk.size());
+                result = inflate(&stream, Z_NO_FLUSH);
+                const auto produced = chunk.size() - stream.avail_out;
+                if (produced > entry.uncompressed_size - output.size()) {
+                    result = Z_DATA_ERROR;
+                    break;
+                }
+                output.insert(output.end(), chunk.begin(),
+                    chunk.begin() + static_cast<std::ptrdiff_t>(produced));
+            }
+        } catch (...) {
+            inflateEnd(&stream);
+            throw;
+        }
+        const bool valid = result == Z_STREAM_END && output.size() == entry.uncompressed_size;
         inflateEnd(&stream);
         if (!valid) throw std::runtime_error("Invalid deflate stream");
     } else {

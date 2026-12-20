@@ -658,3 +658,456 @@ msgstr "タイトル対象: 640={small}; 1280={large}"
 
 msgid "OPENING TARGETS: 640={small}/{total}; 1280={large}/{total}"
 msgstr "オープニング対象: 640={small}/{total}; 1280={large}/{total}"
+msgid "1: DOS   2: DEUTEROS"
+msgstr "1: DOS   2: DEUTEROS"
+
+msgid "English"
+msgstr "英語"
+
+msgid "French"
+msgstr "フランス語"
+
+msgid "German"
+msgstr "ドイツ語"
+
+msgid "Analysis:"
+msgstr "分析："
+
+msgid "Terra incognita"
+msgstr "未知の領域"
+
+msgid "Probe required."
+msgstr "探査機が必要です。"
+
+msgid "Collating data."
+msgstr "データを集計中。"
+
+msgid "."
+msgstr "."
+
+msgid "THE SUN"
+msgstr "太陽"
+
+msgid "@1991 i.r.bird. v1(French)"
+msgstr "@1991 i.r.bird. v1(フランス語)"
+
+msgid "@1991 i.r.bird v1 (German)"
+msgstr "@1991 i.r.bird v1 (ドイツ語)"
+
+msgid "Bulletin board."
+msgstr "掲示板。"
+
+msgid "Orbit achieved"
+msgstr "軌道に到達"
+
+msgid "Press left button to continue…"
+msgstr "左ボタンを押して続行…"
+
+msgid "Special bulletin."
+msgstr "特別速報。"
+
+msgid "Press space bar to continue…"
+msgstr "スペースキーを押して続行…"
+
+msgid "None"
+msgstr "なし"
+
+msgid "Progress:   %"
+msgstr "進行状況:   %"
+
+msgid "Power source:"
+msgstr "エネルギー源："
+
+msgid "Output:"
+msgstr "出力："
+
+msgid "Demand:"
+msgstr "需要："
+
+msgid "Stores"
+msgstr "貯蔵"
+
+msgid "MkI"
+msgstr "MkI"
+
+msgid "Mk2"
+msgstr "Mk2"
+
+msgid "Mk3"
+msgstr "Mk3"
+
+msgid "Mk4"
+msgstr "Mk4"
+
+msgid "Mk5"
+msgstr "Mk5"
+
+msgid "Mk6"
+msgstr "Mk6"
+
+msgid "Mk7"
+msgstr "Mk7"
+
+msgid "Mk8"
+msgstr "Mk8"
+
+msgid "Mk9"
+msgstr "Mk9"
+
+msgid "MkI0"
+msgstr "MkI0"
+
+msgid "Earth City"
+msgstr "地球都市"
+
+msgid "Batteries"
+msgstr "バッテリー"
+
+msgid "kW"
+msgstr "kW"
+
+msgid "Space"
+msgstr "宇宙"
+
+msgid "Orbital"
+msgstr "軌道施設"
+
+msgid "City"
+msgstr "都市"
+
+msgid "Colony"
+msgstr "植民地"
+
+msgid "% complete"
+msgstr "% 完了"
+
+msgid "Team working."
+msgstr "チームが作業中。"
+
+msgid "Project is"
+msgstr "プロジェクトは"
+
+msgid "Nodules:"
+msgstr "団塊:"
+
+msgid "Atmosphere:"
+msgstr "大気:"
+
+msgid "Life type:"
+msgstr "生命の種類:"
+
+msgid "Capacity:"
+msgstr "容量:"
+
+msgid "Population:"
+msgstr "人口:"
+
+msgid "Iron"
+msgstr "鉄"
+
+msgid "Human"
+msgstr "人類"
+
+msgid "Fail safe"
+msgstr "フェイルセーフ"
+
+msgid "Lock out"
+msgstr "ロックアウト"
+msgid "Hydrogen"
+msgstr "水素"
+
+msgid "Oxygen"
+msgstr "酸素"
+
+msgid "Water"
+msgstr "水"
+
+msgid "Nitrogen"
+msgstr "窒素"
+
+msgid "Methane"
+msgstr "メタン"
+
+msgid "Sulphur"
+msgstr "硫黄"
+
+msgid "Titanium"
+msgstr "チタン"
+
+msgid "Aluminium"
+msgstr "アルミニウム"
+
+msgid "Copper"
+msgstr "銅"
+
+msgid "Silica"
+msgstr "シリカ"
+
+msgid "Silver"
+msgstr "銀"
+
+msgid "Chromium"
+msgstr "クロム"
+
+msgid "Platinum"
+msgstr "白金"
+
+msgid "Uranium"
+msgstr "ウラン"
+
+msgid "Tonnes"
+msgstr "トン"
+
+msgid "Requirements"
+msgstr "必要条件"
+
+msgid "Power:"
+msgstr "電力："
+
+msgid "Lifeform:"
+msgstr "生命体："
+
+msgid "Atmosphere is mostly"
+msgstr "大気の主成分は"
+
+msgid "vacuous"
+msgstr "真空"
+
+msgid "so mutation"
+msgstr "したがって突然変異は"
+
+msgid "is not possible."
+msgstr "不可能です。"
+
+msgid "will be inevitable."
+msgstr "不可避です。"
+
+msgid "Resource analysis:"
+msgstr "資源分析："
+
+msgid "Deposits of"
+msgstr "埋蔵物："
+
+msgid "in unknown quantities"
+msgstr "量は不明"
+
+msgid "Colony established."
+msgstr "植民地を設立。"
+
+msgid "Complete!"
+msgstr "完了！"
+
+msgid "Running"
+msgstr "実行中"
+
+msgid "Idle"
+msgstr "待機中"
+
+msgid "Suspended"
+msgstr "中断"
+
+msgid "Material"
+msgstr "素材"
+
+msgid "Shortage"
+msgstr "不足"
+
+msgid "Empty"
+msgstr "空"
+
+msgid "Unknown"
+msgstr "不明"
+
+msgid "Production"
+msgstr "生産"
+
+msgid "Hydrogoid"
+msgstr "ハイドロゴイド"
+
+msgid "Martian"
+msgstr "火星人"
+
+msgid "Nitroid"
+msgstr "ナイトロイド"
+
+msgid "Methanoid"
+msgstr "メタノイド"
+
+msgid "Sulphuroid"
+msgstr "サルフロイド"
+
+msgid "News Bulletins"
+msgstr "ニュース速報"
+
+msgid "Report"
+msgstr "報告"
+
+msgid "Probe"
+msgstr "探査機"
+
+msgid "Grazer"
+msgstr "Grazer"
+
+msgid "Waverider"
+msgstr "Waverider"
+
+msgid "Carrack"
+msgstr "Carrack"
+
+msgid "S.I.O.S."
+msgstr "S.I.O.S."
+
+msgid "Training"
+msgstr "訓練"
+
+msgid "Research"
+msgstr "研究"
+msgid "Return To Pool"
+msgstr "プールに戻る"
+
+msgid "Recruit"
+msgstr "採用"
+
+msgid "Item Analysis"
+msgstr "項目分析"
+
+msgid "Insufficient"
+msgstr "不足"
+
+msgid "Project"
+msgstr "プロジェクト"
+
+msgid "Progress"
+msgstr "進捗"
+
+msgid "Demand"
+msgstr "需要"
+
+msgid "Staff!"
+msgstr "人員！"
+
+msgid "Research complete"
+msgstr "研究完了"
+
+msgid "Production complete"
+msgstr "生産完了"
+
+msgid "Colony Commander reports"
+msgstr "植民地司令官からの報告"
+
+msgid "FILE ACCESS"
+msgstr "ファイルアクセス"
+
+msgid "Directory"
+msgstr "ディレクトリ"
+
+msgid "Sound is"
+msgstr "サウンド"
+
+msgid "New game"
+msgstr "ニューゲーム"
+
+msgid "Quit game"
+msgstr "ゲーム終了"
+
+msgid "Invalid file"
+msgstr "無効なファイル"
+
+msgid "Jan"
+msgstr "1月"
+
+msgid "Feb"
+msgstr "2月"
+
+msgid "Mar"
+msgstr "3月"
+
+msgid "Apr"
+msgstr "4月"
+
+msgid "Jun"
+msgstr "6月"
+
+msgid "Jul"
+msgstr "7月"
+
+msgid "Aug"
+msgstr "8月"
+
+msgid "Sep"
+msgstr "9月"
+
+msgid "Oct"
+msgstr "10月"
+
+msgid "Nov"
+msgstr "11月"
+
+msgid "Dec"
+msgstr "12月"
+
+msgid "May"
+msgstr "5月"
+
+msgid "Orbital Factory Section"
+msgstr "軌道工場セクション"
+
+msgid "Technician"
+msgstr "技術者"
+
+msgid "Doctor"
+msgstr "医師"
+
+msgid "Professor"
+msgstr "教授"
+
+msgid "Hydrogen Methanol Fuel"
+msgstr "水素メタノール燃料"
+
+msgid "Team leader is"
+msgstr "チームリーダーは"
+
+msgid "Not qualified"
+msgstr "資格不足です"
+
+msgid "for this item."
+msgstr "この項目には。"
+
+msgid "Save failed."
+msgstr "保存に失敗しました。"
+
+msgid "Load failed."
+msgstr "読み込みに失敗しました。"
+
+msgid "Not found"
+msgstr "見つかりません"
+
+msgid "Stock"
+msgstr "在庫"
+
+msgid "Transfer"
+msgstr "移送"
+
+msgid "C.T.R. log"
+msgstr "C.T.R. ログ"
+
+msgid "Quit?"
+msgstr "終了しますか？"
+
+msgid "Sure thing"
+msgstr "もちろん"
+
+msgid "No..."
+msgstr "いいえ..."
+
+msgid "Craft in service"
+msgstr "稼働中の機体"
+
+msgid "Colonies"
+msgstr "植民地"
+
+msgid "Population"
+msgstr "人口"
+
+msgid "C.T.R."
+msgstr "C.T.R."

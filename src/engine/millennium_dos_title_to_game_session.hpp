@@ -69,6 +69,22 @@ struct MillenniumDosTitleToGameProcessEntry {
         MillenniumDosTitleToGameEntryProvenance::unspecified;
 };
 
+// Completed, source-checked Eon title initialization at the instruction before
+// DOS INT 21h/AH=4Ch. This records Eon's compatibility continuation only; it
+// does not claim that DOS terminated the process or returned to MILL.COM.
+struct MillenniumDosEonTitleExitBoundary {
+    std::uint64_t sequence = 0;
+    std::uint16_t continuation_address = 0;
+    std::uint16_t termination_ax = 0;
+    std::uint16_t restored_stack_pointer = 0;
+    bool exit_code_initialized = false;
+    bool keyboard_vector_restored = false;
+    bool timer_vector_restored = false;
+    bool mouse_reset_completed = false;
+    std::uint16_t mouse_reset_ax = 0;
+    std::uint16_t mouse_button_count = 0;
+};
+
 struct MillenniumDosTitleToGameExecRequest {
     std::uint64_t sequence = 0;
     std::uint16_t call_instruction = 0;
@@ -115,6 +131,19 @@ public:
     [[nodiscard]] std::uint16_t child_code_segment() const { return child_code_segment_; }
     [[nodiscard]] std::uint16_t initial_stack_segment() const { return initial_stack_segment_; }
     [[nodiscard]] std::uint16_t initial_stack_pointer() const { return initial_stack_pointer_; }
+    [[nodiscard]] bool eon_title_exit_adopted() const { return eon_title_exit_adopted_; }
+    [[nodiscard]] std::uint16_t eon_title_exit_ax() const { return eon_title_exit_ax_; }
+    [[nodiscard]] std::uint64_t eon_title_exit_sequence() const {
+        return eon_title_exit_sequence_;
+    }
+    [[nodiscard]] bool eon_parent_exec_return_applied() const {
+        return eon_parent_exec_return_applied_;
+    }
+    [[nodiscard]] bool eon_child_status_applied() const {
+        return eon_child_status_applied_;
+    }
+    [[nodiscard]] std::uint16_t eon_child_status_ax() const { return eon_child_status_ax_; }
+    [[nodiscard]] bool eon_game_exec_requested() const { return eon_game_exec_requested_; }
     [[nodiscard]] MillenniumDosTitleToGameEntryProvenance child_entry_provenance() const {
         return child_entry_provenance_;
     }
@@ -130,6 +159,10 @@ public:
         std::uint16_t address, std::uint16_t value);
     void observe_title_termination(std::uint16_t interrupt_address,
         std::uint16_t ax);
+    void adopt_eon_title_exit(const MillenniumDosEonTitleExitBoundary&);
+    void apply_eon_dos_parent_exec_return();
+    void apply_eon_dos_child_status();
+    void apply_eon_dos_game_exec_request(std::uint64_t sequence);
     void observe_game_exec_request(const MillenniumDosTitleToGameExecRequest&);
     void observe_parent_exec_return(std::uint16_t interrupt_address,
         bool carry);
@@ -149,6 +182,13 @@ private:
     std::uint8_t child_status_al_ = 0;
     bool parent_exec_returned_ = false;
     bool child_status_observed_ = false;
+    bool eon_title_exit_adopted_ = false;
+    std::uint16_t eon_title_exit_ax_ = 0;
+    std::uint64_t eon_title_exit_sequence_ = 0;
+    bool eon_parent_exec_return_applied_ = false;
+    bool eon_child_status_applied_ = false;
+    std::uint16_t eon_child_status_ax_ = 0;
+    bool eon_game_exec_requested_ = false;
     bool game_exec_requested_ = false;
     std::uint64_t game_exec_sequence_ = 0;
     std::uint64_t child_entry_sequence_ = 0;

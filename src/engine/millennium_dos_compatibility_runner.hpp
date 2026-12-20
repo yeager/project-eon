@@ -57,10 +57,15 @@ public:
   [[nodiscard]] MillenniumDosParagraphResizeResult resize_title_paragraphs(
       std::uint16_t segment, std::uint16_t paragraph_count);
   [[nodiscard]] bool owns_title_paragraph_segment(std::uint16_t segment) const noexcept;
+  [[nodiscard]] bool retain_title_resident(std::uint16_t segment);
   [[nodiscard]] MillenniumDosParagraphArenaCheckpoint
   title_paragraph_arena_checkpoint() const;
   [[nodiscard]] std::uint16_t remaining_title_paragraphs() const;
   [[nodiscard]] std::uint16_t code_segment() const { return code_segment_; }
+  [[nodiscard]] std::uint64_t generation() const { return generation_; }
+  [[nodiscard]] MillenniumDosParagraphArenaCheckpoint paragraph_arena_checkpoint() const {
+    return paragraph_arena_.checkpoint();
+  }
   [[nodiscard]] MillenniumDosCompatibilityRunnerCheckpoint
   checkpoint(MillenniumDosSoundDriverLoadState state,
              MillenniumDosSoundDriverLoadBoundary boundary,

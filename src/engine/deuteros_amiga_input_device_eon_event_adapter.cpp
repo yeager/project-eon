@@ -188,7 +188,10 @@ DeuterosAmigaInputDeviceEonCompatibilityService::submit_host_event(
     checkpoint_.last_event_class = input_event.event_class;
     checkpoint_.last_event_code = input_event.code;
     checkpoint_.last_event_qualifier = input_event.qualifier;
-    if (input_event.event_class == 2) {
+    // Button messages carry a code and qualifier, whereas the callback's
+    // coordinate copy belongs to the $ff motion message. Preserve the last
+    // observed position across button transitions.
+    if (host_event.kind == Kind::mouse_motion) {
         checkpoint_.last_mouse_x = input_event.mouse_x;
         checkpoint_.last_mouse_y = input_event.mouse_y;
     }

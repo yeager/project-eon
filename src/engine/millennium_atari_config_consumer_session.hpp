@@ -595,6 +595,9 @@ public:
     [[nodiscard]] NativeRuntimeEffectBatch make_game_init_post_config_effect_batch(std::string id) const;
     [[nodiscard]] MillenniumAtariConfigConsumerResult observe_game_init_post_config_rts(
         const MillenniumAtariGameInitSecondConfigRtsObservation& observation);
+    // Derive the RTS target from the owned native stack.
+    [[nodiscard]] MillenniumAtariConfigConsumerResult advance_game_init_post_config_rts(
+        const NativeRuntimeMemory& memory, std::uint32_t owned_a7, std::uint64_t sequence);
     [[nodiscard]] MillenniumAtariConfigConsumerResult revoke(std::uint64_t generation);
 
 private:

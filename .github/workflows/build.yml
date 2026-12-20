@@ -90,6 +90,19 @@ jobs:
           ninja -C build l10n
       - name: Test native code without proprietary game data
         run: ctest --test-dir build -j4 --output-on-failure
+      - name: Verify relocated desktop installation
+        run: |
+          cache="$HOME/.cache/project-eon-tools"
+          mkdir -p "$cache"
+          root=$(mktemp -d "$cache/install-smoke.XXXXXXXX")
+          cmake --install build --prefix "$root/original"
+          mv "$root/original" "$root/relocated"
+          test -f "$root/relocated/share/project-eon/po/sv.po"
+          test -f "$root/relocated/share/project-eon/assets/fonts/NotoSans-Regular.ttf"
+          env -u LD_LIBRARY_PATH -u LD_PRELOAD \
+            "$root/relocated/bin/project-eon" --help
+          env -u LD_LIBRARY_PATH -u LD_PRELOAD \
+            "$root/relocated/bin/project-eon" --verify-launcher-resources
       - name: Install preservation analysis dependencies
         run: python3 -m pip install --user --requirement requirements-analysis.txt
       - name: Test preservation tooling
@@ -111,6 +124,19 @@ jobs:
           ninja -C build
       - name: Test native code without proprietary game data
         run: ctest --test-dir build -j4 --output-on-failure
+      - name: Verify relocated desktop installation
+        run: |
+          cache="$HOME/.cache/project-eon-tools"
+          mkdir -p "$cache"
+          root=$(mktemp -d "$cache/install-smoke.XXXXXXXX")
+          cmake --install build --prefix "$root/original"
+          mv "$root/original" "$root/relocated"
+          test -f "$root/relocated/share/project-eon/po/sv.po"
+          test -f "$root/relocated/bin/assets/fonts/NotoSans-Regular.ttf"
+          env -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH \
+            "$root/relocated/bin/project-eon" --help
+          env -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH \
+            "$root/relocated/bin/project-eon" --verify-launcher-resources
       - name: Install preservation analysis dependencies
         # Homebrew Python on the macOS runner marks its base environment as
         # externally managed (PEP 668). These are CI-only analysis tools;
@@ -321,7 +347,7 @@ jobs:
         run: brew install cmake ninja sdl3 zlib libpng
       - name: Build native application bundle
         env:
-          PACKAGE_VERSION: ${{ inputs.package_version || format('0.1.11.{0}', github.run_number) }}
+          PACKAGE_VERSION: ${{ inputs.package_version || format('0.1.12.{0}', github.run_number) }}
         run: |
           if [[ ! "$PACKAGE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
             echo "Invalid macOS bundle version: $PACKAGE_VERSION" >&2
@@ -596,6 +622,7 @@ jobs:
           Copy-Item $sdlTtf.FullName dist/SDL3_ttf.dll
           Get-ChildItem "${{ github.workspace }}/libpng-install/bin/libpng*.dll" | Copy-Item -Destination dist
           Get-ChildItem "${{ github.workspace }}/zlib-install/bin/zlib*.dll" | Copy-Item -Destination dist
+          ./packaging/windows/stage-msvc-runtime.ps1 -Destination (Resolve-Path dist).Path
           Copy-Item assets/cards/*.png dist/assets/cards/
           # Stage exactly the versioned branding manifest consumed by the
           # installer. The repository retains earlier artwork for historical
@@ -625,6 +652,11 @@ jobs:
           # artifact or an unreviewed asset cannot hitch a ride in the final
           # installer even if it is not recognised as game media.
           $approved = @("project-eon.exe", "SDL3.dll", "SDL3_image.dll", "SDL3_ttf.dll", "README.md", "LICENSE") + $required
+          $crtNames = @("msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "msvcp140_atomic_wait.dll", "msvcp140_codecvt_ids.dll", "vcruntime140.dll", "vcruntime140_1.dll", "vcruntime140_threads.dll", "concrt140.dll")
+          foreach ($name in @("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")) {
+            if (-not (Test-Path -LiteralPath (Join-Path dist $name) -PathType Leaf)) { throw "Windows package stage lacks $name" }
+          }
+          $approved += $crtNames
           $unexpected = Get-ChildItem dist -Recurse -File | Where-Object {
             # The manifest uses portable forward slashes while FullName uses
             # the Windows directory separator. Normalize before comparing.
@@ -649,7 +681,7 @@ jobs:
       - name: Create Inno Setup installer
         shell: pwsh
         env:
-          PACKAGE_VERSION: ${{ inputs.package_version || format('0.1.11-ci.{0}', github.run_number) }}
+          PACKAGE_VERSION: ${{ inputs.package_version || format('0.1.12-ci.{0}', github.run_number) }}
         run: |
           if ($env:PACKAGE_VERSION -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-ci\.[0-9]+)?$') {
             throw "Invalid package version"
@@ -729,6 +761,26 @@ jobs:
             throw "installed Project Eon executable created its default game-data directory during lookup"
           }
 
+          # A bare executable name from another directory must resolve the
+          # same install-relative data location when launched via PATH.
+          $previousPath = $env:PATH
+          try {
+            $env:PATH = "$installRoot;$previousPath"
+            $pathStdout = Join-Path $env:RUNNER_TEMP ("project-eon-path-" + [guid]::NewGuid().ToString("N") + ".out")
+            $pathStderr = Join-Path $env:RUNNER_TEMP ("project-eon-path-" + [guid]::NewGuid().ToString("N") + ".err")
+            $pathProcess = Start-Process -FilePath "project-eon.exe" -WorkingDirectory $env:RUNNER_TEMP `
+              -ArgumentList @("--inspect") -Wait -PassThru `
+              -RedirectStandardOutput $pathStdout -RedirectStandardError $pathStderr
+            $pathOutput = (Get-Content -LiteralPath $pathStdout -Raw) + (Get-Content -LiteralPath $pathStderr -Raw)
+            $pathNormalized = $pathOutput.Replace("\\", "\")
+            if ($pathProcess.ExitCode -ne 2 -or
+                -not $pathNormalized.Contains("Data path does not exist: `"$expectedDataPath`"")) {
+              throw "PATH launch used the wrong default data location: $pathOutput"
+            }
+          } finally {
+            $env:PATH = $previousPath
+          }
+
           # --help returns before SDL initialization or any data scan.  It is
           # a real Windows loader smoke test for the executable and all of its
           # packaged DLL dependencies, without supplying synthetic game data.
@@ -741,6 +793,11 @@ jobs:
             (Get-Content -LiteralPath $helpStderr -Raw)
           if ($helpProcess.ExitCode -ne 0 -or $usage -notmatch "Without --data/--data-dir") {
             throw "installed Project Eon executable did not load and print its CLI usage: $usage"
+          }
+          $resourceProcess = Start-Process -FilePath $installedExecutable `
+            -ArgumentList @("--verify-launcher-resources") -Wait -PassThru
+          if ($resourceProcess.ExitCode -ne 0) {
+            throw "installed Project Eon launcher resources failed verification"
           }
       - name: Write artifact integrity manifest
         shell: pwsh

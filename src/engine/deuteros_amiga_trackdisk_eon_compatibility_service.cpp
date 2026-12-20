@@ -3,6 +3,8 @@
 #include "data/sha256.hpp"
 #include "data/deuteros_amiga_data_disk.hpp"
 
+#include <algorithm>
+#include <array>
 #include <stdexcept>
 #include <utility>
 
@@ -74,10 +76,10 @@ DeuterosAmigaTrackdiskEonCompatibilityService::open_data_device(
 DeuterosAmigaTrackdiskEonResult
 DeuterosAmigaTrackdiskEonCompatibilityService::read(
     const DeuterosAmigaTrackdiskReadCall& call) {
-    constexpr std::uint32_t first_offset = 0x14000;
+    constexpr std::uint32_t first_offset = 0x13400;
     constexpr std::uint32_t chunk_bytes = 0x1600;
     constexpr std::uint32_t first_buffer = 0x26cc0;
-    if (!opened_)
+    if (!opened_ || title_data_mounted_in_unit_zero_)
         return reject("ETD_READ requires the admitted Deuteros trackdisk OpenDevice");
     if (call.call_address != 0x20934 || call.exec_vector != -0x1c8
         || call.return_address != 0x20938
@@ -95,11 +97,63 @@ DeuterosAmigaTrackdiskEonCompatibilityService::read(
     return {true, {}, source, ordinal};
 }
 
+DeuterosAmigaTrackdiskEonResult
+DeuterosAmigaTrackdiskEonCompatibilityService::read_title_signature_track(
+    const std::uint32_t request_address) {
+    if (!opened_ || request_address != read_request_address_
+        || title_signature_reads_ >= 2
+        || (title_signature_reads_ == 0 && title_data_mounted_in_unit_zero_)
+        || (title_signature_reads_ == 1 && !title_data_mounted_in_unit_zero_))
+        return reject("Deuteros title signature read is outside the unit-0 sequence");
+    const auto* mounted = title_data_mounted_in_unit_zero_ ? data_disk_ : disk_;
+    if (!mounted) return reject("Deuteros title signature has no mounted unit-0 media");
+    const auto bytes = mounted->bytes(0, 0x1600);
+    if (bytes.size() != 0x1600) return reject("Deuteros title signature track is incomplete");
+    return {true, {}, bytes, title_signature_reads_++};
+}
+
+bool DeuterosAmigaTrackdiskEonCompatibilityService::
+mount_title_data_in_unit_zero_by_signature() {
+    if (!opened_ || !data_opened_ || !disk_ || !data_disk_
+        || title_signature_reads_ != 1 || title_data_mounted_in_unit_zero_) return false;
+    const auto old_signature = disk_->bytes(0x3fc, 4);
+    const auto new_signature = data_disk_->bytes(0x3fc, 4);
+    constexpr auto expected = "24851bf16258841061e5dc493d56b663027f8eecc85b09153c1e89408c946e5d";
+    if (old_signature.size() != 4 || new_signature.size() != 4
+        || to_hex(sha256(old_signature)) == expected
+        || to_hex(sha256(new_signature)) != expected) return false;
+    // Both virtual units borrow the same immutable Disk 2. Unit 1's
+    // independent OpenDevice state is unchanged.
+    title_data_mounted_in_unit_zero_ = true;
+    return true;
+}
+
+DeuterosAmigaTrackdiskEonResult
+DeuterosAmigaTrackdiskEonCompatibilityService::read_title_workspace_track(
+    const DeuterosAmigaTrackdiskReadCall& call) {
+    if (!opened_ || !data_disk_ || !title_data_mounted_in_unit_zero_
+        || title_signature_reads_ != 2 || title_workspace_reads_ >= 35)
+        return reject("Deuteros workspace read requires the mounted unit-0 data disk");
+    const auto ordinal = title_workspace_reads_;
+    const auto offset = ordinal < 24 ? 0xbb000U + ordinal * 0x1600U
+        : 0x29400U + (ordinal - 24U) * 0x1600U;
+    if (call.call_address != 0x20934 || call.exec_vector != -0x1c8
+        || call.return_address != 0x20938 || call.io_request_address != read_request_address_
+        || call.command != 0x8002 || call.unit != 0 || call.disk_offset != offset
+        || call.buffer_address != 0x256c0 || call.length != 0x1600)
+        return reject("Deuteros workspace read is outside the recovered track sequence");
+    const auto bytes = data_disk_->bytes(offset, call.length);
+    if (bytes.size() != call.length)
+        return reject("Deuteros workspace track is outside the admitted Disk 2");
+    ++title_workspace_reads_;
+    return {true, {}, bytes, ordinal};
+}
+
 DeuterosAmigaTitleLoadEonMediaResult
 DeuterosAmigaTrackdiskEonCompatibilityService::read_title_load_media(
     const std::uint32_t request_address) {
     constexpr std::array<std::uint32_t, 4> offsets{
-        0x14000, 0x15600, 0x16c00, 0x18200};
+        0x13400, 0x14a00, 0x16000, 0x17600};
     constexpr std::array<std::uint32_t, 4> buffers{
         0x26cc0, 0x282c0, 0x298c0, 0x2aec0};
     constexpr std::uint32_t chunk_bytes = 0x1600;

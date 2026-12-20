@@ -4,12 +4,27 @@
 #include "engine/native_runtime_memory.hpp"
 
 #include <cstdint>
+#include <array>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 
 namespace eon {
+
+// $201dc copies four consecutive words starting at $201c4, skipping
+// the two coordinate words in the destination descriptor.
+[[nodiscard]] inline std::optional<std::array<std::uint16_t, 4>>
+deuteros_amiga_sprite_bound_words(std::span<const std::uint8_t> source) {
+    if (source.size() != 8) return std::nullopt;
+    std::array<std::uint16_t, 4> words{};
+    for (std::size_t i = 0; i < words.size(); ++i)
+        words[i] = static_cast<std::uint16_t>((std::uint16_t{source[2 * i]} << 8U)
+            | source[2 * i + 1]);
+    return words;
+}
+
+class DeuterosAmigaGraphicsEonCompatibilityService;
 
 struct DeuterosAmigaResponseQueueCallEvidence {
     std::uint64_t generation = 0;
@@ -43,6 +58,32 @@ struct DeuterosAmigaResponseQueueEonCheckpoint {
     // The chip address is deliberately not materialized in runtime RAM.
     std::optional<std::uint16_t> eon_color00_rgb4;
     bool title_loop_stopped_at_outer_boundary = false;
+    std::uint32_t outer_helper_next_address = 0;
+    std::uint32_t outer_indirect_target = 0;
+    std::uint32_t outer_indirect_return_address = 0;
+    std::uint32_t outer_nested_return_address = 0;
+    std::uint32_t outer_a6 = 0;
+    std::uint32_t outer_a0 = 0;
+    std::uint32_t outer_a1 = 0;
+    std::optional<std::uint32_t> outer_a2;
+    std::optional<std::uint32_t> outer_library_base;
+    std::uint32_t outer_library_call_address = 0;
+    bool outer_change_sprite_prefix_applied = false;
+    bool outer_positive_step_completed = false;
+    bool outer_final_change_sprite_completed = false;
+    std::optional<std::uint32_t> outer_return_word_pointer;
+    std::optional<std::uint16_t> outer_return_word;
+    bool outer_return_bit_set = false;
+    bool outer_indirect_return_completed = false;
+    std::optional<std::uint32_t> outer_dispatch_target;
+    std::optional<std::uint8_t> outer_dispatch_opcode;
+    std::optional<std::uint32_t> outer_dispatch_next_helper;
+    std::string outer_dispatch_stream_sha256;
+    std::string outer_dispatch_interpreter_sha256;
+    std::optional<std::array<std::uint16_t, 2>> outer_selected_position;
+    std::optional<std::uint32_t> outer_move_library_base;
+    std::uint16_t outer_move_d0 = 0;
+    std::uint16_t outer_move_d1 = 0;
 };
 
 struct DeuterosAmigaResponseQueueEonResult {
@@ -80,7 +121,8 @@ public:
         std::uint64_t trace_sequence,
         std::span<const std::uint8_t> original_stage_bytes,
         std::uint32_t stage_destination,
-        NativeRuntimeMemory& memory);
+        NativeRuntimeMemory& memory,
+        DeuterosAmigaGraphicsEonCompatibilityService* graphics = nullptr);
     [[nodiscard]] const DeuterosAmigaResponseQueueEonCheckpoint& checkpoint() const noexcept {
         return checkpoint_;
     }

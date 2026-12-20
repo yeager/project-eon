@@ -222,6 +222,12 @@ CAPTURE_RECEIPT_V26_VERSION = "36"
 CAPTURE_RECEIPT_V27_VERSION = "37"
 CAPTURE_RECEIPT_V28_VERSION = "38"
 CAPTURE_RECEIPT_V29_VERSION = "39"
+# Pinned clean v30 build. Its two new points observe the exact SendIO call and
+# following RTS only; the receipt verifier treats D0/SR as uninterpreted.
+CAPTURE_RECEIPT_V30_VERSION = "40"
+DEUTEROS_AMIGA_V30_PROTOCOL = "deuteros-amiga-fsuae-v30-sendio-return"
+TRV2_RECORDER_V30_SENDIO_RETURN_SHA256 = "e50bdbdbf7f25bd32edc4ac4afbfb5e84d47a19e8e9652ba799ccc13f4e02fdb"
+TRV2_RECORDER_V30_SENDIO_RETURN_SIZE = 61_999_776
 TRV2_RECORDER_V21_SHA256 = "2fc7f47425d0fa005bb59bf41eaeccf32d1cba284dee4f227e7e723b853e1b35"
 TRV2_RECORDER_V21_SIZE = 62_030_288
 TRV2_RECORDER_V22_SHA256 = "eb0995c70f7f355f674d448b08c0f3e647430562ffde7d179e5aeb12e5abca71"
@@ -248,6 +254,8 @@ EXEC_BOUNDARY_V27_SITES = {**EXEC_BOUNDARY_V25_SITES,
                            0x0001ed90: 0x4a80, 0x0001edf6: 0x60fe}
 EXEC_BOUNDARY_V28_SITES = {**EXEC_BOUNDARY_V27_SITES,
                            0x0001eda6: 0x2039}
+EXEC_BOUNDARY_V30_SITES = {**EXEC_BOUNDARY_V28_SITES,
+                           0x0001f04e: 0x4eae, 0x0001f052: 0x4e75}
 EXEC_BOUNDARY_LINE = re.compile(
     r"exec-boundary ([1-9][0-9]*) cycles=([0-9]+) pc=0x([0-9a-f]{8}) "
     r"opcode=0x([0-9a-f]{4}) d0=0x([0-9a-f]{8}) a6=0x([0-9a-f]{8}) "
@@ -466,6 +474,8 @@ def reviewed_recorder_hashes() -> dict[str, str]:
     hashes["reviewed-fs-uae-trv2-v27-openlibrary-return"] = TRV2_RECORDER_V27_OPENLIBRARY_SHA256
     hashes["reviewed-fs-uae-trv2-v28-display-base"] = TRV2_RECORDER_V28_DISPLAY_BASE_SHA256
     hashes["reviewed-fs-uae-trv2-v29-custom-chip-write"] = TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256
+    if TRV2_RECORDER_V30_SENDIO_RETURN_SHA256 is not None:
+        hashes["reviewed-fs-uae-trv2-v30-sendio-return"] = TRV2_RECORDER_V30_SENDIO_RETURN_SHA256
     return hashes
 
 
@@ -516,6 +526,10 @@ def validate_recorder(path: Path) -> tuple[str, int]:
         raise CaptureError("v28 display-base recorder size does not match the reviewed binary")
     if digest == TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256 and size != TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SIZE:
         raise CaptureError("v29 custom-chip write recorder size does not match the reviewed binary")
+    if (TRV2_RECORDER_V30_SENDIO_RETURN_SHA256 is not None
+            and digest == TRV2_RECORDER_V30_SENDIO_RETURN_SHA256
+            and size != TRV2_RECORDER_V30_SENDIO_RETURN_SIZE):
+        raise CaptureError("v30 SendIO return recorder size does not match the reviewed binary")
     return digest, size
 
 
@@ -1727,7 +1741,8 @@ def vblank_read_receipt_status(path: Path) -> str:
 
 def exec_boundary_receipt_status(
         path: Path, sites: dict[int, int] = EXEC_BOUNDARY_V25_SITES,
-        require_display_base_read: bool = False) -> str:
+        require_display_base_read: bool = False,
+        require_sendio_call_return: bool = False) -> str:
     """Validate exact bounded pre-instruction snapshots at pinned PCs."""
     try:
         info = path.lstat()
@@ -1758,6 +1773,8 @@ def exec_boundary_receipt_status(
     previous_cycles = -1
     counts: dict[int, int] = {}
     display_base_reads = 0
+    sendio_calls = 0
+    sendio_returns = 0
     for expected, line in enumerate(text.splitlines(keepends=True), start=1):
         match = EXEC_BOUNDARY_LINE.fullmatch(line)
         if not match:
@@ -1777,6 +1794,14 @@ def exec_boundary_receipt_status(
             display_base_reads += 1
         elif source is not None or value is not None:
             raise CaptureError("Display-base read fields appeared outside the reviewed load site")
+        if pc == 0x0001f04e:
+            if sendio_calls or sendio_returns:
+                raise CaptureError("SendIO call site is duplicated or follows its return")
+            sendio_calls += 1
+        elif pc == 0x0001f052:
+            if not sendio_calls or sendio_returns:
+                raise CaptureError("SendIO return has no unique preceding call site")
+            sendio_returns += 1
         counts[pc] = counts.get(pc, 0) + 1
         previous_cycles = cycles
         if ordinal > MAX_EXEC_BOUNDARY_RECORDS:
@@ -1785,6 +1810,8 @@ def exec_boundary_receipt_status(
         raise CaptureError("Exec-boundary receipt has a truncated final record")
     if require_display_base_read and not display_base_reads:
         raise CaptureError("v28 capture did not reach the $1eda6/$12ff4 display-base read")
+    if require_sendio_call_return and (sendio_calls != 1 or sendio_returns != 1):
+        raise CaptureError("v30 capture requires one ordered $1f04e SendIO call and $1f052 return")
     digest, size = hashlib.sha256(payload).hexdigest(), len(payload)
     site_counts = ",".join(f"0x{pc:08x}:{counts[pc]}" for pc in sites if pc in counts)
     return ("exec_boundary=present\nexec_boundary_format=v1\n"
@@ -1793,17 +1820,21 @@ def exec_boundary_receipt_status(
             f"exec_boundary_site_counts={site_counts}\n")
 
 
-def custom_chip_write_receipt_status(path: Path) -> str:
+def custom_chip_write_receipt_status(path: Path, *, require_complete: bool = False) -> str:
     """Validate v29's exact four CPU-side writes without inferring pixels."""
     try:
         info = path.lstat()
     except FileNotFoundError:
+        if require_complete:
+            raise CaptureError("v30 capture is missing the complete four-write custom-chip sequence")
         return "custom_chip_write=absent\ncustom_chip_write_format=v1\ncustom_chip_write_records=0\n"
     if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
         raise CaptureError("Custom-chip write receipt is not a regular non-symlink file")
     if info.st_size > MAX_CUSTOM_CHIP_WRITE_BYTES:
         raise CaptureError("Custom-chip write receipt exceeds the bounded recorder contract")
     if info.st_size == 0:
+        if require_complete:
+            raise CaptureError("v30 capture is missing the complete four-write custom-chip sequence")
         return "custom_chip_write=empty\ncustom_chip_write_format=v1\ncustom_chip_write_records=0\n"
     try:
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
@@ -1840,6 +1871,8 @@ def custom_chip_write_receipt_status(path: Path) -> str:
         previous_cycles = cycles
     if not text.endswith("\n"):
         raise CaptureError("Custom-chip write receipt has a truncated final record")
+    if require_complete and len(counts) != len(CUSTOM_CHIP_WRITE_SITES):
+        raise CaptureError("v30 capture did not reach all four custom-chip writes")
     digest, size = hashlib.sha256(payload).hexdigest(), len(payload)
     site_counts = ",".join(f"0x{pc:08x}:{counts[pc]}" for pc, *_ in CUSTOM_CHIP_WRITE_SITES
                             if pc in counts)
@@ -2003,23 +2036,26 @@ def run_capture(args: argparse.Namespace) -> Path:
     is_v27 = recorder_identity[0] == TRV2_RECORDER_V27_OPENLIBRARY_SHA256
     is_v28 = recorder_identity[0] == TRV2_RECORDER_V28_DISPLAY_BASE_SHA256
     is_v29 = recorder_identity[0] == TRV2_RECORDER_V29_CUSTOM_CHIP_WRITE_SHA256
-    is_v28_or_later = is_v28 or is_v29
+    is_v30 = (TRV2_RECORDER_V30_SENDIO_RETURN_SHA256 is not None
+              and recorder_identity[0] == TRV2_RECORDER_V30_SENDIO_RETURN_SHA256)
+    is_v28_or_later = is_v28 or is_v29 or is_v30
     is_v26_or_later = is_v26 or is_v27 or is_v28
     # v29 retains the reviewed v24 VBL and v25 Exec-boundary observers, but it
     # deliberately omits the later raw-PC and late-input observer families.
-    is_v24_or_later = is_v24 or is_v26_or_later or is_v29
-    is_v25_or_later = is_v25 or is_v26_or_later or is_v29
+    is_v24_or_later = is_v24 or is_v26_or_later or is_v29 or is_v30
+    is_v25_or_later = is_v25 or is_v26_or_later or is_v29 or is_v30
     has_zero_route_observer = recorder_identity[0] in RECORDER_ZERO_ROUTE_OBSERVATION_HASHES
     has_zero_route_status = recorder_identity[0] in RECORDER_ZERO_ROUTE_STATUS_HASHES
     has_late_input_sidecars = (is_v19 or is_v20 or is_v21 or is_v22 or is_v23
-                               or is_v24 or (is_v25_or_later and not is_v29))
+                               or is_v24 or (is_v25_or_later and not (is_v29 or is_v30)))
     is_v16 = recorder_identity[0] == TRV2_RECORDER_V16_SHA256
     phased_raw = is_v16 or is_v17 or is_v18 or is_v19 or is_v20 or is_v21 or is_v22 or is_v23 or is_v24_or_later
     raw_format = ("v9-v24-phased" if is_v24_or_later else
                   "v9-v19-phased" if is_v19 or is_v20 or is_v21 or is_v22 or is_v23 else
                   "v9-v18-phased" if is_v18 else
                   "v9-v16-phased" if phased_raw else "v9")
-    receipt_version = (CAPTURE_RECEIPT_V29_VERSION if is_v29 else
+    receipt_version = (CAPTURE_RECEIPT_V30_VERSION if is_v30 else
+                       CAPTURE_RECEIPT_V29_VERSION if is_v29 else
                        CAPTURE_RECEIPT_V28_VERSION if is_v28 else
                        CAPTURE_RECEIPT_V27_VERSION if is_v27 else
                        CAPTURE_RECEIPT_V26_VERSION if is_v26 else
@@ -2079,14 +2115,14 @@ def run_capture(args: argparse.Namespace) -> Path:
         environment.update({
             "PROJECT_EON_FS_UAE_INPUT_RECORD": str(output / "host-input-receipt.txt"),
         })
-        if is_v29:
+        if is_v29 or is_v30:
             # This focused recorder has no raw-PC or title-display observer.
             environment.pop("PROJECT_EON_FS_UAE_RAW_RECORD", None)
             environment.pop("PROJECT_EON_FS_UAE_DISPLAY_RECORD", None)
         else:
             environment["PROJECT_EON_FS_UAE_RAW_RECORD"] = str(output / "raw-pc.txt")
             environment["PROJECT_EON_FS_UAE_DISPLAY_RECORD"] = str(output / "title-display.txt")
-        if is_v29:
+        if is_v29 or is_v30:
             environment["PROJECT_EON_FS_UAE_CUSTOM_CHIP_WRITE_RECORD"] = str(
                 output / "custom-chip-write.txt")
         else:
@@ -2226,15 +2262,19 @@ def run_capture(args: argparse.Namespace) -> Path:
             output / "vblank-read.txt") if is_v24_or_later or is_v29 else "")
         exec_boundary_status = (exec_boundary_receipt_status(
             output / "exec-boundary.txt",
+            EXEC_BOUNDARY_V30_SITES if is_v30 else
             EXEC_BOUNDARY_V28_SITES if is_v28_or_later else
             EXEC_BOUNDARY_V27_SITES if is_v27 else EXEC_BOUNDARY_V25_SITES,
-            require_display_base_read=is_v28_or_later)
+            require_display_base_read=is_v28_or_later,
+            require_sendio_call_return=is_v30)
             if is_v25_or_later or is_v29 else "")
         custom_chip_write_status = (custom_chip_write_receipt_status(
-            output / "custom-chip-write.txt") if is_v29 else "")
+            output / "custom-chip-write.txt", require_complete=is_v30)
+            if is_v29 or is_v30 else "")
         write_exclusive(output / "run-status.txt",
                         f"capture_receipt_version={receipt_version}\n"
-                        + ("recorder_protocol=deuteros-amiga-fsuae-v29-custom-chip-write\n" if is_v29 else
+                        + (f"recorder_protocol={DEUTEROS_AMIGA_V30_PROTOCOL}\n" if is_v30 else
+                           "recorder_protocol=deuteros-amiga-fsuae-v29-custom-chip-write\n" if is_v29 else
                            "recorder_protocol=deuteros-amiga-fsuae-v28-display-base\n" if is_v28 else
                            "recorder_protocol=deuteros-amiga-fsuae-v27-openlibrary-return\n" if is_v27 else
                            "recorder_protocol=deuteros-amiga-fsuae-v26-host-input\n" if is_v26 else

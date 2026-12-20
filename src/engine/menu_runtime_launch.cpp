@@ -51,6 +51,11 @@ LauncherRuntimeController::observe_millennium_dos_sdl_scan_code(
     return coordinator_.observe_millennium_dos_sdl_scan_code(
         set1_scan_code, key_down);
 }
+MillenniumDosGameKeyboardEonResult
+LauncherRuntimeController::observe_millennium_dos_game_sdl_scan_code(
+    const std::uint8_t scan_code, const bool key_down) {
+    return coordinator_.observe_millennium_dos_game_sdl_scan_code(scan_code, key_down);
+}
 MillenniumDosSoundDriverLoadObservationResult LauncherRuntimeController::observe_millennium_dos_sound_driver_load(MillenniumDosSoundDriverLoadObservation o){return coordinator_.observe_millennium_dos_sound_driver_load(std::move(o));}
 std::optional<MillenniumDosSoundDriverLoadCheckpoint> LauncherRuntimeController::millennium_dos_sound_driver_load_checkpoint()const{return coordinator_.millennium_dos_sound_driver_load_checkpoint();}
 MillenniumDosVideoDriverLoadObservationResult LauncherRuntimeController::observe_millennium_dos_video_driver_load(MillenniumDosVideoDriverLoadObservation o){return coordinator_.observe_millennium_dos_video_driver_load(std::move(o));}
@@ -75,6 +80,19 @@ LauncherRuntimeController::observe_millennium_dos_native_bios_interrupt_return(
 MillenniumDosTitleExecEntryObservationResult LauncherRuntimeController::advance_millennium_dos_title_entry_prefix(MillenniumDosTitleExecPrefixObservation o){return coordinator_.advance_millennium_dos_title_entry_prefix(o);}
 std::optional<MillenniumDosTitleExecEntryRuntimeCheckpoint> LauncherRuntimeController::millennium_dos_title_exec_entry_checkpoint()const{return coordinator_.millennium_dos_title_exec_entry_checkpoint();}
 std::optional<MillenniumDosTitleCompatibilityRuntimeCheckpoint> LauncherRuntimeController::millennium_dos_title_compatibility_checkpoint()const{return coordinator_.millennium_dos_title_compatibility_checkpoint();}
+std::optional<MillenniumDosVideoDriverKind> LauncherRuntimeController::millennium_dos_title_retrace_driver() const {
+    return coordinator_.millennium_dos_title_retrace_driver();
+}
+std::optional<MillenniumDosEgaPresentationState> LauncherRuntimeController::millennium_dos_ega_presentation_state() const {
+    return coordinator_.millennium_dos_ega_presentation_state();
+}
+
+std::optional<MillenniumDosF4LabelPresentation> LauncherRuntimeController::millennium_dos_f4_label_presentation() const {
+    return coordinator_.millennium_dos_f4_label_presentation();
+}
+std::optional<MillenniumDosMcgaPresentationState> LauncherRuntimeController::millennium_dos_mcga_presentation_state() const {
+    return coordinator_.millennium_dos_mcga_presentation_state();
+}
 MillenniumDosTitleInitializationObservationResult LauncherRuntimeController::observe_millennium_dos_title_private_interrupt_result(MillenniumDosTitlePrivateInterruptResultObservation o){return coordinator_.observe_millennium_dos_title_private_interrupt_result(o);}
 MillenniumDosTitleInitializationObservationResult LauncherRuntimeController::observe_millennium_dos_title_selected_callee_result(MillenniumDosTitleSelectedCalleeResultObservation o){return coordinator_.observe_millennium_dos_title_selected_callee_result(o);}
 MillenniumDosTitleInitializationObservationResult LauncherRuntimeController::observe_millennium_dos_title_bios_result(MillenniumDosTitleBiosResultObservation o){return coordinator_.observe_millennium_dos_title_bios_result(o);}
@@ -270,8 +288,27 @@ EON_LAUNCHER_F2_CALLBACK(observe_millennium_dos_second_function_callback_externa
 #undef EON_LAUNCHER_F2_CALLBACK
 std::optional<MillenniumDosSecondFunctionCallbackCheckpoint> LauncherRuntimeController::millennium_dos_second_function_callback_checkpoint()const{return coordinator_.millennium_dos_second_function_callback_checkpoint();}
 std::optional<NativeRuntimeMemoryCheckpoint> LauncherRuntimeController::native_runtime_memory_checkpoint()const{return coordinator_.native_runtime_memory_checkpoint();}
+std::optional<std::vector<NativeRuntimeMemoryCell>> LauncherRuntimeController::native_runtime_display_cells() const {
+    return coordinator_.native_runtime_display_cells();
+}
+std::optional<std::size_t> LauncherRuntimeController::native_runtime_memory_revision() const {
+    return coordinator_.native_runtime_memory_revision();
+}
+std::optional<std::size_t> LauncherRuntimeController::native_runtime_display_revision() const {
+    return coordinator_.native_runtime_display_revision();
+}
 std::optional<DeuterosAmigaTitlePlanarPatchSnapshot> LauncherRuntimeController::deuteros_amiga_title_planar_patch()const{return coordinator_.deuteros_amiga_title_planar_patch();}
 std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot> LauncherRuntimeController::deuteros_amiga_title_planar_surface()const{return coordinator_.deuteros_amiga_title_planar_surface();}
+std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
+LauncherRuntimeController::deuteros_amiga_localized_initializer_title_surface(
+    const std::string_view language, const Translator& translator) const {
+    return coordinator_.deuteros_amiga_localized_initializer_title_surface(language, translator);
+}
+std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
+LauncherRuntimeController::deuteros_amiga_localized_language_prompt_surface(
+    const std::string_view language, const Translator& translator) const {
+    return coordinator_.deuteros_amiga_localized_language_prompt_surface(language, translator);
+}
 std::optional<NativeRuntimeMemoryDiagnostics> LauncherRuntimeController::native_runtime_memory_diagnostics()const{return coordinator_.native_runtime_memory_diagnostics();}
 #define EON_LAUNCH_BDF(name,type) MillenniumDosBdfObservationResult LauncherRuntimeController::name(type o){return coordinator_.name(o);}
 EON_LAUNCH_BDF(observe_millennium_dos_bdf_byte,MillenniumDosBdfByteObservation) EON_LAUNCH_BDF(observe_millennium_dos_bdf_word,MillenniumDosBdfWordObservation) EON_LAUNCH_BDF(observe_millennium_dos_bdf_poll_return,MillenniumDosBdfPollReturnObservation)
@@ -328,9 +365,33 @@ LauncherRuntimeController::tick_millennium_dos_title_ega_retrace(
     return coordinator_.tick_millennium_dos_title_ega_retrace(
         expected_generation, host_tick);
 }
+
+std::optional<MillenniumDosInt1cDriverState>
+LauncherRuntimeController::millennium_dos_int1c_driver_state() const {
+    return coordinator_.millennium_dos_int1c_driver_state();
+}
+
+MillenniumDosInt1cDeliveryResult LauncherRuntimeController::initialize_millennium_dos_int1c_bios(
+    const std::uint64_t generation, const std::uint8_t shift_flags) {
+    return coordinator_.initialize_millennium_dos_int1c_bios(generation, shift_flags);
+}
+
+MillenniumDosInt1cDeliveryResult LauncherRuntimeController::deliver_millennium_dos_int1c(
+    const std::uint64_t generation, const std::uint64_t sequence,
+    const std::optional<std::uint8_t> shift_flags) {
+    return coordinator_.deliver_millennium_dos_int1c(generation, sequence, shift_flags);
+}
+
+MillenniumDosTitleEgaRetraceTickResult
+LauncherRuntimeController::tick_millennium_dos_title_mcga_retrace(
+    const std::uint64_t expected_generation, const std::uint64_t host_tick) {
+    return coordinator_.tick_millennium_dos_title_mcga_retrace(
+        expected_generation, host_tick);
+}
 ActiveNativeSessionDriveResult
-LauncherRuntimeController::drive_active_native_session(const std::uint32_t step_limit) {
-    return coordinator_.drive_active_native_session(step_limit);
+LauncherRuntimeController::drive_active_native_session(const std::uint32_t step_limit,
+    const bool deuteros_fire_held, const bool deuteros_right_held) {
+    return coordinator_.drive_active_native_session(step_limit, deuteros_fire_held, deuteros_right_held);
 }
 
 std::optional<std::vector<float>>
@@ -343,6 +404,35 @@ LauncherRuntimeController::deuteros_amiga_native_audio_checkpoint()const{
 }
 std::optional<std::vector<float>> LauncherRuntimeController::render_deuteros_amiga_native_audio(
     const std::size_t frames){return coordinator_.render_deuteros_amiga_native_audio(frames);}
+
+MillenniumDosPcSpeakerWriteResult
+LauncherRuntimeController::observe_millennium_dos_pc_speaker_write(
+    const std::uint64_t generation, const std::uint64_t sequence,
+    const std::uint16_t instruction_address, const std::uint16_t port,
+    const std::uint8_t value) {
+    return coordinator_.observe_millennium_dos_pc_speaker_write(generation, sequence,
+        instruction_address, port, value);
+}
+
+std::optional<MillenniumDosPcSpeakerCheckpoint>
+LauncherRuntimeController::millennium_dos_pc_speaker_checkpoint() const {
+    return coordinator_.millennium_dos_pc_speaker_checkpoint();
+}
+
+std::optional<std::vector<float>>
+LauncherRuntimeController::render_millennium_dos_pc_speaker_audio(
+    const std::size_t frames) {
+    return coordinator_.render_millennium_dos_pc_speaker_audio(frames);
+}
+
+bool LauncherRuntimeController::millennium_dos_sibm_sample_playback_active() const {
+    return coordinator_.millennium_dos_sibm_sample_playback_active();
+}
+
+std::optional<std::vector<float>>
+LauncherRuntimeController::render_millennium_dos_sibm_sample_audio(const std::size_t frames) {
+    return coordinator_.render_millennium_dos_sibm_sample_audio(frames);
+}
 
 std::optional<DeuterosAmigaOpeningCheckpoint>
 LauncherRuntimeController::deuteros_amiga_opening_checkpoint() const {
@@ -512,6 +602,7 @@ EON_LAUNCHER_DEUTEROS_TITLE(advance_deuteros_amiga_fade_buffers,(),())
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_outer_counter,(const DeuterosAmigaObservedOuterCounter o),(o))
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_outer_service,(const DeuterosAmigaObservedLoopRequestService o),(o))
 EON_LAUNCHER_DEUTEROS_TITLE(begin_deuteros_amiga_disk_transition,(const AmigaDiskKind disk),(disk))
+EON_LAUNCHER_DEUTEROS_TITLE(select_deuteros_amiga_inserted_disk,(const AmigaDiskKind disk),(disk))
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_disk_transition_palette_return,(const DeuterosAmigaObservedDiskTransitionPaletteReturn o),(o))
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_disk_transition_input,(const DeuterosAmigaObservedDiskTransitionInput o),(o))
 EON_LAUNCHER_DEUTEROS_TITLE(observe_deuteros_amiga_outer_input,(const DeuterosAmigaObservedOuterInput o),(o))

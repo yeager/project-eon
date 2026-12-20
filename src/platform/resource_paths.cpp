@@ -1,6 +1,25 @@
 #include "platform/resource_paths.hpp"
 
 namespace eon {
+
+bool is_installed_launcher_file(const std::filesystem::path& executable_base,
+    const std::filesystem::path& file) {
+    if (!executable_base.is_absolute() || !file.is_absolute()) return false;
+    std::error_code error;
+    auto base = std::filesystem::canonical(executable_base, error);
+    if (error || !std::filesystem::is_directory(base, error) || error) return false;
+    // Desktop Unix installs use bin/ and share/. Apple bundles use
+    // Contents/{Resources,MacOS}. Flat Windows installs stay in their root.
+    const auto name = base.filename();
+    const auto prefix = name == "bin" || name == "Resources" || name == "MacOS"
+        ? base.parent_path() : base;
+    if (!std::filesystem::is_regular_file(file, error) || error) return false;
+    const auto resolved = std::filesystem::canonical(file, error);
+    if (error) return false;
+    const auto relative = resolved.lexically_relative(prefix);
+    return !relative.empty() && !relative.is_absolute() && *relative.begin() != "..";
+}
+
 namespace {
 
 std::filesystem::path launcher_base_directory(const std::filesystem::path& path) {

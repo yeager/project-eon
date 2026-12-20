@@ -28,28 +28,36 @@ MillenniumDosVideoFunctionSixEgaPlaneCopySession(
             != "c0f57a5978263b18ff8afa15d7913d432d3b5560441aadf19c0f37198a00cf15"
         || source_segment == 0 || source_plane_stride == 0 || source_width_groups == 0
         || height == 0 || plane_control_mask > 0x0fU
-        || destination_segment != 0xa000 || destination_offset >= 16'000U
-        || graphics_function != 0 || entry_address != 0x099a) {
+        || destination_segment != 0xa000
+        || (graphics_function != 0 && graphics_function != 0x18)
+        || entry_address != 0x099a) {
         throw std::runtime_error("Unsupported EGA640 aligned plane-copy state");
     }
     if (destination_row_advance > 80U || source_row_advance > source_width_groups) {
         throw std::runtime_error("EGA640 row advances exceed their bounded widths");
     }
-    const auto row_span_bytes = static_cast<std::uint16_t>(80U - destination_row_advance);
-    const auto source_row_span_bytes = static_cast<std::uint16_t>(
-        source_width_groups - source_row_advance);
+    const auto rounded_width = static_cast<std::uint16_t>(80U - destination_row_advance);
+    const auto source_row_span_bytes = static_cast<std::uint16_t>(source_width_groups - source_row_advance);
     const auto expected_copy_byte_count = static_cast<std::uint16_t>(
-        row_span_bytes - (second_mask != 0 ? 1U : 0U));
-    if (row_span_bytes == 0 || row_span_bytes != source_row_span_bytes
-        || static_cast<std::uint32_t>(destination_row_advance) + row_span_bytes != 80U
+        rounded_width - (second_mask != 0 ? 1U : 0U));
+    if (rounded_width == 0 || rounded_width != source_row_span_bytes
         || copy_byte_count != expected_copy_byte_count
         || (copy_byte_count == 0 && first_mask == 0xffU && second_mask == 0)) {
         throw std::runtime_error("EGA640 edge masks do not match the source and destination row spans");
     }
-    const auto first_row = static_cast<std::uint32_t>(destination_offset / 80U);
-    const auto first_column = static_cast<std::uint32_t>(destination_offset % 80U);
-    if (first_row + height > 200U || first_column + row_span_bytes > 80U) {
-        throw std::runtime_error("EGA640 copy exceeds the native 640x200 plane surface");
+    const auto row_span_bytes = static_cast<std::uint16_t>(
+        (copy_byte_count ? copy_byte_count : (first_mask != 0xffU ? 1U : 0U))
+        + (second_mask != 0 ? 1U : 0U));
+    const auto destination_stride = static_cast<std::uint32_t>(destination_row_advance) + row_span_bytes;
+    const auto source_stride = static_cast<std::uint32_t>(source_row_advance) + row_span_bytes;
+    // The EGA aperture contains 64 KiB per plane. A caller can use it
+    // outside the visible 200 rows, including for off-screen sprite work.
+    // $09d5/$09d7 add the row advances after the MOVSBs. A final
+    // masked byte can make the actual stride exceed the rounded width.
+    const auto destination_end = static_cast<std::uint64_t>(destination_offset)
+        + static_cast<std::uint64_t>(height - 1U) * destination_stride + row_span_bytes;
+    if (destination_end > 0x10000U) {
+        throw std::runtime_error("EGA640 copy exceeds the bounded plane aperture");
     }
     std::uint32_t last_enabled_plane = 0;
     bool any_plane_enabled = false;
@@ -60,9 +68,9 @@ MillenniumDosVideoFunctionSixEgaPlaneCopySession(
         }
     }
     if (any_plane_enabled) {
-        const auto source_last = static_cast<std::uint32_t>(source_offset)
-            + last_enabled_plane * source_plane_stride
-            + static_cast<std::uint32_t>(height - 1U) * source_width_groups
+        const auto source_last = static_cast<std::uint64_t>(source_offset)
+            + static_cast<std::uint64_t>(last_enabled_plane) * source_plane_stride
+            + static_cast<std::uint64_t>(height - 1U) * source_stride
             + row_span_bytes;
         if (source_last > 0x10000U) {
             throw std::runtime_error("EGA640 source plane range wraps its DOS segment");
@@ -93,15 +101,17 @@ MillenniumDosVideoFunctionSixEgaPlaneCopySession(
         const NativeRuntimeLocation location{
             NativeRuntimeAddressSpace::ega_planar,plane,address};
         auto value = source_value;
-        if (bit_mask != 0xffU) {
+        if (bit_mask != 0xffU || graphics_function == 0x18U) {
             const auto previous = source_memory.read_byte(location);
             if (!previous) {
                 ++outcome_.unknown_masked_write_count;
                 return;
             }
+            const auto operation = graphics_function == 0x18U
+                ? static_cast<std::uint8_t>(*previous ^ source_value) : source_value;
             value = static_cast<std::uint8_t>(
                 (*previous & static_cast<std::uint8_t>(~bit_mask))
-                | (source_value & bit_mask));
+                | (operation & bit_mask));
         }
         outcome_.writes.push_back({plane,static_cast<std::uint16_t>(address),value});
     };
@@ -114,9 +124,9 @@ MillenniumDosVideoFunctionSixEgaPlaneCopySession(
             + static_cast<std::uint32_t>(plane) * source_plane_stride;
         for (std::uint16_t row = 0; row < height; ++row) {
             const auto source_row = plane_base
-                + static_cast<std::uint32_t>(row) * source_width_groups;
+                + static_cast<std::uint32_t>(row) * source_stride;
             const auto destination_row = static_cast<std::uint32_t>(destination_offset)
-                + static_cast<std::uint32_t>(row) * 80U;
+                + static_cast<std::uint32_t>(row) * destination_stride;
             std::uint32_t source_column = 0;
             std::uint32_t destination_column = 0;
             std::uint16_t full_byte_count = copy_byte_count;

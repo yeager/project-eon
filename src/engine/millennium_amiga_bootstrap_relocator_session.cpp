@@ -20,6 +20,7 @@ MillenniumAmigaBootstrapRelocatorSession::MillenniumAmigaBootstrapRelocatorSessi
         throw std::runtime_error("Unsupported Millennium Amiga bootstrap relocator media");
     }
     const AmigaAdf disk(std::vector<std::uint8_t>(disk_image.begin(), disk_image.end()));
+    boot_block_bytes_.assign(disk_image.begin()+0x400,disk_image.begin()+0x800);
     const auto plan = parse_millennium_amiga_load_plan(disk);
     const auto boundary = parse_millennium_amiga_bootstrap_relocation_boundary(disk, plan);
     if (boundary.copy_source_address != 0x70032
@@ -66,6 +67,20 @@ MillenniumAmigaBootstrapRelocatorSession::boundary() const {
         return {0x7003c, 0, 0x6629e};
     case MillenniumAmigaBootstrapRelocatorState::awaiting_setup_call_return:
         return {0x662b2, 0, 0x66128};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_boot_setup_exec_base:
+        return {0x66142, 4, 0};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_boot_first_read_call:
+        return {0x662ca, 0, 0x661da};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_boot_motor_off:
+        return {0x6614c, 0, 0};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_boot_stack_pointer:
+        return {0x662d2, 0x7ff00, 0};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_boot_vector_read:
+        return {0x410ce, 0x10, 0};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_boot_illegal_exception:
+        return {0x410de, 0x10, 0x410e0};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_boot_second_illegal_exception:
+        return {0x410fc, 0x10, 0x41172};
     case MillenniumAmigaBootstrapRelocatorState::awaiting_first_read_return:
         return {0x662cc, 0, 0x661da};
     case MillenniumAmigaBootstrapRelocatorState::awaiting_opaque_first_stage:
@@ -96,8 +111,651 @@ MillenniumAmigaBootstrapRelocatorSession::boundary() const {
         return {0x42546,0,view_service_execution_->pending_custom_effect.address};
     case MillenniumAmigaBootstrapRelocatorState::observed_first_stage_interrupt_control:
         return {0x42552,0,0x41d4a};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_viewport_exec_service:
+        return {0x41d78,4,viewport_setup_execution_->a6-0x1bc};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_viewport_return_branch:
+        return {viewport_return_execution_->next_address,0,
+            viewport_return_execution_->pending_vector.value_or(0)};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_viewport_io:
+        return {viewport_io_execution_->pending_call, 4,
+            viewport_io_execution_->a6
+                + static_cast<std::uint32_t>(static_cast<std::int32_t>(viewport_io_execution_->vector))};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_viewport_color:
+        return {viewport_io_execution_->custom_instruction, 0, viewport_io_execution_->custom_address};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_viewport_io_returned:
+        return {viewport_io_return_execution_->next_call, 0, viewport_io_return_execution_->next_target};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_next_callee:
+        return {next_call_execution_->call_return, 4, next_call_execution_->pending_target};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_nested_callee:
+        return {0x49450, 0, next_callee_execution_->target};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_nested_target:
+        return {0x49428, 0, nested_call_execution_->target};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_nested_init_complete:
+        return {nested_init_execution_->next_instruction, 0, nested_init_execution_->custom_address};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_audio_init_complete:
+        return {audio_init_execution_->next_instruction, 0, audio_init_execution_->return_address};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_nested_return_complete:
+        return {nested_return_execution_->next_call, 0, nested_return_execution_->next_target};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_table_gate_complete:
+        return {table_gate_execution_->next_instruction, 0,
+            table_gate_execution_->already_initialized ? 0x49458U : 0U};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_table_row_complete:
+        return {table_row_execution_->next_instruction, 0, table_row_execution_->next_source};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_table_loop_complete:
+        return {table_loop_execution_->next_instruction, 0, table_loop_execution_->final_source};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_table_finish_complete:
+        return {table_finish_execution_->return_instruction, 0, table_finish_execution_->return_address};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_table_return_complete:
+        return {table_return_execution_->next_instruction, 0, 0};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_display_select_complete:
+        return {display_select_execution_->next_instruction, 0, 0};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_display_init_complete:
+        return {display_init_execution_->next_instruction, 0, display_init_execution_->a0};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_display_pointer_complete:
+        return {display_pointer_execution_->next_instruction, 0, display_pointer_execution_->a0};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_display_mode_complete:
+        return {display_mode_execution_->next_instruction, 0, 0};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_display_row_complete:
+        return {display_row_execution_->next_instruction, 0, display_row_execution_->next_a1};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_display_loop_complete:
+        return {display_loop_execution_->next_instruction, 0, 0};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_display_finish_complete:
+        return {display_finish_execution_->return_instruction, 0, display_finish_execution_->return_address};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_display_return_complete:
+        return {display_return_execution_->next_instruction, 0, display_return_execution_->next_target};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_interrupt_server:
+        return {interrupt_server_execution_->pending_call, 4, interrupt_server_execution_->vector_address};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_interrupt_return_complete:
+        return {interrupt_return_execution_->next_call, 0, interrupt_return_execution_->next_target};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_complete:
+        return {graphics_unpack_execution_->next_instruction, 0, graphics_unpack_execution_->a4};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_packets_complete:
+        return {graphics_unpack_packets_execution_->next_instruction,
+            graphics_unpack_packets_execution_->a5_after, graphics_unpack_packets_execution_->a4_after};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_next_packets_complete:
+        return {graphics_unpack_next_packets_execution_->next_instruction,
+            graphics_unpack_next_packets_execution_->a5_after, graphics_unpack_next_packets_execution_->a4_after};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_word_packets_complete:
+        return {graphics_unpack_word_packets_execution_->next_instruction,
+            graphics_unpack_word_packets_execution_->a5_after, graphics_unpack_word_packets_execution_->a4_after};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_row_packet_complete:
+        return {graphics_unpack_row_packet_execution_->next_instruction,
+            graphics_unpack_row_packet_execution_->a5_after, graphics_unpack_row_packet_execution_->a4_after};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_literal_packet_complete:
+        return {graphics_unpack_literal_packet_execution_->next_instruction,
+            graphics_unpack_literal_packet_execution_->a5_after, graphics_unpack_literal_packet_execution_->a4_after};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_second_row_packet_complete:
+        return {graphics_unpack_second_row_packet_execution_->next_instruction,
+            graphics_unpack_second_row_packet_execution_->a5_after, graphics_unpack_second_row_packet_execution_->a4_after};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_third_row_packets_complete:
+        return {graphics_unpack_third_row_packets_execution_->next_instruction,
+            graphics_unpack_third_row_packets_execution_->a5_after, graphics_unpack_third_row_packets_execution_->a4_after};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_fourth_row_packets_complete:
+        return {graphics_unpack_fourth_row_packets_execution_->next_instruction,
+            graphics_unpack_fourth_row_packets_execution_->a5_after, graphics_unpack_fourth_row_packets_execution_->a4_after};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_fifth_sixth_rows_complete:
+        return {graphics_unpack_fifth_sixth_rows_execution_->next_instruction,
+            graphics_unpack_fifth_sixth_rows_execution_->a5_after, graphics_unpack_fifth_sixth_rows_execution_->a4_after};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_long_repeat_complete:
+        return {graphics_unpack_long_repeat_execution_->next_instruction,
+            graphics_unpack_long_repeat_execution_->a5_after, graphics_unpack_long_repeat_execution_->a4_after};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_full_complete:
+        return {graphics_unpack_full_execution_->decoded.next_instruction,
+            graphics_unpack_full_execution_->decoded.a5, graphics_unpack_full_execution_->decoded.a4};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_palette_service:
+        return {palette_transition_execution_->call,palette_transition_execution_->a6-0xc0,
+            palette_transition_execution_->return_address};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_second_palette_service:
+        return {palette_service_return_execution_->call,palette_service_return_execution_->a6-0xc0,
+            palette_service_return_execution_->return_address};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_final_palette_service:
+        return {palette_final_call_execution_->call,palette_final_call_execution_->a6-0xc0,
+            palette_final_call_execution_->return_address};
+    case MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_palette_wait_interrupt_call:
+        return {palette_wait_interrupt_execution_->pending_call,0x49416,0x41eec};
     }
     throw std::runtime_error("Invalid Millennium Amiga bootstrap relocator state");
+}
+
+MillenniumAmigaGraphicsUnpackPrefix MillenniumAmigaBootstrapRelocatorSession::execute_graphics_unpack() {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_interrupt_return_complete
+        || !interrupt_return_execution_)
+        throw std::runtime_error("Detached Millennium Amiga graphics unpack");
+    const auto& caller = *interrupt_return_execution_;
+    const auto prefix = millennium_amiga_graphics_unpack_prefix(first_stage_bytes_, caller.next_target,
+        caller.a4, caller.a5, static_cast<std::uint16_t>(caller.d6_word),
+        static_cast<std::uint16_t>(caller.d7));
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga graphics unpack");
+    graphics_unpack_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_complete;
+    return *prefix;
+}
+
+MillenniumAmigaPaletteServiceReturn
+MillenniumAmigaBootstrapRelocatorSession::execute_palette_service_return(
+    const std::span<const std::uint8_t> working,const std::span<const std::uint16_t> palette,
+    const bool eon_service_returned) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_palette_service
+        || !palette_transition_execution_)
+        throw std::runtime_error("Detached Millennium Amiga palette service return");
+    const auto next=millennium_amiga_palette_service_return(first_stage_bytes_,
+        *palette_transition_execution_,working,palette,eon_service_returned);
+    if (!next) throw std::runtime_error("Unsupported Millennium Amiga palette service return");
+    palette_service_return_execution_=*next;
+    state_=MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_second_palette_service;
+    return *next;
+}
+
+MillenniumAmigaPaletteWaitInterrupt
+MillenniumAmigaBootstrapRelocatorSession::execute_palette_wait_interrupt(
+    const std::uint32_t counter,const bool eon_interrupt_delivered) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_final_palette_service
+        || !palette_final_call_execution_)
+        throw std::runtime_error("Detached Millennium Amiga palette wait interrupt");
+    const auto wait=millennium_amiga_palette_wait_prefix(first_stage_bytes_,
+        palette_final_call_execution_->return_address,0x42592,counter);
+    if (!wait) throw std::runtime_error("Unsupported Millennium Amiga palette wait");
+    const auto interrupt=millennium_amiga_palette_wait_interrupt(first_stage_bytes_,*wait,counter,
+        eon_interrupt_delivered);
+    if (!interrupt) throw std::runtime_error("Unsupported Millennium Amiga palette interrupt");
+    palette_wait_interrupt_execution_=*interrupt;
+    state_=MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_palette_wait_interrupt_call;
+    return *interrupt;
+}
+
+MillenniumAmigaPaletteFinalCall
+MillenniumAmigaBootstrapRelocatorSession::execute_palette_final_call(
+    const std::span<const std::uint8_t> working,const std::span<const std::uint16_t> palette,
+    const bool eon_service_returned) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_second_palette_service
+        || !palette_transition_execution_ || !palette_service_return_execution_)
+        throw std::runtime_error("Detached Millennium Amiga final palette call");
+    const auto next=millennium_amiga_palette_final_call(first_stage_bytes_,
+        *palette_transition_execution_,*palette_service_return_execution_,working,palette,eon_service_returned);
+    if (!next) throw std::runtime_error("Unsupported Millennium Amiga final palette call");
+    palette_final_call_execution_=*next;
+    state_=MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_final_palette_service;
+    return *next;
+}
+
+MillenniumAmigaGraphicsUnpackPackets
+MillenniumAmigaBootstrapRelocatorSession::execute_graphics_unpack_packets(
+    const std::uint32_t allocation_begin, const std::uint32_t allocation_end_exclusive) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_complete
+        || !graphics_unpack_execution_ || !allocation_consumer_execution_
+        || allocation_begin != allocation_consumer_execution_->allocation_begin
+        || allocation_end_exclusive != allocation_consumer_execution_->allocation_end_exclusive)
+        throw std::runtime_error("Detached Millennium Amiga graphics packets");
+    const auto packets = millennium_amiga_graphics_unpack_packets(first_stage_bytes_,
+        *graphics_unpack_execution_, allocation_begin, allocation_end_exclusive);
+    if (!packets) throw std::runtime_error("Unsupported Millennium Amiga graphics packets");
+    graphics_unpack_packets_execution_ = *packets;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_packets_complete;
+    return *packets;
+}
+
+MillenniumAmigaGraphicsUnpackNextPackets
+MillenniumAmigaBootstrapRelocatorSession::execute_graphics_unpack_next_packets() {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_packets_complete
+        || !graphics_unpack_packets_execution_ || !allocation_consumer_execution_)
+        throw std::runtime_error("Detached Millennium Amiga next graphics packets");
+    const auto& allocation=*allocation_consumer_execution_;
+    const auto packets=millennium_amiga_graphics_unpack_next_packets(first_stage_bytes_,
+        *graphics_unpack_packets_execution_,allocation.allocation_begin,
+        allocation.allocation_begin,allocation.allocation_end_exclusive);
+    if (!packets) throw std::runtime_error("Unsupported Millennium Amiga next graphics packets");
+    graphics_unpack_next_packets_execution_=*packets;
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_next_packets_complete;
+    return *packets;
+}
+
+MillenniumAmigaGraphicsUnpackWordPackets
+MillenniumAmigaBootstrapRelocatorSession::execute_graphics_unpack_word_packets() {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_next_packets_complete
+        || !graphics_unpack_next_packets_execution_ || !allocation_consumer_execution_)
+        throw std::runtime_error("Detached Millennium Amiga word graphics packets");
+    const auto& allocation=*allocation_consumer_execution_;
+    const auto packets=millennium_amiga_graphics_unpack_word_packets(first_stage_bytes_,
+        *graphics_unpack_next_packets_execution_,allocation.allocation_begin,allocation.allocation_end_exclusive);
+    if (!packets) throw std::runtime_error("Unsupported Millennium Amiga word graphics packets");
+    graphics_unpack_word_packets_execution_=*packets;
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_word_packets_complete;
+    return *packets;
+}
+
+MillenniumAmigaGraphicsUnpackRowPacket
+MillenniumAmigaBootstrapRelocatorSession::execute_graphics_unpack_row_packet() {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_word_packets_complete
+        || !graphics_unpack_word_packets_execution_ || !allocation_consumer_execution_)
+        throw std::runtime_error("Detached Millennium Amiga row graphics packet");
+    const auto& allocation=*allocation_consumer_execution_;
+    const auto packet=millennium_amiga_graphics_unpack_row_packet(first_stage_bytes_,
+        *graphics_unpack_word_packets_execution_,allocation.allocation_begin,allocation.allocation_end_exclusive);
+    if (!packet) throw std::runtime_error("Unsupported Millennium Amiga row graphics packet");
+    graphics_unpack_row_packet_execution_=*packet;
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_row_packet_complete;
+    return *packet;
+}
+
+MillenniumAmigaGraphicsUnpackLiteralPacket
+MillenniumAmigaBootstrapRelocatorSession::execute_graphics_unpack_literal_packet() {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_row_packet_complete
+        || !graphics_unpack_row_packet_execution_ || !allocation_consumer_execution_)
+        throw std::runtime_error("Detached Millennium Amiga literal graphics packet");
+    const auto& allocation=*allocation_consumer_execution_;
+    const auto packet=millennium_amiga_graphics_unpack_literal_packet(first_stage_bytes_,
+        *graphics_unpack_row_packet_execution_,allocation.allocation_begin,allocation.allocation_end_exclusive);
+    if (!packet) throw std::runtime_error("Unsupported Millennium Amiga literal graphics packet");
+    graphics_unpack_literal_packet_execution_=*packet;
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_literal_packet_complete;
+    return *packet;
+}
+
+MillenniumAmigaGraphicsUnpackSecondRowPacket
+MillenniumAmigaBootstrapRelocatorSession::execute_graphics_unpack_second_row_packet() {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_literal_packet_complete
+        || !graphics_unpack_literal_packet_execution_ || !allocation_consumer_execution_)
+        throw std::runtime_error("Detached Millennium Amiga second row packet");
+    const auto& allocation=*allocation_consumer_execution_;
+    const auto packet=millennium_amiga_graphics_unpack_second_row_packet(first_stage_bytes_,
+        *graphics_unpack_literal_packet_execution_,allocation.allocation_begin,allocation.allocation_end_exclusive);
+    if (!packet) throw std::runtime_error("Unsupported Millennium Amiga second row packet");
+    graphics_unpack_second_row_packet_execution_=*packet;
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_second_row_packet_complete;
+    return *packet;
+}
+
+MillenniumAmigaGraphicsUnpackThirdRowPackets
+MillenniumAmigaBootstrapRelocatorSession::execute_graphics_unpack_third_row_packets() {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_second_row_packet_complete
+        || !graphics_unpack_second_row_packet_execution_ || !allocation_consumer_execution_)
+        throw std::runtime_error("Detached Millennium Amiga third row packets");
+    const auto& allocation=*allocation_consumer_execution_;
+    const auto packets=millennium_amiga_graphics_unpack_third_row_packets(first_stage_bytes_,
+        *graphics_unpack_second_row_packet_execution_,allocation.allocation_begin,allocation.allocation_end_exclusive);
+    if (!packets) throw std::runtime_error("Unsupported Millennium Amiga third row packets");
+    graphics_unpack_third_row_packets_execution_=*packets;
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_third_row_packets_complete;
+    return *packets;
+}
+
+MillenniumAmigaGraphicsUnpackFourthRowPackets
+MillenniumAmigaBootstrapRelocatorSession::execute_graphics_unpack_fourth_row_packets() {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_third_row_packets_complete
+        || !graphics_unpack_third_row_packets_execution_ || !allocation_consumer_execution_)
+        throw std::runtime_error("Detached Millennium Amiga fourth row packets");
+    const auto& allocation=*allocation_consumer_execution_;
+    const auto packets=millennium_amiga_graphics_unpack_fourth_row_packets(first_stage_bytes_,
+        *graphics_unpack_third_row_packets_execution_,allocation.allocation_begin,allocation.allocation_end_exclusive);
+    if (!packets) throw std::runtime_error("Unsupported Millennium Amiga fourth row packets");
+    graphics_unpack_fourth_row_packets_execution_=*packets;
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_fourth_row_packets_complete;
+    return *packets;
+}
+
+MillenniumAmigaGraphicsUnpackFifthSixthRows
+MillenniumAmigaBootstrapRelocatorSession::execute_graphics_unpack_fifth_sixth_rows() {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_fourth_row_packets_complete
+        || !graphics_unpack_fourth_row_packets_execution_ || !allocation_consumer_execution_)
+        throw std::runtime_error("Detached Millennium Amiga fifth/sixth rows");
+    const auto& allocation=*allocation_consumer_execution_;
+    const auto rows=millennium_amiga_graphics_unpack_fifth_sixth_rows(first_stage_bytes_,
+        *graphics_unpack_fourth_row_packets_execution_,allocation.allocation_begin,allocation.allocation_end_exclusive);
+    if (!rows) throw std::runtime_error("Unsupported Millennium Amiga fifth/sixth rows");
+    graphics_unpack_fifth_sixth_rows_execution_=*rows;
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_fifth_sixth_rows_complete;
+    return *rows;
+}
+
+MillenniumAmigaGraphicsUnpackLongRepeat
+MillenniumAmigaBootstrapRelocatorSession::execute_graphics_unpack_long_repeat() {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_fifth_sixth_rows_complete
+        || !graphics_unpack_fifth_sixth_rows_execution_ || !allocation_consumer_execution_)
+        throw std::runtime_error("Detached Millennium Amiga long repeat");
+    const auto& allocation=*allocation_consumer_execution_;
+    const auto repeat=millennium_amiga_graphics_unpack_long_repeat(first_stage_bytes_,
+        *graphics_unpack_fifth_sixth_rows_execution_,allocation.allocation_begin,allocation.allocation_end_exclusive);
+    if (!repeat) throw std::runtime_error("Unsupported Millennium Amiga long repeat");
+    graphics_unpack_long_repeat_execution_=*repeat;
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_long_repeat_complete;
+    return *repeat;
+}
+
+MillenniumAmigaFullUnpack
+MillenniumAmigaBootstrapRelocatorSession::execute_graphics_unpack_full(
+    const std::span<const std::uint8_t> owned_prefix) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_long_repeat_complete
+        || !graphics_unpack_long_repeat_execution_ || !allocation_consumer_execution_
+        || owned_prefix.size()!=410)
+        throw std::runtime_error("Detached Millennium Amiga full unpack");
+    const auto& allocation=*allocation_consumer_execution_;
+    const auto unpack=millennium_amiga_graphics_unpack_full(first_stage_bytes_,allocation.allocation_begin,
+        allocation.allocation_end_exclusive,owned_prefix,410);
+    if (!unpack) throw std::runtime_error("Unsupported Millennium Amiga full unpack");
+    graphics_unpack_full_execution_=*unpack;
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_full_complete;
+    return *unpack;
+}
+
+MillenniumAmigaPaletteTransitionPrefix
+MillenniumAmigaBootstrapRelocatorSession::execute_palette_transition(
+    const std::uint32_t entry_sp,const std::uint32_t stack_return,const std::uint32_t graphics_base) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::first_stage_graphics_unpack_full_complete
+        || !graphics_unpack_full_execution_ || !open_graphics_execution_
+        || graphics_base!=open_graphics_execution_->graphics_base_value)
+        throw std::runtime_error("Detached Millennium Amiga palette transition");
+    const auto prefix=millennium_amiga_palette_transition_prefix(first_stage_bytes_,
+        graphics_unpack_full_execution_->decoded.next_instruction,0x41f50,0x41f70,
+        entry_sp,stack_return,graphics_base);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga palette transition");
+    palette_transition_execution_=*prefix;
+    state_=MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_palette_service;
+    return *prefix;
+}
+
+MillenniumAmigaInterruptReturnPrefix MillenniumAmigaBootstrapRelocatorSession::execute_interrupt_return(
+    const std::uint32_t a5) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_interrupt_server
+        || !interrupt_server_execution_ || !display_return_execution_)
+        throw std::runtime_error("Detached Millennium Amiga interrupt return");
+    const auto prefix = millennium_amiga_interrupt_return_prefix(first_stage_bytes_,
+        interrupt_server_execution_->pending_call, interrupt_server_execution_->node, a5,
+        display_return_execution_->restored_registers[4]);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga interrupt return");
+    interrupt_return_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_interrupt_return_complete;
+    return *prefix;
+}
+
+MillenniumAmigaInterruptServerPrefix MillenniumAmigaBootstrapRelocatorSession::execute_interrupt_server(
+    const std::uint32_t entry, const std::uint32_t exec_base) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_display_return_complete
+        || !display_return_execution_ || display_return_execution_->next_target != entry)
+        throw std::runtime_error("Detached Millennium Amiga interrupt server");
+    const auto prefix = millennium_amiga_interrupt_server_prefix(first_stage_bytes_, entry, exec_base);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga interrupt server");
+    interrupt_server_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_interrupt_server;
+    return *prefix;
+}
+
+MillenniumAmigaDisplayReturnPrefix MillenniumAmigaBootstrapRelocatorSession::execute_display_return(
+    const std::uint32_t entry, const std::uint32_t inner, const std::uint32_t outer,
+    const std::array<std::uint32_t, 12>& registers) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_display_finish_complete
+        || !next_call_execution_ || next_call_execution_->saved_registers != registers)
+        throw std::runtime_error("Detached Millennium Amiga display return");
+    const auto prefix = millennium_amiga_display_return_prefix(first_stage_bytes_, entry, inner, outer, registers);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga display return");
+    display_return_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_display_return_complete;
+    return *prefix;
+}
+
+MillenniumAmigaDisplayFinishPrefix MillenniumAmigaBootstrapRelocatorSession::execute_display_finish(
+    const std::uint32_t entry, const std::uint32_t ret) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_display_loop_complete)
+        throw std::runtime_error("Detached Millennium Amiga display finish");
+    const auto prefix = millennium_amiga_display_finish_prefix(first_stage_bytes_, entry, 0x49408, ret);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga display finish");
+    display_finish_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_display_finish_complete;
+    return *prefix;
+}
+
+MillenniumAmigaDisplayLoopPrefix MillenniumAmigaBootstrapRelocatorSession::execute_display_loop(
+    const std::uint32_t entry, const std::span<const std::uint16_t> words) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_display_row_complete
+        || !display_row_execution_)
+        throw std::runtime_error("Detached Millennium Amiga display loop");
+    const auto prefix = millennium_amiga_display_loop_prefix(first_stage_bytes_, entry,
+        0x49408, display_row_execution_->next_a1, display_row_execution_->next_d0,
+        display_row_execution_->next_d7, words);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga display loop");
+    display_loop_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_display_loop_complete;
+    return *prefix;
+}
+
+MillenniumAmigaDisplayRowPrefix MillenniumAmigaBootstrapRelocatorSession::execute_display_row(
+    const std::uint32_t entry, const std::uint16_t word) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_display_mode_complete
+        || !display_mode_execution_ || !display_pointer_execution_)
+        throw std::runtime_error("Detached Millennium Amiga display row");
+    const auto prefix = millennium_amiga_display_row_prefix(
+        first_stage_bytes_, entry, display_pointer_execution_->a0, 0x49994, word);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga display row");
+    display_row_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_display_row_complete;
+    return *prefix;
+}
+
+MillenniumAmigaDisplayModePrefix MillenniumAmigaBootstrapRelocatorSession::execute_display_mode(
+    const std::uint32_t entry) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_display_pointer_complete
+        || !display_pointer_execution_)
+        throw std::runtime_error("Detached Millennium Amiga display mode");
+    const auto prefix = millennium_amiga_display_mode_prefix(first_stage_bytes_, entry, 0x49994);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga display mode");
+    display_mode_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_display_mode_complete;
+    return *prefix;
+}
+
+MillenniumAmigaDisplayPointerPrefix MillenniumAmigaBootstrapRelocatorSession::execute_display_pointer(
+    const std::uint32_t entry, const std::uint16_t source) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_display_init_complete
+        || !display_init_execution_)
+        throw std::runtime_error("Detached Millennium Amiga display pointer");
+    const auto prefix = millennium_amiga_display_pointer_prefix(first_stage_bytes_, entry, 0x49994, 0, source);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga display pointer");
+    display_pointer_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_display_pointer_complete;
+    return *prefix;
+}
+
+MillenniumAmigaDisplayInitPrefix MillenniumAmigaBootstrapRelocatorSession::execute_display_init(
+    const std::uint32_t entry) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_display_select_complete
+        || !display_select_execution_)
+        throw std::runtime_error("Detached Millennium Amiga display initialization");
+    const auto prefix = millennium_amiga_display_init_prefix(first_stage_bytes_, entry, 0x49994);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga display initialization");
+    display_init_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_display_init_complete;
+    return *prefix;
+}
+
+MillenniumAmigaDisplaySelectPrefix MillenniumAmigaBootstrapRelocatorSession::execute_display_select(
+    const std::uint32_t entry, const std::uint8_t mode, const std::uint8_t width,
+    const std::uint8_t setting) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_table_return_complete
+        || !table_return_execution_ || !table_gate_execution_ || table_gate_execution_->already_initialized)
+        throw std::runtime_error("Detached Millennium Amiga display selection");
+    const auto prefix = millennium_amiga_display_select_prefix(
+        first_stage_bytes_, entry, 0x49408, 0, mode, width, setting);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga display selection");
+    display_select_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_display_select_complete;
+    return *prefix;
+}
+
+MillenniumAmigaTableReturnPrefix MillenniumAmigaBootstrapRelocatorSession::execute_table_return(
+    const std::uint32_t entry, const std::uint32_t ret) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_table_finish_complete
+        || !table_finish_execution_ || table_finish_execution_->return_address != ret)
+        throw std::runtime_error("Detached Millennium Amiga table return");
+    const auto prefix = millennium_amiga_table_return_prefix(first_stage_bytes_, entry, ret);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga table return");
+    table_return_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_table_return_complete;
+    return *prefix;
+}
+
+MillenniumAmigaTableFinishPrefix MillenniumAmigaBootstrapRelocatorSession::execute_table_finish(
+    const std::uint32_t entry) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_table_loop_complete
+        || !table_loop_execution_ || !nested_return_execution_)
+        throw std::runtime_error("Detached Millennium Amiga table finish");
+    const auto prefix = millennium_amiga_table_finish_prefix(first_stage_bytes_, entry,
+        table_loop_execution_->final_source, nested_return_execution_->restored_a3);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga table finish");
+    table_finish_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_table_finish_complete;
+    return *prefix;
+}
+
+MillenniumAmigaTableLoopPrefix MillenniumAmigaBootstrapRelocatorSession::execute_table_loop(
+    const std::uint32_t entry) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_table_row_complete
+        || !table_row_execution_)
+        throw std::runtime_error("Detached Millennium Amiga table loop");
+    const auto prefix = millennium_amiga_table_loop_prefix(first_stage_bytes_, entry,
+        table_row_execution_->next_source, table_row_execution_->next_destination, 4);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga table loop");
+    table_loop_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_table_loop_complete;
+    return *prefix;
+}
+
+MillenniumAmigaTableRowPrefix MillenniumAmigaBootstrapRelocatorSession::execute_table_row(
+    const std::uint32_t entry) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_table_gate_complete
+        || !table_gate_execution_ || table_gate_execution_->already_initialized)
+        throw std::runtime_error("Detached Millennium Amiga table row");
+    const auto prefix = millennium_amiga_table_row_prefix(first_stage_bytes_, entry, 0x49408);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga table row");
+    table_row_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_table_row_complete;
+    return *prefix;
+}
+
+MillenniumAmigaTableGatePrefix MillenniumAmigaBootstrapRelocatorSession::execute_table_gate(
+    const std::uint32_t entry, const std::uint8_t flag) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_nested_return_complete
+        || !nested_return_execution_)
+        throw std::runtime_error("Detached Millennium Amiga table gate");
+    const auto prefix = millennium_amiga_table_gate_prefix(
+        first_stage_bytes_, entry, nested_return_execution_->restored_a3, flag);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga table gate");
+    table_gate_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_table_gate_complete;
+    return *prefix;
+}
+
+MillenniumAmigaNestedReturnPrefix MillenniumAmigaBootstrapRelocatorSession::execute_nested_return(
+    const std::uint32_t entry, const std::uint32_t inner_return,
+    const std::uint32_t a3, const std::uint32_t outer_return) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_audio_init_complete
+        || !audio_init_execution_ || audio_init_execution_->return_address != inner_return)
+        throw std::runtime_error("Detached Millennium Amiga nested return");
+    const auto prefix = millennium_amiga_nested_return_prefix(
+        first_stage_bytes_, entry, inner_return, a3, outer_return);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga nested return");
+    nested_return_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_nested_return_complete;
+    return *prefix;
+}
+
+MillenniumAmigaAudioInitPrefix MillenniumAmigaBootstrapRelocatorSession::execute_audio_init(
+    const std::uint32_t entry, const std::uint32_t return_address) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_nested_init_complete
+        || !nested_init_execution_ || nested_init_execution_->next_instruction != entry)
+        throw std::runtime_error("Detached Millennium Amiga audio initialization");
+    const auto prefix = millennium_amiga_audio_init_prefix(first_stage_bytes_, entry, return_address);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga audio initialization");
+    audio_init_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_audio_init_complete;
+    return *prefix;
+}
+
+MillenniumAmigaNestedInitPrefix MillenniumAmigaBootstrapRelocatorSession::execute_nested_init(
+    const std::uint32_t entry) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_nested_target
+        || !nested_call_execution_ || nested_call_execution_->target != entry)
+        throw std::runtime_error("Detached Millennium Amiga nested initialization");
+    const auto prefix = millennium_amiga_nested_init_prefix(first_stage_bytes_, entry);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga nested initialization");
+    nested_init_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_nested_init_complete;
+    return *prefix;
+}
+
+MillenniumAmigaNestedCallPrefix MillenniumAmigaBootstrapRelocatorSession::execute_nested_call(
+    const std::uint32_t entry, const std::uint32_t sp, const std::uint32_t a3) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_nested_callee
+        || !next_callee_execution_ || next_callee_execution_->target != entry
+        || next_callee_execution_->a3 != a3)
+        throw std::runtime_error("Detached Millennium Amiga nested call");
+    const auto prefix = millennium_amiga_nested_call_prefix(first_stage_bytes_, entry, sp, a3);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga nested call");
+    nested_call_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_nested_target;
+    return *prefix;
+}
+
+MillenniumAmigaNextCalleePrefix MillenniumAmigaBootstrapRelocatorSession::execute_next_callee(
+    const std::uint32_t entry) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_next_callee
+        || !next_call_execution_ || next_call_execution_->pending_target != entry)
+        throw std::runtime_error("Detached Millennium Amiga next callee");
+    const auto prefix = millennium_amiga_next_callee_prefix(first_stage_bytes_, entry);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga next callee");
+    next_callee_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_nested_callee;
+    return *prefix;
+}
+
+MillenniumAmigaNextCallPrefix MillenniumAmigaBootstrapRelocatorSession::execute_next_call(
+    const MillenniumAmigaNextCallObservation& observation) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_viewport_io_returned
+        || !viewport_io_return_execution_)
+        throw std::runtime_error("Detached Millennium Amiga next call");
+    const auto prefix = millennium_amiga_next_call_prefix(first_stage_bytes_, observation);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga next call");
+    next_call_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_next_callee;
+    return *prefix;
+}
+
+MillenniumAmigaViewportIoReturnPrefix
+MillenniumAmigaBootstrapRelocatorSession::execute_viewport_io_return(
+    const MillenniumAmigaViewportIoReturnObservation& observation) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_viewport_io
+        || !viewport_io_execution_ || !interrupt_control_execution_
+        || interrupt_control_execution_->next_call_target != 0x41d4a)
+        throw std::runtime_error("Detached Millennium Amiga viewport I/O return");
+    const auto prefix = millennium_amiga_viewport_io_return_prefix(first_stage_bytes_, observation);
+    if (!prefix || !viewport_color_state_.apply(
+        {prefix->color_instruction, prefix->color_address, prefix->color_rgb4}))
+        throw std::runtime_error("Unsupported Millennium Amiga viewport I/O return");
+    viewport_io_return_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_viewport_io_returned;
+    return *prefix;
+}
+
+MillenniumAmigaViewportIoPrefix
+MillenniumAmigaBootstrapRelocatorSession::execute_viewport_io_prefix(const std::uint32_t exec_base) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::first_stage_viewport_return_branch
+        || !viewport_return_execution_ || !viewport_return_execution_->zero_result
+        || viewport_return_execution_->exec_base != exec_base)
+        throw std::runtime_error("Detached Millennium Amiga viewport I/O prefix");
+    // The earlier branch already performed the OpenDevice test.
+    const auto prefix = millennium_amiga_viewport_io_prefix(first_stage_bytes_,
+        {0x41d7c, 0, viewport_return_execution_->exec_base}, exec_base);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga viewport I/O prefix");
+    viewport_io_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_viewport_color;
+    return *prefix;
+}
+
+MillenniumAmigaViewportIoPrefix MillenniumAmigaBootstrapRelocatorSession::accept_viewport_color(
+    const MillenniumAmigaViewportColorIntent& intent) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_viewport_color
+        || !viewport_io_execution_ || !viewport_color_state_.apply(intent))
+        throw std::runtime_error("Detached Millennium Amiga viewport color intent");
+    state_ = MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_viewport_io;
+    return *viewport_io_execution_;
 }
 
 MillenniumAmigaViewServiceExecution
@@ -148,6 +806,36 @@ MillenniumAmigaBootstrapRelocatorSession::execute_interrupt_control(
     interrupt_control_execution_ = execution;
     state_ = MillenniumAmigaBootstrapRelocatorState::observed_first_stage_interrupt_control;
     return execution;
+}
+
+MillenniumAmigaViewportReturnPrefix
+MillenniumAmigaBootstrapRelocatorSession::execute_viewport_return(
+    const MillenniumAmigaViewportReturnObservation& observation) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_viewport_exec_service
+        || !viewport_setup_execution_) {
+        throw std::runtime_error("Detached Millennium Amiga viewport return");
+    }
+    const auto prefix = millennium_amiga_viewport_return_prefix(first_stage_bytes_, observation);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga viewport return");
+    viewport_return_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::first_stage_viewport_return_branch;
+    return *prefix;
+}
+
+MillenniumAmigaViewportSetupPrefix
+MillenniumAmigaBootstrapRelocatorSession::execute_viewport_setup(
+    const MillenniumAmigaViewportExecBaseObservation& observation) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::observed_first_stage_interrupt_control
+        || !interrupt_control_execution_ || observation.instruction_address != 0x41d74
+        || observation.source_address != 4) {
+        throw std::runtime_error("Detached Millennium Amiga viewport setup");
+    }
+    const auto prefix = millennium_amiga_viewport_setup_prefix(
+        first_stage_bytes_, interrupt_control_execution_->next_call_target, observation.exec_base);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga viewport setup");
+    viewport_setup_execution_ = *prefix;
+    state_ = MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_viewport_exec_service;
+    return *prefix;
 }
 
 MillenniumAmigaGraphicsInitializationExecution
@@ -549,8 +1237,12 @@ MillenniumAmigaBootstrapRelocatorSession::execute_first_stage_illegal_handler(
 MillenniumAmigaFirstStageEntryExecution
 MillenniumAmigaBootstrapRelocatorSession::execute_first_stage_entry(
     const MillenniumAmigaFirstStageRegisterObservation& observation) {
-    if (state_ != MillenniumAmigaBootstrapRelocatorState::awaiting_opaque_first_stage
+    const bool boot_snapshot=state_==MillenniumAmigaBootstrapRelocatorState::awaiting_boot_vector_read;
+    if ((state_ != MillenniumAmigaBootstrapRelocatorState::awaiting_opaque_first_stage
+            && !boot_snapshot)
         || observation.instruction_address != 0x41000
+        || (boot_snapshot && (observation.data[0]!=0 || observation.address[1]!=0x80000
+            || observation.address[3]!=0x41000 || observation.stack_pointer!=0x7ff7c))
         || observation.stack_pointer < 4
         || (observation.stack_pointer - 4 < 0x14)
         || (observation.stack_pointer - 4 < 0x4108a
@@ -598,6 +1290,17 @@ void MillenniumAmigaBootstrapRelocatorSession::observe_overread_byte(
     state_ = MillenniumAmigaBootstrapRelocatorState::awaiting_terminal_jump;
 }
 
+void MillenniumAmigaBootstrapRelocatorSession::advance_unknown_overread() {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::awaiting_overread_byte
+        || copy_effects_.empty() || copy_effects_.back().source_address!=0x703ff
+        || copy_effects_.back().destination_address!=0x663ff)
+        throw std::runtime_error("Detached Millennium Amiga unknown over-read");
+    final_a3_=0x66401;
+    final_a5_=0x70401;
+    final_d1_=0xffff;
+    state_=MillenniumAmigaBootstrapRelocatorState::awaiting_terminal_jump;
+}
+
 void MillenniumAmigaBootstrapRelocatorSession::observe_terminal_jump(
     const std::uint32_t instruction_address, const std::uint32_t target_address) {
     if (state_ != MillenniumAmigaBootstrapRelocatorState::awaiting_terminal_jump
@@ -614,6 +1317,132 @@ void MillenniumAmigaBootstrapRelocatorSession::observe_setup_call_return(
         throw std::runtime_error("Detached Millennium Amiga setup-call return");
     }
     state_ = MillenniumAmigaBootstrapRelocatorState::awaiting_first_read_return;
+}
+
+MillenniumAmigaBootSetupPrefix
+MillenniumAmigaBootstrapRelocatorSession::execute_boot_setup_prefix(
+    const std::uint32_t request, const bool owned_request) {
+    if (state_ != MillenniumAmigaBootstrapRelocatorState::awaiting_setup_call_return
+        || copy_effects_.size()!=974)
+        throw std::runtime_error("Detached Millennium Amiga boot setup prefix");
+    std::vector<std::uint8_t> copied;
+    copied.reserve(copy_effects_.size());
+    for (std::size_t i=0;i<copy_effects_.size();++i) {
+        const auto& effect=copy_effects_[i];
+        if (effect.destination_address!=0x66032+i)
+            throw std::runtime_error("Detached Millennium Amiga boot source");
+        copied.push_back(effect.value);
+    }
+    const auto prefix=millennium_amiga_boot_setup_prefix(copied,0x6629e,request,owned_request);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga boot setup prefix");
+    state_=MillenniumAmigaBootstrapRelocatorState::awaiting_boot_setup_exec_base;
+    return *prefix;
+}
+
+MillenniumAmigaBootMotorReturn
+MillenniumAmigaBootstrapRelocatorSession::execute_boot_motor_return(
+    const MillenniumAmigaBootSetupPrefix& prefix,const bool request_fields_owned,
+    const bool virtual_trackdisk_open) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::awaiting_boot_setup_exec_base)
+        throw std::runtime_error("Detached Millennium Amiga boot motor return");
+    std::vector<std::uint8_t> copied;
+    copied.reserve(copy_effects_.size());
+    for (const auto& effect:copy_effects_) copied.push_back(effect.value);
+    const auto result=millennium_amiga_boot_motor_return(
+        copied,prefix,request_fields_owned,virtual_trackdisk_open);
+    if (!result) throw std::runtime_error("Unsupported Millennium Amiga boot motor return");
+    state_=MillenniumAmigaBootstrapRelocatorState::awaiting_boot_first_read_call;
+    return *result;
+}
+
+MillenniumAmigaBootReadPlan
+MillenniumAmigaBootstrapRelocatorSession::execute_boot_read(
+    const MillenniumAmigaBootMotorReturn& motor,const std::uint32_t request_generation,
+    const std::uint32_t mounted_generation,const bool request_owned,
+    const bool destination_unowned) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::awaiting_boot_first_read_call)
+        throw std::runtime_error("Detached Millennium Amiga boot read");
+    std::vector<std::uint8_t> copied;
+    copied.reserve(copy_effects_.size());
+    for (const auto& effect:copy_effects_) copied.push_back(effect.value);
+    const auto plan=millennium_amiga_boot_read_plan(copied,motor,first_stage_bytes_,
+        request_generation,mounted_generation,request_owned,destination_unowned);
+    if (!plan) throw std::runtime_error("Unsupported Millennium Amiga boot read");
+    boot_read_plan_=*plan;
+    state_=MillenniumAmigaBootstrapRelocatorState::awaiting_boot_motor_off;
+    return *plan;
+}
+
+MillenniumAmigaBootMotorOff
+MillenniumAmigaBootstrapRelocatorSession::execute_boot_motor_off(
+    const MillenniumAmigaBootReadPlan& read,const std::uint32_t mounted_generation,
+    const bool request_owned,const bool transfer_complete,const bool virtual_motor_on) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::awaiting_boot_motor_off)
+        throw std::runtime_error("Detached Millennium Amiga motor-off");
+    std::vector<std::uint8_t> copied;
+    copied.reserve(copy_effects_.size());
+    for (const auto& effect:copy_effects_) copied.push_back(effect.value);
+    const auto result=millennium_amiga_boot_motor_off(copied,read,mounted_generation,
+        request_owned,transfer_complete,virtual_motor_on);
+    if (!result) throw std::runtime_error("Unsupported Millennium Amiga motor-off");
+    state_=MillenniumAmigaBootstrapRelocatorState::awaiting_boot_stack_pointer;
+    return *result;
+}
+
+MillenniumAmigaBootStackTransfer
+MillenniumAmigaBootstrapRelocatorSession::execute_boot_stack_transfer(
+    const MillenniumAmigaBootMotorOff& motor,const std::uint32_t initial_sp,
+    const bool stack_unowned,const bool request_owned) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::awaiting_boot_stack_pointer)
+        throw std::runtime_error("Detached Millennium Amiga boot stack");
+    std::vector<std::uint8_t> copied;
+    copied.reserve(copy_effects_.size());
+    for (const auto& effect:copy_effects_) copied.push_back(effect.value);
+    const auto result=millennium_amiga_boot_stack_transfer(boot_block_bytes_,copied,
+        motor,initial_sp,stack_unowned,request_owned);
+    if (!result) throw std::runtime_error("Unsupported Millennium Amiga boot stack");
+    state_=MillenniumAmigaBootstrapRelocatorState::awaiting_opaque_first_stage;
+    return *result;
+}
+
+MillenniumAmigaBootStageSnapshot
+MillenniumAmigaBootstrapRelocatorSession::execute_boot_stage_snapshot(
+    const MillenniumAmigaBootStageEntry& entry,const bool owned_return_slot) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::awaiting_opaque_first_stage)
+        throw std::runtime_error("Detached Millennium Amiga boot snapshot");
+    const auto result=millennium_amiga_boot_stage_snapshot(first_stage_bytes_,entry,owned_return_slot);
+    if (!result) throw std::runtime_error("Unsupported Millennium Amiga boot snapshot");
+    boot_stage_snapshot_=*result;
+    state_=MillenniumAmigaBootstrapRelocatorState::awaiting_boot_vector_read;
+    return *result;
+}
+
+MillenniumAmigaBootVectorInstall
+MillenniumAmigaBootstrapRelocatorSession::execute_boot_vector_install(
+    const std::optional<std::uint32_t> old_vector,const bool owned_stack_slot) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::awaiting_boot_vector_read
+        || !boot_stage_snapshot_)
+        throw std::runtime_error("Detached Millennium Amiga boot vector");
+    const auto result=millennium_amiga_boot_vector_install(first_stage_bytes_,
+        *boot_stage_snapshot_,old_vector,owned_stack_slot);
+    if (!result) throw std::runtime_error("Unsupported Millennium Amiga boot vector");
+    boot_vector_install_=*result;
+    state_=MillenniumAmigaBootstrapRelocatorState::awaiting_boot_illegal_exception;
+    return *result;
+}
+
+MillenniumAmigaBootIllegalHandler
+MillenniumAmigaBootstrapRelocatorSession::execute_boot_illegal_handler(
+    const std::array<std::optional<std::uint32_t>,8>& words,
+    const std::uint32_t supervisor_sp,const bool frame_unowned) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::awaiting_boot_illegal_exception
+        || !boot_vector_install_)
+        throw std::runtime_error("Detached Millennium Amiga boot exception");
+    const auto result=millennium_amiga_boot_illegal_handler(first_stage_bytes_,
+        *boot_vector_install_,words,supervisor_sp,frame_unowned);
+    if (!result) throw std::runtime_error("Unsupported Millennium Amiga boot exception");
+    state_=MillenniumAmigaBootstrapRelocatorState::awaiting_boot_second_illegal_exception;
+    return *result;
 }
 
 void MillenniumAmigaBootstrapRelocatorSession::observe_first_read_return(

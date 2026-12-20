@@ -2415,10 +2415,19 @@ parse_deuteros_amiga_title_post_exec_load_service_profile(
         || to_hex(sha256(read_vector_helper)) != read_vector_helper_hash) {
         throw std::runtime_error("Unsupported Deuteros post-Exec load-service profile");
     }
-    DeuterosAmigaTitlePostExecLoadServiceProfile profile{
-        caller_address, entry_address, 0x14000, 0x26cc0, 0x5800,
-        0x389f4, 0x208c0, 0x389fa, 0x12fd8, 0x38a04,
-        0x1c482, 0xa20};
+    DeuterosAmigaTitlePostExecLoadServiceProfile profile;
+    profile.caller_address = caller_address;
+    profile.entry_address = entry_address;
+    profile.d7_value = 0x13400;
+    profile.d1_value = 0x26cc0;
+    profile.d0_value = 0x5800;
+    profile.nested_call_address = 0x389f4;
+    profile.nested_call_target = 0x208c0;
+    profile.nested_return_address = 0x389fa;
+    profile.selector_word_address = 0x12fd8;
+    profile.return_address = 0x38a04;
+    profile.copy_destination = 0x1c482;
+    profile.copy_longword_count = 0xa20;
     profile.read_vector_call_address = 0x20934;
     profile.read_vector_return_address = 0x20938;
     profile.read_vector = static_cast<std::int16_t>(-0x1c8);
@@ -2428,7 +2437,7 @@ parse_deuteros_amiga_title_post_exec_load_service_profile(
     profile.read_status_offset = 0x001f;
     profile.read_status_instruction_address = 0x2093e;
     profile.read_command = 0x8002;
-    profile.read_first_disk_offset = 0x14000;
+    profile.read_first_disk_offset = 0x13400;
     profile.read_total_bytes = 0x5800;
     profile.read_chunk_bytes = 0x1600;
     profile.read_full_chunk_count = 4;

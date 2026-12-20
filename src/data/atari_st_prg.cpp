@@ -1,6 +1,5 @@
 #include "data/atari_st_prg.hpp"
 
-#include "data/m68k_executor.hpp"
 #include "data/sha256.hpp"
 
 #include <algorithm>
@@ -348,9 +347,8 @@ MillenniumAtariPostConfigModuleEntryEvidence parse_millennium_atari_post_config_
 MillenniumAtariBootstrapExecution execute_millennium_atari_bootstrap_prefix(
     std::span<const std::uint8_t> bytes, const AtariStPrg& prg,
     const MillenniumAtariBootstrap& bootstrap, const MillenniumAtariBssEntry& entry) {
-    // The entry uses MOVE.L (A0)+,(A2)+ followed by a BGE backedge. Its
-    // source/last-longword relation has already been validated, but execute
-    // each original longword instead of treating this as opaque host copying.
+    // The entry uses MOVE.L (A0)+,(A2)+ followed by a BGE backedge. Copy
+    // the validated inclusive range as longwords.
     constexpr std::size_t header_bytes = 28;
     if (bootstrap.entry_offset != 0 || bootstrap.branch_target_offset != 0x24
         || bootstrap.stage_bytes == 0 || bootstrap.stage_bytes % 4U != 0U
@@ -393,25 +391,34 @@ MillenniumAtariBootstrapExecution execute_millennium_atari_bootstrap_prefix(
     result.target.source_address = entry.copy_source_address;
     result.target.target_address = entry.copy_destination_address;
     result.target.bytes.assign(bss_source.bytes.size(), 0);
-    const auto source_sha256_before = to_hex(sha256(bss_source.bytes));
-    std::array<m68k::MemoryRange, 2> memory{{
-        {bss_source.source_address, bss_source.bytes, false},
-        {result.target.target_address, result.target.bytes, true},
-    }};
-    m68k::MachineState initial;
-    initial.pc = result.bss_entry_address;
-    const auto execution = m68k::execute(result.copied_stage_bytes,
-        result.bss_entry_address, initial, memory, 600, result.target.target_address);
-    if (execution.reason != m68k::StopReason::requested_address
-        || execution.instructions_executed != 518U
-        || execution.state.address[0] != bss_source.source_address + bss_source.bytes.size()
-        || execution.state.address[1] != result.target.target_address + result.target.bytes.size()
-        || (execution.state.data[0] & 0xffffU) != 0xffffU
-        || to_hex(sha256(bss_source.bytes)) != source_sha256_before) {
-        throw std::runtime_error("MILLENIUM.TOS bounded 68000 BSS copy did not reach its admitted JMP boundary");
+    // Revalidate the actual copied stub before translating its fixed MOVE.W /
+    // DBF loop. DBF executes once for each counter value including zero.
+    const auto stub = parse_millennium_atari_bss_entry(bytes, prg, bootstrap);
+    if (entry.entry_offset != stub.entry_offset
+        || entry.copy_source_address != stub.copy_source_address
+        || entry.copy_destination_address != stub.copy_destination_address
+        || entry.initial_d0 != stub.initial_d0 || entry.copied_words != stub.copied_words
+        || entry.jump_address != stub.jump_address
+        || 28U > result.copied_stage_bytes.size()
+        || !ExecutableByteAnchor<28>{"bae3f526a7a7e42ca59d840ed80606f0f2b5a9f420fe221ddd30f04d9388e30b"}.matches(
+            std::span<const std::uint8_t>(result.copied_stage_bytes).first(28))) {
+        throw std::runtime_error("Unexpected Millennium Atari ST copied BSS stub");
     }
-    result.second_copy_instruction_count = static_cast<std::uint32_t>(execution.instructions_executed);
-    result.second_copy_stop_address = execution.state.pc;
+    auto counter = entry.initial_d0;
+    std::size_t offset = 0;
+    std::uint32_t instructions = 3; // Two MOVEA.L instructions and MOVE.W #count.
+    do {
+        result.target.bytes[offset] = bss_source.bytes[offset];
+        result.target.bytes[offset + 1U] = bss_source.bytes[offset + 1U];
+        offset += 2U;
+        counter = static_cast<std::uint16_t>(counter - 1U);
+        instructions += 2U; // MOVE.W and DBF.
+    } while (counter != 0xffffU && offset < result.target.bytes.size());
+    if (offset != result.target.bytes.size() || counter != 0xffffU) {
+        throw std::runtime_error("Millennium Atari ST BSS copy count mismatch");
+    }
+    result.second_copy_instruction_count = instructions + 1U; // JMP to target.
+    result.second_copy_stop_address = entry.jump_address;
     result.target.first_opcode = read_be16(result.target.bytes, 0);
     result.target.first_immediate_word = read_be16(result.target.bytes, 2);
     result.target.first_immediate_longword = read_be32(result.target.bytes, 6);

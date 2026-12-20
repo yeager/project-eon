@@ -83,6 +83,7 @@ for package in "$@"; do
         echo "$package executable did not load and print CLI usage" >&2
         exit 1
       fi
+      "$executable" --verify-launcher-resources
       ;;
     *.rpm)
       # RPM queries normally consult the host RPM database even for a package
@@ -130,6 +131,7 @@ for package in "$@"; do
         echo "$package executable did not load and print CLI usage" >&2
         exit 1
       fi
+      "$executable" --verify-launcher-resources
       ;;
     *) echo "unsupported package: $package" >&2; exit 2 ;;
   esac

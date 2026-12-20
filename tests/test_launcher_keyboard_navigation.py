@@ -15,6 +15,31 @@ MENU_RUNTIME_SOURCE = (ROOT / "src" / "engine" / "menu_runtime_launch.cpp").read
 OPENING_RUNNER_HEADER = (ROOT / "src" / "engine" / "deuteros_amiga_opening_runner.hpp").read_text(encoding="utf-8")
 OPENING_RUNNER_SOURCE = (ROOT / "src" / "engine" / "deuteros_amiga_opening_runner.cpp").read_text(encoding="utf-8")
 class LauncherKeyboardNavigationTests(unittest.TestCase):
+    def test_menu_pointer_and_escape_are_single_deliberate_actions(self) -> None:
+        escape_start = SOURCE.index("if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE\n")
+        escape = SOURCE[escape_start:SOURCE.index(
+            "if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F1", escape_start)]
+        self.assertIn("if (event.key.repeat) continue;", escape)
+        self.assertIn("renderer_handles_escape(", escape)
+        self.assertIn("millennium_game_owns_escape()", escape)
+        conversion = SOURCE[SOURCE.index("const auto launcher_pointer_position"):
+                            SOURCE.index("const auto deuteros_game_position")]
+        pointer = SOURCE[SOURCE.index("if (screen == Screen::menu && (event.type == SDL_EVENT_FINGER_DOWN"):]
+        self.assertIn("event.button.which != SDL_TOUCH_MOUSEID", conversion)
+        self.assertIn("event.button.button == SDL_BUTTON_LEFT", pointer)
+        self.assertIn("handle_menu_pointer_down(pointer->x, pointer->y)", pointer[:500])
+
+    def test_deuteros_title_selection_stops_at_main_stage_handoff(self) -> None:
+        start = RUNTIME_SOURCE.index("ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(")
+        block = RUNTIME_SOURCE[start:RUNTIME_SOURCE.index(
+            "ReleaseRuntimeCoordinator::observe_deuteros_amiga_response_queue_call(", start)]
+        self.assertIn("title.main_stage_state()", block)
+        self.assertIn("== DeuterosAmigaMainStageState::awaiting_profile_two_bootstrap", block)
+        self.assertIn("&& title_selector_active", block)
+        self.assertIn("if (title_selector_active && pointer_selection_event", block)
+        self.assertLess(block.index("input_device.submit_host_event"),
+                        block.index("const bool title_selector_active"))
+
     def test_menu_footer_uses_the_build_version_and_project_credit(self) -> None:
         cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
         self.assertIn('EON_PROJECT_VERSION="${PROJECT_VERSION}"', cmake)
@@ -104,7 +129,7 @@ class LauncherKeyboardNavigationTests(unittest.TestCase):
     def test_deuteros_atari_bootstrap_panel_uses_only_admitted_static_evidence(self) -> None:
         """The Atari launch panel must stop at the verified boot boundary."""
         panel_start = SOURCE.index('tr("VERIFIED DEUTEROS ATARI ST MEDIA - PROTECTED BOOT CHAIN ONLY")')
-        panel_end = SOURCE.index('} else if (selected == eon::Game::deuteros && preview_texture', panel_start)
+        panel_end = SOURCE.index('} else if (selected == eon::Game::deuteros) {', panel_start)
         panel = SOURCE[panel_start:panel_end]
         self.assertIn("runtime.deuteros_atari_bootstrap_presentation()", panel)
         self.assertIn("if (atari_bootstrap)", panel)
@@ -122,6 +147,14 @@ class LauncherKeyboardNavigationTests(unittest.TestCase):
         self.assertIn("resolve_launch_request_identity(*candidate, releases)", ROUTE_SOURCE)
         self.assertIn("admit_runtime_launch", RUNTIME_SOURCE)
         self.assertIn("no scan-order fallback was selected", SOURCE)
+        hint_start = SOURCE.index("const auto release_selection_hint")
+        hint_end = SOURCE.index("if (request.game && active_platform)", hint_start)
+        hint = SOURCE[hint_start:hint_end]
+        self.assertIn("identity.sha256 != *active_release_sha256", hint)
+        self.assertIn("PlatformCoverage::preservation_only", hint)
+        self.assertIn("preservation-only and cannot be started", hint)
+        self.assertIn('if (hint.find("preservation-only")', SOURCE)
+        self.assertIn("launch admission only; gameplay parity is not verified", SOURCE)
 
     def test_release_cards_carry_exact_outer_identity(self) -> None:
         cards = SOURCE[SOURCE.index("struct ReleaseLanguageCard"):
@@ -179,8 +212,27 @@ class LauncherKeyboardNavigationTests(unittest.TestCase):
         self.assertIn("translator = eon::Translator::from_language(request.language", SOURCE)
         locale = SOURCE[SOURCE.index("const auto cycle_launcher_language"):
                         SOURCE.index("const auto handle_menu_pointer_down")]
+        self.assertIn("eon::sdl_resource_path(SDL_GetBasePath())", locale)
+        self.assertNotIn("argv[0]", locale)
         self.assertNotIn("launcher_route.release_language =", locale)
         self.assertNotIn("reset_active_runtime", locale)
+
+    def test_game_masthead_uses_the_same_control_bounds_for_drawing_and_input(self) -> None:
+        layout = SOURCE[SOURCE.index("const std::array<SDL_FRect, 3> game_page_controls"):
+                        SOURCE.index("const SDL_FRect launcher_back_bounds")]
+        self.assertIn("launcher_page == LauncherPage::games", layout)
+        self.assertIn("return game_page_controls", layout)
+        pointer = SOURCE[SOURCE.index("const auto handle_menu_pointer_down"):
+                         SOURCE.index("if (screen == Screen::launching", SOURCE.index(
+                             "const auto handle_menu_pointer_down"))]
+        self.assertIn("launcher_control_bounds()", pointer)
+        self.assertIn("inside(language_bounds, x, y)", pointer)
+        self.assertIn("inside(directory_bounds, x, y)", pointer)
+        self.assertIn("inside(archive_bounds, x, y)", pointer)
+        rendering = SOURCE[SOURCE.index("if (screen == Screen::menu) {\n            // Keep the game cards"):
+                           SOURCE.index("const auto draw_card_border")]
+        self.assertIn("launcher_control_bounds()", rendering)
+        self.assertIn('draw_heading_text(renderer, 210.0F, 27.0F, tr("PROJECT EON"))', rendering)
 
     def test_incremental_scan_revokes_newly_ambiguous_automatic_release(self) -> None:
         self.assertIn("bool release_explicit = false", ROUTE_HEADER)
@@ -301,8 +353,10 @@ class LauncherKeyboardNavigationTests(unittest.TestCase):
         self.assertIn("runtime.begin_source_revocation();", SOURCE[reset:reset + 1100])
         self.assertIn("runtime.finish_source_revocation();", SOURCE[reset:reset + 1100])
         self.assertIn("reset_deuteros_runtime();", SOURCE[reset:reset + 1100])
-        escape = SOURCE.rfind("if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE)")
-        self.assertIn("reset_active_runtime();", SOURCE[escape:escape + 450])
+        escape = SOURCE.rindex("if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE\n")
+        escape_block = SOURCE[escape:SOURCE.index("if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN", escape)]
+        self.assertIn("reset_active_runtime();", escape_block)
+        self.assertIn("release_millennium_held_keys();", escape_block)
         gamepad_back = SOURCE.rfind("event.gbutton.button == SDL_GAMEPAD_BUTTON_BACK")
         self.assertIn("reset_active_runtime();", SOURCE[gamepad_back:gamepad_back + 500])
 
@@ -319,9 +373,15 @@ class LauncherKeyboardNavigationTests(unittest.TestCase):
         self.assertLess(reset_body.index("discard_millennium_assets();"), reset_body.index("runtime.begin_source_revocation();"))
         self.assertLess(reset_body.index("reset_deuteros_runtime();"), reset_body.index("runtime.begin_source_revocation();"))
         self.assertIn("sdl_resource_generation = runtime.generation();", reset_body)
-        generation_guard = SOURCE[SOURCE.index("const auto runtime_generation = runtime.snapshot().generation;"):
+        launch = SOURCE[SOURCE.index("const auto launch_menu_selection"):
+                        SOURCE.index("const auto open_original_data_source_dialog")]
+        self.assertLess(launch.index("runtime.launch_menu("),
+                        launch.index("sdl_resource_generation = runtime.generation();"))
+        self.assertLess(launch.index("sdl_resource_generation = runtime.generation();"),
+                        launch.index("start_millennium_title();"))
+        generation_guard = SOURCE[SOURCE.index("const auto runtime_generation = runtime.generation();"):
                                   SOURCE.index("std::optional<OriginalDataSourceSelection>",
-                                               SOURCE.index("const auto runtime_generation = runtime.snapshot().generation;"))]
+                                               SOURCE.index("const auto runtime_generation = runtime.generation();"))]
         self.assertIn("*sdl_resource_generation != runtime_generation", generation_guard)
         self.assertIn("discard_millennium_assets();", generation_guard)
         self.assertIn("reset_deuteros_runtime();", generation_guard)
@@ -365,8 +425,8 @@ class LauncherKeyboardNavigationTests(unittest.TestCase):
         self.assertIn("SDL_ShowOpenFolderDialog", SOURCE)
         self.assertIn("SDL_ShowOpenFileDialog", SOURCE)
         self.assertIn("receive_original_data_source_dialog_selection", SOURCE)
-        self.assertIn('tr("CHOOSE ORIGINAL DATA FOLDER (O)")', SOURCE)
-        self.assertIn('tr("CHOOSE ORIGINAL ARCHIVE (A)")', SOURCE)
+        self.assertIn('draw_control_text(renderer, directory_bounds, "CHOOSE ORIGINAL DATA FOLDER (O)")', SOURCE)
+        self.assertIn('draw_control_text(renderer, archive_bounds, "CHOOSE ORIGINAL ARCHIVE (A)")', SOURCE)
         self.assertIn("event.key.key == SDLK_O", SOURCE)
         self.assertIn("event.key.key == SDLK_A", SOURCE)
 
@@ -520,6 +580,19 @@ class LauncherKeyboardNavigationTests(unittest.TestCase):
         self.assertIn("event.text.text && event.text.text[0] != '\\0'", SOURCE[text_event:title_poll])
         self.assertNotIn("event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat",
             SOURCE[text_event:title_poll])
+        self.assertIn("millennium_title_character_pending = true;", SOURCE[text_event:title_poll])
+        pending = SOURCE.index("// Retain a real text event until the recovered DOS poll")
+        self.assertIn("RuntimeInputObservation::available_character()", SOURCE[pending:pending + 900])
+        self.assertIn("event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER", SOURCE)
+
+    def test_deuteros_opening_ignores_repeated_keydown_after_focus_reset(self) -> None:
+        # A repeat can arrive after focus loss or closing the settings dialog.
+        # Only a fresh press may recreate the cleared held state.
+        marker = SOURCE.index("// $14 consumes the input word last polled")
+        condition = SOURCE[SOURCE.rfind("if ((event.type", 0, marker):marker]
+        self.assertIn("event.type == SDL_EVENT_KEY_UP || !event.key.repeat", condition)
+        self.assertIn("event.key.key == SDLK_SPACE", condition)
+        self.assertIn("event.key.key == SDLK_RETURN", condition)
 
     def test_back_or_restart_ends_the_host_title_input_session(self) -> None:
         # A launcher visit is a distinct one-shot DOS title boundary. Going
@@ -541,7 +614,7 @@ class LauncherKeyboardNavigationTests(unittest.TestCase):
         # cards as a pointer click, without accepting SDL's compatibility
         # touch-mouse event a second time.
         handler = SOURCE.index("const auto handle_menu_pointer_down")
-        modal_pointer = SOURCE.index("const auto modal_pointer_position", handler)
+        modal_pointer = SOURCE.index("const auto launcher_pointer_position", handler)
         mouse = SOURCE.index("event.type == SDL_EVENT_MOUSE_BUTTON_DOWN", modal_pointer)
         finger = SOURCE.index("event.type == SDL_EVENT_FINGER_DOWN", mouse)
         modal_handler = SOURCE[modal_pointer:SOURCE.index("std::optional<std::uint64_t> last_capped_present_ns", modal_pointer)]
@@ -549,10 +622,12 @@ class LauncherKeyboardNavigationTests(unittest.TestCase):
         self.assertIn("SDL_GetWindowSize(window", SOURCE[finger:finger + 700])
         self.assertIn("SDL_RenderCoordinatesFromWindow", SOURCE[finger:finger + 700])
         self.assertIn("handle_modal_pointer_down", modal_handler)
-        # The menu's own route stays separate and is reached after the F10
-        # modal consumes pointer events.
-        menu_mouse = SOURCE.index("if (screen == Screen::menu && event.type == SDL_EVENT_MOUSE_BUTTON_DOWN", finger)
-        self.assertIn("handle_menu_pointer_down(x, y);", SOURCE[menu_mouse:menu_mouse + 1100])
+        # The menu uses the same checked conversion after the modal has
+        # consumed its events.
+        menu_mouse = SOURCE.index("if (screen == Screen::menu && (event.type == SDL_EVENT_FINGER_DOWN", finger)
+        self.assertIn("launcher_pointer_position(event)", SOURCE[menu_mouse:menu_mouse + 500])
+        self.assertIn("handle_menu_pointer_down(pointer->x, pointer->y)", SOURCE[menu_mouse:menu_mouse + 500])
+        self.assertIn("if (!SDL_GetWindowSize(window", SOURCE[modal_pointer:finger + 700])
 
     def test_save_inspection_reports_recovered_original_columns(self) -> None:
         # --inspect-save must be useful to preservation work: expose the

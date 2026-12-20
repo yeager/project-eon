@@ -1,4 +1,6 @@
 #include "engine/deuteros_amiga_title_hit_selection_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_graphics_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_title_special_hit.hpp"
 
 #include "data/sha256.hpp"
 
@@ -155,21 +157,64 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance(
     // Values outside that range cannot be interpreted as a title hit test.
     if (*x >= 320U || *y >= 200U)
         return reject("Deuteros title hit-selection coordinates are outside the game viewport");
-    // $223fc uses CMP.W #$61,D3 / BCC to select the descriptor path. That
-    // path reads $222b2/$222b6 and is deliberately not modelled here.
-    if (*x >= 0x61U)
-        return reject("Deuteros title X >= $61 uses the unresolved descriptor path");
+    std::optional<std::uint16_t> null_descriptor_mode;
+    if (*x >= 0x61U) {
+        if (!stage_span_matches(original_stage_bytes, 0x22584, 74,
+            "ff6cd388a467271f0d53930664a58620584faa156386fc947d5d6bb76418cfc9"))
+            return reject("Deuteros special title rectangle source changed");
+        const auto hit = deuteros_amiga_title_special_hit(*x, *y, *previous_identity);
+        if (hit.next_pc == 0x225ce) {
+            const auto pointer = read_long(memory, 0x222b2);
+            const auto mode = read_word(memory, 0x3f77e);
+            if (!pointer || *pointer != 0 || !mode)
+                return reject("Deuteros title descriptor pointer is nonzero or mode is unowned");
+            null_descriptor_mode = mode;
+        } else {
+        DeuterosAmigaTitleHitSelectionOutcome outcome;
+        outcome.sequence = sequence;
+        outcome.branch = DeuterosAmigaTitleHitMapBranch::lower;
+        outcome.mouse_x = *x;
+        outcome.mouse_y = *y;
+        outcome.previous_selector_identity = *previous_identity;
+        outcome.selector_index = hit.selector_index;
+        outcome.selector_identity = hit.selector_identity;
+        outcome.selector_changed = hit.changed;
+        outcome.cursor_mode_write_instruction_address = 0x2258c;
+        outcome.selector_index_write_instruction_address = 0x225ac;
+        if (hit.changed) outcome.selector_identity_write_instruction_address = 0x225c4;
+        outcome.stop_before_address = hit.next_pc;
+        NativeRuntimeEffectBatch effects{
+            "deuteros-amiga-special-title-hit-" + std::to_string(generation_)
+                + "-" + std::to_string(sequence), true, {
+            {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x20a13},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, 0},
+            {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x3f77c},
+                MemoryTransferElementWidth::word, NativeRuntimeByteOrder::big_endian, 1},
+            {3, {NativeRuntimeAddressSpace::linear, std::nullopt, selector_index_address},
+                MemoryTransferElementWidth::word, NativeRuntimeByteOrder::big_endian, hit.selector_index},
+        }};
+        if (hit.changed) effects.effects.push_back({4,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, selector_identity_address},
+            MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian,
+            hit.selector_identity});
+        const auto applied = memory.apply(effects);
+        if (!applied.accepted) return reject(applied.error);
+        last_sequence_ = sequence;
+        last_selection_outcome_ = outcome;
+        return {true, {}, outcome};
+        }
+    }
 
     DeuterosAmigaTitleHitSelectionOutcome outcome;
     outcome.sequence = sequence;
     outcome.mouse_x = *x;
     outcome.mouse_y = *y;
     outcome.previous_selector_identity = *previous_identity;
-    outcome.branch = *y < 79U ? DeuterosAmigaTitleHitMapBranch::upper
+    outcome.branch = !null_descriptor_mode && *y < 79U ? DeuterosAmigaTitleHitMapBranch::upper
                               : DeuterosAmigaTitleHitMapBranch::lower;
     // Both map arms share MOVE.B #0,$20a13 at $22404. The upper arm sets
     // $3f77c=4 at $22414; the lower arm sets it to one at $2250e.
-    outcome.cursor_mode_write_instruction_address =
+    outcome.cursor_mode_write_instruction_address = null_descriptor_mode ? 0x225d4U :
         outcome.branch == DeuterosAmigaTitleHitMapBranch::upper ? 0x22414U : 0x2250eU;
 
     const auto bit_is_set = [](const std::uint16_t value, const std::uint16_t bit) {
@@ -196,7 +241,7 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance(
                 outcome.selector_index = decode_word(entry.subspan(2));
             }
         }
-    } else {
+    } else if (!null_descriptor_mode) {
         const auto lower_pointer = read_long(memory, 0x222ae);
         const auto first_link = lower_pointer == std::optional<std::uint32_t>{0x2151a}
             ? read_long(memory, *lower_pointer) : std::nullopt;
@@ -264,6 +309,7 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance(
             // Exact source is $22414 (upper) or $2250e (lower).
             {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x3f77c},
                 MemoryTransferElementWidth::word, NativeRuntimeByteOrder::big_endian,
+                null_descriptor_mode ? *null_descriptor_mode :
                 outcome.branch == DeuterosAmigaTitleHitMapBranch::upper ? 4U : 1U},
         },
     };
@@ -304,7 +350,8 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance_pre_dispatch(
     const DeuterosAmigaTitleHitSelectionOutcome& selection,
     const DeuterosAmigaTitleActionDispatchProfile& profile,
     const std::span<const std::uint8_t> original_stage_bytes,
-    const std::uint32_t stage_destination, NativeRuntimeMemory& memory) {
+    const std::uint32_t stage_destination, NativeRuntimeMemory& memory,
+    DeuterosAmigaGraphicsEonCompatibilityService* graphics) {
     const auto reject = [](std::string message) {
         return DeuterosAmigaTitlePreDispatchResult{false, std::move(message), std::nullopt};
     };
@@ -376,9 +423,15 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance_pre_dispatch(
         || !wait_gate || !sprite_gate || !transition_flag || !flags
         || *identity != selection.selector_identity || *index != selection.selector_index
         || *state_gate != 0 || *mode != expected_mode || *descriptor_gate != 0
-        || *wait_gate != 0 || *sprite_gate != 0 || *transition_flag != 0
-        || *flags != 0) {
-        return reject("Deuteros title pre-dispatch runtime gates are not owned in the expected state");
+        || *wait_gate != 0) {
+        const auto describe = [](const auto& value) {
+            return value ? std::to_string(static_cast<std::uint32_t>(*value)) : std::string("unowned");
+        };
+        return reject("Deuteros title pre-dispatch runtime gates: identity=" + describe(identity)
+            + " index=" + describe(index) + " state=" + describe(state_gate)
+            + " mode=" + describe(mode) + " descriptor=" + describe(descriptor_gate)
+            + " wait=" + describe(wait_gate) + " sprite=" + describe(sprite_gate)
+            + " transition=" + describe(transition_flag) + " flags=" + describe(flags));
     }
 
     const auto d0 = static_cast<std::uint16_t>(0x13U + expected_mode);
@@ -435,6 +488,35 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance_pre_dispatch(
     auto next_memory = memory;
     const auto applied = next_memory.apply(effects);
     if (!applied.accepted) return reject(applied.error);
+
+    // $20258 clears the pending sprite flag and selects the empty image
+    // before $200fa calls ChangeSprite. Its return is Eon's graphics subset.
+    if (*sprite_gate != 0) {
+        const auto library = read_long(next_memory, 0x12fec);
+        if (!graphics || !library
+            || !stage_memory_matches(original_stage_bytes, 0x20258, 30, next_memory)
+            || !stage_span_matches(original_stage_bytes, 0x20258, 30,
+                "98ec05a7bd2fa7ca0f9d02ac74b3f7cee701915b09c795eef47af2d108328dea")
+            || !stage_memory_matches(original_stage_bytes, 0x200fa, 28, next_memory)
+            || !stage_span_matches(original_stage_bytes, 0x200fa, 28,
+                "898e793ace4fa4176884cfc4ae475326874b51de2cb4f802534b223847137f40")
+            || !stage_memory_matches(original_stage_bytes, 0x2021e, 12, next_memory)
+            || !stage_span_matches(original_stage_bytes, 0x2021e, 12,
+                "87fc038aef3f6ba811dfa5517c5e681031db7919d869bc11573092f756e0ef6a"))
+            return reject("Deuteros sprite clear lacks owned code or graphics service");
+        auto next_graphics = *graphics;
+        const auto cleared = next_memory.apply({"deuteros-title-sprite-clear-"
+            + std::to_string(generation_) + "-" + std::to_string(sequence), true, {
+            {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1ffd8},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, 0},
+            {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x2008e},
+                MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, 0x2001e},
+        }});
+        if (!cleared.accepted) return reject(cleared.error);
+        if (!next_graphics.hide_title_sprite_eon(0x1ffda, 0x2001e, *library, next_memory))
+            return reject("Deuteros sprite clear is outside the owned ChangeSprite subset");
+        *graphics = std::move(next_graphics);
+    }
 
     const DeuterosAmigaTitlePreDispatchOutcome outcome{
         sequence, selection.selector_index, selection.selector_identity, row_address,

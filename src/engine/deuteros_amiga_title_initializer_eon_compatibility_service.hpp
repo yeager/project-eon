@@ -14,6 +14,8 @@
 
 namespace eon {
 
+struct DeuterosAmigaGraphicsEonCheckpoint;
+
 struct DeuterosAmigaTitleInitializerEonCheckpoint {
     std::uint64_t generation = 0;
     std::uint32_t caller_address = 0x40536;
@@ -43,6 +45,27 @@ struct DeuterosAmigaTitleInitializerEonCheckpoint {
     std::uint32_t command_call_address = 0;
     std::uint32_t command_call_target = 0;
     bool eon_command_candidate = false;
+    bool eon_first_mask_selection_applied = false;
+    std::uint32_t first_mask_pointer_cell = 0;
+    std::uint32_t first_mask_pointer = 0;
+    std::uint32_t next_command_address = 0;
+    std::uint8_t next_command_opcode = 0;
+    bool eon_first_position_applied = false;
+    std::uint32_t first_position = 0;
+    bool eon_first_repeat_applied = false;
+    std::uint32_t first_repeat_pointer_after = 0;
+    bool eon_second_position_applied = false;
+    std::uint32_t second_position = 0;
+    bool eon_second_mask_selection_applied = false;
+    std::uint32_t second_mask_pointer = 0;
+    bool eon_interpreter_return_completed = false;
+    std::uint32_t restored_dispatch_index = 0;
+    std::uint32_t next_initializer_index = 0;
+    bool eon_initializer_dispatch_completed = false;
+    std::uint32_t initializer_dispatch_target = 0;
+    std::uint32_t pending_glyph_source = 0;
+    std::uint8_t pending_glyph_code = 0;
+    std::uint32_t pending_glyph_destination = 0;
     bool original_command_bytes_observed = false;
     bool eon_branch_only = true;
     bool merged_into_observed_guest_state = false;
@@ -67,6 +90,30 @@ public:
         const DeuterosAmigaTrackdiskEonCheckpoint&,
         const NativeRuntimeMemory& active_memory,
         NativeRuntimeMemory& eon_branch_memory);
+    // Execute the bounded opcode-$11 helper on the detached Eon branch.
+    [[nodiscard]] static bool advance_first_mask_selection(
+        DeuterosAmigaTitleInitializerEonCheckpoint&, NativeRuntimeMemory&);
+    [[nodiscard]] static bool advance_first_position(
+        DeuterosAmigaTitleInitializerEonCheckpoint&,
+        const DeuterosAmigaGraphicsEonCheckpoint&, NativeRuntimeMemory&);
+    [[nodiscard]] static bool advance_first_repeat(
+        DeuterosAmigaTitleInitializerEonCheckpoint&,
+        const DeuterosAmigaGraphicsEonCheckpoint&, NativeRuntimeMemory&);
+    [[nodiscard]] static bool advance_second_position(
+        DeuterosAmigaTitleInitializerEonCheckpoint&,
+        const DeuterosAmigaGraphicsEonCheckpoint&, NativeRuntimeMemory&);
+    [[nodiscard]] static bool advance_second_mask_selection(
+        DeuterosAmigaTitleInitializerEonCheckpoint&, NativeRuntimeMemory&);
+    [[nodiscard]] static bool advance_interpreter_return(
+        DeuterosAmigaTitleInitializerEonCheckpoint&, const NativeRuntimeMemory&);
+    [[nodiscard]] static bool advance_initializer_dispatch(
+        DeuterosAmigaTitleInitializerEonCheckpoint&, const NativeRuntimeMemory& active_memory,
+        NativeRuntimeMemory& branch_memory);
+    // Transfer only the selected outer table word between generation-matched
+    // Eon branches. The target's other bytes and the source remain unchanged.
+    [[nodiscard]] static bool transfer_outer_dispatch_word(
+        std::uint64_t generation, const DeuterosAmigaTitleInitializerEonCheckpoint&,
+        const NativeRuntimeMemory& source, NativeRuntimeMemory& destination);
 
     DeuterosAmigaTitleInitializerEonCompatibilityService(
         std::uint64_t generation,

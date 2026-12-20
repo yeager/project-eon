@@ -708,3 +708,456 @@ msgstr "BAŞLIK HEDEFLERİ: 640={small}; 1280={large}"
 
 msgid "OPENING TARGETS: 640={small}/{total}; 1280={large}/{total}"
 msgstr "AÇILIŞ HEDEFLERİ: 640={small}/{total}; 1280={large}/{total}"
+msgid "1: DOS   2: DEUTEROS"
+msgstr "1: DOS   2: DEUTEROS"
+
+msgid "English"
+msgstr "İngilizce"
+
+msgid "French"
+msgstr "Fransızca"
+
+msgid "German"
+msgstr "Almanca"
+
+msgid "Analysis:"
+msgstr "Analiz:"
+
+msgid "Terra incognita"
+msgstr "Bilinmeyen bölge"
+
+msgid "Probe required."
+msgstr "Sonda gerekli."
+
+msgid "Collating data."
+msgstr "Veriler derleniyor."
+
+msgid "."
+msgstr "."
+
+msgid "THE SUN"
+msgstr "GÜNEŞ"
+
+msgid "@1991 i.r.bird. v1(French)"
+msgstr "@1991 i.r.bird. v1(Fransızca)"
+
+msgid "@1991 i.r.bird v1 (German)"
+msgstr "@1991 i.r.bird v1 (Almanca)"
+
+msgid "Bulletin board."
+msgstr "Duyuru panosu."
+
+msgid "Orbit achieved"
+msgstr "Yörüngeye ulaşıldı"
+
+msgid "Press left button to continue…"
+msgstr "Devam etmek için sol düğmeye basın…"
+
+msgid "Special bulletin."
+msgstr "Özel bülten."
+
+msgid "Press space bar to continue…"
+msgstr "Devam etmek için boşluk tuşuna basın…"
+
+msgid "None"
+msgstr "Yok"
+
+msgid "Progress:   %"
+msgstr "İlerleme:   %"
+
+msgid "Power source:"
+msgstr "Enerji kaynağı:"
+
+msgid "Output:"
+msgstr "Üretim:"
+
+msgid "Demand:"
+msgstr "Talep:"
+
+msgid "Stores"
+msgstr "Stoklar"
+
+msgid "MkI"
+msgstr "MkI"
+
+msgid "Mk2"
+msgstr "Mk2"
+
+msgid "Mk3"
+msgstr "Mk3"
+
+msgid "Mk4"
+msgstr "Mk4"
+
+msgid "Mk5"
+msgstr "Mk5"
+
+msgid "Mk6"
+msgstr "Mk6"
+
+msgid "Mk7"
+msgstr "Mk7"
+
+msgid "Mk8"
+msgstr "Mk8"
+
+msgid "Mk9"
+msgstr "Mk9"
+
+msgid "MkI0"
+msgstr "MkI0"
+
+msgid "Earth City"
+msgstr "Dünya Kenti"
+
+msgid "Batteries"
+msgstr "Piller"
+
+msgid "kW"
+msgstr "kW"
+
+msgid "Space"
+msgstr "Uzay"
+
+msgid "Orbital"
+msgstr "Yörüngesel"
+
+msgid "City"
+msgstr "Şehir"
+
+msgid "Colony"
+msgstr "Koloni"
+
+msgid "% complete"
+msgstr "% tamamlandı"
+
+msgid "Team working."
+msgstr "Ekip çalışıyor."
+
+msgid "Project is"
+msgstr "Proje"
+
+msgid "Nodules:"
+msgstr "Yumrular:"
+
+msgid "Atmosphere:"
+msgstr "Atmosfer:"
+
+msgid "Life type:"
+msgstr "Yaşam türü:"
+
+msgid "Capacity:"
+msgstr "Kapasite:"
+
+msgid "Population:"
+msgstr "Nüfus:"
+
+msgid "Iron"
+msgstr "Demir"
+
+msgid "Human"
+msgstr "İnsan"
+
+msgid "Fail safe"
+msgstr "Arıza güvenliği"
+
+msgid "Lock out"
+msgstr "Kilitleme"
+msgid "Hydrogen"
+msgstr "Hidrojen"
+
+msgid "Oxygen"
+msgstr "Oksijen"
+
+msgid "Water"
+msgstr "Su"
+
+msgid "Nitrogen"
+msgstr "Azot"
+
+msgid "Methane"
+msgstr "Metan"
+
+msgid "Sulphur"
+msgstr "Kükürt"
+
+msgid "Titanium"
+msgstr "Titanyum"
+
+msgid "Aluminium"
+msgstr "Alüminyum"
+
+msgid "Copper"
+msgstr "Bakır"
+
+msgid "Silica"
+msgstr "Silika"
+
+msgid "Silver"
+msgstr "Gümüş"
+
+msgid "Chromium"
+msgstr "Krom"
+
+msgid "Platinum"
+msgstr "Platin"
+
+msgid "Uranium"
+msgstr "Uranyum"
+
+msgid "Tonnes"
+msgstr "Ton"
+
+msgid "Requirements"
+msgstr "Gereksinimler"
+
+msgid "Power:"
+msgstr "Güç:"
+
+msgid "Lifeform:"
+msgstr "Yaşam biçimi:"
+
+msgid "Atmosphere is mostly"
+msgstr "Atmosfer çoğunlukla"
+
+msgid "vacuous"
+msgstr "boşluk"
+
+msgid "so mutation"
+msgstr "bu yüzden mutasyon"
+
+msgid "is not possible."
+msgstr "mümkün değil."
+
+msgid "will be inevitable."
+msgstr "kaçınılmaz olacak."
+
+msgid "Resource analysis:"
+msgstr "Kaynak analizi:"
+
+msgid "Deposits of"
+msgstr "Yataklar:"
+
+msgid "in unknown quantities"
+msgstr "bilinmeyen miktarlarda"
+
+msgid "Colony established."
+msgstr "Koloni kuruldu."
+
+msgid "Complete!"
+msgstr "Tamamlandı!"
+
+msgid "Running"
+msgstr "Çalışıyor"
+
+msgid "Idle"
+msgstr "Boş"
+
+msgid "Suspended"
+msgstr "Askıya alındı"
+
+msgid "Material"
+msgstr "Malzeme"
+
+msgid "Shortage"
+msgstr "Eksiklik"
+
+msgid "Empty"
+msgstr "Boş"
+
+msgid "Unknown"
+msgstr "Bilinmiyor"
+
+msgid "Production"
+msgstr "Üretim"
+
+msgid "Hydrogoid"
+msgstr "Hidrogoid"
+
+msgid "Martian"
+msgstr "Marslı"
+
+msgid "Nitroid"
+msgstr "Nitroid"
+
+msgid "Methanoid"
+msgstr "Metanoid"
+
+msgid "Sulphuroid"
+msgstr "Sülfuroid"
+
+msgid "News Bulletins"
+msgstr "Haber bültenleri"
+
+msgid "Report"
+msgstr "Rapor"
+
+msgid "Probe"
+msgstr "Sonda"
+
+msgid "Grazer"
+msgstr "Grazer"
+
+msgid "Waverider"
+msgstr "Waverider"
+
+msgid "Carrack"
+msgstr "Carrack"
+
+msgid "S.I.O.S."
+msgstr "S.I.O.S."
+
+msgid "Training"
+msgstr "Eğitim"
+
+msgid "Research"
+msgstr "Araştırma"
+msgid "Return To Pool"
+msgstr "Havuza dön"
+
+msgid "Recruit"
+msgstr "İşe al"
+
+msgid "Item Analysis"
+msgstr "Öğe analizi"
+
+msgid "Insufficient"
+msgstr "Yetersiz"
+
+msgid "Project"
+msgstr "Proje"
+
+msgid "Progress"
+msgstr "İlerleme"
+
+msgid "Demand"
+msgstr "Talep"
+
+msgid "Staff!"
+msgstr "Personel!"
+
+msgid "Research complete"
+msgstr "Araştırma tamamlandı"
+
+msgid "Production complete"
+msgstr "Üretim tamamlandı"
+
+msgid "Colony Commander reports"
+msgstr "Koloni komutanı bildiriyor"
+
+msgid "FILE ACCESS"
+msgstr "DOSYA ERİŞİMİ"
+
+msgid "Directory"
+msgstr "Dizin"
+
+msgid "Sound is"
+msgstr "Ses"
+
+msgid "New game"
+msgstr "Yeni oyun"
+
+msgid "Quit game"
+msgstr "Oyundan çık"
+
+msgid "Invalid file"
+msgstr "Geçersiz dosya"
+
+msgid "Jan"
+msgstr "Oca"
+
+msgid "Feb"
+msgstr "Şub"
+
+msgid "Mar"
+msgstr "Mar"
+
+msgid "Apr"
+msgstr "Nis"
+
+msgid "Jun"
+msgstr "Haz"
+
+msgid "Jul"
+msgstr "Tem"
+
+msgid "Aug"
+msgstr "Ağu"
+
+msgid "Sep"
+msgstr "Eyl"
+
+msgid "Oct"
+msgstr "Eki"
+
+msgid "Nov"
+msgstr "Kas"
+
+msgid "Dec"
+msgstr "Ara"
+
+msgid "May"
+msgstr "Mayıs"
+
+msgid "Orbital Factory Section"
+msgstr "Yörünge fabrikası bölümü"
+
+msgid "Technician"
+msgstr "Teknisyen"
+
+msgid "Doctor"
+msgstr "Doktor"
+
+msgid "Professor"
+msgstr "Profesör"
+
+msgid "Hydrogen Methanol Fuel"
+msgstr "Hidrojen metanol yakıtı"
+
+msgid "Team leader is"
+msgstr "Takım lideri"
+
+msgid "Not qualified"
+msgstr "Yeterli değil"
+
+msgid "for this item."
+msgstr "bu öğe için."
+
+msgid "Save failed."
+msgstr "Kaydetme başarısız."
+
+msgid "Load failed."
+msgstr "Yükleme başarısız."
+
+msgid "Not found"
+msgstr "Bulunamadı"
+
+msgid "Stock"
+msgstr "Stok"
+
+msgid "Transfer"
+msgstr "Aktarım"
+
+msgid "C.T.R. log"
+msgstr "C.T.R. günlüğü"
+
+msgid "Quit?"
+msgstr "Çıkılsın mı?"
+
+msgid "Sure thing"
+msgstr "Elbette"
+
+msgid "No..."
+msgstr "Hayır..."
+
+msgid "Craft in service"
+msgstr "Hizmetteki araçlar"
+
+msgid "Colonies"
+msgstr "Koloniler"
+
+msgid "Population"
+msgstr "Nüfus"
+
+msgid "C.T.R."
+msgstr "C.T.R."

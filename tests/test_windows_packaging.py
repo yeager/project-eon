@@ -12,6 +12,37 @@ INSTALLER = ROOT / "packaging" / "windows" / "project-eon.iss"
 
 
 class WindowsPackagingTests(unittest.TestCase):
+    def test_app_local_crt_names_match_stage_and_installer(self) -> None:
+        script = (ROOT / "packaging/windows/stage-msvc-runtime.ps1").read_text(encoding="utf-8")
+        installer = INSTALLER.read_text(encoding="utf-8")
+        workflow = (ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8")
+        allowed = re.search(r"\$allowed = @\(([^)]+)\)", script).group(1)
+        names = set(re.findall(r"'([^']+\.dll)'", allowed))
+        staged = re.search(r"\$crtNames = @\(([^)]+)\)", workflow).group(1)
+        self.assertEqual(names, set(re.findall(r'"([^"]+\.dll)"', staged)))
+        installed = set(re.findall(r'StagingDir\}\\(\w[\w.]+\.dll)"', installer))
+        self.assertTrue(names <= installed)
+        for name in ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
+            line = next(line for line in installer.splitlines() if name in line)
+            self.assertNotIn("skipifsourcedoesntexist", line)
+        self.assertIn("/dependents", script)
+        self.assertIn("Unapproved CRT dependency", script)
+        self.assertIn("stage-msvc-runtime.ps1 -Destination", workflow)
+
+    def test_import_validation_covers_all_staged_pe_dependencies(self) -> None:
+        script = (ROOT / "packaging/windows/stage-msvc-runtime.ps1").read_text(encoding="utf-8")
+        system = re.search(r"\$systemDlls = @\(([^)]+)\)", script).group(1)
+        names = set(re.findall(r"'([^']+\.(?:dll|drv))'", system))
+        self.assertTrue({"kernel32.dll", "user32.dll", "ucrtbase.dll", "winspool.drv"} <= names)
+        self.assertTrue({"msvcp140.dll", "vcruntime140.dll", "libpng16.dll", "zlib1.dll"}.isdisjoint(names))
+        self.assertIn("(?:api|ext)-ms-win-", script)
+        self.assertIn("(?:dll|drv)", script)
+        self.assertIn("delay load", script)
+        self.assertIn("Unrecognized dumpbin dependency output", script)
+        self.assertIn("Unstaged or unapproved DLL dependency", script)
+        self.assertIn("Join-Path $Destination $name", script)
+        self.assertIn("$_.Extension -in '.dll', '.exe'", script)
+
     def test_installer_does_not_create_or_stage_a_game_data_directory(self) -> None:
         source = INSTALLER.read_text(encoding="utf-8")
         # The application may look up <install-dir>/data at run time, but a

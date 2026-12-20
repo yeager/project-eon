@@ -158,6 +158,18 @@ struct DeuterosAtariFirstStageProfile {
 [[nodiscard]] std::uint32_t calculate_deuteros_atari_first_stage_checksum(
     std::span<const std::uint8_t> bytes, const DeuterosAtariFirstStageProfile& profile);
 
+// The checksum branch is local. Stop before the first hardware write on
+// either arm, without supplying firmware vectors or claiming a service return.
+struct DeuterosAtariFirstStageChecksumBranch {
+    std::uint32_t checksum = 0;
+    bool matched = false;
+    std::uint32_t next_instruction = 0;
+};
+
+[[nodiscard]] DeuterosAtariFirstStageChecksumBranch
+execute_deuteros_atari_first_stage_checksum_branch(std::span<const std::uint8_t> bytes,
+    const DeuterosAtariFirstStageProfile& profile);
+
 // The first raw stage has a wholly local copy loop after its Floprd service
 // call: it copies the exact track-2 interval from $70000 to $1e00.  This
 // records the resulting isolated RAM image only when the original interval is
@@ -796,10 +808,33 @@ struct DeuterosAtariState1DisplayServiceBoundary {
     std::uint16_t trap_opcode = 0;
     std::uint16_t stack_cleanup_opcode = 0;
     std::uint16_t stack_cleanup_bytes = 0;
+    // MOVE.L (SP),-(SP) duplicates the preceding longword. These
+    // describe the source instructions, without asserting an XBIOS result.
+    std::uint32_t second_longword_argument = 0;
+    std::size_t explicitly_pushed_bytes = 0;
 };
 
 [[nodiscard]] DeuterosAtariState1DisplayServiceBoundary
 parse_deuteros_atari_state1_display_service_boundary(
+    std::span<const std::uint8_t> state1_bytes, const DeuterosAtariRawRangeLoadPlan& state1);
+
+// Static continuation after the XBIOS trap returns. This profile does not
+// establish that the trap returned or that any hardware writes occurred.
+struct DeuterosAtariState1DisplayContinuation {
+    std::size_t relative_offset = 0;
+    std::size_t byte_count = 0;
+    std::string sha256;
+    std::uint8_t system_flag_value = 0;
+    std::uint16_t system_flag_address = 0;
+    std::uint16_t first_palette_address = 0;
+    std::uint16_t last_palette_address = 0;
+    std::uint16_t first_palette_value = 0;
+    std::uint16_t last_palette_value = 0;
+    std::size_t next_relative_offset = 0;
+};
+
+[[nodiscard]] DeuterosAtariState1DisplayContinuation
+parse_deuteros_atari_state1_display_continuation(
     std::span<const std::uint8_t> state1_bytes, const DeuterosAtariRawRangeLoadPlan& state1);
 
 class DeuterosAtariDisk {

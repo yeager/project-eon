@@ -5,6 +5,7 @@
 #include "engine/millennium_atari_bootstrap_session.hpp"
 #include "engine/millennium_atari_config_consumer_session.hpp"
 #include "engine/millennium_atari_post_config_entry_session.hpp"
+#include "millennium_atari_post_config_read_policy_test.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -14,6 +15,7 @@
 #include <span>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -58,6 +60,14 @@ int main(const int argc, const char* const argv[]) {
         assert(entry && !entry->directory());
         const auto program = disk.read(*entry);
         const eon::MillenniumAtariBootstrapSession session(disk, program);
+        const auto prg = eon::parse_atari_st_prg(program);
+        const auto bootstrap = eon::parse_millennium_atari_bootstrap(program, prg);
+        auto bss = eon::parse_millennium_atari_bss_entry(program, prg, bootstrap);
+        bss.initial_d0 ^= 1U;
+        rejects([&] {
+            static_cast<void>(eon::execute_millennium_atari_bootstrap_prefix(
+                program, prg, bootstrap, bss));
+        });
         assert(session.execution().second_copy_instruction_count == 518
             && session.execution().second_copy_stop_address == 0x77000
             && session.target().bytes.size() == 0x202);
@@ -626,6 +636,19 @@ int main(const int argc, const char* const argv[]) {
             const eon::MillenniumAtariPostConfigFopenReturnObservation fopen_return{
                 1, 12, 0x11fd8U, 0x11fdaU, fopen_stack, 0x2700U, 0x42U,
                 0x23434U, fopen_stack + 12U};
+            for (const auto& [d0, expected_sr] : {
+                    std::pair{0U, 0x2714U}, std::pair{0xffffffffU, 0x2718U},
+                    std::pair{0x8000U, 0x2710U}}) {
+                auto flag_path = gemdos_path;
+                auto flag_return = fopen_return;
+                flag_return.result_d0 = d0;
+                flag_return.post_service_sr = 0x271fU;
+                assert(flag_path.observe_gemdos_fopen_return(flag_return, gemdos_memory).accepted);
+                assert(flag_path.checkpoint().gemdos_fopen_result_sr == expected_sr
+                    && flag_path.checkpoint().gemdos_fopen_stored_word
+                        == static_cast<std::uint16_t>(d0)
+                    && flag_path.checkpoint().gemdos_fopen_suffix_instruction_count == 4U);
+            }
             assert(gemdos_path.observe_gemdos_fopen_return(
                 fopen_return, gemdos_memory).accepted);
             assert(!gemdos_path.checkpoint().gemdos_fcreate_boundary_prepared
@@ -635,7 +658,11 @@ int main(const int argc, const char* const argv[]) {
                 && gemdos_path.checkpoint().gemdos_fopen_suffix_instruction_count == 4U);
             const auto fopen_effects = gemdos_path.make_gemdos_fopen_result_effect_batch(
                 "post-config-fopen-test-result");
-            assert(fopen_effects.effects.size() == 9U
+            // This observed positive Fopen returns to $23434, not the
+            // Fcreate setup. Only the handle-word store is executed.
+            assert(fopen_effects.effects.size() == 1U
+                && fopen_effects.effects[0].location.offset == 0x12056U
+                && fopen_effects.effects[0].value == 0x42U
                 && gemdos_memory.apply(fopen_effects).accepted);
 
             assert(mismatch_path.checkpoint().state
@@ -1236,6 +1263,7 @@ int main(const int argc, const char* const argv[]) {
             && single_cell_planes.checkpoint().gemdos_selector==0x3d
             && single_cell_planes.checkpoint().gemdos_open_mode==2
             && single_cell_planes.checkpoint().gemdos_filename_pointer==0x1d6d8);
+        test_millennium_atari_post_config_read_policy(session, single_cell_planes, palette_memory);
         auto post_config_failure=single_cell_planes;
         assert(!post_config_failure.observe_game_init_post_config_fopen({1,121,0x77058,0x3d,-1}).accepted);
         assert(post_config_failure.observe_game_init_post_config_fopen({1,121,0x77056,0x3d,-1}).accepted
@@ -1272,7 +1300,7 @@ int main(const int argc, const char* const argv[]) {
             && single_cell_planes.checkpoint().game_init_post_config_write_addresses[0]==0x2ab2c
             && single_cell_planes.checkpoint().game_init_post_config_write_addresses[1]==0x11dfc
             && single_cell_planes.checkpoint().game_init_post_config_write_value==0x361436a7
-            && single_cell_planes.checkpoint().game_init_post_config_rts_address==0x770ba);
+            && single_cell_planes.checkpoint().game_init_post_config_rts_address==0x770b6);
         const auto post_config_effects=single_cell_planes.make_game_init_post_config_effect_batch("post-config");
         assert(post_config_effects.fully_admitted && post_config_effects.effects.size()==2
             && post_config_effects.effects[0].location.offset==0x2ab2c
@@ -1280,9 +1308,9 @@ int main(const int argc, const char* const argv[]) {
             && post_config_effects.effects[0].value==0x361436a7
             && post_config_effects.effects[1].value==0x361436a7);
         assert(!single_cell_planes.observe_game_init_post_config_rts({1,124,0x770b8,0x00fd0000,0x123456}).accepted);
-        assert(!single_cell_planes.observe_game_init_post_config_rts({1,124,0x770ba,0x00fd0000,0x123457}).accepted);
-        assert(!single_cell_planes.observe_game_init_post_config_rts({1,124,0x770ba,0x00fd0000,0x1000000}).accepted);
-        assert(single_cell_planes.observe_game_init_post_config_rts({1,124,0x770ba,0x00fd0000,0x123456}).accepted
+        assert(!single_cell_planes.observe_game_init_post_config_rts({1,124,0x770b6,0x00fd0000,0x123457}).accepted);
+        assert(!single_cell_planes.observe_game_init_post_config_rts({1,124,0x770b6,0x00fd0000,0x1000000}).accepted);
+        assert(single_cell_planes.observe_game_init_post_config_rts({1,124,0x770b6,0x00fd0000,0x123456}).accepted
             && single_cell_planes.checkpoint().state==eon::MillenniumAtariConfigConsumerState::game_init_post_config_complete
             && single_cell_planes.checkpoint().game_init_post_config_rts_stack_address==0x00fd0000
             && single_cell_planes.checkpoint().game_init_post_config_rts_return_address==0x123456);

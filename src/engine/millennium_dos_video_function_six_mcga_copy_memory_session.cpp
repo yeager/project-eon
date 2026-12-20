@@ -93,9 +93,16 @@ execute_millennium_dos_video_function_six_mcga_copy_loop(
                     }
                     destination_addresses[byte] = *destination_address;
                     const auto pending = pending_bytes.find(*source_address);
-                    const auto value = pending == pending_bytes.end()
+                    auto value = pending == pending_bytes.end()
                         ? memory.read_byte(location(*source_address))
                         : std::optional<std::uint8_t>(pending->second);
+                    // The native renderer may own the source through a DOS
+                    // segment instead of the linear bus view.
+                    if (!value && *source_address < 0x100000U) {
+                        value = memory.read_dos_owned_byte(
+                            static_cast<std::uint16_t>(*source_address >> 4U),
+                            static_cast<std::uint16_t>(*source_address & 0x0fU));
+                    }
                     if (!value) {
                         return reject("MCGA MOVS source byte is not initialized in runtime memory");
                     }
@@ -118,6 +125,14 @@ execute_millennium_dos_video_function_six_mcga_copy_loop(
     for (const auto& [address, value] : pending_bytes) {
         batch.effects.push_back({batch.effects.size() + 1, location(address),
             MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, value});
+        // Keep the canonical DOS aperture view coherent with the bus view
+        // consumed by the copy service and SDL.
+        if (address >= 0xa0000U && address < 0xb0000U) {
+            batch.effects.push_back({batch.effects.size() + 1,
+                {NativeRuntimeAddressSpace::dos_segmented, 0xa000,
+                    address - 0xa0000U},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, value});
+        }
     }
     const auto applied = memory.apply(batch);
     if (!applied.accepted) return reject(applied.error);

@@ -1,4 +1,9 @@
 #include "engine/deuteros_amiga_title_initializer_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_graphics_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_selected_research_none_copy_eon.hpp"
+#include "engine/deuteros_amiga_selected_research_control_copy_eon.hpp"
+#include "engine/deuteros_amiga_research_after_none_marker_eon.hpp"
+#include "engine/deuteros_amiga_research_marker_progress_eon.hpp"
 
 #include "data/sha256.hpp"
 
@@ -26,6 +31,21 @@ namespace {
         | (static_cast<std::uint32_t>(bytes[offset + 1U]) << 16U)
         | (static_cast<std::uint32_t>(bytes[offset + 2U]) << 8U)
         | bytes[offset + 3U];
+}
+
+// Only these two resident command streams have the verified 14-byte body.
+// The opcode address remains the first opcode throughout the local steps.
+[[nodiscard]] std::uint32_t title_command_stream(
+    const DeuterosAmigaTitleInitializerEonCheckpoint& candidate) {
+    if (candidate.command_stream_bytes != 14 || candidate.command_opcode != 0x11
+        || candidate.command_opcode_address != candidate.command_stream_address
+        || candidate.command_stream_sha256 !=
+            "1bb8a19fd070dac741690775d84b202d24ab418433b235e2a44d90f97792a869")
+        return 0;
+    if (candidate.command_stream_address == 0x1d807
+        || candidate.command_stream_address == 0x1d6b7)
+        return candidate.command_stream_address;
+    return 0;
 }
 
 } // namespace
@@ -94,8 +114,11 @@ DeuterosAmigaTitleInitializerEonCompatibilityService(
         || title_pre_dispatch.action_target != selected_target
         || title_pre_dispatch.selected_row_address != 0x3f93c
         || title_pre_dispatch.mode_word != 4
-        || title_pre_dispatch.flags_before != 0
-        || title_pre_dispatch.flags_after != 0x000c
+        // Hover $3fbf8 sets bit two before the click's OR at $22364.
+        // A prior completed action can leave the low four flags set.
+        || (title_pre_dispatch.flags_before != 0 && title_pre_dispatch.flags_before != 4
+            && title_pre_dispatch.flags_before != 0x0f)
+        || title_pre_dispatch.flags_after != (title_pre_dispatch.flags_before | 0x000cU)
         || title_pre_dispatch.stop_before_address != 0x2238e
         || title_pre_dispatch.original_action_call_executed
         || profile.dispatch_call_address != 0x2238e
@@ -152,16 +175,56 @@ DeuterosAmigaTitleInitializerEonCompatibilityService(
     checkpoint_.title_action_candidate = true;
 }
 
+bool DeuterosAmigaTitleInitializerEonCompatibilityService::transfer_outer_dispatch_word(
+    const std::uint64_t generation, const DeuterosAmigaTitleInitializerEonCheckpoint& checkpoint,
+    const NativeRuntimeMemory& source, NativeRuntimeMemory& destination) {
+    constexpr auto selected_hash = "a0e97c769a9280a892bf809b69765cfa76a5d8f1527f450861a0337987df0ceb";
+    constexpr auto initial_hash = "184e3ca30b9465af20315d48b2482d28746b2dc750dc48fedb38c579f94082e2";
+    if (!generation || checkpoint.generation != generation || !checkpoint.eon_command_candidate
+        || !checkpoint.eon_branch_only || checkpoint.merged_into_observed_guest_state) return false;
+    const bool english = checkpoint.command_stream_address == 0x1d6b7;
+    if (!english && checkpoint.command_stream_address != 0x1d807) return false;
+    const auto expected_word_hash = english ? initial_hash : selected_hash;
+    const auto word = source.read_linear_range(0x1c5da, 2);
+    const auto previous = destination.read_linear_range(0x1c5da, 2);
+    if (!word || to_hex(sha256(*word)) != expected_word_hash || !previous) return false;
+    const auto previous_hash = to_hex(sha256(*previous));
+    if (previous_hash != expected_word_hash && previous_hash != initial_hash) return false;
+    // The selected table entry addresses the copied language data. Preserve
+    // the corresponding stream from the same owned read buffer as the word.
+    const auto stream = source.read_linear_range(english ? 0x1d0b5U : 0x2a262U, 14);
+    const auto stream_destination = english ? 0x1d0b5U : 0x1d1a4U;
+    const auto old_stream = destination.read_linear_range(stream_destination, 14);
+    constexpr auto stream_hash = "0759c155d502195c74bef8b0ab33f630d38fbcd5b94fb9e5e6a63e36068d007f";
+    constexpr auto initial_stream_hash = "7dca3d88e52ea1d2f1522d7565510fa15013c88a6ebe2e02d233ef37b1f563d2";
+    if (!stream || to_hex(sha256(*stream)) != stream_hash || !old_stream) return false;
+    const auto old_stream_hash = to_hex(sha256(*old_stream));
+    if (old_stream_hash != stream_hash && (english || old_stream_hash != initial_stream_hash)) return false;
+    if (previous_hash == expected_word_hash && old_stream_hash == stream_hash) return true;
+    NativeRuntimeEffectBatch batch{"deuteros-amiga-outer-dispatch-word-"
+        + std::to_string(generation), true, {}};
+    for (std::size_t i = 0; i < word->size(); ++i)
+        batch.effects.push_back({i + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1c5daU + i},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*word)[i]});
+    for (std::size_t i = 0; i < stream->size(); ++i)
+        batch.effects.push_back({batch.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, stream_destination + i},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*stream)[i]});
+    return destination.apply(batch).accepted;
+}
+
 void DeuterosAmigaTitleInitializerEonCompatibilityService::
 advance_first_command_candidate(
     DeuterosAmigaTitleInitializerEonCheckpoint& candidate,
     const DeuterosAmigaTrackdiskEonCheckpoint& load,
     const NativeRuntimeMemory& active_memory,
     NativeRuntimeMemory& eon_branch_memory) {
-    constexpr std::uint32_t stream_address = 0x1cc82;
-    constexpr std::size_t stream_size = 11;
+    const bool english = load.title_load_selector_value == 1U;
+    const std::uint32_t stream_address = english ? 0x1d6b7U : 0x1d807U;
+    constexpr std::size_t stream_size = 14;
     constexpr std::string_view stream_sha =
-        "4ab1f73ebb6abe3ed3eb4bf093c268c6019bf834fedd00ba19201bd0b9b897f5";
+        "1bb8a19fd070dac741690775d84b202d24ab418433b235e2a44d90f97792a869";
     constexpr std::string_view dispatcher_sha =
         "173ecec3e880b6b6d9022567622548e25629dd23d671f6f8f9e46fe700edcbbb";
     constexpr std::string_view interpreter_sha =
@@ -175,18 +238,43 @@ advance_first_command_candidate(
         || load.generation != candidate.generation
         || load.disk_sha256 != DeuterosAmigaTrackdiskEonCompatibilityService::disk_sha256
         || !load.title_load_media_staged_by_eon
+        || load.title_load_media_sha256 !=
+            "9e8a1946d3c5e9ebb42c66f409669d55fd15cbb2f2c2ed17fd2cff59b89c47d0"
         || load.title_load_original_doio_payload_observed
-        || !load.title_load_selector_observed || load.title_load_selector_value <= 2U
-        || !load.title_load_copy_staged_by_eon || load.title_load_original_copy_observed
+        || (!load.title_load_selector_observed && !load.title_load_selector_eon_read)
+        || (!english && load.title_load_selector_value != 3U)
+        || load.title_load_original_copy_observed || load.original_command_bytes_observed) {
+        throw std::runtime_error(
+            "Deuteros first command candidate lacks the exact Eon-selected Disk 1 stream");
+    }
+
+    if (english) {
+        // Selector 1 uses the resident workspace. No copy or trackdisk command
+        // observation is implied by its source-checked private branch transfer.
+        const auto workspace = active_memory.read_linear_range(0x1c482, 0x2880);
+        const auto word = active_memory.read_linear_range(0x1c674, 2);
+        if (load.title_load_copy_staged_by_eon || load.title_load_copy_source_address
+            || load.title_load_copy_destination_address || load.title_load_copy_bytes
+            || !load.title_load_copy_sha256.empty() || load.eon_command_stream_loaded
+            || !workspace || to_hex(sha256(*workspace)) !=
+                "d4e326ca31eb31ddeebbae80aa3e4c8e42cc1b2419f68846760daa796d048d2b"
+            || !word || read_be16(*word, 0) != 0x1235
+            || to_hex(sha256(*word)) !=
+                "9a6479a9fba8499a864820c0ec67734994e4a2926eda30b8fdcca05da345d009") {
+            throw std::runtime_error("Deuteros English first command lacks its resident source");
+        }
+    } else if (!load.title_load_copy_staged_by_eon
         || load.title_load_copy_source_address != 0x29540
         || load.title_load_copy_destination_address != 0x1c482
         || load.title_load_copy_bytes != 0x2880
+        || load.title_load_copy_sha256 !=
+            "b6885b91b1d9b55a7ad3484afc1ab655b9efe49a74a72d55f2edb86be9065626"
         || load.active_dispatch_table_base != 0x1c482
-        || load.active_dispatch_table_word != std::optional<std::uint16_t>{0x0800}
+        || load.active_dispatch_table_word != std::optional<std::uint16_t>{0x1385}
         || load.active_dispatch_table_word_sha256
-            != "e545d395bb3fd971f91bf9a2b6722831df704efae6c1aa9da0989ed0970b77bb"
+            != "c0a360462766174c6427bf3858f5fd1648b1cc1d67ccd4b691b8d7fa85effce7"
         || load.active_dispatch_table_target != stream_address
-        || !load.eon_command_stream_loaded || load.original_command_bytes_observed
+        || !load.eon_command_stream_loaded
         || load.eon_command_stream_address != stream_address
         || load.eon_command_stream_bytes != stream_size
         || load.eon_command_stream_sha256 != stream_sha) {
@@ -200,7 +288,7 @@ advance_first_command_candidate(
     const auto branch_table_base = eon_branch_memory.read_linear_range(0x1f97c, 4);
     const auto branch_initializer = eon_branch_memory.read_linear_range(0x20e18, 0x52);
     if (!active_stream || to_hex(sha256(*active_stream)) != stream_sha
-        || (*active_stream)[0] != 0x20
+        || (*active_stream)[0] != 0x11
         || !branch_dispatcher || to_hex(sha256(*branch_dispatcher)) != dispatcher_sha
         || !branch_interpreter || to_hex(sha256(*branch_interpreter)) != interpreter_sha
         || !branch_table_base || read_be32(*branch_table_base, 0) != 0x1c482
@@ -220,30 +308,492 @@ advance_first_command_candidate(
             MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian,
             (*active_stream)[index]});
     }
+    // The dispatcher table word is part of the same selected Eon copy. Keep
+    // its provenance in this detached branch alongside the command stream.
+    const auto selected_word = active_memory.read_linear_range(0x1c674, 2);
+    if (!selected_word || to_hex(sha256(*selected_word)) != (english
+        ? std::string_view{"9a6479a9fba8499a864820c0ec67734994e4a2926eda30b8fdcca05da345d009"}
+        : std::string_view{load.active_dispatch_table_word_sha256}))
+        throw std::runtime_error("Deuteros Eon selected table word is not owned");
+    for (std::size_t index = 0; index < selected_word->size(); ++index) {
+        stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1c674U + index},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian,
+            (*selected_word)[index]});
+    }
+    // The later outer dispatcher uses index $ac in the same selected
+    // $2880-byte copy. Preserve that live word alongside the first word;
+    // the initial title image contains a different table at this address.
+    const auto outer_word = active_memory.read_linear_range(0x1c5da, 2);
+    if (!outer_word || to_hex(sha256(*outer_word)) != (english
+        ? "184e3ca30b9465af20315d48b2482d28746b2dc750dc48fedb38c579f94082e2"
+        : "a0e97c769a9280a892bf809b69765cfa76a5d8f1527f450861a0337987df0ceb"))
+        throw std::runtime_error("Deuteros Eon selected outer dispatch word is not owned");
+    for (std::size_t index = 0; index < outer_word->size(); ++index) {
+        stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1c5daU + index},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian,
+            (*outer_word)[index]});
+    }
+    if (!english) {
+        // The selected German title copy supplies the packed Moon entry
+        // beside Earth. Preserve its bounded destination before the read
+        // buffer is reused. The default destination contains English text.
+        const auto moon = active_memory.read_linear_range(0x2ba9c, 3);
+        const auto old_moon = eon_branch_memory.read_linear_range(0x1e9de, 3);
+        constexpr auto moon_hash = "375dbf72e359a6cde19cb4dc60a806aae2ec4dda4e6764ae3db7f411fd7f7be4";
+        constexpr auto default_hash = "7e07822246393e18ec33bc8bf14026b1cf7125d8286833c2492cb134e52ab527";
+        if (!moon || to_hex(sha256(*moon)) != moon_hash || !old_moon
+            || (to_hex(sha256(*old_moon)) != default_hash && to_hex(sha256(*old_moon)) != moon_hash))
+            throw std::runtime_error("Deuteros selected packed Moon source is not owned");
+        for (std::size_t index = 0; index < moon->size(); ++index)
+            stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1e9deU + index},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*moon)[index]});
+        // The selected language copy contains the $100 entry and its
+        // terminator. The detached branch otherwise retains the resident
+        // English bytes at the selected target. Transfer just this verified
+        // entry before the title workspace is reused.
+        const auto table = active_memory.read_linear_range(0x1c682, 2);
+        const auto label = active_memory.read_linear_range(0x1d8e5, 5);
+        const auto previous = eon_branch_memory.read_linear_range(0x1d8e5, 5);
+        constexpr auto label_hash = "c286a4dd086e42f77d1efa666667ac79d8ecd8b8e01ab87506e295afd38ef68a";
+        constexpr auto previous_hash = "3731a9dcb5715032760e7871e60896f138c9c0f2ad82ae73a0fa0ab9ff59f03c";
+        if (!table || read_be16(*table, 0) != 0x1463
+            || !label || to_hex(sha256(*label)) != label_hash || !previous
+            || (to_hex(sha256(*previous)) != previous_hash && to_hex(sha256(*previous)) != label_hash))
+            throw std::runtime_error("Deuteros selected empty-status source is not owned");
+        for (std::size_t index = 0; index < table->size(); ++index)
+            stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1c682U + index},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*table)[index]});
+        for (std::size_t index = 0; index < label->size(); ++index)
+            stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1d8e5U + index},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*label)[index]});
+    }
+    if (!english && !transfer_deuteros_research_none_german(load.generation, active_memory, eon_branch_memory))
+        throw std::runtime_error("Deuteros selected German Research None source is not owned");
+    if (!transfer_deuteros_research_zero_control(load.generation, english, active_memory, eon_branch_memory))
+        throw std::runtime_error("Deuteros selected Research zero control source is not owned");
+    if (!transfer_deuteros_research_after_none_marker(load.generation, english, active_memory, eon_branch_memory))
+        throw std::runtime_error("Deuteros selected Research marker source is not owned");
+    if (!transfer_deuteros_research_marker_suffix(load.generation, english, active_memory, eon_branch_memory))
+        throw std::runtime_error("Deuteros selected Research marker suffix is not owned");
     const auto copied = eon_branch_memory.apply(stream_copy);
     if (!copied.accepted) throw std::runtime_error(copied.error);
     const auto owned_stream = eon_branch_memory.read_linear_range(stream_address, stream_size);
     if (!owned_stream || to_hex(sha256(*owned_stream)) != stream_sha
-        || (*owned_stream)[0] != 0x20) {
+        || (*owned_stream)[0] != 0x11) {
         throw std::runtime_error("Deuteros Eon command candidate copy failed its source hash");
     }
 
-    // The verified $1fa00 interpreter maps opcodes $20..$8f to the
-    // unresolved local call at $1fac2->$1fbe6. Admit only this exact first
-    // opcode and retain the result as a detached candidate; the call is not run.
-    candidate.stop_before_address = 0x1fac2;
-    candidate.unresolved_call_target = 0x1fbe6;
+    // Opcode $11 consumes one operand and calls $1f9d2 at $1fa3c.
+    // Preserve the selected stream without executing the helper.
+    candidate.stop_before_address = 0x1fa3c;
+    candidate.unresolved_call_target = 0x1f9d2;
     candidate.command_stream_address = stream_address;
     candidate.command_stream_bytes = stream_size;
     candidate.command_stream_sha256 = std::string(stream_sha);
-    candidate.command_opcode = 0x20;
+    candidate.command_opcode = 0x11;
     candidate.command_opcode_address = stream_address;
-    candidate.command_call_address = 0x1fac2;
-    candidate.command_call_target = 0x1fbe6;
+    candidate.command_call_address = 0x1fa3c;
+    candidate.command_call_target = 0x1f9d2;
     candidate.evidence_scope = "title-hit-selected-command-opcode-candidate";
     candidate.provenance = "eon-native-deuteros-title-command-candidate";
     candidate.eon_command_candidate = true;
     candidate.original_command_bytes_observed = false;
+}
+
+bool DeuterosAmigaTitleInitializerEonCompatibilityService::advance_first_mask_selection(
+    DeuterosAmigaTitleInitializerEonCheckpoint& candidate, NativeRuntimeMemory& memory) {
+    const auto stream_address = title_command_stream(candidate);
+    if (!candidate.generation || !candidate.eon_command_candidate
+        || !candidate.eon_branch_only || candidate.merged_into_observed_guest_state
+        || candidate.eon_first_mask_selection_applied
+        || !stream_address
+        || candidate.command_call_address != 0x1fa3c || candidate.command_call_target != 0x1f9d2
+        || candidate.stop_before_address != 0x1fa3c
+        || candidate.unresolved_call_target != 0x1f9d2) return false;
+    const auto stream = memory.read_linear_range(stream_address, 14);
+    const auto dispatcher = memory.read_linear_range(0x1fa28, 24);
+    const auto helper = memory.read_linear_range(0x1f9d2, 26);
+    if (!stream || to_hex(sha256(*stream)) !=
+            "1bb8a19fd070dac741690775d84b202d24ab418433b235e2a44d90f97792a869"
+        || (*stream)[0] != 0x11 || (*stream)[1] != 0 || (*stream)[2] != 0x16
+        || !dispatcher || to_hex(sha256(*dispatcher)) !=
+            "14e9bf7d7420ba62ce032d75c1bea21f22679de9f2c41a0c4577307a0bce7ec3"
+        || !helper || to_hex(sha256(*helper)) !=
+            "f488d16abd19300d49deeb62d7d4227c0bdbb1b0d40b7bc305383414f1d195d3")
+        return false;
+
+    // $1f9d2 masks the operand to four bits and scales it by eight.
+    // Its saved A4 is restored, leaving the stream at the next opcode.
+    const auto pointer = 0x1f8ecU + ((*stream)[1] & 15U) * 8U;
+    NativeRuntimeEffectBatch batch{"deuteros-amiga-first-mask-selection-"
+        + std::to_string(candidate.generation), true, {{1,
+        {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1f970},
+        MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, pointer}}};
+    if (!memory.apply(batch).accepted) return false;
+    candidate.eon_first_mask_selection_applied = true;
+    candidate.first_mask_pointer_cell = 0x1f970;
+    candidate.first_mask_pointer = pointer;
+    candidate.next_command_address = stream_address + 2U;
+    candidate.next_command_opcode = (*stream)[2];
+    candidate.stop_before_address = 0x1fa1c;
+    candidate.unresolved_call_target = 0x1fb00;
+    return true;
+}
+
+bool DeuterosAmigaTitleInitializerEonCompatibilityService::advance_first_position(
+    DeuterosAmigaTitleInitializerEonCheckpoint& candidate,
+    const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
+    const auto stream_address = title_command_stream(candidate);
+    if (!stream_address || !candidate.generation || candidate.generation != graphics.generation
+        || !candidate.eon_branch_only || candidate.merged_into_observed_guest_state
+        || !candidate.eon_first_mask_selection_applied || candidate.eon_first_position_applied
+        || candidate.next_command_address != stream_address + 2U || candidate.next_command_opcode != 0x16
+        || candidate.stop_before_address != 0x1fa1c
+        || candidate.unresolved_call_target != 0x1fb00
+        || !graphics.display_base || graphics.display_byte_count != 0x7d00
+        || static_cast<std::uint64_t>(graphics.display_base) + graphics.display_byte_count
+            > 0x1000000ULL) return false;
+    const auto stream = memory.read_linear_range(stream_address, 14);
+    const auto dispatcher = memory.read_linear_range(0x1fa14, 14);
+    const auto helper = memory.read_linear_range(0x1fb00, 0x3a);
+    const auto next_dispatch = memory.read_linear_range(0x1fa4c, 12);
+    const auto mode = memory.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, 0x1f98e});
+    const auto base = memory.read_linear_range(0x1f168, 4);
+    const auto mask = memory.read_linear_range(0x1f970, 4);
+    if (!stream || to_hex(sha256(*stream)) !=
+            "1bb8a19fd070dac741690775d84b202d24ab418433b235e2a44d90f97792a869"
+        || (*stream)[2] != 0x16 || (*stream)[3] != 0x1f || (*stream)[4] != 1
+        || (*stream)[5] != 0x12
+        || !dispatcher || to_hex(sha256(*dispatcher)) !=
+            "55e167aba891ecd417db722449e0b342b07c634031fe4bf4b8a4658005884720"
+        || !helper || to_hex(sha256(*helper)) !=
+            "617e05e145ee984b224a3e2c58bcc7dfaa0cf66b91dfff98ecda2d7aca94a660"
+        || !next_dispatch || to_hex(sha256(*next_dispatch)) !=
+            "0da22550ca905c4aaf9cfd5ffaa182ce6b9c02873b600f82959bdaa26342a053"
+        || !mode || *mode != 0 || !base || read_be32(*base, 0) != graphics.display_base
+        || !mask || read_be32(*mask, 0) != candidate.first_mask_pointer
+        || candidate.first_mask_pointer != 0x1f8ec)
+        return false;
+    // The zero-mode helper computes row * 4 * $28 + column and adds
+    // the low word to the display base. ADD.W leaves its upper word intact.
+    const auto row = (*stream)[4] < 0x31 ? (*stream)[4] : 0x30U;
+    const auto offset = row * 4U * 0x28U + (*stream)[3];
+    const auto position = (graphics.display_base & 0xffff0000U)
+        | ((graphics.display_base + offset) & 0xffffU);
+    if (position < graphics.display_base
+        || static_cast<std::uint64_t>(position)
+            >= static_cast<std::uint64_t>(graphics.display_base) + graphics.display_byte_count)
+        return false;
+    NativeRuntimeEffectBatch batch{"deuteros-amiga-first-position-"
+        + std::to_string(candidate.generation), true, {{1,
+        {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1f974},
+        MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, position}}};
+    if (!memory.apply(batch).accepted) return false;
+    candidate.eon_first_position_applied = true;
+    candidate.first_position = position;
+    candidate.next_command_address = stream_address + 5U;
+    candidate.next_command_opcode = 0x12;
+    candidate.stop_before_address = 0x1fa52;
+    candidate.unresolved_call_target = 0x1fe3c;
+    return true;
+}
+
+bool DeuterosAmigaTitleInitializerEonCompatibilityService::advance_first_repeat(
+    DeuterosAmigaTitleInitializerEonCheckpoint& candidate,
+    const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
+    const auto stream_address = title_command_stream(candidate);
+    if (!stream_address || !candidate.generation || candidate.generation != graphics.generation
+        || !candidate.eon_branch_only || candidate.merged_into_observed_guest_state
+        || !candidate.eon_first_position_applied || candidate.eon_first_repeat_applied
+        || candidate.next_command_address != stream_address + 5U || candidate.next_command_opcode != 0x12
+        || candidate.stop_before_address != 0x1fa52 || candidate.unresolved_call_target != 0x1fe3c
+        || graphics.display_byte_count != 0x7d00
+        || graphics.display_base > 0x1000000U - graphics.display_byte_count) return false;
+    const auto matches = [&memory](std::uint32_t address, std::size_t size, std::string_view hash) {
+        const auto bytes = memory.read_linear_range(address, size);
+        return bytes && to_hex(sha256(*bytes)) == hash;
+    };
+    const auto stream = memory.read_linear_range(stream_address, 14);
+    const auto mode1 = memory.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, 0x1f98c});
+    const auto mode2 = memory.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, 0x1f98e});
+    const auto pointer = memory.read_linear_range(0x1f974, 4);
+    const auto base = memory.read_linear_range(0x1f168, 4);
+    const auto first = memory.read_linear_range(0x1f970, 4);
+    const auto second = memory.read_linear_range(0x1f96c, 4);
+    const auto font = memory.read_linear_range(0x1f99c, 4);
+    const auto delta = memory.read_linear_range(0x1f9a0, 4);
+    if (!stream || to_hex(sha256(*stream)) !=
+            "1bb8a19fd070dac741690775d84b202d24ab418433b235e2a44d90f97792a869"
+        || (*stream)[5] != 0x12 || (*stream)[6] != 8 || (*stream)[7] != 0x20
+        || (*stream)[8] != 0x16
+        || !matches(0x1fa4c, 12, "0da22550ca905c4aaf9cfd5ffaa182ce6b9c02873b600f82959bdaa26342a053")
+        || !matches(0x1fe3c, 24, "59c2d528a565a523205ce7506fa7e1c7ba8c26a2e6a7246c28ee5b7607f8837e")
+        || !matches(0x1fbe6, 0x3c, "cbddd93eb43c498079e7e2175f8f7d6178c357aa6b5241631e717f9037cff414")
+        || !matches(0x1fc22, 0xe8, "462ee99cb31e7973684e15bb0df26b6858f98384b888ca30671fb3928706c548")
+        || !mode1 || *mode1 || !mode2 || *mode2
+        || !pointer || read_be32(*pointer, 0) != candidate.first_position
+        || !base || read_be32(*base, 0) != graphics.display_base
+        || !first || read_be32(*first, 0) != 0x1f8ec
+        || !second || read_be32(*second, 0) != 0x1f8ec
+        || !font || read_be32(*font, 0) != 0x1f46e
+        || !delta || read_be32(*delta, 0) != 1) return false;
+    const auto glyph = memory.read_linear_range(0x1f46e, 8);
+    const auto masks = memory.read_linear_range(0x1f8ec, 8);
+    if (!glyph || !masks) return false;
+    for (const auto value : *glyph) if (value) return false;
+    for (const auto value : *masks) if (value) return false;
+
+    // $1fe3c repeats the following byte eight times. The space glyph and
+    // both selected masks are zero, so each admitted plane write is zero.
+    NativeRuntimeEffectBatch batch{"deuteros-amiga-first-repeat-"
+        + std::to_string(candidate.generation), true, {}};
+    for (std::uint32_t column = 0; column < 8; ++column)
+        for (std::uint32_t row = 0; row < 8; ++row)
+            for (std::uint32_t plane = 0; plane < 4; ++plane) {
+                const auto address = static_cast<std::uint64_t>(candidate.first_position)
+                    + column + row * 0x28U + plane * 0x1f40U;
+                if (address < graphics.display_base
+                    || address >= static_cast<std::uint64_t>(graphics.display_base) + graphics.display_byte_count
+                    || !memory.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, address}))
+                    return false;
+                batch.effects.push_back({batch.effects.size() + 1U,
+                    {NativeRuntimeAddressSpace::linear, std::nullopt, address},
+                    MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, 0});
+            }
+    const auto after = candidate.first_position + 8U;
+    batch.effects.push_back({batch.effects.size() + 1U,
+        {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1f974},
+        MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, after});
+    if (!memory.apply(batch).accepted) return false;
+    candidate.eon_first_repeat_applied = true;
+    candidate.first_repeat_pointer_after = after;
+    candidate.next_command_address = stream_address + 8U;
+    candidate.next_command_opcode = 0x16;
+    candidate.stop_before_address = 0x1fa1c;
+    candidate.unresolved_call_target = 0x1fb00;
+    return true;
+}
+
+bool DeuterosAmigaTitleInitializerEonCompatibilityService::advance_second_position(
+    DeuterosAmigaTitleInitializerEonCheckpoint& candidate,
+    const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
+    const auto stream_address = title_command_stream(candidate);
+    if (!stream_address || !candidate.generation || candidate.generation != graphics.generation
+        || !candidate.eon_branch_only || candidate.merged_into_observed_guest_state
+        || !candidate.eon_first_repeat_applied || candidate.eon_second_position_applied
+        || candidate.next_command_address != stream_address + 8U || candidate.next_command_opcode != 0x16
+        || candidate.stop_before_address != 0x1fa1c || candidate.unresolved_call_target != 0x1fb00
+        || graphics.display_byte_count != 0x7d00
+        || graphics.display_base > 0x1000000U - graphics.display_byte_count) return false;
+    const auto stream = memory.read_linear_range(stream_address, 14);
+    const auto helper = memory.read_linear_range(0x1fb00, 0x3a);
+    const auto dispatch = memory.read_linear_range(0x1fa14, 14);
+    const auto next_dispatch = memory.read_linear_range(0x1fa28, 24);
+    const auto base = memory.read_linear_range(0x1f168, 4);
+    const auto cursor = memory.read_linear_range(0x1f974, 4);
+    const auto mode = memory.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, 0x1f98e});
+    if (!stream || to_hex(sha256(*stream)) !=
+            "1bb8a19fd070dac741690775d84b202d24ab418433b235e2a44d90f97792a869"
+        || (*stream)[8] != 0x16 || (*stream)[9] != 0x1f || (*stream)[10] != 1
+        || (*stream)[11] != 0x10
+        || !helper || to_hex(sha256(*helper)) !=
+            "617e05e145ee984b224a3e2c58bcc7dfaa0cf66b91dfff98ecda2d7aca94a660"
+        || !dispatch || to_hex(sha256(*dispatch)) !=
+            "55e167aba891ecd417db722449e0b342b07c634031fe4bf4b8a4658005884720"
+        || !next_dispatch || to_hex(sha256(*next_dispatch)) !=
+            "14e9bf7d7420ba62ce032d75c1bea21f22679de9f2c41a0c4577307a0bce7ec3"
+        || !base || read_be32(*base, 0) != graphics.display_base
+        || !cursor || read_be32(*cursor, 0) != candidate.first_repeat_pointer_after
+        || candidate.first_repeat_pointer_after != candidate.first_position + 8U
+        || !mode || *mode) return false;
+    const auto position = (graphics.display_base & 0xffff0000U)
+        | ((graphics.display_base + 0xbfU) & 0xffffU);
+    if (position != candidate.first_position || position < graphics.display_base
+        || static_cast<std::uint64_t>(position) + 7U + 7U * 0x28U + 3U * 0x1f40U
+            >= static_cast<std::uint64_t>(graphics.display_base) + graphics.display_byte_count)
+        return false;
+    // The preceding repeat owns these exact writes. The second $16 resets
+    // the cursor to the same row and column using the live display base.
+    for (std::uint32_t column = 0; column < 8; ++column)
+        for (std::uint32_t row = 0; row < 8; ++row)
+            for (std::uint32_t plane = 0; plane < 4; ++plane) {
+                const auto value = memory.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt,
+                    position + column + row * 0x28U + plane * 0x1f40U});
+                if (!value || *value) return false;
+            }
+    NativeRuntimeEffectBatch batch{"deuteros-amiga-second-position-"
+        + std::to_string(candidate.generation), true, {{1,
+        {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1f974},
+        MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, position}}};
+    if (!memory.apply(batch).accepted) return false;
+    candidate.eon_second_position_applied = true;
+    candidate.second_position = position;
+    candidate.next_command_address = stream_address + 11U;
+    candidate.next_command_opcode = 0x10;
+    candidate.stop_before_address = 0x1fa30;
+    candidate.unresolved_call_target = 0x1f9b8;
+    return true;
+}
+
+bool DeuterosAmigaTitleInitializerEonCompatibilityService::advance_second_mask_selection(
+    DeuterosAmigaTitleInitializerEonCheckpoint& candidate, NativeRuntimeMemory& memory) {
+    const auto stream_address = title_command_stream(candidate);
+    if (!stream_address || !candidate.generation || !candidate.eon_branch_only || candidate.merged_into_observed_guest_state
+        || !candidate.eon_second_position_applied || candidate.eon_second_mask_selection_applied
+        || candidate.next_command_address != stream_address + 11U || candidate.next_command_opcode != 0x10
+        || candidate.stop_before_address != 0x1fa30 || candidate.unresolved_call_target != 0x1f9b8)
+        return false;
+    const auto stream = memory.read_linear_range(stream_address, 14);
+    const auto dispatch = memory.read_linear_range(0x1fa28, 24);
+    const auto helper = memory.read_linear_range(0x1f9b8, 26);
+    const auto end = memory.read_linear_range(0x1fa22, 6);
+    const auto cursor = memory.read_linear_range(0x1f974, 4);
+    const auto first = memory.read_linear_range(0x1f970, 4);
+    const auto previous = memory.read_linear_range(0x1f96c, 4);
+    if (!stream || to_hex(sha256(*stream)) !=
+            "1bb8a19fd070dac741690775d84b202d24ab418433b235e2a44d90f97792a869"
+        || (*stream)[11] != 0x10 || (*stream)[12] != 0x0c || (*stream)[13] != 0
+        || !dispatch || to_hex(sha256(*dispatch)) !=
+            "14e9bf7d7420ba62ce032d75c1bea21f22679de9f2c41a0c4577307a0bce7ec3"
+        || !helper || to_hex(sha256(*helper)) !=
+            "d15a4fe158160fd3aee3a439755fa108a403d09bd0d92c72ce0fea3505c1f3e5"
+        || !end || to_hex(sha256(*end)) !=
+            "55feac07a969da90211649ed8663b9e4429dde6ffd8fa19f9007c7876fdbd43c"
+        || !cursor || read_be32(*cursor, 0) != candidate.second_position
+        || !first || read_be32(*first, 0) != candidate.first_mask_pointer
+        || candidate.first_mask_pointer != 0x1f8ec
+        || !previous || (read_be32(*previous, 0) != 0x1f8ec
+            && !(candidate.title_action_candidate && candidate.selected_selector_index == 7
+                && candidate.selected_selector_identity == 4 && candidate.selected_action_target == 0x20cfe
+                && candidate.eon_first_repeat_applied && read_be32(*previous, 0) == 0x1f964))) return false;
+    const auto pointer = 0x1f8ecU + ((*stream)[12] & 15U) * 8U;
+    NativeRuntimeEffectBatch batch{"deuteros-amiga-second-mask-selection-"
+        + std::to_string(candidate.generation), true, {{1,
+        {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1f96c},
+        MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, pointer}}};
+    if (!memory.apply(batch).accepted) return false;
+    candidate.eon_second_mask_selection_applied = true;
+    candidate.second_mask_pointer = pointer;
+    candidate.next_command_address = stream_address + 13U;
+    candidate.next_command_opcode = 0;
+    candidate.stop_before_address = 0x1fa26;
+    candidate.unresolved_call_target = 0;
+    return true;
+}
+
+bool DeuterosAmigaTitleInitializerEonCompatibilityService::advance_interpreter_return(
+    DeuterosAmigaTitleInitializerEonCheckpoint& candidate, const NativeRuntimeMemory& memory) {
+    const auto stream_address = title_command_stream(candidate);
+    if (!stream_address || !candidate.generation || !candidate.eon_branch_only || candidate.merged_into_observed_guest_state
+        || !candidate.eon_second_mask_selection_applied || candidate.eon_interpreter_return_completed
+        || candidate.next_command_address != stream_address + 13U || candidate.next_command_opcode != 0
+        || candidate.stop_before_address != 0x1fa26 || candidate.unresolved_call_target != 0
+        || candidate.local_entry_address != 0x20e18 || candidate.local_return_address != 0x20d04
+        || candidate.write_values[0] != 0) return false;
+    const auto matches = [&memory](std::uint32_t address, std::size_t size, std::string_view hash) {
+        const auto bytes = memory.read_linear_range(address, size);
+        return bytes && to_hex(sha256(*bytes)) == hash;
+    };
+    const auto selector = memory.read_linear_range(0x13006, 2);
+    const auto base = memory.read_linear_range(0x1f97c, 4);
+    const auto word = memory.read_linear_range(0x1c674, 2);
+    const auto first = memory.read_linear_range(0x1f970, 4);
+    const auto second = memory.read_linear_range(0x1f96c, 4);
+    const bool english = stream_address == 0x1d6b7;
+    if (!matches(stream_address, 14, "1bb8a19fd070dac741690775d84b202d24ab418433b235e2a44d90f97792a869")
+        || !matches(0x1fa00, 42, "0612ff2c576b5c87364bd5c52c597ccef5575583670e69c9b9bd595b967ba4e2")
+        || !matches(0x1fb9a, 24, "173ecec3e880b6b6d9022567622548e25629dd23d671f6f8f9e46fe700edcbbb")
+        || !matches(0x20cfe, 6, "55cd6e6c47f0da951f9106ee407f016b66a2960ca6a7c5b32733f366cf25c49c")
+        || !matches(0x20e18, 0x52, local_prefix_sha256)
+        || !matches(0x20e66, 26, "cc1fbc6e1ad32bfbba90827df243281dbd10a936163356c2d9eb9c1cd62fd6e9")
+        || !selector || read_be16(*selector, 0) != 0
+        || !base || read_be32(*base, 0) != 0x1c482
+        || !word || read_be16(*word, 0) != (english ? 0x1235 : 0x1385)
+        || !first || read_be32(*first, 0) != 0x1f8ec
+        || !second || read_be32(*second, 0) != 0x1f94c) return false;
+    // The dispatcher saves D0=$f9, the zero terminator returns through
+    // $1fbae/$1fbb0, and $20e70 reloads the selector before adding $a0.
+    // These are derived control-flow values, not observed CPU registers.
+    candidate.eon_interpreter_return_completed = true;
+    candidate.restored_dispatch_index = 0xf9;
+    candidate.next_initializer_index = 0xa0;
+    candidate.stop_before_address = 0x20e7a;
+    candidate.unresolved_call_target = 0x1ff08;
+    return true;
+}
+
+bool DeuterosAmigaTitleInitializerEonCompatibilityService::advance_initializer_dispatch(
+    DeuterosAmigaTitleInitializerEonCheckpoint& candidate, const NativeRuntimeMemory& active_memory,
+    NativeRuntimeMemory& branch) {
+    if (&active_memory == &branch || !candidate.generation || !candidate.eon_branch_only
+        || candidate.merged_into_observed_guest_state || !candidate.eon_interpreter_return_completed
+        || candidate.eon_initializer_dispatch_completed || candidate.next_initializer_index != 0xa0
+        || candidate.stop_before_address != 0x20e7a || candidate.unresolved_call_target != 0x1ff08)
+        return false;
+    // Selector 1 leaves the original English workspace in place. Select
+    // the bounded source by its full hash without claiming a language copy.
+    const auto workspace = active_memory.read_linear_range(0x1c482, 0x2880);
+    if (!workspace) return false;
+    const auto workspace_hash = to_hex(sha256(*workspace));
+    const bool english = workspace_hash ==
+        "d4e326ca31eb31ddeebbae80aa3e4c8e42cc1b2419f68846760daa796d048d2b";
+    if (!english && workspace_hash !=
+        "b6885b91b1d9b55a7ad3484afc1ab655b9efe49a74a72d55f2edb86be9065626") return false;
+    const std::uint32_t stream_address = english ? 0x1ecb9U : 0x1ecb6U;
+    const auto word = active_memory.read_linear_range(0x1e9c2, 2);
+    const auto stream = active_memory.read_linear_range(stream_address, 16);
+    const auto cursor = branch.read_linear_range(0x1f974, 4);
+    const auto base = branch.read_linear_range(0x1f168, 4);
+    const auto first = branch.read_linear_range(0x1f970, 4);
+    const auto second = branch.read_linear_range(0x1f96c, 4);
+    const auto mode1 = branch.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, 0x1f98c});
+    const auto mode2 = branch.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, 0x1f98e});
+    const auto matches = [&branch](std::uint32_t address, std::size_t size, std::string_view hash) {
+        const auto bytes = branch.read_linear_range(address, size);
+        return bytes && to_hex(sha256(*bytes)) == hash;
+    };
+    if (!word || read_be16(*word, 0) != (english ? 0x0437 : 0x0434)
+        || !stream || to_hex(sha256(*stream)) !=
+            "0bbe24e4d24946bbd6f801903feff2f98a43ce3b2bb832fb017d9bcd5dd664f0"
+        || (*stream)[0] != 0xd1
+        || !matches(0x1ff08, 48, "c350ba9939287210c6b0a0d875261584edd03595948154414a0c4521b7884714")
+        || !matches(0x1ff38, 40, "25e054690ae42d35208f22865d497ff21c41575bc46ca941b0fcd3691085d759")
+        || !matches(0x1fede, 16, "0c83d6d907159b6becdacff3091408f725e8c78da5b53672cb34a7edfb2ab35a")
+        || !matches(0x1f60e, 8, "a182998b2d2fba07b7f955472d45ffb1ea77201f453358f9e69ec71710038f56")
+        || !matches(0x1fbe6, 0x3c, "cbddd93eb43c498079e7e2175f8f7d6178c357aa6b5241631e717f9037cff414")
+        || !base || !cursor || read_be32(*cursor, 0) != candidate.second_position
+        || !first || read_be32(*first, 0) != 0x1f8ec
+        || !second || read_be32(*second, 0) != 0x1f94c
+        || !mode1 || *mode1 || !mode2 || *mode2) return false;
+    const auto display_base = read_be32(*base, 0);
+    if (!display_base || candidate.second_position !=
+        ((display_base & 0xffff0000U) | ((display_base + 0xbfU) & 0xffffU))) return false;
+    const auto lookup = branch.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, 0x1fedeU + ((*stream)[0] >> 4U)});
+    if (!lookup || *lookup != 0x74) return false;
+    const auto glyph = static_cast<std::uint8_t>(*lookup - 0x20U);
+    NativeRuntimeEffectBatch batch{"deuteros-amiga-initializer-dispatch-"
+        + std::to_string(candidate.generation), true, {}};
+    for (const auto& range : {std::pair{0x1e9c2U, &*word}, std::pair{stream_address, &*stream}})
+        for (std::size_t i = 0; i < range.second->size(); ++i)
+            batch.effects.push_back({batch.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::linear, std::nullopt, range.first + i},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*range.second)[i]});
+    if (!branch.apply(batch).accepted) return false;
+    // The compressed byte's high nibble selects the first glyph. Leave the
+    // glyph call pending until the complete text has a localization mapping.
+    candidate.eon_initializer_dispatch_completed = true;
+    candidate.initializer_dispatch_target = stream_address;
+    candidate.pending_glyph_source = stream_address;
+    candidate.pending_glyph_code = glyph;
+    candidate.pending_glyph_destination = candidate.second_position;
+    candidate.stop_before_address = 0x1ff50;
+    candidate.unresolved_call_target = 0x1fbe6;
+    return true;
 }
 
 void DeuterosAmigaTitleInitializerEonCompatibilityService::initialize_prefix(

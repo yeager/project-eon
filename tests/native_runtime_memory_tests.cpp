@@ -6,8 +6,249 @@
 #include <array>
 #include <cassert>
 #include <cstdint>
+#include <map>
+#include <random>
 
 int main() {
+    {
+        using Space = eon::NativeRuntimeAddressSpace;
+        using Width = eon::MemoryTransferElementWidth;
+        using Order = eon::NativeRuntimeByteOrder;
+        using Location = eon::NativeRuntimeLocation;
+        eon::NativeRuntimeMemory memory(0x100000);
+        const auto location = [](std::uint64_t at) { return Location{Space::linear, std::nullopt, at}; };
+        assert(memory.apply({"before-invalidation", true, {
+            {1, location(0xffe), Width::longword, Order::big_endian, 0x12345678},
+            {2, location(0x1002), Width::word, Order::big_endian, 0xabcd}
+        }}).accepted);
+        const auto previous = memory;
+        eon::NativeRuntimeEffectBatch batch{"forget-unknown", true, {
+            {1, location(0x1003), Width::byte, Order::big_endian, 0xee}
+        }};
+        batch.invalidate_linear_ranges = {{0xfff, 4}};
+        assert(memory.apply(batch).accepted);
+        assert(memory.read_byte(location(0xffe)) == 0x12);
+        for (std::uint64_t at = 0xfff; at < 0x1003; ++at) assert(!memory.read_byte(location(at)));
+        assert(memory.read_byte(location(0x1003)) == 0xee);
+        assert(previous.read_byte(location(0x1000)) == 0x56);
+        assert(!memory.apply(batch).accepted);
+        const auto checksum = memory.checksum();
+        batch.id = "invalid-overlap";
+        batch.invalidate_linear_ranges = {{0x1002, 2}};
+        assert(!memory.apply(batch).accepted);
+        batch.id = "invalid-ranges";
+        batch.invalidate_linear_ranges = {{0xfff, 2}, {0x1000, 2}};
+        assert(!memory.apply(batch).accepted);
+        batch.id = "invalid-display";
+        batch.invalidate_linear_ranges = {{0x9ffff, 2}};
+        assert(!memory.apply(batch).accepted);
+        batch.id = "invalid-bound";
+        batch.invalidate_linear_ranges = {{0xfffff, 2}};
+        assert(!memory.apply(batch).accepted && memory.checksum() == checksum);
+        batch.id = "forget-only";
+        batch.effects.clear();
+        batch.invalidate_linear_ranges = {{0xffe, 1}};
+        assert(memory.apply(batch).accepted && !memory.read_byte(location(0xffe)));
+    }
+    {
+        using Space = eon::NativeRuntimeAddressSpace;
+        using Width = eon::MemoryTransferElementWidth;
+        using Order = eon::NativeRuntimeByteOrder;
+        using Location = eon::NativeRuntimeLocation;
+        eon::NativeRuntimeMemory memory;
+        std::map<Location, std::uint8_t> reference;
+        std::mt19937 random(17);
+        for (unsigned batch = 0; batch < 80; ++batch) {
+            const Location location{Space::linear, std::nullopt, random() % 16384U};
+            const auto value = static_cast<std::uint8_t>(random());
+            auto snapshot = memory;
+            const auto prior = snapshot.read_byte(location);
+            const auto before = snapshot.checksum();
+            const auto id = "cow-" + std::to_string(batch);
+            assert(memory.apply({id, true, {{1, location, Width::byte, Order::big_endian, value}}}).accepted);
+            reference[location] = value;
+            assert(snapshot.checksum() == before);
+            assert(snapshot.read_byte(location) == prior);
+            assert(memory.read_byte(location) == value);
+            assert(!memory.apply({id, true, {{1, location, Width::byte, Order::big_endian, 0}}}).accepted);
+            const auto cells = memory.checkpoint().initialized_bytes;
+            assert(cells.size() == reference.size());
+            std::uint64_t reference_checksum = 1469598103934665603ULL;
+            const auto mix = [&](const std::uint8_t byte) {
+                reference_checksum ^= byte;
+                reference_checksum *= 1099511628211ULL;
+            };
+            auto expected = reference.begin();
+            for (const auto& cell : cells) {
+                assert(cell.location == expected->first && cell.value == expected->second);
+                mix(static_cast<std::uint8_t>(expected->first.address_space));
+                mix(0);
+                for (unsigned shift = 0; shift < 64; shift += 8)
+                    mix(static_cast<std::uint8_t>(expected->first.offset >> shift));
+                mix(expected->second);
+                ++expected;
+            }
+            assert(memory.checksum() == reference_checksum);
+        }
+    }
+    {
+        eon::NativeRuntimeMemory memory;
+        using Space = eon::NativeRuntimeAddressSpace;
+        using Width = eon::MemoryTransferElementWidth;
+        using Order = eon::NativeRuntimeByteOrder;
+        assert(memory.apply({"unordered-pages", true, {
+            {1, {Space::linear, std::nullopt, 0x2000}, Width::byte, Order::little_endian, 0x55},
+            {2, {Space::linear, std::nullopt, 0xfff}, Width::word, Order::big_endian, 0x1234},
+            {3, {Space::linear, std::nullopt, 0x10}, Width::byte, Order::little_endian, 0x77}
+        }}).accepted);
+        assert((memory.read_linear_range(0xfff, 2)
+            == std::optional{std::vector<std::uint8_t>{0x12, 0x34}}));
+        const auto before = memory.checkpoint();
+        assert(!memory.apply({"unordered-overlap", true, {
+            {1, {Space::linear, std::nullopt, 0x1000}, Width::byte, Order::little_endian, 1},
+            {2, {Space::linear, std::nullopt, 0xfff}, Width::word, Order::big_endian, 0xabcd}
+        }}).accepted);
+        assert(memory.checkpoint().initialized_bytes == before.initialized_bytes);
+    }
+    {
+        eon::NativeRuntimeMemory memory;
+        using Space = eon::NativeRuntimeAddressSpace;
+        using Width = eon::MemoryTransferElementWidth;
+        using Order = eon::NativeRuntimeByteOrder;
+        assert(memory.display_revision() == 0);
+        assert(memory.apply({"display-cell-ranges", true, {
+            {1, {Space::linear, std::nullopt, 0x9ffff}, Width::byte, Order::little_endian, 1},
+            {2, {Space::linear, std::nullopt, 0xa0000}, Width::byte, Order::little_endian, 2},
+            {3, {Space::linear, std::nullopt, 0xafa00}, Width::byte, Order::little_endian, 3},
+            {4, {Space::dos_segmented, 0x9000, 0xffff}, Width::byte, Order::little_endian, 4},
+            {5, {Space::dos_segmented, 0x9001, 0xfff0}, Width::byte, Order::little_endian, 5},
+            {6, {Space::dos_segmented, 0xa000, 0}, Width::byte, Order::little_endian, 6},
+            {7, {Space::dos_segmented, 0xafa0, 0}, Width::byte, Order::little_endian, 7},
+            {8, {Space::ega_planar, 3, 0xffff}, Width::byte, Order::little_endian, 8},
+            {9, {Space::dos_segmented, 0x1000, 0}, Width::byte, Order::little_endian, 9}
+        }}).accepted);
+        const auto cells = memory.display_cells();
+        assert(cells.size() == 2);
+        assert(cells[0].value == 6 && cells[1].value == 8);
+        assert(memory.revision() == 1 && memory.checkpoint().initialized_bytes.size() == 9);
+        assert(memory.display_revision() == 1);
+        auto snapshot = memory;
+        assert(memory.apply({"non-display", true, {
+            {1, {Space::linear, std::nullopt, 0x1234}, Width::byte, Order::little_endian, 10}
+        }}).accepted);
+        assert(memory.display_revision() == 1 && memory.revision() == 2);
+        assert(memory.apply({"display-update", true, {
+            {1, {Space::linear, std::nullopt, 0xa0000}, Width::byte, Order::little_endian, 11}
+        }}).accepted);
+        assert(memory.display_revision() == 2 && snapshot.display_revision() == 1);
+        assert(!memory.apply({"display-update", true, {
+            {1, {Space::linear, std::nullopt, 0xa0000}, Width::byte, Order::little_endian, 12}
+        }}).accepted && memory.display_revision() == 2);
+        assert(memory.read_dos_owned_byte(0xa000, 0) == 11);
+        assert(memory.apply({"display-alias-update", true, {
+            {1, {Space::dos_segmented, 0x9fff, 0x10}, Width::byte, Order::little_endian, 42}
+        }}).accepted);
+        assert(memory.read_dos_owned_byte(0xa000, 0) == 42);
+        assert(memory.read_dos_owned_byte(0x9fff, 0x10) == 42);
+        assert(memory.read_byte({Space::linear, std::nullopt, 0xa0000}) == 11);
+        assert(memory.read_byte({Space::dos_segmented, 0xa000, 0}) == 6);
+        assert(snapshot.read_dos_owned_byte(0xa000, 0) == 6);
+        assert(memory.apply({"display-batch-order", true, {
+            {1, {Space::dos_segmented, 0x9fff, 0x10}, Width::byte, Order::little_endian, 43},
+            {2, {Space::linear, std::nullopt, 0xa0000}, Width::byte, Order::little_endian, 44},
+            {3, {Space::dos_segmented, 0xa000, 0}, Width::byte, Order::little_endian, 45}
+        }}).accepted);
+        assert(memory.read_dos_owned_byte(0x9fff, 0x10) == 45);
+        assert(memory.read_dos_owned_byte(0xa000, 0) == 45);
+    }
+    {
+        eon::NativeRuntimeMemory aperture;
+        using Space = eon::NativeRuntimeAddressSpace;
+        using Width = eon::MemoryTransferElementWidth;
+        using Order = eon::NativeRuntimeByteOrder;
+        assert(!aperture.read_byte({Space::ega_planar, 2, 0xb218}));
+        assert(aperture.apply({"ega-offscreen-owned", true, {
+            {1, {Space::ega_planar, 2, 0xb218}, Width::byte, Order::little_endian, 0x42},
+            {2, {Space::ega_planar, 2, 0xffff}, Width::byte, Order::little_endian, 0x24}
+        }}).accepted);
+        assert(aperture.read_byte({Space::ega_planar, 2, 0xb218}) == 0x42);
+        assert(!aperture.apply({"ega-aperture-overflow", true, {
+            {1, {Space::ega_planar, 2, 0xffff}, Width::word, Order::little_endian, 0x1234}
+        }}).accepted);
+    }
+    {
+        eon::NativeRuntimeMemory dos;
+        using Space = eon::NativeRuntimeAddressSpace;
+        using Width = eon::MemoryTransferElementWidth;
+        using Order = eon::NativeRuntimeByteOrder;
+        assert(dos.apply({"dos-alias-source", true, {
+            {1, {Space::dos_segmented, 0x1000, 0x20}, Width::byte, Order::little_endian, 0x42}
+        }}).accepted);
+        assert(dos.read_dos_owned_byte(0x1002, 0) == 0x42);
+        assert(!dos.read_dos_owned_byte(0x1002, 1));
+        assert(!dos.read_dos_owned_byte(0xffff, 0x10));
+        assert(dos.apply({"dos-alias-conflict", true, {
+            {1, {Space::dos_segmented, 0x1001, 0x10}, Width::byte, Order::little_endian, 0x43}
+        }}).accepted);
+        assert(!dos.read_dos_owned_byte(0x1002, 0));
+    }
+    {
+        using Space = eon::NativeRuntimeAddressSpace;
+        using Width = eon::MemoryTransferElementWidth;
+        using Order = eon::NativeRuntimeByteOrder;
+        eon::NativeRuntimeMemory memory;
+        assert(memory.apply({"old-allocation", true, {
+            {1, {Space::dos_segmented, 0x1000, 0x21}, Width::byte, Order::little_endian, 1},
+            {2, {Space::dos_segmented, 0x1002, 1}, Width::byte, Order::little_endian, 2},
+            {3, {Space::dos_segmented, 0x1000, 0x30}, Width::byte, Order::little_endian, 3},
+            {4, {Space::linear, std::nullopt, 0x10021}, Width::byte, Order::little_endian, 4}
+        }}).accepted);
+        const auto snapshot = memory;
+        eon::NativeRuntimeEffectBatch replacement{"replacement", true, {
+            {1, {Space::dos_segmented, 0x1002, 0}, Width::byte, Order::little_endian, 9}
+        }};
+        replacement.replace_dos_ranges = {{0x10020, 0x10}};
+        auto invalid = replacement;
+        invalid.replace_dos_ranges = {{0xfffff, 2}};
+        assert(!memory.apply(invalid).accepted);
+        assert(memory.read_byte({Space::dos_segmented, 0x1000, 0x21}) == 1);
+        assert(memory.apply(replacement).accepted);
+        assert(!memory.read_byte({Space::dos_segmented, 0x1000, 0x21}));
+        assert(!memory.read_byte({Space::dos_segmented, 0x1002, 1}));
+        assert(!memory.read_dos_owned_byte(0x1000, 0x21));
+        assert(memory.read_dos_owned_byte(0x1000, 0x20) == 9);
+        assert(memory.read_byte({Space::dos_segmented, 0x1000, 0x30}) == 3);
+        assert(memory.read_byte({Space::linear, std::nullopt, 0x10021}) == 4);
+        assert(snapshot.read_byte({Space::dos_segmented, 0x1002, 1}) == 2);
+    }
+    {
+        eon::DeuterosAmigaTitlePlanarSurface surface;
+        std::array<std::uint32_t, 32> addresses{};
+        std::array<std::uint8_t, 32> values{};
+        for (std::uint32_t row = 0; row < 8; ++row) {
+            for (std::uint32_t plane = 0; plane < 4; ++plane) {
+                addresses[row * 4 + plane] = 0xb5f0 + row * 0x28 + plane * 0x1f40;
+            }
+        }
+        std::array<eon::RgbColor, 16> palette{};
+        palette[0].red = 42;
+        assert(!surface.snapshot(palette, 1));
+        assert(surface.apply(addresses, values, 1).accepted);
+        const auto first = surface.snapshot(palette, 2);
+        assert(first && first->rgba[0] == 42 && first->runtime_memory_checksum == 2);
+        const auto repeated = surface.snapshot(palette, 3);
+        assert(repeated && repeated->rgba == first->rgba && repeated->runtime_memory_checksum == 3);
+        palette[0].red = 17;
+        const auto recolored = surface.snapshot(palette, 3);
+        assert(recolored && recolored->rgba[0] == 17);
+        assert(recolored->palette_rgb4_sha256 != first->palette_rgb4_sha256);
+        assert(recolored->last_command_generation == first->last_command_generation);
+        values[0] = 0x80;
+        assert(surface.apply(addresses, values, 2).accepted);
+        palette[1].green = 29;
+        const auto updated = surface.snapshot(palette, 4);
+        assert(updated && updated->rgba[1] == 29 && updated->last_command_generation == 2);
+    }
     eon::BoundedMemoryTransferSession transfer({
         0x38a28,0x26cc0,0x1c482,4,4,2,2,
         eon::MemoryTransferElementWidth::longword,0x1000000});
@@ -79,6 +320,9 @@ int main() {
         1,{eon::NativeRuntimeAddressSpace::linear,std::nullopt,0x800},
         eon::MemoryTransferElementWidth::byte,eon::NativeRuntimeByteOrder::little_endian,0x11}}};
     assert(overwrite_memory.apply(initial_byte).accepted);
+    const auto before_overwrite_snapshot = overwrite_memory;
+    const auto initial_checksum = overwrite_memory.checksum();
+    assert(initial_checksum == overwrite_memory.checkpoint().checksum);
     const eon::NativeRuntimeEffectBatch overwrite_and_add{"overwrite-and-add",true,{
         {1,{eon::NativeRuntimeAddressSpace::linear,std::nullopt,0x800},
             eon::MemoryTransferElementWidth::byte,eon::NativeRuntimeByteOrder::little_endian,0x22},
@@ -86,6 +330,12 @@ int main() {
             eon::MemoryTransferElementWidth::byte,eon::NativeRuntimeByteOrder::little_endian,0x33},
     }};
     assert(overwrite_memory.apply(overwrite_and_add).accepted);
+    assert(before_overwrite_snapshot.read_byte(
+        {eon::NativeRuntimeAddressSpace::linear,std::nullopt,0x800}) == 0x11);
+    assert(!before_overwrite_snapshot.read_byte(
+        {eon::NativeRuntimeAddressSpace::linear,std::nullopt,0x801}));
+    assert(overwrite_memory.checksum() != initial_checksum);
+    assert(overwrite_memory.checksum() == overwrite_memory.checkpoint().checksum);
     assert(overwrite_memory.read_byte({eon::NativeRuntimeAddressSpace::linear,std::nullopt,0x800})==0x22
         &&overwrite_memory.read_byte({eon::NativeRuntimeAddressSpace::linear,std::nullopt,0x801})==0x33);
     const auto before_replay=overwrite_memory.checkpoint();
@@ -94,6 +344,37 @@ int main() {
     assert(after_replay.initialized_bytes==before_replay.initialized_bytes
         &&after_replay.applied_batch_count==before_replay.applied_batch_count
         &&after_replay.checksum==before_replay.checksum);
+
+    // Sorted, reverse and alternating IDs exercise rotations and snapshots.
+    // A branch must retain its own replay history after either side advances.
+    eon::NativeRuntimeMemory history;
+    eon::NativeRuntimeEffectBatch history_batch = initial_byte;
+    for (unsigned i = 0; i < 2048; ++i) {
+        history_batch.id = "ascending-" + std::to_string(10000U + i);
+        assert(history.apply(history_batch).accepted);
+    }
+    auto history_branch = history;
+    for (unsigned i = 0; i < 2048; ++i) {
+        history_batch.id = "descending-" + std::to_string(12000U - i);
+        assert(history.apply(history_batch).accepted);
+        history_batch.id = "alternating-" + std::to_string(i ^ (i >> 1U));
+        assert(history_branch.apply(history_batch).accepted);
+    }
+    assert(history.revision() == 4096 && history_branch.revision() == 4096);
+    history_batch.id = "ascending-10000";
+    assert(!history.apply(history_batch).accepted && !history_branch.apply(history_batch).accepted);
+    history_batch.id = "descending-12000";
+    assert(!history.apply(history_batch).accepted && history_branch.apply(history_batch).accepted);
+    history_batch.id = "alternating-0";
+    assert(history.apply(history_batch).accepted && !history_branch.apply(history_batch).accepted);
+    for (unsigned i = 0; i < 2048; ++i) {
+        history_batch.id = "ascending-" + std::to_string(10000U + i);
+        assert(!history.apply(history_batch).accepted && !history_branch.apply(history_batch).accepted);
+        history_batch.id = "descending-" + std::to_string(12000U - i);
+        assert(!history.apply(history_batch).accepted);
+        history_batch.id = "alternating-" + std::to_string(i ^ (i >> 1U));
+        assert(!history_branch.apply(history_batch).accepted);
+    }
 
     eon::MillenniumDosExternalTransferAdmission bdf_transfer(
         eon::MillenniumDosExternalTransferKind::bdf_mode_two_jump);
@@ -154,6 +435,27 @@ int main() {
         incomplete_patch_memory,patch_base,6,title_palette));
     assert(!eon::decode_deuteros_amiga_title_planar_patch(
         patch_memory.checkpoint(),0x60000,6,title_palette));
+
+    // The Eon display allocation may be relocated independently of the
+    // historical address. A missing plane must not produce opaque pixels.
+    auto relocated = patch_memory.checkpoint();
+    constexpr std::uint32_t relocation = 0x80000;
+    for (auto& cell : relocated.initialized_bytes) cell.location.offset += relocation;
+    const auto owned_surface = eon::decode_deuteros_amiga_owned_title_surface(
+        relocated, 0xb5f0 + relocation, 6, 1, title_palette);
+    const auto pixel_offset = static_cast<std::size_t>(10 * 320 + 16);
+    assert(owned_surface && owned_surface->decoded_pixel_count == 64
+        && owned_surface->initialized_plane_byte_count == 32
+        && owned_surface->color_indices[pixel_offset] == patch->color_indices[0]
+        && owned_surface->rgba[pixel_offset * 4 + 3] == 0xff
+        && owned_surface->valid_pixels[0] == 0
+        && owned_surface->display_trace_bitplanes_sha256.empty());
+    relocated.initialized_bytes.pop_back();
+    const auto partial_surface = eon::decode_deuteros_amiga_owned_title_surface(
+        relocated, 0xb5f0 + relocation, 6, 1, title_palette);
+    assert(partial_surface && partial_surface->decoded_pixel_count == 56);
+    assert(!eon::decode_deuteros_amiga_owned_title_surface(
+        relocated, 0xb5f0 + relocation, 0, 1, title_palette));
 
     // The native presentation backing retains every admitted patch rather
     // than exposing only the most recent glyph. Missing pixels remain

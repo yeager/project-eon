@@ -670,3 +670,456 @@ msgstr "CIBLES DU TITRE : 640={small}; 1280={large}"
 
 msgid "OPENING TARGETS: 640={small}/{total}; 1280={large}/{total}"
 msgstr "CIBLES D'OUVERTURE : 640={small}/{total}; 1280={large}/{total}"
+msgid "1: DOS   2: DEUTEROS"
+msgstr "1: DOS   2: DEUTEROS"
+
+msgid "English"
+msgstr "Anglais"
+
+msgid "French"
+msgstr "Français"
+
+msgid "German"
+msgstr "Allemand"
+
+msgid "Analysis:"
+msgstr "Analyse :"
+
+msgid "Terra incognita"
+msgstr "Terre inconnue"
+
+msgid "Probe required."
+msgstr "Sonde requise."
+
+msgid "Collating data."
+msgstr "Compilation des données."
+
+msgid "."
+msgstr "."
+
+msgid "THE SUN"
+msgstr "LE SOLEIL"
+
+msgid "@1991 i.r.bird. v1(French)"
+msgstr "@1991 i.r.bird. v1(français)"
+
+msgid "@1991 i.r.bird v1 (German)"
+msgstr "@1991 i.r.bird v1 (allemand)"
+
+msgid "Bulletin board."
+msgstr "Tableau d’affichage."
+
+msgid "Orbit achieved"
+msgstr "Orbite atteinte"
+
+msgid "Press left button to continue…"
+msgstr "Appuyez sur le bouton gauche pour continuer…"
+
+msgid "Special bulletin."
+msgstr "Bulletin spécial."
+
+msgid "Press space bar to continue…"
+msgstr "Appuyez sur la barre d’espace pour continuer…"
+
+msgid "None"
+msgstr "Aucun"
+
+msgid "Progress:   %"
+msgstr "Progression:   %"
+
+msgid "Power source:"
+msgstr "Source d’énergie :"
+
+msgid "Output:"
+msgstr "Production :"
+
+msgid "Demand:"
+msgstr "Demande :"
+
+msgid "Stores"
+msgstr "Stocks"
+
+msgid "MkI"
+msgstr "MkI"
+
+msgid "Mk2"
+msgstr "Mk2"
+
+msgid "Mk3"
+msgstr "Mk3"
+
+msgid "Mk4"
+msgstr "Mk4"
+
+msgid "Mk5"
+msgstr "Mk5"
+
+msgid "Mk6"
+msgstr "Mk6"
+
+msgid "Mk7"
+msgstr "Mk7"
+
+msgid "Mk8"
+msgstr "Mk8"
+
+msgid "Mk9"
+msgstr "Mk9"
+
+msgid "MkI0"
+msgstr "MkI0"
+
+msgid "Earth City"
+msgstr "Cité terrestre"
+
+msgid "Batteries"
+msgstr "Accumulateurs"
+
+msgid "kW"
+msgstr "kW"
+
+msgid "Space"
+msgstr "Espace"
+
+msgid "Orbital"
+msgstr "Station orbitale"
+
+msgid "City"
+msgstr "Ville"
+
+msgid "Colony"
+msgstr "Colonie"
+
+msgid "% complete"
+msgstr "% terminé"
+
+msgid "Team working."
+msgstr "L’équipe travaille."
+
+msgid "Project is"
+msgstr "Le projet est"
+
+msgid "Nodules:"
+msgstr "Nodules :"
+
+msgid "Atmosphere:"
+msgstr "Atmosphère :"
+
+msgid "Life type:"
+msgstr "Type de vie :"
+
+msgid "Capacity:"
+msgstr "Capacité :"
+
+msgid "Population:"
+msgstr "Population :"
+
+msgid "Iron"
+msgstr "Fer"
+
+msgid "Human"
+msgstr "Humaine"
+
+msgid "Fail safe"
+msgstr "Sécurité intégrée"
+
+msgid "Lock out"
+msgstr "Verrouillage"
+msgid "Hydrogen"
+msgstr "Hydrogène"
+
+msgid "Oxygen"
+msgstr "Oxygène"
+
+msgid "Water"
+msgstr "Eau"
+
+msgid "Nitrogen"
+msgstr "Azote"
+
+msgid "Methane"
+msgstr "Méthane"
+
+msgid "Sulphur"
+msgstr "Soufre"
+
+msgid "Titanium"
+msgstr "Titane"
+
+msgid "Aluminium"
+msgstr "Aluminium"
+
+msgid "Copper"
+msgstr "Cuivre"
+
+msgid "Silica"
+msgstr "Silice"
+
+msgid "Silver"
+msgstr "Argent"
+
+msgid "Chromium"
+msgstr "Chrome"
+
+msgid "Platinum"
+msgstr "Platine"
+
+msgid "Uranium"
+msgstr "Uranium"
+
+msgid "Tonnes"
+msgstr "Tonnes"
+
+msgid "Requirements"
+msgstr "Besoins"
+
+msgid "Power:"
+msgstr "Puissance :"
+
+msgid "Lifeform:"
+msgstr "Forme de vie :"
+
+msgid "Atmosphere is mostly"
+msgstr "L’atmosphère est surtout composée de"
+
+msgid "vacuous"
+msgstr "vide"
+
+msgid "so mutation"
+msgstr "donc la mutation"
+
+msgid "is not possible."
+msgstr "est impossible."
+
+msgid "will be inevitable."
+msgstr "sera inévitable."
+
+msgid "Resource analysis:"
+msgstr "Analyse des ressources :"
+
+msgid "Deposits of"
+msgstr "Gisements de"
+
+msgid "in unknown quantities"
+msgstr "en quantités inconnues"
+
+msgid "Colony established."
+msgstr "Colonie établie."
+
+msgid "Complete!"
+msgstr "Terminé !"
+
+msgid "Running"
+msgstr "En cours"
+
+msgid "Idle"
+msgstr "Inactif"
+
+msgid "Suspended"
+msgstr "Suspendu"
+
+msgid "Material"
+msgstr "Matériau"
+
+msgid "Shortage"
+msgstr "Pénurie"
+
+msgid "Empty"
+msgstr "Vide"
+
+msgid "Unknown"
+msgstr "Inconnu"
+
+msgid "Production"
+msgstr "Production"
+
+msgid "Hydrogoid"
+msgstr "Hydrogoïde"
+
+msgid "Martian"
+msgstr "Martien"
+
+msgid "Nitroid"
+msgstr "Nitroïde"
+
+msgid "Methanoid"
+msgstr "Méthanoïde"
+
+msgid "Sulphuroid"
+msgstr "Sulphuroïde"
+
+msgid "News Bulletins"
+msgstr "Bulletins d’actualité"
+
+msgid "Report"
+msgstr "Rapport"
+
+msgid "Probe"
+msgstr "Sonde"
+
+msgid "Grazer"
+msgstr "Grazer"
+
+msgid "Waverider"
+msgstr "Waverider"
+
+msgid "Carrack"
+msgstr "Carrack"
+
+msgid "S.I.O.S."
+msgstr "S.I.O.S."
+
+msgid "Training"
+msgstr "Formation"
+
+msgid "Research"
+msgstr "Recherche"
+msgid "Return To Pool"
+msgstr "Retour au pool"
+
+msgid "Recruit"
+msgstr "Recruter"
+
+msgid "Item Analysis"
+msgstr "Analyse de l’élément"
+
+msgid "Insufficient"
+msgstr "Insuffisant"
+
+msgid "Project"
+msgstr "Projet"
+
+msgid "Progress"
+msgstr "Progression"
+
+msgid "Demand"
+msgstr "Demande"
+
+msgid "Staff!"
+msgstr "Personnel!"
+
+msgid "Research complete"
+msgstr "Recherche terminée"
+
+msgid "Production complete"
+msgstr "Production terminée"
+
+msgid "Colony Commander reports"
+msgstr "Le commandant de la colonie signale"
+
+msgid "FILE ACCESS"
+msgstr "ACCÈS AUX FICHIERS"
+
+msgid "Directory"
+msgstr "Répertoire"
+
+msgid "Sound is"
+msgstr "Son activé"
+
+msgid "New game"
+msgstr "Nouvelle partie"
+
+msgid "Quit game"
+msgstr "Quitter la partie"
+
+msgid "Invalid file"
+msgstr "Fichier invalide"
+
+msgid "Jan"
+msgstr "janv."
+
+msgid "Feb"
+msgstr "févr."
+
+msgid "Mar"
+msgstr "mars"
+
+msgid "Apr"
+msgstr "avr."
+
+msgid "Jun"
+msgstr "juin"
+
+msgid "Jul"
+msgstr "juil."
+
+msgid "Aug"
+msgstr "août"
+
+msgid "Sep"
+msgstr "sept."
+
+msgid "Oct"
+msgstr "oct."
+
+msgid "Nov"
+msgstr "nov."
+
+msgid "Dec"
+msgstr "déc."
+
+msgid "May"
+msgstr "Mai"
+
+msgid "Orbital Factory Section"
+msgstr "Section d’usine orbitale"
+
+msgid "Technician"
+msgstr "Technicien"
+
+msgid "Doctor"
+msgstr "Médecin"
+
+msgid "Professor"
+msgstr "Professeur"
+
+msgid "Hydrogen Methanol Fuel"
+msgstr "Carburant hydrogène-méthanol"
+
+msgid "Team leader is"
+msgstr "Le chef d’équipe"
+
+msgid "Not qualified"
+msgstr "N’est pas qualifié"
+
+msgid "for this item."
+msgstr "pour cet élément."
+
+msgid "Save failed."
+msgstr "Échec de la sauvegarde."
+
+msgid "Load failed."
+msgstr "Échec du chargement."
+
+msgid "Not found"
+msgstr "Introuvable"
+
+msgid "Stock"
+msgstr "Inventaire"
+
+msgid "Transfer"
+msgstr "Transfert"
+
+msgid "C.T.R. log"
+msgstr "Journal C.T.R."
+
+msgid "Quit?"
+msgstr "Quitter ?"
+
+msgid "Sure thing"
+msgstr "Bien sûr"
+
+msgid "No..."
+msgstr "Non..."
+
+msgid "Craft in service"
+msgstr "Vaisseaux en service"
+
+msgid "Colonies"
+msgstr "Colonies"
+
+msgid "Population"
+msgstr "Population"
+
+msgid "C.T.R."
+msgstr "C.T.R."

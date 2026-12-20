@@ -1,9 +1,22 @@
 #include "engine/deuteros_amiga_input_device_eon_compatibility_service.hpp"
+#include "engine/host_held_keys.hpp"
 
 #include <cassert>
 #include <stdexcept>
 
 int main() {
+    eon::HostHeldKeys<8> keys;
+    keys.set(2, true);
+    keys.set(5, true);
+    keys.set(2, false);
+    keys.set(99, true);
+    unsigned released = 0;
+    keys.release_all([&](std::size_t key) { assert(key == 5); ++released; });
+    keys.release_all([&](std::size_t) { assert(false); });
+    assert(released == 1);
+    keys.set(1, true);
+    keys.clear();
+    keys.release_all([&](std::size_t) { assert(false); });
     using namespace eon;
     DeuterosAmigaTitleCallbackRegistrationProfile profile;
     profile.registration_entry_address = 0x1ef74;

@@ -70,7 +70,8 @@ public:
         std::uint16_t destination_segment, std::uint16_t destination_offset,
         std::uint16_t lookup_final_ax, std::uint16_t expected_flags,
         const MillenniumDosVideoFunctionSixEgaPrepareOutcome& prepared,
-        const MillenniumDosVideoFunctionSixEgaAlignmentOutcome& alignment);
+        const MillenniumDosVideoFunctionSixEgaAlignmentOutcome& alignment,
+        bool allow_offscreen_aperture = false, bool allow_source_wrap = false);
 };
 
 } // namespace eon

@@ -83,20 +83,19 @@ MillenniumDosTitleComCompatibilityService::MillenniumDosTitleComCompatibilitySer
     checkpoint_.empty_environment_initialized = true;
     checkpoint_.initial_com_return_word_initialized = true;
 
-    load_effects_.reserve(0x100 + titles_executable.size() + 4);
-    std::vector<std::uint8_t> psp(0x100, 0);
-    psp[0] = 0xcd; // Eon contract's minimal INT 20h terminator stub.
-    psp[1] = 0x20;
+    load_effects_.reserve(titles_executable.size() + 12);
+    const auto put = [&](const std::uint16_t offset, const std::uint8_t value) {
+        load_effects_.push_back({process_allocation.segment, offset, value});
+    };
+    put(0, 0xcd); // Eon contract's minimal INT 20h terminator stub.
+    put(1, 0x20);
     const auto process_end_segment = static_cast<std::uint16_t>(process_end);
-    psp[2] = static_cast<std::uint8_t>(process_end_segment & 0xffU);
-    psp[3] = static_cast<std::uint8_t>(process_end_segment >> 8U);
-    psp[0x2c] = static_cast<std::uint8_t>(environment_allocation.segment & 0xffU);
-    psp[0x2d] = static_cast<std::uint8_t>(environment_allocation.segment >> 8U);
-    psp[0x80] = 0;    // Empty command tail.
-    psp[0x81] = 0x0d; // CR terminator.
-    for (std::size_t offset = 0; offset < psp.size(); ++offset)
-        load_effects_.push_back({process_allocation.segment,
-            static_cast<std::uint16_t>(offset), psp[offset]});
+    put(2, static_cast<std::uint8_t>(process_end_segment));
+    put(3, static_cast<std::uint8_t>(process_end_segment >> 8U));
+    put(0x2c, static_cast<std::uint8_t>(environment_allocation.segment));
+    put(0x2d, static_cast<std::uint8_t>(environment_allocation.segment >> 8U));
+    put(0x80, 0);    // Empty command tail.
+    put(0x81, 0x0d); // CR terminator.
     for (std::size_t offset = 0; offset < titles_executable.size(); ++offset)
         load_effects_.push_back({process_allocation.segment,
             static_cast<std::uint16_t>(0x0100U + offset), titles_executable[offset]});

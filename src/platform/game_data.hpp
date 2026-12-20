@@ -191,8 +191,9 @@ class ReleaseScanner {
 public:
     explicit ReleaseScanner(const std::filesystem::path& directory);
 
-    // Visit or hash at most max_files filesystem entries/candidates. Returns
-    // true once discovery and content hashing are both complete.
+    // Spend at most max_files work units on traversal, set verification,
+    // fingerprinting or candidate recognition. A manifest-defined set is
+    // verified as one unit. Returns true when the scan is complete.
     bool advance(std::size_t max_files = 1);
     [[nodiscard]] bool done() const {
         return candidate_inventory_complete_ && next_candidate_ >= candidates_.size();
@@ -211,7 +212,14 @@ public:
     [[nodiscard]] ReleaseScanSnapshot snapshot() const;
 
 private:
-    void finish_candidate_inventory();
+    void advance_set_inventory(std::size_t& remaining);
+    enum class InventoryPhase { directories, fingerprints, containers, complete };
+    InventoryPhase inventory_phase_ = InventoryPhase::directories;
+    std::size_t set_directory_index_ = 0;
+    std::size_t set_index_ = 0;
+    std::size_t fingerprint_index_ = 0;
+    std::map<std::filesystem::path, std::string> container_fingerprints_;
+    bool candidates_sorted_ = false;
 
     std::vector<std::filesystem::path> candidates_;
     std::vector<std::filesystem::path> directories_;

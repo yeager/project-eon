@@ -3,7 +3,13 @@
 #include <algorithm>
 #include <array>
 #include <fstream>
+#include <limits>
 #include <stdexcept>
+
+#if defined(__APPLE__) && __has_include(<CommonCrypto/CommonDigest.h>)
+#include <CommonCrypto/CommonDigest.h>
+#define EON_HAS_COMMONCRYPTO_SHA256 1
+#endif
 
 namespace eon {
 namespace {
@@ -100,12 +106,27 @@ private:
 } // namespace
 
 Sha256Digest sha256(std::span<const std::uint8_t> data) {
+#if defined(EON_HAS_COMMONCRYPTO_SHA256)
+    // CommonCrypto can use the platform's hardware SHA implementation.
+    // Larger inputs retain the streaming implementation below.
+    if (data.size() <= std::numeric_limits<CC_LONG>::max()) {
+        Sha256Digest digest{};
+        static constexpr unsigned char empty = 0;
+        const auto* input = data.empty() ? &empty : data.data();
+        if (CC_SHA256(input, static_cast<CC_LONG>(data.size()), digest.data()))
+            return digest;
+    }
+#endif
     Sha256 hasher;
     hasher.update(data);
     return hasher.finish();
 }
 
 Sha256Digest sha256_file(const std::filesystem::path& path) {
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(path, error) || error) {
+        throw std::runtime_error("Unable to read regular file " + path.string());
+    }
     std::ifstream stream(path, std::ios::binary);
     if (!stream) throw std::runtime_error("Unable to open " + path.string());
     Sha256 hasher;
@@ -115,6 +136,8 @@ Sha256Digest sha256_file(const std::filesystem::path& path) {
         const auto count = stream.gcount();
         if (count > 0) hasher.update(std::span(buffer.data(), static_cast<std::size_t>(count)));
     }
+    // A read error must never produce the digest of a partial file.
+    if (!stream.eof() || stream.bad()) throw std::runtime_error("Unable to read " + path.string());
     return hasher.finish();
 }
 

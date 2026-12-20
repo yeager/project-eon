@@ -34,8 +34,8 @@ struct MillenniumDosVideoFunctionFourEonInt10Boundary {
 struct MillenniumDosVideoFunctionFourEonCheckpoint {
     std::uint64_t generation = 0;
     MillenniumDosVideoDriverEonProvenance provenance =
-        MillenniumDosVideoDriverEonProvenance::eon_portable_default_mcga;
-    MillenniumDosVideoDriverKind driver_kind = MillenniumDosVideoDriverKind::mcga;
+        MillenniumDosVideoDriverEonProvenance::eon_default_ega640;
+    MillenniumDosVideoDriverKind driver_kind = MillenniumDosVideoDriverKind::ega640;
     std::uint16_t driver_segment = 0;
     std::uint16_t title_segment = 0;
     std::uint16_t interrupt_address = 0x0127;

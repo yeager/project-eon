@@ -115,43 +115,73 @@ int main() {
     const auto title_media = title_media_service.read_title_load_media(0x205e4);
     assert(title_media.accepted && title_media.bytes.size() == 0x5800
         && title_media.source_disk_sha256 == disk_hash
-        && title_media.first_disk_offset == 0x14000
+        && title_media.first_disk_offset == 0x13400
         && title_media.destination_address == 0x26cc0
         && title_media.request_count == 4
         && !title_media.original_doio_payload_observed
         && std::equal(title_media.bytes.begin(), title_media.bytes.end(),
-            disk.bytes(0x14000, 0x5800).begin())
+            disk.bytes(0x13400, 0x5800).begin())
         && title_media_service.completed_read_count() == 4);
     const auto selector_two_word = std::span<const std::uint8_t>(title_media.bytes)
         .subspan(0x1f2, 2);
     const auto other_selector_word = std::span<const std::uint8_t>(title_media.bytes)
         .subspan(0x2880 + 0x1f2, 2);
     assert(std::equal(selector_two_word.begin(), selector_two_word.end(),
-            disk.bytes(0x141f2, 2).begin())
-        && selector_two_word[0] == 0x6c && selector_two_word[1] == 0x65
+            disk.bytes(0x135f2, 2).begin())
+        && selector_two_word[0] == 0x13 && selector_two_word[1] == 0x39
         && to_hex(sha256(selector_two_word))
-            == "61098a4bf2a5e216533e5f2994d8f290308b310f2efa046548a96302afe412ea"
-        && 0x1c482U + static_cast<std::int16_t>(0x6c65) == 0x230e7U);
+            == "ee082885e341ac6cd28ca56f973baf314a075f1035e23af9c2ed1de155b12b25"
+        && 0x1c482U + static_cast<std::int16_t>(0x1339) == 0x1d7bbU);
     assert(std::equal(other_selector_word.begin(), other_selector_word.end(),
-            disk.bytes(0x16a72, 2).begin())
-        && other_selector_word[0] == 0x08 && other_selector_word[1] == 0x00
+            disk.bytes(0x15e72, 2).begin())
+        && other_selector_word[0] == 0x13 && other_selector_word[1] == 0x85
         && to_hex(sha256(other_selector_word))
-            == "e545d395bb3fd971f91bf9a2b6722831df704efae6c1aa9da0989ed0970b77bb"
-        && 0x1c482U + static_cast<std::int16_t>(0x0800) == 0x1cc82U);
-    const auto selector_two_unloaded_source = disk.bytes(0x1ac65, 2);
+            == "c0a360462766174c6427bf3858f5fd1648b1cc1d67ccd4b691b8d7fa85effce7"
+        && 0x1c482U + static_cast<std::int16_t>(0x1385) == 0x1d807U);
     const auto other_selector_buffer_stream = std::span<const std::uint8_t>(title_media.bytes)
-        .subspan(0x2880 + 0x800, 11);
-    assert(to_hex(sha256(selector_two_unloaded_source))
-            == "7e46dde720f00e74467c313a1142b572a18a5f03561bc08d6633de9a09d9eaa6"
-        && 0x6c65U >= 0x5800U
-        && 0x14000U + 0x6c65U > 0x14000U + 0x5800U);
+        .subspan(0x2880 + 0x1385, 14);
     assert(to_hex(sha256(other_selector_buffer_stream))
-            == "4ab1f73ebb6abe3ed3eb4bf093c268c6019bf834fedd00ba19201bd0b9b897f5"
-        && 0x800U < 0x2880U);
+            == "1bb8a19fd070dac741690775d84b202d24ab418433b235e2a44d90f97792a869"
+        && 0x1385U + 14U <= 0x2880U);
     assert(!title_media_service.read_title_load_media(0x205e4).accepted);
 
+    DeuterosAmigaTrackdiskEonCompatibilityService swap(disk, data_disk);
+    assert(!swap.mount_title_data_in_unit_zero_by_signature());
+    assert(swap.open_device({0x20732, -0x1bc, 0x206ac,
+        "trackdisk.device", 0x205e4, 0, 0, 0x20736}).accepted);
+    assert(swap.open_data_device({0x2079c, -0x1bc, 0x206ac,
+        "trackdisk.device", 0x2063e, 1, 0, 0x207a4}).accepted);
+    assert(!swap.read_title_signature_track(0x2063e).accepted);
+    const auto first_track = swap.read_title_signature_track(0x205e4);
+    assert(first_track.accepted && to_hex(sha256(first_track.bytes))
+        == "9e5a1d4adeef66026f1d299607122502266c463ad2806a7c23c394f2630c64c9");
+    assert(!swap.read_title_signature_track(0x205e4).accepted);
+    assert(swap.mount_title_data_in_unit_zero_by_signature()
+        && swap.title_data_mounted_in_unit_zero());
+    assert(!swap.mount_title_data_in_unit_zero_by_signature());
+    const auto second_track = swap.read_title_signature_track(0x205e4);
+    assert(second_track.accepted && to_hex(sha256(second_track.bytes))
+        == "63a0bd22e277824cfc767a73d7f99e9bec5fccf4da12fa2379f2bc83268568c1");
+    assert(!swap.read_title_signature_track(0x205e4).accepted
+        && !swap.read_title_load_media(0x205e4).accepted);
+    assert(!swap.read_title_workspace_track({0x20934, -0x1c8, 0x20938,
+        0x205e4, 0x8002, 1, 0xbb000, 0x256c0, 0x1600}).accepted);
+    assert(!swap.read_title_workspace_track({0x20934, -0x1c8, 0x20938,
+        0x205e4, 0x8002, 0, 0x29400, 0x256c0, 0x1600}).accepted);
+    for (std::uint32_t ordinal = 0; ordinal < 35; ++ordinal) {
+        const auto offset = ordinal < 24 ? 0xbb000U + ordinal * 0x1600U
+            : 0x29400U + (ordinal - 24U) * 0x1600U;
+        const auto track = swap.read_title_workspace_track({0x20934, -0x1c8, 0x20938,
+            0x205e4, 0x8002, 0, offset, 0x256c0, 0x1600});
+        const auto original = data_disk.bytes(offset, 0x1600);
+        assert(track.accepted && track.request_ordinal == ordinal
+            && std::equal(track.bytes.begin(), track.bytes.end(), original.begin(), original.end()));
+    }
+    assert(!swap.read_title_workspace_track({0x20934, -0x1c8, 0x20938,
+        0x205e4, 0x8002, 0, 0x38600, 0x256c0, 0x1600}).accepted);
+
     constexpr std::array<std::uint32_t, 4> offsets{
-        0x14000, 0x15600, 0x16c00, 0x18200};
+        0x13400, 0x14a00, 0x16000, 0x17600};
     constexpr std::array<std::uint32_t, 4> buffers{
         0x26cc0, 0x282c0, 0x298c0, 0x2aec0};
     assert(!service.read({0x20934, -0x1c8, 0x20938, 0x205e6,
@@ -167,7 +197,7 @@ int main() {
         assert(std::equal(result.bytes.begin(), result.bytes.end(), original.begin()));
     }
     assert(!service.read({0x20934, -0x1c8, 0x20938, 0x205e4,
-        0x8002, 0, 0x19400, 0x2c4c0, 0x1600}).accepted);
+        0x8002, 0, 0x18c00, 0x2c4c0, 0x1600}).accepted);
     assert(service.completed_read_count() == 4);
     assert(to_hex(sha256(disk.bytes(0, AmigaAdf::standard_size))) == before_hash);
     assert(to_hex(sha256(data_disk.bytes(0, AmigaAdf::standard_size)))

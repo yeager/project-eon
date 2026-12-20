@@ -139,6 +139,33 @@ int main(const int argc, char** argv) {
     assert(copied.read_linear_range(physical(0x2000,0x0020),3)
         == std::optional<std::vector<std::uint8_t>>({0x12,0x34,0x56}));
 
+    eon::NativeRuntimeMemory segmented_source;
+    eon::NativeRuntimeEffectBatch source_bytes{"segmented-copy-source", true, {}};
+    for (unsigned i = 0; i < 3; ++i) {
+        source_bytes.effects.push_back({i + 1U,
+            {eon::NativeRuntimeAddressSpace::dos_segmented, 0x1000, 0x10U + i},
+            eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::little_endian,
+            0x31U + i});
+    }
+    assert(segmented_source.apply(source_bytes).accepted);
+    const auto segmented_result = eon::execute_millennium_dos_video_function_six_mcga_copy_loop(
+        driver, copied_loop, Mapping::unwrapped_21_bit, segmented_source, "segmented-copy-run");
+    assert(segmented_result.accepted && segmented_source.read_linear_range(physical(0x2000, 0x20), 3)
+        == std::optional<std::vector<std::uint8_t>>({0x31, 0x32, 0x33}));
+    eon::NativeRuntimeMemory aperture_copy;
+    seed(aperture_copy, "aperture-source", physical(0x1000, 0x0010), {0x31, 0x32, 0x33});
+    const auto aperture_result = eon::execute_millennium_dos_video_function_six_mcga_copy_loop(
+        driver, Kind::word_aligned,
+        Registers{3,0,0,0,0x0010,0x0020,1,0x1000,0xa000,false},
+        Mapping::unwrapped_21_bit, aperture_copy, "aperture-copy");
+    assert(aperture_result.accepted);
+    for (unsigned i = 0; i < 3; ++i) {
+        assert(aperture_copy.read_byte({eon::NativeRuntimeAddressSpace::dos_segmented, 0xa000, 0x20U + i})
+            == static_cast<std::uint8_t>(0x31U + i));
+        assert(aperture_copy.read_byte({eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0xa0020U + i})
+            == static_cast<std::uint8_t>(0x31U + i));
+    }
+
     eon::NativeRuntimeMemory backwards_memory;
     seed(backwards_memory, "backwards-source", physical(0x3000, 0x0010), {0x11,0x22,0x33,0x44});
     const auto backwards_result = eon::execute_millennium_dos_video_function_six_mcga_copy_loop(

@@ -559,7 +559,7 @@ eight-byte continuation (SHA-256
 12 stack bytes are removed and the already-pending selector `$3e` reaches
 GEMDOS trap `$7707c`. A typed Fclose result then admits the exact cleanup and
 branch to `$770a2`, two atomic longword writes of `$361436a7` to `$2ab2c` and
-`$11dfc`, and local RTS `$770ba`. The concatenated executed bytes hash to
+`$11dfc`, and local RTS `$770b6`. The concatenated executed bytes hash to
 `aa177208872c4125af13601feb4566003e5fb01c851c44f8b7f4904fb5f52b52`.
 Because the staged target was entered by the bootstrap's absolute `JMP $77000`,
 no caller return is encoded in the program bytes. The RTS destination

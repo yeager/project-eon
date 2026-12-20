@@ -4,11 +4,19 @@ namespace eon {
 
 RuntimeCandidateLaunchResult RuntimeHost::launch_direct(const LaunchRequest& candidate,
     const std::vector<ReleaseArchive>& releases) {
+    // The front end must release source-derived resources during the
+    // revocation interval before another session can replace this one.
+    if (!is_menu() && !(state() == NativeSessionState::admission_rejected && !active()))
+        return {ReleaseRuntimeAdmission::identity_rejected,
+            ReleaseRuntimeRejection::lifecycle_transition, std::nullopt};
     return NativeSessionController::launch_direct(candidate, releases);
 }
 
 RuntimeCandidateLaunchResult RuntimeHost::launch_menu(const LauncherSessionState& session,
     const LaunchRequest& base, const std::vector<ReleaseArchive>& releases) {
+    if (!is_menu() && !(state() == NativeSessionState::admission_rejected && !active()))
+        return {ReleaseRuntimeAdmission::identity_rejected,
+            ReleaseRuntimeRejection::lifecycle_transition, std::nullopt};
     return NativeSessionController::launch_menu(session, base, releases);
 }
 
@@ -60,9 +68,24 @@ std::optional<MillenniumDosStartupInputSnapshot> RuntimeHost::millennium_dos_sta
 }
 MillenniumDosTitleKeyboardEonResult RuntimeHost::observe_millennium_dos_sdl_scan_code(
     const std::uint8_t set1_scan_code, const bool key_down) {
+    if (input_suppressed_) return {false, "Millennium Eon keyboard input is suppressed", {}};
     if (revoking()) return {false, "Millennium Eon keyboard input rejected during revocation", {}};
     return NativeSessionController::observe_millennium_dos_sdl_scan_code(
         set1_scan_code, key_down);
+}
+MillenniumDosGameKeyboardEonResult RuntimeHost::observe_millennium_dos_game_sdl_scan_code(
+    const std::uint8_t scan_code, const bool key_down) {
+    if (input_suppressed_) {
+        MillenniumDosGameKeyboardEonResult result;
+        result.error = "Millennium game keyboard input is suppressed";
+        return result;
+    }
+    if (revoking()) {
+        MillenniumDosGameKeyboardEonResult result;
+        result.error = "Millennium game keyboard rejected during revocation";
+        return result;
+    }
+    return NativeSessionController::observe_millennium_dos_game_sdl_scan_code(scan_code, key_down);
 }
 MillenniumDosSoundDriverLoadObservationResult RuntimeHost::observe_millennium_dos_sound_driver_load(MillenniumDosSoundDriverLoadObservation o){if(revoking())return {false,"Sound-driver load rejected during revocation"};return NativeSessionController::observe_millennium_dos_sound_driver_load(std::move(o));}
 std::optional<MillenniumDosSoundDriverLoadCheckpoint> RuntimeHost::millennium_dos_sound_driver_load_checkpoint()const{if(revoking())return std::nullopt;return NativeSessionController::millennium_dos_sound_driver_load_checkpoint();}
@@ -71,11 +94,28 @@ std::optional<MillenniumDosVideoDriverLoadCheckpoint> RuntimeHost::millennium_do
 MillenniumDosVideoFunctionZeroObservationResult RuntimeHost::observe_millennium_dos_video_function_zero_bios_result(MillenniumDosVideoFunctionZeroBiosResult o){if(revoking())return {false,"Video function-zero BIOS result rejected during revocation"};return NativeSessionController::observe_millennium_dos_video_function_zero_bios_result(o);}
 std::optional<MillenniumDosVideoFunctionZeroCheckpoint> RuntimeHost::millennium_dos_video_function_zero_checkpoint()const{if(revoking())return std::nullopt;return NativeSessionController::millennium_dos_video_function_zero_checkpoint();}
 std::optional<MillenniumDosCompatibilityRunnerCheckpoint> RuntimeHost::tick_millennium_dos_compatibility_runner(){if(revoking())return std::nullopt;return NativeSessionController::tick_millennium_dos_compatibility_runner();}
-MillenniumDosSessionDriveResult RuntimeHost::drive_millennium_dos_session(const std::uint32_t step_limit){if(revoking())return {false,0,MillenniumDosSessionStopReason::inactive,{},{},0,"Millennium deterministic session drive rejected during revocation",{}};return NativeSessionController::drive_millennium_dos_session(step_limit);}
+MillenniumDosSessionDriveResult RuntimeHost::drive_millennium_dos_session(const std::uint32_t step_limit){if(revoking()){MillenniumDosSessionDriveResult result;result.stop_reason=MillenniumDosSessionStopReason::inactive;result.error="Millennium deterministic session drive rejected during revocation";return result;}return NativeSessionController::drive_millennium_dos_session(step_limit);}
 MillenniumDosTitleExecEntryObservationResult RuntimeHost::observe_millennium_dos_title_child_process_entry(MillenniumDosTitleExecProcessEntry o){if(revoking())return {false,"Title child entry rejected during revocation"};return NativeSessionController::observe_millennium_dos_title_child_process_entry(o);}
 MillenniumDosTitleExecEntryObservationResult RuntimeHost::advance_millennium_dos_title_entry_prefix(MillenniumDosTitleExecPrefixObservation o){if(revoking())return {false,"Title entry prefix rejected during revocation"};return NativeSessionController::advance_millennium_dos_title_entry_prefix(o);}
 std::optional<MillenniumDosTitleExecEntryRuntimeCheckpoint> RuntimeHost::millennium_dos_title_exec_entry_checkpoint()const{if(revoking())return std::nullopt;return NativeSessionController::millennium_dos_title_exec_entry_checkpoint();}
 std::optional<MillenniumDosTitleCompatibilityRuntimeCheckpoint> RuntimeHost::millennium_dos_title_compatibility_checkpoint()const{if(revoking())return std::nullopt;return NativeSessionController::millennium_dos_title_compatibility_checkpoint();}
+std::optional<MillenniumDosVideoDriverKind> RuntimeHost::millennium_dos_title_retrace_driver() const {
+    if (revoking()) return std::nullopt;
+    return NativeSessionController::millennium_dos_title_retrace_driver();
+}
+std::optional<MillenniumDosEgaPresentationState> RuntimeHost::millennium_dos_ega_presentation_state() const {
+    if (revoking()) return std::nullopt;
+    return NativeSessionController::millennium_dos_ega_presentation_state();
+}
+
+std::optional<MillenniumDosF4LabelPresentation> RuntimeHost::millennium_dos_f4_label_presentation() const {
+    if (revoking()) return std::nullopt;
+    return NativeSessionController::millennium_dos_f4_label_presentation();
+}
+std::optional<MillenniumDosMcgaPresentationState> RuntimeHost::millennium_dos_mcga_presentation_state() const {
+    if (revoking()) return std::nullopt;
+    return NativeSessionController::millennium_dos_mcga_presentation_state();
+}
 MillenniumDosTitleInitializationObservationResult RuntimeHost::observe_millennium_dos_title_private_interrupt_result(MillenniumDosTitlePrivateInterruptResultObservation o){if(revoking())return {false,"Title private-interrupt result rejected during revocation"};return NativeSessionController::observe_millennium_dos_title_private_interrupt_result(o);}
 MillenniumDosTitleInitializationObservationResult RuntimeHost::observe_millennium_dos_title_selected_callee_result(MillenniumDosTitleSelectedCalleeResultObservation o){if(revoking())return {false,"Selected title-callee result rejected during revocation"};return NativeSessionController::observe_millennium_dos_title_selected_callee_result(o);}
 MillenniumDosTitleInitializationObservationResult RuntimeHost::observe_millennium_dos_title_bios_result(MillenniumDosTitleBiosResultObservation o){if(revoking())return {false,"Title BIOS result rejected during revocation"};return NativeSessionController::observe_millennium_dos_title_bios_result(o);}
@@ -310,8 +350,32 @@ EON_HOST_F2_CALLBACK(observe_millennium_dos_second_function_callback_external_re
 #undef EON_HOST_F2_CALLBACK
 std::optional<MillenniumDosSecondFunctionCallbackCheckpoint> RuntimeHost::millennium_dos_second_function_callback_checkpoint()const{if(revoking())return std::nullopt;return NativeSessionController::millennium_dos_second_function_callback_checkpoint();}
 std::optional<NativeRuntimeMemoryCheckpoint> RuntimeHost::native_runtime_memory_checkpoint()const{if(revoking())return std::nullopt;return NativeSessionController::native_runtime_memory_checkpoint();}
+std::optional<std::vector<NativeRuntimeMemoryCell>> RuntimeHost::native_runtime_display_cells() const {
+    if (revoking()) return std::nullopt;
+    return NativeSessionController::native_runtime_display_cells();
+}
+std::optional<std::size_t> RuntimeHost::native_runtime_memory_revision() const {
+    if (revoking()) return std::nullopt;
+    return NativeSessionController::native_runtime_memory_revision();
+}
+std::optional<std::size_t> RuntimeHost::native_runtime_display_revision() const {
+    if (revoking()) return std::nullopt;
+    return NativeSessionController::native_runtime_display_revision();
+}
 std::optional<DeuterosAmigaTitlePlanarPatchSnapshot> RuntimeHost::deuteros_amiga_title_planar_patch()const{if(revoking())return std::nullopt;return NativeSessionController::deuteros_amiga_title_planar_patch();}
 std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot> RuntimeHost::deuteros_amiga_title_planar_surface()const{if(revoking())return std::nullopt;return NativeSessionController::deuteros_amiga_title_planar_surface();}
+std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
+RuntimeHost::deuteros_amiga_localized_initializer_title_surface(
+    const std::string_view language, const Translator& translator) const {
+    if (revoking()) return std::nullopt;
+    return NativeSessionController::deuteros_amiga_localized_initializer_title_surface(language, translator);
+}
+std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
+RuntimeHost::deuteros_amiga_localized_language_prompt_surface(
+    const std::string_view language, const Translator& translator) const {
+    if (revoking()) return std::nullopt;
+    return NativeSessionController::deuteros_amiga_localized_language_prompt_surface(language, translator);
+}
 std::optional<NativeRuntimeMemoryDiagnostics> RuntimeHost::native_runtime_memory_diagnostics()const{if(revoking())return std::nullopt;return NativeSessionController::native_runtime_memory_diagnostics();}
 #define EON_HOST_BDF(name,type) MillenniumDosBdfObservationResult RuntimeHost::name(type o){if(revoking())return{false,"$0bdf observation rejected during source revocation"};return NativeSessionController::name(o);}
 EON_HOST_BDF(observe_millennium_dos_bdf_byte,MillenniumDosBdfByteObservation) EON_HOST_BDF(observe_millennium_dos_bdf_word,MillenniumDosBdfWordObservation) EON_HOST_BDF(observe_millennium_dos_bdf_poll_return,MillenniumDosBdfPollReturnObservation)
@@ -398,14 +462,45 @@ MillenniumDosTitleEgaRetraceTickResult RuntimeHost::tick_millennium_dos_title_eg
     return NativeSessionController::tick_millennium_dos_title_ega_retrace(
         expected_generation, host_tick);
 }
+
+std::optional<MillenniumDosInt1cDriverState> RuntimeHost::millennium_dos_int1c_driver_state() const {
+    if (revoking() || input_suppressed_) return std::nullopt;
+    return NativeSessionController::millennium_dos_int1c_driver_state();
+}
+
+MillenniumDosInt1cDeliveryResult RuntimeHost::initialize_millennium_dos_int1c_bios(
+    const std::uint64_t generation, const std::uint8_t shift_flags) {
+    if (revoking() || input_suppressed_)
+        return {false, "INT 1Ch BIOS initialization is suspended", generation};
+    return NativeSessionController::initialize_millennium_dos_int1c_bios(generation, shift_flags);
+}
+
+MillenniumDosInt1cDeliveryResult RuntimeHost::deliver_millennium_dos_int1c(
+    const std::uint64_t generation, const std::uint64_t sequence,
+    const std::optional<std::uint8_t> shift_flags) {
+    if (revoking() || input_suppressed_)
+        return {false, "INT 1Ch delivery is suspended", generation, sequence};
+    return NativeSessionController::deliver_millennium_dos_int1c(generation, sequence, shift_flags);
+}
+
+MillenniumDosTitleEgaRetraceTickResult RuntimeHost::tick_millennium_dos_title_mcga_retrace(
+    const std::uint64_t expected_generation, const std::uint64_t host_tick) {
+    if (revoking()) {
+        return {false, "MCGA retrace tick rejected during source revocation",
+            expected_generation, host_tick};
+    }
+    return NativeSessionController::tick_millennium_dos_title_mcga_retrace(
+        expected_generation, host_tick);
+}
 ActiveNativeSessionDriveResult
-RuntimeHost::drive_active_native_session(const std::uint32_t step_limit) {
+RuntimeHost::drive_active_native_session(const std::uint32_t step_limit,
+    const bool deuteros_fire_held, const bool deuteros_right_held) {
     ActiveNativeSessionDriveResult result;
     if (revoking()) {
         result.error = "Active native session drive rejected during revocation";
         return result;
     }
-    return NativeSessionController::drive_active_native_session(step_limit);
+    return NativeSessionController::drive_active_native_session(step_limit, deuteros_fire_held, deuteros_right_held);
 }
 std::optional<DeuterosAmigaNativeAudioCheckpoint>
 RuntimeHost::deuteros_amiga_native_audio_checkpoint()const{
@@ -416,6 +511,38 @@ std::optional<std::vector<float>> RuntimeHost::render_deuteros_amiga_native_audi
     const std::size_t frames){
     if(revoking())return std::nullopt;
     return NativeSessionController::render_deuteros_amiga_native_audio(frames);
+}
+
+MillenniumDosPcSpeakerWriteResult
+RuntimeHost::observe_millennium_dos_pc_speaker_write(
+    const std::uint64_t generation, const std::uint64_t sequence,
+    const std::uint16_t instruction_address, const std::uint16_t port,
+    const std::uint8_t value) {
+    if (revoking()) return {false, "PC speaker write rejected during revocation", {}};
+    return NativeSessionController::observe_millennium_dos_pc_speaker_write(
+        generation, sequence, instruction_address, port, value);
+}
+
+std::optional<MillenniumDosPcSpeakerCheckpoint>
+RuntimeHost::millennium_dos_pc_speaker_checkpoint() const {
+    if (revoking()) return std::nullopt;
+    return NativeSessionController::millennium_dos_pc_speaker_checkpoint();
+}
+
+std::optional<std::vector<float>>
+RuntimeHost::render_millennium_dos_pc_speaker_audio(const std::size_t frames) {
+    if (revoking()) return std::nullopt;
+    return NativeSessionController::render_millennium_dos_pc_speaker_audio(frames);
+}
+
+bool RuntimeHost::millennium_dos_sibm_sample_playback_active() const {
+    return !revoking() && NativeSessionController::millennium_dos_sibm_sample_playback_active();
+}
+
+std::optional<std::vector<float>>
+RuntimeHost::render_millennium_dos_sibm_sample_audio(const std::size_t frames) {
+    if (revoking()) return std::nullopt;
+    return NativeSessionController::render_millennium_dos_sibm_sample_audio(frames);
 }
 
 std::optional<DeuterosAmigaOpeningPresentationSnapshot>
@@ -580,7 +707,13 @@ EON_HOST_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_209ca_exec_return,(con
 EON_HOST_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_209f0_exec_return,(const DeuterosAmigaObservedMainStageExecReturn o),(o))
 EON_HOST_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_cia_a_bit_set,(const DeuterosAmigaObservedMainStageCiaABitSet o),(o))
 EON_HOST_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_resource_load,(const DeuterosAmigaObservedMainStageResourceLoad o),(o))
-EON_HOST_DEUTEROS_TITLE(advance_deuteros_amiga_eon_resource_load,(const std::uint8_t value),(value))
+DeuterosAmigaTitleDependencyObservationResult RuntimeHost::advance_deuteros_amiga_eon_resource_load(
+    const std::uint8_t value) {
+    if (revoking() || input_suppressed_) {
+        return {false, "Deuteros resource input is unavailable during source revocation or input suppression"};
+    }
+    return NativeSessionController::advance_deuteros_amiga_eon_resource_load(value);
+}
 EON_HOST_DEUTEROS_TITLE(advance_deuteros_amiga_eon_initial_loop_service_return,(),())
 EON_HOST_DEUTEROS_TITLE(execute_deuteros_amiga_main_stage_first_load_rgb4,(),())
 EON_HOST_DEUTEROS_TITLE(observe_deuteros_amiga_main_stage_loop_service_return,(const DeuterosAmigaObservedLocalCallReturn o),(o))
@@ -591,21 +724,36 @@ EON_HOST_DEUTEROS_TITLE(advance_deuteros_amiga_fade_buffers,(),())
 EON_HOST_DEUTEROS_TITLE(observe_deuteros_amiga_outer_counter,(const DeuterosAmigaObservedOuterCounter o),(o))
 EON_HOST_DEUTEROS_TITLE(observe_deuteros_amiga_outer_service,(const DeuterosAmigaObservedLoopRequestService o),(o))
 EON_HOST_DEUTEROS_TITLE(begin_deuteros_amiga_disk_transition,(const AmigaDiskKind disk),(disk))
+EON_HOST_DEUTEROS_TITLE(select_deuteros_amiga_inserted_disk,(const AmigaDiskKind disk),(disk))
 EON_HOST_DEUTEROS_TITLE(observe_deuteros_amiga_disk_transition_palette_return,(const DeuterosAmigaObservedDiskTransitionPaletteReturn o),(o))
 EON_HOST_DEUTEROS_TITLE(observe_deuteros_amiga_disk_transition_input,(const DeuterosAmigaObservedDiskTransitionInput o),(o))
-EON_HOST_DEUTEROS_TITLE(observe_deuteros_amiga_outer_input,(const DeuterosAmigaObservedOuterInput o),(o))
+DeuterosAmigaTitleDependencyObservationResult RuntimeHost::observe_deuteros_amiga_outer_input(
+    const DeuterosAmigaObservedOuterInput observation) {
+    if (revoking() || input_suppressed_) {
+        return {false, "Deuteros outer input is unavailable during source revocation or input suppression"};
+    }
+    return NativeSessionController::observe_deuteros_amiga_outer_input(observation);
+}
 DeuterosAmigaInputDeviceEonResult RuntimeHost::observe_deuteros_amiga_sdl_input_event(
     const DeuterosAmigaInputDeviceEonHostEvent& event) {
+    if (input_suppressed_) {
+        DeuterosAmigaInputDeviceEonResult result;
+        result.error = "Deuteros Eon host input is suppressed";
+        return result;
+    }
     if (revoking()) {
-        return {false, "Deuteros Eon host input rejected during source revocation", {}};
+        DeuterosAmigaInputDeviceEonResult result;
+        result.error = "Deuteros Eon host input rejected during source revocation";
+        return result;
     }
     return NativeSessionController::observe_deuteros_amiga_sdl_input_event(event);
 }
 DeuterosAmigaResponseQueueEonResult RuntimeHost::observe_deuteros_amiga_response_queue_call(
     const DeuterosAmigaResponseQueueCallEvidence& call) {
     if (revoking()) {
-        return {false, "Deuteros response queue call is unavailable during source revocation", {},
-            DeuterosAmigaResponseQueueEonDisposition::returned_empty, 0, 0, 0, 0};
+        DeuterosAmigaResponseQueueEonResult result;
+        result.error = "Deuteros response queue call is unavailable during source revocation";
+        return result;
     }
     return NativeSessionController::observe_deuteros_amiga_response_queue_call(call);
 }

@@ -43,9 +43,33 @@ millennium_dos_sdl_framebuffer_spec(
 // Eon-owned runtime memory. Unknown display memory stays transparent.
 [[nodiscard]] std::optional<std::vector<std::uint8_t>>
 millennium_dos_ega_planar_overlay_rgba(
-    const NativeRuntimeMemoryCheckpoint& memory,
+    std::span<const NativeRuntimeMemoryCell> cells,
     const std::array<MillenniumDosVirtualVgaEonRgb6, 16>& palette,
     std::string& error);
+
+[[nodiscard]] inline auto millennium_dos_ega_planar_overlay_rgba(
+    const NativeRuntimeMemoryCheckpoint& memory,
+    const std::array<MillenniumDosVirtualVgaEonRgb6, 16>& palette, std::string& error) {
+    return millennium_dos_ega_planar_overlay_rgba(memory.initialized_bytes, palette, error);
+}
+
+// Present only known mode-13h aperture bytes with known DAC entries.
+[[nodiscard]] std::optional<std::vector<std::uint8_t>>
+millennium_dos_mcga_overlay_rgba(
+    std::span<const NativeRuntimeMemoryCell> cells,
+    const std::array<std::optional<MillenniumDosVirtualVgaEonRgb6>, 256>& palette,
+    std::string& error);
+
+[[nodiscard]] inline auto millennium_dos_mcga_overlay_rgba(
+    const NativeRuntimeMemoryCheckpoint& memory,
+    const std::array<std::optional<MillenniumDosVirtualVgaEonRgb6>, 256>& palette,
+    std::string& error) {
+    return millennium_dos_mcga_overlay_rgba(memory.initialized_bytes, palette, error);
+}
+
+// Convert a six-bit EGA attribute palette value to RGB6 for SDL presentation.
+[[nodiscard]] std::optional<MillenniumDosVirtualVgaEonRgb6>
+millennium_dos_ega_attribute_color(std::uint8_t value) noexcept;
 
 // Owns a zero-initialized RGBA CPU frame and a streaming SDL texture at the
 // selected legacy driver's native pixel dimensions. It is an Eon presentation

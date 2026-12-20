@@ -123,8 +123,30 @@ Translator Translator::from_po_file(const std::filesystem::path& path) {
             translation.clear();
             field = Field::none;
             fuzzy = false;
-        } else if (line.starts_with("#, fuzzy")) {
-            fuzzy = true;
+        } else if (line.starts_with('#')) {
+            // PO entries may be adjacent without a blank line. Comments
+            // after a translation belong to the next entry.
+            if (field == Field::translation && !id.empty()) {
+                store_entry(translator.messages_, id, translation, fuzzy);
+                id.clear();
+                translation.clear();
+                field = Field::none;
+                fuzzy = false;
+            }
+            if (line.starts_with("#,")) {
+                const auto flags = line.substr(2);
+                std::size_t start = 0;
+                while (start < flags.size()) {
+                    const auto end = flags.find(',', start);
+                    const auto flag = flags.substr(start, end - start);
+                    const auto first = flag.find_first_not_of(" \t");
+                    const auto last = flag.find_last_not_of(" \t");
+                    if (first != std::string::npos && flag.substr(first, last - first + 1) == "fuzzy")
+                        fuzzy = true;
+                    if (end == std::string::npos) break;
+                    start = end + 1;
+                }
+            }
         } else if (line.starts_with("msgid ")) {
             // A fuzzy marker precedes the msgid it applies to. Only clear a
             // completed prior entry here; clearing unconditionally would

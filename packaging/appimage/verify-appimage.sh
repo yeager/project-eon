@@ -37,6 +37,7 @@ trap cleanup EXIT
   APPIMAGE_EXTRACT_AND_RUN=1 TMPDIR="$scratch_root" "$image" --appimage-extract >/dev/null
 )
 appdir="$temporary/squashfs-root"
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 for required in \
     "$appdir/AppRun" "$appdir/project-eon.desktop" "$appdir/project-eon.png" \
     "$appdir/usr/bin/project-eon" \
@@ -49,6 +50,7 @@ for required in \
     exit 1
   fi
 done
+python3 "$script_dir/stage-font-runtime.py" --verify "$appdir/usr"
 sdl_loader=$(find "$appdir/usr/lib" -type l -name libSDL3.so.0 -print -quit)
 if [ -z "$sdl_loader" ] || [ ! -e "$sdl_loader" ] \
     || ! find "$appdir/usr/lib" -type f -name 'libSDL3.so.*' -print -quit | grep -q .; then
@@ -94,6 +96,7 @@ if ! "$appdir/AppRun" --help 2>&1 | grep -Fq 'Usage:'; then
   echo "AppImage launcher did not run its packaged executable" >&2
   exit 1
 fi
+"$appdir/AppRun" --verify-launcher-resources
 isolated_home="$temporary/home"
 if inspect_output=$(HOME="$isolated_home" "$appdir/AppRun" --inspect 2>&1); then
   echo "AppImage unexpectedly inspected missing default game data" >&2

@@ -37,8 +37,10 @@ MillenniumDosEgaUnalignedCopySession::execute_first_xchg(
     if (!first || !second) {
         throw std::runtime_error("EGA640 unaligned XCHG source word is not fully owned");
     }
-    const auto source_word = static_cast<std::uint16_t>(*first
-        | (static_cast<std::uint16_t>(*second) << 8U));
+    // MOV CH,[SI]; INC SI; LODSB; MOV AH,CH forms AH:AL
+    // from the earlier and later source bytes respectively.
+    const auto source_word = static_cast<std::uint16_t>(*second
+        | (static_cast<std::uint16_t>(*first) << 8U));
     const auto cpu_data = static_cast<std::uint8_t>(source_word >> shift_count);
     auto xchg = MillenniumDosEgaLatchXchg::execute(exact_ega_driver,registers,
         xchg_instruction_address,destination_offset,cpu_data,memory,

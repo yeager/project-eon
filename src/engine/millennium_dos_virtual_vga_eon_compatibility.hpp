@@ -11,6 +11,10 @@
 
 namespace eon {
 
+struct MillenniumDosInt93EgaPortWrite;
+
+struct MillenniumDosPostGxEgaPortWrite;
+
 // This explicit startup choice belongs to Eon's virtual DOS host. It is not
 // evidence about the mode selected by an original DOS installation or BIOS.
 enum class MillenniumDosVirtualVgaEonStartupContract : std::uint8_t {
@@ -104,6 +108,9 @@ struct MillenniumDosVirtualVgaEonCheckpoint {
     // graphics planes before title drawing begins.
     bool ega_mode_memory_clear_completed = false;
     std::uint32_t ega_mode_memory_clear_byte_count = 0;
+    // Mode 13h with AL bit 7 clear initializes the 64 KiB VGA aperture.
+    bool mcga_mode_memory_clear_completed = false;
+    std::uint32_t mcga_mode_memory_clear_byte_count = 0;
     // Explicit Eon compatibility state derived from the documented EGA
     // mode-$0e defaults. This is not a trace of BIOS port writes. Only
     // registers with source-backed defaults are marked known; register 8
@@ -149,6 +156,42 @@ struct MillenniumDosVirtualVgaEonGraphicsControllerWriteResult {
 // registers, original BIOS observations, or an SDL presentation claim.
 class MillenniumDosVirtualVgaEonCompatibilityService final {
 public:
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_f4_screen_save(std::span<const std::uint8_t> driver, std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_f4_screen_restore(std::span<const std::uint8_t> driver, std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_f4_selected_highlight(std::span<const std::uint8_t> driver, std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_f4_selected_text_ports(std::span<const std::uint8_t> driver,
+        std::span<const MillenniumDosInt93EgaPortWrite> ports, std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_opaque_text_ports(std::span<const std::uint8_t> driver,
+        std::span<const MillenniumDosInt93EgaPortWrite> ports, std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_f4_rectangle(std::span<const std::uint8_t> driver, std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_file_panel_rectangle(std::span<const std::uint8_t> driver, std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_colony_heading_rectangle(std::span<const std::uint8_t> driver, std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_colony_body_rectangle(std::span<const std::uint8_t> driver, std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_file_panel_init_rectangle(std::span<const std::uint8_t> driver, std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_completed_outline_rectangle(std::span<const std::uint8_t> driver, std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_f5_rectangle(std::span<const std::uint8_t> driver, std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_secondary_special_rectangle(std::span<const std::uint8_t> driver, std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_research_panel_rectangle(std::span<const std::uint8_t> driver,
+        std::uint64_t generation, bool screen);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_research_panel_outline_ports(std::span<const std::uint8_t> driver,
+        std::span<const MillenniumDosInt93EgaPortWrite> ports, std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_status_cursor_ports(std::span<const std::uint8_t> game, std::uint64_t generation);
     MillenniumDosVirtualVgaEonCompatibilityService(
         std::uint64_t generation,
         MillenniumDosVirtualVgaEonStartupContract startup_contract);
@@ -173,6 +216,24 @@ public:
     [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
     execute_ega_unaligned_restore_writes(std::span<const std::uint8_t> exact_driver_bytes,
         std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_post_gx_clear_map_mask(std::span<const std::uint8_t> exact_driver_bytes,
+        std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_status_map_mask(std::span<const std::uint8_t> exact_game_bytes,
+        std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_panel_rectangle(std::span<const std::uint8_t> exact_driver_bytes,
+        std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_map_clear(std::span<const std::uint8_t> exact_driver_bytes,
+        std::uint64_t generation);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_map_points(std::span<const std::uint8_t> exact_driver_bytes,
+        std::uint64_t generation, std::uint8_t color, std::uint16_t points);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_post_gx_aligned_copy(std::span<const std::uint8_t> exact_driver_bytes,
+        std::uint64_t generation, std::span<const MillenniumDosPostGxEgaPortWrite> writes);
 
     [[nodiscard]] const MillenniumDosVirtualVgaEonCheckpoint& checkpoint() const noexcept {
         return checkpoint_;

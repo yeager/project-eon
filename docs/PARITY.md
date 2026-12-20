@@ -15,20 +15,133 @@ language but must never be silently substituted.
 
 | Game | Platform / language | Recognition and data access | Current verified runtime | Original presentation | Hard boundary before parity |
 | --- | --- | --- | --- | --- | --- |
-| Millennium 2.2 | DOS / English | ZIP, original DOS files and LIB resources are hash-identified | The Eon-owned EGA640 path admits the exact loaded `TITLE.LIB` prefix, decodes P00's 64,000 indices, executes the first planar transform and hash-bounded descriptor loop through all 37 entries. Initialized four-plane pixels with the admitted RGB6 palette now composite in both Original and Modern; unknown pixels remain transparent. The CLI still stops at `$0127` for private INT `$91` function `$0013`; the observer-only BIOS route stops at `$0127` for function `$0019`. Neither path claims original hardware execution | `TITLE.LIB` P00; `GX.LIB` IMG00/IMG01; `2200SAVE.I` positional evidence | Implement a separately labeled retrace/service continuation; then recover title input, game handoff, UI, simulation, mutable state, saves, named controls and native helper ABI |
+| Millennium 2.2 | DOS / English | ZIP, original DOS files and LIB resources are hash-identified | Eon-owned EGA640 and MCGA title paths decode P00, run bounded drawing and palette steps, and admit title input and the `2200AD.EXE` COM handoff. The EGA map accepts real mouse input and follows source-bound selections, the F1 panel, F4 list and hover preview, and the F8 return to the Moon map. Initialized pixels composite in Original and Modern, with unknown pixels left transparent. These are bounded Eon policies without a historical DOS/BIOS execution claim | `TITLE.LIB` P00; `GX.LIB` records; `2200SAVE.I` positional evidence | UI, simulation, mutable state, saves, named controls and native helper ABI remain incomplete |
 | Millennium 2.2 | DOS / Spanish | 720 KiB FAT12 image and original files are validated through cluster chains | Preservation scanner and diagnostics only; no native adapter, launcher route, CLI launch, title session, or renderer is admitted | No presentation is admitted | This edition is explicitly out of active runtime/parity scope; static identity, FAT12 structure and hash metadata remain preserved |
-| Millennium 2.2 | Amiga / English | Corrected original ADF transfers and the first-stage entry are hash-identified | Materializes the genuine first transfer and stops at its `$41000` entry | No frame is claimed beyond the launcher; no generated substitute is used | Register-save effects, vector-$10 handling, transformed continuation and game loop are unrecovered |
+| Millennium 2.2 | Amiga / English | Corrected original ADF transfers and the first-stage entry are hash-identified | The bounded relocator models local bootstrap, graphics initialization, interrupt control, viewport setup and an Eon-owned interrupt registration. The caller proceeds from `$419b4` through the verified sixth graphics row | The first-stage planar writes are verified in owned memory. No complete original frame is claimed | Subsequent display behaviour, input and game loop remain unverified |
 | Millennium 2.2 | Atari ST / English | FAT12 Equinox disk, PRG, config chain and named auxiliary literals are validated | Starts a bounded bootstrap session | No original frame is drawn | GEMDOS/XBIOS results, `MILL22E.INF` loader ABI, codec, palette and planar layout are unrecovered |
-| Deuteros | Amiga / English | Clean system/data ADFs, load ranges, bundles, VM records, bitmaps and initial audio descriptors are validated | Starts the recovered opening VM; the boundary-gated native title route applies the exact first `LoadRGB4` palette as Eon-owned state, runs all four local state-init writes using the hash-bound initial word at `$20276`, returns to `$40400` before the next graphics-service call, and connects SDL rawkeys through the exact `$40638/$40662` response-loop caller prefix. Eon applies only its hash-bound `$1bf36` toggle or `$dff180` shadow write. Gate-zero RAWMOUSE motion now advances verified local selection arithmetic at `$20118`, records `MoveSprite` arguments and stops before graphics.library vector `-$1aa`; this remains Eon state, not observed original execution | Opening pixels, RGB4 palette and initial PCM are sourced from original ADF data; native bitplanes and saved-scanline transfers are verified separately but do not prove a displayed frame | `$40574` services and the `$201b6` graphics effect, a visible response-driven frame, original control meaning, broader gameplay and saves remain unverified; typed external returns/port observations are still required |
-| Deuteros | Atari ST / English | Protected/raw disk geometry and recovered boot stages are hash-identified | Starts a bounded protected-media boot session | No Amiga artwork or synthesized Atari screen is substituted | XBIOS, callback, state selection and later resource semantics are unrecovered |
+| Deuteros | Amiga / English | Clean system/data ADFs, load ranges, bundles, VM records, bitmaps and initial audio descriptors are validated | Starts the recovered opening VM. The Eon-owned title route initializes graphics and input services, advances both `$20118` selection passes, draws the original language prompt and accepts a host keyboard choice. The selected loader uses bounded owned memory and separately identified disks. The post-title path reaches the verified callback selector and stops before the next graphics call. These are Eon service policies without a captured original execution | Opening pixels, RGB4 palette and initial PCM are sourced from original ADF data. Prompt glyphs use the source font and distinct foreground/background masks | Subsequent game-state loading, the visible gameplay loop, audio and saves remain incomplete |
+| Deuteros | Atari ST / English | Protected/raw disk geometry and recovered boot stages are hash-identified | The bounded boot session validates the first-stage checksum and selects its local branch | No Amiga artwork or synthesized Atari screen is substituted | The saved hardware values, firmware vector, XBIOS, callback, state selection and later resource semantics remain unverified |
 
 ## What “all supported platforms” guarantees
 
-Every recognised release is selectable from the launcher and explicit CLI
+Millennium DOS defaults to the Eon EGA640 profile, which reaches the
+interactive map. The MCGA profile remains explicitly selectable.
+
+The DOS EGA F4 list supports source-bound hover previews, cancellation and
+selection highlighting. Cancellation restores the saved planes. Selecting a
+populated entry advances through the bounded detail-text streams. F5 admits
+the bulletin-board screen, heading and prompt, then waits for input and
+restores the saved screen. A real-media test exercises repeated opening and
+return. The bulletin contents and wider simulation remain incomplete.
+
+The DOS EGA Moon Base action reaches the original analysis background and
+the bounded short text path through the recovered base hit table. The focused
+test drives host input through the initial None branch, checks owned text
+preimages and verifies cursor restoration and return to map input. The short
+numeric branch and bounded Research diagram rendering have focused real-media
+tests. The admitted Research return covers GX record `$57` and the subsequent
+Eon sound service. Other diagram selections and the complete interactive
+simulation remain unverified.
+
+The DOS status timer also has a bounded first-Research-event continuation,
+including the source-checked sound queue and completion bookkeeping.
+Research list drawing and project selection have separate source tests.
+The longer Research panel accepts the Moon Base selection and advances
+through its verified GX return, localized project labels, SIBM playback,
+cursor restoration, the bounded EGA outline and text positioning.
+The live empty-slot path advances through numeric and status fields,
+cursor release and return to the game loop. A live test covers reopening
+the panel. Other project paths and the complete simulation remain
+unverified.
+The live Research list accepts source-bound hover and selection input. The
+first timer event can advance with its verified sound service. The second
+slot has source-bound selection and completion helpers with controlled tests.
+The original-media test opens the completed Research list from the Moon Base
+map and verifies the right-button screen restore. The completed-project
+selection and return have a separate live test. The kind-one production path
+has bounded slot-search, allocation and copy projections. The live path stops
+before object allocation, and a complete research-to-production cycle remains
+unverified.
+
+The DOS file panel has bounded screen and input paths. An Eon-owned read-only
+virtual handle admits the first header of the identified original save.
+Forward string operations at the first header use an explicit Eon policy.
+The original direction flag is unknown. The reference-name policy marks the
+other three slots unavailable and draws the four localized rows. A focused
+original-media test reaches the active list and returns through the cursor
+and status-update path. Selecting the supplied English reference slot
+now restores its bounded state through the loader and returns to the map
+under Eon's allocation and virtual-close policies. A separate original-media
+test exercises this selection. New-game save capture still rejects unknown
+state. Successful Eon session saves override the matching slot and display
+their own date and value. A real-media round trip covers loading the reference,
+saving to another slot and loading that session slot. Persistent saves,
+editing and complete simulation remain incomplete.
+
+The Millennium Amiga path verifies the complete first graphics unpack,
+palette transition and virtual boot-device operations up to its documented
+transfer boundary. Deuteros Amiga advances the title callback through
+source-bound initialization and mode selection under explicit Eon service
+policies. These checkpoints do not establish original service timing or a
+complete visible gameplay loop. Neither game has a verified complete
+playthrough.
+
+Deuteros Amiga also admits repeated Earth City input and a source-bound
+News Bulletins selection. The native panel, image and RGB4 palette lead to
+the checked $bd descriptor, ten source-bound image copies and panel drawing.
+The French and German News report paths also render their source glyphs and
+advance through the bounded post-report copy and buffer clear. The English
+report has a separate source-bound adapter for the no-copy selector path.
+The live title route admits the English initializer. The News copy and
+WaitBlit policies return through $3973e to the $22390 dispatcher. The input
+gate handles a held-button release and the verified sprite-service subset.
+Viewport palette receipts are tracked separately from drawing-buffer data.
+The selected View's owned bitplane bytes are presented with its own palette.
+Unknown pixels remain transparent. Training and Research hover labels have
+bounded source paths. Training reaches its direct display decode, offscreen copy
+and initial numeric fields. The live zero-condition path admits button release,
+control selection, resource adjustments and their redraws. A focused test
+checks held repetition and release across title VBL pulses. Research clicks
+decode four bounded views and copy an owned offscreen rectangle. The
+status bars and selected-record rectangle have bounded continuations.
+The live descriptor path additionally covers projects 5 and 6 with no
+assigned team and the English unqualified message for a newly allocated
+team. It returns to department navigation and permits another stationary
+grid click. Blank map entries clear the previous selection. A bounded
+first Training queue service models countdown and team allocation, with
+the rest of the turn still pending.
+Production accepts a localized hover and decodes three bounded views. Its
+status path resolves the indexed records, draws the bounded status glyphs,
+and advances through the first verified field controls, spacing and cursor
+position return. The verified English unknown-status label and the selected
+language's empty-status label have localized presentation keys. The
+zero-status branch decodes and copies the verified production graphic to
+owned display memory. A subsequent layout descriptor, wide graphic and
+status-word branch have bounded continuations. The empty branch renders
+source-bound English, French and German labels with localized presentation.
+Other indexed status labels remain separate boundaries.
+The live title VBL path admits a source-bound clock prefix and its mode
+dispatch when its prerequisites hold. The mode-15 countdown can advance
+to the next service boundary. Full time advancement and subsequent
+simulation remain unverified.
+
+On the bounded Training path, a wrapped clock can advance three queues,
+the turn fractions, and the sixteen turn records when a fraction carries.
+The ship scan and its status service can visit eligible records in order.
+The following Research gate checks the unpatched vector and interrupt flag.
+These transitions require owned source and state. A complete simulation
+tick and a playable campaign remain unverified.
+Millennium's F5 cold-screen helper has source
+tests without a proven live entry.
+
+Every active runtime release is selectable from the launcher and explicit CLI
 platform selection never substitutes a different platform, language, or outer
-container identity. A
+container identity. The Spanish Millennium DOS release remains preservation-only. A
 missing data path remains read-only: Project Eon reports it and does not create
 the default directory.
+
+The [gameplay verification scenarios](GAMEPLAY_VERIFICATION.md) describe
+non-combat milestones from the manuals and their evidence requirements.
 
 When English identifies exactly one hash-recognised outer release for a
 selected game/platform, it is the default for both launcher and CLI. An

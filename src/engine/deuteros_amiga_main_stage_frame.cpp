@@ -2,6 +2,8 @@
 
 #include "data/sha256.hpp"
 
+#include <limits>
+
 namespace eon {
 
 namespace {
@@ -29,6 +31,13 @@ bool append_rgba(const std::vector<std::uint8_t>& color_indices,
 }
 
 } // namespace
+
+DeuterosAmigaMainStageFrame publish_deuteros_amiga_main_stage_frame(
+    DeuterosAmigaMainStageFrameSnapshot frame, const std::uint64_t last_generation) {
+    if (last_generation == std::numeric_limits<std::uint64_t>::max()) return {};
+    frame.generation = last_generation + 1U;
+    return std::make_shared<const DeuterosAmigaMainStageFrameSnapshot>(std::move(frame));
+}
 
 std::optional<DeuterosAmigaMainStageFrameSnapshot>
 decode_deuteros_amiga_main_stage_frame(
@@ -84,6 +93,11 @@ recolor_deuteros_amiga_main_stage_frame(
     const std::uint64_t generation) {
     if (generation == 0 || frame.width != 320 || frame.height != 200
         || frame.color_indices.size() != std::size_t(frame.width) * frame.height) {
+        return std::nullopt;
+    }
+    // Recoloring preserves the indexed image identity. Reject a modified
+    // snapshot before carrying its old hash into a new presentation.
+    if (to_hex(sha256(frame.color_indices)) != frame.color_indices_sha256) {
         return std::nullopt;
     }
     auto result = frame;

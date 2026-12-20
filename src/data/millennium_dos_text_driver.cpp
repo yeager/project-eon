@@ -60,7 +60,11 @@ MillenniumDosTextDriverProfile parse_millennium_dos_text_driver(
                 "2851f4a262a8ee38ccb5e331f25a795fc0a172ce0a7d9fb7a5730523f4c427f3")) {
             throw std::runtime_error("Unsupported VGATXT INT 93h handler spans");
         }
-    } else if (!has_span_hash(0x7c3, 20,
+    } else if (!has_span_hash(0x068c, 152,
+            "316112a0dc794552e6b7152d9bfd24ad27c3874d06c4dc6563c244ace487c749")
+        || !has_span_hash(0x0724, 159,
+            "d2094ec8df1946f48e2bcc08630596a67f0e1869f3b93b5c3f633d12599a0ee1")
+        || !has_span_hash(0x7c3, 20,
             "d1a1dda1d5d411531bdc4c8db6a35442df18d24c1c8e1cfaba2f9a510d6b7ece")
         || !has_span_hash(0x7d7, 20,
             "25cbca908c1c04b3db133079a6d26588493b78211efaf7b7cdc3985d4f3ec3f3")

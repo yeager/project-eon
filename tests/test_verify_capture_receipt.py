@@ -18,6 +18,66 @@ SPEC.loader.exec_module(TOOL)
 
 
 class ReceiptVerifierTests(LfTextFixtureWrites, unittest.TestCase):
+    def test_schema40_pins_exact_v30_binary_and_protocol(self) -> None:
+        runner = TOOL.load_tool("run_deuteros_amiga_capture")
+        identity = {
+            "recorder_sha256": runner.TRV2_RECORDER_V30_SENDIO_RETURN_SHA256,
+            "recorder_bytes": str(runner.TRV2_RECORDER_V30_SENDIO_RETURN_SIZE),
+            "recorder_protocol": runner.DEUTEROS_AMIGA_V30_PROTOCOL,
+        }
+        self.assertIn("40", TOOL.CAPTURE_RECEIPT_VERSIONS)
+        self.assertIn(runner.TRV2_RECORDER_V30_SENDIO_RETURN_SHA256,
+                      runner.reviewed_recorder_hashes().values())
+        self.assertIsNone(TOOL.verify_deuteros_recorder_identity(identity, "40", runner))
+        with self.assertRaisesRegex(ValueError, "identity does not match"):
+            TOOL.verify_deuteros_recorder_identity({**identity, "recorder_sha256": "a" * 64},
+                                                   "40", runner)
+        with self.assertRaisesRegex(ValueError, "v30 receipt schema"):
+            TOOL.verify_deuteros_recorder_identity({
+                **identity, "recorder_protocol": "deuteros-amiga-fsuae-v29-custom-chip-write",
+            }, "40", runner)
+
+    def test_schema40_requires_display_load_sendio_pair_and_all_four_chip_writes(self) -> None:
+        runner = TOOL.load_tool("run_deuteros_amiga_capture")
+        with temporary_directory() as directory:
+            root = Path(directory)
+            exec_sidecar = CanonicalReceiptPath(root / "exec-boundary.txt")
+            exec_sidecar.write_text(
+                "exec-boundary 1 cycles=10 pc=0x0001eda6 opcode=0x2039 d0=0x00000000 "
+                "a6=0x00c00276 sr=0x0000 usp=0x00040b5a isp=0x0007fff0 "
+                "sp=0x00040b5e source=0x00012ff4 value=0x0000ab00\n"
+                "exec-boundary 2 cycles=20 pc=0x0001f04e opcode=0x4eae d0=0x00000000 "
+                "a6=0x00c00276 sr=0x0000 usp=0x00040b5a isp=0x0007fff0 "
+                "sp=0x00040b5e\n"
+                "exec-boundary 3 cycles=30 pc=0x0001f052 opcode=0x4e75 d0=0x00000000 "
+                "a6=0x00c00276 sr=0x0000 usp=0x00040b5a isp=0x0007fff0 "
+                "sp=0x00040b5e\n", encoding="ascii")
+            fields = {"capture_receipt_version": "40"}
+            fields.update(dict(line.split("=", 1) for line in
+                runner.exec_boundary_receipt_status(exec_sidecar,
+                    sites=runner.EXEC_BOUNDARY_V30_SITES,
+                    require_display_base_read=True,
+                    require_sendio_call_return=True).splitlines()))
+            TOOL.verify_deuteros_exec_boundary(fields, root)
+            (root / "custom-chip-write.txt").write_text("", encoding="ascii")
+            custom_fields = {"capture_receipt_version": "40"}
+            custom_fields.update(dict(line.split("=", 1) for line in
+                runner.custom_chip_write_receipt_status(
+                    root / "custom-chip-write.txt").splitlines()))
+            with self.assertRaisesRegex(ValueError, "missing|four"):
+                TOOL.verify_deuteros_custom_chip_write(custom_fields, root)
+            (root / "custom-chip-write.txt").write_text("".join(
+                f"custom-write {ordinal} cycles={ordinal * 10} pc=0x{pc:08x} "
+                f"address=0x{address:08x} base=0x00dff000 register=0x{register:04x} "
+                f"value=0x{value:04x} hpos=0 vpos=0 origin=cpu\n"
+                for ordinal, (pc, address, register, value) in enumerate(
+                    runner.CUSTOM_CHIP_WRITE_SITES, start=1)), encoding="ascii")
+            custom_fields = {"capture_receipt_version": "40"}
+            custom_fields.update(dict(line.split("=", 1) for line in
+                runner.custom_chip_write_receipt_status(
+                    root / "custom-chip-write.txt", require_complete=True).splitlines()))
+            TOOL.verify_deuteros_custom_chip_write(custom_fields, root)
+
     def test_schema37_pins_openlibrary_return_sites_only_for_v27(self) -> None:
         runner = TOOL.load_tool("run_deuteros_amiga_capture")
         identity = {

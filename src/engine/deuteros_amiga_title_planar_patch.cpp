@@ -1,7 +1,9 @@
 #include "engine/deuteros_amiga_title_planar_patch.hpp"
+#include "data/sha256.hpp"
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 namespace eon {
 namespace {
@@ -12,8 +14,19 @@ constexpr std::uint32_t bytes_per_row = 0x28;
 constexpr std::uint32_t height_lines = 0xc8;
 constexpr std::string_view display_trace_bitplanes_sha256 =
     "fad588ff5f6e0ec471cb4889987dab4a40c11d7da6e532564d48475149c68490";
-constexpr std::string_view palette_sha256 =
-    "5903a1c83619d7667c04ac1f3c923dfaa3a1ce0d090d6fd95109616a9b506a55";
+// Hash the actual sixteen RGB4 words used by this surface, including any
+// admitted COLOR00 changes. The original 20-word source has a separate hash.
+std::string surface_palette_sha256(std::span<const RgbColor, 16> palette) {
+    std::array<std::uint8_t, 32> words{};
+    for (std::size_t i = 0; i < palette.size(); ++i) {
+        const auto color = palette[i];
+        const auto rgb4 = static_cast<std::uint16_t>(((color.red / 17U) & 15U) << 8U
+            | ((color.green / 17U) & 15U) << 4U | ((color.blue / 17U) & 15U));
+        words[i * 2U] = static_cast<std::uint8_t>(rgb4 >> 8U);
+        words[i * 2U + 1U] = static_cast<std::uint8_t>(rgb4);
+    }
+    return to_hex(sha256(words));
+}
 
 std::optional<std::uint8_t> byte_at(
     const NativeRuntimeMemoryCheckpoint& memory, const std::uint32_t address) {
@@ -27,6 +40,58 @@ std::optional<std::uint8_t> byte_at(
 }
 
 } // namespace
+
+std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
+decode_deuteros_amiga_owned_title_surface(
+    const NativeRuntimeMemoryCheckpoint& memory, const std::uint32_t display_base,
+    const std::uint64_t generation, const std::uint64_t applied_commands,
+    const std::span<const RgbColor, 16> palette) {
+    if (!generation || !applied_commands
+        || display_base > std::numeric_limits<std::uint32_t>::max() - 4U * plane_stride) {
+        return std::nullopt;
+    }
+    std::array<std::uint8_t, 4U * plane_stride> planes{}, initialized{};
+    std::uint32_t initialized_count = 0;
+    for (const auto& cell : memory.initialized_bytes) {
+        const auto& location = cell.location;
+        if (location.address_space != NativeRuntimeAddressSpace::linear || location.segment
+            || location.offset < display_base || location.offset - display_base >= planes.size()) continue;
+        const auto offset = static_cast<std::size_t>(location.offset - display_base);
+        if (!initialized[offset]) ++initialized_count;
+        initialized[offset] = 1;
+        planes[offset] = cell.value;
+    }
+    DeuterosAmigaTitlePlanarSurfaceSnapshot result;
+    result.last_command_generation = generation;
+    result.applied_patch_count = applied_commands;
+    result.runtime_memory_checksum = memory.checksum;
+    result.initialized_plane_byte_count = initialized_count;
+    result.palette_rgb4_sha256 = surface_palette_sha256(palette);
+    constexpr std::size_t pixels = bytes_per_row * 8U * height_lines;
+    result.valid_pixels.assign(pixels, 0);
+    result.color_indices.assign(pixels, 0);
+    result.rgba.assign(pixels * 4U, 0);
+    for (std::size_t byte = 0; byte < plane_stride; ++byte) {
+        bool complete = true;
+        for (std::size_t plane = 0; plane < 4; ++plane) complete &= initialized[byte + plane * plane_stride] != 0;
+        if (!complete) continue;
+        for (unsigned bit = 0; bit < 8; ++bit) {
+            std::uint8_t color = 0;
+            for (unsigned plane = 0; plane < 4; ++plane)
+                color |= static_cast<std::uint8_t>(((planes[byte + plane * plane_stride] >> (7U - bit)) & 1U) << plane);
+            const auto pixel = byte * 8U + bit;
+            result.valid_pixels[pixel] = 1;
+            result.color_indices[pixel] = color;
+            result.rgba[pixel * 4] = palette[color].red;
+            result.rgba[pixel * 4 + 1] = palette[color].green;
+            result.rgba[pixel * 4 + 2] = palette[color].blue;
+            result.rgba[pixel * 4 + 3] = 0xff;
+            ++result.decoded_pixel_count;
+        }
+    }
+    if (!result.decoded_pixel_count) return std::nullopt;
+    return result;
+}
 
 std::optional<DeuterosAmigaTitlePlanarPatchSnapshot>
 decode_deuteros_amiga_title_planar_patch(
@@ -52,7 +117,7 @@ decode_deuteros_amiga_title_planar_patch(
     result.runtime_memory_checksum = memory.checksum;
     result.display_trace_bitplanes_sha256 =
         std::string(display_trace_bitplanes_sha256);
-    result.palette_rgb4_sha256 = std::string(palette_sha256);
+    result.palette_rgb4_sha256 = surface_palette_sha256(palette);
     for (std::uint32_t row = 0; row < 8U; ++row) {
         std::array<std::uint8_t, 4> planes{};
         for (std::uint32_t plane = 0; plane < planes.size(); ++plane) {
@@ -122,6 +187,7 @@ DeuterosAmigaTitlePlanarSurface::apply(
     }
     last_command_generation_ = command_generation;
     ++applied_patch_count_;
+    snapshot_cache_.reset();
     return {true, {}};
 }
 
@@ -130,6 +196,11 @@ DeuterosAmigaTitlePlanarSurface::snapshot(
     const std::span<const RgbColor, 16> palette,
     const std::uint64_t runtime_memory_checksum) const {
     if (applied_patch_count_ == 0 || last_command_generation_ == 0) return std::nullopt;
+    if (snapshot_cache_ && std::equal(palette.begin(), palette.end(), snapshot_palette_.begin())) {
+        auto result = *snapshot_cache_;
+        result.runtime_memory_checksum = runtime_memory_checksum;
+        return result;
+    }
 
     DeuterosAmigaTitlePlanarSurfaceSnapshot result;
     result.last_command_generation = last_command_generation_;
@@ -137,7 +208,7 @@ DeuterosAmigaTitlePlanarSurface::snapshot(
     result.initialized_plane_byte_count = initialized_plane_byte_count_;
     result.runtime_memory_checksum = runtime_memory_checksum;
     result.display_trace_bitplanes_sha256 = std::string(display_trace_bitplanes_sha256);
-    result.palette_rgb4_sha256 = std::string(palette_sha256);
+    result.palette_rgb4_sha256 = surface_palette_sha256(palette);
     constexpr std::size_t pixel_count = bytes_per_row * 8U * height_lines;
     result.valid_pixels.assign(pixel_count, 0);
     result.color_indices.assign(pixel_count, 0);
@@ -175,6 +246,9 @@ DeuterosAmigaTitlePlanarSurface::snapshot(
             }
         }
     }
+    auto cache = std::make_shared<const DeuterosAmigaTitlePlanarSurfaceSnapshot>(result);
+    std::copy(palette.begin(), palette.end(), snapshot_palette_.begin());
+    snapshot_cache_ = std::move(cache);
     return result;
 }
 

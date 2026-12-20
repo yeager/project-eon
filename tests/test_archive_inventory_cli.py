@@ -72,10 +72,11 @@ class ArchiveInventoryCliTests(unittest.TestCase):
         self.assertNotIn("report_static_control_flow_sidecar", MAIN)
 
     def test_f10_static_control_flow_readout_never_opens_a_sidecar(self) -> None:
-        start = MAIN.index("void draw_modern_runtime_diagnostics_popup")
+        start = MAIN.index("auto modern_runtime_diagnostic_rows")
         body = MAIN[start:MAIN.index("void draw_recovery_function_map_popup", start)]
         self.assertIn('\"STATIC CONTROL FLOW\"', body)
         self.assertIn("static_control_flow_diagnostics_summary", body)
+        self.assertIn("eon::diagnostic_text_pages(value)", body)
         self.assertIn('\"UNAVAILABLE (CLI INSPECTION ONLY)\"', MAIN)
         self.assertNotIn("read_static_control_flow_sidecar", body)
         self.assertNotIn("bind_static_control_flow_sidecar", body)

@@ -669,3 +669,456 @@ msgstr "ΣΤΟΧΟΙ ΤΙΤΛΟΥ: 640={small}; 1280={large}"
 
 msgid "OPENING TARGETS: 640={small}/{total}; 1280={large}/{total}"
 msgstr "ΣΤΟΧΟΙ ΕΙΣΑΓΩΓΗΣ: 640={small}/{total}; 1280={large}/{total}"
+msgid "1: DOS   2: DEUTEROS"
+msgstr "1: DOS   2: DEUTEROS"
+
+msgid "English"
+msgstr "Αγγλικά"
+
+msgid "French"
+msgstr "Γαλλικά"
+
+msgid "German"
+msgstr "Γερμανικά"
+
+msgid "Analysis:"
+msgstr "Ανάλυση:"
+
+msgid "Terra incognita"
+msgstr "Άγνωστη περιοχή"
+
+msgid "Probe required."
+msgstr "Απαιτείται ανιχνευτής."
+
+msgid "Collating data."
+msgstr "Συγκέντρωση δεδομένων."
+
+msgid "."
+msgstr "."
+
+msgid "THE SUN"
+msgstr "Ο ΗΛΙΟΣ"
+
+msgid "@1991 i.r.bird. v1(French)"
+msgstr "@1991 i.r.bird. v1(Γαλλικά)"
+
+msgid "@1991 i.r.bird v1 (German)"
+msgstr "@1991 i.r.bird v1 (Γερμανικά)"
+
+msgid "Bulletin board."
+msgstr "Πίνακας ανακοινώσεων."
+
+msgid "Orbit achieved"
+msgstr "Επιτεύχθηκε τροχιά"
+
+msgid "Press left button to continue…"
+msgstr "Πατήστε το αριστερό κουμπί για συνέχεια…"
+
+msgid "Special bulletin."
+msgstr "Ειδικό δελτίο."
+
+msgid "Press space bar to continue…"
+msgstr "Πατήστε το πλήκτρο διαστήματος για συνέχεια…"
+
+msgid "None"
+msgstr "Κανένα"
+
+msgid "Progress:   %"
+msgstr "Πρόοδος:   %"
+
+msgid "Power source:"
+msgstr "Πηγή ενέργειας:"
+
+msgid "Output:"
+msgstr "Απόδοση:"
+
+msgid "Demand:"
+msgstr "Ζήτηση:"
+
+msgid "Stores"
+msgstr "Αποθέματα"
+
+msgid "MkI"
+msgstr "MkI"
+
+msgid "Mk2"
+msgstr "Mk2"
+
+msgid "Mk3"
+msgstr "Mk3"
+
+msgid "Mk4"
+msgstr "Mk4"
+
+msgid "Mk5"
+msgstr "Mk5"
+
+msgid "Mk6"
+msgstr "Mk6"
+
+msgid "Mk7"
+msgstr "Mk7"
+
+msgid "Mk8"
+msgstr "Mk8"
+
+msgid "Mk9"
+msgstr "Mk9"
+
+msgid "MkI0"
+msgstr "MkI0"
+
+msgid "Earth City"
+msgstr "Πόλη της Γης"
+
+msgid "Batteries"
+msgstr "Μπαταρίες"
+
+msgid "kW"
+msgstr "kW"
+
+msgid "Space"
+msgstr "Διάστημα"
+
+msgid "Orbital"
+msgstr "Τροχιακό"
+
+msgid "City"
+msgstr "Πόλη"
+
+msgid "Colony"
+msgstr "Αποικία"
+
+msgid "% complete"
+msgstr "% ολοκληρώθηκε"
+
+msgid "Team working."
+msgstr "Η ομάδα εργάζεται."
+
+msgid "Project is"
+msgstr "Το έργο είναι"
+
+msgid "Nodules:"
+msgstr "Οζίδια:"
+
+msgid "Atmosphere:"
+msgstr "Ατμόσφαιρα:"
+
+msgid "Life type:"
+msgstr "Τύπος ζωής:"
+
+msgid "Capacity:"
+msgstr "Χωρητικότητα:"
+
+msgid "Population:"
+msgstr "Πληθυσμός:"
+
+msgid "Iron"
+msgstr "Σίδηρος"
+
+msgid "Human"
+msgstr "Ανθρώπινο"
+
+msgid "Fail safe"
+msgstr "Ασφαλής αστοχία"
+
+msgid "Lock out"
+msgstr "Κλείδωμα"
+msgid "Hydrogen"
+msgstr "Υδρογόνο"
+
+msgid "Oxygen"
+msgstr "Οξυγόνο"
+
+msgid "Water"
+msgstr "Νερό"
+
+msgid "Nitrogen"
+msgstr "Άζωτο"
+
+msgid "Methane"
+msgstr "Μεθάνιο"
+
+msgid "Sulphur"
+msgstr "Θείο"
+
+msgid "Titanium"
+msgstr "Τιτάνιο"
+
+msgid "Aluminium"
+msgstr "Αλουμίνιο"
+
+msgid "Copper"
+msgstr "Χαλκός"
+
+msgid "Silica"
+msgstr "Πυρίτιο"
+
+msgid "Silver"
+msgstr "Άργυρος"
+
+msgid "Chromium"
+msgstr "Χρώμιο"
+
+msgid "Platinum"
+msgstr "Πλατίνα"
+
+msgid "Uranium"
+msgstr "Ουράνιο"
+
+msgid "Tonnes"
+msgstr "Τόνοι"
+
+msgid "Requirements"
+msgstr "Απαιτήσεις"
+
+msgid "Power:"
+msgstr "Ισχύς:"
+
+msgid "Lifeform:"
+msgstr "Μορφή ζωής:"
+
+msgid "Atmosphere is mostly"
+msgstr "Η ατμόσφαιρα αποτελείται κυρίως από"
+
+msgid "vacuous"
+msgstr "κενή"
+
+msgid "so mutation"
+msgstr "άρα η μετάλλαξη"
+
+msgid "is not possible."
+msgstr "δεν είναι δυνατή."
+
+msgid "will be inevitable."
+msgstr "θα είναι αναπόφευκτη."
+
+msgid "Resource analysis:"
+msgstr "Ανάλυση πόρων:"
+
+msgid "Deposits of"
+msgstr "Κοιτάσματα"
+
+msgid "in unknown quantities"
+msgstr "σε άγνωστες ποσότητες"
+
+msgid "Colony established."
+msgstr "Η αποικία ιδρύθηκε."
+
+msgid "Complete!"
+msgstr "Ολοκληρώθηκε!"
+
+msgid "Running"
+msgstr "Σε εξέλιξη"
+
+msgid "Idle"
+msgstr "Αδρανές"
+
+msgid "Suspended"
+msgstr "Σε αναστολή"
+
+msgid "Material"
+msgstr "Υλικό"
+
+msgid "Shortage"
+msgstr "Έλλειψη"
+
+msgid "Empty"
+msgstr "Κενό"
+
+msgid "Unknown"
+msgstr "Άγνωστο"
+
+msgid "Production"
+msgstr "Παραγωγή"
+
+msgid "Hydrogoid"
+msgstr "Υδρογοειδές"
+
+msgid "Martian"
+msgstr "Αρειανός"
+
+msgid "Nitroid"
+msgstr "Νιτροειδές"
+
+msgid "Methanoid"
+msgstr "Μεθανοειδές"
+
+msgid "Sulphuroid"
+msgstr "Θειοειδές"
+
+msgid "News Bulletins"
+msgstr "Δελτία ειδήσεων"
+
+msgid "Report"
+msgstr "Αναφορά"
+
+msgid "Probe"
+msgstr "Ανιχνευτής"
+
+msgid "Grazer"
+msgstr "Grazer"
+
+msgid "Waverider"
+msgstr "Waverider"
+
+msgid "Carrack"
+msgstr "Carrack"
+
+msgid "S.I.O.S."
+msgstr "S.I.O.S."
+
+msgid "Training"
+msgstr "Εκπαίδευση"
+
+msgid "Research"
+msgstr "Έρευνα"
+msgid "Return To Pool"
+msgstr "Επιστροφή στη δεξαμενή"
+
+msgid "Recruit"
+msgstr "Στρατολόγηση"
+
+msgid "Item Analysis"
+msgstr "Ανάλυση στοιχείου"
+
+msgid "Insufficient"
+msgstr "Ανεπαρκές"
+
+msgid "Project"
+msgstr "Έργο"
+
+msgid "Progress"
+msgstr "Πρόοδος"
+
+msgid "Demand"
+msgstr "Ζήτηση"
+
+msgid "Staff!"
+msgstr "Προσωπικό!"
+
+msgid "Research complete"
+msgstr "Η έρευνα ολοκληρώθηκε"
+
+msgid "Production complete"
+msgstr "Η παραγωγή ολοκληρώθηκε"
+
+msgid "Colony Commander reports"
+msgstr "Αναφέρει ο διοικητής της αποικίας"
+
+msgid "FILE ACCESS"
+msgstr "ΠΡΟΣΒΑΣΗ ΑΡΧΕΙΩΝ"
+
+msgid "Directory"
+msgstr "Κατάλογος"
+
+msgid "Sound is"
+msgstr "Ο ήχος είναι"
+
+msgid "New game"
+msgstr "Νέο παιχνίδι"
+
+msgid "Quit game"
+msgstr "Έξοδος από το παιχνίδι"
+
+msgid "Invalid file"
+msgstr "Μη έγκυρο αρχείο"
+
+msgid "Jan"
+msgstr "Ιαν"
+
+msgid "Feb"
+msgstr "Φεβ"
+
+msgid "Mar"
+msgstr "Μαρ"
+
+msgid "Apr"
+msgstr "Απρ"
+
+msgid "Jun"
+msgstr "Ιουν"
+
+msgid "Jul"
+msgstr "Ιουλ"
+
+msgid "Aug"
+msgstr "Αυγ"
+
+msgid "Sep"
+msgstr "Σεπ"
+
+msgid "Oct"
+msgstr "Οκτ"
+
+msgid "Nov"
+msgstr "Νοε"
+
+msgid "Dec"
+msgstr "Δεκ"
+
+msgid "May"
+msgstr "Μάιος"
+
+msgid "Orbital Factory Section"
+msgstr "Τμήμα τροχιακού εργοστασίου"
+
+msgid "Technician"
+msgstr "Τεχνικός"
+
+msgid "Doctor"
+msgstr "Γιατρός"
+
+msgid "Professor"
+msgstr "Καθηγητής"
+
+msgid "Hydrogen Methanol Fuel"
+msgstr "Καύσιμο υδρογόνου-μεθανόλης"
+
+msgid "Team leader is"
+msgstr "Ο αρχηγός ομάδας είναι"
+
+msgid "Not qualified"
+msgstr "Δεν διαθέτει τα προσόντα"
+
+msgid "for this item."
+msgstr "για αυτό το αντικείμενο."
+
+msgid "Save failed."
+msgstr "Η αποθήκευση απέτυχε."
+
+msgid "Load failed."
+msgstr "Η φόρτωση απέτυχε."
+
+msgid "Not found"
+msgstr "Δεν βρέθηκε"
+
+msgid "Stock"
+msgstr "Απόθεμα"
+
+msgid "Transfer"
+msgstr "Μεταφορά"
+
+msgid "C.T.R. log"
+msgstr "Ημερολόγιο C.T.R."
+
+msgid "Quit?"
+msgstr "Έξοδος;"
+
+msgid "Sure thing"
+msgstr "Ασφαλώς"
+
+msgid "No..."
+msgstr "Όχι..."
+
+msgid "Craft in service"
+msgstr "Σκάφη σε υπηρεσία"
+
+msgid "Colonies"
+msgstr "Αποικίες"
+
+msgid "Population"
+msgstr "Πληθυσμός"
+
+msgid "C.T.R."
+msgstr "C.T.R."

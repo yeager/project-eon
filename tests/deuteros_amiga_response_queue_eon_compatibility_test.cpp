@@ -63,6 +63,11 @@ bool unchanged(const eon::NativeRuntimeMemoryCheckpoint& left,
 
 int main() {
     using namespace eon;
+    // Distinct synthetic words make a skipped source word observable.
+    constexpr std::array<std::uint8_t, 8> bounds_source{1, 2, 3, 4, 5, 6, 7, 8};
+    const auto bounds = deuteros_amiga_sprite_bound_words(bounds_source);
+    assert(bounds && (*bounds == std::array<std::uint16_t, 4>{0x0102, 0x0304, 0x0506, 0x0708}));
+    assert(!deuteros_amiga_sprite_bound_words(std::span(bounds_source).first(7)));
     bool bad_profile_rejected = false;
     auto bad_profile = profile();
     bad_profile.sha256 = std::string(64, '0');

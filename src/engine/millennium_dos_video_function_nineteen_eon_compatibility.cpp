@@ -61,8 +61,8 @@ MillenniumDosVideoFunctionNineteenEonCompatibilityService::execute(
     };
     if (expected_generation == 0 || title_segment == 0
         || driver.driver_kind != MillenniumDosVideoDriverKind::ega640
-        || driver.provenance
-            != MillenniumDosVideoDriverEonProvenance::eon_explicit_profile_preference
+        || (driver.provenance != MillenniumDosVideoDriverEonProvenance::eon_explicit_profile_preference
+            && driver.provenance != MillenniumDosVideoDriverEonProvenance::eon_default_ega640)
         || !driver.exact_leaf_hash_admitted || !driver.driver_bytes_loaded
         || !driver.eon_owned_vector_installed || driver.load_segment == 0
         || driver.vector_segment != driver.load_segment

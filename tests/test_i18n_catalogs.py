@@ -45,7 +45,7 @@ INTENTIONALLY_IDENTICAL_TRANSLATIONS = {
     "it": {"AMIGA", "ATARI ST", "CRT", "DEUTEROS", "DOS", "MILLENNIUM 2.2", "PROJECT EON"},
     "ja": {"AMIGA", "ATARI ST", "CRT", "DEUTEROS", "DOS", "MILLENNIUM 2.2"},
     "ko": {"AMIGA", "ATARI ST", "CRT", "DEUTEROS", "DOS", "MILLENNIUM 2.2"},
-    "nl": {"AMIGA", "ATARI ST", "CRT", "DEUTEROS", "DOS", "MILLENNIUM 2.2", "MODERN", "PLATFORM: ", "PROJECT EON", "Platform: "},
+    "nl": {"AMIGA", "ATARI ST", "CRT", "DEUTEROS", "DOS", "MILLENNIUM 2.2", "MODERN", "PLATFORM: ", "PROJECT EON", "Platform: ", "Project"},
     "no": {"AMIGA", "ATARI ST", "CRT", "DEUTEROS", "DOS", "MILLENNIUM 2.2", "ORIGINAL", "ORIGINAL 4:3", "PROJECT EON"},
     "pl": {"AMIGA", "ATARI ST", "CRT", "DEUTEROS", "DOS", "MILLENNIUM 2.2", "PROJECT EON"},
     "pt_BR": {"AMIGA", "ATARI ST", "CRT", "DEUTEROS", "DOS", "MILLENNIUM 2.2", "ORIGINAL", "ORIGINAL 4:3", "PROJECT EON"},
@@ -59,8 +59,11 @@ INTENTIONALLY_IDENTICAL_TRANSLATIONS = {
 # Hardware and product names are proper nouns in every shipped language. The
 # numeric forms are complete user-facing choices, not untranslated prose.
 GAME_TEXT_PRODUCT_NAMES = {
+    "Grazer", "Waverider", "Carrack", "S.I.O.S.",
+    "kW",
     "Sound Blaster", "Covox Sound Master",
     "1 = Sound Blaster", "2 = Covox Sound Master",
+    "1: DOS   2: DEUTEROS",
 }
 CELESTIAL_PROPER_NAMES = {
     "Sun", "Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn",
@@ -71,8 +74,40 @@ CELESTIAL_PROPER_NAMES = {
     "Iapetus", "Phoebe", "Miranda", "Ariel", "Umbriel", "Titania",
     "Oberon", "Triton", "Nereid", "Charon",
 }
+LANGUAGE_NEUTRAL_GAME_PUNCTUATION = {"."}
+INTENTIONALLY_IDENTICAL_TRANSLATIONS["es"].add("No...")
+INTENTIONALLY_IDENTICAL_TRANSLATIONS["it"].add("No...")
+for _language in INTENTIONALLY_IDENTICAL_TRANSLATIONS:
+    INTENTIONALLY_IDENTICAL_TRANSLATIONS[_language].add("C.T.R.")
+INTENTIONALLY_IDENTICAL_TRANSLATIONS["fr"] |= {"Colonies", "Population"}
+# Model designations retain the source's spelling in every language.
+MODEL_DESIGNATIONS = {"MkI", "MkI0", *(f"Mk{i}" for i in range(2, 10))}
+for _language in {"de", "es", "pt_BR", "sv"}:
+    # Material is the standard spelling in these catalogues.
+    INTENTIONALLY_IDENTICAL_TRANSLATIONS[_language].add("Material")
+
+# These German and Turkish month abbreviations use the English spelling.
+INTENTIONALLY_IDENTICAL_TRANSLATIONS["de"] |= {"Jan", "Feb", "Apr", "Jun", "Jul", "Aug", "Sep", "Nov"}
+INTENTIONALLY_IDENTICAL_TRANSLATIONS["tr"].add("Mar")
+
 for _language in INTENTIONALLY_IDENTICAL_TRANSLATIONS:
     INTENTIONALLY_IDENTICAL_TRANSLATIONS[_language] |= GAME_TEXT_PRODUCT_NAMES
+
+# These source names and technical terms have the same spelling in the indicated languages.
+for _language, _names in {
+    "de": {"Aluminium", "Sulphuroid", "Methanoid", "Hydrogoid", "Nitroid"},
+    "fr": {"Aluminium", "Uranium", "Production", "Tonnes"},
+    "nl": {"Aluminium", "Uranium", "Silica", "Water"},
+    "no": {"Aluminium", "Nitrogen", "Hydrogen", "Hydrogoid", "Nitroid"},
+    "pl": {"Aluminium", "Nitroid"},
+    "sv": {"Aluminium", "Silver", "Hydrogoid", "Nitroid"},
+    "tr": {"Nitroid"},
+}.items():
+    INTENTIONALLY_IDENTICAL_TRANSLATIONS[_language] |= _names
+
+# The source's Professor skill label has this spelling in these catalogues.
+for _language in {"de", "nl", "no", "pt_BR", "sv"}:
+    INTENTIONALLY_IDENTICAL_TRANSLATIONS[_language].add("Professor")
 
 
 def po_messages(path: Path) -> dict[str, str]:
@@ -134,7 +169,7 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(document["schema"], 1)
         pattern = re.compile(
             r'GameTextDefinition\{Game::(\w+), Platform::(\w+),\s*'
-            r'"([^"]+)", "([^"]+)", "([0-9a-f]{64})",\s*(\d+),\s*(\d+),\s*'
+            r'"([^"]+)", "([^"]+)", "([0-9a-f]{64})",\s*(0x[0-9a-f]+|\d+),\s*(\d+),\s*'
             r'"([^"]+)",\s*"([^"]+)"(?:,\s*"([^"]+)")?\}')
         compiled = []
         for match in pattern.finditer(GAME_TEXT_SOURCE):
@@ -142,20 +177,94 @@ class CatalogTests(unittest.TestCase):
             entry = {
                 "id": key, "game": game, "platform": platform,
                 "source_leaf": leaf, "source_sha256": digest,
-                "source_offset": int(offset), "source_size": int(size),
+                "source_offset": int(offset, 0), "source_size": int(size),
                 "original_text": original, "catalog_msgid": message,
             }
             if source_language:
                 entry["source_language"] = source_language
             compiled.append(entry)
         self.assertTrue(compiled)
+        self.assertEqual(len(compiled), GAME_TEXT_SOURCE.count("GameTextDefinition{Game::"))
         self.assertEqual(document["entries"], compiled)
 
     def test_game_text_map_covers_both_original_celestial_tables(self) -> None:
         document = json.loads((ROOT / "docs" / "game-text-map.json").read_text(encoding="utf-8"))
         entries = document["entries"]
-        self.assertEqual(len(entries), 98)
-        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 57)
+        self.assertEqual(len(entries), 285)
+        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 210)
+        file_errors = [entry for entry in entries if entry["id"] in {
+            "millennium.dos.file-panel.save-failed", "millennium.dos.file-panel.load-failed",
+            "millennium.dos.file-panel.not-found"}]
+        self.assertEqual([(entry["source_offset"], entry["source_size"], entry["catalog_msgid"])
+                          for entry in file_errors],
+                         [(0x2b1c, 13, "Save failed."), (0x2b31, 13, "Load failed."),
+                          (0x2b55, 13, "Not found")])
+        debit_labels = [entry for entry in entries if entry["id"] in {
+            "millennium.dos.research-panel.stock", "millennium.dos.research-panel.transfer"}]
+        self.assertEqual([(entry["source_offset"], entry["source_size"], entry["catalog_msgid"])
+                          for entry in debit_labels], [(0x155b, 5, "Stock"), (0x156d, 8, "Transfer")])
+        marker = [entry for entry in entries if entry["id"].startswith("deuteros.amiga.research.marker.")]
+        self.assertEqual([(entry["source_offset"], entry["source_size"], entry["catalog_msgid"])
+                          for entry in marker],
+                         [(491455, 13, "Team working."), (491473, 10, "Project is"),
+                          (92337, 14, "Team working."), (92356, 11, "Project is"),
+                          (491488, 10, "% complete"), (92372, 16, "% complete")])
+        moon = next(entry for entry in entries if entry["id"] == "deuteros.amiga.title.moon")
+        self.assertEqual((moon["source_offset"], moon["source_size"], moon["original_text"],
+                          moon["catalog_msgid"], moon["source_language"]),
+                         (0x181dc, 3, "MOND", "Moon", "de"))
+        research_panel = [entry for entry in entries if entry["id"] in {
+            "millennium.dos.research-panel.insufficient", "millennium.dos.research-panel.staff"}]
+        self.assertEqual([(entry["source_offset"], entry["source_size"], entry["original_text"], entry["catalog_msgid"])
+                          for entry in research_panel],
+                         [(0x148d, 16, "  INSUFFICIENT  ", "Insufficient"),
+                          (0x14a0, 16, "    STAFF ! !   ", "Staff!")])
+        project_labels = [entry for entry in entries if entry["id"] in {
+            "millennium.dos.research-panel.project", "millennium.dos.research-panel.progress",
+            "millennium.dos.research-panel.demand"}]
+        self.assertEqual([(entry["source_offset"], entry["source_size"], entry["original_text"], entry["catalog_msgid"])
+                          for entry in project_labels],
+                         [(0xe6d, 9, "PROJECT :", "Project"), (0xe79, 13, "Progress:   %", "Progress"),
+                          (0xe89, 16, "Demand  :     Kw", "Demand")])
+        suffixes = [entry for entry in entries if entry["id"] in {
+            "millennium.dos.f5.research-complete", "millennium.dos.f5.production-complete"}]
+        self.assertEqual([(entry["source_offset"], entry["source_size"], entry["original_text"])
+                          for entry in suffixes],
+                         [(0x1c0f, 18, "-research complete"), (0x1c22, 20, "-production complete")])
+        research_marker = next(entry for entry in entries if entry["id"] == "deuteros.amiga.research.item-analysis")
+        self.assertEqual((research_marker["source_offset"], research_marker["source_size"],
+                          research_marker["catalog_msgid"]), (0x77d8f, 13, "Item Analysis"))
+        production = [entry for entry in entries if entry["id"].startswith("deuteros.amiga.title.production-")]
+        self.assertEqual([(entry["source_offset"], entry["original_text"]) for entry in production],
+                         [(0x77852, "Production"), (0x137e5, "Production"), (0x16052, "Produktion")])
+        training_actions = [entry for entry in entries if entry["id"].startswith("deuteros.amiga.training.")]
+        self.assertEqual([(entry["source_offset"], entry["source_size"], entry["catalog_msgid"])
+                          for entry in training_actions],
+                         [(489867, 14, "Return To Pool"), (489882, 7, "Recruit"),
+                          (80201, 14, "Return To Pool"), (80216, 8, "Recruit"),
+                          (90561, 15, "Return To Pool"), (90577, 6, "Recruit")])
+        departments = [entry for entry in entries if entry["id"].startswith(
+            ("deuteros.amiga.title.training-", "deuteros.amiga.title.research-"))]
+        self.assertEqual([(entry["source_offset"], entry["original_text"], entry["catalog_msgid"])
+                          for entry in departments],
+                         [(0x77837, "Training", "Training"), (0x137c7, "Formation", "Training"),
+                          (0x16034, "Schulung", "Training"), (0x77849, "Research", "Research"),
+                          (0x137db, "Recherche", "Research"), (0x16048, "Forschung", "Research")])
+        resources = [entry for entry in entries if entry["id"].startswith("millennium.dos.resources.")]
+        self.assertEqual(len(resources), 16)
+        planet = [entry for entry in entries if entry["id"] in {
+            "millennium.dos.planet.nodules", "millennium.dos.planet.atmosphere",
+            "millennium.dos.planet.life-type", "millennium.dos.planet.capacity",
+            "millennium.dos.planet.population",
+        }]
+        self.assertEqual(
+            [(entry["source_offset"], entry["source_size"], entry["original_text"]) for entry in planet],
+            [(0xd55, 11, "Nodules   :"), (0xd63, 11, "Atmosphere:"), (0xd71, 11, "Life Type :"),
+             (0xd7f, 11, "Capacity  :"), (0xd8d, 11, "Population:")],
+        )
+        self.assertTrue(all(entry["source_leaf"] == "2200AD4.BIN" and entry["source_sha256"]
+                            == "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d"
+                            for entry in planet))
         celestial = [entry for entry in entries if ".celestial." in entry["id"]]
         self.assertEqual(len(celestial), 82)
         by_language = {
@@ -280,6 +389,22 @@ class CatalogTests(unittest.TestCase):
                 catalog = po_messages(PO / f"{language}.po")
                 self.assertTrue(all(catalog.get(label) for label in labels))
 
+    def test_runtime_admission_labels_are_all_catalogued(self) -> None:
+        # These labels are passed through tr() as runtime strings on the
+        # launcher, so the direct literal-call check cannot discover them.
+        source = (ROOT / "src" / "engine" / "release_runtime.cpp").read_text(encoding="utf-8")
+        labels_start = source.index("release_runtime_admission_label(")
+        labels_source = source[labels_start:source.index("namespace {", labels_start)]
+        labels = set(re.findall(r'return "([^"]+)"', labels_source))
+        self.assertTrue(labels)
+        self.assertIn("tr(launcher_runtime_admission)", LAUNCHER_SOURCE)
+        self.assertIn("tr(launcher_runtime_rejection)", LAUNCHER_SOURCE)
+        self.assertTrue(labels <= set(po_messages(PO / "ProjectEon.pot")))
+        for language in sorted(CATALOGS):
+            with self.subTest(language=language):
+                catalog = po_messages(PO / f"{language}.po")
+                self.assertTrue(all(catalog.get(label) for label in labels))
+
     def test_function_map_page_has_no_english_fallback_in_completed_catalogs(self) -> None:
         """The whole F10 function-map page is Project Eon UI, not game text."""
         labels = {
@@ -384,7 +509,11 @@ class CatalogTests(unittest.TestCase):
                 catalog = po_messages(PO / f"{language}.po")
                 identical = {message_id for message_id, translation in catalog.items()
                              if message_id and message_id == translation}
-                self.assertEqual(identical - CELESTIAL_PROPER_NAMES, allowed)
+                self.assertEqual(
+                    identical - CELESTIAL_PROPER_NAMES - LANGUAGE_NEUTRAL_GAME_PUNCTUATION
+                    - MODEL_DESIGNATIONS,
+                    allowed,
+                )
 
     def test_catalog_headers_and_keys_are_structurally_unambiguous(self) -> None:
         for language in sorted(CATALOGS):
@@ -419,6 +548,27 @@ class CatalogTests(unittest.TestCase):
         for language in sorted(CATALOGS):
             with self.subTest(language=language):
                 self.assertIn(f"`{language}`", plan)
+
+    def test_native_drive_failure_has_localized_host_notice(self) -> None:
+        source = (ROOT / "src" / "main.cpp").read_text(encoding="utf-8")
+        start = source.index("// A failed native driver must remain visible")
+        end = source.index("// These are Project Eon launcher credits", start)
+        notice = source[start:end]
+        self.assertIn("active_native_session_drive->first == runtime.generation()", notice)
+        self.assertIn("MillenniumDosSessionStopReason::failed", notice)
+        self.assertIn("DeuterosAmigaSessionStopReason::failed", notice)
+        self.assertIn('tr("SESSION BOUNDARY")', notice)
+        self.assertIn('tr("The simulation is incomplete; no synthetic substitute will run.")', notice)
+
+    def test_native_millennium_surface_hides_preview_labels(self) -> None:
+        source = (ROOT / "src" / "main.cpp").read_text(encoding="utf-8")
+        start = source.index("const bool native_surface = game_active")
+        end = source.index("if (texture) SDL_SetTextureScaleMode", start)
+        preview = source[start:end]
+        self.assertIn("|| (mcga_presentation && mcga_presentation->native_dac_active)", preview)
+        self.assertIn("if (!native_surface && modern && millennium_external_modern_texture", preview)
+        self.assertIn("else if (!native_surface)", preview)
+        self.assertNotIn("else if (!game_active)", preview)
 
     def test_variable_evidence_panel_uses_language_neutral_notation(self) -> None:
         """Addresses and bytes may vary, but launcher wording must use PO text."""

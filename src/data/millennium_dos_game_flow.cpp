@@ -537,9 +537,10 @@ parse_millennium_dos_startup_allocation_boundary(
 MillenniumDosStartupZeroPathBoundary
 parse_millennium_dos_startup_zero_path_boundary(
     const std::span<const std::uint8_t> game_executable) {
-    // The preceding allocation result is native state.  This parser exposes
-    // only the raw DX-zero successor and stops at the first DOS boundary in
-    // its second in-image callee; it does not select a mode or open a file.
+    // The preceding allocation result is native state. This parser exposes
+    // the DX-zero selector and the exact selected-name open request. The
+    // alternate $0541 entry's SECURITY.HID literal is validated separately;
+    // the selector caller targets $053a and skips that DX assignment.
     constexpr std::size_t load_bias = 0x100;
     constexpr auto executable_sha256 =
         "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57";
@@ -582,7 +583,7 @@ parse_millennium_dos_startup_zero_path_boundary(
     }
     return {std::string(executable_sha256), 0xd2f5, 0x1161, 0xda05,
         {0x01, 0x03, 0x02}, {0x1131, 0x113d, 0x1155, 0x1149}, 0x117c, 0x053a,
-        0x2f6a, 0x0550, 0x21, 0x3d, 0x02, std::string(zero_path_sha256),
+        0x2f6a, 0x054d, 0x21, 0x3d, 0x02, std::string(zero_path_sha256),
         std::string(selector_sha256), std::string(security_loader_prefix_sha256),
         std::string(selector_names_sha256), std::string(security_name_sha256)};
 }
@@ -655,6 +656,46 @@ parse_millennium_dos_startup_zero_continuation_boundary(
     return {std::string(executable_sha256), entry, continuation.size(),
         std::string(continuation_sha256), 0x0082, 0x30, 0x0122, 0xd305,
         0xd07a, 0xd30d, 0x21, 0x48, 0xfa00};
+}
+
+MillenniumDosStartupInt95RequestProfile
+parse_millennium_dos_startup_int95_request_profile(
+    const std::span<const std::uint8_t> game_executable,
+    const std::uint8_t selector_value) {
+    constexpr std::size_t load_bias = 0x100;
+    constexpr std::string_view executable_sha256 =
+        "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57";
+    constexpr ExecutableByteAnchor<34> selector_prefix{
+        "6ee099c6bb2a463988797cba4ab5c96dd216192eb8ce3ea818d31ea139763426"};
+    constexpr ExecutableByteAnchor<11> wrapper_prefix{
+        "61ed2060236e7f7829d37bec6ba8afe42c54ea25a66e19765e4de6e736978a55"};
+    constexpr ExecutableByteAnchor<10> request_builder{
+        "06d72f0c2b61dcb4b707bca2d1e052833e78681ab1acd0fc136d84fa43a9978c"};
+    constexpr auto offset = [](const std::uint16_t address) {
+        return static_cast<std::size_t>(address) - load_bias;
+    };
+
+    // Selectors 1 and 4 both decrement to a nonzero value and take
+    // $d085, sharing the request builder and INT $95 prefix.
+    if (game_executable.size() != 54'391
+        || to_hex(sha256(game_executable)) != executable_sha256
+        || (selector_value != 0x04 && selector_value != 0x01)
+        || !has_bytes(game_executable, offset(0xd07a), selector_prefix)
+        || !has_bytes(game_executable, offset(0xcf8f), wrapper_prefix)
+        || !has_bytes(game_executable, offset(0xcf9f), request_builder)
+        || near_call_target(0xd09c, game_executable[offset(0xd09a)],
+            game_executable[offset(0xd09b)]) != 0xcf9f
+        || near_call_target(0xcfa9, game_executable[offset(0xcfa7)],
+            game_executable[offset(0xcfa8)]) != 0xcf8f) {
+        throw std::runtime_error(
+            "Unsupported Millennium DOS startup INT $95 request profile");
+    }
+
+    return {std::string(executable_sha256), 0x0122, selector_value,
+        0xd07a, 0xd099, 0xcf9f, 0xcf8f, 0xcf98, 0xcf9a, 0x95,
+        0x0000, 0x0001, 0x0007, {0x0000, 0x0220, 0x0007, 0x0001},
+        std::string(selector_prefix.sha256), std::string(wrapper_prefix.sha256),
+        std::string(request_builder.sha256), false, false};
 }
 
 MillenniumDosStartupPostAllocationBoundary
@@ -1571,6 +1612,21 @@ MillenniumDosGxOverlayStartupEvaluation evaluate_millennium_dos_gx_overlay_start
         return result;
     }
 
+    auto local = evaluate_millennium_dos_gx_overlay_local_dispatch(
+        game_executable, gx_overlay_executable, caller.selected_ax);
+    local.caller_entry_address = caller.entry_address;
+    local.observed_private_return_ax = observed_private_return_ax;
+    local.observed_mode_byte = observed_mode_byte;
+    return local;
+}
+
+MillenniumDosGxOverlayStartupEvaluation evaluate_millennium_dos_gx_overlay_local_dispatch(
+    const std::span<const std::uint8_t> game_executable,
+    const std::span<const std::uint8_t> gx_overlay_executable,
+    const std::uint16_t selected_ax) {
+    MillenniumDosGxOverlayStartupEvaluation result;
+    result.selected_ax = selected_ax;
+
     const auto loader = parse_millennium_dos_gx_overlay_load_evidence(
         game_executable, gx_overlay_executable);
     const auto adapter = parse_millennium_dos_gx_overlay_adapter_evidence(game_executable, loader);
@@ -1582,13 +1638,13 @@ MillenniumDosGxOverlayStartupEvaluation evaluate_millennium_dos_gx_overlay_start
         gx_overlay_executable, selector);
 
     std::size_t selected_index = 0;
-    if (caller.selected_ax == 0x000e) {
+    if (selected_ax == 0x000e) {
         selected_index = 0;
-    } else if (caller.selected_ax == 0x0012) {
+    } else if (selected_ax == 0x0012) {
         selected_index = 1;
-    } else if (caller.selected_ax == 0x0014) {
+    } else if (selected_ax == 0x0014) {
         selected_index = 2;
-    } else if (caller.selected_ax == 0x000f) {
+    } else if (selected_ax == 0x000f) {
         selected_index = 3;
     } else {
         throw std::runtime_error("Unsupported Millennium DOS GX startup selector result");
@@ -1596,7 +1652,7 @@ MillenniumDosGxOverlayStartupEvaluation evaluate_millennium_dos_gx_overlay_start
     const auto selector_value = selector.overlay_targets[selected_index];
     const auto entry_offset = dispatcher.observed_selector_targets[selector_value];
     const auto source_offset = selector.overlay_record_offsets[selected_index];
-    if (caller.selected_ax != selector_value
+    if (selected_ax != selector_value
         || source_offset + 8U > gx_overlay_executable.size()) {
         throw std::runtime_error("Unsupported Millennium DOS GX startup overlay connection");
     }
@@ -1606,7 +1662,7 @@ MillenniumDosGxOverlayStartupEvaluation evaluate_millennium_dos_gx_overlay_start
     // The $000f route alone writes B800 before it reaches the shared record
     // suffix.  It is retained as an overlay-relative write, not an attempt to
     // map an original segment into host memory.
-    if (caller.selected_ax == 0x000f) {
+    if (selected_ax == 0x000f) {
         result.overlay_writes.push_back({0x005a, 0xb800, 2});
     }
     for (std::size_t word = 0; word < records.copy_word_count; ++word) {
@@ -1619,9 +1675,9 @@ MillenniumDosGxOverlayStartupEvaluation evaluate_millennium_dos_gx_overlay_start
     }
     // The original stores AL after MOVSW x4.  At that point each entry has
     // installed one of the literal 0/2/1/3 values in AX.
-    const std::uint8_t entry_al = caller.selected_ax == 0x000e ? 0
-        : caller.selected_ax == 0x0012 ? 2
-        : caller.selected_ax == 0x0014 ? 1 : 3;
+    const std::uint8_t entry_al = selected_ax == 0x000e ? 0
+        : selected_ax == 0x0012 ? 2
+        : selected_ax == 0x0014 ? 1 : 3;
     result.overlay_writes.push_back({records.copied_last_byte_storage_offset, entry_al, 1});
     result.overlay_writes.push_back({records.state_word_storage_offsets[0], 0x00f4, 2});
     result.overlay_writes.push_back({records.state_word_storage_offsets[1], 0x00f2, 2});

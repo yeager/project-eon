@@ -520,12 +520,11 @@ parse_millennium_dos_startup_allocation_boundary(
     std::span<const std::uint8_t> game_executable);
 
 // The DX-zero successor of the allocation boundary has a separately bounded
-// local route.  It selects one of four in-image names using the already
-// native-populated $da05 byte, then calls a second local routine.  That
-// routine replaces DX with the hash-locked SECURITY.HID name before reaching
-// DOS INT 21h/AH=3Dh.  This is strictly instruction/data provenance: neither
-// a DX value, a file-open result, carry, nor any subsequent code is supplied
-// or executed by Project Eon.
+// local route. It selects one of four in-image names using the native-owned
+// $da05 byte, then calls the early entry at $053a. That entry skips the
+// alternate $0541 entry's SECURITY.HID DX setup and opens the selected name
+// with AH=$3d/AL=$02 at $054d. This is instruction/data provenance only; it
+// supplies no original selector or DOS result.
 struct MillenniumDosStartupZeroPathBoundary {
     std::string executable_sha256;
     std::uint16_t zero_path_entry_address = 0;
@@ -574,6 +573,38 @@ struct MillenniumDosStartupZeroContinuationBoundary {
 [[nodiscard]] MillenniumDosStartupZeroContinuationBoundary
 parse_millennium_dos_startup_zero_continuation_boundary(
     std::span<const std::uint8_t> game_executable);
+
+// Exact first INT $95 request in the selector-$04 continuation from $d305.
+// The selector byte and this finite caller prefix are sufficient to expose
+// the request at the interrupt instruction; they do not establish an IVT
+// target, driver choice, handler effect, or return value.
+struct MillenniumDosStartupInt95RequestProfile {
+    std::string executable_sha256;
+    std::uint16_t selector_address = 0x0122;
+    std::uint8_t selector_value = 0;
+    std::uint16_t selector_helper_address = 0xd07a;
+    std::uint16_t first_request_call_address = 0xd099;
+    std::uint16_t first_request_helper_address = 0xcf9f;
+    std::uint16_t interrupt_wrapper_address = 0xcf8f;
+    std::uint16_t interrupt_instruction_address = 0xcf98;
+    std::uint16_t interrupt_return_address = 0xcf9a;
+    std::uint8_t interrupt_number = 0x95;
+    std::uint16_t ax_at_interrupt = 0;
+    std::uint16_t bx_at_interrupt = 1;
+    std::uint16_t cx_at_interrupt = 7;
+    // Words at SS:[BP+2..BP+8] in the wrapper's exact call frame. Their
+    // semantic interpretation is intentionally unknown.
+    std::array<std::uint16_t, 4> stack_words_after_wrapper_return_ip{};
+    std::string selector_prefix_sha256;
+    std::string wrapper_prefix_sha256;
+    std::string request_builder_sha256;
+    bool interrupt_vector_target_observed = false;
+    bool interrupt_return_observed = false;
+};
+
+[[nodiscard]] MillenniumDosStartupInt95RequestProfile
+parse_millennium_dos_startup_int95_request_profile(
+    std::span<const std::uint8_t> game_executable, std::uint8_t selector_value);
 
 // The encoded successor of the conditional AH=$48 boundary.  It is reachable
 // only if the preceding local helper and DOS interrupt both return.  The
@@ -1115,6 +1146,12 @@ evaluate_millennium_dos_gx_overlay_startup(
     std::optional<std::uint16_t> observed_private_return_ax = std::nullopt,
     std::optional<std::uint8_t> observed_mode_byte = std::nullopt,
     bool observed_adapter_return = false);
+// Computes only the hash-bound overlay's local writes for an already selected
+// AX. It supplies no interrupt or adapter observation.
+[[nodiscard]] MillenniumDosGxOverlayStartupEvaluation
+evaluate_millennium_dos_gx_overlay_local_dispatch(
+    std::span<const std::uint8_t> game_executable,
+    std::span<const std::uint8_t> gx_overlay_executable, std::uint16_t selected_ax);
 [[nodiscard]] MillenniumDosGxOverlayDispatch13Evidence
 parse_millennium_dos_gx_overlay_dispatch13_evidence(
     std::span<const std::uint8_t> gx_overlay_executable,

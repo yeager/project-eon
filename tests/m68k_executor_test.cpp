@@ -1,4 +1,5 @@
 #include "data/m68k_executor.hpp"
+#include "engine/deuteros_amiga_owned_cia_prefix.hpp"
 
 #include <array>
 #include <cassert>
@@ -92,6 +93,7 @@ int main() {
         assert(result.reason == StopReason::requested_address);
         assert(result.instructions_executed == 1 && result.state.pc == 0x1008U);
         assert(port[0] == 0x42U);
+        assert(eon::translate_deuteros_amiga_cia_prefix(0x40U, 0, 0).port == port[0]);
         assert(result.state.sr == 0xa715U); // prior bit clear sets Z; X and upper SR survive
 
         port[0] = 0x42U;
@@ -110,6 +112,11 @@ int main() {
         assert(result.reason == StopReason::requested_address);
         assert(result.state.data[0] == 0xabcd8000U);
         assert(result.state.sr == 0x2718U); // MOVE.W sets N, clears Z/V/C, preserves X
+        const auto translated = eon::translate_deuteros_amiga_cia_prefix(
+            0x40U, 0x8000U, initial.data[0], initial.sr);
+        assert(translated.d0 == result.state.data[0] && translated.sr == result.state.sr);
+        const auto zero = eon::translate_deuteros_amiga_cia_prefix(0xffU, 0, 0xabcd1234U, 0xffffU);
+        assert(zero.d0 == 0xabcd0000U && zero.port == 0xffU && zero.sr == 0xfff4U);
     }
     {
         const std::array<std::uint8_t, 2> code{0x4e, 0x41}; // TRAP #1

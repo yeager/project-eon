@@ -26,6 +26,7 @@ struct MillenniumDosParagraphArenaCheckpoint {
     std::uint16_t begin_segment = 0;
     std::uint16_t end_segment_exclusive = 0;
     std::uint16_t next_segment = 0;
+    std::uint16_t resident_segment = 0;
     std::vector<MillenniumDosParagraphAllocation> allocations;
 };
 
@@ -52,6 +53,9 @@ public:
         std::uint32_t paragraph_count);
     [[nodiscard]] MillenniumDosParagraphResizeResult resize_exact(
         std::uint16_t segment, std::uint16_t paragraph_count);
+    // Retire the prior process's blocks while preserving one resident block.
+    [[nodiscard]] bool retain_resident(std::uint16_t retained_segment);
+    [[nodiscard]] std::uint16_t remaining_contiguous() const;
     [[nodiscard]] bool owns_segment(std::uint16_t segment) const noexcept;
     [[nodiscard]] MillenniumDosParagraphArenaCheckpoint checkpoint() const;
 
@@ -60,6 +64,7 @@ private:
     std::uint16_t begin_segment_ = 0;
     std::uint16_t end_segment_exclusive_ = 0;
     std::uint16_t next_segment_ = 0;
+    std::uint16_t resident_segment_ = 0;
     std::uint64_t next_allocation_id_ = 1;
     std::vector<MillenniumDosParagraphAllocation> allocations_;
 };

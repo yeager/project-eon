@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(project_eon VERSION 0.1.11 LANGUAGES C CXX)
+project(project_eon VERSION 0.1.12 LANGUAGES C CXX)
 
 option(EON_DEVELOPER_RESOURCE_FALLBACKS
     "Allow launcher resource lookup to fall back to the source checkout" OFF)
@@ -32,6 +32,12 @@ if(NOT SDL3_image_FOUND)
     set(SDLIMAGE_TIF OFF CACHE BOOL "" FORCE)
     set(SDLIMAGE_WEBP OFF CACHE BOOL "" FORCE)
     set(SDLIMAGE_XCF OFF CACHE BOOL "" FORCE)
+    if(UNIX AND NOT APPLE)
+        # AppImage dependency inspection must see libpng in ELF DT_NEEDED.
+        # Runtime dlopen would otherwise hide the PNG decoder from packaging.
+        set(SDLIMAGE_PNG_LIBPNG ON CACHE BOOL "" FORCE)
+        set(SDLIMAGE_PNG_SHARED OFF CACHE BOOL "" FORCE)
+    endif()
     # Project Eon loads its launcher cards through SDL_image at run time. Be
     # explicit about desktop shared libraries so their packagers can stage
     # them, while iPadOS retains its self-contained static application.
@@ -106,6 +112,7 @@ add_subdirectory("${sdl3_ttf_SOURCE_DIR}" "${sdl3_ttf_BINARY_DIR}" EXCLUDE_FROM_
 
 add_executable(project-eon
     src/main.cpp
+    src/launcher_resource_verification.cpp
     src/display_geometry.cpp
     src/launcher_text.cpp
     src/platform/resource_paths.cpp
@@ -134,6 +141,7 @@ add_executable(project-eon
     src/engine/deuteros_amiga_input_device_eon_event_adapter.cpp
     src/engine/deuteros_amiga_response_queue_eon_compatibility_service.cpp
     src/engine/deuteros_amiga_title_initializer_eon_compatibility_service.cpp
+    src/engine/deuteros_amiga_title_planar_command_eon_compatibility_service.cpp
     src/engine/deuteros_amiga_title_startup_eon_compatibility_service.cpp
     src/engine/deuteros_amiga_title_display_trace_session.cpp
     src/engine/deuteros_amiga_title_planar_patch.cpp
@@ -147,6 +155,10 @@ add_executable(project-eon
     src/engine/runtime_session.cpp
     src/engine/deuteros_amiga_title_stage_session.cpp
     src/engine/deuteros_amiga_paula.cpp
+    src/engine/millennium_dos_pc_speaker.cpp
+    src/engine/millennium_dos_sibm_sample_playback.cpp
+    src/engine/millennium_dos_sibm_startup_eon_compatibility_service.cpp
+    src/engine/millennium_dos_sibm_voice_load_eon_service.cpp
     src/engine/deuteros_atari_bootstrap_session.cpp
     src/engine/millennium_dos_sound_selection_session.cpp
     src/engine/millennium_dos_sound_driver_load_session.cpp
@@ -185,6 +197,7 @@ add_executable(project-eon
     src/engine/millennium_dos_video_function_six_mcga_register_setup_session.cpp
     src/engine/millennium_dos_video_function_six_mcga_helper_session.cpp
     src/engine/millennium_dos_video_function_six_mcga_caller_session.cpp
+    src/engine/millennium_dos_video_function_six_mcga_overlay_call_session.cpp
     src/engine/millennium_dos_video_function_six_mcga_copy_loop_session.cpp
     src/engine/millennium_dos_video_function_six_mcga_copy_memory_session.cpp
     src/engine/millennium_dos_video_function_six_mcga_overlay_loop_session.cpp
@@ -196,12 +209,42 @@ add_executable(project-eon
     src/engine/millennium_dos_compatibility_runner.cpp
     src/engine/millennium_dos_title_exec_entry_session.cpp
     src/engine/millennium_dos_title_child_compatibility_service.cpp
+    src/engine/millennium_dos_game_com_compatibility_service.cpp
+    src/engine/millennium_dos_game_function_four_eon_compatibility_service.cpp
+    src/engine/millennium_dos_post_gx_video_dispatch_eon.cpp
+    src/engine/millennium_dos_post_gx_mode_check_eon.cpp
+    src/engine/millennium_dos_post_gx_video_setup_eon.cpp
+    src/engine/millennium_dos_post_gx_palette_eon.cpp
+    src/engine/millennium_dos_post_gx_palette_return_eon.cpp
+    src/engine/millennium_dos_post_gx_buffer_setup_eon.cpp
+    src/engine/millennium_dos_post_gx_buffer_return_eon.cpp
+    src/engine/millennium_dos_post_gx_index_setup_eon.cpp
+    src/engine/millennium_dos_post_gx_record_load_eon.cpp
+    src/engine/millennium_dos_post_gx_record_render_eon.cpp
+    src/engine/millennium_dos_post_gx_caller_preparation_eon.cpp
+    src/engine/millennium_dos_post_gx_ega_bridge_eon.cpp
+    src/engine/millennium_dos_post_gx_mcga_setup_eon.cpp
+    src/engine/millennium_dos_post_gx_ega_copy_eon.cpp
+    src/engine/millennium_dos_post_gx_ega_return_eon.cpp
+    src/engine/millennium_dos_post_gx_changed_dispatch_eon.cpp
+    src/engine/millennium_dos_post_gx_changed_video_return_eon.cpp
+    src/engine/millennium_dos_post_gx_final_video_return_eon.cpp
+    src/engine/millennium_dos_post_gx_mcga_video_workspace_eon.cpp
+    src/engine/millennium_dos_post_gx_local_return_eon.cpp
+    src/engine/millennium_dos_post_gx_table_call_eon.cpp
+    src/engine/millennium_dos_gx_mode4_planar.cpp
+    src/engine/millennium_dos_gx_type_two_decode.cpp
     src/engine/millennium_dos_title_initialization_session.cpp
+    src/engine/millennium_dos_title_mcga_function_nineteen_eon.cpp
+    src/engine/millennium_dos_title_mcga_dispatch_eon.cpp
     src/engine/millennium_dos_title_session.cpp
     src/engine/millennium_dos_title_to_game_session.cpp
     src/engine/millennium_dos_game_session.cpp
     src/engine/millennium_dos_native_process.cpp
     src/engine/millennium_dos_native_process_admission.cpp
+    src/engine/millennium_dos_startup_memory_eon_compatibility_service.cpp
+    src/engine/millennium_dos_startup_static_data_eon_compatibility_service.cpp
+    src/engine/millennium_dos_startup_allocations_eon_compatibility_service.cpp
     src/engine/millennium_dos_post_overlay_loop_session.cpp
     src/engine/millennium_dos_function_dispatch_admission.cpp
     src/engine/millennium_dos_owned_function_diagnostics.cpp
@@ -236,7 +279,6 @@ add_executable(project-eon
     src/data/amiga_adf.cpp
     src/data/amiga_ofs.cpp
     src/data/atari_st_prg.cpp
-    src/data/m68k_executor.cpp
     src/data/atari_st_stx.cpp
     src/data/creative_voice.cpp
     src/data/millennium_dos_voice_bank.cpp
@@ -314,6 +356,7 @@ target_link_libraries(project-eon PRIVATE SDL3::SDL3 SDL3_image::SDL3_image SDL3
 # added below, since those are application packaging inputs, not C++ modules.
 get_target_property(EON_RUNTIME_SOURCES project-eon SOURCES)
 list(REMOVE_ITEM EON_RUNTIME_SOURCES src/main.cpp)
+list(FILTER EON_RUNTIME_SOURCES EXCLUDE REGEX "(^|/)launcher_resource_verification\\.cpp$")
 
 # iPadOS uses the same SDL3 code as the desktop builds, with Project Eon's
 # own cards and catalogs embedded as resources. Supplied game archives are
@@ -383,6 +426,16 @@ add_custom_command(TARGET project-eon POST_BUILD
         "$<TARGET_FILE_DIR:project-eon>/assets/fonts"
 )
 
+# Keep catalogs beside development executables as well as in installed
+# packages. This target also refreshes translations after a PO-only edit.
+add_custom_target(project-eon-catalogs
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/po"
+        "$<TARGET_FILE_DIR:project-eon>/po"
+    VERBATIM
+)
+add_dependencies(project-eon project-eon-catalogs)
+
 if(MSVC)
     target_compile_options(project-eon PRIVATE /W4 /permissive-)
 else()
@@ -416,8 +469,268 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 endif()
 
 include(CTest)
+option(EON_BUILD_FUZZERS "Build Clang libFuzzer targets with sanitizers" OFF)
+if(EON_BUILD_FUZZERS)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        message(FATAL_ERROR "EON_BUILD_FUZZERS requires Clang with libFuzzer")
+    endif()
+    include(CheckCXXSourceCompiles)
+    include(CMakePushCheckState)
+    cmake_push_check_state(RESET)
+    set(CMAKE_REQUIRED_FLAGS "-fsanitize=fuzzer,address,undefined")
+    check_cxx_source_compiles(
+        "#include <cstddef>
+         #include <cstdint>
+         extern \"C\" int LLVMFuzzerTestOneInput(const std::uint8_t*, std::size_t) { return 0; }"
+        EON_HAS_LIBFUZZER)
+    cmake_pop_check_state()
+    if(NOT EON_HAS_LIBFUZZER)
+        message(FATAL_ERROR "Clang must provide the libFuzzer and sanitizer runtimes")
+    endif()
+    add_executable(eon-fuzz-archive-parsers
+        tests/fuzz_archive_parsers.cpp
+        src/data/zip_archive.cpp
+        src/data/atari_st_stx.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-fuzz-archive-parsers PRIVATE src)
+    target_link_libraries(eon-fuzz-archive-parsers PRIVATE ZLIB::ZLIB)
+    target_compile_options(eon-fuzz-archive-parsers PRIVATE -fsanitize=fuzzer,address,undefined)
+    target_link_options(eon-fuzz-archive-parsers PRIVATE -fsanitize=fuzzer,address,undefined)
+    add_executable(eon-fuzz-launcher-arguments
+        tests/fuzz_launcher_arguments.cpp
+        src/launcher.cpp
+        src/i18n.cpp
+        src/platform/resource_paths.cpp
+        src/platform/platform_coverage.cpp
+        src/engine/release_runtime_capability.cpp
+        src/engine/runtime_session.cpp
+        src/data/release_manifest.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-fuzz-launcher-arguments PRIVATE src)
+    target_compile_options(eon-fuzz-launcher-arguments PRIVATE -fsanitize=fuzzer,address,undefined)
+    target_link_options(eon-fuzz-launcher-arguments PRIVATE -fsanitize=fuzzer,address,undefined)
+endif()
 if(BUILD_TESTING)
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    add_executable(eon-sha256-test tests/sha256_test.cpp src/data/sha256.cpp)
+    target_include_directories(eon-sha256-test PRIVATE src)
+    add_test(NAME sha256-vectors COMMAND eon-sha256-test)
+    add_test(NAME launcher-resource-decode
+        COMMAND project-eon --verify-launcher-resources)
+    add_test(NAME launcher-resource-decode-standalone
+        COMMAND project-eon --verify-launcher-resources --inspect)
+    set_tests_properties(launcher-resource-decode-standalone PROPERTIES WILL_FAIL TRUE)
+    add_test(NAME launcher-catalog-layout
+        COMMAND ${CMAKE_COMMAND}
+            "-DSOURCE_CATALOG_DIR=${CMAKE_CURRENT_SOURCE_DIR}/po"
+            "-DOUTPUT_CATALOG_DIR=$<TARGET_FILE_DIR:project-eon>/po"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_launcher_catalog_layout.cmake")
+    add_executable(eon-launcher-text-test
+        tests/launcher_text_test.cpp src/launcher_text.cpp
+        src/i18n.cpp src/platform/resource_paths.cpp)
+    target_include_directories(eon-launcher-text-test PRIVATE src)
+    target_link_libraries(eon-launcher-text-test PRIVATE SDL3::SDL3 SDL3_ttf::SDL3_ttf)
+    if(MSVC)
+        target_compile_options(eon-launcher-text-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-launcher-text-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME launcher-text-rendering
+        COMMAND eon-launcher-text-test "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts"
+            "${CMAKE_CURRENT_SOURCE_DIR}/po")
+    add_executable(eon-sdl-gamepad-registry-test tests/sdl_gamepad_registry_test.cpp)
+    target_include_directories(eon-sdl-gamepad-registry-test PRIVATE src)
+    target_link_libraries(eon-sdl-gamepad-registry-test PRIVATE SDL3::SDL3)
+    add_test(NAME sdl-gamepad-registry COMMAND eon-sdl-gamepad-registry-test)
+    set_tests_properties(sdl-gamepad-registry PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-primary-touch-pointer-test tests/primary_touch_pointer_test.cpp)
+    target_include_directories(eon-primary-touch-pointer-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-primary-touch-pointer-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-primary-touch-pointer-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME primary-touch-pointer COMMAND eon-primary-touch-pointer-test)
+    add_executable(eon-atari-st-frame-test
+        tests/atari_st_frame_test.cpp src/platform/atari_st_frame.cpp)
+    target_include_directories(eon-atari-st-frame-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-atari-st-frame-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-atari-st-frame-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME atari-st-colour-frame COMMAND eon-atari-st-frame-test)
+    add_executable(eon-deuteros-atari-display-service-test
+        tests/deuteros_atari_display_service_test.cpp)
+    target_include_directories(eon-deuteros-atari-display-service-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-display-service-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-display-service-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-display-service COMMAND eon-deuteros-atari-display-service-test)
+    add_executable(eon-deuteros-atari-display-return-test
+        tests/deuteros_atari_display_return_test.cpp
+        src/engine/deuteros_atari_display_return_service.cpp
+        src/data/zip_archive.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-display-return-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-display-return-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-display-return-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-display-return-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-display-return COMMAND eon-deuteros-atari-display-return-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
+    set_tests_properties(deuteros-atari-display-return PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-intro-raster-test
+        tests/deuteros_atari_intro_raster_test.cpp
+        src/engine/deuteros_atari_intro_raster.cpp
+        src/engine/deuteros_atari_intro_checksum.cpp
+        src/data/zip_archive.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-intro-raster-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-intro-raster-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-intro-raster-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-intro-raster-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-intro-raster COMMAND eon-deuteros-atari-intro-raster-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
+    set_tests_properties(deuteros-atari-intro-raster PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-intro-presentation-test
+        tests/deuteros_atari_intro_presentation_test.cpp
+        src/engine/deuteros_atari_intro_raster.cpp
+        src/engine/deuteros_atari_intro_checksum.cpp
+        src/platform/atari_st_frame.cpp
+        src/data/zip_archive.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-intro-presentation-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-intro-presentation-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-intro-presentation-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-intro-presentation-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-intro-presentation COMMAND eon-deuteros-atari-intro-presentation-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
+    set_tests_properties(deuteros-atari-intro-presentation PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-virtual-display-test
+        tests/deuteros_atari_virtual_display_test.cpp
+        src/engine/deuteros_atari_display_return_service.cpp
+        src/engine/deuteros_atari_intro_raster.cpp
+        src/engine/deuteros_atari_intro_checksum.cpp
+        src/platform/atari_st_frame.cpp
+        src/data/deuteros_atari_boot.cpp
+        src/data/deuteros_atari_stage.cpp
+        src/data/zip_archive.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-virtual-display-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-virtual-display-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-virtual-display-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-virtual-display-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-virtual-display COMMAND eon-deuteros-atari-virtual-display-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
+    set_tests_properties(deuteros-atari-virtual-display PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-intro-restore-test
+        tests/deuteros_atari_intro_restore_test.cpp
+        src/engine/deuteros_atari_display_return_service.cpp
+        src/engine/deuteros_atari_intro_raster.cpp
+        src/engine/deuteros_atari_intro_checksum.cpp
+        src/platform/atari_st_frame.cpp
+        src/data/deuteros_atari_boot.cpp
+        src/data/deuteros_atari_stage.cpp
+        src/data/zip_archive.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-intro-restore-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-intro-restore-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-intro-restore-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-intro-restore-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-intro-restore COMMAND eon-deuteros-atari-intro-restore-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
+    set_tests_properties(deuteros-atari-intro-restore PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-intro-host-session-test
+        tests/deuteros_atari_intro_host_session_test.cpp
+        src/engine/deuteros_atari_display_return_service.cpp
+        src/engine/deuteros_atari_intro_raster.cpp
+        src/engine/deuteros_atari_intro_checksum.cpp
+        src/platform/atari_st_frame.cpp
+        src/data/deuteros_atari_boot.cpp
+        src/data/deuteros_atari_stage.cpp
+        src/data/zip_archive.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-intro-host-session-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-intro-host-session-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-intro-host-session-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-intro-host-session-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-intro-host-session COMMAND eon-deuteros-atari-intro-host-session-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
+    set_tests_properties(deuteros-atari-intro-host-session PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-intro-interrupt-trap-test
+        tests/deuteros_atari_intro_interrupt_trap_test.cpp
+        src/engine/deuteros_atari_display_return_service.cpp
+        src/engine/deuteros_atari_intro_raster.cpp
+        src/engine/deuteros_atari_intro_checksum.cpp
+        src/platform/atari_st_frame.cpp
+        src/data/deuteros_atari_boot.cpp
+        src/data/deuteros_atari_stage.cpp
+        src/data/zip_archive.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-intro-interrupt-trap-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-intro-interrupt-trap-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-intro-interrupt-trap-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-intro-interrupt-trap-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-intro-interrupt-trap
+        COMMAND eon-deuteros-atari-intro-interrupt-trap-test
+            "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
+    set_tests_properties(deuteros-atari-intro-interrupt-trap PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-intro-interrupt-return-test
+        tests/deuteros_atari_intro_interrupt_return_test.cpp
+        src/data/deuteros_atari_boot.cpp
+        src/data/zip_archive.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-intro-interrupt-return-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-intro-interrupt-return-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-intro-interrupt-return-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-intro-interrupt-return-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-intro-interrupt-return
+        COMMAND eon-deuteros-atari-intro-interrupt-return-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
+    set_tests_properties(deuteros-atari-intro-interrupt-return PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-state0-service-test
+        tests/deuteros_atari_state0_service_test.cpp
+        src/engine/deuteros_atari_state0_service.cpp
+        src/data/deuteros_atari_boot.cpp
+        src/data/deuteros_atari_stage.cpp
+        src/data/zip_archive.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-state0-service-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-state0-service-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-state0-service-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-state0-service-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-state0-service COMMAND eon-deuteros-atari-state0-service-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
+    set_tests_properties(deuteros-atari-state0-service PROPERTIES SKIP_RETURN_CODE 77)
     # An externally retained checkpoint can join a developer's CTest run only
     # through an explicit absolute directory. It remains opaque to the native
     # tests and is never copied into the build tree or a package.
@@ -448,13 +761,155 @@ if(BUILD_TESTING)
         add_test(NAME container-media-admission
             COMMAND eon-container-media-tests "${EON_CONTAINER_DATA_DIR}")
     endif()
+    add_executable(eon-sdl-native-viewport-test
+        tests/sdl_native_viewport_test.cpp src/display_geometry.cpp)
+    target_include_directories(eon-sdl-native-viewport-test PRIVATE src)
+    target_link_libraries(eon-sdl-native-viewport-test PRIVATE SDL3::SDL3)
+    if(MSVC)
+        target_compile_options(eon-sdl-native-viewport-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-sdl-native-viewport-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME sdl-native-viewport COMMAND eon-sdl-native-viewport-test)
+    add_executable(eon-millennium-input-latch-test tests/millennium_input_latch_test.cpp)
+    target_include_directories(eon-millennium-input-latch-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-millennium-input-latch-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-millennium-input-latch-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME millennium-input-latch COMMAND eon-millennium-input-latch-test)
+    add_executable(eon-deuteros-gameplay-input-latch-test tests/deuteros_gameplay_input_latch_test.cpp)
+    target_include_directories(eon-deuteros-gameplay-input-latch-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-deuteros-gameplay-input-latch-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-gameplay-input-latch-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-gameplay-input-latch COMMAND eon-deuteros-gameplay-input-latch-test)
     add_executable(eon-native-tests
         tests/native_tests.cpp
+        src/data/m68k_executor.cpp
         tests/deuteros_amiga_exec_runtime_test.cpp
         tests/millennium_dos_title_runtime_test.cpp
+        tests/millennium_dos_post_gx_mode_check_test.cpp
+        tests/millennium_dos_post_gx_video_setup_test.cpp
+        tests/millennium_dos_post_gx_palette_test.cpp
+        tests/millennium_dos_post_gx_palette_return_test.cpp
+        tests/millennium_dos_post_gx_buffer_setup_test.cpp
+        tests/millennium_dos_post_gx_buffer_return_test.cpp
+        tests/millennium_dos_post_gx_index_setup_test.cpp
+        tests/millennium_dos_post_gx_ega_return_test.cpp
+        tests/millennium_dos_research_resource_debit_test.cpp
+        tests/millennium_dos_research_debit_animation_test.cpp
+        tests/millennium_dos_research_debit_label_test.cpp
+        tests/millennium_dos_secondary_special_branch_test.cpp
+        tests/millennium_dos_secondary_special_dialog_test.cpp
+        tests/millennium_dos_secondary_special_glyph_test.cpp
+        tests/millennium_dos_secondary_special_rectangle_test.cpp
+        tests/millennium_dos_secondary_transition_test.cpp
+        tests/millennium_dos_post_gx_changed_dispatch_test.cpp
+        tests/millennium_dos_post_gx_changed_video_return_test.cpp
+        tests/millennium_dos_post_gx_final_video_return_test.cpp
+        tests/millennium_dos_post_gx_local_return_test.cpp
+        tests/millennium_dos_post_gx_table_call_test.cpp
+        tests/millennium_dos_f4_list_prefix_test.cpp
+        tests/millennium_dos_f4_right_cancel_test.cpp
+        tests/millennium_dos_f4_keyboard_poll_test.cpp
+        tests/millennium_dos_f4_selected_wait_test.cpp
+        tests/millennium_dos_f4_selected_text_plan_test.cpp
+        tests/millennium_dos_f5_bulletin_prefix_test.cpp
+        tests/millennium_dos_f5_bulletin_initialization_test.cpp
+        tests/millennium_dos_f5_inner_rectangle_test.cpp
+        tests/millennium_dos_f5_inner_text_test.cpp
+        tests/millennium_dos_busy_bulletin_test.cpp
+        tests/millennium_dos_bulletin_record_draw_test.cpp
+        tests/millennium_dos_analysis_short_test.cpp
+        tests/millennium_dos_research_diagram_test.cpp
+        tests/millennium_dos_research_panel_text_test.cpp
+        tests/millennium_dos_file_panel_list_render_test.cpp
+        tests/millennium_dos_research_panel_coordinator_test.cpp
+        tests/millennium_dos_research_panel_host_test.cpp
+        tests/millennium_dos_research_panel_outline_test.cpp
+        tests/millennium_dos_research_resource_check_test.cpp
+        tests/millennium_dos_research_projects_test.cpp
+        tests/millennium_dos_research_completion_test.cpp
+        tests/millennium_dos_research_secondary_clock_test.cpp
+        tests/millennium_dos_research_secondary_start_test.cpp
+        tests/millennium_dos_research_secondary_rectangle_test.cpp
+        tests/millennium_dos_research_secondary_geometry_test.cpp
+        tests/millennium_dos_research_secondary_draw_test.cpp
+        tests/millennium_dos_research_secondary_hide_test.cpp
+        tests/millennium_dos_research_secondary_cursor_hide_test.cpp
+        tests/millennium_dos_research_secondary_live_dispatch_test.cpp
+        tests/millennium_dos_research_secondary_restore_test.cpp
+        tests/millennium_dos_research_list_test.cpp
+        tests/millennium_dos_research_keyboard_test.cpp
+        tests/millennium_dos_research_screen_test.cpp
+        tests/millennium_dos_research_object_entry_test.cpp
+        tests/millennium_dos_research_object_map_select_test.cpp
+        tests/millennium_dos_research_object_map_draw_test.cpp
+        tests/millennium_dos_energy_plan_test.cpp
+        tests/millennium_dos_energy_calculation_test.cpp
+        tests/millennium_dos_energy_text_plan_test.cpp
+        tests/millennium_dos_energy_numbers_test.cpp
+        tests/millennium_dos_planet_info_test.cpp
+        tests/millennium_dos_planet_info_plan_test.cpp
+        tests/millennium_dos_planet_first_number_test.cpp
+        tests/millennium_dos_planet_indexed_text_test.cpp
+        tests/millennium_dos_planet_failsafe_test.cpp
+        tests/millennium_dos_planet_decimal_test.cpp
+        tests/millennium_dos_planet_after_decimal_test.cpp
+        tests/millennium_dos_planet_sound_return_test.cpp
+        tests/millennium_dos_resource_panel_plan_test.cpp
+        tests/millennium_dos_resource_status_test.cpp
+        tests/millennium_dos_energy_return_test.cpp
+        tests/millennium_dos_energy_map_resume_test.cpp
+        tests/millennium_dos_energy_map_wait_test.cpp
+        tests/millennium_dos_energy_status_selector_test.cpp
+        tests/millennium_dos_energy_map_poll_test.cpp
+        tests/millennium_dos_energy_sound_return_test.cpp
+        tests/millennium_dos_energy_gx_test.cpp
+        tests/millennium_dos_f5_bulletin_panel_test.cpp
+        tests/millennium_dos_f4_list_drawing_test.cpp
+        tests/millennium_dos_f4_ega_screen_save_test.cpp
+        tests/millennium_dos_f4_ega_rectangle_test.cpp
+        tests/millennium_dos_post_gx_record_load_test.cpp
         tests/millennium_dos_sdl_framebuffer_test.cpp
         ${EON_RUNTIME_SOURCES}
     )
+    add_executable(eon-millennium-gx-type-two-test
+        tests/millennium_dos_gx_type_two_decode_test.cpp
+        src/engine/millennium_dos_gx_type_two_decode.cpp
+        src/data/sha256.cpp)
+    add_executable(eon-millennium-gx-record-render-test
+        tests/millennium_dos_post_gx_record_render_main.cpp
+        tests/millennium_dos_post_gx_record_load_test.cpp
+        src/engine/millennium_dos_post_gx_record_load_eon.cpp
+        src/engine/millennium_dos_post_gx_record_render_eon.cpp
+        src/engine/millennium_dos_post_gx_caller_preparation_eon.cpp
+        src/engine/millennium_dos_gx_type_two_decode.cpp
+        src/engine/millennium_dos_gx_mode4_planar.cpp
+        src/engine/native_runtime_memory.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-millennium-gx-record-render-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-millennium-gx-record-render-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-millennium-gx-record-render-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME millennium-gx-record-render-admission COMMAND eon-millennium-gx-record-render-test)
+    target_include_directories(eon-millennium-gx-type-two-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-millennium-gx-type-two-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-millennium-gx-type-two-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME millennium-gx-type-two COMMAND eon-millennium-gx-type-two-test)
+    if(EON_DIRECT_DATA_DIR AND EXISTS "${EON_DIRECT_DATA_DIR}/millennium-return-to-earth-2-2/GX.LIB")
+        add_test(NAME millennium-gx-type-two-media COMMAND eon-millennium-gx-type-two-test
+            "${EON_DIRECT_DATA_DIR}/millennium-return-to-earth-2-2/GX.LIB")
+    endif()
     add_executable(eon-millennium-int15-eon-policy-test
         tests/millennium_dos_title_int15_eon_no_cassette_test.cpp
         src/engine/millennium_dos_title_int15_eon_no_cassette_service.cpp
@@ -477,6 +932,16 @@ if(BUILD_TESTING)
     else()
         target_compile_options(eon-millennium-dos-title-timer-eon-compatibility-test PRIVATE -UNDEBUG)
     endif()
+    add_executable(eon-millennium-dos-pc-speaker-test
+        tests/millennium_dos_pc_speaker_test.cpp
+        src/engine/millennium_dos_pc_speaker.cpp)
+    target_include_directories(eon-millennium-dos-pc-speaker-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-millennium-dos-pc-speaker-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-millennium-dos-pc-speaker-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME millennium-dos-pc-speaker COMMAND eon-millennium-dos-pc-speaker-test)
     if(EON_DIRECT_DATA_DIR AND EXISTS
         "${EON_DIRECT_DATA_DIR}/millennium-return-to-earth-2-2/TITLES.EXE")
         add_test(NAME millennium-dos-title-timer-eon-compatibility
@@ -546,14 +1011,15 @@ if(BUILD_TESTING)
     set_tests_properties(native-data-detection PROPERTIES
         ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}")
     if(EON_DIRECT_DATA_DIR)
-        add_test(NAME millennium-dos-title-direct-runtime
-            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
-        set_tests_properties(millennium-dos-title-direct-runtime PROPERTIES
-            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}")
         add_test(NAME deuteros-amiga-title-hit-selection-real-media
             COMMAND eon-native-tests --deuteros-amiga-title-hit-selection
                 "${EON_DIRECT_DATA_DIR}")
     endif()
+    add_executable(eon-deuteros-amiga-sprite-control-test
+        tests/deuteros_amiga_sprite_control_test.cpp)
+    target_include_directories(eon-deuteros-amiga-sprite-control-test PRIVATE src)
+    add_test(NAME deuteros-amiga-sprite-control
+        COMMAND eon-deuteros-amiga-sprite-control-test)
     add_executable(eon-deuteros-amiga-exec-compatibility-test
         tests/deuteros_amiga_exec_compatibility_test.cpp
         src/engine/deuteros_amiga_exec_compatibility_service.cpp)
@@ -600,6 +1066,7 @@ if(BUILD_TESTING)
         src/data/deuteros_amiga_title_zero_response_loop.cpp
         src/data/sha256.cpp
         src/engine/deuteros_amiga_response_queue_eon_compatibility_service.cpp
+        src/engine/deuteros_amiga_graphics_eon_compatibility_service.cpp
         src/engine/bounded_memory_transfer.cpp
         src/engine/deuteros_amiga_title_planar_patch.cpp
         src/engine/native_runtime_memory.cpp)
@@ -642,6 +1109,8 @@ if(BUILD_TESTING)
             TIMEOUT 180)
         add_executable(eon-millennium-dos-video-driver-profile-test
             tests/millennium_dos_video_driver_profile_test.cpp
+            src/engine/millennium_dos_int93_text_session.cpp
+            src/data/millennium_dos_text_driver.cpp
             src/engine/millennium_dos_video_function_zero_session.cpp
             src/engine/millennium_dos_video_function_zero_eon_compatibility.cpp
             src/engine/millennium_dos_video_function_four_eon_compatibility.cpp
@@ -701,8 +1170,203 @@ if(BUILD_TESTING)
             COMMAND eon-millennium-dos-int93-text-session-test "${EON_DIRECT_DATA_DIR}")
         add_test(NAME millennium-dos-title-runtime-real-media
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        add_test(NAME millennium-dos-post-gx-ega-return-real-media
+            COMMAND eon-native-tests --post-gx-ega-return "${EON_DIRECT_DATA_DIR}")
         set_tests_properties(millennium-dos-title-runtime-real-media PROPERTIES
-            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}")
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_FULL_TITLE_LOOP=1")
+        add_test(NAME millennium-dos-ega-map-start-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-map-start-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1")
+        add_test(NAME millennium-dos-ega-idle-clock-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-idle-clock-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_IDLE_CLOCK=1")
+        add_test(NAME millennium-dos-ega-map-f9-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        add_test(NAME millennium-dos-ega-map-f4-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-map-f4-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_F4=1")
+        add_test(NAME millennium-dos-ega-map-f4-right-cancel-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-map-f4-right-cancel-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_F4=1;EON_TEST_EGA_MAP_F4_RIGHT_CANCEL=1")
+        add_test(NAME millennium-dos-ega-map-f4-selection-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-map-f4-selection-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_F4=1;EON_TEST_EGA_MAP_F4_SELECT=1")
+        add_test(NAME millennium-dos-ega-map-f5-bulletin-prefix-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-map-f5-bulletin-prefix-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_F5=1")
+        add_test(NAME millennium-dos-ega-map-f7-control-log-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-map-f7-control-log-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_F7=1")
+        add_test(NAME millennium-dos-ega-map-f2-colony-setup-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-map-f2-colony-setup-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_F2=1")
+        add_test(NAME millennium-dos-ega-base-analysis-background-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-base-analysis-background-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_ANALYSIS=1")
+        add_test(NAME millennium-dos-ega-research-list-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-research-list-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_RESEARCH_LIST=1")
+        add_test(NAME millennium-dos-ega-research-secondary-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-research-secondary-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_RESEARCH_LIST=1;EON_TEST_EGA_RESEARCH_SECONDARY=1")
+        add_test(NAME millennium-dos-ega-research-debit-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-research-debit-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_RESEARCH_LIST=1;EON_TEST_EGA_RESEARCH_DEBIT=1")
+        add_test(NAME millennium-dos-ega-research-secondary-select-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-research-secondary-select-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_RESEARCH_LIST=1;EON_TEST_EGA_RESEARCH_SECONDARY=1;EON_TEST_EGA_RESEARCH_SECONDARY_SELECT=1")
+        add_test(NAME millennium-dos-ega-file-panel-input-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-file-panel-input-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_FILE_PANEL_INPUT=1")
+        add_test(NAME millennium-dos-ega-file-slot-save-boundary-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-file-slot-save-boundary-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_FILE_SLOT_SAVE_BOUNDARY=1")
+        add_test(NAME millennium-dos-ega-file-slot-load-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        add_executable(eon-millennium-colony-setup-tests
+            tests/millennium_dos_colony_panel_setup_test.cpp
+            src/data/zip_archive.cpp src/data/sha256.cpp
+            src/engine/native_runtime_memory.cpp src/engine/bounded_memory_transfer.cpp)
+        target_include_directories(eon-millennium-colony-setup-tests PRIVATE src)
+        target_link_libraries(eon-millennium-colony-setup-tests PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-millennium-colony-setup-tests PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(eon-millennium-colony-setup-tests PRIVATE -UNDEBUG)
+        endif()
+        add_test(NAME millennium-dos-colony-setup-real-media
+            COMMAND eon-millennium-colony-setup-tests
+                "${EON_DIRECT_DATA_DIR}/Millennium-Return-to-Earth_DOS_EN.zip")
+        set_tests_properties(millennium-dos-colony-setup-real-media PROPERTIES SKIP_RETURN_CODE 77)
+        add_executable(eon-millennium-industry-prefix-tests
+            tests/millennium_dos_industry_panel_prefix_test.cpp
+            src/data/zip_archive.cpp src/data/sha256.cpp
+            src/engine/native_runtime_memory.cpp src/engine/bounded_memory_transfer.cpp)
+        target_include_directories(eon-millennium-industry-prefix-tests PRIVATE src)
+        target_link_libraries(eon-millennium-industry-prefix-tests PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-dos-industry-prefix-real-media
+            COMMAND eon-millennium-industry-prefix-tests
+                "${EON_DIRECT_DATA_DIR}/Millennium-Return-to-Earth_DOS_EN.zip")
+        set_tests_properties(millennium-dos-industry-prefix-real-media PROPERTIES SKIP_RETURN_CODE 77)
+        add_executable(eon-millennium-industry-host-tests
+            tests/millennium_dos_industry_panel_host_test.cpp
+            src/engine/native_runtime_memory.cpp src/engine/bounded_memory_transfer.cpp
+            src/engine/millennium_dos_int93_text_session.cpp
+            src/engine/millennium_dos_virtual_vga_eon_compatibility.cpp
+            src/engine/millennium_dos_video_function_zero_eon_compatibility.cpp
+            src/data/millennium_dos_text_driver.cpp src/data/millennium_dos_video_driver.cpp
+            src/data/zip_archive.cpp src/data/sha256.cpp src/game_text_localization.cpp)
+        target_include_directories(eon-millennium-industry-host-tests PRIVATE src)
+        target_link_libraries(eon-millennium-industry-host-tests PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-millennium-industry-host-tests PRIVATE /UNDEBUG)
+            target_compile_options(eon-millennium-industry-host-tests PRIVATE /Gy)
+            target_link_options(eon-millennium-industry-host-tests PRIVATE /OPT:REF)
+        elseif(APPLE)
+            target_compile_options(eon-millennium-industry-host-tests PRIVATE -UNDEBUG)
+            target_compile_options(eon-millennium-industry-host-tests PRIVATE -ffunction-sections -fdata-sections)
+            target_link_options(eon-millennium-industry-host-tests PRIVATE -Wl,-dead_strip)
+        else()
+            target_compile_options(eon-millennium-industry-host-tests PRIVATE -UNDEBUG)
+            target_compile_options(eon-millennium-industry-host-tests PRIVATE -ffunction-sections -fdata-sections)
+            target_link_options(eon-millennium-industry-host-tests PRIVATE -Wl,--gc-sections)
+        endif()
+        add_test(NAME millennium-dos-industry-host-real-media
+            COMMAND eon-millennium-industry-host-tests
+                "${EON_DIRECT_DATA_DIR}/Millennium-Return-to-Earth_DOS_EN.zip")
+        set_tests_properties(millennium-dos-industry-host-real-media PROPERTIES SKIP_RETURN_CODE 77)
+        add_executable(eon-millennium-file-selection-tests
+            tests/millennium_dos_file_panel_selection_test.cpp
+            src/engine/millennium_dos_post_gx_table_call_eon.cpp
+            src/engine/native_runtime_memory.cpp src/engine/bounded_memory_transfer.cpp
+            src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-file-selection-tests PRIVATE src)
+        target_link_libraries(eon-millennium-file-selection-tests PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-millennium-industry-prefix-tests PRIVATE /UNDEBUG)
+            target_compile_options(eon-millennium-file-selection-tests PRIVATE /UNDEBUG)
+            target_compile_options(eon-millennium-file-selection-tests PRIVATE /Gy)
+            target_link_options(eon-millennium-file-selection-tests PRIVATE /OPT:REF)
+        elseif(APPLE)
+            target_compile_options(eon-millennium-industry-prefix-tests PRIVATE -UNDEBUG)
+            target_compile_options(eon-millennium-file-selection-tests PRIVATE -UNDEBUG)
+            target_compile_options(eon-millennium-file-selection-tests PRIVATE -ffunction-sections -fdata-sections)
+            target_link_options(eon-millennium-file-selection-tests PRIVATE -Wl,-dead_strip)
+        else()
+            target_compile_options(eon-millennium-industry-prefix-tests PRIVATE -UNDEBUG)
+            target_compile_options(eon-millennium-file-selection-tests PRIVATE -UNDEBUG)
+            target_compile_options(eon-millennium-file-selection-tests PRIVATE -ffunction-sections -fdata-sections)
+            target_link_options(eon-millennium-file-selection-tests PRIVATE -Wl,--gc-sections)
+        endif()
+        add_test(NAME millennium-dos-file-selection-real-media
+            COMMAND eon-millennium-file-selection-tests
+                "${EON_DIRECT_DATA_DIR}/Millennium-Return-to-Earth_DOS_EN.zip")
+        set_tests_properties(millennium-dos-file-selection-real-media PROPERTIES SKIP_RETURN_CODE 77)
+        set_tests_properties(millennium-dos-ega-file-slot-load-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_FILE_SLOT_LOAD=1")
+        foreach(slot RANGE 2 4)
+            add_test(NAME millennium-dos-ega-file-slot-missing-${slot}-real-media
+                COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+            set_tests_properties(millennium-dos-ega-file-slot-missing-${slot}-real-media PROPERTIES
+                ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_FILE_SLOT_LOAD_MISSING=${slot}")
+        endforeach()
+        if(DEFINED ENV{EON_TEST_SLOT_ROUNDTRIP})
+            add_test(NAME millennium-dos-ega-file-slot-roundtrip-real-media
+                COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+            set_tests_properties(millennium-dos-ega-file-slot-roundtrip-real-media PROPERTIES
+                ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_FILE_SLOT_ROUNDTRIP=1")
+        endif()
+        if(DEFINED ENV{EON_TEST_STRICT_SLOT_SAVE})
+            add_test(NAME millennium-dos-ega-file-slot-save-complete-real-media
+                COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+            set_tests_properties(millennium-dos-ega-file-slot-save-complete-real-media PROPERTIES
+                ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_FILE_SLOT_SAVE=1")
+        endif()
+        add_test(NAME millennium-dos-ega-research-panel-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-research-panel-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_RESEARCH_PANEL=1")
+        add_test(NAME millennium-dos-ega-research-progress-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-research-progress-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_RESEARCH_LIST=1;EON_TEST_EGA_RESEARCH_PROGRESS=1")
+        add_test(NAME millennium-dos-ega-base-energy-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-base-energy-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_ENERGY=1")
+        add_test(NAME millennium-dos-ega-planet-info-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-planet-info-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_PLANET=1")
+        add_test(NAME millennium-dos-ega-resource-panel-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-resource-panel-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_RESOURCE=1")
+        add_test(NAME millennium-dos-ega-energy-numbers-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-energy-numbers-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_ENERGY=1;EON_TEST_EGA_ENERGY_NUMBERS=1")
+        add_test(NAME millennium-dos-ega-energy-return-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-energy-return-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_ENERGY=1;EON_TEST_EGA_ENERGY_NUMBERS=1;EON_TEST_EGA_ENERGY_RETURN=1")
+        set_tests_properties(millennium-dos-ega-map-f9-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_F9=1")
         add_test(NAME millennium-dos-native-bios-return-real-media
             COMMAND eon-native-tests --millennium-dos-native-bios-return
                 "${EON_DIRECT_DATA_DIR}/millennium-return-to-earth-2-2")
@@ -711,6 +1375,14 @@ if(BUILD_TESTING)
             TIMEOUT 180)
         add_executable(eon-millennium-dos-video-function-six-mcga-register-setup-test
             tests/millennium_dos_video_function_six_mcga_register_setup_test.cpp
+            src/engine/millennium_dos_post_gx_mcga_setup_eon.cpp
+            src/engine/millennium_dos_video_function_six_mcga_copy_memory_session.cpp
+            src/engine/millennium_dos_video_function_six_mcga_caller_session.cpp
+            src/engine/millennium_dos_video_function_six_mcga_helper_session.cpp
+            src/engine/millennium_dos_video_function_six_mcga_copy_loop_session.cpp
+            src/engine/millennium_dos_video_function_six_mcga_overlay_loop_session.cpp
+            src/engine/millennium_dos_video_function_six_mcga_overlay_call_session.cpp
+            src/engine/native_runtime_memory.cpp
             src/engine/millennium_dos_video_function_six_mcga_register_setup_session.cpp
             src/data/millennium_dos_video_driver.cpp
             src/data/sha256.cpp)
@@ -806,6 +1478,11 @@ if(BUILD_TESTING)
         src/platform/resource_paths.cpp
         src/data/sha256.cpp)
     target_include_directories(eon-game-text-localization-tests PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-game-text-localization-tests PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-game-text-localization-tests PRIVATE -UNDEBUG)
+    endif()
     target_compile_definitions(eon-game-text-localization-tests PRIVATE
         EON_LOCALE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/po")
     if(EON_DIRECT_DATA_DIR)
@@ -835,13 +1512,49 @@ if(BUILD_TESTING)
         COMMAND eon-resource-paths-test "${EON_TEST_TMPDIR}")
     set_tests_properties(relocated-resource-paths PROPERTIES
         ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}")
+    add_executable(eon-millennium-dos-gx-mode4-planar-test
+        tests/millennium_dos_gx_mode4_planar_test.cpp
+        src/engine/millennium_dos_gx_mode4_planar.cpp)
+    target_include_directories(eon-millennium-dos-gx-mode4-planar-test PRIVATE src)
+    add_test(NAME millennium-dos-gx-mode4-planar
+        COMMAND eon-millennium-dos-gx-mode4-planar-test)
     add_executable(eon-native-runtime-memory-tests
         tests/native_runtime_memory_tests.cpp
+        src/data/sha256.cpp
         src/engine/bounded_memory_transfer.cpp
         src/engine/deuteros_amiga_title_planar_patch.cpp
         src/engine/native_runtime_memory.cpp)
     target_include_directories(eon-native-runtime-memory-tests PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-native-runtime-memory-tests PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-native-runtime-memory-tests PRIVATE -UNDEBUG)
+    endif()
     add_test(NAME native-runtime-memory COMMAND eon-native-runtime-memory-tests)
+    add_executable(eon-standard-pc-int1c-clock-test tests/standard_pc_int1c_delivery_clock_test.cpp)
+    target_include_directories(eon-standard-pc-int1c-clock-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-standard-pc-int1c-clock-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-standard-pc-int1c-clock-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME standard-pc-int1c-clock COMMAND eon-standard-pc-int1c-clock-test)
+    add_executable(eon-sibm-irq0-model-test tests/millennium_dos_sibm_irq0_model_test.cpp src/data/sha256.cpp)
+    target_include_directories(eon-sibm-irq0-model-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-sibm-irq0-model-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-sibm-irq0-model-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME millennium-dos-sibm-irq0-model COMMAND eon-sibm-irq0-model-test)
+    add_executable(eon-parser-mutation-stress-test
+        tests/parser_mutation_stress_test.cpp
+        src/data/zip_archive.cpp
+        src/data/atari_st_stx.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-parser-mutation-stress-test PRIVATE src)
+    target_link_libraries(eon-parser-mutation-stress-test PRIVATE ZLIB::ZLIB)
+    add_test(NAME parser-mutation-stress COMMAND eon-parser-mutation-stress-test)
     add_executable(eon-deuteros-amiga-title-descriptor-model-test
         tests/deuteros_amiga_title_descriptor_model_test.cpp
         src/engine/deuteros_amiga_title_descriptor_model.cpp)
@@ -886,6 +1599,7 @@ if(BUILD_TESTING)
     endif()
     add_executable(eon-atari-st-prg-load-session-test
         tests/atari_st_prg_load_session_test.cpp
+        tests/millennium_atari_post_config_read_policy_test.hpp
         src/engine/atari_st_prg_load_session.cpp
         src/engine/millennium_atari_bootstrap_session.cpp
         src/engine/millennium_atari_read_only_gemdos_session.cpp
@@ -893,7 +1607,6 @@ if(BUILD_TESTING)
         src/engine/millennium_atari_post_config_entry_session.cpp
         src/engine/native_runtime_memory.cpp
         src/data/atari_st_prg.cpp
-        src/data/m68k_executor.cpp
         src/data/fat12.cpp
         src/data/sha256.cpp)
     target_include_directories(eon-atari-st-prg-load-session-test PRIVATE src)
@@ -903,6 +1616,27 @@ if(BUILD_TESTING)
         target_compile_options(eon-atari-st-prg-load-session-test PRIVATE -UNDEBUG)
     endif()
     add_test(NAME atari-st-prg-native-load COMMAND eon-atari-st-prg-load-session-test)
+    add_executable(eon-millennium-atari-post-config-rts-policy-test
+        tests/millennium_atari_post_config_rts_policy_test.cpp
+        src/engine/native_runtime_memory.cpp
+        src/engine/bounded_memory_transfer.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-millennium-atari-post-config-rts-policy-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-millennium-atari-post-config-rts-policy-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-millennium-atari-post-config-rts-policy-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME millennium-atari-post-config-rts-policy
+        COMMAND eon-millennium-atari-post-config-rts-policy-test)
+    if(EON_DIRECT_DATA_DIR)
+        add_test(NAME millennium-atari-exact-disk-real-media
+            COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_atari_exact_disk_test.py"
+                "$<TARGET_FILE:eon-atari-st-prg-load-session-test>" "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-atari-exact-disk-real-media PROPERTIES
+            SKIP_RETURN_CODE 77 ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}")
+    endif()
     add_executable(eon-m68k-executor-test
         tests/m68k_executor_test.cpp
         src/data/m68k_executor.cpp)
@@ -936,6 +1670,226 @@ if(BUILD_TESTING)
     # black-box launch test for every supported platform path. Do not point
     # this at an installed direct-data directory: that has a focused test.
     if(EON_REAL_DATA_DIR)
+        add_executable(eon-millennium-amiga-viewport-io-prefix-test
+            tests/millennium_amiga_viewport_io_prefix_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-viewport-io-prefix-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-viewport-io-prefix-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-viewport-io-prefix-real-media
+            COMMAND eon-millennium-amiga-viewport-io-prefix-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-graphics-packets-test
+            tests/millennium_amiga_graphics_unpack_packets_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-graphics-packets-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-graphics-packets-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-graphics-packets-real-media
+            COMMAND eon-millennium-amiga-graphics-packets-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-next-graphics-packets-test
+            tests/millennium_amiga_graphics_unpack_next_packets_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-next-graphics-packets-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-next-graphics-packets-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-next-graphics-packets-real-media
+            COMMAND eon-millennium-amiga-next-graphics-packets-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-word-graphics-packets-test
+            tests/millennium_amiga_graphics_unpack_word_packets_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-word-graphics-packets-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-word-graphics-packets-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-word-graphics-packets-real-media
+            COMMAND eon-millennium-amiga-word-graphics-packets-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-row-graphics-packet-test
+            tests/millennium_amiga_graphics_unpack_row_packet_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-row-graphics-packet-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-row-graphics-packet-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-row-graphics-packet-real-media
+            COMMAND eon-millennium-amiga-row-graphics-packet-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-literal-graphics-packet-test
+            tests/millennium_amiga_graphics_unpack_literal_packet_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-literal-graphics-packet-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-literal-graphics-packet-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-literal-graphics-packet-real-media
+            COMMAND eon-millennium-amiga-literal-graphics-packet-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-second-row-graphics-packet-test
+            tests/millennium_amiga_graphics_unpack_second_row_packet_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-second-row-graphics-packet-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-second-row-graphics-packet-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-second-row-graphics-packet-real-media
+            COMMAND eon-millennium-amiga-second-row-graphics-packet-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-third-row-graphics-packets-test
+            tests/millennium_amiga_graphics_unpack_third_row_packets_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-third-row-graphics-packets-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-third-row-graphics-packets-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-third-row-graphics-packets-real-media
+            COMMAND eon-millennium-amiga-third-row-graphics-packets-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-fourth-row-graphics-packets-test
+            tests/millennium_amiga_graphics_unpack_fourth_row_packets_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-fourth-row-graphics-packets-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-fourth-row-graphics-packets-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-fourth-row-graphics-packets-real-media
+            COMMAND eon-millennium-amiga-fourth-row-graphics-packets-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-fifth-sixth-graphics-rows-test
+            tests/millennium_amiga_graphics_unpack_fifth_sixth_rows_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-fifth-sixth-graphics-rows-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-fifth-sixth-graphics-rows-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-fifth-sixth-graphics-rows-real-media
+            COMMAND eon-millennium-amiga-fifth-sixth-graphics-rows-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-long-graphics-repeat-test
+            tests/millennium_amiga_graphics_unpack_long_repeat_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-long-graphics-repeat-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-long-graphics-repeat-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-long-graphics-repeat-real-media
+            COMMAND eon-millennium-amiga-long-graphics-repeat-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-graphics-decoder-test
+            tests/millennium_amiga_graphics_unpack_decoder_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-graphics-decoder-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-graphics-decoder-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-graphics-decoder-real-media
+            COMMAND eon-millennium-amiga-graphics-decoder-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-full-unpack-test
+            tests/millennium_amiga_graphics_unpack_full_adapter_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-full-unpack-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-full-unpack-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-full-unpack-real-media
+            COMMAND eon-millennium-amiga-full-unpack-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-palette-transition-test
+            tests/millennium_amiga_palette_transition_prefix_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-palette-transition-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-palette-transition-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-palette-transition-real-media
+            COMMAND eon-millennium-amiga-palette-transition-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-palette-return-test
+            tests/millennium_amiga_palette_service_return_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-palette-return-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-palette-return-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-palette-return-real-media
+            COMMAND eon-millennium-amiga-palette-return-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-palette-wait-test
+            tests/millennium_amiga_palette_wait_prefix_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-palette-wait-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-palette-wait-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-palette-wait-real-media
+            COMMAND eon-millennium-amiga-palette-wait-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-boot-motor-return-test
+            tests/millennium_amiga_boot_motor_return_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-boot-motor-return-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-boot-motor-return-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-boot-motor-return-real-media
+            COMMAND eon-millennium-amiga-boot-motor-return-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-boot-read-test
+            tests/millennium_amiga_boot_read_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-boot-read-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-boot-read-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-boot-read-real-media
+            COMMAND eon-millennium-amiga-boot-read-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-boot-stack-test
+            tests/millennium_amiga_boot_stack_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-boot-stack-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-boot-stack-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-boot-stack-real-media
+            COMMAND eon-millennium-amiga-boot-stack-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-boot-stage-snapshot-test
+            tests/millennium_amiga_boot_stage_snapshot_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-boot-stage-snapshot-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-boot-stage-snapshot-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-boot-stage-snapshot-real-media
+            COMMAND eon-millennium-amiga-boot-stage-snapshot-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-boot-illegal-handler-test
+            tests/millennium_amiga_boot_illegal_handler_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-boot-illegal-handler-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-boot-illegal-handler-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-boot-illegal-handler-real-media
+            COMMAND eon-millennium-amiga-boot-illegal-handler-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-dos-post-gx-ega-bridge-test
+            tests/millennium_dos_post_gx_ega_bridge_test.cpp
+            src/engine/millennium_dos_title_mcga_function_nineteen_eon.cpp
+            src/engine/millennium_dos_post_gx_mcga_video_workspace_eon.cpp
+            src/engine/millennium_dos_post_gx_ega_return_eon.cpp
+            src/engine/millennium_dos_video_function_six_mcga_copy_memory_session.cpp
+            src/engine/millennium_dos_post_gx_caller_preparation_eon.cpp
+            src/engine/millennium_dos_post_gx_mcga_setup_eon.cpp
+            src/engine/millennium_dos_video_function_six_mcga_register_setup_session.cpp
+            src/engine/millennium_dos_video_function_six_mcga_helper_session.cpp
+            src/engine/millennium_dos_video_function_six_mcga_caller_session.cpp
+            src/engine/millennium_dos_video_function_six_mcga_copy_loop_session.cpp
+            src/engine/millennium_dos_video_function_six_mcga_overlay_loop_session.cpp
+            src/engine/millennium_dos_video_function_six_mcga_overlay_call_session.cpp
+            src/engine/millennium_dos_ega_unaligned_entry_session.cpp
+            src/engine/millennium_dos_post_gx_ega_bridge_eon.cpp
+            src/engine/millennium_dos_post_gx_ega_copy_eon.cpp
+            src/engine/millennium_dos_gx_mode4_planar.cpp
+            src/engine/millennium_dos_gx_type_two_decode.cpp
+            src/engine/millennium_dos_video_function_six_ega_setup_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_plane_copy_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_address_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_register_select_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_prepare_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_address_call_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_lookup_session.cpp
+            src/engine/millennium_dos_video_function_six_ega_alignment_session.cpp
+            src/engine/native_runtime_memory.cpp
+            src/engine/bounded_memory_transfer.cpp
+            src/data/millennium_dos_video_driver.cpp
+            src/data/sha256.cpp
+            src/data/zip_archive.cpp)
+        target_include_directories(eon-millennium-dos-post-gx-ega-bridge-test PRIVATE src)
+        target_link_libraries(eon-millennium-dos-post-gx-ega-bridge-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-dos-post-gx-ega-bridge-real-media
+            COMMAND eon-millennium-dos-post-gx-ega-bridge-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-dos-file-access-error-display-test
+            tests/millennium_dos_file_access_error_display_test.cpp
+            src/engine/native_runtime_memory.cpp src/engine/bounded_memory_transfer.cpp
+            src/data/millennium_dos_video_driver.cpp src/data/sha256.cpp src/data/zip_archive.cpp)
+        target_include_directories(eon-millennium-dos-file-access-error-display-test PRIVATE src)
+        target_link_libraries(eon-millennium-dos-file-access-error-display-test PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-millennium-dos-file-access-error-display-test PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(eon-millennium-dos-file-access-error-display-test PRIVATE -UNDEBUG)
+        endif()
+        add_test(NAME millennium-dos-file-access-error-display-real-media
+            COMMAND eon-millennium-dos-file-access-error-display-test "${EON_REAL_DATA_DIR}")
+        set_tests_properties(millennium-dos-file-access-error-display-real-media PROPERTIES
+            SKIP_RETURN_CODE 77 ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}")
+        add_executable(eon-millennium-dos-file-access-error-text-render-test
+            tests/millennium_dos_file_access_error_text_render_test.cpp
+            src/engine/native_runtime_memory.cpp src/engine/bounded_memory_transfer.cpp
+            src/engine/millennium_dos_int93_text_session.cpp
+            src/engine/millennium_dos_virtual_vga_eon_compatibility.cpp
+            src/engine/millennium_dos_virtual_vga_eon_palette.cpp
+            src/engine/millennium_dos_virtual_vga_eon_palette_block.cpp
+            src/engine/millennium_dos_video_function_zero_eon_compatibility.cpp
+            src/data/millennium_dos_text_driver.cpp src/data/millennium_dos_video_driver.cpp
+            src/data/sha256.cpp src/data/zip_archive.cpp src/game_text_localization.cpp
+            src/i18n.cpp src/platform/resource_paths.cpp)
+        target_include_directories(eon-millennium-dos-file-access-error-text-render-test PRIVATE src)
+        target_link_libraries(eon-millennium-dos-file-access-error-text-render-test PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-millennium-dos-file-access-error-text-render-test PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(eon-millennium-dos-file-access-error-text-render-test PRIVATE -UNDEBUG)
+        endif()
+        add_test(NAME millennium-dos-file-access-error-text-render-real-media
+            COMMAND eon-millennium-dos-file-access-error-text-render-test "${EON_REAL_DATA_DIR}")
+        set_tests_properties(millennium-dos-file-access-error-text-render-real-media PROPERTIES
+            SKIP_RETURN_CODE 77 ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}")
         # Keep test-only manifests and fixture media out of /tmp as well as
         # out of user-supplied original media. The test script rejects a
         # missing value rather than falling back to the system temp directory.
@@ -953,11 +1907,19 @@ if(BUILD_TESTING)
             TIMEOUT 180)
     endif()
     if(EON_DIRECT_DATA_DIR)
+        add_test(NAME cli-available-release-starts
+            COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_available_release_test.py"
+                "$<TARGET_FILE:project-eon>" "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(cli-available-release-starts PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
+            TIMEOUT 180)
         add_executable(eon-millennium-dos-title-exec-entry-test
             tests/millennium_dos_title_exec_entry_test.cpp
             src/engine/millennium_dos_title_exec_entry_session.cpp
             src/engine/millennium_dos_title_child_compatibility_service.cpp
             src/engine/millennium_dos_title_initialization_session.cpp
+            src/engine/millennium_dos_title_mcga_function_nineteen_eon.cpp
             src/engine/millennium_dos_video_function_six_clip_session.cpp
             src/engine/millennium_dos_video_function_six_ega_address_session.cpp
             src/engine/millennium_dos_video_function_six_ega_register_select_session.cpp
@@ -1017,6 +1979,27 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     install(TARGETS project-eon BUNDLE DESTINATION ".")
 else()
     install(TARGETS project-eon RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+endif()
+# A desktop macOS install is a relocatable command-line application. Resolve
+# and rewrite its non-system dylib closure after the executable is installed.
+# The separate CI application-bundle packaging remains unchanged.
+if(APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/install_macos_runtime-$<CONFIG>.cmake"
+        CONTENT "
+execute_process(COMMAND \"${Python3_EXECUTABLE}\"
+  \"${CMAKE_CURRENT_SOURCE_DIR}/packaging/macos/install-runtime.py\"
+  \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/$<TARGET_FILE_NAME:project-eon>\"
+  \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}/project-eon\"
+  \"$<TARGET_FILE_DIR:SDL3::SDL3>\"
+  \"$<TARGET_FILE_DIR:SDL3_image::SDL3_image>\"
+  \"$<TARGET_FILE_DIR:SDL3_ttf::SDL3_ttf>\"
+  RESULT_VARIABLE result)
+if(NOT result EQUAL 0)
+  message(FATAL_ERROR \"macOS runtime packaging failed\")
+endif()
+")
+    install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/install_macos_runtime-$<CONFIG>.cmake")
 endif()
 # Linux CI builds SDL3 and SDL_image from source, outside the distribution's
 # package database.  Ship those two runtime libraries with the executable so
@@ -1194,4 +2177,7 @@ set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
     "/usr/share/icons"
     "/usr/share/man"
     "/usr/share/man/man6")
+if(UNIX AND NOT APPLE)
+    set(CPACK_PROJECT_CONFIG_FILE "${CMAKE_CURRENT_SOURCE_DIR}/cmake/cpack_linux_runtime.cmake")
+endif()
 include(CPack)

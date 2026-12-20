@@ -2,6 +2,7 @@
 #include "data/sha256.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <filesystem>
 #include <fstream>
@@ -10,6 +11,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -32,18 +34,200 @@ int main() {
     assert(eon::verify_game_text_source(legacy_definition, legacy_encoded_text));
 
     const auto definitions = eon::game_text_definitions();
+    {
+        std::vector<eon::AdmittedGameText> credits;
+        for (const auto& definition : definitions) {
+            if (definition.id != "deuteros.amiga.title.credit-french"
+                && definition.id != "deuteros.amiga.title.credit-german") continue;
+            credits.push_back({std::string(definition.id), std::string(definition.original_text),
+                std::string(definition.canonical_english), std::string(definition.source_leaf),
+                std::string(definition.source_sha256), definition.source_offset,
+                definition.source_size, std::string(definition.source_language)});
+        }
+        assert(credits.size() == 2);
+        const auto localized = eon::localize_admitted_game_text_table(
+            eon::Game::deuteros, eon::Platform::amiga, credits, "en", eon::Translator{});
+        assert(localized.size() == 2 && localized[0].source_language == "fr"
+            && localized[1].source_language == "de");
+        credits[0].source_language = "en";
+        bool rejected = false;
+        try {
+            static_cast<void>(eon::localize_admitted_game_text_table(
+                eon::Game::deuteros, eon::Platform::amiga, credits, "en", eon::Translator{}));
+        } catch (const std::runtime_error&) { rejected = true; }
+        assert(rejected);
+    }
     assert(!definitions.empty());
     std::set<std::string> keys;
     for (const auto& definition : definitions) {
+        if (definition.id == "deuteros.amiga.title.earth-city") {
+            assert(definition.source_offset == 90080 && definition.source_size == 9
+                && definition.original_text == "Erde City" && definition.source_language == "de");
+            const eon::AdmittedGameText token{std::string(definition.id), std::string(definition.original_text),
+                std::string(definition.canonical_english), std::string(definition.source_leaf),
+                std::string(definition.source_sha256), definition.source_offset, definition.source_size,
+                std::string(definition.source_language)};
+            const auto localized = eon::localize_admitted_game_text_by_id(eon::Game::deuteros,
+                eon::Platform::amiga, std::span(&token, 1), token.id, "sv", eon::Translator::from_language("sv"));
+            assert(localized.displayed_text == "Jordstaden" && localized.original_text == "Erde City");
+        }
+        if (definition.id == "deuteros.amiga.title.earth") {
+            assert(definition.source_offset == 98776 && definition.source_size == 4
+                && definition.original_text == "ERDE" && definition.source_language == "de");
+            const eon::AdmittedGameText token{std::string(definition.id), std::string(definition.original_text),
+                std::string(definition.canonical_english), std::string(definition.source_leaf),
+                std::string(definition.source_sha256), definition.source_offset, definition.source_size,
+                std::string(definition.source_language)};
+            const auto localized = eon::localize_admitted_game_text_by_id(eon::Game::deuteros,
+                eon::Platform::amiga, std::span(&token, 1), token.id, "sv", eon::Translator::from_language("sv"));
+            assert(localized.displayed_text == "Jorden" && localized.original_text == "ERDE");
+        }
+        if (definition.id == "deuteros.amiga.title.moon") {
+            const eon::AdmittedGameText token{std::string(definition.id), std::string(definition.original_text),
+                std::string(definition.canonical_english), std::string(definition.source_leaf),
+                std::string(definition.source_sha256), definition.source_offset, definition.source_size,
+                std::string(definition.source_language)};
+            const auto localized = eon::localize_admitted_game_text_by_id(eon::Game::deuteros,
+                eon::Platform::amiga, std::span(&token, 1), token.id, "sv", eon::Translator::from_language("sv"));
+            assert(localized.displayed_text == "Månen" && localized.original_text == "MOND");
+        }
         assert(!definition.id.empty());
         assert(definition.source_leaf == "MILL.COM"
             || definition.source_leaf == "2200AD4.BIN"
             || definition.source_leaf
                 == "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf");
         assert(definition.source_sha256.size() == 64);
-        assert(definition.source_size == definition.original_text.size());
+        if (definition.id == "deuteros.amiga.title.the-sun") {
+            // This original title is nibble-encoded in five source bytes.
+            assert(definition.source_size == 5 && definition.original_text == "THE SUN");
+        } else if (definition.id == "deuteros.amiga.title.moon") {
+            assert(definition.source_offset == 98780 && definition.source_size == 3
+                && definition.original_text == "MOND" && definition.canonical_english == "Moon");
+        } else if (definition.id == "deuteros.amiga.research.status-unassigned-name") {
+            // The four displayed letters occupy three nibble-encoded source bytes.
+            assert(definition.source_offset == 0x9bcbc && definition.source_size == 3
+                && definition.original_text == "None" && definition.canonical_english == "None");
+        } else if (definition.id == "deuteros.amiga.training.return-to-pool-german") {
+            // The original uses one byte for ü.
+            assert(definition.source_size == 15 && definition.original_text == "Zurück zum Pool");
+        } else {
+            assert(definition.source_size == definition.original_text.size());
+        }
         assert(!definition.original_text.empty());
-        assert(definition.source_language == "en" || definition.source_language == "es");
+        if (definition.source_language != "en" && definition.source_language != "es") {
+            assert(definition.game == eon::Game::deuteros && definition.platform == eon::Platform::amiga
+                && definition.source_leaf == "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf"
+                && definition.source_sha256 == "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38");
+            assert((definition.source_language == "fr" && definition.id == "deuteros.amiga.training.return-to-pool-french"
+                    && definition.source_offset == 80201 && definition.source_size == 14)
+                || (definition.source_language == "fr" && definition.id == "deuteros.amiga.training.recruit-french"
+                    && definition.source_offset == 80216 && definition.source_size == 8)
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.training.return-to-pool-german"
+                    && definition.source_offset == 90561 && definition.source_size == 15)
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.training.recruit-german"
+                    && definition.source_offset == 90577 && definition.source_size == 6)
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.title.earth-city"
+                    && definition.source_offset == 90080 && definition.source_size == 9)
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.action.space"
+                    && definition.source_offset == 94100 && definition.source_size == 8)
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.action.city"
+                    && definition.source_offset == 94109 && definition.source_size == 4)
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.action.colony"
+                    && definition.source_offset == 94114 && definition.source_size == 7)
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.title.earth"
+                    && definition.source_offset == 98776 && definition.source_size == 4)
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.title.moon"
+                    && definition.source_offset == 98780 && definition.source_size == 3
+                    && definition.original_text == "MOND" && definition.canonical_english == "Moon")
+                || (definition.source_language == "fr" && definition.id == "deuteros.amiga.title.credit-french"
+                    && definition.source_offset == 79735 && definition.source_size == 28)
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.title.credit-german"
+                    && definition.source_offset == 90097 && definition.source_size == 27)
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.title.news-bulletins"
+                    && definition.source_offset == 90403 && definition.source_size == 20)
+                || (definition.source_language == "fr" && definition.id == "deuteros.amiga.news.report-french"
+                    && definition.source_offset == 87090 && definition.source_size == 12
+                    && definition.original_text == "RAPPORT INFO" && definition.canonical_english == "Report")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.news.report-german"
+                    && definition.source_offset == 97644 && definition.source_size == 7
+                    && definition.original_text == "MELDUNG" && definition.canonical_english == "Report")
+                || (definition.source_language == "fr" && definition.id == "deuteros.amiga.title.training-french"
+                    && definition.source_offset == 0x137c7 && definition.original_text == "Formation")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.title.training-german"
+                    && definition.source_offset == 0x16034 && definition.original_text == "Schulung")
+                || (definition.source_language == "fr" && definition.id == "deuteros.amiga.title.research-french"
+                    && definition.source_offset == 0x137db && definition.original_text == "Recherche")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.title.research-german"
+                    && definition.source_offset == 0x16048 && definition.original_text == "Forschung")
+                || (definition.source_language == "fr" && definition.id == "deuteros.amiga.title.production-french"
+                    && definition.source_offset == 0x137e5 && definition.source_size == 10
+                    && definition.original_text == "Production" && definition.canonical_english == "Production")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.title.production-german"
+                    && definition.source_offset == 0x16052 && definition.source_size == 10
+                    && definition.original_text == "Produktion" && definition.canonical_english == "Production")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.production.status-empty-german"
+                    && definition.source_offset == 0x170e3 && definition.source_size == 4
+                    && definition.original_text == "Leer" && definition.canonical_english == "Empty")
+                || (definition.source_language == "fr" && definition.id == "deuteros.amiga.production.status-empty-french"
+                    && definition.source_offset == 0x14817 && definition.source_size == 4
+                    && definition.original_text == "Vide" && definition.canonical_english == "Empty")
+                || (definition.source_language == "fr" && definition.id == "deuteros.amiga.production.status-none-french"
+                    && definition.source_offset == 0x13a76 && definition.source_size == 5
+                    && definition.original_text == "N}ant" && definition.canonical_english == "None")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.production.status-none-german"
+                    && definition.source_offset == 0x162f1 && definition.source_size == 5
+                    && definition.original_text == "Keine" && definition.canonical_english == "None")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.marker.team-german"
+                    && definition.source_offset == 92337 && definition.source_size == 14
+                    && definition.original_text == "Team arbeitet." && definition.canonical_english == "Team working.")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.marker.project-german"
+                    && definition.source_offset == 92356 && definition.source_size == 11
+                    && definition.original_text == "Projekt ist" && definition.canonical_english == "Project is")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.marker.percent-german"
+                    && definition.source_offset == 92372 && definition.source_size == 16
+                    && definition.original_text == "% fertiggestellt" && definition.canonical_english == "% complete")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.item-analysis-german"
+                    && definition.source_offset == 0x16638 && definition.source_size == 19
+                    && definition.original_text == "GEGENSTANDS-ANALYSE" && definition.canonical_english == "Item Analysis")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.hydrogen-methanol-fuel-german"
+                    && definition.source_offset == 0x163a2 && definition.source_size == 29
+                    && definition.original_text == "Wasserstoff-Methan-Treibstoff" && definition.canonical_english == "Hydrogen Methanol Fuel")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.orbital-factory-section-german"
+                    && definition.source_offset == 0x163c0 && definition.source_size == 24
+                    && definition.original_text == "Abschnitt Weltraumfabrik" && definition.canonical_english == "Orbital Factory Section"));
+        }
+        if (definition.id.starts_with("deuteros.amiga.research.marker.")) {
+            const eon::AdmittedGameText token{std::string(definition.id), std::string(definition.original_text),
+                std::string(definition.canonical_english), std::string(definition.source_leaf),
+                std::string(definition.source_sha256), definition.source_offset, definition.source_size,
+                std::string(definition.source_language)};
+            const auto localized = eon::localize_admitted_game_text_by_id(eon::Game::deuteros,
+                eon::Platform::amiga, std::span(&token, 1), token.id, "sv", eon::Translator::from_language("sv"));
+            assert(localized.original_text == definition.original_text);
+            const auto expected = definition.canonical_english == "Team working." ? "Teamet arbetar."
+                : definition.canonical_english == "Project is" ? "Projektet är" : "% klart";
+            assert(localized.displayed_text == expected);
+        }
+        if (definition.id == "deuteros.amiga.production.status-none") {
+            assert(definition.source_language == "en" && definition.source_offset == 0x77ab0
+                && definition.source_size == 8 && definition.original_text == "None    "
+                && definition.canonical_english == "None");
+        }
+        if (definition.id == "deuteros.amiga.news.report-english") {
+            assert(definition.source_offset == 0x79328 && definition.source_size == 12
+                && definition.original_text == "NEWS REPORTS" && definition.source_language == "en");
+        }
+        if (definition.id == "deuteros.amiga.news.report-english"
+            || definition.id == "deuteros.amiga.news.report-french"
+            || definition.id == "deuteros.amiga.news.report-german") {
+            const eon::AdmittedGameText token{std::string(definition.id), std::string(definition.original_text),
+                std::string(definition.canonical_english), std::string(definition.source_leaf),
+                std::string(definition.source_sha256), definition.source_offset, definition.source_size,
+                std::string(definition.source_language)};
+            const auto localized = eon::localize_admitted_game_text_by_id(eon::Game::deuteros,
+                eon::Platform::amiga, std::span(&token, 1), token.id, "sv", eon::Translator::from_language("sv"));
+            assert(localized.displayed_text == "Rapport" && localized.original_text == definition.original_text);
+        }
         assert(!definition.canonical_english.empty());
         assert(keys.emplace(std::string(definition.id) + ":"
             + std::string(definition.source_sha256)).second);
@@ -84,16 +268,20 @@ int main() {
         }
         assert(eon::verify_game_text_source(definition, source_bytes));
     }
+    const auto welcome = std::ranges::find_if(definitions, [](const auto& definition) {
+        return definition.id == "millennium.dos.sound.welcome";
+    });
+    assert(welcome != definitions.end());
     auto altered = source_leaves.at("MILL.COM");
-    altered[definitions.front().source_offset] ^= 1U;
-    assert(!eon::verify_game_text_source(definitions.front(), altered));
+    altered[welcome->source_offset] ^= 1U;
+    assert(!eon::verify_game_text_source(*welcome, altered));
 
     const eon::Translator source_english;
     const auto source_welcome = eon::localize_game_text_at_source(
         eon::Game::millennium, eon::Platform::dos, "MILL.COM",
-        source_leaves.at("MILL.COM"), definitions.front().source_offset,
-        definitions.front().source_size, "en", source_english);
-    assert(source_welcome.id == definitions.front().id);
+        source_leaves.at("MILL.COM"), welcome->source_offset,
+        welcome->source_size, "en", source_english);
+    assert(source_welcome.id == welcome->id);
     assert(source_welcome.displayed_text == "Welcome to Millennium.");
 
     const auto all_launcher_text = eon::localize_all_game_text_from_source(
@@ -105,18 +293,92 @@ int main() {
             < all_launcher_text[index].source_offset);
     }
 
-    const auto all_celestial_text = eon::localize_all_game_text_from_source(
+    const auto all_static_text = eon::localize_all_game_text_from_source(
         eon::Game::millennium, eon::Platform::dos, "2200AD4.BIN",
         source_leaves.at("2200AD4.BIN"), "sv",
         eon::Translator::from_language("sv"));
+    assert(all_static_text.size() == 166);
+    std::vector<eon::LocalizedGameText> all_celestial_text;
+    std::copy_if(all_static_text.begin(), all_static_text.end(),
+        std::back_inserter(all_celestial_text), [](const auto& text) {
+            return text.id.starts_with("millennium.dos.celestial.");
+        });
     assert(all_celestial_text.size() == 41);
     assert(all_celestial_text.front().language == "sv");
     assert(all_celestial_text.front().catalog_translation_used);
 
     bool source_rejected = false;
-    const auto admitted_celestial_text = eon::admit_all_game_text_from_source(
+    const auto admitted_static_text = eon::admit_all_game_text_from_source(
         eon::Game::millennium, eon::Platform::dos, "2200AD4.BIN",
         source_leaves.at("2200AD4.BIN"));
+    assert(admitted_static_text.size() == 166);
+    for (const auto& [id, offset, size] : std::array{
+        std::tuple{"millennium.dos.control-log.craft", 0x14deU, 17U},
+        std::tuple{"millennium.dos.control-log.colonies", 0x14f7U, 9U},
+        std::tuple{"millennium.dos.control-log.population", 0x1508U, 11U},
+        std::tuple{"millennium.dos.control-log.ctr", 0x151bU, 7U},
+        std::tuple{"millennium.dos.control-log.heading", 0x14cbU, 11U},
+        std::tuple{"millennium.dos.control-log.quit", 0x2ff3U, 6U},
+        std::tuple{"millennium.dos.control-log.sure", 0x3001U, 11U},
+        std::tuple{"millennium.dos.control-log.no", 0x3014U, 6U},
+        std::tuple{"millennium.dos.research-panel.insufficient", 0x148dU, 16U},
+        std::tuple{"millennium.dos.research-panel.staff", 0x14a0U, 16U},
+        std::tuple{"millennium.dos.research-panel.project", 0xe6dU, 9U},
+        std::tuple{"millennium.dos.research-panel.progress", 0xe79U, 13U},
+        std::tuple{"millennium.dos.research-panel.demand", 0xe89U, 16U},
+        std::tuple{"millennium.dos.research-panel.stock", 0x155bU, 5U},
+        std::tuple{"millennium.dos.research-panel.transfer", 0x156dU, 8U}}) {
+        const auto token = std::find_if(admitted_static_text.begin(), admitted_static_text.end(),
+            [id](const auto& entry) { return entry.id == id; });
+        assert(token != admitted_static_text.end() && token->source_offset == offset && token->source_size == size);
+    }
+    const auto research_transfer = eon::localize_admitted_game_text_by_id(
+        eon::Game::millennium, eon::Platform::dos, admitted_static_text,
+        "millennium.dos.research-panel.transfer", "sv", eon::Translator::from_language("sv"));
+    assert(research_transfer.original_text == "Transfer" && research_transfer.displayed_text == "Överföring");
+    for (const auto& [id, offset] : std::array{
+        std::tuple{"millennium.dos.file-panel.save-failed", 0x2b1cU},
+        std::tuple{"millennium.dos.file-panel.load-failed", 0x2b31U},
+        std::tuple{"millennium.dos.file-panel.not-found", 0x2b55U}}) {
+        const auto token = std::find_if(admitted_static_text.begin(), admitted_static_text.end(),
+            [id](const auto& entry) { return entry.id == id; });
+        assert(token != admitted_static_text.end() && token->source_offset == offset && token->source_size == 13);
+        assert(eon::localize_admitted_game_text_by_id(eon::Game::millennium, eon::Platform::dos,
+            admitted_static_text, id, "sv", eon::Translator::from_language("sv")).catalog_translation_used);
+    }
+    const auto batteries = eon::localize_admitted_game_text_by_id(
+        eon::Game::millennium, eon::Platform::dos, admitted_static_text,
+        "millennium.dos.energy.batteries", "sv", eon::Translator::from_language("sv"));
+    assert(batteries.original_text == "Batteries" && batteries.displayed_text == "Batterier");
+    const auto power_source = eon::localize_admitted_game_text_by_id(
+        eon::Game::millennium, eon::Platform::dos, admitted_static_text,
+        "millennium.dos.energy.power-source", "sv", eon::Translator::from_language("sv"));
+    assert(power_source.displayed_text == "Energikälla:");
+    const auto mark = eon::localize_admitted_game_text_by_id(
+        eon::Game::millennium, eon::Platform::dos, admitted_static_text,
+        "millennium.dos.energy.mark-10", "sv", eon::Translator::from_language("sv"));
+    assert(mark.original_text == " MkI0 " && mark.displayed_text == "MkI0");
+    const auto analysis_none = eon::localize_admitted_game_text_by_id(
+        eon::Game::millennium, eon::Platform::dos, admitted_static_text,
+        "millennium.dos.analysis.none", "sv", eon::Translator::from_language("sv"));
+    const auto analysis_progress = eon::localize_admitted_game_text_by_id(
+        eon::Game::millennium, eon::Platform::dos, admitted_static_text,
+        "millennium.dos.analysis.progress", "sv", eon::Translator::from_language("sv"));
+    assert(analysis_none.displayed_text == "Ingen");
+    assert(analysis_progress.displayed_text == "Förlopp:   %");
+    const auto analysis = eon::localize_admitted_game_text_by_id(
+        eon::Game::millennium, eon::Platform::dos, admitted_static_text,
+        "millennium.dos.f4.analysis", "sv", eon::Translator::from_language("sv"));
+    assert(analysis.displayed_text == "Analys:");
+    const auto bulletin = eon::localize_admitted_game_text_by_id(
+        eon::Game::millennium, eon::Platform::dos, admitted_static_text,
+        "millennium.dos.f5.bulletin-board", "sv", eon::Translator::from_language("sv"));
+    assert(bulletin.displayed_text == "Anslagstavla.");
+    std::vector<eon::AdmittedGameText> admitted_celestial_text;
+    std::copy_if(admitted_static_text.begin(), admitted_static_text.end(),
+        std::back_inserter(admitted_celestial_text), [](const auto& text) {
+            return text.id.starts_with("millennium.dos.celestial.");
+        });
     assert(admitted_celestial_text.size() == 41);
     const auto admitted_swedish = eon::localize_admitted_game_text(
         eon::Game::millennium, eon::Platform::dos,
@@ -202,7 +464,7 @@ int main() {
     try {
         static_cast<void>(eon::localize_game_text_at_source(
             eon::Game::millennium, eon::Platform::dos, "MILL.COM", altered,
-            definitions.front().source_offset, definitions.front().source_size,
+            welcome->source_offset, welcome->source_size,
             "en", source_english));
     } catch (const std::runtime_error&) {
         source_rejected = true;
@@ -234,9 +496,12 @@ int main() {
         const auto translator = eon::Translator::from_language(language);
         assert(!translator.empty());
         for (const auto& definition : definitions) {
-            const auto localized = eon::localize_game_text(definition.game,
-                definition.platform, definition.source_sha256,
-                definition.original_text, language, translator);
+            const eon::AdmittedGameText token{std::string(definition.id), std::string(definition.original_text),
+                std::string(definition.canonical_english), std::string(definition.source_leaf),
+                std::string(definition.source_sha256), definition.source_offset, definition.source_size,
+                std::string(definition.source_language)};
+            const auto localized = eon::localize_admitted_game_text(
+                definition.game, definition.platform, token, language, translator);
             assert(localized.original_text == definition.original_text);
             assert(localized.source_language == definition.source_language);
             assert(!localized.displayed_text.empty());

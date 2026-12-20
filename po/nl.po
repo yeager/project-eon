@@ -708,3 +708,456 @@ msgstr "TITELDOELEN: 640={small}; 1280={large}"
 
 msgid "OPENING TARGETS: 640={small}/{total}; 1280={large}/{total}"
 msgstr "OPENINGDOELEN: 640={small}/{total}; 1280={large}/{total}"
+msgid "1: DOS   2: DEUTEROS"
+msgstr "1: DOS   2: DEUTEROS"
+
+msgid "English"
+msgstr "Engels"
+
+msgid "French"
+msgstr "Frans"
+
+msgid "German"
+msgstr "Duits"
+
+msgid "Analysis:"
+msgstr "Analyse:"
+
+msgid "Terra incognita"
+msgstr "Onbekend gebied"
+
+msgid "Probe required."
+msgstr "Sonde vereist."
+
+msgid "Collating data."
+msgstr "Gegevens verzamelen."
+
+msgid "."
+msgstr "."
+
+msgid "THE SUN"
+msgstr "DE ZON"
+
+msgid "@1991 i.r.bird. v1(French)"
+msgstr "@1991 i.r.bird. v1(Frans)"
+
+msgid "@1991 i.r.bird v1 (German)"
+msgstr "@1991 i.r.bird v1 (Duits)"
+
+msgid "Bulletin board."
+msgstr "Mededelingenbord."
+
+msgid "Orbit achieved"
+msgstr "Baan bereikt"
+
+msgid "Press left button to continue…"
+msgstr "Druk op de linkerknop om door te gaan…"
+
+msgid "Special bulletin."
+msgstr "Speciaal bulletin."
+
+msgid "Press space bar to continue…"
+msgstr "Druk op de spatiebalk om door te gaan…"
+
+msgid "None"
+msgstr "Geen"
+
+msgid "Progress:   %"
+msgstr "Voortgang:   %"
+
+msgid "Power source:"
+msgstr "Energiebron:"
+
+msgid "Output:"
+msgstr "Opbrengst:"
+
+msgid "Demand:"
+msgstr "Vraag:"
+
+msgid "Stores"
+msgstr "Voorraden"
+
+msgid "MkI"
+msgstr "MkI"
+
+msgid "Mk2"
+msgstr "Mk2"
+
+msgid "Mk3"
+msgstr "Mk3"
+
+msgid "Mk4"
+msgstr "Mk4"
+
+msgid "Mk5"
+msgstr "Mk5"
+
+msgid "Mk6"
+msgstr "Mk6"
+
+msgid "Mk7"
+msgstr "Mk7"
+
+msgid "Mk8"
+msgstr "Mk8"
+
+msgid "Mk9"
+msgstr "Mk9"
+
+msgid "MkI0"
+msgstr "MkI0"
+
+msgid "Earth City"
+msgstr "Aardestad"
+
+msgid "Batteries"
+msgstr "Batterijen"
+
+msgid "kW"
+msgstr "kW"
+
+msgid "Space"
+msgstr "Ruimte"
+
+msgid "Orbital"
+msgstr "Orbitaal"
+
+msgid "City"
+msgstr "Stad"
+
+msgid "Colony"
+msgstr "Kolonie"
+
+msgid "% complete"
+msgstr "% voltooid"
+
+msgid "Team working."
+msgstr "Team aan het werk."
+
+msgid "Project is"
+msgstr "Het project is"
+
+msgid "Nodules:"
+msgstr "Knollen:"
+
+msgid "Atmosphere:"
+msgstr "Atmosfeer:"
+
+msgid "Life type:"
+msgstr "Levensvorm:"
+
+msgid "Capacity:"
+msgstr "Capaciteit:"
+
+msgid "Population:"
+msgstr "Bevolking:"
+
+msgid "Iron"
+msgstr "IJzer"
+
+msgid "Human"
+msgstr "Menselijk"
+
+msgid "Fail safe"
+msgstr "Storingsveilig"
+
+msgid "Lock out"
+msgstr "Vergrendeling"
+msgid "Hydrogen"
+msgstr "Waterstof"
+
+msgid "Oxygen"
+msgstr "Zuurstof"
+
+msgid "Water"
+msgstr "Water"
+
+msgid "Nitrogen"
+msgstr "Stikstof"
+
+msgid "Methane"
+msgstr "Methaan"
+
+msgid "Sulphur"
+msgstr "Zwavel"
+
+msgid "Titanium"
+msgstr "Titaan"
+
+msgid "Aluminium"
+msgstr "Aluminium"
+
+msgid "Copper"
+msgstr "Koper"
+
+msgid "Silica"
+msgstr "Silica"
+
+msgid "Silver"
+msgstr "Zilver"
+
+msgid "Chromium"
+msgstr "Chroom"
+
+msgid "Platinum"
+msgstr "Platina"
+
+msgid "Uranium"
+msgstr "Uranium"
+
+msgid "Tonnes"
+msgstr "Ton"
+
+msgid "Requirements"
+msgstr "Vereisten"
+
+msgid "Power:"
+msgstr "Vermogen:"
+
+msgid "Lifeform:"
+msgstr "Levensvorm:"
+
+msgid "Atmosphere is mostly"
+msgstr "De atmosfeer bestaat voornamelijk uit"
+
+msgid "vacuous"
+msgstr "leeg"
+
+msgid "so mutation"
+msgstr "dus mutatie"
+
+msgid "is not possible."
+msgstr "is niet mogelijk."
+
+msgid "will be inevitable."
+msgstr "zal onvermijdelijk zijn."
+
+msgid "Resource analysis:"
+msgstr "Grondstoffenanalyse:"
+
+msgid "Deposits of"
+msgstr "Voorraden van"
+
+msgid "in unknown quantities"
+msgstr "in onbekende hoeveelheden"
+
+msgid "Colony established."
+msgstr "Kolonie gevestigd."
+
+msgid "Complete!"
+msgstr "Voltooid!"
+
+msgid "Running"
+msgstr "Actief"
+
+msgid "Idle"
+msgstr "Inactief"
+
+msgid "Suspended"
+msgstr "Onderbroken"
+
+msgid "Material"
+msgstr "Materiaal"
+
+msgid "Shortage"
+msgstr "Tekort"
+
+msgid "Empty"
+msgstr "Leeg"
+
+msgid "Unknown"
+msgstr "Onbekend"
+
+msgid "Production"
+msgstr "Productie"
+
+msgid "Hydrogoid"
+msgstr "Hydrogoïde"
+
+msgid "Martian"
+msgstr "Marsbewoner"
+
+msgid "Nitroid"
+msgstr "Nitroïde"
+
+msgid "Methanoid"
+msgstr "Methanoïde"
+
+msgid "Sulphuroid"
+msgstr "Sulphuroïde"
+
+msgid "News Bulletins"
+msgstr "Nieuwsbulletins"
+
+msgid "Report"
+msgstr "Rapport"
+
+msgid "Probe"
+msgstr "Sonde"
+
+msgid "Grazer"
+msgstr "Grazer"
+
+msgid "Waverider"
+msgstr "Waverider"
+
+msgid "Carrack"
+msgstr "Carrack"
+
+msgid "S.I.O.S."
+msgstr "S.I.O.S."
+
+msgid "Training"
+msgstr "Opleiding"
+
+msgid "Research"
+msgstr "Onderzoek"
+msgid "Return To Pool"
+msgstr "Terug naar de pool"
+
+msgid "Recruit"
+msgstr "Rekruteren"
+
+msgid "Item Analysis"
+msgstr "Objectanalyse"
+
+msgid "Insufficient"
+msgstr "Onvoldoende"
+
+msgid "Project"
+msgstr "Project"
+
+msgid "Progress"
+msgstr "Voortgang"
+
+msgid "Demand"
+msgstr "Vraag"
+
+msgid "Staff!"
+msgstr "Personeel!"
+
+msgid "Research complete"
+msgstr "Onderzoek voltooid"
+
+msgid "Production complete"
+msgstr "Productie voltooid"
+
+msgid "Colony Commander reports"
+msgstr "Koloniecommandant meldt"
+
+msgid "FILE ACCESS"
+msgstr "BESTANDSTOEGANG"
+
+msgid "Directory"
+msgstr "Map"
+
+msgid "Sound is"
+msgstr "Geluid staat"
+
+msgid "New game"
+msgstr "Nieuw spel"
+
+msgid "Quit game"
+msgstr "Spel verlaten"
+
+msgid "Invalid file"
+msgstr "Ongeldig bestand"
+
+msgid "Jan"
+msgstr "jan"
+
+msgid "Feb"
+msgstr "feb"
+
+msgid "Mar"
+msgstr "mrt"
+
+msgid "Apr"
+msgstr "apr"
+
+msgid "Jun"
+msgstr "jun"
+
+msgid "Jul"
+msgstr "jul"
+
+msgid "Aug"
+msgstr "aug"
+
+msgid "Sep"
+msgstr "sep"
+
+msgid "Oct"
+msgstr "okt"
+
+msgid "Nov"
+msgstr "nov"
+
+msgid "Dec"
+msgstr "dec"
+
+msgid "May"
+msgstr "Mei"
+
+msgid "Orbital Factory Section"
+msgstr "Ruimtestationfabrieksectie"
+
+msgid "Technician"
+msgstr "Technicus"
+
+msgid "Doctor"
+msgstr "Arts"
+
+msgid "Professor"
+msgstr "Professor"
+
+msgid "Hydrogen Methanol Fuel"
+msgstr "Waterstof-methanolbrandstof"
+
+msgid "Team leader is"
+msgstr "De teamleider is"
+
+msgid "Not qualified"
+msgstr "Niet bevoegd"
+
+msgid "for this item."
+msgstr "voor dit item."
+
+msgid "Save failed."
+msgstr "Opslaan mislukt."
+
+msgid "Load failed."
+msgstr "Laden mislukt."
+
+msgid "Not found"
+msgstr "Niet gevonden"
+
+msgid "Stock"
+msgstr "Voorraad"
+
+msgid "Transfer"
+msgstr "Overdracht"
+
+msgid "C.T.R. log"
+msgstr "C.T.R.-logboek"
+
+msgid "Quit?"
+msgstr "Stoppen?"
+
+msgid "Sure thing"
+msgstr "Zeker weten"
+
+msgid "No..."
+msgstr "Nee..."
+
+msgid "Craft in service"
+msgstr "Vaartuigen in dienst"
+
+msgid "Colonies"
+msgstr "Kolonies"
+
+msgid "Population"
+msgstr "Bevolking"
+
+msgid "C.T.R."
+msgstr "C.T.R."

@@ -247,10 +247,10 @@ int main(const int argc, char** argv) {
         && other_mode.outcome()->overlay_registers
         && other_mode.outcome()->overlay_registers->ss == prepared.initial_registers.ss
         && other_mode.outcome()->overlay_registers->sp == prepared.initial_registers.sp
-        && other_mode.outcome()->overlay_registers->ax == prepared.final_registers.cx
+        && other_mode.outcome()->overlay_registers->ax == other_mode.stack_reads()[3].value
+        && other_mode.outcome()->overlay_registers->cx == prepared.final_registers.cx
         && other_mode.outcome()->overlay_registers->ds == prepared.initial_registers.ds
         && other_mode.outcome()->overlay_registers->es == returned.final_dx
-        && other_mode.outcome()->overlay_registers->cx == other_mode.stack_reads()[3].value
         && other_mode.outcome()->overlay_registers->bx == static_cast<std::uint16_t>(
             other_mode.stack_reads()[1].value - other_mode.stack_reads()[3].value)
         && other_mode.outcome()->overlay_registers->dx == other_mode.stack_reads()[0].value

@@ -185,11 +185,12 @@ void LauncherCardFocus::reset_after_platform_change() {
 std::string usage() {
     return
         "Usage:\n"
+        "  project-eon --verify-launcher-resources\n\n"
         "  project-eon [--data|--data-dir <directory-or-archive>]\n"
         "  project-eon [--data|--data-dir <directory-or-archive>] --game millennium|deuteros\n"
         "               --platform dos|amiga|atari-st\n"
         "               [--release-language en|es] [--release-sha256 <64-lowercase-hex>]\n"
-        "               [--dos-video-profile ega640|mcga] (default: Eon portable MCGA)\n"
+        "               [--dos-video-profile ega640|mcga] (default: Eon EGA640)\n"
         "               [--presentation original|modern|custom] [--modern-pack <pack.eonmodern>]\n"
         "               [--graphics-preset clean|crt|cinematic|high-contrast|custom]\n"
         "               [--render-pacing vsync|120fps|uncapped]\n"
@@ -280,6 +281,14 @@ ParseResult parse_command_line(int argc, char** argv) {
             continue;
         }
         if (index + 1 >= argc) return {{}, "Missing value for " + std::string(argument), false};
+        const std::string_view next = argv[index + 1];
+        // A following option must not become a path or language value. In
+        // particular, `--data --inspect` must not open the graphical launcher
+        // with a directory literally named "--inspect". Prefix such paths
+        // with ./ when they are intentional.
+        if (next.starts_with("--") || next == "-h" || next == "-l") {
+            return {{}, "Missing value for " + std::string(argument), false};
+        }
         const std::string_view value = argv[++index];
         if (argument == "--data" || argument == "--data-dir") {
             request.data_directory = value;
@@ -340,6 +349,10 @@ ParseResult parse_command_line(int argc, char** argv) {
             }
             request.release_sha256 = std::string(value);
         } else if (argument == "--presentation") {
+            // Repeated options follow the last explicit selection. Custom
+            // configures Modern but must not survive a later Original or
+            // ordinary Modern selection.
+            request.presentation_custom = false;
             if (value == "original") request.presentation = Presentation::original;
             else if (value == "modern") request.presentation = Presentation::modern;
             else if (value == "custom") {
@@ -477,7 +490,8 @@ ParseResult parse_command_line(int argc, char** argv) {
     if (request.launch_check && (!request.game || !request.platform)) {
         return {{}, "--launch-check requires both --game and --platform", false};
     }
-    if (request.native_opening_ticks && (*request.game != Game::deuteros
+    if (request.native_opening_ticks && (!request.game || !request.platform
+            || *request.game != Game::deuteros
             || *request.platform != Platform::amiga)) {
         return {{}, "--opening-ticks supports only the recovered Deuteros Amiga opening", false};
     }

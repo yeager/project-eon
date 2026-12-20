@@ -161,7 +161,7 @@ struct DeuterosAmigaInputDeviceEonResult {
     std::optional<std::string> title_hit_selection_boundary;
     std::optional<DeuterosAmigaTitlePreDispatchOutcome> title_pre_dispatch;
     std::optional<DeuterosAmigaTitleInitializerEonCheckpoint>
-        title_initializer_eon_candidate;
+        title_initializer_eon_candidate = std::nullopt;
 };
 
 struct DeuterosAmigaInputSelectionEonResult {

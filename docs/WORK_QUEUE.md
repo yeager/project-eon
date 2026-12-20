@@ -1,5 +1,142 @@
 # Project Eon P0 work queue
 
+## Playable-path verification
+
+The live Millennium Research test selects a project, advances time through
+F9 and returns through the map to Research. Keep explicit host interrupt
+delivery separate from any claim about original timing. Verify the longer
+completion and production paths independently.
+
+The DOS Research path now includes the source-bound resource debit and its
+screen animation. The opt-in `millennium-dos-ega-research-debit-real-media`
+test checks the live selection and completion route through this debit.
+Continue from the returned panel state and verify subsequent projects and
+save/load independently. This path does not establish full gameplay.
+
+The DOS file-error path now draws the source-bound error message and waits
+for release followed by a new input. The missing-slot live tests exercise
+the three unavailable load slots. Verify panel reentry and repeated input
+before treating this route as complete.
+
+Deuteros Research accepts a host click, selects its source-bound descriptor,
+and decodes four views followed by an owned buffer copy. The presentation
+regression checks the visible bitplanes. Training reaches its completion,
+mode selection, button release, control selection, a resource adjustment
+and its redraw. The Research turn path includes bounded ship and team
+maintenance scans and timer updates. Continue the remaining source-backed
+status and Training paths toward verified play over multiple turns.
+
+The Millennium DOS EGA map tests exercise multiple real mouse selections,
+panel returns, and the fixed F1, F8, F9 and F10 map controls. The F4 list
+has bounded source-backed drawing, hover preview and cancellation with live
+regressions. The cancellation restores the saved EGA planes and follows the
+verified video and sound branches. Selecting a populated entry draws the
+verified highlight and advances through the bounded detail-text streams.
+Continue the source-backed return path from the remaining helper boundary.
+Keyboard and mouse input must
+reach the same source-bound paths in the SDL application. The positioned GX
+records retain their individual alignment and driver effects. The game loop,
+simulation and save/load path remain incomplete.
+
+The Deuteros Amiga title route carries owned sprite and controller state
+through language selection, disk identity checks, bounded workspace loading,
+and source-bound display decoding. News and Training have live entry paths.
+Training's zero-condition path reaches the verified offscreen and display
+copies. Continue from the $2d5c0 return into the source-bound text and input
+path. Keep boot data, service policies and real host input distinct when
+extending the loader. Recruit transfers and time advancement remain open.
+
+The [Millennium instructions](https://m.emuparadise.me/GameBase%20Amiga/Extras/Instructions/M/Millennium%202.2.txt)
+and [Deuteros manual](https://github-wiki-see.page/m/DeuterosX/DeuterosX/wiki/Deuteros%3AManual)
+help prioritize non-combat interface and resource-management paths.
+Manual descriptions are contextual guidance. Native behavior still requires
+hash-bound original code or observed execution evidence.
+
+The strict canonical launch-corpus test requires the pinned Millennium
+Amiga and Atari ST archives. Alternate recognised media can run through the
+direct-media tests, but cannot satisfy that exact-corpus check.
+
+## Native execution boundary
+
+The admitted Atari BSS copy, Millennium GEMDOS return suffixes, and Deuteros
+CIA input prefixes now use bounded C++ translations. The application does
+not link the 68000 interpreter. Offline tests retain it to compare flags,
+register effects, branch decisions, and instruction counts against the
+hash-bound source paths. These translations cover only the verified spans.
+
+## Native title handoff
+
+The SDL session controller now drives Millennium's title-to-game handoff
+through the same coordinator that owns the DOS process continuation.
+A genuine-media regression reaches the handoff through the controller and
+checks the parent EXEC return. The game still stops at the post-GX call
+boundary described below.
+
+SDL gamepads are now opened on startup and on connection. Disconnecting a
+held controller releases its Deuteros opening input, while another held
+controller keeps that input active. A virtual SDL gamepad test checks device
+ownership and button events.
+
+Menu-launched Millennium titles now create SDL textures even when the
+presentation snapshot was preloaded. A failed sound-driver admission restores
+the chooser so another available driver can be selected. Deuteros outer input
+polls respect the same settings-modal suppression as other host input.
+The resource-load retry also observes this suppression. SDL refreshes the
+pending Deuteros checkpoint after a successful resource continuation before
+sampling another input boundary.
+Title hit selection now stops when the Deuteros main-stage bootstrap owns
+control, while the registered input device remains active. Millennium's EGA
+title clock delivers bounded 50 Hz catch-up ticks independently of rendering.
+Suspending the wait preserves tick numbering within the same generation.
+The SDL overlay converts the admitted six-bit EGA attribute palette to RGB6.
+
+Deuteros' detached title drawing continuation now applies the verified
+zero-mode opcode `$08` pointer update only when its input cells are owned.
+It remains a title rendering step and does not establish a gameplay action.
+
+## Archive parser verification
+
+ZIP DEFLATE extraction now grows its output from decoded chunks and rejects
+size mismatches without allocating the advertised output first. Stored
+entries are size-checked before allocation. The deterministic parser stress
+test covers synthetic stored and DEFLATE entries, signed data descriptors,
+STX sectors, empty and multi-chunk output, and inconsistent size fields.
+Use `eon-parser-mutation-stress-test [iterations] [nonzero-seed]` for longer
+runs. Keep sanitizer builds and their temporary files in the external cache.
+
+## Native presentation and input lifecycle
+
+Deuteros now presents the owned native title surface during title-stage
+execution and prioritizes the published main-stage frame when available.
+Unwritten title pixels remain transparent. The reference trace path retains
+its artifact admission checks. Surface decoding and runtime checksums are
+cached until their inputs change.
+
+Millennium's SDL input path releases accepted held keys on focus loss and
+when opening settings. Deuteros stops its opening scheduler at handoff even
+when the handoff occurs on the catch-up limit.
+The native EGA presentation state and game keyboard handler remain bound to
+owned memory and the installed vector. These changes do not establish full
+gameplay parity.
+
+The English Millennium DOS Eon path now continues through the post-GX
+mode check, video setup, virtual palette loop, bounded record read, type-2
+decode and mode-4 planar conversion. The first record reaches the caller
+at `$5b3a` and prepares AX=`6` for the private video call at `$5b82`.
+The video-driver return and visible output remain unverified. Mode 1 and
+other unhandled modes retain their own boundaries.
+An offline PCrecomp lift of the already modeled `$5b1f..$5b37` prefix
+was compiled on trv2 against the hash-admitted English image in memory.
+For the admitted zero index and count 180, the lifted prefix left a zero
+word on the stack and SP at `$fffc` from `$fffe`. This comparison covers
+the prefix only and supplies no result for the following private service.
+Ghidra is available on trv2. Static analysis cannot establish the missing
+live interrupt or stack state by itself.
+SDL host input is suppressed consistently while settings are open.
+The available-release CLI test checks each discovered active release's exact
+hash, platform, language and Original presentation at launch admission. The
+separate canonical corpus test still requires its complete pinned archive set.
+
 ## Completed native Deuteros VBL callback and `$22bea` service
 
 The installed VBL wrapper and `$207fe` callback are now hash-bound in
@@ -21,6 +158,20 @@ phase separate; do not equate renderer frames with VBLs or infer hardware audio
 behavior.
 
 ## Current DOS descriptor continuation
+
+The English EGA title exit now connects to the typed title-to-game session
+only after the active source-checked runner reaches `$1a18/AX=$4c00` with its
+Eon vector, mouse, and stack policies complete. An Eon-owned DOS 2+ compatibility
+service then applies the documented title termination, parent EXEC return,
+child status, and exact `$024c` game EXEC request as separate typed steps. It
+then allocates a separate hash-bound Eon COM process for `2200AD.EXE`, validates
+the arena-owned segment, and reaches its first private startup return at
+`$0129`. The child PSP now receives the exact hash-bound `MILL.COM` tail prefix;
+its selector digit comes from Eon's selected video-driver policy, not an
+observed DOS/private-driver return. This is an Eon process contract, not
+historical DOS allocation or a playable game. Deuteros remains gated on a
+recorded title action and ordered native-service returns that select its
+production-wired main stage.
 
 ### Eon no-cassette startup policy
 
@@ -396,7 +547,7 @@ service result and its exact success/failure branches. Both branches are now
 native: failure stops at `$77060`, while success reaches GEMDOS selector `$3f`
 at `$77074` with count `$20000` and buffer `$11e00`. Continue from the typed
 Fread result. Typed Fread and Fclose results now reach the two atomic constant
-writes and local RTS `$770ba`. Its typed even 24-bit stack destination is now
+writes and local RTS `$770b6`. Its typed even 24-bit stack destination is now
 the terminal preservation boundary: the staged target was entered by `JMP`,
 so there is no statically encoded caller continuation to recover. Do not infer
 filesystem, firmware, or wall-clock effects from static bytes.
@@ -1817,8 +1968,8 @@ initialized cache byte in owned memory. The Eon-owned COM route now reaches
 `TITLES.EXE:$0127` without claiming those missing predecessor results; its
 initial private-interrupt result remains rejected until function-zero results
 are present. The Eon-native driver-residency step is now implemented. A launch
-may select `--dos-video-profile ega640|mcga`; the portable default is
-explicitly labelled Eon MCGA. Both exact English driver leaves are loaded into
+may select `--dos-video-profile ega640|mcga`. The current Eon default is
+EGA640, which reaches the interactive map. Both exact English driver leaves are loaded into
 Eon-owned runtime memory and a separate Eon IVT pointer is installed before
 `$0127`. This does not set the MILL.COM selector-observed or DOS SetVect-
 observed flags, and it does not make the observation-only driver-loader
@@ -2465,6 +2616,19 @@ hardware effect, accepted action, or gameplay. A visible diagnostic capture
 is still required to determine whether those startup writes are reached on the
 current Deuteros path.
 
+### 2026-12-08 Deuteros v29 startup boundary
+
+The receipt-verified v29 capture now shows nonzero OpenLibrary `D0=$00c01e1e`
+at `$1ed90`, display base `$12ff4=$0000ab00` at `$1eda6`, then the four
+ordered CPU-side custom-chip writes at `$40498..$404aa`. Their exact hashes
+and values are recorded in PRESERVATION.md; full sidecars remain in trv2's
+external cache. This moves the evidence boundary through graphics setup but
+does not establish the hardware effect or any accepted control action. The
+single `$2143a/$dff01f` read is `$80`, with bit 5 clear, so it only confirms
+the main-stage wait boundary. The runtime path still needs its earlier Exec
+results linked to owned state, the callback Exec return, and input.device
+lifecycle before SDL input can represent accepted guest input.
+
 ### 2026-12-07 Millennium title scan-state readers
 
 The exact English `TITLES.EXE` contains a bounded pointer-navigation routine
@@ -2606,20 +2770,26 @@ main-stage input/action path. Do not infer guest acceptance from host delivery.
 ### 2026-12-08 Millennium next local title continuation
 
 The EGA loading draw now returns at runtime `$196e` after the exact
-`$1968->$1931` five-pass path. The next six instructions are local to the same
-hash-admitted English `TITLES.EXE`: file `+$186e`, runtime `$196e..$1973`,
+`$1968->$1931` five-pass path. The next four instructions are local to the same
+hash-admitted English `TITLES.EXE`: file `+$186e`, runtime `$196e..$1975`,
 bytes `0e 1f be 84 18 e9 41 ff`, SHA-256
 `07622f2d714f7dada4dfeef5e27f3d195c771edd7298b7ae08fb0cf586a51932`.
 They set `DS=CS`, load `SI=$1884`, and jump to `$18b7`. The helper at runtime
 `$18b7..$18f6` (file `+$17b7`, 64 bytes) is hash-bound to
 `5dd6c91b71a610f979519a1e500f906aff34cdc707fabef9688ebb1526e83927` and
-draws the 15-character `LOADING 2` string through the existing `$1712` title
-glyph path, then stores `$0032` at `CS:$1896` and returns to `$1c57`.
+draws exactly the 15 source bytes `    LOADING    ` (including spaces)
+through the existing `$1712` title glyph path, then reads the 16th byte `'2'`,
+stores `$0032` at `CS:$1896`, and returns to `$1c57`.
 Its source string is file `+$1784`, 16 bytes, SHA-256
-`1db412f70481caefc39f1fd0d330b05cef0638ce34735f44d6ec56e7b2318595`.
-This is the next native implementation boundary; the current Eon continuation
-still stops before executing the helper, so the string has not yet been
-rendered by Project Eon.
+`1db412f70481caefc39f1fd0d330b05cef0638ce34735f44d6ec56e7b2318594`.
+The Eon session validates this exact prefix and source-string identity on the
+fifth live host retrace tick, records `DS=CS`, `SI=$1884`, and branch target
+`$18b7`, then executes the hash-bound glyph helper from that committed boundary.
+It draws exactly the 15 source bytes `    LOADING    ` (including spaces)
+through the existing `$1712` path, reads the 16th byte `'2'`, stores `$0032`
+at `CS:$1896`, and returns to `$1c57`. The real-media test reaches this result
+from retrace ticks alone. It stops before INT 9 restore, mouse/DOS cleanup,
+EXEC, and gameplay.
 
 The next local caller at `$1c57` invokes `$12c0`, whose exact bytes are file
 `+$11c0` and restore the saved INT 9 vector. Its source hash is
@@ -2636,3 +2806,399 @@ custom-chip-write sidecars that link an actual click to an accepted action.
 Do not synthesize the missing `$1fbe6` result. The next progress requires a
 capture whose ordered input, selector, indirect target, typed call result and
 canonical state/display change all agree.
+
+#### Millennium EGA title cleanup continuation (2026-12-08)
+
+The Eon title runner now executes TITLES.EXE's exact `$12c0` INT 9 restore
+helper after `$1c57`, under the previously admitted null-prior-vector policy.
+It also executes the exact local prefix through `$1c64`, clearing the saved exit
+byte and reading the live stack word (`$da00`) directly from loaded memory. The
+direct real-media test confirms the IVT restore, cleanup prefix, and continuation
+through the Eon mouse policy, jump to `$1a0f`, and timer-vector restore to
+`$1a12`, then the six-byte source prefix to the DOS `INT 21h` at `$1a18`. DOS
+return and parent EXEC remain open. This does not establish
+original IRQ behavior, guest input acceptance, or gameplay.
+
+#### Millennium Eon mouse reset policy (2026-12-08)
+
+The Eon runner now validates the exact loaded `$0916` `AX=0; INT $33; RET`
+helper and `$1c54..$1c69` caller, then advances the native title checkpoint to
+`$1c67`. It records the Eon two-button logical-mouse reset result
+(`AX=$ffff`, `BX=2`). The result is explicitly Eon-owned policy, not an
+observed original DOS return or proof of attached hardware/input acceptance.
+DOS termination, launcher child status, game EXEC and gameplay remain open.
+
+#### Millennium exit-stub control transfer (2026-12-08)
+
+After the Eon mouse policy returns to `$1c67`, the runner validates the loaded
+caller and resolves its signed near-jump displacement to `$1a0f`. It then
+executes the hash-bound `$112e` helper under the existing Eon null-prior timer
+vector policy, atomically restoring IVT `$70` and returning to `$1a12`. It then
+executes the hash-bound register setup through `$1a18` with `AX=$4c00`, stopping
+before DOS INT `$21`. DOS termination, parent status, and `2200AD.EXE` launch
+remain unimplemented.
+
+### 2026-12-08 Eon hash-bound game COM process
+
+The Eon DOS process manager now takes the exact English `$024c` EXEC request,
+allocates a separate 64-KiB segment and two-paragraph environment from the
+generation-owned title arena, and loads only the hash-admitted 54,391-byte
+`2200AD.EXE` leaf. Its explicit process contract initializes a minimal PSP,
+COM entry at `$0100`, and stack `SS:SP=CS:$fffe`. The entry is accepted only
+when both arena allocations, the exact executable hash, and the loaded entry
+bytes match that Eon contract. The existing native process then validates the
+COM prefix and startup bytes and reaches the first private startup return at
+`$0129` through the admitted video-driver state.
+
+The real-media EGA test covers the title cleanup, Eon parent process service,
+game image load, process-entry contract, function-$0004 startup call, the
+Eon-owned 16-request palette adapter, and the hash-bound caller `$d1c3..$d1d0`
+through `RET` `$d1d0`. The selector and palette requests are explicit Eon
+compatibility effects; no BIOS result is fabricated. This is not historical
+DOS allocation evidence and does not establish a playable frame or accepted
+gameplay input. Millennium remains open after `$d1d0`; Deuteros remains open
+at its title-action boundary.
+
+### 2026-12-08 Millennium game startup palette loop
+
+After the function-$0004 return, the next runtime drive now applies one
+bounded Eon adapter pass over the exact `$0466..$047c` loop and `$0456..$0465`
+table in the admitted English `2200AD.EXE`. It exposes all 16 ordered
+`AX=$1000` palette requests as Eon-owned `(BL,BH)` intents, then runs the exact
+caller `$d1c3..$d1d0` against the Eon-owned `CS:$da05=$04` value (the `$02`
+branch is not taken) and stops at `RET` `$d1d0`. It does not invent an original BIOS return or claim device/SDL
+palette effects. The real-media EGA test checks both boundaries and that
+subsequent drives do not replay them. Next recover the caller after `$d1d0`
+and connect native game state, rendering and input; neither game is yet
+verified playable.
+
+#### 2026-12-08 Millennium post-palette DOS branch boundary
+
+Direct disassembly of the exact admitted English `2200AD.EXE` shows the
+post-`$d1d0` callee requesting DOS memory resize (`AH=$4a`, `BX=$1000`), an
+oversized allocation (`AH=$48`, `BX=$fa00`), a free (`AH=$49`), and a `$00a6`
+paragraph allocation before calling the generic open helper `$d1d1` at
+`$d22d`. That helper reaches `INT $21/AH=$3d` at `$d1d4` with `DS=CS` and
+`DX=$100d`, pointing to the in-image literal `2200AD4.BIN`. The separate
+`SECURITY.HID` literal is at `$2f6a` and belongs to another route. Neither
+pointer establishes current-directory resolution.
+
+From the Eon palette-caller return `$d1d0`, the runtime validates the exact
+caller/callee hashes and exposes the typed `$d201` request (`AH=$4a`,
+`BX=$1000`, `ES=child CS`, AL unknown). A separate Eon-owned arena contract
+then models its resize/allocation sequence through the `$d1d4`
+`2200AD4.BIN` open request. A follow-on Eon-only operation uses that exact
+English leaf to run the hash-locked source size probe, allocates a rounded
+`$030d`-paragraph Eon buffer at the source's `CS:$0116` store, and stops at the
+next `AH=$48,BX=$00c0` request at `$d23e`. It does not copy the file payload
+into guest memory or claim historical DOS results. The Eon route records its
+own deterministic AX/DX and zero-branch decision. The separate `SECURITY.HID`
+route and nonzero-DX mouse path remain unimplemented. Do not generate
+`SECURITY.HID` or select a branch from COM-entry `DX=CS`. Neither Millennium
+nor Deuteros is verified playable.
+
+#### Millennium Eon continuation after `$d23e` (2026-12-08)
+
+The Eon-owned continuation probes the exact `2200GX.EXE` leaf size and
+allocates the encoded finite-arena blocks in source order. It reaches the
+zero-DX selector only with the already-owned `$da05` value, currently `$04`,
+and stops at the typed `$054d` open request for `EG6TXT.BIN` (`AX=$3d02`,
+`DS=CS`, `DX=$1149`). A bounded Eon step then admits the exact hash-matched
+2,040-byte English file and copies it into the allocated 3,072-byte guest
+buffer. It stops before the source close-helper call `$1194->$0596`; Eon does
+not claim DOS open/read results or modify the source. The next Eon-only
+continuation assigns an owned virtual handle in `CS:$da00`, closes it under
+Eon's success policy, and follows the source's clear-carry path to `$4259`.
+This does not claim an observed DOS close result or DOS equivalence. The
+runtime now follows the source-bound INT `$93` vector setup at `$4259..$4277`.
+It installs offset zero of the admitted `EG6TXT.BIN` allocation in INT `$93`
+IVT cells `0000:$024c/$024e`, then stops at caller return `$11a3`. The previous DOS
+vector remains unknown and is not written into the game's saved-vector cells.
+This is Eon-owned policy, not an observed DOS result or evidence that INT `$93`
+ran. From the `$11a3` return, the runtime reads the initialized PSP byte at
+`$82`, applies the exact `$d2f8..$d305` subtraction/store prefix, and advances
+the selector-`$04` path to the first INT `$95` at `$cf98`. The new request
+profile hash-binds `$d07a..$d09b`, the `$cf8f` wrapper, and the `$cf9f`
+argument builder. It exposes `AX=0`, `BX=1`, `CX=7`, and the four typed stack
+words without interpreting them. INT `$95`'s vector target and return are
+unknown; no handler is invoked. The following `$d30d/AH=$48/BX=$fa00` remains
+conditional; `AL` is unknown and the DOS call is unexecuted. No GX or AD4
+payload is copied; subsequent game entry and gameplay remain unresolved.
+`$2f6a` SECURITY.HID belongs to a distinct alternate loader entry. The later
+DOS boundary remains `$d30d` and is not reached.
+
+#### Deuteros v30 SendIO return recorder prepared (2026-12-08)
+
+A clean FS-UAE v30 observer is hash-pinned for schema 40. It keeps the v29
+four-write sequence and adds only pre-instruction snapshots at the exact
+`SendIO` call `$1f04e` and its return address `$1f052`, recording D0/SR without
+interpreting them. Focused runner/verifier tests cover the ordered pair,
+required display-base read and complete chip-write sequence; old v29 receipts
+remain valid. A valid v30 capture is still missing. After a successful visible
+manual run, use the exact returned D0/SR only as observations at the existing
+native boundary. Both games remain unverified for playability.
+
+A visible v30 attempt was made at
+`/home/trv2/.cache/project-eon-tools/deuteros-playability-v30-20261208-03/`.
+Final validation rejected it for missing the required `$1eda6` display-base
+read. It has no schema-40 receipt, Exec-boundary sidecar, or complete
+custom-chip-write sidecar; host delivery and one VBL wait are not gameplay
+evidence. The next Deuteros step still needs a finished, valid receipt and an
+input-linked accepted title action before the native main-stage route can be
+advanced.
+
+#### Millennium startup sound handler still required (2026-12-08)
+
+Direct-media build and CTest were run with both `EON_REAL_DATA_DIR` and
+`EON_DIRECT_DATA_DIR` pointing at `~/.projecteon`. Seven focused real-media
+startup tests passed, including the Millennium title runtime, direct COM
+entry, and CLI direct-directory start. The full 36-test suite passed 34
+tests; `native-data-detection` still aborts on its
+`verified_occurrences >= 6` assertion, and `cli-real-platform-starts` cannot
+run because the canonical English Millennium Amiga and Atari ST corpora are
+not present locally. The direct DOS tests pass and still stop before game
+play.
+
+Static inspection of the exact English SIBM leaf is now recorded in
+`docs/PRESERVATION.md`. It confirms `$cf98`'s `AX=0` dispatches to function
+zero `$04a8`, whose first-call path returns zero after clearing PC-speaker
+port `$61` and requesting DOS INT `$08` get/set-vector calls. This does not
+prove DOS success, IRQ delivery, audio, or the original caller frame. The
+next Millennium step is a typed, evidence-bound native timer/audio service
+and caller continuation; do not make a generic INT `$95` success return.
+
+For Deuteros, do not advance the detached title-command candidate beyond
+`$1fac2->$1fbe6` until its typed result/effects are evidenced, and do not
+call the title playable based on hit-test or host-input delivery. The schema-40
+SendIO call/return observation has now been captured and verified; the
+accepted, input-linked title action and a frame/state change remain
+outstanding.
+
+A second 300-second realtime, visible manual-input attempt at
+`/home/trv2/.cache/project-eon-tools/deuteros-playability-v30-20261208-04/`
+also failed the required `$1eda6` read. It recorded 22 host-delivery rows,
+one VBL read of `$dff01f=$80` at `$2143a`, and an FS-UAE illegal-instruction
+log at `$fc0564`; it produced no admitted receipt, Exec return, or complete
+custom-chip sequence. Do not treat this as new title-action or SendIO evidence.
+The earlier v28/v29 captures and the new valid v30 receipt establish the path
+through `$1eda6`, all four startup custom-chip writes, and the ordered
+`$1f04e/$1f052` SendIO call/return. D0/SR snapshots remain uninterpreted. The
+native custom-chip boundary exposes caller continuation `$404b6` and next
+call `$404b6->$206d4`; use it only after supplying the observed callback Exec
+return. The next capture must link a delivered input ordinal to callback
+entry `$1f056`, resulting callback/selector writes, and the action target.
+Then capture display buffer/latch/palette state and a VBL sample with bit 5
+set before claiming a rendered frame. Both games remain unverified playable.
+
+The current native callback-boundary regression now uses the captured schema-40
+values `D0=0`, `SR=$0018` and preserves them as uninterpreted registers. The
+focused `deuteros-amiga-native-exec-compatibility` CTest passes. Python
+preservation tests pass 551 tests (6 skipped), repository artifact verification
+passes, `gitleaks detect` reports no leaks, and `git diff --check` passes. The
+broad `native-data-detection` CTest still aborts earlier at
+`verified_occurrences >= 6` (native_tests.cpp:4279), before the monolithic
+native test reaches this callback regression.
+
+The earlier v30 attempt regressed before `$1eda6`. Preserve it as negative
+evidence; the later valid v30 capture above restores the display path and
+records SendIO. Use that receipt only for its instruction and write
+observations, not for input acceptance.
+
+#### Millennium SIBM timer path (2026-12-08)
+
+Read-only inspection of the exact user-supplied `SIBM.DRV` resolved the
+215-byte INT `$08` handler installed by its function-zero setup. The timer
+path consumes state at `$00b0..$00d7`, follows stream pointer `$00bb`, and
+dispatches eight event kinds through the hash-bound table at `$00a0`; it also
+maintains a countdown and chains or acknowledges the prior timer interrupt.
+Offsets and hashes are preserved in `docs/PRESERVATION.md`; no disassembly or
+driver bytes are tracked.
+
+This changes the Millennium next step: do not add a bare “function zero
+succeeded” return at `$cf98`. The new static caller trace binds the first
+request and the subsequent function-C/function-B argument sequence; implement
+those hash-bound Eon services against the exact loaded SIBM image, existing
+paragraph arena, and admitted VOC leaves. The runtime allocation results and
+stream state must come from those services. The original INT `$08` prior
+vector and timer cadence remain unknown and require an explicit Eon-owned
+policy before advancing the handler. Keep source facts, Eon host policy, and
+unobserved DOS results distinct. Deuteros independently still needs the v30
+callback trace connecting a visible input row to `$1f056`, a resulting
+selector/state write, and a captured frame before either title can be called
+playable.
+
+#### Deuteros display trace artifact gate (2026-12-08)
+
+The v4 title-display fixture is grammar-only and contains no captured
+bitplane, palette, or RGBA artifacts. The coordinator previously exposed
+runtime planar patch/surface snapshots after admitting this fixture, while
+stamping the reference capture hashes onto those runtime pixels. Those
+presentation accessors now require the artifact-bearing v5 adapter and its
+seven validated artifacts. The native regression keeps the v4 control-flow
+checkpoint but asserts that it cannot produce pixel output. A rebuilt
+`eon-native-tests` target passes; the broad `native-data-detection` test
+reaches a later `Unsupported Millennium DOS video-driver dispatch targets`
+exception after this regression, so the complete native test remains
+unverified. Neither game is thereby playable.
+
+#### Millennium PC speaker synthesis foundation (2026-12-08)
+
+An isolated native PIT channel-2 speaker model now accepts the SIBM-used
+channel-2 lobyte/hibyte mode-3 command (`$43=$b6`), divisor writes to `$42`, and
+the speaker gate at `$61`. It renders deterministic 48 kHz mono samples and
+rejects unrelated PIT commands/channels. Its dedicated CTest covers mute,
+tone generation, command rejection, and invalid sample rates. Runtime exposes
+generation-bound SIBM port writes only at the hash-verified reset/PIT/speaker
+OUT addresses and SDL now queues its stereo sample output. The native process
+still stops at INT `$95`; no SIBM return, DOS vector result, IRQ delivery, or
+playable state is claimed. A new exact caller trace now proves the sequence
+after the first request: SIBM function `$0c` allocates its four buffers, then
+function `$0b` loads all 14 hash-admitted `SFX1.VOC`–`SFXE.VOC` leaves through
+the driver's DOS open/read/close helper. See the new preservation entry for
+the bounded caller and driver hashes. The next runtime step is to implement
+the hash-bound function-zero policy, function-C allocations, and function-B
+VOC transfers with explicit Eon provenance; then decode the recovered event
+stream and drive only its supported timer/audio semantics. Original DOS
+allocation/vector outcomes and playback cadence remain unknown.
+
+#### Millennium SIBM startup and voice loading
+
+The English DOS PC Speaker path now applies the source-bound first-call
+initialization and four function-C allocations using the Eon paragraph arena.
+It then loads the fourteen admitted VOC leaves into the driver's header,
+block and sample tables, using the driver's allocation formula. The native
+process stops at the caller's return at `$d0c6`. The direct-media runtime
+regression exercises this path and checks the loaded table and sample bytes.
+The caller now advances through its oversized memory request under an explicit
+Eon allocation policy and the local video setup at `$6bf2`. It reloads the
+admitted static data and GX leaves at `$d332` and `$d335` into their owned
+destinations. The direct-media regression compares the complete loaded bytes
+against the respective source hashes. The local wrapper call at `$d340`
+then stops at INT `$91` at `$0129`, with no private-service return supplied.
+Original DOS allocation results, private-service behavior, timer delivery and
+playback remain unknown. Other sound driver paths still need their own
+continuations.
+
+The next Eon-only dispatch resolves the post-GX `AX=$22` request through
+the selected, installed video driver and checks the loaded dispatcher, table
+slot, handler and caller record. EGA reaches the helper call at driver
+`$119c` and MCGA at `$10bc`. The helper now reads the owned driver limit
+and address table, stopping at the caller's carry branch. The direct-media
+test covers both driver profiles and both helper outcomes. The successful
+lookup now clears the bounded display before the caller selector and GX record
+writes. The tested EGA startup selects `$0e` from game mode `$00`. Eon then
+initializes the game vectors and owned buffer. The explicit absent-cassette
+policy advances the two BIOS requests. The local calls at `$d379` and
+`$d37c` now initialize the bounded state and copy its selected record. The
+call at `$d37f` installs the Eon-owned timer vector. The keyboard hook at
+`$d382` and the read-only GX directory load at `$d385` now follow. The
+startup selector is synchronized with segmented memory. Continue at the
+mode check at `$10d3`. No original interrupt result or timer delivery is claimed.
+
+The English DOS EGA path now reaches the first GX record's aligned planar
+copy and publishes its 7,920 owned writes. Continue from driver `$09fd` through
+the caller return and subsequent game logic. The first copied record alone
+does not establish a playable game. Unaligned and other driver paths need
+separate evidence.
+
+The bounded EGA return now compares the caller's owned state and reaches
+`$d52c` on the first tested record. An unowned comparison word is initialized
+from the admitted image under Eon policy. Continue with the changed-state
+dispatch. Deuteros SDL outer input now takes its next sequence from the native
+session checkpoint, which prevents startup transitions from making subsequent
+host input appear stale.
+
+Deuteros native frame presentation now proceeds independently of the opening
+texture. SDL retries opening texture creation and upload when needed, and
+selects the main-stage frame ahead of the earlier title and bootstrap frames.
+This fixes presentation availability without supplying missing game state.
+The fade loop now consumes fresh Eon VBL pulses and drives its two RGB4
+calls through the native palette service. Verify the complete interactive
+route with original media as further game transitions become available.
+The Millennium EGA path now prepares the call at `$6184` to `$613c` after the
+two bounded video returns. Both games still lack verified
+end-to-end playable paths.
+
+The Millennium table helper now advances its first record to the drawing
+call at `$6167`. Continue with the drawing routine and remaining table
+iterations. Deuteros SDL now samples its primary input instruction and
+the native outer counter waits on the owned VBL value.
+
+The first Millennium drawing prefix now stages its descriptor and computes
+the coordinate displacement through `$3fc0`. The nine-entry loop and
+wrapper return now reach the caller at `$d3ab`. Continue the next local call.
+
+The first sequence command now loads and decodes GX entry 2 and prepares
+the video call at `$5b82`. The EGA bridge and copy now support its dimensions
+and position. The unchanged return resumes at `$7985`. Continue the next
+stream stage and its service calls. The next stream now reaches `$05f7`
+through the owned `$0666` helper prefix. Continue the bounded helper
+against its selected table data.
+
+The Millennium status panel reaches its input poll through the four geometry
+calls. SDL supplies logical mouse coordinates and buttons to the native poll.
+The cursor can move through the owned EGA save-and-restore path, and the map
+input accepts the primary mouse button. The first-function caller now reaches
+its second input poll. The nonzero selector now draws the verified aligned
+EGA decoration and resumes the panel command stream. The hidden-cursor
+status action waits for keyboard or mouse release, then returns through
+`$76ef` to the verified update at `$d3d8`. Continue other selector geometries.
+Both games still need verified interactive gameplay.
+
+The Millennium map scan now also follows the two supplementary rectangle
+tables in original priority order. Deuteros reuses its owned graphics-library
+capability on main-image reentry after verifying the library name and token.
+The reentry driver also continues the validated FindTask, AddPort and
+trackdisk calls and the initial CIA input prefix. This remains an Eon
+service policy and has no original operating-system return provenance.
+
+The first Millennium status-panel index call now admits its verified
+single-call state. The previous guard required both an empty and nonempty
+remaining count, preventing the panel from reaching its drawing index.
+The regression checks the accepted index and rejects detached variants.
+
+The Millennium map route now handles the second mouse button when
+`$da3a` and `$da30` are clear. The branch at `$7625` stores zero at
+`$da1f`, stores `$12cc` at `$da20` and selects `$7f75`. The latter
+span `[$7f75,$7f98)` has SHA-256
+`ba3ef66e680eba71187d295a9a43a6922f38b0eb314995917453c0be50b1ba87`.
+The native prefix clears the two state bytes and stops at the sound
+call. Controlled tests cover simultaneous mouse buttons and the writes.
+The right-button continuation now follows the sound request, cursor hide,
+mouse bounds and the `$75f3` stream back to `$7728`. Both selector
+branches and the clear-selector geometry calls at `$7e29` and `$7e3e`
+now have native continuations.
+
+The map tests the left button before the right button. An already hidden
+cursor now returns from the hide call without writing EGA memory or ports.
+Deuteros accepts both verified title profiles on disk reentry.
+
+Unmapped Millennium keyboard events still reach the game IRQ and no longer
+insert a blocking sentinel into the DOS console queue. Extended console
+keys are enqueued atomically within the queue limit. Modified console
+commands remain unmodeled.
+
+The host drains up to the requested number of Millennium drawing steps
+within a short frame budget. It yields at input, device and process
+boundaries, and stops when the drawing position no longer advances.
+
+The EGA overlay now ignores valid off-screen plane bytes when composing
+the visible page. Invalid plane addresses still reject the checkpoint.
+
+The MCGA status path validates the owned mode-1 branch at `$540f` and
+computes the linear destination as Y times 320 plus X. The `$549f`
+branch draws seven pixels per row from the owned glyph bytes. It leaves
+the EGA pixel-shift byte untouched. Sound-enabled setup uses the MCGA
+function-$13 retrace path with an owned zero callback flag and a virtual
+clear/set retrace pair. Nonzero callback state remains a boundary.
+
+The MCGA sprite calls at `$6b0f` and `$5d7f` use the owned
+`$6a62` descriptor and the MCGA function-$06 setup. Their distinct
+return addresses are retained through the copy before the sprite loop
+resumes. Unsupported clipping and callback routes remain boundaries.
+
+The MCGA startup caller can enter the first table setup after the owned
+interrupt return. At `$6178` the helper sets DS, SI, BX and CX, and
+`$613d` overwrites AX with LODSW before use. The incoming AX remains
+unknown in this path. The table prefix derives its drawing value from
+owned memory. This does not establish a playable map.

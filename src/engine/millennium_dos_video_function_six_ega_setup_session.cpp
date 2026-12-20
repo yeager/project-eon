@@ -26,7 +26,7 @@ MillenniumDosVideoFunctionSixEgaSetupSession::MillenniumDosVideoFunctionSixEgaSe
             != "b3fea4bcc79dc3533edc20e148b0edee22e92de736c8497ec8c4bc54c03068b6"
         || alignment.endpoint != MillenniumDosVideoFunctionSixEgaAlignmentEndpoint::aligned_setup_boundary
         || alignment.next_instruction_address != 0x0959
-        || initial_stack_pointer != 0xd9dc
+        || initial_stack_pointer > 0xfff7U
         || prepared.source_segment != source_segment_stack_word
         || prepared.width_groups != width_groups_stack_word
         || alignment.reads.size() != 3U || popf_stack_word != saved_flags
@@ -68,9 +68,8 @@ MillenniumDosVideoFunctionSixEgaSetupSession::MillenniumDosVideoFunctionSixEgaSe
         outcome_.copy_byte_count = adjusted_ax;
     }
     outcome_.destination_row_advance = static_cast<std::uint16_t>(
-        0x50U - outcome_.copy_byte_count);
-    outcome_.source_row_advance = static_cast<std::uint16_t>(
-        width_groups_stack_word - outcome_.copy_byte_count);
+        0x50U - byte_width);
+    outcome_.source_row_advance = static_cast<std::uint16_t>(width_groups_stack_word - byte_width);
 
     // POPF restores the ZF produced by OR AH,AH in the admitted prefix.
     // JNZ selects $09fe; otherwise TEST [CS:$0193],CH selects $099a/$09e0.

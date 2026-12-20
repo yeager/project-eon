@@ -193,6 +193,291 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_descriptor_r
     state_ = MillenniumDosTitleInitializationState::descriptor_loop_draw_helper_boundary;
 }
 
+void MillenniumDosTitleInitializationSession::advance_eon_owned_mcga_descriptor_retrace(
+    const std::uint64_t sequence, const std::uint64_t expected_generation,
+    const MillenniumDosTitleEgaRetraceEonResult& result) {
+    const auto& interrupt = result.interrupt;
+    const auto& reads = interrupt.port_reads;
+    if (state_ != MillenniumDosTitleInitializationState::descriptor_loop_wait_private_interrupt_boundary
+        || sequence != last_sequence_ + 1U || !expected_generation
+        || result.generation != expected_generation || !result.host_vblank_tick
+        || result.host_vblank_tick <= last_eon_mcga_retrace_tick_
+        || result.provenance != MillenniumDosTitleEgaRetraceEonProvenance::host_display_tick
+        || continuation_address_ != 0x0127 || boundary_.call_address != 0x1937
+        || boundary_.wrapper_address != 0x0122 || boundary_.interrupt_address != 0x0127
+        || boundary_.interrupt != 0x91 || boundary_.function != 0x0013 || boundary_.result_observed
+        || interrupt.ax != 0x0008 || interrupt.dx != 0x03da || interrupt.di != 0x0026
+        || !interrupt.ds || interrupt.return_ip != 0x0129
+        || interrupt.return_cs != child_code_segment_
+        || interrupt.memory_effects.size() != 1
+        || interrupt.memory_effects[0].instruction_address != 0x0012
+        || interrupt.memory_effects[0].segment != interrupt.ds
+        || interrupt.memory_effects[0].offset != 0x01e4 || interrupt.memory_effects[0].value != 0
+        || reads.size() != 2 || !reads[0].sequence
+        || reads[0].instruction_address != 0x0908 || reads[0].port_address != 0x03da
+        || (reads[0].value & 8U) || reads[1].sequence != reads[0].sequence + 1U
+        || reads[1].instruction_address != 0x090d || reads[1].port_address != 0x03da
+        || !(reads[1].value & 8U))
+        throw std::runtime_error("Detached Eon MCGA title retrace return");
+    // The verified wrapper restores its saved registers and returns to $193a.
+    // Stop before the distinct MCGA draw helper.
+    eon_mcga_retrace_result_ = result;
+    last_eon_mcga_retrace_tick_ = result.host_vblank_tick;
+    continuation_address_ = 0x193a;
+    last_sequence_ = sequence;
+    state_ = MillenniumDosTitleInitializationState::descriptor_loop_draw_helper_boundary;
+}
+
+void MillenniumDosTitleInitializationSession::advance_eon_owned_mcga_loop_tail(
+    const std::uint64_t sequence, const std::uint64_t generation,
+    const std::span<const std::uint8_t> titles, const std::span<const std::uint8_t> driver) {
+    if (state_ != MillenniumDosTitleInitializationState::descriptor_loop_function_six_call_boundary
+        || sequence != last_sequence_ + 1U || !generation || !eon_mcga_draw_prefix_
+        || eon_mcga_draw_prefix_->generation != generation || !eon_mcga_draw_
+        || ((!eon_mcga_draw_->overlay_registers || !eon_mcga_draw_bytes_)
+            && !(eon_mcga_draw_->copy_loop && eon_mcga_draw_bytes_
+                && eon_mcga_draw_->caller_return_ip == 0x1767)
+            && !(eon_mcga_draw_->caller_return_ip == 0x1767 && eon_mcga_helper_
+                && eon_mcga_helper_->carry && !eon_mcga_draw_bytes_))
+        || !eon_mcga_dispatch_setup_ || !eon_mcga_helper_ || eon_mcga_loop_tail_
+        || titles.size() != 7022 || to_hex(sha256(titles))
+            != "3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6"
+        || driver.size() != 4366 || to_hex(sha256(driver))
+            != "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228"
+        || driver[0x07c6] != 0xc3 || titles[0x1664] != 0xe8
+        || titles[0x1829] != 0x5e || titles[0x182a] != 0x59)
+        throw std::runtime_error("Detached MCGA title draw-loop return");
+    const auto& setup = eon_mcga_dispatch_setup_->initial_registers;
+    const auto overlay_ss = eon_mcga_draw_->overlay_registers
+        ? eon_mcga_draw_->overlay_registers->ss : setup.ss;
+    const auto overlay_sp = eon_mcga_draw_->overlay_registers
+        ? eon_mcga_draw_->overlay_registers->sp : setup.sp;
+    if (overlay_ss != child_code_segment_ || setup.ss != child_code_segment_
+        || setup.sp != static_cast<std::uint16_t>(
+            (eon_mcga_draw_prefix_->loading_glyph || eon_mcga_completed_passes_ + eon_draw_outer_pass_base_ >= 5
+                ? 0xd9f6U : 0xd9f8U) - 2U - 10U - 6U - 2U)
+        || (eon_mcga_draw_->overlay_registers && (overlay_sp != setup.sp
+            || eon_mcga_draw_->instruction_boundary != 0x07b5))
+        || (eon_mcga_draw_->copy_loop && eon_mcga_draw_->instruction_boundary != 0x079c
+            && eon_mcga_draw_->instruction_boundary != 0x07b4)
+        || (!eon_mcga_draw_->overlay_registers && !eon_mcga_draw_->copy_loop
+            && eon_mcga_draw_->instruction_boundary != 0x07a0))
+        throw std::runtime_error("MCGA title draw-loop shadow stack is detached: ss="
+            + std::to_string(overlay_ss) + " setup_ss=" + std::to_string(setup.ss)
+            + " cs=" + std::to_string(child_code_segment_) + " sp=" + std::to_string(overlay_sp)
+            + " setup_sp=" + std::to_string(setup.sp));
+    // $07c6 RET, dispatcher IRET, wrapper pops/RET and helper RET
+    // restore the caller frame at $1929. The stack is Eon's COM policy.
+    const auto call_sp = static_cast<std::uint16_t>(
+        eon_mcga_draw_prefix_->loading_glyph || eon_mcga_completed_passes_ + eon_draw_outer_pass_base_ >= 5 ? 0xd9f6 : 0xd9f8);
+    const auto loop_sp = static_cast<std::uint16_t>(call_sp + 2U);
+    if (eon_mcga_draw_prefix_->loading_glyph) {
+        const auto index = eon_loading_string_next_glyph_index_;
+        if (index >= 15U || eon_mcga_draw_prefix_->selector_address != 0x1884U + index)
+            throw std::runtime_error("Detached MCGA loading glyph return");
+        eon_mcga_loop_tail_ = MillenniumDosTitleMcgaLoopTail{
+            static_cast<std::uint16_t>(0x1885U + index), static_cast<std::uint16_t>(15U - index),
+            static_cast<std::uint16_t>(0x1885U + index), static_cast<std::uint16_t>(14U - index),
+            call_sp, 0xda00U, static_cast<std::uint16_t>(index == 14U ? 0x18f0U : 0x18bdU)};
+        ++eon_loading_string_next_glyph_index_;
+        last_sequence_ = sequence;
+        continuation_address_ = eon_mcga_loop_tail_->next_ip;
+        state_ = index == 14U
+            ? MillenniumDosTitleInitializationState::descriptor_loop_loading_string_terminator_boundary
+            : MillenniumDosTitleInitializationState::descriptor_loop_loading_string_boundary;
+        return;
+    }
+    if (eon_mcga_completed_rows_ >= 15 || eon_mcga_completed_passes_ >= eon_draw_outer_cx_initial_)
+        throw std::runtime_error("MCGA title loop exceeds admitted bounds");
+    const auto si = static_cast<std::uint16_t>(0x1768U + 4U * eon_mcga_completed_rows_);
+    const auto cx = static_cast<std::uint16_t>(15U - eon_mcga_completed_rows_);
+    eon_mcga_loop_tail_ = MillenniumDosTitleMcgaLoopTail{
+        si, cx, static_cast<std::uint16_t>(si + 4U), static_cast<std::uint16_t>(cx - 1U),
+        call_sp, static_cast<std::uint16_t>(loop_sp + 4U),
+        static_cast<std::uint16_t>(cx == 1 ? 0x1930 : 0x191f)};
+    ++eon_mcga_completed_rows_;
+    last_sequence_ = sequence;
+    continuation_address_ = eon_mcga_loop_tail_->next_ip;
+    if (cx == 1) {
+        ++eon_mcga_completed_passes_;
+        ++eon_draw_outer_pass_count_;
+        eon_mcga_completed_rows_ = 0;
+        if (!eon_draw_outer_cx_remaining_)
+            throw std::runtime_error("MCGA title outer loop has no owned counter");
+        --eon_draw_outer_cx_remaining_;
+        if (!eon_draw_outer_cx_remaining_) {
+            eon_draw_outer_loop_completed_ = true;
+            state_ = MillenniumDosTitleInitializationState::descriptor_loop_outer_wait_complete_boundary;
+            continuation_address_ = eon_draw_outer_terminal_address_;
+            return;
+        }
+        state_ = MillenniumDosTitleInitializationState::descriptor_loop_wait_private_interrupt_boundary;
+        boundary_ = {0x1937,0x0122,0x0127,0x91,0x0013,0,0,false,false};
+        continuation_address_ = 0x0127;
+    } else {
+        state_ = MillenniumDosTitleInitializationState::descriptor_loop_draw_helper_boundary;
+    }
+}
+
+void MillenniumDosTitleInitializationSession::record_eon_mcga_draw(
+    const MillenniumDosVideoFunctionSixMcgaCallerOutcome& draw, const std::uint64_t bytes) {
+    if (!eon_mcga_helper_ || eon_mcga_draw_
+        || state_ != MillenniumDosTitleInitializationState::descriptor_loop_function_six_call_boundary
+        || (draw.caller_return_ip && *draw.caller_return_ip != 0x1767)
+        || (!draw.caller_return_ip && !draw.overlay_registers))
+        throw std::runtime_error("Detached MCGA title draw return");
+    eon_mcga_draw_ = draw;
+    eon_mcga_draw_bytes_ = bytes;
+}
+
+void MillenniumDosTitleInitializationSession::record_eon_mcga_helper(
+    const MillenniumDosVideoFunctionSixMcgaHelperOutcome& helper) {
+    if (!eon_mcga_dispatch_setup_ || eon_mcga_helper_
+        || helper.return_ip != 0x0772
+        || helper.initial_ax != eon_mcga_dispatch_setup_->final_registers.ax
+        || helper.initial_sp != static_cast<std::uint16_t>(
+            eon_mcga_dispatch_setup_->final_registers.sp - 2U))
+        throw std::runtime_error("Detached MCGA title helper return");
+    eon_mcga_helper_ = helper;
+}
+
+void MillenniumDosTitleInitializationSession::record_eon_mcga_dispatch_setup(
+    const MillenniumDosVideoFunctionSixMcgaRegisterSetupOutcome& setup) {
+    if (state_ != MillenniumDosTitleInitializationState::descriptor_loop_function_six_call_boundary
+        || !eon_mcga_draw_prefix_ || eon_mcga_dispatch_setup_
+        || setup.initial_registers.bx != 0x1349
+        || setup.initial_registers.ax != eon_mcga_draw_prefix_->height
+        || setup.initial_registers.es != child_code_segment_)
+        throw std::runtime_error("Detached MCGA title dispatch setup");
+    eon_mcga_dispatch_setup_ = setup;
+}
+
+void MillenniumDosTitleInitializationSession::advance_eon_owned_mcga_draw_prefix(
+    const std::uint64_t sequence, const std::uint64_t generation,
+    const std::span<const std::uint8_t> titles, NativeRuntimeMemory& memory) {
+    const bool first_row = eon_mcga_completed_rows_ == 0;
+    if (state_ != MillenniumDosTitleInitializationState::descriptor_loop_draw_helper_boundary
+        || continuation_address_ != (first_row ? 0x193a : 0x191f) || sequence != last_sequence_ + 1U
+        || !generation || !eon_mcga_retrace_result_
+        || eon_mcga_retrace_result_->generation != generation
+        || (eon_mcga_draw_prefix_ && !eon_mcga_loop_tail_)
+        || eon_mcga_completed_rows_ >= 15 || eon_mcga_completed_passes_ >= eon_draw_outer_cx_initial_
+        || titles.size() != 7022 || to_hex(sha256(titles))
+            != "3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6")
+        throw std::runtime_error("Detached MCGA title draw prefix");
+    const auto byte = [&](std::uint16_t offset) {
+        const auto value = memory.read_dos_owned_byte(child_code_segment_, offset);
+        if (!value) throw std::runtime_error("MCGA title draw input is not owned");
+        return *value;
+    };
+    const auto word = [&](std::uint16_t offset) {
+        if (offset == 0xffffU) throw std::runtime_error("MCGA title draw word wraps");
+        return static_cast<std::uint16_t>(byte(offset) | (unsigned(byte(offset + 1U)) << 8U));
+    };
+    const auto timer = word(0x1181);
+    const auto selector_state = word(0x18f7);
+    const auto selector_address = static_cast<std::uint16_t>((timer + selector_state) & 0x03ffU);
+    const auto raw = byte(selector_address);
+    auto selector = static_cast<std::uint8_t>(raw & 0x3fU);
+    while (selector >= 0x24U) selector = static_cast<std::uint8_t>(selector - 0x18U);
+    ++selector;
+    const auto row = static_cast<std::uint16_t>(0x1768U + 4U * eon_mcga_completed_rows_);
+    for (unsigned i = 0; i < 4; ++i)
+        if (byte(static_cast<std::uint16_t>(row + i)) != titles[0x1668U + 4U * eon_mcga_completed_rows_ + i])
+            throw std::runtime_error("MCGA title draw row differs from source");
+    const auto first = word(row), second = word(row + 2U);
+    const auto width = word(0x1357), height = word(0x1359);
+    const auto displacement = static_cast<std::uint16_t>(selector * 0x0170U);
+    NativeRuntimeEffectBatch batch{"millennium-title-mcga-draw-prefix-"
+        + std::to_string(generation) + "-" + std::to_string(sequence), true, {}};
+    const auto put = [&](std::uint16_t offset, std::uint16_t value) {
+        batch.effects.push_back({batch.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, child_code_segment_, offset},
+            MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, value});
+    };
+    put(0x18f7, selector_address);
+    put(0x1341, displacement);
+    put(0x1351, first);
+    put(0x134f, second);
+    put(0x133d, width);
+    put(0x133f, height);
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted) throw std::runtime_error(applied.error);
+    eon_mcga_dispatch_setup_.reset();
+    eon_mcga_helper_.reset();
+    eon_mcga_draw_.reset();
+    eon_mcga_draw_bytes_ = 0;
+    eon_mcga_loop_tail_.reset();
+    eon_mcga_draw_prefix_ = MillenniumDosTitleMcgaDrawPrefix{
+        generation, sequence, eon_mcga_completed_passes_ + eon_draw_outer_pass_base_, selector_address, displacement,
+        selector, first, second, width, height};
+    boundary_ = {0x1764, 0x0122, 0x0127, 0x91, 0x0006,
+        child_code_segment_, 0x1349, false, false};
+    continuation_address_ = 0x1764;
+    last_sequence_ = sequence;
+    state_ = MillenniumDosTitleInitializationState::descriptor_loop_function_six_call_boundary;
+}
+
+void MillenniumDosTitleInitializationSession::advance_eon_owned_mcga_loading_glyph_prefix(
+    const std::uint64_t sequence, const std::uint64_t generation,
+    const std::span<const std::uint8_t> titles, NativeRuntimeMemory& memory) {
+    const auto index = eon_loading_string_next_glyph_index_;
+    if (sequence != last_sequence_ + 1U || !generation || !eon_mcga_retrace_result_
+        || eon_mcga_retrace_result_->generation != generation || index >= 15U
+        || state_ != MillenniumDosTitleInitializationState::descriptor_loop_loading_string_boundary
+        || continuation_address_ != (index ? 0x18bdU : 0x18b7U)
+        || titles.size() != 7022U || to_hex(sha256(titles))
+            != "3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6"
+        || to_hex(sha256(titles.subspan(0x17b7, 0x40)))
+            != "5dd6c91b71a610f979519a1e500f906aff34cdc707fabef9688ebb1526e83927")
+        throw std::runtime_error("Detached MCGA loading glyph");
+    const auto byte = [&](std::uint16_t offset) {
+        const auto value = memory.read_dos_owned_byte(child_code_segment_, offset);
+        if (!value) throw std::runtime_error("MCGA loading glyph byte is not owned");
+        return *value;
+    };
+    const auto word = [&](std::uint16_t offset) {
+        return static_cast<std::uint16_t>(byte(offset) | (unsigned(byte(offset + 1U)) << 8U));
+    };
+    const auto address = static_cast<std::uint16_t>(0x1884U + index);
+    const auto character = byte(address);
+    if (character != titles[0x1784U + index])
+        throw std::runtime_error("MCGA loading glyph differs from source");
+    unsigned selector;
+    if (character == 0x20U) selector = 1U;
+    else if (character >= 0x41U && character <= 0x5aU) selector = character - 0x41U + 2U;
+    else if (character >= 0x30U && character <= 0x39U) selector = character - 0x30U + 0x1cU;
+    else throw std::runtime_error("Unsupported MCGA loading glyph");
+    const auto row = static_cast<std::uint16_t>(0x1768U + 4U * index);
+    for (unsigned i = 0; i < 4; ++i)
+        if (byte(static_cast<std::uint16_t>(row + i)) != titles[0x1668U + 4U * index + i])
+            throw std::runtime_error("MCGA loading glyph row differs from source");
+    const auto first = word(row), second = word(row + 2U);
+    const auto width = word(0x1357), height = word(0x1359);
+    const auto displacement = static_cast<std::uint16_t>(selector * 0x0170U);
+    NativeRuntimeEffectBatch batch{"millennium-title-mcga-glyph-"
+        + std::to_string(generation) + "-" + std::to_string(sequence), true, {}};
+    const auto put = [&](std::uint16_t offset, std::uint16_t value) {
+        batch.effects.push_back({batch.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, child_code_segment_, offset},
+            MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, value});
+    };
+    put(0x1341, displacement); put(0x1351, first); put(0x134f, second);
+    put(0x133d, width); put(0x133f, height);
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted) throw std::runtime_error(applied.error);
+    eon_mcga_dispatch_setup_.reset(); eon_mcga_helper_.reset(); eon_mcga_draw_.reset();
+    eon_mcga_draw_bytes_ = 0; eon_mcga_loop_tail_.reset();
+    eon_mcga_draw_prefix_ = MillenniumDosTitleMcgaDrawPrefix{
+        generation, sequence, index, address, displacement, static_cast<std::uint8_t>(selector),
+        first, second, width, height, true};
+    boundary_ = {0x1764, 0x0122, 0x0127, 0x91, 0x0006,
+        child_code_segment_, 0x1349, false, false};
+    continuation_address_ = 0x1764;
+    last_sequence_ = sequence;
+    state_ = MillenniumDosTitleInitializationState::descriptor_loop_function_six_call_boundary;
+}
+
 void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_post_input_call(
     const std::uint64_t sequence,
     const std::span<const std::uint8_t> exact_titles_executable) {
@@ -241,6 +526,615 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_post_input_c
     *this = std::move(next);
 }
 
+void MillenniumDosTitleInitializationSession::advance_eon_owned_mcga_post_input_call(
+    const std::uint64_t sequence, const std::span<const std::uint8_t> titles) {
+    if (!eon_mcga_retrace_result_ || eon_mcga_completed_passes_ != 5
+        || eon_mcga_completed_rows_ != 0 || !eon_draw_outer_loop_completed_)
+        throw std::runtime_error("MCGA title input requires the completed initial draw");
+    // Both adapters share the exact title instruction at $1968. The callee
+    // starts the same five-pass loop with a separate MCGA draw backend.
+    advance_eon_owned_ega_post_input_call(sequence, titles);
+    eon_mcga_completed_passes_ = 0;
+    eon_mcga_completed_rows_ = 0;
+}
+
+void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_loading_string_setup(
+    const std::uint64_t sequence,
+    const std::span<const std::uint8_t> exact_titles_executable, const bool mcga) {
+    constexpr std::string_view expected_title_sha =
+        "3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6";
+    constexpr std::size_t setup_offset = 0x186e;
+    constexpr std::size_t setup_size = 8;
+    constexpr std::string_view expected_setup_sha =
+        "07622f2d714f7dada4dfeef5e27f3d195c771edd7298b7ae08fb0cf586a51932";
+    constexpr std::size_t text_offset = 0x1784;
+    constexpr std::size_t text_size = 16;
+    constexpr std::string_view expected_text_sha =
+        "1db412f70481caefc39f1fd0d330b05cef0638ce34735f44d6ec56e7b2318594";
+    if (sequence != last_sequence_ + 1U)
+        throw std::runtime_error("Millennium EGA loading-string setup sequence is detached");
+    if (state_ != MillenniumDosTitleInitializationState::
+            descriptor_loop_outer_wait_complete_boundary
+        || continuation_address_ != 0x196e
+        || !eon_draw_outer_loop_completed_
+        || eon_draw_outer_terminal_address_ != 0x196e
+        || eon_draw_outer_pass_count_ != 5U
+        || (mcga ? (eon_mcga_completed_passes_ != 5U || eon_mcga_completed_rows_ != 0U
+                    || eon_draw_outer_pass_base_ != 5U)
+                 : eon_ega_draw_rows_.size() < 150U))
+        throw std::runtime_error("Millennium EGA loading-string setup boundary mismatch: state="
+            + std::to_string(static_cast<unsigned>(state_)) + " ip="
+            + std::to_string(continuation_address_) + " complete="
+            + std::to_string(eon_draw_outer_loop_completed_) + " terminal="
+            + std::to_string(eon_draw_outer_terminal_address_) + " passes="
+            + std::to_string(eon_draw_outer_pass_count_) + " rows="
+            + std::to_string(eon_ega_draw_rows_.size()));
+    if (exact_titles_executable.size() != 7022U
+        || to_hex(sha256(exact_titles_executable)) != expected_title_sha
+        || to_hex(sha256(exact_titles_executable.subspan(setup_offset, setup_size)))
+            != expected_setup_sha
+        || to_hex(sha256(exact_titles_executable.subspan(text_offset, text_size)))
+            != expected_text_sha
+        || exact_titles_executable[setup_offset] != 0x0eU
+        || exact_titles_executable[setup_offset + 1U] != 0x1fU
+        || exact_titles_executable[setup_offset + 2U] != 0xbeU
+        || exact_titles_executable[setup_offset + 3U] != 0x84U
+        || exact_titles_executable[setup_offset + 4U] != 0x18U
+        || exact_titles_executable[setup_offset + 5U] != 0xe9U
+        || exact_titles_executable[setup_offset + 6U] != 0x41U
+        || exact_titles_executable[setup_offset + 7U] != 0xffU) {
+        throw std::runtime_error("Millennium EGA loading-string setup media identity mismatch");
+    }
+    auto next = *this;
+    next.effects_.insert(next.effects_.end(), {{0x196f,"DS",child_code_segment_},
+        {0x1970,"SI",0x1884},{0x1973,"JMP_TARGET",0x18b7}});
+    next.last_sequence_ = sequence;
+    next.continuation_address_ = 0x18b7;
+    next.state_ = MillenniumDosTitleInitializationState::
+        descriptor_loop_loading_string_boundary;
+    next.eon_loading_string_next_glyph_index_ = 0;
+    next.eon_ega_loading_glyphs_.clear();
+    next.eon_ega_draw_caller_.reset();
+    *this = std::move(next);
+}
+
+void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_loading_string_terminator(
+    const std::uint64_t sequence,
+    const std::span<const std::uint8_t> exact_titles_executable,
+    NativeRuntimeMemory& runtime_memory, const bool mcga) {
+    constexpr std::string_view expected_title_sha =
+        "3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6";
+    constexpr std::string_view expected_helper_sha =
+        "5dd6c91b71a610f979519a1e500f906aff34cdc707fabef9688ebb1526e83927";
+    constexpr std::string_view expected_string_sha =
+        "1db412f70481caefc39f1fd0d330b05cef0638ce34735f44d6ec56e7b2318594";
+    if (sequence != last_sequence_ + 1U
+        || state_ != MillenniumDosTitleInitializationState::
+            descriptor_loop_loading_string_terminator_boundary
+        || continuation_address_ != 0x18f0
+        || eon_loading_string_next_glyph_index_ != 15U
+        || (mcga ? (!eon_mcga_draw_prefix_ || !eon_mcga_draw_prefix_->loading_glyph
+                    || !eon_mcga_loop_tail_ || eon_mcga_loop_tail_->next_ip != 0x18f0U
+                    || eon_mcga_loop_tail_->next_sp != 0xda00U)
+                 : (eon_ega_loading_glyphs_.size() != 15U
+                    || !eon_ega_draw_caller_ || !eon_ega_draw_caller_->loading_string_glyph
+                    || eon_ega_draw_caller_->loading_string_glyph_index != 14U
+                    || eon_ega_draw_caller_->eon_draw_loop_next_sp != 0xd9feU))
+        || exact_titles_executable.size() != 7022U
+        || to_hex(sha256(exact_titles_executable)) != expected_title_sha
+        || to_hex(sha256(exact_titles_executable.subspan(0x17b7U,0x40U)))
+            != expected_helper_sha
+        || to_hex(sha256(exact_titles_executable.subspan(0x1784U,0x10U)))
+            != expected_string_sha
+        || exact_titles_executable[0x1784U + 15U] != 0x32U) {
+        throw std::runtime_error("Detached Eon loading-string terminator boundary");
+    }
+    const auto trailing_byte = runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+        child_code_segment_,0x1893U});
+    if (!trailing_byte || *trailing_byte != exact_titles_executable[0x1784U + 15U])
+        throw std::runtime_error("Eon loading-string trailing byte is not owned in CS");
+
+    auto next = *this;
+    auto memory = runtime_memory;
+    NativeRuntimeEffectBatch batch{
+        "millennium-dos-title-eon-loading-string-terminator-"
+            + std::to_string(child_code_segment_) + "-" + std::to_string(sequence), true,
+        {{1,{NativeRuntimeAddressSpace::dos_segmented,child_code_segment_,0x1896U},
+            MemoryTransferElementWidth::word,NativeRuntimeByteOrder::little_endian,0x0032U}}};
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted)
+        throw std::runtime_error("Eon loading-string terminator write failed: " + applied.error);
+    next.memory_effects_.push_back({0x18f3,0x1896,
+        MillenniumDosTitleInitializationEffectWidth::word,0x0032});
+    next.effects_.insert(next.effects_.end(), {{0x18f0,"AX",0x0000},
+        {0x18f2,"AL",0x0032},{0x18f3,"CS_WRITE16",0x0032},
+        {0x18f6,"RET_TARGET",0x1c57},{0x18f6,"SP_BEFORE_RET",0xd9fe},
+        {0x18f6,"SP_AFTER_RET",0xda00}});
+    next.last_sequence_ = sequence;
+    next.continuation_address_ = 0x1c57;
+    next.state_ = MillenniumDosTitleInitializationState::
+        descriptor_loop_loading_string_complete_boundary;
+    *this = std::move(next);
+    runtime_memory = std::move(memory);
+}
+
+void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_keyboard_vector_restore(
+    const std::uint64_t sequence,
+    const std::span<const std::uint8_t> exact_titles_executable,
+    NativeRuntimeMemory& runtime_memory) {
+    constexpr std::string_view title_sha =
+        "3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6";
+    constexpr std::string_view helper_sha =
+        "1490ba4264b70dfa31df5941a3fc1e6c832a753160da9fdf5ff2f6870b3a2ff1";
+    constexpr std::string_view caller_sha =
+        "3d4256dce0fe0ae8ff2f484e5d8844233bd6c207ec0d8b5f6bcb6c62884be967";
+    constexpr std::size_t helper_offset = 0x11c0U;
+    constexpr std::size_t helper_size = 17U;
+    constexpr std::size_t caller_offset = 0x1b57U;
+    constexpr std::size_t caller_size = 19U;
+    if (sequence != last_sequence_ + 1U
+        || state_ != MillenniumDosTitleInitializationState::
+            descriptor_loop_loading_string_complete_boundary
+        || continuation_address_ != 0x1c57U
+        || !eon_keyboard_vector_policy_applied_
+        || eon_keyboard_vector_restore_completed_
+        || child_code_segment_ == 0
+        || exact_titles_executable.size() != 7022U
+        || to_hex(sha256(exact_titles_executable)) != title_sha
+        || to_hex(sha256(exact_titles_executable.subspan(helper_offset, helper_size)))
+            != helper_sha
+        || to_hex(sha256(exact_titles_executable.subspan(caller_offset, caller_size)))
+            != caller_sha
+        || exact_titles_executable[helper_offset] != 0x0eU
+        || exact_titles_executable[helper_offset + 1U] != 0x1fU
+        || exact_titles_executable[helper_offset + 2U] != 0x33U
+        || exact_titles_executable[helper_offset + 3U] != 0xc0U
+        || exact_titles_executable[helper_offset + 4U] != 0x8eU
+        || exact_titles_executable[helper_offset + 5U] != 0xc0U
+        || exact_titles_executable[helper_offset + 6U] != 0xbfU
+        || exact_titles_executable[helper_offset + 7U] != 0x24U
+        || exact_titles_executable[helper_offset + 8U] != 0x00U
+        || exact_titles_executable[helper_offset + 9U] != 0xbeU
+        || exact_titles_executable[helper_offset + 10U] != 0x66U
+        || exact_titles_executable[helper_offset + 11U] != 0x12U
+        || exact_titles_executable[helper_offset + 12U] != 0xa5U
+        || exact_titles_executable[helper_offset + 13U] != 0xa5U
+        || exact_titles_executable[helper_offset + 14U] != 0x0eU
+        || exact_titles_executable[helper_offset + 15U] != 0x07U
+        || exact_titles_executable[helper_offset + 16U] != 0xc3U
+        || exact_titles_executable[caller_offset] != 0xe8U
+        || exact_titles_executable[caller_offset + 1U] != 0x66U
+        || exact_titles_executable[caller_offset + 2U] != 0xf6U) {
+        throw std::runtime_error("Detached Eon INT 9 vector restore at $1c57/$12c0");
+    }
+
+    const auto loaded_byte = [&runtime_memory, this](const std::uint16_t offset) {
+        return runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+            child_code_segment_, offset});
+    };
+    for (std::size_t index = 0; index < helper_size; ++index) {
+        const auto address = static_cast<std::uint16_t>(0x12c0U + index);
+        if (loaded_byte(address) != exact_titles_executable[helper_offset + index])
+            throw std::runtime_error("INT 9 restore helper is not the loaded TITLES.EXE code");
+    }
+    for (std::size_t index = 0; index < caller_size; ++index) {
+        const auto address = static_cast<std::uint16_t>(0x1c57U + index);
+        if (loaded_byte(address) != exact_titles_executable[caller_offset + index])
+            throw std::runtime_error("INT 9 restore caller is not the loaded TITLES.EXE code");
+    }
+    if (runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+            std::uint16_t{0},0x24U}) != std::optional<std::uint8_t>{0x6aU}
+        || runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+            std::uint16_t{0},0x25U}) != std::optional<std::uint8_t>{0x12U}
+        || runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+            std::uint16_t{0},0x26U})
+                != std::optional<std::uint8_t>{static_cast<std::uint8_t>(child_code_segment_)}
+        || runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+            std::uint16_t{0},0x27U})
+                != std::optional<std::uint8_t>{static_cast<std::uint8_t>(child_code_segment_ >> 8U)}
+        || loaded_byte(0x1266U) != std::optional<std::uint8_t>{0}
+        || loaded_byte(0x1267U) != std::optional<std::uint8_t>{0}
+        || loaded_byte(0x1268U) != std::optional<std::uint8_t>{0}
+        || loaded_byte(0x1269U) != std::optional<std::uint8_t>{0}) {
+        throw std::runtime_error("Eon INT 9 null-prior-vector state is detached");
+    }
+
+    auto next = *this;
+    NativeRuntimeEffectBatch batch{
+        "millennium-dos-title-eon-int9-vector-restore-"
+            + std::to_string(child_code_segment_) + "-" + std::to_string(sequence), true, {}};
+    for (std::size_t index = 0; index < 4U; ++index) {
+        const auto value = loaded_byte(static_cast<std::uint16_t>(0x1266U + index));
+        if (!value) throw std::runtime_error("Saved INT 9 vector byte is absent");
+        batch.effects.push_back({index + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented,std::uint16_t{0},0x24U + index},
+            MemoryTransferElementWidth::byte,NativeRuntimeByteOrder::little_endian,*value});
+        next.memory_effects_.push_back({static_cast<std::uint16_t>(0x12ccU + index),
+            static_cast<std::uint16_t>(0x24U + index),
+            MillenniumDosTitleInitializationEffectWidth::byte,*value,0,true});
+    }
+    auto memory = runtime_memory;
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted)
+        throw std::runtime_error("Eon INT 9 vector restore transaction failed: " + applied.error);
+    next.effects_.insert(next.effects_.end(), {{0x12c0,"DS",child_code_segment_},
+        {0x12c2,"AX",0},{0x12c4,"ES",0},{0x12c6,"DI",0x24},
+        {0x12c9,"SI",0x1266},{0x12cc,"MOVSW_COUNT",2},
+        {0x12ce,"ES",child_code_segment_},{0x12d0,"RET_TARGET",0x1c5a}});
+    next.eon_keyboard_vector_restore_completed_ = true;
+    next.last_sequence_ = sequence;
+    next.continuation_address_ = 0x1c5aU;
+    next.state_ = MillenniumDosTitleInitializationState::
+        descriptor_loop_keyboard_vector_restored_boundary;
+    *this = std::move(next);
+    runtime_memory = std::move(memory);
+}
+
+void MillenniumDosTitleInitializationSession::advance_eon_owned_title_mouse_reset_prefix(
+    const std::uint64_t sequence,
+    const std::span<const std::uint8_t> exact_titles_executable,
+    NativeRuntimeMemory& runtime_memory) {
+    constexpr std::string_view title_sha =
+        "3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6";
+    constexpr std::string_view caller_sha =
+        "3d4256dce0fe0ae8ff2f484e5d8844233bd6c207ec0d8b5f6bcb6c62884be967";
+    constexpr std::size_t caller_offset = 0x1b57U;
+    constexpr std::size_t caller_size = 19U;
+    constexpr std::size_t prefix_offset = 0x1b5aU;
+    constexpr std::size_t prefix_size = 10U;
+    if (sequence != last_sequence_ + 1U
+        || state_ != MillenniumDosTitleInitializationState::
+            descriptor_loop_keyboard_vector_restored_boundary
+        || continuation_address_ != 0x1c5aU
+        || !eon_keyboard_vector_restore_completed_
+        || eon_title_exit_code_initialized_
+        || eon_title_cleanup_stack_pointer_
+        || child_code_segment_ == 0
+        || exact_titles_executable.size() != 7022U
+        || to_hex(sha256(exact_titles_executable)) != title_sha
+        || to_hex(sha256(exact_titles_executable.subspan(caller_offset, caller_size)))
+            != caller_sha
+        || exact_titles_executable[prefix_offset] != 0x32U
+        || exact_titles_executable[prefix_offset + 1U] != 0xc0U
+        || exact_titles_executable[prefix_offset + 2U] != 0x2eU
+        || exact_titles_executable[prefix_offset + 3U] != 0xa2U
+        || exact_titles_executable[prefix_offset + 4U] != 0x0eU
+        || exact_titles_executable[prefix_offset + 5U] != 0x1aU
+        || exact_titles_executable[prefix_offset + 6U] != 0x8bU
+        || exact_titles_executable[prefix_offset + 7U] != 0x26U
+        || exact_titles_executable[prefix_offset + 8U] != 0xa0U
+        || exact_titles_executable[prefix_offset + 9U] != 0x1aU) {
+        throw std::runtime_error("Detached Eon title cleanup prefix at $1c5a");
+    }
+    const auto loaded_byte = [&runtime_memory, this](const std::uint16_t offset) {
+        return runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+            child_code_segment_, offset});
+    };
+    for (std::size_t index = 0; index < prefix_size; ++index) {
+        const auto address = static_cast<std::uint16_t>(0x1c5aU + index);
+        if (loaded_byte(address) != exact_titles_executable[prefix_offset + index])
+            throw std::runtime_error("Title cleanup prefix is not the loaded TITLES.EXE code");
+    }
+    const auto stack_low = loaded_byte(0x1aa0U);
+    const auto stack_high = loaded_byte(0x1aa1U);
+    if (!stack_low || !stack_high)
+        throw std::runtime_error("Title cleanup stack source is not initialized in CS");
+    const auto stack_pointer = static_cast<std::uint16_t>(*stack_low
+        | (static_cast<std::uint16_t>(*stack_high) << 8U));
+
+    auto next = *this;
+    NativeRuntimeEffectBatch batch{
+        "millennium-dos-title-eon-cleanup-prefix-"
+            + std::to_string(child_code_segment_) + "-" + std::to_string(sequence), true,
+        {{1,{NativeRuntimeAddressSpace::dos_segmented,child_code_segment_,0x1a0eU},
+            MemoryTransferElementWidth::byte,NativeRuntimeByteOrder::little_endian,0}}};
+    auto memory = runtime_memory;
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted)
+        throw std::runtime_error("Eon title cleanup prefix transaction failed: " + applied.error);
+    next.memory_effects_.push_back({0x1c5cU,0x1a0eU,
+        MillenniumDosTitleInitializationEffectWidth::byte,0});
+    next.effects_.insert(next.effects_.end(), {{0x1c5a,"AX",0},
+        {0x1c5c,"CS_WRITE8",0},{0x1c60,"SP",stack_pointer},
+        {0x1c64,"CALL_TARGET",0x0916}});
+    next.eon_title_exit_code_initialized_ = true;
+    next.eon_title_cleanup_stack_pointer_ = stack_pointer;
+    next.last_sequence_ = sequence;
+    next.continuation_address_ = 0x1c64U;
+    next.state_ = MillenniumDosTitleInitializationState::descriptor_loop_mouse_reset_boundary;
+    *this = std::move(next);
+    runtime_memory = std::move(memory);
+}
+
+void MillenniumDosTitleInitializationSession::advance_eon_owned_title_mouse_reset(
+    const std::uint64_t sequence,
+    const std::span<const std::uint8_t> exact_titles_executable,
+    NativeRuntimeMemory& runtime_memory) {
+    constexpr std::string_view title_sha =
+        "3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6";
+    constexpr std::string_view caller_sha =
+        "d0981a03e0f8fdc9449e080668b7808952a48d0d3de4beb3a528ba5fc0f05951";
+    constexpr std::string_view helper_sha =
+        "1fa11af35ba33eb8ef863c4a498ef60618579302e404168c9b3fc78edb9f4cc3";
+    constexpr std::size_t caller_offset = 0x1b54U;
+    constexpr std::size_t caller_size = 22U;
+    constexpr std::size_t helper_offset = 0x0816U;
+    constexpr std::size_t helper_size = 6U;
+    constexpr std::uint16_t eon_mouse_present_ax = 0xffffU;
+    constexpr std::uint16_t eon_logical_mouse_buttons = 2U;
+    if (sequence != last_sequence_ + 1U
+        || state_ != MillenniumDosTitleInitializationState::
+            descriptor_loop_mouse_reset_boundary
+        || continuation_address_ != 0x1c64U
+        || !eon_title_exit_code_initialized_
+        || eon_mouse_reset_completed_
+        || !eon_title_cleanup_stack_pointer_
+        || child_code_segment_ == 0
+        || exact_titles_executable.size() != 7022U
+        || to_hex(sha256(exact_titles_executable)) != title_sha
+        || to_hex(sha256(exact_titles_executable.subspan(caller_offset, caller_size)))
+            != caller_sha
+        || to_hex(sha256(exact_titles_executable.subspan(helper_offset, helper_size)))
+            != helper_sha) {
+        throw std::runtime_error("Detached Eon title INT 33 reset at $1c64");
+    }
+    // The source helper span was hash-checked above. Compare loaded memory
+    // directly with that admitted span without embedding executable bytes.
+    for (std::size_t index = 0; index < caller_size; ++index) {
+        const auto address = static_cast<std::uint16_t>(0x1c54U + index);
+        if (runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+                child_code_segment_, address})
+            != exact_titles_executable[caller_offset + index]) {
+            throw std::runtime_error("Title INT 33 caller is not the loaded TITLES.EXE code");
+        }
+    }
+    for (std::size_t index = 0; index < helper_size; ++index) {
+        const auto address = static_cast<std::uint16_t>(0x0916U + index);
+        if (runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+                child_code_segment_, address}) != exact_titles_executable[helper_offset + index]) {
+            throw std::runtime_error("Title INT 33 helper is not the loaded TITLES.EXE code");
+        }
+    }
+
+    // Eon exposes a two-button logical mouse to native game input. This
+    // declared host policy is not an observed DOS mouse-driver response.
+    auto next = *this;
+    next.effects_.insert(next.effects_.end(), {{0x1c64,"CALL_TARGET",0x0916},
+        {0x0916,"AX",0},{0x0919,"INT33_FUNCTION",0},
+        {0x0919,"EON_AX",eon_mouse_present_ax},
+        {0x0919,"EON_BX_BUTTONS",eon_logical_mouse_buttons},
+        {0x091b,"RET_TARGET",0x1c67}});
+    next.eon_mouse_reset_completed_ = true;
+    next.eon_mouse_reset_ax_ = eon_mouse_present_ax;
+    next.eon_mouse_reset_button_count_ = eon_logical_mouse_buttons;
+    next.last_sequence_ = sequence;
+    next.continuation_address_ = 0x1c67U;
+    next.state_ = MillenniumDosTitleInitializationState::
+        descriptor_loop_mouse_reset_complete_boundary;
+    *this = std::move(next);
+}
+
+void MillenniumDosTitleInitializationSession::advance_eon_owned_title_exit_jump(
+    const std::uint64_t sequence,
+    const std::span<const std::uint8_t> exact_titles_executable,
+    NativeRuntimeMemory& runtime_memory) {
+    constexpr std::string_view title_sha =
+        "3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6";
+    constexpr std::string_view caller_sha =
+        "d0981a03e0f8fdc9449e080668b7808952a48d0d3de4beb3a528ba5fc0f05951";
+    constexpr std::size_t caller_offset = 0x1b54U;
+    constexpr std::size_t caller_size = 22U;
+    constexpr std::size_t jump_offset = 0x1b67U;
+    constexpr std::uint16_t jump_address = 0x1c67U;
+    constexpr std::uint16_t target_address = 0x1a0fU;
+    if (sequence != last_sequence_ + 1U
+        || state_ != MillenniumDosTitleInitializationState::
+            descriptor_loop_mouse_reset_complete_boundary
+        || continuation_address_ != jump_address
+        || !eon_mouse_reset_completed_
+        || eon_mouse_reset_ax_ != std::optional<std::uint16_t>{0xffff}
+        || eon_mouse_reset_button_count_ != std::optional<std::uint16_t>{2}
+        || exact_titles_executable.size() != 7022U
+        || to_hex(sha256(exact_titles_executable)) != title_sha
+        || to_hex(sha256(exact_titles_executable.subspan(caller_offset, caller_size)))
+            != caller_sha
+        || exact_titles_executable[jump_offset] != 0xe9U) {
+        throw std::runtime_error("Detached Eon title exit jump at $1c67");
+    }
+    const auto displacement = static_cast<std::int16_t>(
+        static_cast<std::uint16_t>(exact_titles_executable[jump_offset + 1U])
+        | (static_cast<std::uint16_t>(exact_titles_executable[jump_offset + 2U]) << 8U));
+    const auto resolved_target = static_cast<std::uint16_t>(
+        static_cast<int>(jump_address) + 3 + static_cast<int>(displacement));
+    if (resolved_target != target_address) {
+        throw std::runtime_error("TITLES.EXE exit jump no longer resolves to $1a0f");
+    }
+    for (std::size_t index = 0; index < caller_size; ++index) {
+        const auto address = static_cast<std::uint16_t>(0x1c54U + index);
+        if (runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+                child_code_segment_, address})
+            != exact_titles_executable[caller_offset + index]) {
+            throw std::runtime_error("Title exit jump caller is not loaded TITLES.EXE code");
+        }
+    }
+    auto next = *this;
+    next.effects_.push_back({jump_address,"JMP_TARGET",target_address});
+    next.last_sequence_ = sequence;
+    next.continuation_address_ = target_address;
+    next.state_ = MillenniumDosTitleInitializationState::descriptor_loop_exit_stub_boundary;
+    *this = std::move(next);
+}
+
+void MillenniumDosTitleInitializationSession::advance_eon_owned_title_exit_timer_vector_restore(
+    const std::uint64_t sequence,
+    const std::span<const std::uint8_t> exact_titles_executable,
+    NativeRuntimeMemory& runtime_memory) {
+    constexpr std::string_view title_sha =
+        "3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6";
+    constexpr std::string_view caller_sha =
+        "b8160617c570a0dafcfea4e57187b7dd9182ced8da1153f6f77c63d5e7fe6a88";
+    constexpr std::string_view helper_sha =
+        "ce2628e10b593ae254e5f276b882f2983bdc945c7a7667e913212191cf428b09";
+    constexpr std::size_t caller_offset = 0x190fU;
+    constexpr std::size_t caller_size = 11U;
+    constexpr std::size_t helper_offset = 0x102eU;
+    constexpr std::size_t helper_size = 32U;
+    constexpr std::uint16_t exit_stub_address = 0x1a0fU;
+    constexpr std::uint16_t helper_address = 0x112eU;
+    constexpr std::uint16_t dos_interrupt_address = 0x1a12U;
+    if (sequence != last_sequence_ + 1U
+        || state_ != MillenniumDosTitleInitializationState::descriptor_loop_exit_stub_boundary
+        || continuation_address_ != exit_stub_address
+        || !eon_timer_vector_policy_applied_
+        || !eon_mouse_reset_completed_
+        || !eon_title_exit_code_initialized_
+        || eon_title_exit_timer_vector_restored_
+        || exact_titles_executable.size() != 7022U
+        || to_hex(sha256(exact_titles_executable)) != title_sha
+        || to_hex(sha256(exact_titles_executable.subspan(caller_offset, caller_size)))
+            != caller_sha
+        || to_hex(sha256(exact_titles_executable.subspan(helper_offset, helper_size)))
+            != helper_sha) {
+        throw std::runtime_error("Detached Eon title timer-vector restore at $1a0f");
+    }
+    const auto read_word = [&runtime_memory](const std::uint16_t segment,
+        const std::uint16_t offset) -> std::optional<std::uint16_t> {
+        const auto low = runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+            segment, offset});
+        const auto high = runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+            segment, static_cast<std::uint16_t>(offset + 1U)});
+        if (!low || !high) return std::nullopt;
+        return static_cast<std::uint16_t>(*low
+            | (static_cast<std::uint16_t>(*high) << 8U));
+    };
+    for (std::size_t index = 0; index < caller_size; ++index) {
+        const auto address = static_cast<std::uint16_t>(exit_stub_address + index);
+        if (runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+                child_code_segment_, address})
+            != exact_titles_executable[caller_offset + index]) {
+            throw std::runtime_error("Title exit caller is not loaded TITLES.EXE code");
+        }
+    }
+    for (std::size_t index = 0; index < helper_size; ++index) {
+        const auto address = static_cast<std::uint16_t>(helper_address + index);
+        if (runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+                child_code_segment_, address})
+            != exact_titles_executable[helper_offset + index]) {
+            throw std::runtime_error("Timer restore helper is not loaded TITLES.EXE code");
+        }
+    }
+    const auto flag = runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+        child_code_segment_, 0x112cU});
+    const auto saved_offset = read_word(child_code_segment_, 0x10dcU);
+    const auto saved_segment = read_word(child_code_segment_, 0x10deU);
+    const auto destination_offset = read_word(child_code_segment_, 0x10e0U);
+    const auto destination_segment = read_word(child_code_segment_, 0x10e2U);
+    const auto active_offset = read_word(0, 0x0070U);
+    const auto active_segment = read_word(0, 0x0072U);
+    if (flag != std::optional<std::uint8_t>{1}
+        || saved_offset != std::optional<std::uint16_t>{0}
+        || saved_segment != std::optional<std::uint16_t>{0}
+        || destination_offset != std::optional<std::uint16_t>{0x0070}
+        || destination_segment != std::optional<std::uint16_t>{0}
+        || active_offset != std::optional<std::uint16_t>{0x11d8}
+        || active_segment != std::optional<std::uint16_t>{child_code_segment_}) {
+        throw std::runtime_error("Eon timer-vector restore no longer matches live title memory");
+    }
+    auto next = *this;
+    NativeRuntimeEffectBatch batch{
+        "millennium-dos-title-eon-exit-timer-vector-restore-"
+            + std::to_string(child_code_segment_) + "-" + std::to_string(sequence), true,
+        {{1,{NativeRuntimeAddressSpace::dos_segmented,0,0x0070U},
+            MemoryTransferElementWidth::word,NativeRuntimeByteOrder::little_endian,*saved_offset},
+         {2,{NativeRuntimeAddressSpace::dos_segmented,0,0x0072U},
+            MemoryTransferElementWidth::word,NativeRuntimeByteOrder::little_endian,*saved_segment},
+         {3,{NativeRuntimeAddressSpace::dos_segmented,child_code_segment_,0x112cU},
+            MemoryTransferElementWidth::byte,NativeRuntimeByteOrder::little_endian,0}}};
+    auto memory = runtime_memory;
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted)
+        throw std::runtime_error("Eon timer-vector restore transaction failed: " + applied.error);
+    next.memory_effects_.insert(next.memory_effects_.end(), {
+        {0x1142,0x0070,MillenniumDosTitleInitializationEffectWidth::word,*saved_offset,0,true},
+        {0x1143,0x0072,MillenniumDosTitleInitializationEffectWidth::word,*saved_segment,0,true},
+        {0x1146,0x112c,MillenniumDosTitleInitializationEffectWidth::byte,0}});
+    next.effects_.insert(next.effects_.end(), {{exit_stub_address,"CALL_TARGET",helper_address},
+        {0x1134,"CS_FLAG112C",1},{0x113b,"SI",0x10dc},{0x113e,"ES",0},
+        {0x113e,"DI",0x0070},{0x1142,"IVT_WRITE16",*saved_offset},
+        {0x1143,"IVT_WRITE16",*saved_segment},{0x1146,"CS_WRITE8",0},
+        {0x114d,"RET_TARGET",dos_interrupt_address}});
+    next.eon_title_exit_timer_vector_restored_ = true;
+    next.last_sequence_ = sequence;
+    next.continuation_address_ = dos_interrupt_address;
+    next.state_ = MillenniumDosTitleInitializationState::
+        descriptor_loop_exit_vector_restore_boundary;
+    *this = std::move(next);
+    runtime_memory = std::move(memory);
+}
+
+void MillenniumDosTitleInitializationSession::advance_eon_owned_title_exit_dos_register_setup(
+    const std::uint64_t sequence,
+    const std::span<const std::uint8_t> exact_titles_executable,
+    NativeRuntimeMemory& runtime_memory) {
+    constexpr std::string_view title_sha =
+        "3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6";
+    constexpr std::string_view caller_sha =
+        "b8160617c570a0dafcfea4e57187b7dd9182ced8da1153f6f77c63d5e7fe6a88";
+    constexpr std::string_view prefix_sha =
+        "d514ba68ef7246d360f85e4bb13bf822503f60dcd661df18168dfd0f44653e63";
+    constexpr std::size_t caller_offset = 0x190fU;
+    constexpr std::size_t caller_size = 11U;
+    constexpr std::size_t prefix_offset = 0x1912U;
+    constexpr std::size_t prefix_size = 6U;
+    constexpr std::uint16_t prefix_address = 0x1a12U;
+    constexpr std::uint16_t dos_interrupt_address = 0x1a18U;
+    constexpr std::uint16_t dos_exit_ax = 0x4c00U;
+    if (sequence != last_sequence_ + 1U
+        || state_ != MillenniumDosTitleInitializationState::
+            descriptor_loop_exit_vector_restore_boundary
+        || continuation_address_ != prefix_address
+        || !eon_title_exit_timer_vector_restored_
+        || eon_title_exit_dos_interrupt_ax_
+        || exact_titles_executable.size() != 7022U
+        || to_hex(sha256(exact_titles_executable)) != title_sha
+        || to_hex(sha256(exact_titles_executable.subspan(caller_offset, caller_size)))
+            != caller_sha
+        || to_hex(sha256(exact_titles_executable.subspan(prefix_offset, prefix_size)))
+            != prefix_sha) {
+        throw std::runtime_error("Detached Eon title DOS register setup at $1a12");
+    }
+    for (std::size_t index = 0; index < caller_size; ++index) {
+        const auto address = static_cast<std::uint16_t>(0x1a0fU + index);
+        if (runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+                child_code_segment_, address})
+            != exact_titles_executable[caller_offset + index]) {
+            throw std::runtime_error("Title DOS exit caller is not loaded TITLES.EXE code");
+        }
+    }
+    for (std::size_t index = 0; index < prefix_size; ++index) {
+        const auto address = static_cast<std::uint16_t>(prefix_address + index);
+        if (runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+                child_code_segment_, address})
+            != exact_titles_executable[prefix_offset + index]) {
+            throw std::runtime_error("DOS exit register setup is not loaded TITLES.EXE code");
+        }
+    }
+    const auto exit_code = runtime_memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+        child_code_segment_, 0x1a0eU});
+    if (exit_code != std::optional<std::uint8_t>{0})
+        throw std::runtime_error("Title DOS exit code differs from its owned CS:$1a0e byte");
+
+    auto next = *this;
+    next.effects_.insert(next.effects_.end(), {{prefix_address,"AL",*exit_code},
+        {0x1a16,"AH",0x004c},{dos_interrupt_address,"INT21_FUNCTION",0x4c}});
+    next.eon_title_exit_dos_interrupt_ax_ = dos_exit_ax;
+    next.last_sequence_ = sequence;
+    next.continuation_address_ = dos_interrupt_address;
+    next.state_ = MillenniumDosTitleInitializationState::
+        descriptor_loop_exit_dos_interrupt_boundary;
+    *this = std::move(next);
+}
+
 void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller(
     const std::uint64_t sequence, const std::uint64_t expected_generation,
     const std::span<const std::uint8_t> exact_titles_executable,
@@ -252,13 +1146,30 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller(
         0x1768, 0x000f, 0, runtime_memory);
 }
 
+void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_loading_string_glyph_iteration(
+    const std::uint64_t sequence, const std::uint64_t expected_generation,
+    const std::span<const std::uint8_t> exact_titles_executable,
+    const std::span<const std::uint8_t> exact_ega_driver,
+    const std::uint16_t exact_ega_driver_segment, const unsigned glyph_index,
+    NativeRuntimeMemory& runtime_memory) {
+    if (glyph_index >= 15U) {
+        throw std::runtime_error("Millennium EGA loading-string glyph index exceeds its loop");
+    }
+    const auto row = static_cast<std::uint16_t>(0x1768U + 4U * glyph_index);
+    const auto remaining = static_cast<std::uint16_t>(15U - glyph_index);
+    advance_eon_owned_ega_draw_caller_iteration(sequence,expected_generation,
+        exact_titles_executable,exact_ega_driver,exact_ega_driver_segment,
+        row,remaining,glyph_index,runtime_memory,glyph_index);
+}
+
 void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller_iteration(
     const std::uint64_t sequence, const std::uint64_t expected_generation,
     const std::span<const std::uint8_t> exact_titles_executable,
     const std::span<const std::uint8_t> exact_ega_driver,
     const std::uint16_t exact_ega_driver_segment,
     const std::uint16_t row_si, const std::uint16_t row_cx,
-    const unsigned row_index, NativeRuntimeMemory& runtime_memory) {
+    const unsigned row_index, NativeRuntimeMemory& runtime_memory,
+    const std::optional<unsigned> loading_string_glyph_index) {
     constexpr std::string_view expected_title_sha =
         "3cc57f2b12a0da44dd43220f44f06a05b9e3f009bcf008b7bb87622a5988cbe6";
     constexpr std::size_t draw_helper_file_offset = 0x1612U;
@@ -274,6 +1185,14 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller_
     constexpr std::uint16_t draw_table_segment_offset = 0x1768U;
     constexpr std::string_view expected_draw_table_sha =
         "9c40c1fa63248237383703aa0aaf6659630e8d4fb48bc6ddd1c633ed4d26846f";
+    constexpr std::size_t loading_helper_file_offset = 0x17b7U;
+    constexpr std::size_t loading_helper_size = 0x40U;
+    constexpr std::string_view expected_loading_helper_sha =
+        "5dd6c91b71a610f979519a1e500f906aff34cdc707fabef9688ebb1526e83927";
+    constexpr std::size_t loading_string_file_offset = 0x1784U;
+    constexpr std::size_t loading_string_size = 16U;
+    constexpr std::string_view expected_loading_string_sha =
+        "1db412f70481caefc39f1fd0d330b05cef0638ce34735f44d6ec56e7b2318594";
     constexpr std::size_t draw_call_offset = 0x193aU - 0x0100U;
     constexpr std::size_t draw_call_size = 3;
     constexpr std::string_view expected_draw_call_sha =
@@ -285,8 +1204,22 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller_
         "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a";
     constexpr std::size_t function_six_table_entry = 0x2c;
     constexpr std::uint16_t function_six_handler = 0x08a6;
-    const bool first_row = row_index == 0;
-    const bool valid_entry = first_row
+    const bool loading_string_glyph = loading_string_glyph_index.has_value();
+    const auto glyph_index = static_cast<unsigned>(loading_string_glyph_index.value_or(0U));
+    const bool first_row = !loading_string_glyph && row_index == 0;
+    const bool valid_loading_glyph_entry = loading_string_glyph
+        && glyph_index < 15U && row_index == glyph_index
+        && row_si == static_cast<std::uint16_t>(draw_table_segment_offset + 4U * glyph_index)
+        && row_cx == 15U - glyph_index
+        && eon_loading_string_next_glyph_index_ == glyph_index
+        && state_ == MillenniumDosTitleInitializationState::descriptor_loop_loading_string_boundary
+        && continuation_address_ == static_cast<std::uint16_t>(glyph_index == 0U ? 0x18b7U : 0x18bdU)
+        && (glyph_index == 0U
+            ? !eon_ega_draw_caller_
+            : eon_ega_draw_caller_ && eon_ega_draw_caller_->loading_string_glyph
+                && eon_ega_draw_caller_->loading_string_glyph_index + 1U == glyph_index
+                && eon_ega_draw_caller_->eon_draw_loop_tail_completed);
+    const bool valid_outer_draw_entry = !loading_string_glyph && (first_row
         ? state_ == MillenniumDosTitleInitializationState::descriptor_loop_draw_helper_boundary
             && !eon_ega_draw_caller_ && row_si == draw_table_segment_offset && row_cx == 15
         : state_ == MillenniumDosTitleInitializationState::descriptor_loop_function_six_call_boundary
@@ -295,17 +1228,24 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller_
             && eon_ega_draw_caller_->eon_draw_loop_next_si == row_si
             && eon_ega_draw_caller_->eon_draw_loop_next_cx == row_cx
             && row_si == static_cast<std::uint16_t>(draw_table_segment_offset + 4U * row_index)
-            && row_cx == 15U - row_index;
+            && row_cx == 15U - row_index);
+    const bool valid_entry = valid_loading_glyph_entry || valid_outer_draw_entry;
     if (!valid_entry || row_index >= 15
         || sequence != last_sequence_ + 1U || expected_generation == 0
+        || exact_titles_executable.size() != 7'022
+        || to_hex(sha256(exact_titles_executable)) != expected_title_sha
         || !eon_ega_retrace_result_
         || eon_ega_retrace_result_->generation != expected_generation
         || eon_ega_retrace_result_->provenance
             != MillenniumDosTitleEgaRetraceEonProvenance::host_display_tick
         || eon_ega_retrace_result_->host_vblank_tick == 0
         || (first_row && continuation_address_ != 0x193a)
-        || exact_titles_executable.size() != 7'022
-        || to_hex(sha256(exact_titles_executable)) != expected_title_sha
+        || (loading_string_glyph
+            && (exact_titles_executable.size() - loading_helper_file_offset < loading_helper_size
+                || to_hex(sha256(exact_titles_executable.subspan(
+                    loading_helper_file_offset,loading_helper_size))) != expected_loading_helper_sha
+                || to_hex(sha256(exact_titles_executable.subspan(
+                    loading_string_file_offset,loading_string_size))) != expected_loading_string_sha))
         || exact_titles_executable.size() - draw_helper_file_offset < draw_helper_size
         || to_hex(sha256(exact_titles_executable.subspan(
             draw_helper_file_offset, draw_helper_size))) != expected_draw_helper_sha
@@ -343,20 +1283,47 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller_
         return static_cast<std::uint16_t>(*low
             | (static_cast<std::uint16_t>(*high) << 8U));
     };
-    const auto timer_counter = read_word(0x1181);
-    const auto selector_state = read_word(0x18f7);
-    if (!timer_counter || !selector_state)
-        throw std::runtime_error("Eon EGA draw caller lacks owned selector state");
-    const auto selector_address = static_cast<std::uint16_t>(
-        (*timer_counter + *selector_state) & 0x03ffU);
-    const auto selector_byte = read_byte(selector_address);
-    if (!selector_byte)
-        throw std::runtime_error("Eon EGA draw caller lacks its owned selector-table byte");
-
-    auto selector = static_cast<std::uint8_t>(*selector_byte & 0x3fU);
-    while (selector >= 0x24U)
-        selector = static_cast<std::uint8_t>(selector - 0x18U);
-    selector = static_cast<std::uint8_t>(selector + 1U);
+    std::uint16_t timer_counter_value = 0;
+    std::uint16_t selector_state_value = 0;
+    std::uint16_t selector_address = 0;
+    std::uint8_t selector_byte_value = 0;
+    std::uint8_t selector = 0;
+    if (loading_string_glyph) {
+        const auto text_address = static_cast<std::uint16_t>(0x1884U + glyph_index);
+        const auto text_byte = read_byte(text_address);
+        const auto expected_text_byte = exact_titles_executable[
+            loading_string_file_offset + glyph_index];
+        if (!text_byte || *text_byte != expected_text_byte)
+            throw std::runtime_error("Eon loading-string source byte is not owned in CS");
+        selector_address = text_address;
+        selector_byte_value = *text_byte;
+        if (*text_byte == 0x20U) {
+            selector = 1U;
+        } else if (*text_byte >= 0x41U && *text_byte <= 0x5aU) {
+            selector = static_cast<std::uint8_t>(*text_byte - 0x41U + 2U);
+        } else if (*text_byte >= 0x30U && *text_byte <= 0x39U) {
+            selector = static_cast<std::uint8_t>(*text_byte - 0x30U + 0x1cU);
+        } else {
+            throw std::runtime_error("Unsupported byte in the admitted loading-string glyph loop");
+        }
+    } else {
+        const auto timer_counter = read_word(0x1181);
+        const auto selector_state = read_word(0x18f7);
+        if (!timer_counter || !selector_state)
+            throw std::runtime_error("Eon EGA draw caller lacks owned selector state");
+        timer_counter_value = *timer_counter;
+        selector_state_value = *selector_state;
+        selector_address = static_cast<std::uint16_t>(
+            (timer_counter_value + selector_state_value) & 0x03ffU);
+        const auto source_selector_byte = read_byte(selector_address);
+        if (!source_selector_byte)
+            throw std::runtime_error("Eon EGA draw caller lacks its owned selector-table byte");
+        selector_byte_value = *source_selector_byte;
+        selector = static_cast<std::uint8_t>(*source_selector_byte & 0x3fU);
+        while (selector >= 0x24U)
+            selector = static_cast<std::uint8_t>(selector - 0x18U);
+        selector = static_cast<std::uint8_t>(selector + 1U);
+    }
     const auto buffer_offset = static_cast<std::uint16_t>(
         static_cast<std::uint16_t>(selector) * 0x0170U);
     // The first $1917 iteration sets SI=$1768.  $1712 preserves SI and jumps
@@ -395,8 +1362,10 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller_
         next.memory_effects_.push_back({instruction, offset,
             MillenniumDosTitleInitializationEffectWidth::word, value});
     };
-    // $1904 mutates the selector state before $1712 begins.
-    append_word_write(0x1904, 0x18f7, selector_address);
+    // The title draw caller stores its state at $1904; the loading-string
+    // helper arrives at $1712 directly and does not touch $18f7.
+    if (!loading_string_glyph)
+        append_word_write(0x1904, 0x18f7, selector_address);
     // $171a records the selector's source-buffer displacement.
     append_word_write(0x171a, 0x1341, buffer_offset);
 
@@ -492,7 +1461,12 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller_
         if (*attribute == 0) function_six_flags |= 0x0040U;
         if ((std::popcount(*attribute) % 2) == 0) function_six_flags |= 0x0004U;
         if ((*attribute & 0x80U) != 0) function_six_flags |= 0x0080U;
-        constexpr std::uint16_t dispatcher_stack_pointer = 0xd9e6;
+        const auto outer_pass = static_cast<std::uint16_t>(
+            next.eon_draw_outer_pass_base_ + next.eon_draw_outer_pass_count_);
+        const auto call_stack_pointer = static_cast<std::uint16_t>(
+            loading_string_glyph || outer_pass >= 5U ? 0xd9f6U : 0xd9f8U);
+        const auto dispatcher_stack_pointer = static_cast<std::uint16_t>(
+            call_stack_pointer - 18U);
         if (dispatcher_stack_pointer < 2U) {
             throw std::runtime_error("Unsupported Eon EGA dispatcher stack entry");
         }
@@ -519,7 +1493,7 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller_
     }
     next.eon_ega_draw_caller_ = MillenniumDosTitleEgaDrawCallerCheckpoint{
         expected_generation, next.eon_ega_retrace_result_->host_vblank_tick,
-        *timer_counter, *selector_state, selector_address, *selector_byte,
+        timer_counter_value, selector_state_value, selector_address, selector_byte_value,
         selector_address < 0x0100
             ? MillenniumDosTitleEgaSelectorByteProvenance::eon_com_psp
             : MillenniumDosTitleEgaSelectorByteProvenance::eon_loaded_com_image,
@@ -529,7 +1503,12 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller_
         true,
         first_dimension.has_value() && second_dimension.has_value(),
         0x1764,0x0122,0x0127,0x0006,
-        child_code_segment_,0xd9f8,0xd9e6,0x0000,
+        child_code_segment_,static_cast<std::uint16_t>(loading_string_glyph
+            || next.eon_draw_outer_pass_base_ + next.eon_draw_outer_pass_count_ >= 5U
+            ? 0xd9f6U : 0xd9f8U),
+        static_cast<std::uint16_t>((loading_string_glyph
+            || next.eon_draw_outer_pass_base_ + next.eon_draw_outer_pass_count_ >= 5U
+            ? 0xd9f6U : 0xd9f8U) - 18U),function_six_handler_sp,
         static_cast<std::uint16_t>(function_six_table_entry),function_six_handler,false};
     next.eon_ega_draw_caller_->eon_draw_loop_iteration =
         static_cast<std::uint16_t>(row_index);
@@ -538,6 +1517,13 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller_
     next.eon_ega_draw_caller_->eon_draw_loop_outer_pass =
         static_cast<std::uint16_t>(next.eon_draw_outer_pass_base_
             + next.eon_draw_outer_pass_count_);
+    next.eon_ega_draw_caller_->loading_string_glyph = loading_string_glyph;
+    if (loading_string_glyph) {
+        next.eon_ega_draw_caller_->loading_string_glyph_index =
+            static_cast<std::uint8_t>(glyph_index);
+        next.eon_ega_draw_caller_->loading_string_character = selector_byte_value;
+        next.eon_ega_draw_caller_->loading_string_selector = selector;
+    }
     next.eon_ega_draw_caller_->eon_function_six_handler_initial_sp = function_six_handler_sp;
     next.eon_ega_draw_caller_->eon_function_six_next_instruction = function_six_next_instruction;
     next.eon_ega_draw_caller_->eon_function_six_descriptor_x = function_six_x;
@@ -560,10 +1546,17 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_caller_
             descriptor_loop_draw_source_boundary;
     }
     next.effects_.reserve(next.effects_.size() + 24);
-    next.effects_.insert(next.effects_.end(), {{0x191c,"SI",row_si},
-        {0x18f9,"AX",selector_address},{0x1909,"AL",*selector_byte},
-        {0x190b,"AX",selector},{0x1924,"AL",selector},
-        {0x1712,"AX",buffer_offset},{0x171e,"SI",row_si},
+    if (loading_string_glyph) {
+        next.effects_.insert(next.effects_.end(), {{0x18be,"LODSB",selector_byte_value},
+            {0x18df,"AL_SELECTOR",selector},{0x18e3,"SI",row_si},
+            {0x18e5,"CALL_TARGET",0x1712},{0x1713,"PUSH_SI",row_si},
+            {0x171a,"AX_BUFFER_OFFSET",buffer_offset},{0x171e,"POP_SI",row_si}});
+    } else {
+        next.effects_.insert(next.effects_.end(), {{0x191c,"SI",row_si},
+            {0x18f9,"AX",selector_address},{0x1909,"AL",selector_byte_value},
+            {0x190b,"AX",selector},{0x1924,"AL",selector}});
+    }
+    next.effects_.insert(next.effects_.end(), {{0x1712,"AX",buffer_offset},{0x171e,"SI",row_si},
         {0x1720,"DS",child_code_segment_},{0x1722,"ES",child_code_segment_},
         {0x174a,"AX",*first_table_word},{0x174a,"SI",static_cast<std::uint16_t>(row_si + 2U)},
         {0x174f,"AX",*second_table_word},{0x174f,"SI",static_cast<std::uint16_t>(row_si + 4U)},
@@ -667,8 +1660,8 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_function_six
     const auto& caller = *next.eon_ega_draw_caller_;
     const auto descriptor_es = caller.required_source_segment;
     constexpr std::uint16_t descriptor_bx = 0x1349;
-    constexpr std::uint16_t handler_sp = 0xd9e4;
-    constexpr std::uint16_t stack_after_pushf = 0xd9e2;
+    const auto handler_sp = caller.eon_function_six_handler_initial_sp;
+    const auto stack_after_pushf = static_cast<std::uint16_t>(handler_sp - 2U);
     const auto attribute = read_word(descriptor_es, static_cast<std::uint16_t>(descriptor_bx + 0x12U));
     if (!attribute || static_cast<std::uint8_t>(*attribute) != caller.eon_function_six_attribute
         || read_word(descriptor_es, descriptor_bx) != 0x133d
@@ -1648,6 +2641,10 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_loop_ta
         "780b482cea1ea1015d840054b79cac974fe570382f49bc4abd93e2457544d2ca";
     constexpr std::string_view draw_helper_sha =
         "073684a388877e8cb3ffa5184e1dbd7d4a8e1d965487ea0e074106fd71fe61e1";
+    constexpr std::string_view loading_helper_sha =
+        "5dd6c91b71a610f979519a1e500f906aff34cdc707fabef9688ebb1526e83927";
+    constexpr std::string_view loading_string_sha =
+        "1db412f70481caefc39f1fd0d330b05cef0638ce34735f44d6ec56e7b2318594";
     constexpr std::string_view title_wrapper_sha =
         "5d17daad68e9062dc6852ae76740db4afdcb81555ba9fb7d15d4e4aa8d088175";
     constexpr std::string_view expected_ega_driver_sha =
@@ -1673,10 +2670,15 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_loop_ta
     if (active_caller.generation != expected_generation
         || active_caller.eon_draw_loop_tail_completed)
         throw std::runtime_error("Eon EGA draw-loop generation or tail state is detached");
+    const auto expected_call_sp = static_cast<std::uint16_t>(
+        active_caller.loading_string_glyph || active_caller.eon_draw_loop_outer_pass >= 5U
+            ? 0xd9f6U : 0xd9f8U);
+    const auto expected_dispatch_sp = static_cast<std::uint16_t>(expected_call_sp - 18U);
     if (active_caller.eon_call_stack_segment != child_code_segment_
-        || active_caller.eon_call_stack_pointer != 0xd9f8
-        || active_caller.eon_dispatch_stack_pointer != 0xd9e6
-        || active_caller.eon_function_six_handler_initial_sp != 0xd9e4)
+        || active_caller.eon_call_stack_pointer != expected_call_sp
+        || active_caller.eon_dispatch_stack_pointer != expected_dispatch_sp
+        || active_caller.eon_function_six_handler_initial_sp
+            != static_cast<std::uint16_t>(expected_dispatch_sp - 2U))
         throw std::runtime_error("Eon EGA draw-loop shadow stack does not match the caller");
     if (active_caller.table_word_zero != static_cast<std::uint16_t>(
             0x001cU + 0x12U * active_caller.eon_draw_loop_iteration)
@@ -1696,6 +2698,11 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_loop_ta
             != outer_loop_tail_sha
         || to_hex(sha256(exact_titles_executable.subspan(0x1612U, 0x56U)))
             != draw_helper_sha
+        || (active_caller.loading_string_glyph
+            && (to_hex(sha256(exact_titles_executable.subspan(0x17b7U,0x40U)))
+                    != loading_helper_sha
+                || to_hex(sha256(exact_titles_executable.subspan(0x1784U,0x10U)))
+                    != loading_string_sha))
         || to_hex(sha256(exact_titles_executable.subspan(0x22U, 13U)))
             != title_wrapper_sha
         || exact_ega_driver.size() != 4'632
@@ -1704,7 +2711,7 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_loop_ta
         || exact_ega_driver[0x09fdU] != 0xc3U)
         throw std::runtime_error("Detached Eon EGA draw-loop media spans");
 
-    // At $1764 the title helper's exact local calls leave SP=$d9f8. Track the
+    // At $1764 the caller's exact pushes and CALLs determine SP. Track the
     // wrapper CALL, five saved registers, INT frame, dispatcher CALL, handler
     // RET, IRET, wrapper pops/RET, and helper RET as Eon shadow-stack effects.
     // No bytes are read from or written to guest stack memory here.
@@ -1732,16 +2739,61 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_loop_ta
     for (unsigned index = 0; index < 5; ++index) apply_stack_delta(2);
     apply_stack_delta(2); // Wrapper RET at $012e to $1767.
     caller.eon_draw_loop_sp_at_wrapper_ret = shadow_sp;
-    apply_stack_delta(2); // Helper RET at $1767 to $1929.
+    apply_stack_delta(2); // RET at $1767 to its hash-bound caller continuation.
     caller.eon_draw_loop_sp_at_helper_ret = shadow_sp;
-    if (shadow_sp != 0xd9faU)
-        throw std::runtime_error("Eon EGA shadow return chain did not reach caller SI");
+    if (shadow_sp != static_cast<std::uint16_t>(caller.eon_call_stack_pointer + 2U))
+        throw std::runtime_error("Eon EGA shadow return chain did not reach its caller frame");
     caller.eon_draw_loop_sp_at_loop_tail = shadow_sp;
     caller.eon_draw_loop_tail_completed = true;
     caller.eon_draw_loop_return_chain_completed = true;
     caller.eon_draw_loop_shadow_stack_segment = child_code_segment_;
     caller.eon_draw_loop_saved_si_address = static_cast<std::uint16_t>(
         caller.eon_call_stack_pointer + 2U);
+    if (active_caller.loading_string_glyph) {
+        const auto glyph_index = static_cast<unsigned>(
+            active_caller.loading_string_glyph_index);
+        if (glyph_index >= 15U
+            || glyph_index != eon_loading_string_next_glyph_index_
+            || active_caller.eon_draw_loop_row_index != glyph_index
+            || active_caller.loading_string_character
+                != exact_titles_executable[0x1784U + glyph_index])
+            throw std::runtime_error("Eon loading-string glyph return is detached from its character");
+        const auto saved_si = static_cast<std::uint16_t>(0x1885U + glyph_index);
+        const auto saved_bx = static_cast<std::uint16_t>(0x1768U + 4U * glyph_index);
+        const auto saved_cx = static_cast<std::uint16_t>(15U - glyph_index);
+        caller.eon_draw_loop_saved_bx_address = static_cast<std::uint16_t>(
+            caller.eon_call_stack_pointer + 4U);
+        caller.eon_draw_loop_saved_cx_address = static_cast<std::uint16_t>(
+            caller.eon_call_stack_pointer + 6U);
+        caller.eon_draw_loop_saved_si = saved_si;
+        caller.eon_draw_loop_saved_bx = saved_bx;
+        caller.eon_draw_loop_saved_cx = saved_cx;
+        caller.eon_draw_loop_next_si = saved_si;
+        caller.eon_draw_loop_next_bx = static_cast<std::uint16_t>(saved_bx + 4U);
+        caller.eon_draw_loop_next_cx = static_cast<std::uint16_t>(saved_cx - 1U);
+        caller.eon_draw_loop_next_sp = static_cast<std::uint16_t>(shadow_sp + 6U);
+        caller.eon_draw_loop_next_instruction = glyph_index == 14U ? 0x18f0U : 0x18bdU;
+        caller.eon_draw_loop_iteration = static_cast<std::uint16_t>(eon_ega_draw_rows_.size() + 1U);
+        caller.eon_draw_loop_row_index = static_cast<std::uint16_t>(glyph_index);
+        next.eon_ega_draw_rows_.push_back(caller);
+        next.eon_ega_loading_glyphs_.push_back(caller);
+        ++next.eon_loading_string_next_glyph_index_;
+        next.effects_.insert(next.effects_.end(), {
+            {0x18e8,"EON_SHADOW_POP_SI",saved_si},
+            {0x18e9,"EON_SHADOW_POP_BX",saved_bx},
+            {0x18ea,"BX",static_cast<std::uint16_t>(saved_bx + 4U)},
+            {0x18ed,"EON_SHADOW_POP_CX",saved_cx},
+            {0x18ee,"CX",caller.eon_draw_loop_next_cx},
+            {0x18ee,"NEXT_IP",caller.eon_draw_loop_next_instruction}});
+        next.last_sequence_ = sequence;
+        next.continuation_address_ = caller.eon_draw_loop_next_instruction;
+        next.state_ = glyph_index == 14U
+            ? MillenniumDosTitleInitializationState::descriptor_loop_loading_string_terminator_boundary
+            : MillenniumDosTitleInitializationState::descriptor_loop_loading_string_boundary;
+        *this = std::move(next);
+        return;
+    }
+    caller.eon_draw_loop_saved_bx_address = 0;
     caller.eon_draw_loop_saved_cx_address = static_cast<std::uint16_t>(
         caller.eon_call_stack_pointer + 4U);
     const auto row_index = active_caller.eon_draw_loop_row_index;
@@ -1757,6 +2809,7 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_loop_ta
     caller.eon_draw_loop_outer_pass = static_cast<std::uint16_t>(
         eon_draw_outer_pass_base_ + eon_draw_outer_pass_count_);
     caller.eon_draw_loop_next_si = static_cast<std::uint16_t>(current_si + 4U);
+    caller.eon_draw_loop_next_bx = 0;
     caller.eon_draw_loop_next_cx = static_cast<std::uint16_t>(current_cx - 1U);
     caller.eon_draw_loop_next_sp = static_cast<std::uint16_t>(shadow_sp + 4U);
     caller.eon_draw_loop_next_instruction =
@@ -1807,7 +2860,7 @@ void MillenniumDosTitleInitializationSession::advance_eon_owned_ega_draw_loop_ta
 void MillenniumDosTitleInitializationSession::advance_descriptor_mode_two_return() {
     const bool initial_eon_p00 = descriptor_loop_owned_
         && descriptor_loop_iteration_ == 0 && eon_p00_payload_decoded_
-        && selected_mode_ == 4;
+        && (selected_mode_ == 1 || selected_mode_ == 4);
     if (!((state_ == MillenniumDosTitleInitializationState::post_descriptor_first_loop_mode_two_returned
             && continuation_address_ == 0x16e8)
         ||(state_ == MillenniumDosTitleInitializationState::post_descriptor_first_loop_mode_four_returned
@@ -1863,9 +2916,14 @@ void MillenniumDosTitleInitializationSession::advance_descriptor_mode_two_return
 }
 bool MillenniumDosTitleInitializationSession::descriptor_loop_can_drive() const {
     if(selected_mode_!=1&&selected_mode_!=2&&selected_mode_!=4)return false;
-    if(descriptor_loop_iteration_==0)
-        return selected_mode_==4 && eon_p00_payload_decoded_
-            && state_==MillenniumDosTitleInitializationState::post_descriptor_first_loop_mode_four_body_boundary;
+    if(descriptor_loop_iteration_==0){
+        if(!eon_p00_payload_decoded_ || (selected_mode_!=1 && selected_mode_!=4))return false;
+        using S=MillenniumDosTitleInitializationState;
+        return state_==S::post_descriptor_first_loop_mode_four_body_boundary
+            || (selected_mode_==1 && (state_==S::post_descriptor_first_loop_mode_one_header_byte_boundary
+                || state_==S::descriptor_mode_one_translation_boundary
+                || state_==S::post_descriptor_next_loop_far_read_boundary));
+    }
     if(descriptor_loop_iteration_>37)return false;
     if(!descriptor_loop_owned_){
         if(descriptor_loop_iteration_!=1)return false;
@@ -2068,7 +3126,7 @@ void MillenniumDosTitleInitializationSession::execute_eon_p00_payload_codec(
     using State = MillenniumDosTitleInitializationState;
     if (eon_p00_payload_decoded_
         || state_ != State::graphics_record_payload_codec_boundary
-        || selected_mode_ != 4
+        || (selected_mode_ != 1 && selected_mode_ != 4)
         || continuation_address_ != 0x1406 || sequence != last_sequence_ + 1U
         || owned_output_segment == 0 || owned_library_segment == 0
         || exact_titles_executable.size() != 7022
@@ -2304,10 +3362,15 @@ MillenniumDosTitleInitializationSession::drive_descriptor_loop_from_title_librar
                 if(next.selected_mode_!=1||next.continuation_address_!=0x14a9
                     ||next.far_byte_boundary_.source_segment!=segment
                     ||next.far_byte_boundary_.source_offset!=offset
-                    ||!output||!output_segment||!length||*length!=368
+                    ||!output||!output_segment||!length||(*length!=368 && *length!=64000)
                     ||static_cast<unsigned>(*output)+*length>0x10000U
                     ||table+256U>library.size()||table+256U>next.title_library_first_read_count_)
-                    throw std::runtime_error("Mode-one translation requires owned record and bounded table");
+                    throw std::runtime_error("Mode-one translation requires owned record and bounded table: record="
+                        +std::to_string(record)+" length="+std::to_string(length.value_or(0))
+                        +" output="+std::to_string(output.value_or(0))+" segment="+std::to_string(output_segment.value_or(0))
+                        +" table="+std::to_string(table)+" source="+std::to_string(segment)
+                        +":"+std::to_string(offset)+" boundary="+std::to_string(next.far_byte_boundary_.source_segment)
+                        +":"+std::to_string(next.far_byte_boundary_.source_offset));
                 next.mode_one_table_file_offset_=table;
                 next.mode_one_translation_offset_=*output;
                 next.mode_one_translation_remaining_=*length;
@@ -2331,15 +3394,19 @@ MillenniumDosTitleInitializationSession::drive_descriptor_loop_from_title_librar
                 const auto output_segment=next.descriptor_cached_local_word(0x010e);
                 if(next.selected_mode_!=1||!output_segment||next.mode_one_translation_remaining_==0)
                     throw std::runtime_error("Missing mode-one translation context");
-                const auto value=memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
-                    *output_segment,next.mode_one_translation_offset_});
-                if(!value)throw std::runtime_error("Mode-one translation source is not initialized");
-                const auto translated=library[next.mode_one_table_file_offset_+*value];
-                next.effects_.insert(next.effects_.end(),{{0x14d0,"AL",*value},{0x14d3,"AL",translated}});
-                next.memory_effects_.push_back({0x14d5,next.mode_one_translation_offset_,
-                    MillenniumDosTitleInitializationEffectWidth::byte,translated,*output_segment,true});
-                ++next.mode_one_translation_offset_;
-                --next.mode_one_translation_remaining_;
+                // XLAT reads a fixed table and STOSB advances through the
+                // owned output. Translate the bounded run in one transaction.
+                const auto count=next.mode_one_translation_remaining_;
+                for(unsigned i=0;i<count;++i){
+                    const auto value=memory.read_byte({NativeRuntimeAddressSpace::dos_segmented,
+                        *output_segment,next.mode_one_translation_offset_});
+                    if(!value)throw std::runtime_error("Mode-one translation source is not initialized");
+                    const auto translated=library[next.mode_one_table_file_offset_+*value];
+                    next.memory_effects_.push_back({0x14d5,next.mode_one_translation_offset_,
+                        MillenniumDosTitleInitializationEffectWidth::byte,translated,*output_segment,true});
+                    ++next.mode_one_translation_offset_;
+                }
+                next.mode_one_translation_remaining_=0;
                 next.effects_.insert(next.effects_.end(),{{0x14d5,"DI",next.mode_one_translation_offset_},
                     {0x14d6,"CX",next.mode_one_translation_remaining_}});
                 next.last_sequence_=sequence;
@@ -2531,7 +3598,7 @@ MillenniumDosTitleInitializationSession::drive_descriptor_loop_from_title_librar
                         add_register_effect(0x1625,"DX",remaining);
                     }
                     const bool rotate_carry=(ah&0x80U)!=0;
-                    ah=static_cast<std::uint8_t>((ah<<1U)|(rotate_carry?1U:0U));
+                    ah=static_cast<std::uint8_t>((static_cast<unsigned>(ah)<<1U)|(rotate_carry?1U:0U));
                     const bool carry=!rotate_carry;
                     if(carry)di=static_cast<std::uint16_t>(di+1U);
                     add_register_effect(0x1628,"AH",ah);
@@ -2682,7 +3749,8 @@ MillenniumDosTitleInitializationSession::drive_descriptor_loop_from_title_librar
             }
             result.observation_count=count+1;
             if(next.state_==S::descriptor_loop_complete_boundary){result.returned=true;break;}
-            if(!next.descriptor_loop_can_drive())throw std::runtime_error("Descriptor loop reached unadmitted operation");
+            if(!next.descriptor_loop_can_drive())throw std::runtime_error("Descriptor loop reached unadmitted operation state="
+                +std::to_string(static_cast<int>(next.state_))+" iteration="+std::to_string(next.descriptor_loop_iteration_));
         }
     }catch(const std::exception& error){result.error=error.what();result.observation_count=0;return result;}
     result.accepted=true;
@@ -5786,15 +6854,13 @@ void MillenniumDosTitleInitializationSession::advance_eon_selected_function_four
     const bool mcga = function_four.driver_kind
         == MillenniumDosVideoDriverKind::mcga
         && function_four.function_address == 0x0815
-        && (function_four.provenance
-                == MillenniumDosVideoDriverEonProvenance::eon_portable_default_mcga
-            || function_four.provenance
-                == MillenniumDosVideoDriverEonProvenance::eon_explicit_profile_preference);
+        && function_four.provenance
+            == MillenniumDosVideoDriverEonProvenance::eon_explicit_profile_preference;
     const bool ega = function_four.driver_kind
         == MillenniumDosVideoDriverKind::ega640
         && function_four.function_address == 0x0c17
-        && function_four.provenance
-            == MillenniumDosVideoDriverEonProvenance::eon_explicit_profile_preference;
+        && (function_four.provenance == MillenniumDosVideoDriverEonProvenance::eon_default_ega640
+            || function_four.provenance == MillenniumDosVideoDriverEonProvenance::eon_explicit_profile_preference);
     if ((!mcga && !ega)
         || !function_four.exact_title_hash_admitted
         || !function_four.exact_driver_hash_admitted
@@ -5832,6 +6898,22 @@ void MillenniumDosTitleInitializationSession::advance_eon_selected_function_four
     state_ = MillenniumDosTitleInitializationState::bios_palette_interrupt_boundary;
 }
 
+void MillenniumDosTitleInitializationSession::advance_eon_post_video_mcga_function_nineteen(
+    const std::uint64_t sequence, const MillenniumDosTitleMcgaFunctionNineteenResult& result) {
+    if (state_ != MillenniumDosTitleInitializationState::post_video_private_interrupt_result_boundary
+        || sequence != last_sequence_ + 1U || !result.generation || !result.driver_segment
+        || result.title_segment != child_code_segment_ || !result.eon_black_dac_prefix
+        || result.count != 255 || result.first_dac_index != 0 || result.dac_writes.size() != 255
+        || boundary_.call_address != 0x1000 || boundary_.function != 0x19
+        || boundary_.record_segment != child_code_segment_ || boundary_.record_offset != 0xfe9)
+        throw std::runtime_error("Detached Eon MCGA title function-$19");
+    eon_mcga_function_nineteen_ = result;
+    effects_.push_back({0x1c14, "AX", 0});
+    continuation_address_ = 0x1c17;
+    last_sequence_ = sequence;
+    state_ = MillenniumDosTitleInitializationState::post_video_followup_call_boundary;
+}
+
 void MillenniumDosTitleInitializationSession::advance_eon_post_video_function_nineteen(
     const std::uint64_t sequence,
     const MillenniumDosVideoFunctionNineteenEonCheckpoint& function_nineteen) {
@@ -5839,8 +6921,9 @@ void MillenniumDosTitleInitializationSession::advance_eon_post_video_function_ni
             post_video_private_interrupt_result_boundary
         || sequence != last_sequence_ + 1U || function_nineteen.generation == 0
         || function_nineteen.driver_kind != MillenniumDosVideoDriverKind::ega640
-        || function_nineteen.driver_provenance
+        || (function_nineteen.driver_provenance
             != MillenniumDosVideoDriverEonProvenance::eon_explicit_profile_preference
+            && function_nineteen.driver_provenance != MillenniumDosVideoDriverEonProvenance::eon_default_ega640)
         || function_nineteen.driver_segment == 0
         || function_nineteen.interrupt_address != 0x0127
         || function_nineteen.request_ax != 0x0019
@@ -6097,6 +7180,12 @@ MillenniumDosTitleInitializationSession::checkpoint() const {
         post_descriptor_observed_record_,title_library_cursor_,title_library_segment_,
         title_library_first_read_count_,title_library_read_index_,
         eon_timer_vector_policy_applied_, eon_keyboard_vector_policy_applied_,
+        eon_keyboard_vector_restore_completed_,
+        eon_title_exit_code_initialized_, eon_title_cleanup_stack_pointer_,
+        eon_mouse_reset_completed_, eon_mouse_reset_ax_,
+        eon_mouse_reset_button_count_,
+        eon_title_exit_timer_vector_restored_,
+        eon_title_exit_dos_interrupt_ax_,
         eon_private_int91_return_
             ? std::optional{eon_private_int91_return_->driver_return_ax} : std::nullopt,
         eon_private_int91_return_
@@ -6113,8 +7202,12 @@ MillenniumDosTitleInitializationSession::checkpoint() const {
         eon_planar_descriptor_iteration_, eon_planar_lookup_file_offset_,
         eon_planar_output_sha256_, eon_planar_outputs_, eon_ega_retrace_result_,
         eon_ega_draw_caller_, eon_ega_draw_rows_,
+        eon_ega_loading_glyphs_, eon_loading_string_next_glyph_index_,
         eon_draw_outer_cx_initial_, eon_draw_outer_cx_remaining_,
-        eon_draw_outer_pass_count_, eon_draw_outer_loop_completed_};
+        eon_draw_outer_pass_count_, eon_draw_outer_loop_completed_, eon_mcga_function_nineteen_,
+        eon_mcga_retrace_result_, eon_mcga_draw_prefix_, eon_mcga_dispatch_setup_, eon_mcga_helper_,
+        eon_mcga_draw_, eon_mcga_draw_bytes_, eon_mcga_loop_tail_,
+        eon_mcga_completed_rows_, eon_mcga_completed_passes_};
 }
 
 } // namespace eon

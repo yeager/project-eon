@@ -85,8 +85,12 @@ public:
     [[nodiscard]] MillenniumDosTitleEgaRetraceTickResult
     tick_millennium_dos_title_ega_retrace(std::uint64_t expected_generation,
         std::uint64_t host_tick);
+    [[nodiscard]] MillenniumDosTitleEgaRetraceTickResult
+    tick_millennium_dos_title_mcga_retrace(std::uint64_t expected_generation,
+        std::uint64_t host_tick);
     [[nodiscard]] ActiveNativeSessionDriveResult
-    drive_active_native_session(std::uint32_t step_limit = 64);
+    drive_active_native_session(std::uint32_t step_limit = 64, bool deuteros_fire_held = false,
+        bool deuteros_right_held = false);
     [[nodiscard]] NativeCodeImageRegistryDiagnostics native_code_image_registry_diagnostics() const;
 
     [[nodiscard]] std::optional<MillenniumDosPresentationSnapshot>
@@ -95,6 +99,12 @@ public:
     millennium_dos_startup_input() const;
     [[nodiscard]] MillenniumDosTitleKeyboardEonResult observe_millennium_dos_sdl_scan_code(
         std::uint8_t set1_scan_code, bool key_down);
+    [[nodiscard]] MillenniumDosGameKeyboardEonResult observe_millennium_dos_game_sdl_scan_code(
+        std::uint8_t set1_scan_code, bool key_down);
+    void set_millennium_dos_mouse_state(std::optional<MillenniumDosMouseState> state) {
+        NativeSessionController::set_millennium_dos_mouse_state(
+            input_suppressed_ || revoking() ? std::nullopt : state);
+    }
     [[nodiscard]] MillenniumDosSoundDriverLoadObservationResult observe_millennium_dos_sound_driver_load(MillenniumDosSoundDriverLoadObservation);
     [[nodiscard]] std::optional<MillenniumDosSoundDriverLoadCheckpoint> millennium_dos_sound_driver_load_checkpoint() const;
     [[nodiscard]] MillenniumDosVideoDriverLoadObservationResult observe_millennium_dos_video_driver_load(MillenniumDosVideoDriverLoadObservation);
@@ -108,6 +118,10 @@ public:
     [[nodiscard]] MillenniumDosTitleExecEntryObservationResult advance_millennium_dos_title_entry_prefix(MillenniumDosTitleExecPrefixObservation);
     [[nodiscard]] std::optional<MillenniumDosTitleExecEntryRuntimeCheckpoint> millennium_dos_title_exec_entry_checkpoint() const;
     [[nodiscard]] std::optional<MillenniumDosTitleCompatibilityRuntimeCheckpoint> millennium_dos_title_compatibility_checkpoint() const;
+    [[nodiscard]] std::optional<MillenniumDosVideoDriverKind> millennium_dos_title_retrace_driver() const;
+    [[nodiscard]] std::optional<MillenniumDosEgaPresentationState> millennium_dos_ega_presentation_state() const;
+    [[nodiscard]] std::optional<MillenniumDosF4LabelPresentation> millennium_dos_f4_label_presentation() const;
+    [[nodiscard]] std::optional<MillenniumDosMcgaPresentationState> millennium_dos_mcga_presentation_state() const;
     [[nodiscard]] MillenniumDosTitleInitializationObservationResult observe_millennium_dos_title_private_interrupt_result(MillenniumDosTitlePrivateInterruptResultObservation);
     [[nodiscard]] MillenniumDosTitleInitializationObservationResult observe_millennium_dos_title_selected_callee_result(MillenniumDosTitleSelectedCalleeResultObservation);
     [[nodiscard]] MillenniumDosTitleInitializationObservationResult observe_millennium_dos_title_bios_result(MillenniumDosTitleBiosResultObservation);
@@ -141,6 +155,12 @@ public:
     millennium_dos_static_dispatch_diagnostics() const;
     [[nodiscard]] std::optional<MillenniumDosNativeProcessCheckpoint>
     millennium_dos_native_process_checkpoint() const;
+    [[nodiscard]] std::optional<MillenniumDosInt1cDriverState> millennium_dos_int1c_driver_state() const;
+    [[nodiscard]] MillenniumDosInt1cDeliveryResult initialize_millennium_dos_int1c_bios(
+        std::uint64_t generation, std::uint8_t shift_flags);
+    [[nodiscard]] MillenniumDosInt1cDeliveryResult deliver_millennium_dos_int1c(
+        std::uint64_t generation, std::uint64_t sequence,
+        std::optional<std::uint8_t> shift_flags = std::nullopt);
     [[nodiscard]] MillenniumDosGxActiveTraceAdmission
     admit_active_millennium_dos_gx_startup_reference_trace(const ReferenceTrace& trace);
     [[nodiscard]] std::optional<MillenniumDosGxStartupCheckpoint>
@@ -222,6 +242,9 @@ public:
     [[nodiscard]] MillenniumDosSecondFunctionCallbackObservationResult observe_millennium_dos_second_function_callback_external_return(MillenniumDosSecondFunctionCallbackExternalReturnObservation);
     [[nodiscard]] std::optional<MillenniumDosSecondFunctionCallbackCheckpoint> millennium_dos_second_function_callback_checkpoint() const;
     [[nodiscard]] std::optional<NativeRuntimeMemoryCheckpoint> native_runtime_memory_checkpoint() const;
+    [[nodiscard]] std::optional<std::vector<NativeRuntimeMemoryCell>> native_runtime_display_cells() const;
+    [[nodiscard]] std::optional<std::size_t> native_runtime_memory_revision() const;
+    [[nodiscard]] std::optional<std::size_t> native_runtime_display_revision() const;
     [[nodiscard]] std::optional<NativeRuntimeMemoryDiagnostics> native_runtime_memory_diagnostics() const;
     [[nodiscard]] MillenniumDosBdfObservationResult observe_millennium_dos_bdf_byte(MillenniumDosBdfByteObservation);[[nodiscard]] MillenniumDosBdfObservationResult observe_millennium_dos_bdf_word(MillenniumDosBdfWordObservation);[[nodiscard]] MillenniumDosBdfObservationResult observe_millennium_dos_bdf_far_byte(MillenniumDosBdfFarByteObservation);[[nodiscard]] MillenniumDosBdfObservationResult observe_millennium_dos_bdf_poll_return(MillenniumDosBdfPollReturnObservation);[[nodiscard]] MillenniumDosBdfObservationResult observe_millennium_dos_bdf_mapping_return(MillenniumDosBdfMappingReturnObservation);[[nodiscard]]std::optional<MillenniumDosBdfCheckpoint>millennium_dos_bdf_checkpoint()const;
     [[nodiscard]] MillenniumDosBdfObservationResult observe_millennium_dos_bdf_external_return(MillenniumDosBdfExternalReturnObservation);
@@ -236,6 +259,16 @@ public:
     render_deuteros_amiga_opening_audio(std::size_t frames);
     [[nodiscard]] std::optional<DeuterosAmigaNativeAudioCheckpoint> deuteros_amiga_native_audio_checkpoint() const;
     [[nodiscard]] std::optional<std::vector<float>> render_deuteros_amiga_native_audio(std::size_t frames);
+    [[nodiscard]] MillenniumDosPcSpeakerWriteResult observe_millennium_dos_pc_speaker_write(
+        std::uint64_t generation, std::uint64_t sequence,
+        std::uint16_t instruction_address, std::uint16_t port, std::uint8_t value);
+    [[nodiscard]] std::optional<MillenniumDosPcSpeakerCheckpoint>
+    millennium_dos_pc_speaker_checkpoint() const;
+    [[nodiscard]] std::optional<std::vector<float>>
+    render_millennium_dos_pc_speaker_audio(std::size_t frames);
+    [[nodiscard]] bool millennium_dos_sibm_sample_playback_active() const;
+    [[nodiscard]] std::optional<std::vector<float>>
+    render_millennium_dos_sibm_sample_audio(std::size_t frames);
     [[nodiscard]] std::optional<DeuterosAmigaOpeningPresentationSnapshot>
     deuteros_amiga_opening_presentation() const;
     [[nodiscard]] std::optional<DeuterosAmigaTitleStageBoundarySnapshot>
@@ -378,6 +411,7 @@ public:
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_outer_counter(DeuterosAmigaObservedOuterCounter);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_outer_service(DeuterosAmigaObservedLoopRequestService);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult begin_deuteros_amiga_disk_transition(AmigaDiskKind);
+    [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult select_deuteros_amiga_inserted_disk(AmigaDiskKind);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_disk_transition_palette_return(DeuterosAmigaObservedDiskTransitionPaletteReturn);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_disk_transition_input(DeuterosAmigaObservedDiskTransitionInput);
     [[nodiscard]] DeuterosAmigaTitleDependencyObservationResult observe_deuteros_amiga_outer_input(DeuterosAmigaObservedOuterInput);
@@ -404,6 +438,12 @@ public:
     deuteros_amiga_title_planar_patch() const;
     [[nodiscard]] std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
     deuteros_amiga_title_planar_surface() const;
+    [[nodiscard]] std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
+    deuteros_amiga_localized_initializer_title_surface(
+        std::string_view language, const Translator& translator) const;
+    [[nodiscard]] std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
+    deuteros_amiga_localized_language_prompt_surface(
+        std::string_view language, const Translator& translator) const;
     [[nodiscard]] std::optional<DeuterosAtariBootstrapCheckpoint>
     deuteros_atari_bootstrap_checkpoint() const;
     [[nodiscard]] std::optional<DeuterosAtariBootstrapPresentationSnapshot>

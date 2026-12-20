@@ -54,22 +54,41 @@ millennium_dos_sdl_framebuffer_spec(
     return spec;
 }
 
+std::optional<MillenniumDosVirtualVgaEonRgb6>
+millennium_dos_ega_attribute_color(const std::uint8_t value) noexcept {
+    if (value > 0x3f) return std::nullopt;
+    // EGA has two bits per channel. Bits 2..0 carry the high bits and
+    // bits 5..3 the low bits of red, green and blue respectively.
+    const auto channel = [value](const unsigned high_bit, const unsigned low_bit) {
+        return static_cast<std::uint8_t>((((value >> high_bit) & 1U) * 2U
+            + ((value >> low_bit) & 1U)) * 21U);
+    };
+    return MillenniumDosVirtualVgaEonRgb6{channel(2, 5), channel(1, 4), channel(0, 3)};
+}
+
 std::optional<std::vector<std::uint8_t>> millennium_dos_ega_planar_overlay_rgba(
-    const NativeRuntimeMemoryCheckpoint& memory,
+    const std::span<const NativeRuntimeMemoryCell> cells,
     const std::array<MillenniumDosVirtualVgaEonRgb6, 16>& palette,
     std::string& error) {
     constexpr std::size_t plane_bytes = 16'000;
     std::array<std::array<std::uint8_t, plane_bytes>, 4> planes{};
     std::array<std::array<bool, plane_bytes>, 4> known{};
-    for (const auto& cell : memory.initialized_bytes) {
+    for (const auto& cell : cells) {
         if (cell.location.address_space != NativeRuntimeAddressSpace::ega_planar) continue;
         if (!cell.location.segment || *cell.location.segment >= planes.size()
-            || cell.location.offset >= plane_bytes) {
+            || cell.location.offset >= 0x10000U) {
             error = "EGA planar runtime memory checkpoint contains an invalid cell";
             return std::nullopt;
         }
+        // The visible 640x200 page starts at offset zero. Each EGA plane
+        // also owns 64 KiB of address space, including off-screen bytes.
+        if (cell.location.offset >= plane_bytes) continue;
         const auto plane = static_cast<std::size_t>(*cell.location.segment);
         const auto offset = static_cast<std::size_t>(cell.location.offset);
+        if (known[plane][offset] && planes[plane][offset] != cell.value) {
+            error = "EGA planar runtime memory contains conflicting cells";
+            return std::nullopt;
+        }
         planes[plane][offset] = cell.value;
         known[plane][offset] = true;
     }
@@ -95,6 +114,10 @@ std::optional<std::vector<std::uint8_t>> millennium_dos_ega_planar_overlay_rgba(
             if (!all_planes_known) continue;
             const auto pixel = (y * width + x) * 4U;
             const auto& color = palette[color_index];
+            if (color.red > 63 || color.green > 63 || color.blue > 63) {
+                error = "EGA palette contains a non-RGB6 color";
+                return std::nullopt;
+            }
             rgba[pixel] = to_rgba(color.red);
             rgba[pixel + 1U] = to_rgba(color.green);
             rgba[pixel + 2U] = to_rgba(color.blue);
@@ -104,6 +127,66 @@ std::optional<std::vector<std::uint8_t>> millennium_dos_ega_planar_overlay_rgba(
     }
     if (!has_visible_pixels) {
         error = "EGA planar runtime memory has no pixels initialized across all four planes";
+        return std::nullopt;
+    }
+    error.clear();
+    return rgba;
+}
+
+std::optional<std::vector<std::uint8_t>> millennium_dos_mcga_overlay_rgba(
+    const std::span<const NativeRuntimeMemoryCell> cells,
+    const std::array<std::optional<MillenniumDosVirtualVgaEonRgb6>, 256>& palette,
+    std::string& error) {
+    constexpr std::size_t visible_bytes = 320U * 200U;
+    struct Byte { std::uint8_t value = 0, priority = 0; bool conflict = false; };
+    std::array<Byte, visible_bytes> aperture{};
+    for (const auto& cell : cells) {
+        const auto& location = cell.location;
+        std::uint64_t physical = 0;
+        std::uint8_t priority = 0;
+        if (location.address_space == NativeRuntimeAddressSpace::linear) {
+            if (location.segment) {
+                error = "MCGA runtime memory contains an invalid linear cell";
+                return std::nullopt;
+            }
+            physical = location.offset;
+            priority = 1;
+        } else if (location.address_space == NativeRuntimeAddressSpace::dos_segmented) {
+            if (!location.segment || location.offset >= 0x10000U) {
+                error = "MCGA runtime memory contains an invalid DOS cell";
+                return std::nullopt;
+            }
+            physical = static_cast<std::uint64_t>(*location.segment) * 16U + location.offset;
+            priority = 1;
+        } else {
+            continue;
+        }
+        if (physical < 0xa0000U || physical >= 0xa0000U + visible_bytes) continue;
+        auto& byte = aperture[static_cast<std::size_t>(physical - 0xa0000U)];
+        if (priority > byte.priority) byte = {cell.value, priority, false};
+        else if (priority == byte.priority && byte.value != cell.value) byte.conflict = true;
+    }
+    std::vector<std::uint8_t> rgba(visible_bytes * 4U, 0);
+    bool visible = false;
+    const auto channel = [](const std::uint8_t value) {
+        return static_cast<std::uint8_t>((value << 2U) | (value >> 4U));
+    };
+    for (std::size_t i = 0; i < aperture.size(); ++i) {
+        const auto& byte = aperture[i];
+        if (!byte.priority || byte.conflict || !palette[byte.value]) continue;
+        const auto color = *palette[byte.value];
+        if (color.red > 63 || color.green > 63 || color.blue > 63) {
+            error = "MCGA palette contains a non-RGB6 color";
+            return std::nullopt;
+        }
+        rgba[i * 4U] = channel(color.red);
+        rgba[i * 4U + 1U] = channel(color.green);
+        rgba[i * 4U + 2U] = channel(color.blue);
+        rgba[i * 4U + 3U] = 255;
+        visible = true;
+    }
+    if (!visible) {
+        error = "MCGA aperture has no bytes with known palette entries";
         return std::nullopt;
     }
     error.clear();

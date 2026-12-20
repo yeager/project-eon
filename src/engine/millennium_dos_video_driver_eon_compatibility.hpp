@@ -10,7 +10,7 @@
 namespace eon {
 
 enum class MillenniumDosVideoDriverEonProvenance : std::uint8_t {
-    eon_portable_default_mcga,
+    eon_default_ega640,
     eon_explicit_profile_preference,
 };
 
@@ -32,8 +32,8 @@ struct MillenniumDosVideoDriverEonVideoModeRequest {
 
 struct MillenniumDosVideoDriverEonCheckpoint {
     MillenniumDosVideoDriverEonProvenance provenance =
-        MillenniumDosVideoDriverEonProvenance::eon_portable_default_mcga;
-    MillenniumDosVideoDriverKind driver_kind = MillenniumDosVideoDriverKind::mcga;
+        MillenniumDosVideoDriverEonProvenance::eon_default_ega640;
+    MillenniumDosVideoDriverKind driver_kind = MillenniumDosVideoDriverKind::ega640;
     std::uint16_t load_segment = 0;
     std::size_t admitted_byte_count = 0;
     std::uint8_t interrupt_number = 0x91;

@@ -11,6 +11,7 @@
 
 namespace eon {
 
+class DeuterosAmigaGraphicsEonCompatibilityService;
 enum class DeuterosAmigaTitleHitMapBranch : std::uint8_t {
     upper,
     lower,
@@ -97,10 +98,13 @@ public:
         const DeuterosAmigaTitleHitSelectionOutcome& selection,
         const DeuterosAmigaTitleActionDispatchProfile& profile,
         std::span<const std::uint8_t> original_stage_bytes,
-        std::uint32_t stage_destination, NativeRuntimeMemory& memory);
+        std::uint32_t stage_destination, NativeRuntimeMemory& memory,
+        DeuterosAmigaGraphicsEonCompatibilityService* graphics = nullptr);
 
     [[nodiscard]] std::uint64_t generation() const noexcept { return generation_; }
     [[nodiscard]] std::uint64_t last_sequence() const noexcept { return last_sequence_; }
+    [[nodiscard]] const std::optional<DeuterosAmigaTitleHitSelectionOutcome>&
+    last_selection_outcome() const noexcept { return last_selection_outcome_; }
 
 private:
     std::uint64_t generation_ = 0;

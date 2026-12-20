@@ -82,11 +82,15 @@ struct DeuterosAmigaTrackdiskEonCheckpoint {
     bool disk_source_mutated = false;
     bool original_open_device_result_observed = false;
     bool original_exec_boundary_mutated = false;
+    bool title_load_media_prefetched_by_eon = false;
+    std::string title_load_prefetch_sha256;
     bool title_load_media_staged_by_eon = false;
     bool title_load_original_doio_payload_observed = false;
+    bool title_load_eon_doio_completed = false;
     std::string title_load_media_sha256;
     std::uint32_t title_load_media_bytes = 0;
     bool title_load_selector_observed = false;
+    bool title_load_selector_eon_read = false;
     std::uint16_t title_load_selector_value = 0;
     bool title_load_copy_staged_by_eon = false;
     bool title_load_original_copy_observed = false;
@@ -130,6 +134,16 @@ public:
         const DeuterosAmigaTrackdiskReadCall& call);
     [[nodiscard]] DeuterosAmigaTitleLoadEonMediaResult read_title_load_media(
         std::uint32_t request_address);
+    // The title's signature check uses the unit-0 request. A separately
+    // admitted unit-1 disk may be mounted there by Eon's signature policy.
+    [[nodiscard]] DeuterosAmigaTrackdiskEonResult read_title_signature_track(
+        std::uint32_t request_address);
+    [[nodiscard]] bool mount_title_data_in_unit_zero_by_signature();
+    [[nodiscard]] DeuterosAmigaTrackdiskEonResult read_title_workspace_track(
+        const DeuterosAmigaTrackdiskReadCall& call);
+    [[nodiscard]] bool title_data_mounted_in_unit_zero() const noexcept {
+        return title_data_mounted_in_unit_zero_;
+    }
     [[nodiscard]] bool opened() const noexcept { return opened_; }
     [[nodiscard]] std::uint32_t completed_read_count() const noexcept { return completed_reads_; }
 
@@ -140,6 +154,9 @@ private:
     bool data_opened_ = false;
     std::uint32_t read_request_address_ = 0;
     std::uint32_t completed_reads_ = 0;
+    std::uint32_t title_signature_reads_ = 0;
+    std::uint32_t title_workspace_reads_ = 0;
+    bool title_data_mounted_in_unit_zero_ = false;
 };
 
 } // namespace eon

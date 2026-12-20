@@ -23,7 +23,7 @@ DeuterosAmigaOpeningAdvance DeuterosAmigaOpeningRunner::advance(const std::uint6
         scheduled_tick_ += scheduler_period_ms;
         if (result.title_handoff) stopped_ = true;
     }
-    if (result.events.size() == maximum_catch_up_ticks
+    if (!stopped_ && result.events.size() == maximum_catch_up_ticks
         && now - scheduled_tick_ >= scheduler_period_ms) {
         scheduled_tick_ = now;
         result.resynchronized = true;

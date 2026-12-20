@@ -658,3 +658,456 @@ msgstr "शीर्षक लक्ष्य: 640={small}; 1280={large}"
 
 msgid "OPENING TARGETS: 640={small}/{total}; 1280={large}/{total}"
 msgstr "आरंभ लक्ष्य: 640={small}/{total}; 1280={large}/{total}"
+msgid "1: DOS   2: DEUTEROS"
+msgstr "1: DOS   2: DEUTEROS"
+
+msgid "English"
+msgstr "अंग्रेज़ी"
+
+msgid "French"
+msgstr "फ़्रेंच"
+
+msgid "German"
+msgstr "जर्मन"
+
+msgid "Analysis:"
+msgstr "विश्लेषण:"
+
+msgid "Terra incognita"
+msgstr "अज्ञात क्षेत्र"
+
+msgid "Probe required."
+msgstr "जाँच यान आवश्यक है।"
+
+msgid "Collating data."
+msgstr "डेटा संकलित किया जा रहा है।"
+
+msgid "."
+msgstr "."
+
+msgid "THE SUN"
+msgstr "सूर्य"
+
+msgid "@1991 i.r.bird. v1(French)"
+msgstr "@1991 i.r.bird. v1(फ़्रेंच)"
+
+msgid "@1991 i.r.bird v1 (German)"
+msgstr "@1991 i.r.bird v1 (जर्मन)"
+
+msgid "Bulletin board."
+msgstr "सूचना पट्ट।"
+
+msgid "Orbit achieved"
+msgstr "कक्षा प्राप्त हुई"
+
+msgid "Press left button to continue…"
+msgstr "जारी रखने के लिए बायाँ बटन दबाएँ…"
+
+msgid "Special bulletin."
+msgstr "विशेष बुलेटिन।"
+
+msgid "Press space bar to continue…"
+msgstr "जारी रखने के लिए स्पेस बार दबाएँ…"
+
+msgid "None"
+msgstr "कोई नहीं"
+
+msgid "Progress:   %"
+msgstr "प्रगति:   %"
+
+msgid "Power source:"
+msgstr "ऊर्जा स्रोत:"
+
+msgid "Output:"
+msgstr "उत्पादन:"
+
+msgid "Demand:"
+msgstr "माँग:"
+
+msgid "Stores"
+msgstr "भंडार"
+
+msgid "MkI"
+msgstr "MkI"
+
+msgid "Mk2"
+msgstr "Mk2"
+
+msgid "Mk3"
+msgstr "Mk3"
+
+msgid "Mk4"
+msgstr "Mk4"
+
+msgid "Mk5"
+msgstr "Mk5"
+
+msgid "Mk6"
+msgstr "Mk6"
+
+msgid "Mk7"
+msgstr "Mk7"
+
+msgid "Mk8"
+msgstr "Mk8"
+
+msgid "Mk9"
+msgstr "Mk9"
+
+msgid "MkI0"
+msgstr "MkI0"
+
+msgid "Earth City"
+msgstr "पृथ्वी नगर"
+
+msgid "Batteries"
+msgstr "बैटरियाँ"
+
+msgid "kW"
+msgstr "kW"
+
+msgid "Space"
+msgstr "अंतरिक्ष"
+
+msgid "Orbital"
+msgstr "कक्षीय"
+
+msgid "City"
+msgstr "शहर"
+
+msgid "Colony"
+msgstr "उपनिवेश"
+
+msgid "% complete"
+msgstr "% पूरा"
+
+msgid "Team working."
+msgstr "टीम काम कर रही है।"
+
+msgid "Project is"
+msgstr "परियोजना है"
+
+msgid "Nodules:"
+msgstr "गाँठें:"
+
+msgid "Atmosphere:"
+msgstr "वायुमंडल:"
+
+msgid "Life type:"
+msgstr "जीवन का प्रकार:"
+
+msgid "Capacity:"
+msgstr "क्षमता:"
+
+msgid "Population:"
+msgstr "जनसंख्या:"
+
+msgid "Iron"
+msgstr "लोहा"
+
+msgid "Human"
+msgstr "मानव"
+
+msgid "Fail safe"
+msgstr "विफलता सुरक्षा"
+
+msgid "Lock out"
+msgstr "तालाबंदी"
+msgid "Hydrogen"
+msgstr "हाइड्रोजन"
+
+msgid "Oxygen"
+msgstr "ऑक्सीजन"
+
+msgid "Water"
+msgstr "पानी"
+
+msgid "Nitrogen"
+msgstr "नाइट्रोजन"
+
+msgid "Methane"
+msgstr "मीथेन"
+
+msgid "Sulphur"
+msgstr "सल्फर"
+
+msgid "Titanium"
+msgstr "टाइटेनियम"
+
+msgid "Aluminium"
+msgstr "एल्युमिनियम"
+
+msgid "Copper"
+msgstr "ताँबा"
+
+msgid "Silica"
+msgstr "सिलिका"
+
+msgid "Silver"
+msgstr "चाँदी"
+
+msgid "Chromium"
+msgstr "क्रोमियम"
+
+msgid "Platinum"
+msgstr "प्लैटिनम"
+
+msgid "Uranium"
+msgstr "यूरेनियम"
+
+msgid "Tonnes"
+msgstr "टन"
+
+msgid "Requirements"
+msgstr "आवश्यकताएँ"
+
+msgid "Power:"
+msgstr "शक्ति:"
+
+msgid "Lifeform:"
+msgstr "जीवन रूप:"
+
+msgid "Atmosphere is mostly"
+msgstr "वायुमंडल मुख्यतः"
+
+msgid "vacuous"
+msgstr "निर्वात जैसा"
+
+msgid "so mutation"
+msgstr "इसलिए उत्परिवर्तन"
+
+msgid "is not possible."
+msgstr "संभव नहीं है।"
+
+msgid "will be inevitable."
+msgstr "अपरिहार्य होगा।"
+
+msgid "Resource analysis:"
+msgstr "संसाधन विश्लेषण:"
+
+msgid "Deposits of"
+msgstr "जमाव:"
+
+msgid "in unknown quantities"
+msgstr "अज्ञात मात्रा में"
+
+msgid "Colony established."
+msgstr "उपनिवेश स्थापित।"
+
+msgid "Complete!"
+msgstr "पूर्ण!"
+
+msgid "Running"
+msgstr "चालू"
+
+msgid "Idle"
+msgstr "निष्क्रिय"
+
+msgid "Suspended"
+msgstr "स्थगित"
+
+msgid "Material"
+msgstr "सामग्री"
+
+msgid "Shortage"
+msgstr "कमी"
+
+msgid "Empty"
+msgstr "खाली"
+
+msgid "Unknown"
+msgstr "अज्ञात"
+
+msgid "Production"
+msgstr "उत्पादन"
+
+msgid "Hydrogoid"
+msgstr "हाइड्रोगॉइड"
+
+msgid "Martian"
+msgstr "मंगलवासी"
+
+msgid "Nitroid"
+msgstr "नाइट्रॉइड"
+
+msgid "Methanoid"
+msgstr "मेथेनॉइड"
+
+msgid "Sulphuroid"
+msgstr "सल्फ़्यूरॉइड"
+
+msgid "News Bulletins"
+msgstr "समाचार बुलेटिन"
+
+msgid "Report"
+msgstr "रिपोर्ट"
+
+msgid "Probe"
+msgstr "जाँच यान"
+
+msgid "Grazer"
+msgstr "Grazer"
+
+msgid "Waverider"
+msgstr "Waverider"
+
+msgid "Carrack"
+msgstr "Carrack"
+
+msgid "S.I.O.S."
+msgstr "S.I.O.S."
+
+msgid "Training"
+msgstr "प्रशिक्षण"
+
+msgid "Research"
+msgstr "अनुसंधान"
+msgid "Return To Pool"
+msgstr "समूह में लौटें"
+
+msgid "Recruit"
+msgstr "भर्ती करें"
+
+msgid "Item Analysis"
+msgstr "वस्तु विश्लेषण"
+
+msgid "Insufficient"
+msgstr "अपर्याप्त"
+
+msgid "Project"
+msgstr "परियोजना"
+
+msgid "Progress"
+msgstr "प्रगति"
+
+msgid "Demand"
+msgstr "माँग"
+
+msgid "Staff!"
+msgstr "कर्मचारी!"
+
+msgid "Research complete"
+msgstr "अनुसंधान पूरा हुआ"
+
+msgid "Production complete"
+msgstr "उत्पादन पूरा हुआ"
+
+msgid "Colony Commander reports"
+msgstr "उपनिवेश कमांडर की रिपोर्ट"
+
+msgid "FILE ACCESS"
+msgstr "फ़ाइल पहुँच"
+
+msgid "Directory"
+msgstr "निर्देशिका"
+
+msgid "Sound is"
+msgstr "ध्वनि"
+
+msgid "New game"
+msgstr "नया खेल"
+
+msgid "Quit game"
+msgstr "खेल छोड़ें"
+
+msgid "Invalid file"
+msgstr "अमान्य फ़ाइल"
+
+msgid "Jan"
+msgstr "जन॰"
+
+msgid "Feb"
+msgstr "फ़र॰"
+
+msgid "Mar"
+msgstr "मार्च"
+
+msgid "Apr"
+msgstr "अप्रैल"
+
+msgid "Jun"
+msgstr "जून"
+
+msgid "Jul"
+msgstr "जुल॰"
+
+msgid "Aug"
+msgstr "अग॰"
+
+msgid "Sep"
+msgstr "सित॰"
+
+msgid "Oct"
+msgstr "अक्टू॰"
+
+msgid "Nov"
+msgstr "नव॰"
+
+msgid "Dec"
+msgstr "दिस॰"
+
+msgid "May"
+msgstr "मई"
+
+msgid "Orbital Factory Section"
+msgstr "कक्षीय कारखाने का खंड"
+
+msgid "Technician"
+msgstr "तकनीशियन"
+
+msgid "Doctor"
+msgstr "डॉक्टर"
+
+msgid "Professor"
+msgstr "प्रोफ़ेसर"
+
+msgid "Hydrogen Methanol Fuel"
+msgstr "हाइड्रोजन मेथनॉल ईंधन"
+
+msgid "Team leader is"
+msgstr "टीम लीडर"
+
+msgid "Not qualified"
+msgstr "योग्य नहीं है"
+
+msgid "for this item."
+msgstr "इस वस्तु के लिए।"
+
+msgid "Save failed."
+msgstr "सहेजना विफल रहा।"
+
+msgid "Load failed."
+msgstr "लोड करना विफल रहा।"
+
+msgid "Not found"
+msgstr "नहीं मिला"
+
+msgid "Stock"
+msgstr "भंडार"
+
+msgid "Transfer"
+msgstr "स्थानांतरण"
+
+msgid "C.T.R. log"
+msgstr "C.T.R. लॉग"
+
+msgid "Quit?"
+msgstr "बाहर निकलें?"
+
+msgid "Sure thing"
+msgstr "ज़रूर"
+
+msgid "No..."
+msgstr "नहीं..."
+
+msgid "Craft in service"
+msgstr "सेवा में यान"
+
+msgid "Colonies"
+msgstr "उपनिवेश"
+
+msgid "Population"
+msgstr "जनसंख्या"
+
+msgid "C.T.R."
+msgstr "C.T.R."

@@ -9,6 +9,7 @@
 #include "engine/millennium_dos_title_memory_eon_compatibility.hpp"
 #include "engine/millennium_dos_title_file_eon_compatibility.hpp"
 #include "engine/millennium_dos_virtual_vga_eon_compatibility.hpp"
+#include "engine/millennium_dos_int93_text_session.hpp"
 #include "engine/millennium_dos_video_function_six_clip_session.hpp"
 #include "engine/millennium_dos_video_function_six_ega_address_session.hpp"
 #include "engine/millennium_dos_video_function_six_ega_register_select_session.hpp"
@@ -176,6 +177,7 @@ int main(const int argc, char** argv) {
     const auto driver_paths = find_hash_admitted_driver_pair(root);
     const auto ega_bytes = read_driver(driver_paths.ega, 4'632);
     const auto mcga_bytes = read_driver(driver_paths.mcga, 4'366);
+    const auto eg6_bytes = read_driver(driver_paths.mcga.parent_path() / "EG6TXT.BIN", 2'040);
     const auto title_bytes = read_title(driver_paths.mcga.parent_path() / "TITLES.EXE");
     const auto title_library_bytes = read_title_library(
         driver_paths.mcga.parent_path() / "TITLE.LIB");
@@ -227,6 +229,44 @@ int main(const int argc, char** argv) {
         }
     }
     assert(edge_copy_memory.apply(edge_copy_seed).accepted);
+    const eon::MillenniumDosVideoFunctionSixEgaPlaneCopySession xor_copy(
+        ega_bytes,edge_copy_memory,copy_source_segment,copy_source_offset,0x20,5,2,
+        0xa000,copy_destination_offset,77,2,2,0xf0,0x0f,0x18,0x099a,0x0f);
+    assert(xor_copy.outcome().writes.size() == 24
+        && xor_copy.outcome().unknown_masked_write_count == 0);
+    {
+        // The real post-layout sprite targets the off-screen EGA aperture.
+        // Match its two-byte row and $c0 right mask with owned test bytes.
+        eon::NativeRuntimeMemory offscreen;
+        eon::NativeRuntimeEffectBatch seed{"ega-offscreen-edge", true, {}};
+        const auto put = [&](const eon::NativeRuntimeLocation location, std::uint8_t value) {
+            seed.effects.push_back({seed.effects.size() + 1U, location,
+                eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::little_endian, value});
+        };
+        for (unsigned offset = 0; offset < 3U * 0x18U + 7U * 3U + 3U; ++offset)
+            put({eon::NativeRuntimeAddressSpace::dos_segmented, 0x3000, 0x65f6U + offset}, 0x5a);
+        for (unsigned plane = 0; plane < 4; ++plane)
+            for (unsigned row = 0; row < 8; ++row)
+                for (unsigned col = 0; col < 3; ++col) {
+                    put({eon::NativeRuntimeAddressSpace::ega_planar,
+                        static_cast<std::uint16_t>(plane), 0x46cfU + row * 80U + col}, 0xa5);
+                }
+        assert(offscreen.apply(seed).accepted);
+        const eon::MillenniumDosVideoFunctionSixEgaPlaneCopySession copy(
+            ega_bytes, offscreen, 0x3000, 0x65f6, 0x18, 3, 0, 0xa000, 0x46cf,
+            77, 2, 8, 0xff, 0xc0, 0x18, 0x099a, 0x0f);
+        assert(copy.outcome().writes.size() == 96 && !copy.outcome().unknown_masked_write_count);
+        for (const auto& write : copy.outcome().writes)
+            assert(write.value == ((write.offset - 0x46cfU) % 80U < 2
+                ? (0xa5U ^ 0x5aU) : (0xa5U ^ (0x5aU & 0xc0U))));
+    }
+    for (const auto& write : xor_copy.outcome().writes) {
+        const auto row = (write.offset - copy_destination_offset) / 80U;
+        const auto column = (write.offset - copy_destination_offset) % 80U;
+        const auto source = static_cast<std::uint8_t>(0x20U + write.plane * 0x20U + row * 3U + column);
+        const auto mask = column == 0 ? 0xf0U : column == 2 ? 0x0fU : 0xffU;
+        assert(write.value == static_cast<std::uint8_t>(0xa5U ^ (source & mask)));
+    }
     const eon::MillenniumDosVideoFunctionSixEgaPlaneCopySession edge_copy(
         ega_bytes,edge_copy_memory,copy_source_segment,copy_source_offset,0x20,5,2,
         0xa000,copy_destination_offset,77,2,2,0xf0,0x0f,0,0x099a,0x0f);
@@ -368,16 +408,16 @@ int main(const int argc, char** argv) {
         && unaligned_first.next_instruction_address == 0x0ae7
         && unaligned_first.first_source_byte == 0x3c
         && unaligned_first.second_source_byte == 0x96
-        && unaligned_first.cpu_data_written == 0x8f
-        && unaligned_first.xchg.cpu_data_before_read == 0x8f
+        && unaligned_first.cpu_data_written == 0x25
+        && unaligned_first.xchg.cpu_data_before_read == 0x25
         && unaligned_first.xchg.read_data_returned_in_al == latch_preimage[0]
         && unaligned_first.stopped_at_next_instruction_boundary
         && unaligned_memory.read_byte({eon::NativeRuntimeAddressSpace::ega_planar,
-            0,unaligned_destination_offset}) == 0xaf
+            0,unaligned_destination_offset}) == 0xa5
         && unaligned_memory.read_byte({eon::NativeRuntimeAddressSpace::ega_planar,
             1,unaligned_destination_offset}) == latch_preimage[1]
         && unaligned_memory.read_byte({eon::NativeRuntimeAddressSpace::ega_planar,
-            2,unaligned_destination_offset}) == 0x5f);
+            2,unaligned_destination_offset}) == 0x55);
 
     eon::MillenniumDosVideoFunctionSixEgaPrepareOutcome unaligned_prepared;
     unaligned_prepared.source_segment = 0x2100;
@@ -554,7 +594,7 @@ int main(const int argc, char** argv) {
         && std::ranges::all_of(selected_planes_copy.outcome().writes,
             [](const auto& write) { return write.plane == 0U || write.plane == 2U; }));
 
-    const auto exercise_virtual_vga = [&title_bytes, &title_library_bytes](const auto& bytes,
+    const auto exercise_virtual_vga = [&title_bytes, &title_library_bytes, &eg6_bytes](const auto& bytes,
         const eon::MillenniumDosVideoDriverKind kind,
         const eon::MillenniumDosVideoDriverEonProvenance provenance,
         const std::uint64_t generation, const std::uint16_t segment,
@@ -610,6 +650,26 @@ int main(const int argc, char** argv) {
             && executed.checkpoint.private_int91_return->next_wrapper_return_address == 0x1ad1
             && executed.checkpoint.call_count
                 == (pending.checkpoint().cached_mode_query_required ? 3U : 2U));
+        if (expected_mode == 0x0e) {
+            constexpr std::uint16_t eg6_segment = 0x5000;
+            eon::MillenniumDosInt93TextSession text(eg6_bytes, eon::MillenniumDosTextDriverKind::ega6,
+                {"063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20",
+                    eg6_segment, eg6_segment, 0});
+            eon::MillenniumDosInt93EgaDrawObservation draw;
+            draw.sequence = 1; draw.handler_segment = eg6_segment;
+            draw.handler_offset = text.profile().handler_offsets[1]; draw.ah = 1; draw.al = '0';
+            const auto glyph = text.observe_ega_draw(draw);
+            assert(glyph.port_writes.size() == 66);
+            auto corrupt = glyph.port_writes;
+            corrupt.back().value = 0;
+            assert(!virtual_vga.execute_ega_opaque_text_ports(eg6_bytes, corrupt, generation).accepted);
+            assert(!virtual_vga.execute_ega_opaque_text_ports(eg6_bytes, glyph.port_writes, generation + 1U).accepted);
+            const auto opaque = virtual_vga.execute_ega_opaque_text_ports(eg6_bytes, glyph.port_writes, generation);
+            assert(opaque.accepted && opaque.checkpoint.ega_sequencer_registers[2] == 15
+                && (opaque.checkpoint.ega_sequencer_known_mask & (1U << 2U))
+                && opaque.checkpoint.ega_graphics_controller_write_count
+                    == executed.checkpoint.ega_graphics_controller_write_count);
+        }
         if (pending.checkpoint().cached_mode_query_required) {
             assert(executed.checkpoint.calls[0].operation
                     == eon::MillenniumDosVirtualVgaEonInt10Operation::query_mode_0f
@@ -869,11 +929,14 @@ int main(const int argc, char** argv) {
             && !rejected_count_vga.checkpoint().private_int91_return_created);
     };
     exercise_virtual_vga(mcga_bytes, eon::MillenniumDosVideoDriverKind::mcga,
-        eon::MillenniumDosVideoDriverEonProvenance::eon_portable_default_mcga,
+        eon::MillenniumDosVideoDriverEonProvenance::eon_explicit_profile_preference,
         77, 0x2200, 0x13, 40);
     exercise_virtual_vga(ega_bytes, eon::MillenniumDosVideoDriverKind::ega640,
         eon::MillenniumDosVideoDriverEonProvenance::eon_explicit_profile_preference,
         78, 0x2300, 0x0e, 80);
+    exercise_virtual_vga(ega_bytes, eon::MillenniumDosVideoDriverKind::ega640,
+        eon::MillenniumDosVideoDriverEonProvenance::eon_default_ega640,
+        79, 0x2400, 0x0e, 80);
 
     using FunctionSixClipSession = eon::MillenniumDosVideoFunctionSixClipSession;
     using FunctionSixClipState = eon::MillenniumDosVideoFunctionSixClipState;

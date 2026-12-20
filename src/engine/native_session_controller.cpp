@@ -152,6 +152,16 @@ NativeSessionController::observe_millennium_dos_sdl_scan_code(
     }
     return runtime_.observe_millennium_dos_sdl_scan_code(set1_scan_code, key_down);
 }
+MillenniumDosGameKeyboardEonResult
+NativeSessionController::observe_millennium_dos_game_sdl_scan_code(
+    const std::uint8_t scan_code, const bool key_down) {
+    if (state_ != NativeSessionState::millennium_dos_title_handoff_boundary) {
+        MillenniumDosGameKeyboardEonResult result;
+        result.error = "Millennium game keyboard requires the title-to-game session";
+        return result;
+    }
+    return runtime_.observe_millennium_dos_game_sdl_scan_code(scan_code, key_down);
+}
 MillenniumDosSoundDriverLoadObservationResult NativeSessionController::observe_millennium_dos_sound_driver_load(MillenniumDosSoundDriverLoadObservation o){if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary)return {false,"Sound-driver load requires the active selected-driver boundary"};return runtime_.observe_millennium_dos_sound_driver_load(std::move(o));}
 std::optional<MillenniumDosSoundDriverLoadCheckpoint> NativeSessionController::millennium_dos_sound_driver_load_checkpoint()const{if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary)return std::nullopt;return runtime_.millennium_dos_sound_driver_load_checkpoint();}
 MillenniumDosVideoDriverLoadObservationResult NativeSessionController::observe_millennium_dos_video_driver_load(MillenniumDosVideoDriverLoadObservation o){if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary&&state_!=NativeSessionState::millennium_dos_title)return {false,"Video-driver load requires the active English Millennium DOS boundary"};return runtime_.observe_millennium_dos_video_driver_load(std::move(o));}
@@ -159,11 +169,29 @@ std::optional<MillenniumDosVideoDriverLoadCheckpoint> NativeSessionController::m
 MillenniumDosVideoFunctionZeroObservationResult NativeSessionController::observe_millennium_dos_video_function_zero_bios_result(MillenniumDosVideoFunctionZeroBiosResult o){if(state_!=NativeSessionState::millennium_dos_title)return {false,"Video function-zero BIOS result requires the active title session"};return runtime_.observe_millennium_dos_video_function_zero_bios_result(o);}
 std::optional<MillenniumDosVideoFunctionZeroCheckpoint> NativeSessionController::millennium_dos_video_function_zero_checkpoint()const{if(state_!=NativeSessionState::millennium_dos_title)return std::nullopt;return runtime_.millennium_dos_video_function_zero_checkpoint();}
 std::optional<MillenniumDosCompatibilityRunnerCheckpoint> NativeSessionController::tick_millennium_dos_compatibility_runner(){if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary&&state_!=NativeSessionState::millennium_dos_title)return std::nullopt;auto result=runtime_.tick_millennium_dos_compatibility_runner();synchronize_after_runtime_change();return result;}
-MillenniumDosSessionDriveResult NativeSessionController::drive_millennium_dos_session(const std::uint32_t step_limit){if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary&&state_!=NativeSessionState::millennium_dos_title)return {false,0,MillenniumDosSessionStopReason::inactive,{},{},0,"Millennium deterministic session drive requires an active DOS boundary",{}};auto result=runtime_.drive_millennium_dos_session(step_limit);synchronize_after_runtime_change();return result;}
+MillenniumDosSessionDriveResult NativeSessionController::drive_millennium_dos_session(const std::uint32_t step_limit){if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary&&state_!=NativeSessionState::millennium_dos_title){MillenniumDosSessionDriveResult result;result.stop_reason=MillenniumDosSessionStopReason::inactive;result.error="Millennium deterministic session drive requires an active DOS boundary";return result;}auto result=runtime_.drive_millennium_dos_session(step_limit);synchronize_after_runtime_change();return result;}
 MillenniumDosTitleExecEntryObservationResult NativeSessionController::observe_millennium_dos_title_child_process_entry(MillenniumDosTitleExecProcessEntry o){if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary)return {false,"Title child entry requires the sound-driver boundary"};return runtime_.observe_millennium_dos_title_child_process_entry(o);}
 MillenniumDosTitleExecEntryObservationResult NativeSessionController::advance_millennium_dos_title_entry_prefix(MillenniumDosTitleExecPrefixObservation o){if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary)return {false,"Title entry prefix requires the child-process boundary"};auto result=runtime_.advance_millennium_dos_title_entry_prefix(o);if(result.accepted)synchronize_after_runtime_change();return result;}
 std::optional<MillenniumDosTitleExecEntryRuntimeCheckpoint> NativeSessionController::millennium_dos_title_exec_entry_checkpoint()const{if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary&&state_!=NativeSessionState::millennium_dos_title)return std::nullopt;return runtime_.millennium_dos_title_exec_entry_checkpoint();}
 std::optional<MillenniumDosTitleCompatibilityRuntimeCheckpoint> NativeSessionController::millennium_dos_title_compatibility_checkpoint()const{if(state_!=NativeSessionState::millennium_dos_sound_driver_boundary&&state_!=NativeSessionState::millennium_dos_title)return std::nullopt;return runtime_.millennium_dos_title_compatibility_checkpoint();}
+std::optional<MillenniumDosVideoDriverKind> NativeSessionController::millennium_dos_title_retrace_driver() const {
+    if (state_ != NativeSessionState::millennium_dos_title
+        && state_ != NativeSessionState::millennium_dos_title_handoff_boundary) return std::nullopt;
+    return runtime_.millennium_dos_title_retrace_driver();
+}
+std::optional<MillenniumDosEgaPresentationState> NativeSessionController::millennium_dos_ega_presentation_state() const {
+    if (state_ == NativeSessionState::menu) return std::nullopt;
+    return runtime_.millennium_dos_ega_presentation_state();
+}
+
+std::optional<MillenniumDosF4LabelPresentation> NativeSessionController::millennium_dos_f4_label_presentation() const {
+    if (state_ == NativeSessionState::menu) return std::nullopt;
+    return runtime_.millennium_dos_f4_label_presentation();
+}
+std::optional<MillenniumDosMcgaPresentationState> NativeSessionController::millennium_dos_mcga_presentation_state() const {
+    if (state_ == NativeSessionState::menu) return std::nullopt;
+    return runtime_.millennium_dos_mcga_presentation_state();
+}
 MillenniumDosTitleInitializationObservationResult NativeSessionController::observe_millennium_dos_title_private_interrupt_result(MillenniumDosTitlePrivateInterruptResultObservation o){if(state_!=NativeSessionState::millennium_dos_title)return {false,"Title private-interrupt result requires the active title boundary"};return runtime_.observe_millennium_dos_title_private_interrupt_result(o);}
 MillenniumDosTitleInitializationObservationResult NativeSessionController::observe_millennium_dos_title_selected_callee_result(MillenniumDosTitleSelectedCalleeResultObservation o){if(state_!=NativeSessionState::millennium_dos_title)return {false,"Selected title-callee result requires the active title boundary"};return runtime_.observe_millennium_dos_title_selected_callee_result(o);}
 MillenniumDosTitleInitializationObservationResult NativeSessionController::observe_millennium_dos_title_bios_result(MillenniumDosTitleBiosResultObservation o){if(state_!=NativeSessionState::millennium_dos_title)return {false,"Title BIOS result requires the active title boundary"};return runtime_.observe_millennium_dos_title_bios_result(o);}
@@ -460,6 +488,18 @@ EON_NATIVE_F2_CALLBACK(observe_millennium_dos_second_function_callback_external_
 #undef EON_NATIVE_F2_CALLBACK
 std::optional<MillenniumDosSecondFunctionCallbackCheckpoint> NativeSessionController::millennium_dos_second_function_callback_checkpoint()const{if(state_!=NativeSessionState::millennium_dos_second_function_callback)return std::nullopt;return runtime_.millennium_dos_second_function_callback_checkpoint();}
 std::optional<NativeRuntimeMemoryCheckpoint> NativeSessionController::native_runtime_memory_checkpoint()const{if(state_==NativeSessionState::menu)return std::nullopt;return runtime_.native_runtime_memory_checkpoint();}
+std::optional<std::vector<NativeRuntimeMemoryCell>> NativeSessionController::native_runtime_display_cells() const {
+    if (state_ == NativeSessionState::menu) return std::nullopt;
+    return runtime_.native_runtime_display_cells();
+}
+std::optional<std::size_t> NativeSessionController::native_runtime_memory_revision() const {
+    if (state_ == NativeSessionState::menu) return std::nullopt;
+    return runtime_.native_runtime_memory_revision();
+}
+std::optional<std::size_t> NativeSessionController::native_runtime_display_revision() const {
+    if (state_ == NativeSessionState::menu) return std::nullopt;
+    return runtime_.native_runtime_display_revision();
+}
 std::optional<NativeRuntimeMemoryDiagnostics> NativeSessionController::native_runtime_memory_diagnostics()const{if(state_==NativeSessionState::menu)return std::nullopt;return runtime_.native_runtime_memory_diagnostics();}
 #define EON_NATIVE_BDF(name,type) MillenniumDosBdfObservationResult NativeSessionController::name(type o){if(state_!=NativeSessionState::millennium_dos_second_function_callback)return{false,"Observation requires $0bdf continuation"};return runtime_.name(o);}
 EON_NATIVE_BDF(observe_millennium_dos_bdf_byte,MillenniumDosBdfByteObservation) EON_NATIVE_BDF(observe_millennium_dos_bdf_word,MillenniumDosBdfWordObservation) EON_NATIVE_BDF(observe_millennium_dos_bdf_poll_return,MillenniumDosBdfPollReturnObservation)
@@ -561,11 +601,46 @@ NativeSessionController::tick_millennium_dos_title_ega_retrace(
     return runtime_.tick_millennium_dos_title_ega_retrace(expected_generation, host_tick);
 }
 
+std::optional<MillenniumDosInt1cDriverState>
+NativeSessionController::millennium_dos_int1c_driver_state() const {
+    if (state_ != NativeSessionState::millennium_dos_title_handoff_boundary) return std::nullopt;
+    return runtime_.millennium_dos_int1c_driver_state();
+}
+
+MillenniumDosInt1cDeliveryResult NativeSessionController::initialize_millennium_dos_int1c_bios(
+    const std::uint64_t generation, const std::uint8_t shift_flags) {
+    if (state_ != NativeSessionState::millennium_dos_title_handoff_boundary)
+        return {false, "INT 1Ch requires the active Millennium DOS session", generation};
+    return runtime_.initialize_millennium_dos_int1c_bios(generation, shift_flags);
+}
+
+MillenniumDosInt1cDeliveryResult NativeSessionController::deliver_millennium_dos_int1c(
+    const std::uint64_t generation, const std::uint64_t sequence,
+    const std::optional<std::uint8_t> shift_flags) {
+    if (state_ != NativeSessionState::millennium_dos_title_handoff_boundary)
+        return {false, "INT 1Ch requires the active Millennium DOS session", generation, sequence};
+    return runtime_.deliver_millennium_dos_int1c(generation, sequence, shift_flags);
+}
+
+MillenniumDosTitleEgaRetraceTickResult
+NativeSessionController::tick_millennium_dos_title_mcga_retrace(
+    const std::uint64_t expected_generation, const std::uint64_t host_tick) {
+    if (state_ != NativeSessionState::millennium_dos_title
+        && state_ != NativeSessionState::millennium_dos_title_handoff_boundary) {
+        return {false, "MCGA retrace tick requires the active Millennium DOS title",
+            expected_generation, host_tick};
+    }
+    return runtime_.tick_millennium_dos_title_mcga_retrace(expected_generation, host_tick);
+}
+
 ActiveNativeSessionDriveResult
-NativeSessionController::drive_active_native_session(const std::uint32_t step_limit) {
+NativeSessionController::drive_active_native_session(const std::uint32_t step_limit,
+    const bool deuteros_fire_held, const bool deuteros_right_held) {
     switch (state_) {
+    case NativeSessionState::millennium_amiga_bootstrap:
     case NativeSessionState::millennium_dos_sound_driver_boundary:
     case NativeSessionState::millennium_dos_title:
+    case NativeSessionState::millennium_dos_title_handoff_boundary:
     case NativeSessionState::deuteros_amiga_title_stage_boundary:
     case NativeSessionState::deuteros_amiga_title_program_entry:
         break;
@@ -575,7 +650,7 @@ NativeSessionController::drive_active_native_session(const std::uint32_t step_li
         return result;
     }
     }
-    auto result = runtime_.drive_active_native_session(step_limit);
+    auto result = runtime_.drive_active_native_session(step_limit, deuteros_fire_held, deuteros_right_held);
     synchronize_after_runtime_change();
     return result;
 }
@@ -613,6 +688,35 @@ std::optional<std::vector<float>> NativeSessionController::render_deuteros_amiga
     const std::size_t frames){
     if(state_!=NativeSessionState::deuteros_amiga_title_stage_boundary)return std::nullopt;
     return runtime_.render_deuteros_amiga_native_audio(frames);
+}
+
+MillenniumDosPcSpeakerWriteResult
+NativeSessionController::observe_millennium_dos_pc_speaker_write(
+    const std::uint64_t generation, const std::uint64_t sequence,
+    const std::uint16_t instruction_address, const std::uint16_t port,
+    const std::uint8_t value) {
+    return runtime_.observe_millennium_dos_pc_speaker_write(generation, sequence,
+        instruction_address, port, value);
+}
+
+std::optional<MillenniumDosPcSpeakerCheckpoint>
+NativeSessionController::millennium_dos_pc_speaker_checkpoint() const {
+    return runtime_.millennium_dos_pc_speaker_checkpoint();
+}
+
+std::optional<std::vector<float>>
+NativeSessionController::render_millennium_dos_pc_speaker_audio(
+    const std::size_t frames) {
+    return runtime_.render_millennium_dos_pc_speaker_audio(frames);
+}
+
+bool NativeSessionController::millennium_dos_sibm_sample_playback_active() const {
+    return runtime_.millennium_dos_sibm_sample_playback_active();
+}
+
+std::optional<std::vector<float>>
+NativeSessionController::render_millennium_dos_sibm_sample_audio(const std::size_t frames) {
+    return runtime_.render_millennium_dos_sibm_sample_audio(frames);
 }
 
 std::optional<DeuterosAmigaOpeningCheckpoint>
@@ -792,21 +896,25 @@ EON_NATIVE_DEUTEROS_TITLE(advance_deuteros_amiga_fade_buffers,(),())
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_outer_counter,(const DeuterosAmigaObservedOuterCounter o),(o))
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_outer_service,(const DeuterosAmigaObservedLoopRequestService o),(o))
 EON_NATIVE_DEUTEROS_TITLE(begin_deuteros_amiga_disk_transition,(const AmigaDiskKind disk),(disk))
+EON_NATIVE_DEUTEROS_TITLE(select_deuteros_amiga_inserted_disk,(const AmigaDiskKind disk),(disk))
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_disk_transition_palette_return,(const DeuterosAmigaObservedDiskTransitionPaletteReturn o),(o))
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_disk_transition_input,(const DeuterosAmigaObservedDiskTransitionInput o),(o))
 EON_NATIVE_DEUTEROS_TITLE(observe_deuteros_amiga_outer_input,(const DeuterosAmigaObservedOuterInput o),(o))
 DeuterosAmigaInputDeviceEonResult NativeSessionController::observe_deuteros_amiga_sdl_input_event(
     const DeuterosAmigaInputDeviceEonHostEvent& event) {
     if (state_ != NativeSessionState::deuteros_amiga_title_stage_boundary) {
-        return {false, "Deuteros Eon host input requires the active title boundary", {}};
+        DeuterosAmigaInputDeviceEonResult result;
+        result.error = "Deuteros Eon host input requires the active title boundary";
+        return result;
     }
     return runtime_.observe_deuteros_amiga_sdl_input_event(event);
 }
 DeuterosAmigaResponseQueueEonResult NativeSessionController::observe_deuteros_amiga_response_queue_call(
     const DeuterosAmigaResponseQueueCallEvidence& call) {
     if (state_ != NativeSessionState::deuteros_amiga_title_stage_boundary) {
-        return {false, "Deuteros response queue call requires the active title boundary", {},
-            DeuterosAmigaResponseQueueEonDisposition::returned_empty, 0, 0, 0, 0};
+        DeuterosAmigaResponseQueueEonResult result;
+        result.error = "Deuteros response queue call requires the active title boundary";
+        return result;
     }
     return runtime_.observe_deuteros_amiga_response_queue_call(call);
 }
@@ -859,10 +967,26 @@ NativeSessionController::deuteros_amiga_title_planar_patch() const {
 
 std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
 NativeSessionController::deuteros_amiga_title_planar_surface() const {
-    if (state_ != NativeSessionState::deuteros_amiga_title_display_trace_boundary) {
+    if (state_ != NativeSessionState::deuteros_amiga_title_stage_boundary
+        && state_ != NativeSessionState::deuteros_amiga_title_display_trace_boundary) {
         return std::nullopt;
     }
     return runtime_.deuteros_amiga_title_planar_surface();
+}
+
+std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
+NativeSessionController::deuteros_amiga_localized_initializer_title_surface(
+    const std::string_view language, const Translator& translator) const {
+    if (state_ != NativeSessionState::deuteros_amiga_title_stage_boundary
+        && state_ != NativeSessionState::deuteros_amiga_title_display_trace_boundary) return std::nullopt;
+    return runtime_.deuteros_amiga_localized_initializer_title_surface(language, translator);
+}
+std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
+NativeSessionController::deuteros_amiga_localized_language_prompt_surface(
+    const std::string_view language, const Translator& translator) const {
+    if (state_ != NativeSessionState::deuteros_amiga_title_stage_boundary
+        && state_ != NativeSessionState::deuteros_amiga_title_display_trace_boundary) return std::nullopt;
+    return runtime_.deuteros_amiga_localized_language_prompt_surface(language, translator);
 }
 
 std::optional<DeuterosAtariBootstrapCheckpoint>

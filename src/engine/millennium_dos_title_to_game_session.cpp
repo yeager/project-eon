@@ -107,6 +107,62 @@ void MillenniumDosTitleToGameSession::observe_title_termination(
     state_ = MillenniumDosTitleToGameState::awaiting_parent_exec_return;
 }
 
+void MillenniumDosTitleToGameSession::adopt_eon_title_exit(
+    const MillenniumDosEonTitleExitBoundary& boundary) {
+    if (state_ != MillenniumDosTitleToGameState::awaiting_title_cleanup_return
+        || boundary.sequence == 0 || boundary.continuation_address != 0x1a18
+        || boundary.termination_ax != 0x4c00 || boundary.restored_stack_pointer != 0xda00
+        || !boundary.exit_code_initialized || !boundary.keyboard_vector_restored
+        || !boundary.timer_vector_restored || !boundary.mouse_reset_completed
+        || boundary.mouse_reset_ax != 0xffff || boundary.mouse_button_count != 2) {
+        throw std::runtime_error("Unsupported Eon-owned Millennium DOS title-exit boundary");
+    }
+    eon_title_exit_adopted_ = true;
+    eon_title_exit_ax_ = boundary.termination_ax;
+    eon_title_exit_sequence_ = boundary.sequence;
+    restored_sp_ = boundary.restored_stack_pointer;
+    // The title runner has already applied this exact source-checked store in
+    // its generation-owned memory. Retain its provenance in the handoff.
+    effects_.push_back({0x1c5a, 0x1a0e, 0});
+    state_ = MillenniumDosTitleToGameState::awaiting_parent_exec_return;
+}
+
+void MillenniumDosTitleToGameSession::apply_eon_dos_parent_exec_return() {
+    if (!eon_title_exit_adopted_ || eon_title_exit_ax_ != 0x4c00
+        || state_ != MillenniumDosTitleToGameState::awaiting_parent_exec_return
+        || eon_parent_exec_return_applied_) {
+        throw std::runtime_error("Eon DOS EXEC return is detached from the title exit");
+    }
+    eon_parent_exec_return_applied_ = true;
+    parent_exec_returned_ = true;
+    state_ = MillenniumDosTitleToGameState::awaiting_child_status;
+}
+
+void MillenniumDosTitleToGameSession::apply_eon_dos_child_status() {
+    if (!eon_parent_exec_return_applied_ || eon_child_status_applied_
+        || state_ != MillenniumDosTitleToGameState::awaiting_child_status
+        || static_cast<std::uint8_t>(eon_title_exit_ax_ & 0x00ffU) != 0) {
+        throw std::runtime_error("Eon DOS child status is detached from a normal title exit");
+    }
+    eon_child_status_applied_ = true;
+    eon_child_status_ax_ = 0x0000;
+    child_status_al_ = 0;
+    state_ = MillenniumDosTitleToGameState::game_exec_boundary;
+}
+
+void MillenniumDosTitleToGameSession::apply_eon_dos_game_exec_request(
+    const std::uint64_t sequence) {
+    if (!eon_child_status_applied_ || state_ != MillenniumDosTitleToGameState::game_exec_boundary
+        || game_exec_requested_ || sequence == 0
+        || sequence <= eon_title_exit_sequence_) {
+        throw std::runtime_error("Eon DOS game EXEC request is detached from child status");
+    }
+    eon_game_exec_requested_ = true;
+    game_exec_requested_ = true;
+    game_exec_sequence_ = sequence;
+    state_ = MillenniumDosTitleToGameState::awaiting_game_process_entry;
+}
+
 void MillenniumDosTitleToGameSession::observe_game_exec_request(
     const MillenniumDosTitleToGameExecRequest& observation) {
     if (state_ != MillenniumDosTitleToGameState::game_exec_boundary

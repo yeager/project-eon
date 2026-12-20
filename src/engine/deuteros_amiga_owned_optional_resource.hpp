@@ -1,12 +1,24 @@
 #pragma once
 
 #include "engine/native_runtime_memory.hpp"
+#include "data/sha256.hpp"
 
 #include <array>
 #include <cstdint>
 #include <stdexcept>
 
 namespace eon {
+
+// $21926/$2192c mirror the selected resource before the disk probe.
+template<class Write>
+void stage_deuteros_amiga_owned_resource_selector(std::span<const std::uint8_t> code,
+    std::uint16_t index, Write write) {
+    if (index > 1 || code.size() != 12 || to_hex(sha256(code))
+        != "fe4ca869862afe72f8661d373d396a1c91d59c8a5111e4173c768f12583ede1b")
+        throw std::runtime_error("Deuteros resource selector is not admitted");
+    write(0x21704, MemoryTransferElementWidth::word, index);
+    write(0x21706, MemoryTransferElementWidth::word, index);
+}
 
 struct DeuterosAmigaOptionalResourceInitResult {
     std::uint32_t d0=0,d1=0,d2=0,d7=0;

@@ -1,4 +1,5 @@
 #include "engine/deuteros_amiga_input_device_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_sprite_pixels.hpp"
 
 #include "data/sha256.hpp"
 
@@ -81,7 +82,6 @@ DeuterosAmigaInputSelectionEonCompatibilityService::advance_mouse_motion(
     // runtime address ($1ffe6) is not used as a source-buffer offset.
     constexpr std::size_t sprite_image_source_offset = 0x7afe6U - 0x6e000U;
     constexpr std::size_t sprite_image_size = 64;
-    constexpr std::size_t sprite_image_header_size = 4;
     constexpr std::string_view sprite_image_sha256 =
         "c09fe3ecd5dfb52b5806fd1960a47e920a025d10195e705c8d2703daf8c2bd39";
     if (sprite_image_source_offset > original_stage_bytes.size()
@@ -113,20 +113,9 @@ DeuterosAmigaInputSelectionEonCompatibilityService::advance_mouse_motion(
     next.graphics_d0 = static_cast<std::uint16_t>(
         static_cast<std::uint16_t>(next.selected_words[0] - 0x10U) >> 1U);
     next.graphics_d1 = static_cast<std::uint16_t>(next.selected_words[1] - 6U);
-    for (std::size_t row = 0; row < next.modern_sprite_pixel_rows.size(); ++row) {
-        const auto row_bytes = sprite_image.subspan(sprite_image_header_size + row * 4U, 4U);
-        const auto plane_zero = decode_word(row_bytes.first(2));
-        const auto plane_one = decode_word(row_bytes.subspan(2));
-        std::uint32_t pixels = 0;
-        for (std::uint32_t x = 0; x < 16U; ++x) {
-            const auto bit = static_cast<std::uint16_t>(1U << (15U - x));
-            const auto code = static_cast<std::uint32_t>(
-                ((plane_zero & bit) != 0 ? 1U : 0U)
-                | ((plane_one & bit) != 0 ? 2U : 0U));
-            pixels = (pixels << 2U) | code;
-        }
-        next.modern_sprite_pixel_rows[row] = pixels;
-    }
+    const auto rows = decode_deuteros_amiga_sprite_rows(sprite_image);
+    if (!rows) return reject("Deuteros Eon selection sprite rows are truncated");
+    next.modern_sprite_pixel_rows = *rows;
 
     NativeRuntimeEffectBatch effects{
         "deuteros-amiga-input-selection-eon-"

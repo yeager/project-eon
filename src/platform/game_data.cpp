@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <stdexcept>
 #include <system_error>
@@ -62,6 +63,10 @@ const ContainerSetManifestEntry& require_container_set_identity(const ReleaseArc
 
 std::vector<std::uint8_t> read_exact_regular_file(const std::filesystem::path& path,
                                                    const std::uint64_t expected_size) {
+    if (expected_size > std::numeric_limits<std::size_t>::max()
+        || expected_size > static_cast<std::uintmax_t>(std::numeric_limits<std::streamsize>::max())) {
+        throw std::runtime_error("Direct media member exceeds supported read size");
+    }
     std::error_code error;
     const auto status = std::filesystem::symlink_status(path, error);
     if (error || std::filesystem::is_symlink(status) || !std::filesystem::is_regular_file(status)
@@ -72,7 +77,8 @@ std::vector<std::uint8_t> read_exact_regular_file(const std::filesystem::path& p
     if (!stream) throw std::runtime_error("Unable to open direct media member");
     std::vector<std::uint8_t> bytes(static_cast<std::size_t>(expected_size));
     stream.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-    if (stream.gcount() != static_cast<std::streamsize>(bytes.size()) || stream.peek() != std::char_traits<char>::eof()) {
+    if (stream.gcount() != static_cast<std::streamsize>(bytes.size())
+        || stream.peek() != std::char_traits<char>::eof() || stream.bad() || !stream.eof()) {
         throw std::runtime_error("Direct media member changed while being read");
     }
     return bytes;
@@ -119,17 +125,29 @@ struct VerifiedContainerSet {
 };
 
 VerifiedContainerSet verify_container_set(const std::vector<std::filesystem::path>& candidates,
-                                          const ContainerSetManifestEntry& set) {
+    const ContainerSetManifestEntry& set,
+    const std::map<std::filesystem::path, std::string>* fingerprints = nullptr) {
     VerifiedContainerSet verified;
     std::string canonical;
     for (const auto& member : set.members) {
         std::vector<std::filesystem::path> matches;
-        for (const auto& candidate : candidates) {
+        if (fingerprints) {
+            for (const auto& [candidate, digest] : *fingerprints)
+                if (digest == member.outer_sha256) matches.push_back(candidate);
+        } else for (const auto& candidate : candidates) {
             std::error_code error;
             const auto status = std::filesystem::symlink_status(candidate, error);
             if (error || std::filesystem::is_symlink(status) || !std::filesystem::is_regular_file(status)
                 || std::filesystem::file_size(candidate, error) != member.outer_size || error) continue;
-            if (to_hex(sha256_file(candidate)) == member.outer_sha256) matches.push_back(candidate);
+            // A candidate may disappear or become unreadable after discovery.
+            // It must not invalidate an otherwise complete set in the same
+            // collection. The later candidate pass accounts for unreadable
+            // files independently.
+            try {
+                if (to_hex(sha256_file(candidate)) == member.outer_sha256) matches.push_back(candidate);
+            } catch (const std::exception&) {
+                continue;
+            }
         }
         // One exact physical container is required for each declared disk.
         // A second matching copy is evidence, not an arbitrary tiebreaker.
@@ -367,7 +385,7 @@ ReleaseScanner::ReleaseScanner(const std::filesystem::path& directory) {
     switch (report_.source_kind) {
     case OriginalDataSourceKind::archive:
         candidates_.push_back(directory);
-        finish_candidate_inventory();
+        return;
         return;
     case OriginalDataSourceKind::directory:
         directories_.push_back(directory);
@@ -375,12 +393,14 @@ ReleaseScanner::ReleaseScanner(const std::filesystem::path& directory) {
     case OriginalDataSourceKind::missing:
         // A missing default data directory is an empty, completed scan. The
         // lookup itself never creates it.
-        finish_candidate_inventory();
+        candidate_inventory_complete_ = true;
+        inventory_phase_ = InventoryPhase::complete;
         return;
     case OriginalDataSourceKind::unsupported:
         // Do not traverse devices, FIFOs, sockets, or symlinks. They cannot
         // provide an exact user-selected original-media identity.
-        finish_candidate_inventory();
+        candidate_inventory_complete_ = true;
+        inventory_phase_ = InventoryPhase::complete;
         return;
     }
 }
@@ -390,10 +410,25 @@ ReleaseScanSnapshot ReleaseScanner::snapshot() const {
         releases_.size(), unbound_direct_media_.size(), report_};
 }
 
-void ReleaseScanner::finish_candidate_inventory() {
-    std::sort(candidates_.begin(), candidates_.end());
-    for (const auto& directory : directories_) {
-        for (const auto& set : direct_media_set_manifest()) {
+void ReleaseScanner::advance_set_inventory(std::size_t& remaining) {
+    if (remaining == 0) return;
+    if (!candidates_sorted_) {
+        std::sort(candidates_.begin(), candidates_.end());
+        candidates_sorted_ = true;
+    }
+    const auto direct_sets = direct_media_set_manifest();
+    const auto container_sets = container_set_manifest();
+    while (remaining && inventory_phase_ != InventoryPhase::complete) {
+        if (inventory_phase_ == InventoryPhase::directories) {
+            if (set_directory_index_ == directories_.size() || direct_sets.empty()) {
+                inventory_phase_ = InventoryPhase::fingerprints;
+                set_index_ = 0;
+                continue;
+            }
+            const auto& directory = directories_[set_directory_index_];
+            const auto& set = direct_sets[set_index_++];
+            if (set_index_ == direct_sets.size()) { ++set_directory_index_; set_index_ = 0; }
+            --remaining;
             try {
                 static_cast<void>(verify_direct_set(directory, set));
                 ++report_.verified_direct_set_occurrences;
@@ -414,11 +449,42 @@ void ReleaseScanner::finish_candidate_inventory() {
                 // An incomplete or changed directory remains ordinary direct
                 // evidence only; its individual leaves are handled below.
             }
+            continue;
         }
-    }
-    for (const auto& set : container_set_manifest()) {
+        if (inventory_phase_ == InventoryPhase::fingerprints) {
+            if (fingerprint_index_ == candidates_.size()) {
+                inventory_phase_ = InventoryPhase::containers;
+                continue;
+            }
+            const auto& candidate = candidates_[fingerprint_index_++];
+            --remaining;
+            std::error_code error;
+            const auto size = std::filesystem::file_size(candidate, error);
+            if (error || std::none_of(container_sets.begin(), container_sets.end(), [size](const auto& set) {
+                return std::any_of(set.members.begin(), set.members.end(),
+                    [size](const auto& member) { return member.outer_size == size; });
+            })) continue;
+            if (classify_original_data_source(candidate) != OriginalDataSourceKind::archive) continue;
+            try {
+                const auto digest = to_hex(sha256_file(candidate));
+                if (std::any_of(container_sets.begin(), container_sets.end(), [&digest](const auto& set) {
+                    return std::any_of(set.members.begin(), set.members.end(),
+                        [&digest](const auto& member) { return member.outer_sha256 == digest; });
+                })) container_fingerprints_.emplace(candidate, digest);
+            }
+            catch (const std::exception&) {}
+            continue;
+        }
+        if (set_index_ == container_sets.size()) {
+            report_.candidates = candidates_.size();
+            candidate_inventory_complete_ = true;
+            inventory_phase_ = InventoryPhase::complete;
+            break;
+        }
+        const auto& set = container_sets[set_index_++];
+        --remaining;
         try {
-            auto verified = verify_container_set(candidates_, set);
+            auto verified = verify_container_set(candidates_, set, &container_fingerprints_);
             ++report_.verified_container_set_occurrences;
             const auto existing = std::find_if(releases_.begin(), releases_.end(), [&set](const auto& release) {
                 return release.sha256 == set.content_release_sha256;
@@ -435,8 +501,6 @@ void ReleaseScanner::finish_candidate_inventory() {
             // unbound preservation evidence and cannot create a launch card.
         }
     }
-    report_.candidates = candidates_.size();
-    candidate_inventory_complete_ = true;
 }
 
 bool ReleaseScanner::advance(std::size_t max_files) {
@@ -444,7 +508,6 @@ bool ReleaseScanner::advance(std::size_t max_files) {
     while (remaining != 0 && !candidate_inventory_complete_) {
         if (active_directory_ == std::filesystem::directory_iterator{}) {
             if (next_directory_ == directories_.size()) {
-                finish_candidate_inventory();
                 break;
             }
             std::error_code error;
@@ -457,9 +520,16 @@ bool ReleaseScanner::advance(std::size_t max_files) {
                 // not inaccessible directories, are part of the aggregate
                 // candidate accounting contract.
                 active_directory_ = {};
+                --remaining;
                 continue;
             }
-            if (active_directory_ == std::filesystem::directory_iterator{}) continue;
+            if (active_directory_ == std::filesystem::directory_iterator{}) {
+                // Empty directories are work too. Otherwise a single advance
+                // can open an unbounded number of previously discovered empty
+                // directories without returning to the launcher.
+                --remaining;
+                continue;
+            }
         }
 
         const auto entry = *active_directory_;
@@ -482,6 +552,11 @@ bool ReleaseScanner::advance(std::size_t max_files) {
             continue;
         }
         if (std::filesystem::is_regular_file(type)) candidates_.push_back(entry.path());
+    }
+
+    if (next_directory_ == directories_.size() && active_directory_ == std::filesystem::directory_iterator{}
+        && !candidate_inventory_complete_) {
+        advance_set_inventory(remaining);
     }
 
     while (remaining != 0 && candidate_inventory_complete_ && next_candidate_ < candidates_.size()) {

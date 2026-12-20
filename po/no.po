@@ -708,3 +708,456 @@ msgstr "TITTELMÅL: 640={small}; 1280={large}"
 
 msgid "OPENING TARGETS: 640={small}/{total}; 1280={large}/{total}"
 msgstr "ÅPNINGSMÅL: 640={small}/{total}; 1280={large}/{total}"
+msgid "1: DOS   2: DEUTEROS"
+msgstr "1: DOS   2: DEUTEROS"
+
+msgid "English"
+msgstr "Engelsk"
+
+msgid "French"
+msgstr "Fransk"
+
+msgid "German"
+msgstr "Tysk"
+
+msgid "Analysis:"
+msgstr "Analyse:"
+
+msgid "Terra incognita"
+msgstr "Ukjent område"
+
+msgid "Probe required."
+msgstr "Sonde kreves."
+
+msgid "Collating data."
+msgstr "Sammenstiller data."
+
+msgid "."
+msgstr "."
+
+msgid "THE SUN"
+msgstr "SOLEN"
+
+msgid "@1991 i.r.bird. v1(French)"
+msgstr "@1991 i.r.bird. v1(fransk)"
+
+msgid "@1991 i.r.bird v1 (German)"
+msgstr "@1991 i.r.bird v1 (tysk)"
+
+msgid "Bulletin board."
+msgstr "Oppslagstavle."
+
+msgid "Orbit achieved"
+msgstr "Bane nådd"
+
+msgid "Press left button to continue…"
+msgstr "Trykk på venstre knapp for å fortsette…"
+
+msgid "Special bulletin."
+msgstr "Spesialmelding."
+
+msgid "Press space bar to continue…"
+msgstr "Trykk på mellomromstasten for å fortsette…"
+
+msgid "None"
+msgstr "Ingen"
+
+msgid "Progress:   %"
+msgstr "Fremdrift:   %"
+
+msgid "Power source:"
+msgstr "Energikilde:"
+
+msgid "Output:"
+msgstr "Produksjon:"
+
+msgid "Demand:"
+msgstr "Etterspørsel:"
+
+msgid "Stores"
+msgstr "Lagrene"
+
+msgid "MkI"
+msgstr "MkI"
+
+msgid "Mk2"
+msgstr "Mk2"
+
+msgid "Mk3"
+msgstr "Mk3"
+
+msgid "Mk4"
+msgstr "Mk4"
+
+msgid "Mk5"
+msgstr "Mk5"
+
+msgid "Mk6"
+msgstr "Mk6"
+
+msgid "Mk7"
+msgstr "Mk7"
+
+msgid "Mk8"
+msgstr "Mk8"
+
+msgid "Mk9"
+msgstr "Mk9"
+
+msgid "MkI0"
+msgstr "MkI0"
+
+msgid "Earth City"
+msgstr "Jordbyen"
+
+msgid "Batteries"
+msgstr "Batterier"
+
+msgid "kW"
+msgstr "kW"
+
+msgid "Space"
+msgstr "Verdensrommet"
+
+msgid "Orbital"
+msgstr "Orbitalstasjon"
+
+msgid "City"
+msgstr "By"
+
+msgid "Colony"
+msgstr "Koloni"
+
+msgid "% complete"
+msgstr "% fullført"
+
+msgid "Team working."
+msgstr "Laget arbeider."
+
+msgid "Project is"
+msgstr "Prosjektet er"
+
+msgid "Nodules:"
+msgstr "Knoller:"
+
+msgid "Atmosphere:"
+msgstr "Atmosfære:"
+
+msgid "Life type:"
+msgstr "Livstype:"
+
+msgid "Capacity:"
+msgstr "Kapasitet:"
+
+msgid "Population:"
+msgstr "Befolkning:"
+
+msgid "Iron"
+msgstr "Jern"
+
+msgid "Human"
+msgstr "Menneske"
+
+msgid "Fail safe"
+msgstr "Feilsikring"
+
+msgid "Lock out"
+msgstr "Låsing"
+msgid "Hydrogen"
+msgstr "Hydrogen"
+
+msgid "Oxygen"
+msgstr "Oksygen"
+
+msgid "Water"
+msgstr "Vann"
+
+msgid "Nitrogen"
+msgstr "Nitrogen"
+
+msgid "Methane"
+msgstr "Metan"
+
+msgid "Sulphur"
+msgstr "Svovel"
+
+msgid "Titanium"
+msgstr "Titan"
+
+msgid "Aluminium"
+msgstr "Aluminium"
+
+msgid "Copper"
+msgstr "Kobber"
+
+msgid "Silica"
+msgstr "Silisiumdioksid"
+
+msgid "Silver"
+msgstr "Sølv"
+
+msgid "Chromium"
+msgstr "Krom"
+
+msgid "Platinum"
+msgstr "Platina"
+
+msgid "Uranium"
+msgstr "Uran"
+
+msgid "Tonnes"
+msgstr "Tonn"
+
+msgid "Requirements"
+msgstr "Krav"
+
+msgid "Power:"
+msgstr "Effekt:"
+
+msgid "Lifeform:"
+msgstr "Livsform:"
+
+msgid "Atmosphere is mostly"
+msgstr "Atmosfæren består hovedsakelig av"
+
+msgid "vacuous"
+msgstr "tom"
+
+msgid "so mutation"
+msgstr "så mutasjon"
+
+msgid "is not possible."
+msgstr "er ikke mulig."
+
+msgid "will be inevitable."
+msgstr "blir uunngåelig."
+
+msgid "Resource analysis:"
+msgstr "Ressursanalyse:"
+
+msgid "Deposits of"
+msgstr "Forekomster av"
+
+msgid "in unknown quantities"
+msgstr "i ukjente mengder"
+
+msgid "Colony established."
+msgstr "Koloni etablert."
+
+msgid "Complete!"
+msgstr "Fullført!"
+
+msgid "Running"
+msgstr "Kjører"
+
+msgid "Idle"
+msgstr "Inaktiv"
+
+msgid "Suspended"
+msgstr "Satt på vent"
+
+msgid "Material"
+msgstr "Materiale"
+
+msgid "Shortage"
+msgstr "Mangel"
+
+msgid "Empty"
+msgstr "Tom"
+
+msgid "Unknown"
+msgstr "Ukjent"
+
+msgid "Production"
+msgstr "Produksjon"
+
+msgid "Hydrogoid"
+msgstr "Hydrogoid"
+
+msgid "Martian"
+msgstr "Marsboer"
+
+msgid "Nitroid"
+msgstr "Nitroid"
+
+msgid "Methanoid"
+msgstr "Metanoid"
+
+msgid "Sulphuroid"
+msgstr "Sulfuroid"
+
+msgid "News Bulletins"
+msgstr "Nyhetsbulletiner"
+
+msgid "Report"
+msgstr "Rapport"
+
+msgid "Probe"
+msgstr "Sonde"
+
+msgid "Grazer"
+msgstr "Grazer"
+
+msgid "Waverider"
+msgstr "Waverider"
+
+msgid "Carrack"
+msgstr "Carrack"
+
+msgid "S.I.O.S."
+msgstr "S.I.O.S."
+
+msgid "Training"
+msgstr "Trening"
+
+msgid "Research"
+msgstr "Forskning"
+msgid "Return To Pool"
+msgstr "Tilbake til gruppen"
+
+msgid "Recruit"
+msgstr "Rekrutter"
+
+msgid "Item Analysis"
+msgstr "Elementanalyse"
+
+msgid "Insufficient"
+msgstr "Utilstrekkelig"
+
+msgid "Project"
+msgstr "Prosjekt"
+
+msgid "Progress"
+msgstr "Fremdrift"
+
+msgid "Demand"
+msgstr "Behov"
+
+msgid "Staff!"
+msgstr "Personell!"
+
+msgid "Research complete"
+msgstr "Forskning fullført"
+
+msgid "Production complete"
+msgstr "Produksjon fullført"
+
+msgid "Colony Commander reports"
+msgstr "Kolonikommandøren melder"
+
+msgid "FILE ACCESS"
+msgstr "FILTRINGANG"
+
+msgid "Directory"
+msgstr "Mappe"
+
+msgid "Sound is"
+msgstr "Lyd er"
+
+msgid "New game"
+msgstr "Nytt spill"
+
+msgid "Quit game"
+msgstr "Avslutt spill"
+
+msgid "Invalid file"
+msgstr "Ugyldig fil"
+
+msgid "Jan"
+msgstr "jan"
+
+msgid "Feb"
+msgstr "feb"
+
+msgid "Mar"
+msgstr "mar"
+
+msgid "Apr"
+msgstr "apr"
+
+msgid "Jun"
+msgstr "jun"
+
+msgid "Jul"
+msgstr "jul"
+
+msgid "Aug"
+msgstr "aug"
+
+msgid "Sep"
+msgstr "sep"
+
+msgid "Oct"
+msgstr "okt"
+
+msgid "Nov"
+msgstr "nov"
+
+msgid "Dec"
+msgstr "des"
+
+msgid "May"
+msgstr "Mai"
+
+msgid "Orbital Factory Section"
+msgstr "Seksjon av orbitalfabrikk"
+
+msgid "Technician"
+msgstr "Tekniker"
+
+msgid "Doctor"
+msgstr "Lege"
+
+msgid "Professor"
+msgstr "Professor"
+
+msgid "Hydrogen Methanol Fuel"
+msgstr "Hydrogen-metanol-drivstoff"
+
+msgid "Team leader is"
+msgstr "Teamlederen er"
+
+msgid "Not qualified"
+msgstr "Ikke kvalifisert"
+
+msgid "for this item."
+msgstr "for dette elementet."
+
+msgid "Save failed."
+msgstr "Lagring mislyktes."
+
+msgid "Load failed."
+msgstr "Innlasting mislyktes."
+
+msgid "Not found"
+msgstr "Ikke funnet"
+
+msgid "Stock"
+msgstr "Lager"
+
+msgid "Transfer"
+msgstr "Overføring"
+
+msgid "C.T.R. log"
+msgstr "C.T.R.-logg"
+
+msgid "Quit?"
+msgstr "Avslutte?"
+
+msgid "Sure thing"
+msgstr "Javisst"
+
+msgid "No..."
+msgstr "Nei..."
+
+msgid "Craft in service"
+msgstr "Fartøy i drift"
+
+msgid "Colonies"
+msgstr "Kolonier"
+
+msgid "Population"
+msgstr "Befolkning"
+
+msgid "C.T.R."
+msgstr "C.T.R."

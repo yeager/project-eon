@@ -324,11 +324,14 @@ int main(int argc, char** argv) {
         &&psp_byte(2)==0x00&&psp_byte(3)==0x40
         &&psp_byte(0x2c)==0x00&&psp_byte(0x2d)==0x40
         &&psp_byte(0x80)==0&&psp_byte(0x81)==0x0d);
-    assert(eon_process.load_effects().size()==0x100+titles.size()+4
-        &&eon_process.load_effects()[0x100].offset==0x0100
-        &&eon_process.load_effects()[0x100].value==titles[0]
+    constexpr std::size_t psp_fields = 8;
+    assert(eon_process.load_effects().size()==psp_fields+titles.size()+4
+        &&eon_process.load_effects()[psp_fields].offset==0x0100
+        &&eon_process.load_effects()[psp_fields].value==titles[0]
         &&eon_process.load_effects().back().offset==0xffff
         &&eon_process.load_effects().back().value==0);
+    assert(std::none_of(eon_process.load_effects().begin(),eon_process.load_effects().end(),
+        [](const auto& effect) { return effect.segment==0x3000 && effect.offset==4; }));
     eon_process.execute_exact_entry_prefix(3,0x0100,0x0104,0x1b80);
     const auto prefixed_process=eon_process.checkpoint();
     assert(prefixed_process.state==eon::MillenniumDosTitleComCompatibilityState::
@@ -1257,7 +1260,7 @@ int main(int argc, char** argv) {
             mode_one_resume_checked=true;
         }
         const auto result=mode_one_loop.drive_descriptor_loop_from_title_library(
-            mode_one_memory,title_library,{step(),256});
+            mode_one_memory,title_library,{step(),mode_one_resume_checked ? 256U : 1U});
         if(!result.accepted)throw std::runtime_error(result.error);
         mode_one_finished=result.returned;
     }

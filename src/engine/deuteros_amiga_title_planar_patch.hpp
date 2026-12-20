@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <memory>
 #include <span>
 #include <string>
 #include <vector>
@@ -57,8 +58,28 @@ struct DeuterosAmigaTitlePlanarSurfaceSnapshot {
     std::vector<std::uint8_t> valid_pixels;
     std::vector<std::uint8_t> color_indices;
     std::vector<std::uint8_t> rgba;
+    // Presentation-only replacement for a localized label unsupported by the
+    // original font. The underlying native surface remains unchanged.
+    std::string localized_utf8;
+    std::uint16_t localized_x = 0, localized_y = 0, localized_width = 0, localized_height = 0;
+    std::uint32_t localized_rgba = 0;
+    struct TextOverlay {
+        std::string utf8;
+        std::uint16_t x=0,y=0,width=0,height=0;
+        std::uint32_t rgba=0;
+        bool operator==(const TextOverlay&) const = default;
+    };
+    std::vector<TextOverlay> text_overlays;
     bool operator==(const DeuterosAmigaTitlePlanarSurfaceSnapshot&) const = default;
 };
+
+// Compose an owned, possibly relocated four-plane display. Only pixels with
+// all four source bytes initialized are visible. No trace identity is implied.
+[[nodiscard]] std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
+decode_deuteros_amiga_owned_title_surface(
+    const NativeRuntimeMemoryCheckpoint& memory, std::uint32_t display_base,
+    std::uint64_t generation, std::uint64_t applied_commands,
+    std::span<const RgbColor, 16> palette);
 
 class DeuterosAmigaTitlePlanarSurface {
 public:
@@ -86,6 +107,8 @@ private:
     std::uint64_t last_command_generation_ = 0;
     std::uint64_t applied_patch_count_ = 0;
     std::uint32_t initialized_plane_byte_count_ = 0;
+    mutable std::shared_ptr<const DeuterosAmigaTitlePlanarSurfaceSnapshot> snapshot_cache_;
+    mutable std::array<RgbColor, 16> snapshot_palette_{};
 };
 
 } // namespace eon

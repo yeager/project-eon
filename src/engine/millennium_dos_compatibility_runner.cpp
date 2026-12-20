@@ -61,15 +61,18 @@ bool MillenniumDosCompatibilityRunner::owns_title_paragraph_segment(
     const std::uint16_t segment) const noexcept {
   return title_paragraph_arena_.owns_segment(segment);
 }
+bool MillenniumDosCompatibilityRunner::retain_title_resident(const std::uint16_t segment) {
+  if (!title_paragraph_arena_.retain_resident(segment)) return false;
+  record_automatic_operation();
+  return true;
+}
 MillenniumDosParagraphArenaCheckpoint
 MillenniumDosCompatibilityRunner::title_paragraph_arena_checkpoint() const {
   return title_paragraph_arena_.checkpoint();
 }
 std::uint16_t
 MillenniumDosCompatibilityRunner::remaining_title_paragraphs() const {
-  const auto arena = title_paragraph_arena_.checkpoint();
-  return static_cast<std::uint16_t>(arena.end_segment_exclusive -
-                                    arena.next_segment);
+  return title_paragraph_arena_.remaining_contiguous();
 }
 MillenniumDosCompatibilityRunnerCheckpoint
 MillenniumDosCompatibilityRunner::checkpoint(
@@ -83,7 +86,7 @@ MillenniumDosCompatibilityRunner::checkpoint(
           code_segment_,
           state,
           boundary,
-          !terminal,
+          true,
           terminal,
           compatibility_file_handle_,
           automatic_operation_count_,

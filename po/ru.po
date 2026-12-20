@@ -65,7 +65,6 @@ msgstr "Сатурн"
 
 msgid "Uranus"
 msgstr "Уран"
-
 msgid "Neptune"
 msgstr "Нептун"
 
@@ -697,3 +696,456 @@ msgstr "ЦЕЛИ ТИТУЛА: 640={small}; 1280={large}"
 
 msgid "OPENING TARGETS: 640={small}/{total}; 1280={large}/{total}"
 msgstr "ЦЕЛИ ВСТУПЛЕНИЯ: 640={small}/{total}; 1280={large}/{total}"
+msgid "1: DOS   2: DEUTEROS"
+msgstr "1: DOS   2: DEUTEROS"
+
+msgid "English"
+msgstr "Английский"
+
+msgid "French"
+msgstr "Французский"
+
+msgid "German"
+msgstr "Немецкий"
+
+msgid "Analysis:"
+msgstr "Анализ:"
+
+msgid "Terra incognita"
+msgstr "Неизвестная область"
+
+msgid "Probe required."
+msgstr "Требуется зонд."
+
+msgid "Collating data."
+msgstr "Сбор данных."
+
+msgid "."
+msgstr "."
+
+msgid "THE SUN"
+msgstr "СОЛНЦЕ"
+
+msgid "@1991 i.r.bird. v1(French)"
+msgstr "@1991 i.r.bird. v1(французский)"
+
+msgid "@1991 i.r.bird v1 (German)"
+msgstr "@1991 i.r.bird v1 (немецкий)"
+
+msgid "Bulletin board."
+msgstr "Доска объявлений."
+
+msgid "Orbit achieved"
+msgstr "Орбита достигнута"
+
+msgid "Press left button to continue…"
+msgstr "Нажмите левую кнопку для продолжения…"
+
+msgid "Special bulletin."
+msgstr "Специальный выпуск."
+
+msgid "Press space bar to continue…"
+msgstr "Нажмите пробел для продолжения…"
+
+msgid "None"
+msgstr "Нет"
+
+msgid "Progress:   %"
+msgstr "Прогресс:   %"
+
+msgid "Power source:"
+msgstr "Источник энергии:"
+
+msgid "Output:"
+msgstr "Выработка:"
+
+msgid "Demand:"
+msgstr "Потребность:"
+
+msgid "Stores"
+msgstr "Запасы"
+
+msgid "MkI"
+msgstr "MkI"
+
+msgid "Mk2"
+msgstr "Mk2"
+
+msgid "Mk3"
+msgstr "Mk3"
+
+msgid "Mk4"
+msgstr "Mk4"
+
+msgid "Mk5"
+msgstr "Mk5"
+
+msgid "Mk6"
+msgstr "Mk6"
+
+msgid "Mk7"
+msgstr "Mk7"
+
+msgid "Mk8"
+msgstr "Mk8"
+
+msgid "Mk9"
+msgstr "Mk9"
+
+msgid "MkI0"
+msgstr "MkI0"
+
+msgid "Earth City"
+msgstr "Земной город"
+
+msgid "Batteries"
+msgstr "Аккумуляторы"
+
+msgid "kW"
+msgstr "kW"
+
+msgid "Space"
+msgstr "Космос"
+
+msgid "Orbital"
+msgstr "Орбитальная"
+
+msgid "City"
+msgstr "Город"
+
+msgid "Colony"
+msgstr "Колония"
+
+msgid "% complete"
+msgstr "% завершено"
+
+msgid "Team working."
+msgstr "Команда работает."
+
+msgid "Project is"
+msgstr "Проект"
+
+msgid "Nodules:"
+msgstr "Конкреции:"
+
+msgid "Atmosphere:"
+msgstr "Атмосфера:"
+
+msgid "Life type:"
+msgstr "Тип жизни:"
+
+msgid "Capacity:"
+msgstr "Вместимость:"
+
+msgid "Population:"
+msgstr "Население:"
+
+msgid "Iron"
+msgstr "Железо"
+
+msgid "Human"
+msgstr "Человеческая"
+
+msgid "Fail safe"
+msgstr "Защита при сбое"
+
+msgid "Lock out"
+msgstr "Блокировка"
+msgid "Hydrogen"
+msgstr "Водород"
+
+msgid "Oxygen"
+msgstr "Кислород"
+
+msgid "Water"
+msgstr "Вода"
+
+msgid "Nitrogen"
+msgstr "Азот"
+
+msgid "Methane"
+msgstr "Метан"
+
+msgid "Sulphur"
+msgstr "Сера"
+
+msgid "Titanium"
+msgstr "Титан"
+
+msgid "Aluminium"
+msgstr "Алюминий"
+
+msgid "Copper"
+msgstr "Медь"
+
+msgid "Silica"
+msgstr "Кремнезём"
+
+msgid "Silver"
+msgstr "Серебро"
+
+msgid "Chromium"
+msgstr "Хром"
+
+msgid "Platinum"
+msgstr "Платина"
+
+msgid "Uranium"
+msgstr "Уран"
+
+msgid "Tonnes"
+msgstr "Тонны"
+
+msgid "Requirements"
+msgstr "Требования"
+
+msgid "Power:"
+msgstr "Мощность:"
+
+msgid "Lifeform:"
+msgstr "Форма жизни:"
+
+msgid "Atmosphere is mostly"
+msgstr "Атмосфера состоит преимущественно из"
+
+msgid "vacuous"
+msgstr "вакуумная"
+
+msgid "so mutation"
+msgstr "так что мутация"
+
+msgid "is not possible."
+msgstr "невозможна."
+
+msgid "will be inevitable."
+msgstr "будет неизбежной."
+
+msgid "Resource analysis:"
+msgstr "Анализ ресурсов:"
+
+msgid "Deposits of"
+msgstr "Залежи"
+
+msgid "in unknown quantities"
+msgstr "в неизвестных количествах"
+
+msgid "Colony established."
+msgstr "Колония основана."
+
+msgid "Complete!"
+msgstr "Завершено!"
+
+msgid "Running"
+msgstr "Выполняется"
+
+msgid "Idle"
+msgstr "Неактивно"
+
+msgid "Suspended"
+msgstr "Приостановлено"
+
+msgid "Material"
+msgstr "Материал"
+
+msgid "Shortage"
+msgstr "Нехватка"
+
+msgid "Empty"
+msgstr "Пусто"
+
+msgid "Unknown"
+msgstr "Неизвестно"
+
+msgid "Production"
+msgstr "Производство"
+
+msgid "Hydrogoid"
+msgstr "Гидрогоид"
+
+msgid "Martian"
+msgstr "Марсианин"
+
+msgid "Nitroid"
+msgstr "Нитроид"
+
+msgid "Methanoid"
+msgstr "Метаноид"
+
+msgid "Sulphuroid"
+msgstr "Сульфуроид"
+
+msgid "News Bulletins"
+msgstr "Новостные сводки"
+
+msgid "Report"
+msgstr "Отчёт"
+
+msgid "Probe"
+msgstr "Зонд"
+
+msgid "Grazer"
+msgstr "Grazer"
+
+msgid "Waverider"
+msgstr "Waverider"
+
+msgid "Carrack"
+msgstr "Carrack"
+
+msgid "S.I.O.S."
+msgstr "S.I.O.S."
+
+msgid "Training"
+msgstr "Обучение"
+
+msgid "Research"
+msgstr "Исследования"
+msgid "Return To Pool"
+msgstr "Вернуться в резерв"
+
+msgid "Recruit"
+msgstr "Нанять"
+
+msgid "Item Analysis"
+msgstr "Анализ объекта"
+
+msgid "Insufficient"
+msgstr "Недостаточно"
+
+msgid "Project"
+msgstr "Проект"
+
+msgid "Progress"
+msgstr "Прогресс"
+
+msgid "Demand"
+msgstr "Потребность"
+
+msgid "Staff!"
+msgstr "Персонала!"
+
+msgid "Research complete"
+msgstr "Исследование завершено"
+
+msgid "Production complete"
+msgstr "Производство завершено"
+
+msgid "Colony Commander reports"
+msgstr "Доклад командира колонии"
+
+msgid "FILE ACCESS"
+msgstr "ДОСТУП К ФАЙЛАМ"
+
+msgid "Directory"
+msgstr "Каталог"
+
+msgid "Sound is"
+msgstr "Звук"
+
+msgid "New game"
+msgstr "Новая игра"
+
+msgid "Quit game"
+msgstr "Выйти из игры"
+
+msgid "Invalid file"
+msgstr "Недопустимый файл"
+
+msgid "Jan"
+msgstr "янв."
+
+msgid "Feb"
+msgstr "февр."
+
+msgid "Mar"
+msgstr "март"
+
+msgid "Apr"
+msgstr "апр."
+
+msgid "Jun"
+msgstr "июнь"
+
+msgid "Jul"
+msgstr "июль"
+
+msgid "Aug"
+msgstr "авг."
+
+msgid "Sep"
+msgstr "сент."
+
+msgid "Oct"
+msgstr "окт."
+
+msgid "Nov"
+msgstr "нояб."
+
+msgid "Dec"
+msgstr "дек."
+
+msgid "May"
+msgstr "Май"
+
+msgid "Orbital Factory Section"
+msgstr "Секция орбитальной фабрики"
+
+msgid "Technician"
+msgstr "Техник"
+
+msgid "Doctor"
+msgstr "Врач"
+
+msgid "Professor"
+msgstr "Профессор"
+
+msgid "Hydrogen Methanol Fuel"
+msgstr "Водородно-метанольное топливо"
+
+msgid "Team leader is"
+msgstr "Руководитель команды"
+
+msgid "Not qualified"
+msgstr "Не имеет квалификации"
+
+msgid "for this item."
+msgstr "для этого объекта."
+
+msgid "Save failed."
+msgstr "Не удалось сохранить."
+
+msgid "Load failed."
+msgstr "Не удалось загрузить."
+
+msgid "Not found"
+msgstr "Не найдено"
+
+msgid "Stock"
+msgstr "Запасы"
+
+msgid "Transfer"
+msgstr "Перенос"
+
+msgid "C.T.R. log"
+msgstr "Журнал C.T.R."
+
+msgid "Quit?"
+msgstr "Выйти?"
+
+msgid "Sure thing"
+msgstr "Конечно"
+
+msgid "No..."
+msgstr "Нет..."
+
+msgid "Craft in service"
+msgstr "Корабли в эксплуатации"
+
+msgid "Colonies"
+msgstr "Колонии"
+
+msgid "Population"
+msgstr "Население"
+
+msgid "C.T.R."
+msgstr "C.T.R."

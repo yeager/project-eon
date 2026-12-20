@@ -6,6 +6,10 @@
 #include "engine/millennium_dos_ega_unaligned_copy_session.hpp"
 #include "engine/millennium_dos_ega_unaligned_entry_session.hpp"
 #include "engine/millennium_dos_video_function_nineteen_eon_compatibility.hpp"
+#include "engine/millennium_dos_title_mcga_function_nineteen_eon.hpp"
+#include "engine/millennium_dos_video_function_six_mcga_register_setup_session.hpp"
+#include "engine/millennium_dos_video_function_six_mcga_helper_session.hpp"
+#include "engine/millennium_dos_video_function_six_mcga_caller_session.hpp"
 #include "engine/millennium_dos_video_function_13_interrupt_session.hpp"
 #include "engine/millennium_dos_title_int15_eon_no_cassette_service.hpp"
 #include "engine/millennium_dos_title_virtual_dos_vector_policy_eon.hpp"
@@ -121,6 +125,15 @@ enum class MillenniumDosTitleInitializationState {
     descriptor_loop_complete_boundary,
     descriptor_loop_wait_private_interrupt_boundary,
     descriptor_loop_outer_wait_complete_boundary,
+    descriptor_loop_loading_string_boundary,
+    descriptor_loop_loading_string_terminator_boundary,
+    descriptor_loop_loading_string_complete_boundary,
+    descriptor_loop_keyboard_vector_restored_boundary,
+    descriptor_loop_mouse_reset_boundary,
+    descriptor_loop_mouse_reset_complete_boundary,
+    descriptor_loop_exit_stub_boundary,
+    descriptor_loop_exit_vector_restore_boundary,
+    descriptor_loop_exit_dos_interrupt_boundary,
     descriptor_loop_draw_helper_boundary,
     descriptor_loop_draw_source_boundary,
     descriptor_loop_function_six_call_boundary,
@@ -170,6 +183,22 @@ struct MillenniumDosTitleEgaRetraceEonResult {
     MillenniumDosTitleEgaRetraceEonProvenance provenance =
         MillenniumDosTitleEgaRetraceEonProvenance::host_display_tick;
     MillenniumDosVideoFunction13InterruptOutcome interrupt;
+};
+
+struct MillenniumDosTitleMcgaDrawPrefix {
+    std::uint64_t generation = 0;
+    std::uint64_t sequence = 0;
+    std::uint32_t outer_pass = 0;
+    std::uint16_t selector_address = 0, buffer_offset = 0;
+    std::uint8_t selector = 0;
+    std::uint16_t row_first_word = 0, row_second_word = 0;
+    std::uint16_t width = 0, height = 0;
+    bool loading_glyph = false;
+};
+
+struct MillenniumDosTitleMcgaLoopTail {
+    std::uint16_t saved_si = 0, saved_cx = 0, next_si = 0, next_cx = 0;
+    std::uint16_t call_sp = 0, next_sp = 0, next_ip = 0;
 };
 
 enum class MillenniumDosTitleEgaSelectorByteProvenance : std::uint8_t {
@@ -258,19 +287,19 @@ struct MillenniumDosTitleEgaDrawCallerCheckpoint {
     std::string eon_function_six_plane_write_sha256 = {};
     bool eon_function_six_planar_copy_completed = false;
     std::optional<MillenniumDosEgaUnalignedCopyOutcome>
-        eon_function_six_unaligned_first_xchg;
+        eon_function_six_unaligned_first_xchg = {};
     std::optional<MillenniumDosEgaUnalignedCopyOutcome>
-        eon_function_six_unaligned_second_xchg;
+        eon_function_six_unaligned_second_xchg = {};
     std::optional<MillenniumDosEgaUnalignedCopyOutcome>
-        eon_function_six_unaligned_trailing_edge_xchg;
+        eon_function_six_unaligned_trailing_edge_xchg = {};
     std::vector<MillenniumDosEgaUnalignedCopyOutcome>
-    eon_function_six_unaligned_repeated_xchgs;
-    std::vector<std::uint8_t> eon_function_six_unaligned_repeated_plane_masks;
-    std::vector<std::uint16_t> eon_function_six_unaligned_repeated_row_indices;
+    eon_function_six_unaligned_repeated_xchgs = {};
+    std::vector<std::uint8_t> eon_function_six_unaligned_repeated_plane_masks = {};
+    std::vector<std::uint16_t> eon_function_six_unaligned_repeated_row_indices = {};
     std::uint16_t eon_function_six_unaligned_completed_row_count = 0;
     std::uint8_t eon_function_six_unaligned_completed_plane_count = 0;
     std::optional<MillenniumDosEgaUnalignedEntryOutcome>
-        eon_function_six_unaligned_entry;
+        eon_function_six_unaligned_entry = {};
     std::uint16_t eon_function_six_unaligned_full_byte_xchg_count = 0;
     std::uint16_t eon_function_six_unaligned_remaining_bx = 0;
     bool eon_function_six_lookup_dx_known = false;
@@ -290,10 +319,13 @@ struct MillenniumDosTitleEgaDrawCallerCheckpoint {
     std::uint16_t eon_draw_loop_sp_at_helper_ret = 0;
     std::uint16_t eon_draw_loop_sp_at_loop_tail = 0;
     std::uint16_t eon_draw_loop_saved_si_address = 0;
+    std::uint16_t eon_draw_loop_saved_bx_address = 0;
     std::uint16_t eon_draw_loop_saved_cx_address = 0;
     std::uint16_t eon_draw_loop_saved_si = 0;
+    std::uint16_t eon_draw_loop_saved_bx = 0;
     std::uint16_t eon_draw_loop_saved_cx = 0;
     std::uint16_t eon_draw_loop_next_si = 0;
+    std::uint16_t eon_draw_loop_next_bx = 0;
     std::uint16_t eon_draw_loop_next_cx = 0;
     std::uint16_t eon_draw_loop_next_sp = 0;
     std::uint16_t eon_draw_loop_next_instruction = 0;
@@ -301,6 +333,10 @@ struct MillenniumDosTitleEgaDrawCallerCheckpoint {
     std::uint16_t eon_draw_loop_row_index = 0;
     std::uint16_t eon_draw_loop_outer_pass = 0;
     bool function_six_executed = false;
+    bool loading_string_glyph = false;
+    std::uint8_t loading_string_glyph_index = 0;
+    std::uint8_t loading_string_character = 0;
+    std::uint8_t loading_string_selector = 0;
 };
 
 struct MillenniumDosTitleSelectedCalleeResultObservation {
@@ -608,6 +644,14 @@ struct MillenniumDosTitleInitializationCheckpoint {
     std::uint16_t title_library_read_count = 0;
     bool eon_timer_vector_policy_applied = false;
     bool eon_keyboard_vector_policy_applied = false;
+    bool eon_keyboard_vector_restore_completed = false;
+    bool eon_title_exit_code_initialized = false;
+    std::optional<std::uint16_t> eon_title_cleanup_stack_pointer;
+    bool eon_mouse_reset_completed = false;
+    std::optional<std::uint16_t> eon_mouse_reset_ax;
+    std::optional<std::uint16_t> eon_mouse_reset_button_count;
+    bool eon_title_exit_timer_vector_restored = false;
+    std::optional<std::uint16_t> eon_title_exit_dos_interrupt_ax;
     std::optional<std::uint16_t> eon_private_int91_ax;
     std::optional<std::uint16_t> eon_private_int91_flags;
     std::optional<std::uint64_t> eon_private_int91_generation;
@@ -646,10 +690,22 @@ struct MillenniumDosTitleInitializationCheckpoint {
     std::optional<MillenniumDosTitleEgaRetraceEonResult> eon_ega_retrace_result;
     std::optional<MillenniumDosTitleEgaDrawCallerCheckpoint> eon_ega_draw_caller;
     std::vector<MillenniumDosTitleEgaDrawCallerCheckpoint> eon_ega_draw_rows;
+    std::vector<MillenniumDosTitleEgaDrawCallerCheckpoint> eon_ega_loading_glyphs;
+    std::uint8_t eon_loading_string_next_glyph_index = 0;
     std::uint16_t eon_draw_outer_cx_initial = 0;
     std::uint16_t eon_draw_outer_cx_remaining = 0;
     std::uint16_t eon_draw_outer_pass_count = 0;
     bool eon_draw_outer_loop_completed = false;
+    std::optional<MillenniumDosTitleMcgaFunctionNineteenResult> eon_mcga_function_nineteen;
+    std::optional<MillenniumDosTitleEgaRetraceEonResult> eon_mcga_retrace_result;
+    std::optional<MillenniumDosTitleMcgaDrawPrefix> eon_mcga_draw_prefix;
+    std::optional<MillenniumDosVideoFunctionSixMcgaRegisterSetupOutcome> eon_mcga_dispatch_setup;
+    std::optional<MillenniumDosVideoFunctionSixMcgaHelperOutcome> eon_mcga_helper;
+    std::optional<MillenniumDosVideoFunctionSixMcgaCallerOutcome> eon_mcga_draw;
+    std::uint64_t eon_mcga_draw_bytes = 0;
+    std::optional<MillenniumDosTitleMcgaLoopTail> eon_mcga_loop_tail;
+    std::uint32_t eon_mcga_completed_rows = 0;
+    std::uint32_t eon_mcga_completed_passes = 0;
 };
 
 // Native execution of TITLES.EXE's deterministic $1b80 startup through the
@@ -681,6 +737,19 @@ public:
         const MillenniumDosVideoFunctionFourEonCheckpoint&);
     void advance_eon_post_video_function_nineteen(std::uint64_t sequence,
         const MillenniumDosVideoFunctionNineteenEonCheckpoint&);
+    void advance_eon_post_video_mcga_function_nineteen(std::uint64_t sequence,
+        const MillenniumDosTitleMcgaFunctionNineteenResult& result);
+    [[nodiscard]] const auto& eon_mcga_function_nineteen() const noexcept {
+        return eon_mcga_function_nineteen_;
+    }
+    [[nodiscard]] bool eon_ega_draw_ready() const noexcept {
+        return eon_ega_draw_caller_ && eon_ega_draw_caller_->eon_function_six_planar_copy_completed;
+    }
+    [[nodiscard]] bool waiting_for_retrace() const noexcept {
+        return state_ == MillenniumDosTitleInitializationState::descriptor_loop_wait_private_interrupt_boundary;
+    }
+    [[nodiscard]] MillenniumDosTitleInitializationState initialization_state() const noexcept { return state_; }
+    [[nodiscard]] const auto& eon_mcga_draw_prefix() const noexcept { return eon_mcga_draw_prefix_; }
     void record_eon_title_buffer_segments(
         const MillenniumDosTitleMemoryEonCheckpoint&,
         std::span<const std::uint8_t> exact_title_executable);
@@ -745,8 +814,25 @@ public:
     void advance_eon_owned_ega_descriptor_retrace(std::uint64_t sequence,
         std::uint64_t expected_generation,
         const MillenniumDosTitleEgaRetraceEonResult&);
+    void advance_eon_owned_mcga_descriptor_retrace(std::uint64_t sequence,
+        std::uint64_t expected_generation, const MillenniumDosTitleEgaRetraceEonResult&);
+    void advance_eon_owned_mcga_draw_prefix(std::uint64_t sequence,
+        std::uint64_t expected_generation, std::span<const std::uint8_t> titles,
+        NativeRuntimeMemory& memory);
+    void advance_eon_owned_mcga_loading_glyph_prefix(std::uint64_t sequence,
+        std::uint64_t generation, std::span<const std::uint8_t> titles,
+        NativeRuntimeMemory& memory);
+    void record_eon_mcga_dispatch_setup(const MillenniumDosVideoFunctionSixMcgaRegisterSetupOutcome&);
+    void record_eon_mcga_helper(const MillenniumDosVideoFunctionSixMcgaHelperOutcome&);
+    void record_eon_mcga_draw(const MillenniumDosVideoFunctionSixMcgaCallerOutcome&, std::uint64_t bytes);
+    void advance_eon_owned_mcga_loop_tail(std::uint64_t sequence, std::uint64_t generation,
+        std::span<const std::uint8_t> titles, std::span<const std::uint8_t> driver);
     void advance_eon_owned_ega_post_input_call(std::uint64_t sequence,
         std::span<const std::uint8_t> exact_titles_executable);
+    void advance_eon_owned_mcga_post_input_call(std::uint64_t sequence,
+        std::span<const std::uint8_t> titles);
+    void advance_eon_owned_ega_loading_string_setup(std::uint64_t sequence,
+        std::span<const std::uint8_t> exact_titles_executable, bool mcga = false);
     void advance_eon_owned_ega_draw_caller(std::uint64_t sequence,
         std::uint64_t expected_generation,
         std::span<const std::uint8_t> exact_titles_executable,
@@ -759,6 +845,34 @@ public:
         std::span<const std::uint8_t> exact_ega_driver,
         std::uint16_t exact_ega_driver_segment,
         std::uint16_t row_si, std::uint16_t row_cx, unsigned row_index,
+        NativeRuntimeMemory& runtime_memory,
+        std::optional<unsigned> loading_string_glyph_index = std::nullopt);
+    void advance_eon_owned_ega_loading_string_glyph_iteration(std::uint64_t sequence,
+        std::uint64_t expected_generation,
+        std::span<const std::uint8_t> exact_titles_executable,
+        std::span<const std::uint8_t> exact_ega_driver,
+        std::uint16_t exact_ega_driver_segment, unsigned glyph_index,
+        NativeRuntimeMemory& runtime_memory);
+    void advance_eon_owned_ega_loading_string_terminator(std::uint64_t sequence,
+        std::span<const std::uint8_t> exact_titles_executable,
+        NativeRuntimeMemory& runtime_memory, bool mcga = false);
+    void advance_eon_owned_ega_keyboard_vector_restore(std::uint64_t sequence,
+        std::span<const std::uint8_t> exact_titles_executable,
+        NativeRuntimeMemory& runtime_memory);
+    void advance_eon_owned_title_mouse_reset_prefix(std::uint64_t sequence,
+        std::span<const std::uint8_t> exact_titles_executable,
+        NativeRuntimeMemory& runtime_memory);
+    void advance_eon_owned_title_mouse_reset(std::uint64_t sequence,
+        std::span<const std::uint8_t> exact_titles_executable,
+        NativeRuntimeMemory& runtime_memory);
+    void advance_eon_owned_title_exit_jump(std::uint64_t sequence,
+        std::span<const std::uint8_t> exact_titles_executable,
+        NativeRuntimeMemory& runtime_memory);
+    void advance_eon_owned_title_exit_timer_vector_restore(std::uint64_t sequence,
+        std::span<const std::uint8_t> exact_titles_executable,
+        NativeRuntimeMemory& runtime_memory);
+    void advance_eon_owned_title_exit_dos_register_setup(std::uint64_t sequence,
+        std::span<const std::uint8_t> exact_titles_executable,
         NativeRuntimeMemory& runtime_memory);
     void advance_eon_owned_ega_graphics_controller_write(std::uint64_t sequence,
         std::uint64_t expected_generation, std::uint16_t instruction_address,
@@ -827,9 +941,21 @@ private:
         MillenniumDosTitleInitializationState::awaiting_entry;
     std::uint64_t last_sequence_ = 0;
     std::uint64_t last_eon_ega_retrace_tick_ = 0;
+    std::uint64_t last_eon_mcga_retrace_tick_ = 0;
     std::optional<MillenniumDosTitleEgaRetraceEonResult> eon_ega_retrace_result_;
+    std::optional<MillenniumDosTitleEgaRetraceEonResult> eon_mcga_retrace_result_;
+    std::optional<MillenniumDosTitleMcgaDrawPrefix> eon_mcga_draw_prefix_;
+    std::optional<MillenniumDosVideoFunctionSixMcgaRegisterSetupOutcome> eon_mcga_dispatch_setup_;
+    std::optional<MillenniumDosVideoFunctionSixMcgaHelperOutcome> eon_mcga_helper_;
+    std::optional<MillenniumDosVideoFunctionSixMcgaCallerOutcome> eon_mcga_draw_;
+    std::uint64_t eon_mcga_draw_bytes_ = 0;
+    std::optional<MillenniumDosTitleMcgaLoopTail> eon_mcga_loop_tail_;
+    std::uint32_t eon_mcga_completed_rows_ = 0;
+    std::uint32_t eon_mcga_completed_passes_ = 0;
     std::optional<MillenniumDosTitleEgaDrawCallerCheckpoint> eon_ega_draw_caller_;
     std::vector<MillenniumDosTitleEgaDrawCallerCheckpoint> eon_ega_draw_rows_;
+    std::vector<MillenniumDosTitleEgaDrawCallerCheckpoint> eon_ega_loading_glyphs_;
+    std::uint8_t eon_loading_string_next_glyph_index_ = 0;
     std::uint16_t eon_draw_outer_cx_initial_ = 0;
     std::uint16_t eon_draw_outer_cx_remaining_ = 0;
     std::uint16_t eon_draw_outer_pass_count_ = 0;
@@ -917,6 +1043,14 @@ private:
     std::vector<std::uint8_t> post_descriptor_observed_record_;
     bool eon_timer_vector_policy_applied_ = false;
     bool eon_keyboard_vector_policy_applied_ = false;
+    bool eon_keyboard_vector_restore_completed_ = false;
+    bool eon_title_exit_code_initialized_ = false;
+    std::optional<std::uint16_t> eon_title_cleanup_stack_pointer_;
+    bool eon_mouse_reset_completed_ = false;
+    std::optional<std::uint16_t> eon_mouse_reset_ax_;
+    std::optional<std::uint16_t> eon_mouse_reset_button_count_;
+    bool eon_title_exit_timer_vector_restored_ = false;
+    std::optional<std::uint16_t> eon_title_exit_dos_interrupt_ax_;
     bool eon_p00_payload_decoded_ = false;
     std::uint16_t eon_p00_output_segment_ = 0;
     std::uint16_t eon_p00_output_offset_ = 0;
@@ -927,6 +1061,7 @@ private:
     std::optional<std::uint64_t> eon_private_int91_return_sequence_;
     std::optional<MillenniumDosVideoFunctionNineteenEonCheckpoint>
         eon_post_video_function_nineteen_;
+    std::optional<MillenniumDosTitleMcgaFunctionNineteenResult> eon_mcga_function_nineteen_;
 };
 
 } // namespace eon

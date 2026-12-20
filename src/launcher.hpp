@@ -129,11 +129,10 @@ struct LaunchRequest {
     // the existing bounded title-stage driver.
     bool native_opening_continue = false;
     std::optional<Platform> platform;
-    // Eon uses MCGA as its deterministic portable SDL video profile unless
-    // the user explicitly selects EGA640. This is compatibility policy, not
-    // recovered guest hardware state.
+    // EGA640 currently reaches the source-bound interactive map. The default
+    // is an Eon compatibility choice, without a recovered hardware selection.
     MillenniumDosVideoProfilePreference dos_video_profile =
-        MillenniumDosVideoProfilePreference::mcga;
+        MillenniumDosVideoProfilePreference::ega640;
     bool dos_video_profile_explicit = false;
     // Language of the immutable original release, distinct from the launcher
     // UI locale above.  A release selection must never infer this from the

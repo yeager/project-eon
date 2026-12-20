@@ -78,7 +78,8 @@ mkdir -p "$appdir"
 # library directory, shared cards, bundled fonts, PO catalogues, desktop entry
 # and icon.  Do not force a non-native lib path: CMake's INSTALL_RPATH already
 # resolves the installed private SDL directory relative to usr/bin.
-cmake --install "$build_dir" --prefix "$appdir/usr"
+EON_PACKAGE_LINUX_RUNTIME=1 cmake --install "$build_dir" --prefix "$appdir/usr"
+python3 "$script_dir/stage-font-runtime.py" "$appdir/usr"
 install -m 0755 "$script_dir/AppRun" "$appdir/AppRun"
 install -m 0644 "$repository_root/packaging/project-eon.desktop" "$appdir/project-eon.desktop"
 install -m 0644 "$repository_root/assets/branding/project-eon-logo-v2.png" "$appdir/project-eon.png"

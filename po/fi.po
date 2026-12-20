@@ -669,3 +669,456 @@ msgstr "OTSIKON KOHTEET: 640={small}; 1280={large}"
 
 msgid "OPENING TARGETS: 640={small}/{total}; 1280={large}/{total}"
 msgstr "ALOITUKSEN KOHTEET: 640={small}/{total}; 1280={large}/{total}"
+msgid "1: DOS   2: DEUTEROS"
+msgstr "1: DOS   2: DEUTEROS"
+
+msgid "English"
+msgstr "Englanti"
+
+msgid "French"
+msgstr "Ranska"
+
+msgid "German"
+msgstr "Saksa"
+
+msgid "Analysis:"
+msgstr "Analyysi:"
+
+msgid "Terra incognita"
+msgstr "Tuntematon alue"
+
+msgid "Probe required."
+msgstr "Luotain tarvitaan."
+
+msgid "Collating data."
+msgstr "Kootaan tietoja."
+
+msgid "."
+msgstr "."
+
+msgid "THE SUN"
+msgstr "AURINKO"
+
+msgid "@1991 i.r.bird. v1(French)"
+msgstr "@1991 i.r.bird. v1(ranska)"
+
+msgid "@1991 i.r.bird v1 (German)"
+msgstr "@1991 i.r.bird v1 (saksa)"
+
+msgid "Bulletin board."
+msgstr "Ilmoitustaulu."
+
+msgid "Orbit achieved"
+msgstr "Kiertorata saavutettu"
+
+msgid "Press left button to continue…"
+msgstr "Jatka painamalla vasenta painiketta…"
+
+msgid "Special bulletin."
+msgstr "Erikoistiedote."
+
+msgid "Press space bar to continue…"
+msgstr "Jatka painamalla välilyöntiä…"
+
+msgid "None"
+msgstr "Ei mitään"
+
+msgid "Progress:   %"
+msgstr "Edistyminen:   %"
+
+msgid "Power source:"
+msgstr "Energianlähde:"
+
+msgid "Output:"
+msgstr "Tuotto:"
+
+msgid "Demand:"
+msgstr "Kysyntä:"
+
+msgid "Stores"
+msgstr "Varastot"
+
+msgid "MkI"
+msgstr "MkI"
+
+msgid "Mk2"
+msgstr "Mk2"
+
+msgid "Mk3"
+msgstr "Mk3"
+
+msgid "Mk4"
+msgstr "Mk4"
+
+msgid "Mk5"
+msgstr "Mk5"
+
+msgid "Mk6"
+msgstr "Mk6"
+
+msgid "Mk7"
+msgstr "Mk7"
+
+msgid "Mk8"
+msgstr "Mk8"
+
+msgid "Mk9"
+msgstr "Mk9"
+
+msgid "MkI0"
+msgstr "MkI0"
+
+msgid "Earth City"
+msgstr "Maan kaupunki"
+
+msgid "Batteries"
+msgstr "Akut"
+
+msgid "kW"
+msgstr "kW"
+
+msgid "Space"
+msgstr "Avaruus"
+
+msgid "Orbital"
+msgstr "Orbitaali"
+
+msgid "City"
+msgstr "Kaupunki"
+
+msgid "Colony"
+msgstr "Siirtokunta"
+
+msgid "% complete"
+msgstr "% valmis"
+
+msgid "Team working."
+msgstr "Tiimi työskentelee."
+
+msgid "Project is"
+msgstr "Projekti on"
+
+msgid "Nodules:"
+msgstr "Kyhmyt:"
+
+msgid "Atmosphere:"
+msgstr "Ilmakehä:"
+
+msgid "Life type:"
+msgstr "Elämän tyyppi:"
+
+msgid "Capacity:"
+msgstr "Kapasiteetti:"
+
+msgid "Population:"
+msgstr "Väestö:"
+
+msgid "Iron"
+msgstr "Rauta"
+
+msgid "Human"
+msgstr "Ihminen"
+
+msgid "Fail safe"
+msgstr "Vikasuoja"
+
+msgid "Lock out"
+msgstr "Lukitus"
+msgid "Hydrogen"
+msgstr "Vety"
+
+msgid "Oxygen"
+msgstr "Happi"
+
+msgid "Water"
+msgstr "Vesi"
+
+msgid "Nitrogen"
+msgstr "Typpi"
+
+msgid "Methane"
+msgstr "Metaani"
+
+msgid "Sulphur"
+msgstr "Rikki"
+
+msgid "Titanium"
+msgstr "Titaani"
+
+msgid "Aluminium"
+msgstr "Alumiini"
+
+msgid "Copper"
+msgstr "Kupari"
+
+msgid "Silica"
+msgstr "Piidioksidi"
+
+msgid "Silver"
+msgstr "Hopea"
+
+msgid "Chromium"
+msgstr "Kromi"
+
+msgid "Platinum"
+msgstr "Platina"
+
+msgid "Uranium"
+msgstr "Uraani"
+
+msgid "Tonnes"
+msgstr "Tonnia"
+
+msgid "Requirements"
+msgstr "Vaatimukset"
+
+msgid "Power:"
+msgstr "Teho:"
+
+msgid "Lifeform:"
+msgstr "Elämänmuoto:"
+
+msgid "Atmosphere is mostly"
+msgstr "Ilmakehä on enimmäkseen"
+
+msgid "vacuous"
+msgstr "tyhjiömäinen"
+
+msgid "so mutation"
+msgstr "joten mutaatio"
+
+msgid "is not possible."
+msgstr "ei ole mahdollinen."
+
+msgid "will be inevitable."
+msgstr "on väistämätön."
+
+msgid "Resource analysis:"
+msgstr "Resurssianalyysi:"
+
+msgid "Deposits of"
+msgstr "Esiintymiä:"
+
+msgid "in unknown quantities"
+msgstr "tuntemattomia määriä"
+
+msgid "Colony established."
+msgstr "Siirtokunta perustettu."
+
+msgid "Complete!"
+msgstr "Valmis!"
+
+msgid "Running"
+msgstr "Käynnissä"
+
+msgid "Idle"
+msgstr "Lepotilassa"
+
+msgid "Suspended"
+msgstr "Keskeytetty"
+
+msgid "Material"
+msgstr "Materiaali"
+
+msgid "Shortage"
+msgstr "Puute"
+
+msgid "Empty"
+msgstr "Tyhjä"
+
+msgid "Unknown"
+msgstr "Tuntematon"
+
+msgid "Production"
+msgstr "Tuotanto"
+
+msgid "Hydrogoid"
+msgstr "Hydrogoidi"
+
+msgid "Martian"
+msgstr "Marsilainen"
+
+msgid "Nitroid"
+msgstr "Nitroidi"
+
+msgid "Methanoid"
+msgstr "Metanoidi"
+
+msgid "Sulphuroid"
+msgstr "Sulfuroidi"
+
+msgid "News Bulletins"
+msgstr "Uutistiedotteet"
+
+msgid "Report"
+msgstr "Raportti"
+
+msgid "Probe"
+msgstr "Luotain"
+
+msgid "Grazer"
+msgstr "Grazer"
+
+msgid "Waverider"
+msgstr "Waverider"
+
+msgid "Carrack"
+msgstr "Carrack"
+
+msgid "S.I.O.S."
+msgstr "S.I.O.S."
+
+msgid "Training"
+msgstr "Koulutus"
+
+msgid "Research"
+msgstr "Tutkimus"
+msgid "Return To Pool"
+msgstr "Palaa altaaseen"
+
+msgid "Recruit"
+msgstr "Värvää"
+
+msgid "Item Analysis"
+msgstr "Kohteen analyysi"
+
+msgid "Insufficient"
+msgstr "Riittämätön"
+
+msgid "Project"
+msgstr "Projekti"
+
+msgid "Progress"
+msgstr "Edistyminen"
+
+msgid "Demand"
+msgstr "Tarve"
+
+msgid "Staff!"
+msgstr "Henkilöstö!"
+
+msgid "Research complete"
+msgstr "Tutkimus valmis"
+
+msgid "Production complete"
+msgstr "Tuotanto valmis"
+
+msgid "Colony Commander reports"
+msgstr "Siirtokunnan komentaja ilmoittaa"
+
+msgid "FILE ACCESS"
+msgstr "TIEDOSTOJEN KÄYTTÖ"
+
+msgid "Directory"
+msgstr "Hakemisto"
+
+msgid "Sound is"
+msgstr "Ääni"
+
+msgid "New game"
+msgstr "Uusi peli"
+
+msgid "Quit game"
+msgstr "Lopeta peli"
+
+msgid "Invalid file"
+msgstr "Virheellinen tiedosto"
+
+msgid "Jan"
+msgstr "tammi"
+
+msgid "Feb"
+msgstr "helmi"
+
+msgid "Mar"
+msgstr "maalis"
+
+msgid "Apr"
+msgstr "huhti"
+
+msgid "Jun"
+msgstr "kesä"
+
+msgid "Jul"
+msgstr "heinä"
+
+msgid "Aug"
+msgstr "elo"
+
+msgid "Sep"
+msgstr "syys"
+
+msgid "Oct"
+msgstr "loka"
+
+msgid "Nov"
+msgstr "marras"
+
+msgid "Dec"
+msgstr "joulu"
+
+msgid "May"
+msgstr "Toukokuu"
+
+msgid "Orbital Factory Section"
+msgstr "Orbitaalitehtaan osa"
+
+msgid "Technician"
+msgstr "Teknikko"
+
+msgid "Doctor"
+msgstr "Lääkäri"
+
+msgid "Professor"
+msgstr "Professori"
+
+msgid "Hydrogen Methanol Fuel"
+msgstr "Vety-metanolipolttoaine"
+
+msgid "Team leader is"
+msgstr "Tiimin johtajalla"
+
+msgid "Not qualified"
+msgstr "Ei ole pätevyyttä"
+
+msgid "for this item."
+msgstr "tähän kohteeseen."
+
+msgid "Save failed."
+msgstr "Tallennus epäonnistui."
+
+msgid "Load failed."
+msgstr "Lataus epäonnistui."
+
+msgid "Not found"
+msgstr "Ei löytynyt"
+
+msgid "Stock"
+msgstr "Varasto"
+
+msgid "Transfer"
+msgstr "Siirto"
+
+msgid "C.T.R. log"
+msgstr "C.T.R.-loki"
+
+msgid "Quit?"
+msgstr "Lopetetaanko?"
+
+msgid "Sure thing"
+msgstr "Toki"
+
+msgid "No..."
+msgstr "Ei..."
+
+msgid "Craft in service"
+msgstr "Käytössä olevat alukset"
+
+msgid "Colonies"
+msgstr "Siirtokunnat"
+
+msgid "Population"
+msgstr "Väestö"
+
+msgid "C.T.R."
+msgstr "C.T.R."

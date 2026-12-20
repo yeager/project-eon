@@ -24,6 +24,24 @@ WORKFLOW = ROOT / ".github" / "workflows" / "build.yml"
 
 
 class DesktopPackagingTests(unittest.TestCase):
+    def test_linux_runtime_transformation_is_packaging_only(self) -> None:
+        script = ROOT / "cmake/package_linux_runtime.cmake.in"
+        config = (ROOT / "cmake/cpack_linux_runtime.cmake").read_text(encoding="utf-8")
+        cmake_source = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
+        self.assertIn('CPACK_GENERATOR STREQUAL "DEB"', config)
+        self.assertIn('CPACK_GENERATOR STREQUAL "RPM"', config)
+        self.assertIn('set(ENV{EON_PACKAGE_LINUX_RUNTIME} "1")', config)
+        self.assertIn("CPACK_PROJECT_CONFIG_FILE", cmake_source)
+        self.assertIn('set(SDLIMAGE_PNG_LIBPNG ON CACHE BOOL "" FORCE)', cmake_source)
+        self.assertIn('set(SDLIMAGE_PNG_SHARED OFF CACHE BOOL "" FORCE)', cmake_source)
+        cmake = shutil.which("cmake")
+        if cmake:
+            environment = os.environ.copy()
+            environment.pop("EON_PACKAGE_LINUX_RUNTIME", None)
+            result = subprocess.run([cmake, "-P", str(script)], env=environment,
+                                    capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_verifier_is_valid_shell_and_rejects_media_extensions(self) -> None:
         # The script itself is exercised by the Linux packaging job. Windows
         # still checks the preservation contract below, but has no POSIX shell
@@ -126,9 +144,21 @@ class DesktopPackagingTests(unittest.TestCase):
             root = Path(temporary)
             source_appdir = root / "source-appdir"
             binary_dir = source_appdir / "usr" / "bin"
-            library_dir = source_appdir / "usr" / "lib"
+            library_dir = source_appdir / "usr" / "lib" / "project-eon"
             binary_dir.mkdir(parents=True)
-            library_dir.mkdir()
+            library_dir.mkdir(parents=True)
+
+            # The production verifier checks SDL_image's libpng dependency
+            # and the private loader closure. Build a minimal ELF fixture for
+            # that dependency without requiring the host's libpng headers.
+            png_source = root / "png.c"
+            png_source.write_text("void eon_png(void) {}\n", encoding="utf-8")
+            png_library = library_dir / "libpng16.so.16"
+            subprocess.run(
+                [compiler, "-shared", "-fPIC", "-Wl,-soname,libpng16.so.16",
+                 "-o", str(png_library), str(png_source)],
+                check=True,
+            )
 
             libraries = (
                 ("SDL3", "eon_sdl3"),
@@ -137,17 +167,24 @@ class DesktopPackagingTests(unittest.TestCase):
             )
             for library, symbol in libraries:
                 source = root / f"{library}.c"
-                source.write_text(f"void {symbol}(void) {{}}\n", encoding="utf-8")
+                source.write_text(
+                    f'#include <stdlib.h>\nvoid {symbol}(void) {{ (void)getenv("EON_TEST_UNUSED"); }}\n',
+                    encoding="utf-8",
+                )
                 runtime_library = library_dir / f"lib{library}.so.0.0"
+                dependencies = (["-Wl,--no-as-needed", str(png_library), "-Wl,--as-needed"]
+                                if library == "SDL3_image" else [])
                 subprocess.run(
                     [
                         compiler,
                         "-shared",
                         "-fPIC",
                         f"-Wl,-soname,lib{library}.so.0",
+                        "-Wl,-rpath,$ORIGIN",
                         "-o",
                         str(runtime_library),
                         str(source),
+                        *dependencies,
                     ],
                     check=True,
                 )
@@ -184,7 +221,8 @@ class DesktopPackagingTests(unittest.TestCase):
                     "-o",
                     str(binary_dir / "project-eon"),
                     str(executable_source),
-                    "-Wl,-rpath,$ORIGIN/../lib",
+                    "-Wl,-rpath,$ORIGIN/../lib/project-eon",
+                    f"-Wl,-rpath-link,{library_dir}",
                     str(library_dir / "libSDL3.so.0"),
                     str(library_dir / "libSDL3_image.so.0"),
                     str(library_dir / "libSDL3_ttf.so.0"),

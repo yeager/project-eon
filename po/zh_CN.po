@@ -697,3 +697,456 @@ msgstr "标题目标：640={small}；1280={large}"
 
 msgid "OPENING TARGETS: 640={small}/{total}; 1280={large}/{total}"
 msgstr "开场目标：640={small}/{total}；1280={large}/{total}"
+msgid "1: DOS   2: DEUTEROS"
+msgstr "1: DOS   2: DEUTEROS"
+
+msgid "English"
+msgstr "英语"
+
+msgid "French"
+msgstr "法语"
+
+msgid "German"
+msgstr "德语"
+
+msgid "Analysis:"
+msgstr "分析："
+
+msgid "Terra incognita"
+msgstr "未知区域"
+
+msgid "Probe required."
+msgstr "需要探测器。"
+
+msgid "Collating data."
+msgstr "正在汇总数据。"
+
+msgid "."
+msgstr "."
+
+msgid "THE SUN"
+msgstr "太阳"
+
+msgid "@1991 i.r.bird. v1(French)"
+msgstr "@1991 i.r.bird. v1(法语)"
+
+msgid "@1991 i.r.bird v1 (German)"
+msgstr "@1991 i.r.bird v1 (德语)"
+
+msgid "Bulletin board."
+msgstr "公告板。"
+
+msgid "Orbit achieved"
+msgstr "已进入轨道"
+
+msgid "Press left button to continue…"
+msgstr "按左键继续…"
+
+msgid "Special bulletin."
+msgstr "特别公告。"
+
+msgid "Press space bar to continue…"
+msgstr "按空格键继续…"
+
+msgid "None"
+msgstr "无"
+
+msgid "Progress:   %"
+msgstr "进度:   %"
+
+msgid "Power source:"
+msgstr "能源来源："
+
+msgid "Output:"
+msgstr "产出："
+
+msgid "Demand:"
+msgstr "需求："
+
+msgid "Stores"
+msgstr "储量"
+
+msgid "MkI"
+msgstr "MkI"
+
+msgid "Mk2"
+msgstr "Mk2"
+
+msgid "Mk3"
+msgstr "Mk3"
+
+msgid "Mk4"
+msgstr "Mk4"
+
+msgid "Mk5"
+msgstr "Mk5"
+
+msgid "Mk6"
+msgstr "Mk6"
+
+msgid "Mk7"
+msgstr "Mk7"
+
+msgid "Mk8"
+msgstr "Mk8"
+
+msgid "Mk9"
+msgstr "Mk9"
+
+msgid "MkI0"
+msgstr "MkI0"
+
+msgid "Earth City"
+msgstr "地球城"
+
+msgid "Batteries"
+msgstr "蓄电池"
+
+msgid "kW"
+msgstr "kW"
+
+msgid "Space"
+msgstr "太空"
+
+msgid "Orbital"
+msgstr "轨道设施"
+
+msgid "City"
+msgstr "城市"
+
+msgid "Colony"
+msgstr "殖民地"
+
+msgid "% complete"
+msgstr "% 完成"
+
+msgid "Team working."
+msgstr "团队工作中。"
+
+msgid "Project is"
+msgstr "项目"
+
+msgid "Nodules:"
+msgstr "结核:"
+
+msgid "Atmosphere:"
+msgstr "大气:"
+
+msgid "Life type:"
+msgstr "生命类型:"
+
+msgid "Capacity:"
+msgstr "容量:"
+
+msgid "Population:"
+msgstr "人口:"
+
+msgid "Iron"
+msgstr "铁"
+
+msgid "Human"
+msgstr "人类"
+
+msgid "Fail safe"
+msgstr "故障安全"
+
+msgid "Lock out"
+msgstr "锁定"
+msgid "Hydrogen"
+msgstr "氢"
+
+msgid "Oxygen"
+msgstr "氧"
+
+msgid "Water"
+msgstr "水"
+
+msgid "Nitrogen"
+msgstr "氮"
+
+msgid "Methane"
+msgstr "甲烷"
+
+msgid "Sulphur"
+msgstr "硫"
+
+msgid "Titanium"
+msgstr "钛"
+
+msgid "Aluminium"
+msgstr "铝"
+
+msgid "Copper"
+msgstr "铜"
+
+msgid "Silica"
+msgstr "二氧化硅"
+
+msgid "Silver"
+msgstr "银"
+
+msgid "Chromium"
+msgstr "铬"
+
+msgid "Platinum"
+msgstr "铂"
+
+msgid "Uranium"
+msgstr "铀"
+
+msgid "Tonnes"
+msgstr "吨"
+
+msgid "Requirements"
+msgstr "要求"
+
+msgid "Power:"
+msgstr "电力："
+
+msgid "Lifeform:"
+msgstr "生命形态："
+
+msgid "Atmosphere is mostly"
+msgstr "大气主要是"
+
+msgid "vacuous"
+msgstr "真空"
+
+msgid "so mutation"
+msgstr "因此变异"
+
+msgid "is not possible."
+msgstr "不可能。"
+
+msgid "will be inevitable."
+msgstr "将不可避免。"
+
+msgid "Resource analysis:"
+msgstr "资源分析："
+
+msgid "Deposits of"
+msgstr "矿藏："
+
+msgid "in unknown quantities"
+msgstr "数量未知"
+
+msgid "Colony established."
+msgstr "殖民地已建立。"
+
+msgid "Complete!"
+msgstr "完成！"
+
+msgid "Running"
+msgstr "运行中"
+
+msgid "Idle"
+msgstr "空闲"
+
+msgid "Suspended"
+msgstr "已暂停"
+
+msgid "Material"
+msgstr "材料"
+
+msgid "Shortage"
+msgstr "短缺"
+
+msgid "Empty"
+msgstr "空"
+
+msgid "Unknown"
+msgstr "未知"
+
+msgid "Production"
+msgstr "生产"
+
+msgid "Hydrogoid"
+msgstr "水基生物"
+
+msgid "Martian"
+msgstr "火星人"
+
+msgid "Nitroid"
+msgstr "氮基生物"
+
+msgid "Methanoid"
+msgstr "甲烷基生物"
+
+msgid "Sulphuroid"
+msgstr "硫基生物"
+
+msgid "News Bulletins"
+msgstr "新闻简报"
+
+msgid "Report"
+msgstr "报告"
+
+msgid "Probe"
+msgstr "探测器"
+
+msgid "Grazer"
+msgstr "Grazer"
+
+msgid "Waverider"
+msgstr "Waverider"
+
+msgid "Carrack"
+msgstr "Carrack"
+
+msgid "S.I.O.S."
+msgstr "S.I.O.S."
+
+msgid "Training"
+msgstr "训练"
+
+msgid "Research"
+msgstr "研究"
+msgid "Return To Pool"
+msgstr "返回人员池"
+
+msgid "Recruit"
+msgstr "招募"
+
+msgid "Item Analysis"
+msgstr "项目分析"
+
+msgid "Insufficient"
+msgstr "不足"
+
+msgid "Project"
+msgstr "项目"
+
+msgid "Progress"
+msgstr "进度"
+
+msgid "Demand"
+msgstr "需求"
+
+msgid "Staff!"
+msgstr "人员！"
+
+msgid "Research complete"
+msgstr "研究完成"
+
+msgid "Production complete"
+msgstr "生产完成"
+
+msgid "Colony Commander reports"
+msgstr "殖民地指挥官报告"
+
+msgid "FILE ACCESS"
+msgstr "文件访问"
+
+msgid "Directory"
+msgstr "目录"
+
+msgid "Sound is"
+msgstr "声音"
+
+msgid "New game"
+msgstr "新游戏"
+
+msgid "Quit game"
+msgstr "退出游戏"
+
+msgid "Invalid file"
+msgstr "无效文件"
+
+msgid "Jan"
+msgstr "1月"
+
+msgid "Feb"
+msgstr "2月"
+
+msgid "Mar"
+msgstr "3月"
+
+msgid "Apr"
+msgstr "4月"
+
+msgid "Jun"
+msgstr "6月"
+
+msgid "Jul"
+msgstr "7月"
+
+msgid "Aug"
+msgstr "8月"
+
+msgid "Sep"
+msgstr "9月"
+
+msgid "Oct"
+msgstr "10月"
+
+msgid "Nov"
+msgstr "11月"
+
+msgid "Dec"
+msgstr "12月"
+
+msgid "May"
+msgstr "五月"
+
+msgid "Orbital Factory Section"
+msgstr "轨道工厂组件"
+
+msgid "Technician"
+msgstr "技术员"
+
+msgid "Doctor"
+msgstr "医生"
+
+msgid "Professor"
+msgstr "教授"
+
+msgid "Hydrogen Methanol Fuel"
+msgstr "氢甲醇燃料"
+
+msgid "Team leader is"
+msgstr "团队负责人"
+
+msgid "Not qualified"
+msgstr "资质不足"
+
+msgid "for this item."
+msgstr "无法负责此项目。"
+
+msgid "Save failed."
+msgstr "保存失败。"
+
+msgid "Load failed."
+msgstr "加载失败。"
+
+msgid "Not found"
+msgstr "未找到"
+
+msgid "Stock"
+msgstr "库存"
+
+msgid "Transfer"
+msgstr "转移"
+
+msgid "C.T.R. log"
+msgstr "C.T.R. 日志"
+
+msgid "Quit?"
+msgstr "退出？"
+
+msgid "Sure thing"
+msgstr "当然"
+
+msgid "No..."
+msgstr "不..."
+
+msgid "Craft in service"
+msgstr "服役中的飞船"
+
+msgid "Colonies"
+msgstr "殖民地"
+
+msgid "Population"
+msgstr "人口"
+
+msgid "C.T.R."
+msgstr "C.T.R."

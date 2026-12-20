@@ -1,4 +1,5 @@
 #include "engine/millennium_atari_config_consumer_session.hpp"
+#include "engine/millennium_atari_post_config_rts_policy.hpp"
 #include "data/sha256.hpp"
 
 #include <array>
@@ -7,6 +8,13 @@
 #include <utility>
 
 namespace eon {
+
+MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::advance_game_init_post_config_rts(
+    const NativeRuntimeMemory& memory, std::uint32_t owned_a7, std::uint64_t sequence) {
+    return advance_millennium_atari_post_config_rts_policy(*this, memory, owned_a7, sequence);
+}
+
 namespace {
 
 template <std::size_t Size>
@@ -769,11 +777,11 @@ MillenniumAtariConfigConsumerResult MillenniumAtariConfigConsumerSession::observ
 
 MillenniumAtariConfigConsumerResult MillenniumAtariConfigConsumerSession::observe_game_init_post_config_fread(const MillenniumAtariGemdosSelector63Observation&o){if(checkpoint_.state!=MillenniumAtariConfigConsumerState::game_init_post_config_gemdos_63_boundary)return{false,"Post-config Fread result is unavailable"};if(o.generation!=checkpoint_.generation||o.sequence<=checkpoint_.last_sequence||o.trap_address!=0x77074||o.selector!=0x3f)return{false,"Post-config Fread observation mismatch"};auto next=checkpoint_;next.state=MillenniumAtariConfigConsumerState::game_init_post_config_gemdos_62_boundary;next.last_sequence=o.sequence;next.game_init_post_config_fread_result_d0=o.result_d0;next.game_init_post_config_fread_cleanup_bytes=12;next.game_init_post_config_fread_return_sha256="368338a18784d37b5867fa551121703b2fb0ab613db51cbc5b2c08e14f474558";next.gemdos_trap_address=0x7707c;next.gemdos_selector=0x3e;next.local_instruction_count+=2;checkpoint_=std::move(next);return{true,{}};}
 
-MillenniumAtariConfigConsumerResult MillenniumAtariConfigConsumerSession::observe_game_init_post_config_fclose(const MillenniumAtariGemdosSelector62Observation&o){if(checkpoint_.state!=MillenniumAtariConfigConsumerState::game_init_post_config_gemdos_62_boundary)return{false,"Post-config Fclose result is unavailable"};if(o.generation!=checkpoint_.generation||o.sequence<=checkpoint_.last_sequence||o.trap_address!=0x7707c||o.selector!=0x3e)return{false,"Post-config Fclose observation mismatch"};auto next=checkpoint_;next.state=MillenniumAtariConfigConsumerState::game_init_post_config_rts_boundary;next.last_sequence=o.sequence;next.game_init_post_config_fclose_result_d0=o.result_d0;next.game_init_post_config_fclose_cleanup_bytes=12;next.game_init_post_config_fclose_return_sha256="aa177208872c4125af13601feb4566003e5fb01c851c44f8b7f4904fb5f52b52";next.game_init_post_config_write_addresses={0x2ab2c,0x11dfc};next.game_init_post_config_write_value=0x361436a7;next.game_init_post_config_rts_address=0x770ba;next.local_instruction_count+=5;checkpoint_=std::move(next);return{true,{}};}
+MillenniumAtariConfigConsumerResult MillenniumAtariConfigConsumerSession::observe_game_init_post_config_fclose(const MillenniumAtariGemdosSelector62Observation&o){if(checkpoint_.state!=MillenniumAtariConfigConsumerState::game_init_post_config_gemdos_62_boundary)return{false,"Post-config Fclose result is unavailable"};if(o.generation!=checkpoint_.generation||o.sequence<=checkpoint_.last_sequence||o.trap_address!=0x7707c||o.selector!=0x3e)return{false,"Post-config Fclose observation mismatch"};auto next=checkpoint_;next.state=MillenniumAtariConfigConsumerState::game_init_post_config_rts_boundary;next.last_sequence=o.sequence;next.game_init_post_config_fclose_result_d0=o.result_d0;next.game_init_post_config_fclose_cleanup_bytes=12;next.game_init_post_config_fclose_return_sha256="aa177208872c4125af13601feb4566003e5fb01c851c44f8b7f4904fb5f52b52";next.game_init_post_config_write_addresses={0x2ab2c,0x11dfc};next.game_init_post_config_write_value=0x361436a7;next.game_init_post_config_rts_address=0x770b6;next.local_instruction_count+=5;checkpoint_=std::move(next);return{true,{}};}
 
 NativeRuntimeEffectBatch MillenniumAtariConfigConsumerSession::make_game_init_post_config_effect_batch(std::string id)const{if(checkpoint_.state!=MillenniumAtariConfigConsumerState::game_init_post_config_rts_boundary||id.empty())throw std::runtime_error("Post-config effects are unavailable");NativeRuntimeEffectBatch batch{std::move(id),true,{}};for(std::size_t i=0;i<checkpoint_.game_init_post_config_write_addresses.size();++i)batch.effects.push_back({i+1,{NativeRuntimeAddressSpace::linear,std::nullopt,checkpoint_.game_init_post_config_write_addresses[i]},MemoryTransferElementWidth::longword,NativeRuntimeByteOrder::big_endian,checkpoint_.game_init_post_config_write_value});return batch;}
 
-MillenniumAtariConfigConsumerResult MillenniumAtariConfigConsumerSession::observe_game_init_post_config_rts(const MillenniumAtariGameInitSecondConfigRtsObservation&o){if(checkpoint_.state!=MillenniumAtariConfigConsumerState::game_init_post_config_rts_boundary)return{false,"Post-config RTS destination is unavailable"};if(o.generation!=checkpoint_.generation||o.sequence<=checkpoint_.last_sequence||o.instruction_address!=0x770ba||o.stack_address>0xfffffffbU||o.return_address>0xffffffU||(o.return_address&1U)!=0U)return{false,"Post-config RTS observation mismatch"};auto next=checkpoint_;next.state=MillenniumAtariConfigConsumerState::game_init_post_config_complete;next.last_sequence=o.sequence;next.game_init_post_config_rts_stack_address=o.stack_address;next.game_init_post_config_rts_return_address=o.return_address;next.local_instruction_count+=1;checkpoint_=std::move(next);return{true,{}};}
+MillenniumAtariConfigConsumerResult MillenniumAtariConfigConsumerSession::observe_game_init_post_config_rts(const MillenniumAtariGameInitSecondConfigRtsObservation&o){if(checkpoint_.state!=MillenniumAtariConfigConsumerState::game_init_post_config_rts_boundary)return{false,"Post-config RTS destination is unavailable"};if(o.generation!=checkpoint_.generation||o.sequence<=checkpoint_.last_sequence||o.instruction_address!=0x770b6||o.stack_address>0xfffffffbU||o.return_address>0xffffffU||(o.return_address&1U)!=0U)return{false,"Post-config RTS observation mismatch"};auto next=checkpoint_;next.state=MillenniumAtariConfigConsumerState::game_init_post_config_complete;next.last_sequence=o.sequence;next.game_init_post_config_rts_stack_address=o.stack_address;next.game_init_post_config_rts_return_address=o.return_address;next.local_instruction_count+=1;checkpoint_=std::move(next);return{true,{}};}
 
 MillenniumAtariConfigConsumerResult MillenniumAtariConfigConsumerSession::revoke(
     const std::uint64_t generation) {

@@ -3,8 +3,10 @@
 #include "i18n.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <fstream>
+#include <sstream>
 #include <string>
 #include <string_view>
 
@@ -126,8 +128,16 @@ std::optional<PresentationPreferences> resolve_presentation_preferences(
 }
 
 std::optional<PresentationPreferences> load_presentation_preferences(const std::filesystem::path& path) {
-    std::ifstream input(path, std::ios::binary);
-    if (!input) return std::nullopt;
+    std::ifstream file(path, std::ios::binary);
+    if (!file) return std::nullopt;
+    // The complete preferences file is small. Bound the read before parsing
+    // so a damaged file cannot grow a getline buffer without limit.
+    constexpr std::size_t maximum_size = 4096;
+    std::array<char, maximum_size + 1> bytes{};
+    file.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    const auto size = file.gcount();
+    if (file.bad() || size > static_cast<std::streamsize>(maximum_size)) return std::nullopt;
+    std::istringstream input(std::string(bytes.data(), static_cast<std::size_t>(size)));
     std::string line;
     if (!std::getline(input, line)) return std::nullopt;
     const bool is_v1 = line == header_v1;

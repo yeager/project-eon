@@ -32,7 +32,23 @@ DeuterosAtariBootstrapCheckpoint DeuterosAtariBootstrapSession::checkpoint() con
         state1_display_service_boundary_.branch_relative_offset,
         state1_display_service_boundary_.service_setup_relative_offset,
         state1_display_service_boundary_.xbios_selector,
+        state1_xbios_return_observed_ ? DeuterosAtariBootstrapBoundary::state1_post_xbios_source
+                                      : DeuterosAtariBootstrapBoundary::awaiting_state1_xbios,
+        state1_display_service_boundary_.first_longword_argument,
+        state1_display_service_boundary_.second_longword_argument,
+        state1_display_service_boundary_.explicitly_pushed_bytes,
+        state1_display_service_boundary_.stack_cleanup_bytes,
+        state1_xbios_return_observed_
+            ? std::optional<DeuterosAtariState1DisplayContinuation>{state1_display_continuation_}
+            : std::nullopt,
     };
+}
+
+bool DeuterosAtariBootstrapSession::observe_state1_xbios(const DeuterosAtariXbiosObservation observation) {
+    if (state1_xbios_return_observed_ || !observation.returned
+        || observation.selector != state1_display_service_boundary_.xbios_selector) return false;
+    state1_xbios_return_observed_ = true;
+    return true;
 }
 
 DeuterosAtariBootstrapSession::DeuterosAtariBootstrapSession(
@@ -56,8 +72,9 @@ DeuterosAtariBootstrapSession::DeuterosAtariBootstrapSession(
         throw std::runtime_error("Unsupported Deuteros Atari ST first raw stage");
     }
     first_stage_ = parse_deuteros_atari_first_stage(first_stage_bytes);
-    if (calculate_deuteros_atari_first_stage_checksum(first_stage_bytes, first_stage_)
-        != first_stage_.checksum_expected) {
+    first_stage_checksum_branch_ = execute_deuteros_atari_first_stage_checksum_branch(
+        first_stage_bytes, first_stage_);
+    if (!first_stage_checksum_branch_.matched) {
         throw std::runtime_error("Invalid Deuteros Atari ST first raw-stage checksum");
     }
     const auto second_stage_bytes = disk.read_sectors(first_stage_.next_track, first_stage_.next_side,
@@ -131,6 +148,8 @@ DeuterosAtariBootstrapSession::DeuterosAtariBootstrapSession(
         state1_skipped_ascii_block_ = parse_deuteros_atari_state1_skipped_ascii_block(
             state1_bytes, state1_raw_load_plan_);
         state1_display_service_boundary_ = parse_deuteros_atari_state1_display_service_boundary(
+            state1_bytes, state1_raw_load_plan_);
+        state1_display_continuation_ = parse_deuteros_atari_state1_display_continuation(
             state1_bytes, state1_raw_load_plan_);
     } catch (const std::runtime_error& error) {
         throw std::runtime_error("Invalid Deuteros Atari ST state-1 static boundary: "

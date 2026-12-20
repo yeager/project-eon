@@ -658,3 +658,456 @@ msgstr "أهداف العنوان: 640={small}; 1280={large}"
 
 msgid "OPENING TARGETS: 640={small}/{total}; 1280={large}/{total}"
 msgstr "أهداف الافتتاحية: 640={small}/{total}; 1280={large}/{total}"
+msgid "1: DOS   2: DEUTEROS"
+msgstr "1: DOS   2: DEUTEROS"
+
+msgid "English"
+msgstr "الإنجليزية"
+
+msgid "French"
+msgstr "الفرنسية"
+
+msgid "German"
+msgstr "الألمانية"
+
+msgid "Analysis:"
+msgstr "التحليل:"
+
+msgid "Terra incognita"
+msgstr "أرض مجهولة"
+
+msgid "Probe required."
+msgstr "يلزم مسبار."
+
+msgid "Collating data."
+msgstr "جارٍ تجميع البيانات."
+
+msgid "."
+msgstr "."
+
+msgid "THE SUN"
+msgstr "الشمس"
+
+msgid "@1991 i.r.bird. v1(French)"
+msgstr "@1991 i.r.bird. v1(الفرنسية)"
+
+msgid "@1991 i.r.bird v1 (German)"
+msgstr "@1991 i.r.bird v1 (الألمانية)"
+
+msgid "Bulletin board."
+msgstr "لوحة الإعلانات."
+
+msgid "Orbit achieved"
+msgstr "تم الوصول إلى المدار"
+
+msgid "Press left button to continue…"
+msgstr "اضغط الزر الأيسر للمتابعة…"
+
+msgid "Special bulletin."
+msgstr "نشرة خاصة."
+
+msgid "Press space bar to continue…"
+msgstr "اضغط مفتاح المسافة للمتابعة…"
+
+msgid "None"
+msgstr "لا شيء"
+
+msgid "Progress:   %"
+msgstr "التقدم:   %"
+
+msgid "Power source:"
+msgstr "مصدر الطاقة:"
+
+msgid "Output:"
+msgstr "الناتج:"
+
+msgid "Demand:"
+msgstr "الطلب:"
+
+msgid "Stores"
+msgstr "المخزون"
+
+msgid "MkI"
+msgstr "MkI"
+
+msgid "Mk2"
+msgstr "Mk2"
+
+msgid "Mk3"
+msgstr "Mk3"
+
+msgid "Mk4"
+msgstr "Mk4"
+
+msgid "Mk5"
+msgstr "Mk5"
+
+msgid "Mk6"
+msgstr "Mk6"
+
+msgid "Mk7"
+msgstr "Mk7"
+
+msgid "Mk8"
+msgstr "Mk8"
+
+msgid "Mk9"
+msgstr "Mk9"
+
+msgid "MkI0"
+msgstr "MkI0"
+
+msgid "Earth City"
+msgstr "مدينة الأرض"
+
+msgid "Batteries"
+msgstr "البطاريات"
+
+msgid "kW"
+msgstr "kW"
+
+msgid "Space"
+msgstr "الفضاء"
+
+msgid "Orbital"
+msgstr "مداري"
+
+msgid "City"
+msgstr "المدينة"
+
+msgid "Colony"
+msgstr "مستعمرة"
+
+msgid "% complete"
+msgstr "% مكتمل"
+
+msgid "Team working."
+msgstr "الفريق يعمل."
+
+msgid "Project is"
+msgstr "المشروع هو"
+
+msgid "Nodules:"
+msgstr "العقيدات:"
+
+msgid "Atmosphere:"
+msgstr "الغلاف الجوي:"
+
+msgid "Life type:"
+msgstr "نوع الحياة:"
+
+msgid "Capacity:"
+msgstr "السعة:"
+
+msgid "Population:"
+msgstr "السكان:"
+
+msgid "Iron"
+msgstr "حديد"
+
+msgid "Human"
+msgstr "بشري"
+
+msgid "Fail safe"
+msgstr "آمن عند العطل"
+
+msgid "Lock out"
+msgstr "إغلاق"
+msgid "Hydrogen"
+msgstr "الهيدروجين"
+
+msgid "Oxygen"
+msgstr "الأكسجين"
+
+msgid "Water"
+msgstr "الماء"
+
+msgid "Nitrogen"
+msgstr "النيتروجين"
+
+msgid "Methane"
+msgstr "الميثان"
+
+msgid "Sulphur"
+msgstr "الكبريت"
+
+msgid "Titanium"
+msgstr "التيتانيوم"
+
+msgid "Aluminium"
+msgstr "الألومنيوم"
+
+msgid "Copper"
+msgstr "النحاس"
+
+msgid "Silica"
+msgstr "السيليكا"
+
+msgid "Silver"
+msgstr "الفضة"
+
+msgid "Chromium"
+msgstr "الكروم"
+
+msgid "Platinum"
+msgstr "البلاتين"
+
+msgid "Uranium"
+msgstr "اليورانيوم"
+
+msgid "Tonnes"
+msgstr "أطنان"
+
+msgid "Requirements"
+msgstr "المتطلبات"
+
+msgid "Power:"
+msgstr "الطاقة:"
+
+msgid "Lifeform:"
+msgstr "شكل الحياة:"
+
+msgid "Atmosphere is mostly"
+msgstr "يتكون الغلاف الجوي في معظمه من"
+
+msgid "vacuous"
+msgstr "فراغي"
+
+msgid "so mutation"
+msgstr "لذا فالطفرة"
+
+msgid "is not possible."
+msgstr "غير ممكنة."
+
+msgid "will be inevitable."
+msgstr "ستكون حتمية."
+
+msgid "Resource analysis:"
+msgstr "تحليل الموارد:"
+
+msgid "Deposits of"
+msgstr "رواسب من"
+
+msgid "in unknown quantities"
+msgstr "بكميات مجهولة"
+
+msgid "Colony established."
+msgstr "تم إنشاء المستعمرة."
+
+msgid "Complete!"
+msgstr "مكتمل!"
+
+msgid "Running"
+msgstr "قيد التشغيل"
+
+msgid "Idle"
+msgstr "خامل"
+
+msgid "Suspended"
+msgstr "معلّق"
+
+msgid "Material"
+msgstr "مادة"
+
+msgid "Shortage"
+msgstr "نقص"
+
+msgid "Empty"
+msgstr "فارغ"
+
+msgid "Unknown"
+msgstr "غير معروف"
+
+msgid "Production"
+msgstr "الإنتاج"
+
+msgid "Hydrogoid"
+msgstr "هيدروغويد"
+
+msgid "Martian"
+msgstr "مريخي"
+
+msgid "Nitroid"
+msgstr "نيترويد"
+
+msgid "Methanoid"
+msgstr "ميثانويد"
+
+msgid "Sulphuroid"
+msgstr "سلفورويد"
+
+msgid "News Bulletins"
+msgstr "نشرات الأخبار"
+
+msgid "Report"
+msgstr "تقرير"
+
+msgid "Probe"
+msgstr "مسبار"
+
+msgid "Grazer"
+msgstr "Grazer"
+
+msgid "Waverider"
+msgstr "Waverider"
+
+msgid "Carrack"
+msgstr "Carrack"
+
+msgid "S.I.O.S."
+msgstr "S.I.O.S."
+
+msgid "Training"
+msgstr "التدريب"
+
+msgid "Research"
+msgstr "البحث"
+msgid "Return To Pool"
+msgstr "العودة إلى المجموعة"
+
+msgid "Recruit"
+msgstr "تجنيد"
+
+msgid "Item Analysis"
+msgstr "تحليل العنصر"
+
+msgid "Insufficient"
+msgstr "غير كافٍ"
+
+msgid "Project"
+msgstr "المشروع"
+
+msgid "Progress"
+msgstr "التقدم"
+
+msgid "Demand"
+msgstr "الطلب"
+
+msgid "Staff!"
+msgstr "الموظفون!"
+
+msgid "Research complete"
+msgstr "اكتملت الأبحاث"
+
+msgid "Production complete"
+msgstr "اكتمل الإنتاج"
+
+msgid "Colony Commander reports"
+msgstr "قائد المستعمرة يبلّغ"
+
+msgid "FILE ACCESS"
+msgstr "الوصول إلى الملفات"
+
+msgid "Directory"
+msgstr "الدليل"
+
+msgid "Sound is"
+msgstr "الصوت"
+
+msgid "New game"
+msgstr "لعبة جديدة"
+
+msgid "Quit game"
+msgstr "إنهاء اللعبة"
+
+msgid "Invalid file"
+msgstr "ملف غير صالح"
+
+msgid "Jan"
+msgstr "يناير"
+
+msgid "Feb"
+msgstr "فبراير"
+
+msgid "Mar"
+msgstr "مارس"
+
+msgid "Apr"
+msgstr "أبريل"
+
+msgid "Jun"
+msgstr "يونيو"
+
+msgid "Jul"
+msgstr "يوليو"
+
+msgid "Aug"
+msgstr "أغسطس"
+
+msgid "Sep"
+msgstr "سبتمبر"
+
+msgid "Oct"
+msgstr "أكتوبر"
+
+msgid "Nov"
+msgstr "نوفمبر"
+
+msgid "Dec"
+msgstr "ديسمبر"
+
+msgid "May"
+msgstr "مايو"
+
+msgid "Orbital Factory Section"
+msgstr "قسم المصنع المداري"
+
+msgid "Technician"
+msgstr "فني"
+
+msgid "Doctor"
+msgstr "طبيب"
+
+msgid "Professor"
+msgstr "أستاذ"
+
+msgid "Hydrogen Methanol Fuel"
+msgstr "وقود الميثانول الهيدروجيني"
+
+msgid "Team leader is"
+msgstr "قائد الفريق"
+
+msgid "Not qualified"
+msgstr "غير مؤهل"
+
+msgid "for this item."
+msgstr "لهذا العنصر."
+
+msgid "Save failed."
+msgstr "فشل الحفظ."
+
+msgid "Load failed."
+msgstr "فشل التحميل."
+
+msgid "Not found"
+msgstr "غير موجود"
+
+msgid "Stock"
+msgstr "المخزون"
+
+msgid "Transfer"
+msgstr "نقل"
+
+msgid "C.T.R. log"
+msgstr "سجل C.T.R."
+
+msgid "Quit?"
+msgstr "إنهاء؟"
+
+msgid "Sure thing"
+msgstr "بالتأكيد"
+
+msgid "No..."
+msgstr "لا..."
+
+msgid "Craft in service"
+msgstr "المركبات في الخدمة"
+
+msgid "Colonies"
+msgstr "المستعمرات"
+
+msgid "Population"
+msgstr "السكان"
+
+msgid "C.T.R."
+msgstr "C.T.R."

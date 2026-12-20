@@ -76,6 +76,16 @@ physical media such as STX remain in their original container form.
 | Millennium 2.2 | Supported target | Supported target | Supported target |
 | Deuteros | — | Supported target | Supported target |
 
+These are recognised runtime targets. Full campaign playability remains
+incomplete. English Millennium DOS has tested native paths for the map,
+Research, selected panels and file-error recovery. Deuteros Amiga has
+tested title, Earth City, Training, Research and bounded Production paths.
+Other targets have narrower verified startup coverage. Persistent saves,
+complete simulation and full playthroughs remain unverified. See the
+[parity matrix](docs/PARITY.md) and
+[gameplay verification scenarios](docs/GAMEPLAY_VERIFICATION.md) for the
+current boundaries. Spanish Millennium DOS is preservation-only.
+
 The research corpus currently includes English releases on every platform in
 the table and a Spanish DOS floppy release of Millennium 2.2. It also contains
 alternate disk dumps; these are identified by content hashes rather than by
@@ -138,6 +148,10 @@ platform). The recognised Spanish Millennium DOS archive is preservation-only
 and optional. `EON_DIRECT_DATA_DIR` is optional and independently tests installed
 direct media such as `~/.projecteon`; it must not be substituted for the full
 archive corpus. Both test inputs are read in place.
+For a local preservation-fixture audit, `EON_PRESERVATION_TEST_DATA_DIR`
+can override the native test executable's corpus directory. This audit
+expects `millennium_2_2_ed.zip` and the other hash-recognised fixtures used
+by the native tests.
 
 Start the graphical card menu:
 
@@ -181,9 +195,10 @@ parser exception text. The same status remains available in F10 diagnostics.
 Use **Choose Original Data Folder** (or `O`) to select a media folder, or
 **Choose Original Archive** (or `A`) to select one original archive without
 restarting the launcher. The menu passes the selected path unchanged to the
-same bounded, read-only two-phase scanner as `--data`: a folder is discovered
-within a frame budget and then hashed in deterministic lexical order; an
-archive is one bounded candidate. The picker neither opens nor trusts either
+same staged, read-only scanner as `--data`. Directory traversal, manifest-set
+verification, fingerprinting and candidate recognition share a frame work
+budget. Each manifest-defined set is verified as one unit. Candidates are
+recognized in deterministic lexical order. The picker neither opens nor trusts either
 source. The same non-symlink directory-or-regular-file classifier is used by
 the launcher, CLI, and scanner, and Project Eon never copies, unpacks, creates,
 or modifies selected data. When scanning a directory, links inside it are also
@@ -201,8 +216,11 @@ invented title or gameplay action. Losing focus while the opening is active
 clears that held signal, so a missing key/button release cannot remain stuck.
 
 The profile card fixes Original or Modern before a game starts; F1 deliberately
-does not switch an active session. F10 always opens Project Eon's input-modal
-renderer panel and never becomes original-game input. In Original it exposes
+does not switch an active session. F10 opens Project Eon's input-modal
+renderer panel. During Millennium, plain F10 is game input and Shift+F10
+opens the renderer panel. F10 closes the panel while it is open. During the
+Millennium DOS game, Escape is passed to the game. Use Shift+Escape to return
+to the launcher or quit a direct CLI launch. In Original the panel exposes
 only output resolution and aspect ratio. In Modern or Custom it additionally
 offers renderer presets, scaling, scanlines, frame, pacing, external Modern
 art selection, and read-only diagnostics. Up/Down and Left/Right (or the
@@ -298,10 +316,11 @@ third game-data or simulation mode. `--modern-pack` is the corresponding
 explicit Modern asset-pack selector, and `--runtime-diagnostics-json` exposes
 the F10 developer diagnostic data without opening an SDL window.
 
-To validate the complete hash-bound startup route without creating an SDL
-window, add `--launch-check`. It resolves one exact release, rehashes the
-outer archive, and constructs its platform adapter, then exits before any
-rendering, audio, input, game timing, or save activity:
+To validate launch admission without creating an SDL window, add
+`--launch-check`. It resolves one exact release, rechecks its source identity,
+and constructs its platform adapter, then exits before any
+rendering, audio, input, game timing, or save activity. Gameplay requires
+separate verification:
 
 ```sh
 ./build/project-eon --data "$HOME/Downloads" --game deuteros \
@@ -378,6 +397,10 @@ During the explicit return-to-menu teardown, a launch attempt is reported as
 `LIFECYCLE TRANSITION` rather than reusing the prior active admission. This
 keeps the native state machine honest while SDL destroys source-derived
 resources; it is not a game or emulator state.
+
+Run `project-eon --verify-launcher-resources` to decode the installed launcher
+images, open the bundled fonts and read the translation catalogs. This check
+requires no game media or display and exits with a nonzero status on failure.
 
 For preservation tooling, `--inspect-json` emits one deterministic JSON
 document (`project-eon.inspect/v1`) after rehashing every selected release. It
@@ -659,9 +682,14 @@ and x86_64 AppImage Linux packages; separate macOS arm64 and x86_64 app
 bundles; a Windows Inno Setup installer; and an arm64 iPadOS `.ipa`. The
 AppImage builder uses a runtime supplied by a SHA-256-locked AppImage tool;
 an upstream change fails the build until a reviewed hash update is committed.
-CI extracts the completed AppImage and verifies its complete dynamic-loader
-graph: private SDL3, SDL_image, and SDL_ttf must resolve from the AppDir, with
-no unresolved dependency or `/usr/local` build-host fallback.
+CI extracts the completed AppImage and verifies its dynamic-loader graph.
+Private SDL3, SDL_image, SDL_ttf, and the PNG and font dependencies must resolve
+from the AppDir, with no unresolved dependency or `/usr/local` build-host
+fallback. The system C library and ELF loader remain host requirements.
+The macOS desktop `cmake --install` route copies and relocates its non-system
+dylib closure. CI moves the installed prefix before checking the executable.
+The Windows installer stages the x64 release MSVC runtime from Visual Studio
+and checks the staged binaries for missing CRT imports.
 The iPadOS artifact is unsigned
 for sideload signing with the user's own certificate and provisioning profile.
 Its packaging step independently validates the final IPA archive before upload:

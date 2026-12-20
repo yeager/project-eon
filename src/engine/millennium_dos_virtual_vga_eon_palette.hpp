@@ -48,8 +48,8 @@ struct MillenniumDosVirtualVgaEonPaletteCheckpoint {
     MillenniumDosVirtualVgaEonPaletteProvenance service_provenance =
         MillenniumDosVirtualVgaEonPaletteProvenance::eon_virtual_vga_palette_service;
     MillenniumDosVideoDriverEonProvenance provenance =
-        MillenniumDosVideoDriverEonProvenance::eon_portable_default_mcga;
-    MillenniumDosVideoDriverKind driver_kind = MillenniumDosVideoDriverKind::mcga;
+        MillenniumDosVideoDriverEonProvenance::eon_default_ega640;
+    MillenniumDosVideoDriverKind driver_kind = MillenniumDosVideoDriverKind::ega640;
     std::uint16_t driver_segment = 0;
     std::uint16_t title_segment = 0;
     std::string title_sha256;

@@ -4,11 +4,21 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace eon {
+
+enum class DeuterosAtariBootstrapBoundary { awaiting_state1_xbios, state1_post_xbios_source };
+
+// An explicit observation from the caller. No XBIOS return is inferred from
+// the static disk profile.
+struct DeuterosAtariXbiosObservation {
+    std::uint16_t selector = 0;
+    bool returned = false;
+};
 
 // A media-safe summary of the exact static bootstrap evidence admitted for
 // the Replicants Disk 1 profile. This is not an emulator snapshot: it retains
@@ -38,6 +48,12 @@ struct DeuterosAtariBootstrapCheckpoint {
     std::size_t state1_display_branch_relative_offset = 0;
     std::size_t state1_display_service_relative_offset = 0;
     std::uint16_t state1_display_xbios_selector = 0;
+    DeuterosAtariBootstrapBoundary boundary = DeuterosAtariBootstrapBoundary::awaiting_state1_xbios;
+    std::uint32_t state1_display_first_argument = 0;
+    std::uint32_t state1_display_second_argument = 0;
+    std::size_t state1_display_pushed_bytes = 0;
+    std::uint16_t state1_display_cleanup_bytes = 0;
+    std::optional<DeuterosAtariState1DisplayContinuation> state1_display_continuation;
 };
 
 // Materializes only the two raw stages explicitly requested by the supplied
@@ -49,6 +65,9 @@ public:
 
     [[nodiscard]] const DeuterosAtariBootProfile& boot() const { return boot_; }
     [[nodiscard]] const DeuterosAtariFirstStageProfile& first_stage() const { return first_stage_; }
+    [[nodiscard]] const DeuterosAtariFirstStageChecksumBranch& first_stage_checksum_branch() const {
+        return first_stage_checksum_branch_;
+    }
     [[nodiscard]] const DeuterosAtariSecondStageProfile& second_stage() const { return second_stage_; }
     [[nodiscard]] const DeuterosAtariFirstStageCopyExecutionPrefix& first_stage_copy_execution() const {
         return first_stage_copy_execution_;
@@ -122,10 +141,12 @@ public:
     [[nodiscard]] const std::string& first_stage_sha256() const { return first_stage_sha256_; }
     [[nodiscard]] const std::string& second_stage_sha256() const { return second_stage_sha256_; }
     [[nodiscard]] DeuterosAtariBootstrapCheckpoint checkpoint() const;
+    [[nodiscard]] bool observe_state1_xbios(DeuterosAtariXbiosObservation observation);
 
 private:
     DeuterosAtariBootProfile boot_;
     DeuterosAtariFirstStageProfile first_stage_;
+    DeuterosAtariFirstStageChecksumBranch first_stage_checksum_branch_;
     DeuterosAtariSecondStageProfile second_stage_;
     DeuterosAtariFirstStageCopyExecutionPrefix first_stage_copy_execution_;
     DeuterosAtariSecondStageEntryExecutionPrefix entry_execution_;
@@ -138,6 +159,8 @@ private:
     DeuterosAtariState5RawLoadPlan state5_raw_load_plan_;
     DeuterosAtariState5State1Prefix state5_state1_prefix_;
     DeuterosAtariState1DisplayServiceBoundary state1_display_service_boundary_;
+    DeuterosAtariState1DisplayContinuation state1_display_continuation_;
+    bool state1_xbios_return_observed_ = false;
     DeuterosAtariState5ReturnProfile state5_return_;
     DeuterosAtariSupervisorCallbackProfile supervisor_callback_;
     DeuterosAtariSupervisorCallbackContinuation supervisor_callback_continuation_;

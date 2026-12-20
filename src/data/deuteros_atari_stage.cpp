@@ -160,6 +160,28 @@ std::uint32_t calculate_deuteros_atari_first_stage_checksum(
     return checksum;
 }
 
+DeuterosAtariFirstStageChecksumBranch execute_deuteros_atari_first_stage_checksum_branch(
+    const std::span<const std::uint8_t> bytes, const DeuterosAtariFirstStageProfile& profile) {
+    // The branch and both destinations are anchored independently of the
+    // checksum payload. This evaluates the local branch, never the firmware
+    // vector reached by the success arm.
+    constexpr ExecutableByteAnchor<8> branch{"3cc74aabd6bc7e7574b739e1668357cc049ef061580c20a79a63b473221ceb2c"};
+    constexpr ExecutableByteAnchor<22> success{"86dc47c0135fb95b28c2ed9a215cffea96a3d557566c01f1b32b3548b88077ca"};
+    constexpr ExecutableByteAnchor<14> failure{"c987a50d610477241a2b3e82dc27b0dc4a459650037251990494e51aee643e2d"};
+    if (bytes.size() != 0x1200 || profile.checksum_start_offset != 6
+        || profile.checksum_byte_count != 0x43b || profile.checksum_seed != 0x22225555
+        || profile.checksum_expected != 0x7ae26af7
+        || profile.entry_offset != 0x9c4) {
+        throw std::runtime_error("Unexpected Deuteros Atari ST checksum branch topology");
+    }
+    require_bytes(bytes, 0xa3a, branch, "Unexpected Deuteros Atari ST checksum branch");
+    require_bytes(bytes, 0xa42, success, "Unexpected Deuteros Atari ST checksum success arm");
+    require_bytes(bytes, 0xa5a, failure, "Unexpected Deuteros Atari ST checksum failure arm");
+    const auto checksum = calculate_deuteros_atari_first_stage_checksum(bytes, profile);
+    const bool matched = checksum == profile.checksum_expected;
+    return {checksum, matched, matched ? 0x1c42U : 0x1c5aU};
+}
+
 DeuterosAtariSecondStageProfile parse_deuteros_atari_second_stage(
     std::span<const std::uint8_t> bytes) {
     if (bytes.size() != 0x1200U) {
@@ -1092,7 +1114,31 @@ parse_deuteros_atari_state1_display_service_boundary(
         std::string(branch_sha256), branch_target_relative_offset, service_setup.size(),
         std::string(service_setup_sha256), be16(service_bytes, 0), be32(service_bytes, 2),
         be16(service_bytes, 6), be16(service_bytes, 8), be16(service_bytes, 10),
-        be16(service_bytes, 12), be16(service_bytes, 14), be16(service_bytes, 16)};
+        be16(service_bytes, 12), be16(service_bytes, 14), be16(service_bytes, 16),
+        // The verified MOVE.L (SP),-(SP) reads the just-pushed immediate.
+        // The cleanup is larger than these explicit pushes, so the remaining
+        // word is outside this static boundary.
+        be32(service_bytes, 2), 4U + 4U + 2U};
+}
+
+DeuterosAtariState1DisplayContinuation
+parse_deuteros_atari_state1_display_continuation(
+    const std::span<const std::uint8_t> bytes, const DeuterosAtariRawRangeLoadPlan& state1) {
+    constexpr std::size_t offset = 0x489d8;
+    constexpr std::size_t length = 0x24;
+    constexpr auto hash = "be50ad712693b0a3b85a5ed09200bf118302fb26113c41d2b2bb551faa1c9879";
+    if (state1.source_offset != 0x55800 || state1.destination != 0xb000
+        || state1.byte_count != 0x5e400 || bytes.size() != state1.byte_count
+        || offset > bytes.size() || length > bytes.size() - offset
+        || to_hex(sha256(bytes.subspan(offset, length))) != hash) {
+        throw std::runtime_error("Unexpected Deuteros Atari ST display continuation");
+    }
+    // The pinned instructions set a system byte, save the two palette words,
+    // then write the first palette word and clear the last. No hardware
+    // state or saved values are known at this static boundary.
+    const auto code = bytes.subspan(offset, length);
+    return {offset, length, hash, code[3], be16(code, 4), be16(code, 12),
+        be16(code, 16), be16(code, 20), 0, offset + length};
 }
 
 } // namespace eon

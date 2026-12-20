@@ -22,6 +22,22 @@ namespace eon {
 // register/global state or graphics-library calls that the stage requires.
 class DeuterosAmigaTitleStageSession {
 public:
+    [[nodiscard]] auto next_owned_load_selector_sequence() const noexcept {
+        return service_batch_boundary_session_.next_owned_load_selector_sequence();
+    }
+    [[nodiscard]] bool can_advance_eon_title_load() const noexcept {
+        return service_batch_boundary_session_.can_advance_eon_title_load();
+    }
+    [[nodiscard]] bool register_eon_title_interrupt() {
+        return service_batch_boundary_session_.register_eon_title_interrupt();
+    }
+    [[nodiscard]] bool resume_eon_language_selector() {
+        return service_batch_boundary_session_.resume_eon_language_selector();
+    }
+    [[nodiscard]] bool advance_eon_title_load(std::span<const std::uint8_t> bytes,
+        std::uint32_t request_address) {
+        return service_batch_boundary_session_.advance_eon_title_load(bytes, request_address);
+    }
     DeuterosAmigaTitleStageSession(const AmigaAdf& disk, const DeuterosAmigaLoadPlan& plan,
         std::uint16_t incoming_profile);
 
@@ -71,6 +87,10 @@ public:
     [[nodiscard]] auto observe_main_stage_outer_service(const DeuterosAmigaObservedLoopRequestService&o,const DeuterosAmigaMainStageLoopGraphicsPlan&plan) { return service_batch_boundary_session_.observe_main_stage_outer_service(o,plan); }
     [[nodiscard]] auto advance_main_stage_disk_transition(const DeuterosAmigaOwnedDiskTransitionPlan&plan) { return service_batch_boundary_session_.advance_main_stage_disk_transition(plan); }
     [[nodiscard]] auto advance_main_stage_auxiliary_local_path(const DeuterosAmigaMainStageLoopGraphicsPlan&plan) { return service_batch_boundary_session_.advance_main_stage_auxiliary_local_path(plan); }
+    [[nodiscard]] auto execute_native_main_stage_fade_rgb4(std::uint32_t library,
+        std::optional<std::uint16_t> remaining) {
+        return service_batch_boundary_session_.execute_native_main_stage_fade_rgb4(library, remaining);
+    }
     [[nodiscard]] auto observe_main_stage_command_palette_return(const DeuterosAmigaObservedMainStageExecReturn&o,std::uint32_t library,std::optional<std::uint16_t> fade_remaining=std::nullopt) { return service_batch_boundary_session_.observe_main_stage_command_palette_return(o,library,fade_remaining); }
     [[nodiscard]] auto observe_main_stage_view_wait(const DeuterosAmigaObservedViewWait&o) { return service_batch_boundary_session_.observe_main_stage_view_wait(o); }
     [[nodiscard]] auto advance_main_stage_view_selection(std::uint16_t counter,std::uint32_t a6) { return service_batch_boundary_session_.advance_main_stage_view_selection(counter,a6); }
@@ -91,8 +111,14 @@ public:
     [[nodiscard]] std::span<const std::uint8_t> main_stage_outer_input_code() const noexcept {
         return service_batch_boundary_session_.main_stage_outer_input_code();
     }
+    [[nodiscard]] std::span<const std::uint8_t> main_stage_scheduler_call_code() const noexcept {
+        return service_batch_boundary_session_.main_stage_scheduler_call_code();
+    }
     [[nodiscard]] DeuterosAmigaMainStageState main_stage_state() const noexcept {
         return service_batch_boundary_session_.main_stage_state();
+    }
+    [[nodiscard]] std::uint64_t last_command_sequence() const noexcept {
+        return service_batch_boundary_session_.last_command_sequence();
     }
 
     // Executes the complete caller-proven local prefix once: its two sparse

@@ -59,6 +59,31 @@ MillenniumDosNativeProcessAdmission MillenniumDosNativeProcessAdmission::post_gx
     return result;
 }
 
+std::optional<std::array<MillenniumDosEgaPaletteRegisterWrite, 16>>
+MillenniumDosNativeProcessAdmission::eon_startup_palette() const {
+    if (!admitted()) return std::nullopt;
+    if (process_->post_gx_palette()) return process_->post_gx_palette()->writes;
+    return process_->startup_palette_register_writes();
+}
+
+const std::optional<MillenniumDosPostGxSequenceCheckpoint>&
+MillenniumDosNativeProcessAdmission::post_gx_sequence() const {
+    static const std::optional<MillenniumDosPostGxSequenceCheckpoint> empty;
+    return admitted() ? process_->post_gx_sequence() : empty;
+}
+
+const std::optional<MillenniumDosPostGxModeCheckpoint>&
+MillenniumDosNativeProcessAdmission::post_gx_mode() const {
+    static const std::optional<MillenniumDosPostGxModeCheckpoint> empty;
+    return admitted() ? process_->post_gx_mode() : empty;
+}
+
+std::optional<std::vector<MillenniumDosEnglishStartupPrefixWrite>>
+MillenniumDosNativeProcessAdmission::startup_local_writes() const {
+    if (!admitted()) return std::nullopt;
+    return process_->startup_local_writes();
+}
+
 std::optional<MillenniumDosNativeProcessCheckpoint>
 MillenniumDosNativeProcessAdmission::checkpoint() const {
     if (!admitted()) return std::nullopt;
@@ -76,6 +101,58 @@ MillenniumDosNativeProcessAdmission::checkpoint() const {
         .child_code_segment = child_code_segment_,
         .last_observation_sequence = last_observation_sequence_,
         .startup_bios_return = process_->startup_bios_return(),
+        .startup_first_private_return_ax = process_->startup_first_ax(),
+        .startup_palette_register_writes = process_->startup_palette_register_writes(),
+        .startup_palette_register_writes_eon_owned =
+            process_->startup_palette_register_writes().has_value(),
+        .startup_palette_caller = process_->startup_palette_caller_checkpoint(),
+        .startup_dos_memory_request = process_->startup_dos_memory_request(),
+        .startup_memory_eon_checkpoint = process_->startup_memory_eon_checkpoint(),
+        .startup_static_data_eon_checkpoint = process_->startup_static_data_eon_checkpoint(),
+        .startup_allocations_eon_checkpoint = process_->startup_allocations_eon_checkpoint(),
+        .startup_int95_request = process_->startup_int95_request(),
+        .sibm_startup_eon_checkpoint = process_->sibm_startup_eon_checkpoint(),
+        .sibm_voices_eon_checkpoint = process_->sibm_voices_eon_checkpoint(),
+        .post_voice_eon_checkpoint = process_->post_voice_eon_checkpoint(),
+        .post_voice_video_setup = process_->post_voice_video_setup(),
+        .post_voice_static_data = process_->post_voice_static_data(),
+        .post_voice_gx = process_->post_voice_gx(),
+        .post_gx_video_dispatch = process_->post_gx_video_dispatch(),
+        .post_gx_video_helper = process_->post_gx_video_helper(),
+        .post_gx_display_clear = process_->post_gx_display_clear(),
+        .post_gx_selector = process_->post_gx_selector(),
+        .post_gx_overlay = process_->post_gx_overlay(),
+        .post_gx_game_init = process_->post_gx_game_init(),
+        .post_gx_buffer = process_->post_gx_buffer(),
+        .post_gx_cassette = process_->post_gx_cassette(),
+        .post_gx_local_state = process_->post_gx_local_state(),
+        .post_gx_local_record = process_->post_gx_local_record(),
+        .post_gx_timer_hook = process_->post_gx_timer_hook(),
+        .post_gx_keyboard_hook = process_->post_gx_keyboard_hook(),
+        .post_gx_directory = process_->post_gx_directory(),
+        .post_gx_mode = process_->post_gx_mode(),
+        .post_gx_video_setup = process_->post_gx_video_setup(),
+        .post_gx_palette = process_->post_gx_palette(),
+        .post_gx_palette_return = process_->post_gx_palette_return(),
+        .post_gx_buffer_setup = process_->post_gx_buffer_setup(),
+        .post_gx_buffer_return = process_->post_gx_buffer_return(),
+        .post_gx_index_setup = process_->post_gx_index_setup(),
+        .post_gx_record_load = process_->post_gx_record_load(),
+        .post_gx_record_render = process_->post_gx_record_render(),
+        .post_gx_caller_preparation = process_->post_gx_caller_preparation(),
+        .post_gx_ega_bridge = process_->post_gx_ega_bridge(),
+        .post_gx_ega_copy = process_->post_gx_ega_copy(),
+        .post_gx_ega_return = process_->post_gx_ega_return(),
+        .post_gx_changed_dispatch = process_->post_gx_changed_dispatch(),
+        .post_gx_changed_video_return = process_->post_gx_changed_video_return(),
+        .post_gx_final_video_return = process_->post_gx_final_video_return(),
+        .post_gx_mcga_workspace = process_->post_gx_mcga_workspace(),
+        .post_gx_local_return = process_->post_gx_local_return(),
+        .post_gx_table_call = process_->post_gx_table_call(),
+        .post_gx_table_prefix = process_->post_gx_table_prefix(),
+        .post_gx_drawing_prefix = process_->post_gx_drawing_prefix(),
+        .post_gx_table_loop = process_->post_gx_table_loop(),
+        .post_gx_sequence = process_->post_gx_sequence(),
     };
 }
 
@@ -173,6 +250,531 @@ void MillenniumDosNativeProcessAdmission::observe_bios_interrupt_return(
     }
     process_->observe_bios_interrupt_return(observation);
     last_observation_sequence_ = observation.sequence;
+}
+
+std::array<MillenniumDosEgaPaletteRegisterWrite, 16>
+MillenniumDosNativeProcessAdmission::execute_eon_startup_palette_loop() {
+    require_admitted();
+    return process_->execute_eon_startup_palette_loop();
+}
+
+MillenniumDosNativeStartupPaletteCallerCheckpoint
+MillenniumDosNativeProcessAdmission::execute_eon_startup_palette_caller() {
+    require_admitted();
+    return process_->execute_eon_startup_palette_caller();
+}
+
+MillenniumDosNativeStartupDosMemoryRequest
+MillenniumDosNativeProcessAdmission::execute_eon_startup_memory_prefix(
+    const std::uint16_t child_code_segment) {
+    require_admitted();
+    if (recovery_entry_ != MillenniumDosNativeRecoveryEntry::startup
+        || !observed_child_process_entry_ || child_code_segment != child_code_segment_) {
+        throw std::runtime_error(
+            "Millennium DOS memory request requires the observed native child segment");
+    }
+    return process_->execute_eon_startup_memory_prefix(child_code_segment);
+}
+
+MillenniumDosStartupMemoryEonResult
+MillenniumDosNativeProcessAdmission::prepare_eon_startup_memory_continuation(
+    const std::uint16_t child_code_segment, MillenniumDosCompatibilityRunner& runner) {
+    require_admitted();
+    if (recovery_entry_ != MillenniumDosNativeRecoveryEntry::startup
+        || !observed_child_process_entry_ || child_code_segment != child_code_segment_) {
+        throw std::runtime_error(
+            "Eon startup memory continuation requires the admitted child process");
+    }
+    return process_->prepare_eon_startup_memory_continuation(child_code_segment, runner);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_startup_memory_continuation(
+    const MillenniumDosStartupMemoryEonCheckpoint& checkpoint) {
+    require_admitted();
+    if (recovery_entry_ != MillenniumDosNativeRecoveryEntry::startup
+        || !observed_child_process_entry_ || checkpoint.process_segment != child_code_segment_) {
+        throw std::runtime_error("Eon startup memory checkpoint is detached from the child");
+    }
+    process_->commit_eon_startup_memory_continuation(checkpoint);
+}
+
+MillenniumDosStartupStaticDataEonResult
+MillenniumDosNativeProcessAdmission::prepare_eon_startup_static_data_continuation(
+    const std::span<const std::uint8_t> exact_static_data_bytes,
+    MillenniumDosCompatibilityRunner& runner) const {
+    require_admitted();
+    if (recovery_entry_ != MillenniumDosNativeRecoveryEntry::startup
+        || !observed_child_process_entry_ || !process_->startup_memory_eon_checkpoint()
+        || process_->startup_memory_eon_checkpoint()->process_segment != child_code_segment_) {
+        return {false,
+            "Eon static-data continuation requires the admitted 2200AD process", {}};
+    }
+    return process_->prepare_eon_startup_static_data_continuation(
+        exact_static_data_bytes, runner);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_startup_static_data_continuation(
+    const MillenniumDosStartupStaticDataEonCheckpoint& checkpoint) {
+    require_admitted();
+    if (recovery_entry_ != MillenniumDosNativeRecoveryEntry::startup
+        || !observed_child_process_entry_ || checkpoint.process_segment != child_code_segment_) {
+        throw std::runtime_error("Eon static-data checkpoint is detached from the child");
+    }
+    process_->commit_eon_startup_static_data_continuation(checkpoint);
+}
+
+MillenniumDosStartupAllocationsEonResult
+MillenniumDosNativeProcessAdmission::prepare_eon_startup_allocations_continuation(
+    const std::span<const std::uint8_t> exact_gx_bytes,
+    MillenniumDosCompatibilityRunner& runner) const {
+    require_admitted();
+    if (recovery_entry_ != MillenniumDosNativeRecoveryEntry::startup
+        || !observed_child_process_entry_ || !process_->startup_static_data_eon_checkpoint()
+        || process_->startup_static_data_eon_checkpoint()->process_segment != child_code_segment_) {
+        return {false,
+            "Eon startup allocations require the admitted 2200AD process", {}};
+    }
+    return process_->prepare_eon_startup_allocations_continuation(
+        exact_gx_bytes, runner);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_startup_allocations_continuation(
+    const MillenniumDosStartupAllocationsEonCheckpoint& checkpoint) {
+    require_admitted();
+    if (recovery_entry_ != MillenniumDosNativeRecoveryEntry::startup
+        || !observed_child_process_entry_ || checkpoint.process_segment != child_code_segment_) {
+        throw std::runtime_error("Eon startup allocations checkpoint is detached from the child");
+    }
+    process_->commit_eon_startup_allocations_continuation(checkpoint);
+}
+
+MillenniumDosStartupAllocationsEonResult
+MillenniumDosNativeProcessAdmission::prepare_eon_startup_mode_file_read(
+    const std::span<const std::uint8_t> exact_mode_file_bytes) const {
+    require_admitted();
+    if (recovery_entry_ != MillenniumDosNativeRecoveryEntry::startup
+        || !observed_child_process_entry_ || !process_->startup_allocations_eon_checkpoint()
+        || process_->startup_allocations_eon_checkpoint()->process_segment != child_code_segment_) {
+        return {false, "Eon mode-file read requires the admitted 2200AD process", {}};
+    }
+    return process_->prepare_eon_startup_mode_file_read(exact_mode_file_bytes);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_startup_mode_file_read(
+    const MillenniumDosStartupAllocationsEonCheckpoint& checkpoint) {
+    require_admitted();
+    if (recovery_entry_ != MillenniumDosNativeRecoveryEntry::startup
+        || !observed_child_process_entry_ || checkpoint.process_segment != child_code_segment_) {
+        throw std::runtime_error("Eon mode-file read checkpoint is detached from the child");
+    }
+    process_->commit_eon_startup_mode_file_read(checkpoint);
+}
+
+MillenniumDosStartupAllocationsEonResult
+MillenniumDosNativeProcessAdmission::prepare_eon_startup_mode_file_close() const {
+    require_admitted();
+    if (recovery_entry_ != MillenniumDosNativeRecoveryEntry::startup
+        || !observed_child_process_entry_ || !process_->startup_allocations_eon_checkpoint()
+        || process_->startup_allocations_eon_checkpoint()->process_segment != child_code_segment_) {
+        return {false, "Eon mode-file close requires the admitted 2200AD process", {}};
+    }
+    return process_->prepare_eon_startup_mode_file_close();
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_startup_mode_file_close(
+    const MillenniumDosStartupAllocationsEonCheckpoint& checkpoint) {
+    require_admitted();
+    if (recovery_entry_ != MillenniumDosNativeRecoveryEntry::startup
+        || !observed_child_process_entry_ || checkpoint.process_segment != child_code_segment_) {
+        throw std::runtime_error("Eon mode-file close checkpoint is detached from the child");
+    }
+    process_->commit_eon_startup_mode_file_close(checkpoint);
+}
+
+MillenniumDosStartupAllocationsEonResult
+MillenniumDosNativeProcessAdmission::prepare_eon_mode_file_int93_vector() const {
+    require_admitted();
+    return process_->prepare_eon_mode_file_int93_vector();
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_mode_file_int93_vector(
+    const MillenniumDosStartupAllocationsEonCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_mode_file_int93_vector(checkpoint);
+}
+
+MillenniumDosStartupAllocationsEonResult
+MillenniumDosNativeProcessAdmission::prepare_eon_startup_tail_mode(
+    const std::uint8_t observed_psp_byte) const {
+    require_admitted();
+    return process_->prepare_eon_startup_tail_mode(observed_psp_byte);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_startup_tail_mode(
+    const MillenniumDosStartupAllocationsEonCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_startup_tail_mode(checkpoint);
+}
+
+MillenniumDosStartupInt95RequestProfile
+MillenniumDosNativeProcessAdmission::advance_eon_to_startup_int95_boundary(
+    const std::uint8_t selector_value) {
+    require_admitted();
+    const auto& checkpoint = process_->startup_allocations_eon_checkpoint();
+    if (recovery_entry_ != MillenniumDosNativeRecoveryEntry::startup
+        || !observed_child_process_entry_ || !checkpoint
+        || checkpoint->process_segment != child_code_segment_) {
+        throw std::runtime_error(
+            "Millennium DOS INT $95 request is detached from the admitted child");
+    }
+    return process_->advance_eon_to_startup_int95_boundary(selector_value);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_sibm_startup(
+    const MillenniumDosSibmStartupEonCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_sibm_startup(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_sibm_voices(
+    const MillenniumDosSibmVoiceLoadEonResult& result) {
+    require_admitted();
+    process_->commit_eon_sibm_voices(result);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_voice(
+    const MillenniumDosStartupPostVoiceCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_voice(checkpoint);
+}
+
+MillenniumDosStartupVideoSetupCheckpoint
+MillenniumDosNativeProcessAdmission::execute_eon_post_voice_video_setup(const std::uint8_t mode) {
+    require_admitted();
+    return process_->execute_eon_post_voice_video_setup(mode);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_voice_static_data(
+    const MillenniumDosStartupFileReadCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_voice_static_data(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_voice_gx(
+    const MillenniumDosStartupFileReadCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_voice_gx(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::advance_eon_to_post_gx_private_interrupt() {
+    require_admitted();
+    process_->advance_eon_to_post_gx_private_interrupt();
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_video_dispatch(
+    const MillenniumDosPostGxVideoDispatchEonCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_video_dispatch(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_video_helper(
+    const MillenniumDosPostGxVideoHelperEonCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_video_helper(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_display_clear(
+    const MillenniumDosPostGxDisplayClearEonCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_display_clear(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_selector(
+    const MillenniumDosPostGxSelectorEonCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_selector(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_overlay(
+    const MillenniumDosPostGxOverlayEonCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_overlay(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_game_init(
+    const MillenniumDosPostGxGameInitEonCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_game_init(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_buffer(
+    const MillenniumDosPostGxBufferEonCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_buffer(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_cassette(
+    const MillenniumDosPostGxCassetteEonCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_cassette(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_local_state(
+    const MillenniumDosPostGxLocalStateEonCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_local_state(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_local_record(
+    const MillenniumDosPostGxLocalRecordEonCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_local_record(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_timer_hook(
+    const MillenniumDosPostGxTimerHookEonCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_timer_hook(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_keyboard_hook(
+    const MillenniumDosPostGxKeyboardHookEonCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_keyboard_hook(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_directory(
+    const MillenniumDosPostGxDirectoryEonCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_directory(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_mode(
+    const MillenniumDosPostGxModeCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_mode(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_video_setup(
+    const MillenniumDosPostGxVideoSetupCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_video_setup(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_palette(
+    const MillenniumDosPostGxPaletteCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_palette(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_palette_return(
+    const MillenniumDosPostGxPaletteReturnCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_palette_return(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_buffer_setup(
+    const MillenniumDosPostGxBufferSetupCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_buffer_setup(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_buffer_return(
+    const MillenniumDosPostGxBufferReturnCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_buffer_return(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_index_setup(
+    const MillenniumDosPostGxIndexSetupCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_index_setup(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_record_load(
+    const MillenniumDosPostGxRecordLoadCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_record_load(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_record_render(
+    const MillenniumDosPostGxRecordRenderCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_record_render(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_caller_preparation(
+    const MillenniumDosPostGxCallerPreparationCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_caller_preparation(checkpoint);
+}
+
+std::optional<MillenniumDosPostGxMcgaPrefix>
+MillenniumDosNativeProcessAdmission::post_gx_mcga_prefix() const {
+    if (!admitted()) return std::nullopt;
+    return process_->post_gx_mcga_prefix();
+}
+
+std::optional<MillenniumDosPostGxMcgaCaller>
+MillenniumDosNativeProcessAdmission::post_gx_mcga_caller() const {
+    if (!admitted()) return std::nullopt;
+    return process_->post_gx_mcga_caller();
+}
+
+std::optional<MillenniumDosPostGxMcgaCopy>
+MillenniumDosNativeProcessAdmission::post_gx_mcga_copy() const {
+    if (!admitted()) return std::nullopt;
+    return process_->post_gx_mcga_copy();
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_mcga_return(
+    const MillenniumDosPostGxEgaReturnCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_mcga_return(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_mcga_caller(
+    const MillenniumDosPostGxMcgaCaller& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_mcga_caller(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_mcga_copy(
+    const MillenniumDosPostGxMcgaCopy& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_mcga_copy(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_mcga_prefix(
+    const MillenniumDosPostGxMcgaPrefix& checkpoint) {
+    if (!admitted()) throw std::runtime_error("Native process is not admitted");
+    process_->commit_eon_post_gx_mcga_prefix(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_mcga_sprite_resume(
+    const MillenniumDosPostGxSequenceCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_mcga_sprite_resume(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_ega_bridge(
+    const MillenniumDosPostGxEgaBridgeOutcome& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_ega_bridge(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_ega_copy(
+    const MillenniumDosPostGxEgaCopyCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_ega_copy(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_sprite_bridge(
+    const MillenniumDosPostGxEgaBridgeOutcome& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_sprite_bridge(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_sprite_copy(
+    const MillenniumDosPostGxEgaCopyCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_sprite_copy(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_ega_return(
+    const MillenniumDosPostGxEgaReturnCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_ega_return(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_changed_dispatch(
+    const MillenniumDosPostGxChangedDispatchCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_changed_dispatch(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_changed_video_return(
+    const MillenniumDosPostGxChangedVideoReturnCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_changed_video_return(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_final_video_return(
+    const MillenniumDosPostGxFinalVideoReturnCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_final_video_return(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_mcga_workspace(
+    const MillenniumDosPostGxMcgaVideoWorkspace& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_mcga_workspace(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_mcga_workspace_clear(
+    const MillenniumDosPostGxMcgaVideoWorkspace& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_mcga_workspace_clear(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_mcga_workspace_accumulation(
+    const MillenniumDosPostGxMcgaVideoWorkspace& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_mcga_workspace_accumulation(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_mcga_dac(
+    const MillenniumDosPostGxMcgaVideoWorkspace& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_mcga_dac(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_mcga_dispatcher(
+    const MillenniumDosPostGxMcgaVideoWorkspace& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_mcga_dispatcher(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_mcga_interrupt(
+    const MillenniumDosPostGxMcgaInterruptReturn& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_mcga_interrupt(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_local_return(
+    const MillenniumDosPostGxLocalReturnCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_local_return(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_table_call(
+    const MillenniumDosPostGxTableCallCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_table_call(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_table_prefix(
+    const MillenniumDosPostGxTablePrefixCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_table_prefix(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_drawing_prefix(
+    const MillenniumDosPostGxDrawingPrefixCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_drawing_prefix(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_table_loop(
+    const MillenniumDosPostGxTableLoopCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_table_loop(checkpoint);
+}
+
+void MillenniumDosNativeProcessAdmission::commit_eon_post_gx_sequence(
+    const MillenniumDosPostGxSequenceCheckpoint& checkpoint) {
+    require_admitted();
+    process_->commit_eon_post_gx_sequence(checkpoint);
 }
 
 void MillenniumDosNativeProcessAdmission::observe_private_interrupt_return(

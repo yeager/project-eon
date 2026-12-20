@@ -16,13 +16,13 @@ MillenniumDosVideoFunctionZeroEonCompatibilityService(
     if (generation == 0 || driver_segment == 0) {
         throw std::runtime_error("Millennium Eon function-zero requires a live generation and driver segment");
     }
-    if (provenance != MillenniumDosVideoDriverEonProvenance::eon_portable_default_mcga
+    if (provenance != MillenniumDosVideoDriverEonProvenance::eon_default_ega640
         && provenance != MillenniumDosVideoDriverEonProvenance::eon_explicit_profile_preference) {
         throw std::runtime_error("Unsupported Millennium Eon function-zero provenance");
     }
-    if (provenance == MillenniumDosVideoDriverEonProvenance::eon_portable_default_mcga
-        && kind != MillenniumDosVideoDriverKind::mcga) {
-        throw std::runtime_error("Only MCGA has default Millennium Eon function-zero provenance");
+    if (provenance == MillenniumDosVideoDriverEonProvenance::eon_default_ega640
+        && kind != MillenniumDosVideoDriverKind::ega640) {
+        throw std::runtime_error("Only EGA640 has default Millennium Eon function-zero provenance");
     }
     const auto profile = parse_millennium_dos_video_driver(english_driver, kind);
     if (profile.function_zero_address == 0

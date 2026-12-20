@@ -1,4 +1,5 @@
 #include "data/deuteros_atari_boot.hpp"
+#include "data/deuteros_atari_boot_branch.hpp"
 #include "data/sha256.hpp"
 
 #include <algorithm>
@@ -67,13 +68,9 @@ void DeuterosAtariDisk::parse_boot_profile() {
         throw std::runtime_error("Unsupported Deuteros Atari ST disk geometry");
     }
     const std::span bytes(image_);
-    if ((be16(bytes, 0) & 0xff00U) != 0x6000U) {
-        throw std::runtime_error("Deuteros Atari ST disk has no 68000 boot branch");
-    }
-    profile_.boot_branch_target = static_cast<std::uint16_t>(2U + (be16(bytes, 0) & 0x00ffU));
-    if (profile_.boot_branch_target >= 512U) {
-        throw std::runtime_error("Deuteros Atari ST boot branch leaves boot sector");
-    }
+    const auto branch_target = deuteros_atari_boot_branch_target(bytes);
+    if (!branch_target) throw std::runtime_error("Invalid Deuteros Atari ST boot branch");
+    profile_.boot_branch_target = *branch_target;
     profile_.bytes_per_sector = le16(bytes, 11);
     profile_.sectors_per_cluster = bytes[13];
     profile_.total_sectors = le16(bytes, 19);
@@ -148,13 +145,12 @@ DeuterosAtariMediaEvidence inspect_deuteros_atari_media(
     result.image_size = image.size();
     if (image.size() != DeuterosAtariDisk::standard_size) return result;
     result.standard_protected_geometry = true;
-    const auto branch = be16(image, 0);
-    if ((branch & 0xff00U) != 0x6000U
-        || static_cast<std::uint16_t>(2U + (branch & 0x00ffU)) >= 512U) {
+    const auto branch_target = deuteros_atari_boot_branch_target(image);
+    if (!branch_target) {
         result.boot_envelope_status = DeuterosAtariMediaEvidence::BootEnvelopeStatus::invalid_branch;
         return result;
     }
-    result.boot_branch_target = static_cast<std::uint16_t>(2U + (branch & 0x00ffU));
+    result.boot_branch_target = *branch_target;
     if (le16(image, 11) != 512U || image[13] != 2U || le16(image, 19) != 1440U
         || le16(image, 24) != 9U || le16(image, 26) != 2U) {
         result.boot_envelope_status = DeuterosAtariMediaEvidence::BootEnvelopeStatus::invalid_bpb;

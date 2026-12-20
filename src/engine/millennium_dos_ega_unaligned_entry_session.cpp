@@ -41,7 +41,8 @@ MillenniumDosEgaUnalignedEntryOutcome MillenniumDosEgaUnalignedEntrySession::der
     const std::uint16_t destination_segment, const std::uint16_t destination_offset,
     const std::uint16_t lookup_final_ax, const std::uint16_t expected_flags,
     const MillenniumDosVideoFunctionSixEgaPrepareOutcome& prepared,
-    const MillenniumDosVideoFunctionSixEgaAlignmentOutcome& alignment) {
+    const MillenniumDosVideoFunctionSixEgaAlignmentOutcome& alignment,
+    const bool allow_offscreen_aperture, const bool allow_source_wrap) {
     constexpr std::size_t entry = 0x0a5d;
     constexpr std::size_t end = 0x0aae;
     constexpr std::string_view expected_driver_hash =
@@ -52,10 +53,10 @@ MillenniumDosEgaUnalignedEntryOutcome MillenniumDosEgaUnalignedEntrySession::der
         || to_hex(sha256(exact_ega_driver)) != expected_driver_hash
         || exact_ega_driver.size() - entry < end - entry
         || to_hex(sha256(exact_ega_driver.subspan(entry,end - entry))) != expected_entry_hash
-        || code_segment == 0 || descriptor_segment == 0 || stack_segment != descriptor_segment
-        || descriptor_offset != 0x1349U
-        || stack_pointer != 0xd9dcU || destination_segment != 0xa000U
-        || destination_offset >= 16'000U
+        || code_segment == 0 || descriptor_segment == 0 || stack_segment == 0
+        || descriptor_offset > 0xffeeU
+        || stack_pointer > 0xfff7U || destination_segment != 0xa000U
+        || (!allow_offscreen_aperture && destination_offset >= 16'000U)
         || prepared.ds_restored != code_segment
         || alignment.endpoint != MillenniumDosVideoFunctionSixEgaAlignmentEndpoint::unaligned_route
         || alignment.next_instruction_address != entry || alignment.reads.size() != 3U
@@ -64,7 +65,14 @@ MillenniumDosEgaUnalignedEntryOutcome MillenniumDosEgaUnalignedEntrySession::der
         || prepared.source_segment == 0 || prepared.source_width == 0
         || prepared.width_groups == 0 || prepared.source_height == 0
         || prepared.image_byte_count_low == 0 || expected_flags == 0) {
-        throw std::runtime_error("Unsupported or detached EGA640 unaligned-entry inputs");
+        throw std::runtime_error("Unsupported or detached EGA640 unaligned-entry inputs: code="
+            + std::to_string(code_segment) + " descriptor=" + std::to_string(descriptor_segment)
+            + "/" + std::to_string(descriptor_offset) + " stack=" + std::to_string(stack_segment)
+            + "/" + std::to_string(stack_pointer) + " destination=" + std::to_string(destination_segment)
+            + "/" + std::to_string(destination_offset) + " restored=" + std::to_string(prepared.ds_restored)
+            + " dimensions=" + std::to_string(prepared.source_width) + "x"
+            + std::to_string(prepared.source_height) + " groups=" + std::to_string(prepared.width_groups)
+            + " bytes=" + std::to_string(prepared.image_byte_count_low));
     }
 
     const auto descriptor_x = read_word(memory,descriptor_segment,
@@ -132,7 +140,7 @@ MillenniumDosEgaUnalignedEntryOutcome MillenniumDosEgaUnalignedEntrySession::der
     const auto entry_cx_low = static_cast<std::uint8_t>(
         ((x_phase * 2U) + (static_cast<std::uint8_t>(descriptor_width) * 2U)) & 0x06U);
     const auto entry_ax_low = static_cast<std::uint8_t>(descriptor_y ^ descriptor_x);
-    if (prepared.bp_source_row_offset == 0 && x_phase >= y_phase)
+    if (!allow_source_wrap && prepared.bp_source_row_offset == 0 && x_phase >= y_phase)
         throw std::runtime_error("EGA640 unaligned source pointer adjustment underflows");
     const auto source_offset = static_cast<std::uint16_t>(x_phase >= y_phase
         ? prepared.bp_source_row_offset - 1U : prepared.bp_source_row_offset);
@@ -140,9 +148,15 @@ MillenniumDosEgaUnalignedEntryOutcome MillenniumDosEgaUnalignedEntrySession::der
         (static_cast<std::uint32_t>(descriptor_width) + x_phase + 3U) / 4U);
     if (descriptor_height == 0 || descriptor_height > prepared.source_height
         || grouped_width == 0 || grouped_width > 80U
-        || destination_offset / 80U + descriptor_height > 200U
-        || destination_offset % 80U + grouped_width > 80U) {
-        throw std::runtime_error("EGA640 unaligned entry has an unbounded row loop");
+        || (allow_offscreen_aperture
+            ? static_cast<std::uint32_t>(destination_offset) + (descriptor_height - 1U) * 80U
+                + grouped_width > 0x10000U
+            : destination_offset / 80U + descriptor_height > 200U
+                || destination_offset % 80U + grouped_width > 80U)) {
+        throw std::runtime_error("EGA640 unaligned entry has an unbounded row loop: destination="
+            + std::to_string(destination_offset) + " height=" + std::to_string(descriptor_height)
+            + " source_height=" + std::to_string(prepared.source_height)
+            + " groups=" + std::to_string(grouped_width));
     }
 
     // $a91 CMP/CMC/SBB selects the interior loop; the nonpositive path
@@ -168,7 +182,7 @@ MillenniumDosEgaUnalignedEntryOutcome MillenniumDosEgaUnalignedEntrySession::der
     const auto trailing_xchg_count = static_cast<std::uint8_t>(second_mask != 0 ? 1U : 0U);
     const auto destination_xchg_count = static_cast<std::uint8_t>(
         first_xchg_count + full_byte_count + trailing_xchg_count);
-    if (destination_offset % 80U + destination_xchg_count > 80U) {
+    if (!allow_offscreen_aperture && destination_offset % 80U + destination_xchg_count > 80U) {
         throw std::runtime_error("EGA640 unaligned entry loop exceeds its destination row bounds");
     }
 

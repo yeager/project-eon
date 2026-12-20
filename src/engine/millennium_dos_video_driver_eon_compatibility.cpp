@@ -11,15 +11,15 @@ MillenniumDosVideoDriverEonCompatibilityService(
     const bool explicit_preference, const std::uint16_t load_segment) {
     const auto kind = preference == MillenniumDosVideoProfilePreference::ega640
         ? MillenniumDosVideoDriverKind::ega640 : MillenniumDosVideoDriverKind::mcga;
-    if (!explicit_preference && preference != MillenniumDosVideoProfilePreference::mcga)
-        throw std::runtime_error("Only MCGA may use the Eon portable default provenance");
+    if (!explicit_preference && preference != MillenniumDosVideoProfilePreference::ega640)
+        throw std::runtime_error("Only EGA640 may use the Eon default provenance");
     const auto profile = parse_millennium_dos_video_driver(driver_bytes, kind);
     if (load_segment == 0 || profile.kind != kind || profile.byte_size != driver_bytes.size())
         throw std::runtime_error("Eon video profile does not match the admitted driver leaf");
 
     checkpoint_.provenance = explicit_preference
         ? MillenniumDosVideoDriverEonProvenance::eon_explicit_profile_preference
-        : MillenniumDosVideoDriverEonProvenance::eon_portable_default_mcga;
+        : MillenniumDosVideoDriverEonProvenance::eon_default_ega640;
     checkpoint_.driver_kind = kind;
     checkpoint_.load_segment = load_segment;
     checkpoint_.admitted_byte_count = driver_bytes.size();

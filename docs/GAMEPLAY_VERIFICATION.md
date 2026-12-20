@@ -1,0 +1,88 @@
+# Gameplay verification
+
+These are observable, non-combat milestones for the native implementations.
+The manuals describe player-facing behavior. They do not establish binary
+layouts, timing, numeric rules, or equivalence between releases. Each milestone
+still needs a release-specific source path and tests under the preservation
+gates in [PARITY.md](PARITY.md).
+
+## Millennium 2.2
+
+The [English instructions](https://m.emuparadise.me/GameBase%20Amiga/Extras/Instructions/M/Millennium%202.2.txt)
+describe mouse navigation from the base view to departments, with navigation
+back to the base and separate controls for advancing time.
+
+1. Start the selected release and reach its base view.
+2. Hover a department and enter it with the left mouse button.
+3. Return to the base with the documented right-button action.
+4. Open resources and inspect the displayed stock and output.
+5. Select an available research project, then inspect production availability
+   after a source-verified time advance.
+6. Exercise the file-access screen with Eon-owned saves in a separate location
+   only once the serialization and loading contract is recovered.
+
+The DOS map and selected panels have partial native coverage. The real-media
+tests exercise the energy, planet, resource and Research panels through their
+return to the map. The Research progress scenario selects a project and
+delivers explicit host interrupts at the hour wait. This does not establish
+original interrupt cadence, a complete production cycle, or save/load.
+
+The DOS file panel also has a bounded missing-slot error and reentry path.
+The live tests exercise unavailable slots and a fresh input after the error.
+Persistent save/load and the complete simulation remain unverified.
+
+The English DOS F7 control log has a live open-and-return test. F2 returns
+after release when the initial state contains only one colony. The separate
+F2 list tests cover populated owned records, but a normal new-game route to
+that state still needs verification.
+
+## Deuteros
+
+The [manual transcription](https://github.com/DeuterosX/DeuterosX/wiki/Deuteros:Manual)
+describes transferring recruits into training, advancing time, assigning
+trained teams, selecting research and producing resource equipment.
+
+1. Start the selected release and reach the Earth City control view.
+2. Open training, transfer recruits and advance time.
+3. Confirm the resulting team assignment and open research.
+4. Select an available project and observe its progress after a verified
+   time advance.
+5. Open production, select an available item and observe its completion.
+6. Open resources and verify the resulting stock or installation change.
+
+The Amiga title route and Earth City initialization have partial native
+coverage. The Earth City test checks the selected action, planar copy,
+palette and descriptor transitions against owned state. News Bulletins and
+Training have source-bound entry paths. Training admits a real button release,
+subsequent selector motion, and source-bound resource adjustments with
+redraws. A focused test holds the host button across title VBL pulses and
+checks that release stops repetition. Research accepts a live click, decodes four
+bounded image streams and copies an owned offscreen rectangle. Its status
+bars and selected-record rectangle have bounded continuations. Production
+accepts a source-bound hover and entry, renders its bounded views and advances
+the verified zero-status layout and empty-label path. Training also admits
+the sixth control through its palette and return path.
+Research now follows the zero-selection return through the bounded None
+label renderer. For a selected record it prepares the source-bound status
+marker controls. The following input read and marker glyph remain boundaries.
+The selected View presents only owned bitplane pixels with its corresponding palette.
+The Atari bootstrap has partial native coverage. Recruit transfers, time
+advancement, research selection, production and resource changes still require
+verified state, input and rendering.
+
+On Amiga, the owned clock and time-button paths have separate evidence.
+The first button call can process an already pending turn. A held button
+can process subsequent pending turns through the verified Training and
+Research maintenance paths. Idle clock progression alone does not establish
+simulation progress. Full production and persistent saves remain unverified.
+The bounded Production status display includes progress values 1–3 and a
+source-bound first status word. Countdown expiry clears the verified turn
+buffer and reaches a separate graphics service. These checkpoints do not
+establish a complete campaign.
+
+## Evidence and testing
+
+For each transition, record the release hash, source offsets, caller path,
+known state before and after, and any unknown values. Test rejected input and
+re-entry as well as the successful path. Keep original media read-only and
+exclude original-derived listings and report bodies from Git.

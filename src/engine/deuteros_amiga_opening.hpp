@@ -136,6 +136,10 @@ public:
         return title_stage_session_ ? title_stage_session_->main_stage_outer_input_code()
                                     : std::span<const std::uint8_t>{};
     }
+    [[nodiscard]] std::span<const std::uint8_t> main_stage_scheduler_call_code() const noexcept {
+        return title_stage_session_ ? title_stage_session_->main_stage_scheduler_call_code()
+                                    : std::span<const std::uint8_t>{};
+    }
     // Prepare or rebuild title-stage execution receipts after an admitted
     // loader has returned to the loaded $13000 entry (profiles one or five).
     // The replacement is prepared completely before publication, so a
@@ -177,9 +181,22 @@ public:
     [[nodiscard]] std::optional<DeuterosAmigaTitleTailSourceTableLocalPlan> observe_title_tail_source_table(const DeuterosAmigaObservedTailSourceTable& o) { return title_stage_session_ ? title_stage_session_->observe_tail_source_table(o) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaTitleTailExecReturnLocalPlan> observe_title_tail_exec_return(const DeuterosAmigaObservedTailExecReturn& o) { return title_stage_session_ ? title_stage_session_->observe_tail_exec_return(o) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaTitleLoadServiceLocalPlan> observe_title_load_service_return(const DeuterosAmigaObservedLocalCallReturn& o) { return title_stage_session_ ? title_stage_session_->observe_load_service_return(o) : std::nullopt; }
+    [[nodiscard]] bool can_advance_eon_title_load() const {
+        return title_stage_session_ && title_stage_session_->can_advance_eon_title_load();
+    }
+    [[nodiscard]] bool register_eon_title_interrupt() {
+        return title_stage_session_ && title_stage_session_->register_eon_title_interrupt();
+    }
+    [[nodiscard]] bool advance_eon_title_load(std::span<const std::uint8_t> bytes,
+        std::uint32_t request_address) {
+        return title_stage_session_ && title_stage_session_->advance_eon_title_load(bytes, request_address);
+    }
     [[nodiscard]] std::optional<DeuterosAmigaTitleLoadDoIoReturnPlan> observe_title_load_doio_return(const DeuterosAmigaObservedTitleLoadDoIoReturn& o) { return title_stage_session_ ? title_stage_session_->observe_load_doio_return(o) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaTitleLoadDoIoStatusPlan> observe_title_load_doio_status(const DeuterosAmigaObservedTitleLoadDoIoStatus& o) { return title_stage_session_ ? title_stage_session_->observe_load_doio_status(o) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaTitleLoadServiceSelectorPlan> observe_title_load_selector(const DeuterosAmigaObservedLoadSelector& o) { return title_stage_session_ ? title_stage_session_->observe_load_selector(o) : std::nullopt; }
+    [[nodiscard]] bool resume_eon_language_selector() {
+        return title_stage_session_ && title_stage_session_->resume_eon_language_selector();
+    }
     [[nodiscard]] std::optional<DeuterosAmigaTitleLoadCopyChunkPlan> observe_title_load_copy_chunk(const DeuterosAmigaObservedLoadCopyChunk& o) { return title_stage_session_ ? title_stage_session_->observe_load_copy_chunk(o) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaTitleLoadDispatchTableBasePlan> observe_title_load_dispatch_table_base(const DeuterosAmigaObservedLoadDispatchTableBase& o) { return title_stage_session_ ? title_stage_session_->observe_load_dispatch_table_base(o) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaTitleLoadDispatchLocalPlan> observe_title_load_dispatch_table_word(const DeuterosAmigaObservedLoadDispatchTableWord& o) { return title_stage_session_ ? title_stage_session_->observe_load_dispatch_table_word(o) : std::nullopt; }
@@ -287,6 +304,11 @@ public:
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> observe_main_stage_outer_service(const DeuterosAmigaObservedLoopRequestService&o,const DeuterosAmigaMainStageLoopGraphicsPlan&plan) { return title_stage_session_ ? title_stage_session_->observe_main_stage_outer_service(o,plan) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> advance_main_stage_disk_transition(const DeuterosAmigaOwnedDiskTransitionPlan&plan) { return title_stage_session_ ? title_stage_session_->advance_main_stage_disk_transition(plan) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> advance_main_stage_auxiliary_local_path(const DeuterosAmigaMainStageLoopGraphicsPlan&plan) { return title_stage_session_ ? title_stage_session_->advance_main_stage_auxiliary_local_path(plan) : std::nullopt; }
+    [[nodiscard]] auto execute_native_main_stage_fade_rgb4(std::uint32_t library,
+        std::optional<std::uint16_t> remaining) {
+        return title_stage_session_ ? title_stage_session_->execute_native_main_stage_fade_rgb4(library, remaining)
+                                    : std::nullopt;
+    }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> observe_main_stage_command_palette_return(const DeuterosAmigaObservedMainStageExecReturn&o,std::uint32_t library,std::optional<std::uint16_t> fade_remaining=std::nullopt) { return title_stage_session_ ? title_stage_session_->observe_main_stage_command_palette_return(o,library,fade_remaining) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> observe_main_stage_view_wait(const DeuterosAmigaObservedViewWait&o) { return title_stage_session_ ? title_stage_session_->observe_main_stage_view_wait(o) : std::nullopt; }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> advance_main_stage_view_selection(std::uint16_t counter,std::uint32_t a6) { return title_stage_session_ ? title_stage_session_->advance_main_stage_view_selection(counter,a6) : std::nullopt; }

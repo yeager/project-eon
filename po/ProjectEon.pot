@@ -3,11 +3,92 @@
 # messages below localize its presentation in both Original and Modern mode.
 msgid ""
 msgstr ""
+
+msgid "Save failed."
+msgstr ""
+
+msgid "Load failed."
+msgstr ""
+
+msgid "Not found"
+msgstr ""
+
+msgid "Stock"
+msgstr ""
+
+msgid "Transfer"
+msgstr ""
+
+msgid "Invalid file"
+msgstr ""
+
+msgid "Jan"
+msgstr ""
+
+msgid "Feb"
+msgstr ""
+
+msgid "Mar"
+msgstr ""
+
+msgid "Apr"
+msgstr ""
+
+msgid "Jun"
+msgstr ""
+
+msgid "Jul"
+msgstr ""
+
+msgid "Aug"
+msgstr ""
+
+msgid "Sep"
+msgstr ""
+
+msgid "Oct"
+msgstr ""
+
+msgid "Nov"
+msgstr ""
+
+msgid "Dec"
+msgstr ""
+
+msgid "May"
+msgstr ""
 "Project-Id-Version: Project Eon\n"
 "Report-Msgid-Bugs-To: https://github.com/yeager/project-eon/issues\n"
 "POT-Creation-Date: 2026-08-27 00:00+0000\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+
+msgid "% complete"
+msgstr ""
+
+msgid "Team working."
+msgstr ""
+
+msgid "Project is"
+msgstr ""
+
+msgid "Nodules:"
+msgstr ""
+
+msgid "Report"
+msgstr ""
+
+msgid "Atmosphere:"
+msgstr ""
+
+msgid "Life type:"
+msgstr ""
+
+msgid "Capacity:"
+msgstr ""
+
+msgid "Population:"
+msgstr ""
 
 #: src/game_text_localization.cpp
 msgid "Welcome to Millennium."
@@ -917,4 +998,377 @@ msgid "TITLE TARGETS: 640={small}; 1280={large}"
 msgstr ""
 
 msgid "OPENING TARGETS: 640={small}/{total}; 1280={large}/{total}"
+msgstr ""
+msgid "1: DOS   2: DEUTEROS"
+msgstr ""
+
+msgid "English"
+msgstr ""
+
+msgid "French"
+msgstr ""
+
+msgid "German"
+msgstr ""
+
+msgid "Analysis:"
+msgstr ""
+
+msgid "Terra incognita"
+msgstr ""
+
+msgid "Probe required."
+msgstr ""
+
+msgid "Collating data."
+msgstr ""
+
+msgid "."
+msgstr ""
+
+msgid "THE SUN"
+msgstr ""
+
+msgid "@1991 i.r.bird. v1(French)"
+msgstr ""
+
+msgid "@1991 i.r.bird v1 (German)"
+msgstr ""
+
+msgid "Bulletin board."
+msgstr ""
+
+msgid "Orbit achieved"
+msgstr ""
+
+msgid "Press left button to continue…"
+msgstr ""
+
+msgid "Special bulletin."
+msgstr ""
+
+msgid "Press space bar to continue…"
+msgstr ""
+
+msgid "None"
+msgstr ""
+
+msgid "Progress:   %"
+msgstr ""
+
+msgid "Power source:"
+msgstr ""
+
+msgid "Output:"
+msgstr ""
+
+msgid "Demand:"
+msgstr ""
+
+msgid "Stores"
+msgstr ""
+
+msgid "MkI"
+msgstr ""
+
+msgid "Mk2"
+msgstr ""
+
+msgid "Mk3"
+msgstr ""
+
+msgid "Mk4"
+msgstr ""
+
+msgid "Mk5"
+msgstr ""
+
+msgid "Mk6"
+msgstr ""
+
+msgid "Mk7"
+msgstr ""
+
+msgid "Mk8"
+msgstr ""
+
+msgid "Mk9"
+msgstr ""
+
+msgid "MkI0"
+msgstr ""
+
+msgid "Earth City"
+msgstr ""
+
+msgid "Batteries"
+msgstr ""
+
+msgid "kW"
+msgstr ""
+
+msgid "Space"
+msgstr ""
+
+msgid "Orbital"
+msgstr ""
+
+msgid "City"
+msgstr ""
+
+msgid "Colony"
+msgstr ""
+
+msgid "Iron"
+msgstr ""
+
+msgid "Human"
+msgstr ""
+
+msgid "Fail safe"
+msgstr ""
+
+msgid "Lock out"
+msgstr ""
+
+msgid "Hydrogen"
+msgstr ""
+
+msgid "Oxygen"
+msgstr ""
+
+msgid "Water"
+msgstr ""
+
+msgid "Nitrogen"
+msgstr ""
+
+msgid "Methane"
+msgstr ""
+
+msgid "Sulphur"
+msgstr ""
+
+msgid "Titanium"
+msgstr ""
+
+msgid "Aluminium"
+msgstr ""
+
+msgid "Copper"
+msgstr ""
+
+msgid "Silica"
+msgstr ""
+
+msgid "Silver"
+msgstr ""
+
+msgid "Chromium"
+msgstr ""
+
+msgid "Platinum"
+msgstr ""
+
+msgid "Uranium"
+msgstr ""
+
+msgid "Tonnes"
+msgstr ""
+
+msgid "Requirements"
+msgstr ""
+
+msgid "Power:"
+msgstr ""
+
+msgid "Lifeform:"
+msgstr ""
+
+msgid "Atmosphere is mostly"
+msgstr ""
+
+msgid "vacuous"
+msgstr ""
+
+msgid "so mutation"
+msgstr ""
+
+msgid "is not possible."
+msgstr ""
+
+msgid "will be inevitable."
+msgstr ""
+
+msgid "Resource analysis:"
+msgstr ""
+
+msgid "Deposits of"
+msgstr ""
+
+msgid "in unknown quantities"
+msgstr ""
+
+msgid "Colony established."
+msgstr ""
+
+msgid "Complete!"
+msgstr ""
+
+msgid "Running"
+msgstr ""
+
+msgid "Idle"
+msgstr ""
+
+msgid "Suspended"
+msgstr ""
+
+msgid "Material"
+msgstr ""
+
+msgid "Shortage"
+msgstr ""
+
+msgid "Empty"
+msgstr ""
+
+msgid "Unknown"
+msgstr ""
+
+msgid "Production"
+msgstr ""
+
+msgid "Hydrogoid"
+msgstr ""
+
+msgid "Martian"
+msgstr ""
+
+msgid "Nitroid"
+msgstr ""
+
+msgid "Methanoid"
+msgstr ""
+
+msgid "Sulphuroid"
+msgstr ""
+
+msgid "News Bulletins"
+msgstr ""
+
+msgid "Probe"
+msgstr ""
+
+msgid "Grazer"
+msgstr ""
+
+msgid "Waverider"
+msgstr ""
+
+msgid "Carrack"
+msgstr ""
+
+msgid "S.I.O.S."
+msgstr ""
+
+msgid "Training"
+msgstr ""
+
+msgid "Research"
+msgstr ""
+msgid "Return To Pool"
+msgstr ""
+
+msgid "Recruit"
+msgstr ""
+
+msgid "Item Analysis"
+msgstr ""
+
+msgid "Insufficient"
+msgstr ""
+
+msgid "Project"
+msgstr ""
+
+msgid "Progress"
+msgstr ""
+
+msgid "Demand"
+msgstr ""
+
+msgid "Staff!"
+msgstr ""
+
+msgid "Research complete"
+msgstr ""
+
+msgid "Production complete"
+msgstr ""
+
+msgid "Colony Commander reports"
+msgstr ""
+
+msgid "FILE ACCESS"
+msgstr ""
+
+msgid "Directory"
+msgstr ""
+
+msgid "Sound is"
+msgstr ""
+
+msgid "New game"
+msgstr ""
+
+msgid "Quit game"
+msgstr ""
+
+msgid "Orbital Factory Section"
+msgstr ""
+
+msgid "Technician"
+msgstr ""
+
+msgid "Doctor"
+msgstr ""
+
+msgid "Professor"
+msgstr ""
+
+msgid "Hydrogen Methanol Fuel"
+msgstr ""
+
+msgid "Team leader is"
+msgstr ""
+
+msgid "Not qualified"
+msgstr ""
+
+msgid "for this item."
+msgstr ""
+
+msgid "C.T.R. log"
+msgstr ""
+
+msgid "Quit?"
+msgstr ""
+
+msgid "Sure thing"
+msgstr ""
+
+msgid "No..."
+msgstr ""
+
+msgid "Craft in service"
+msgstr ""
+
+msgid "Colonies"
+msgstr ""
+
+msgid "Population"
+msgstr ""
+
+msgid "C.T.R."
 msgstr ""

@@ -342,11 +342,19 @@ public:
         last_sequence_ = trace_sequence;
     }
 
+    [[nodiscard]] bool begin_eon(const std::uint64_t sequence) {
+        if (started_ || !sequence) return false;
+        started_ = true;
+        eon_registration_ = true;
+        last_sequence_ = sequence;
+        return true;
+    }
+
     [[nodiscard]] std::optional<DeuterosAmigaTitleLoadDoIoReturnPlan>
     observe_return(const DeuterosAmigaObservedTitleLoadDoIoReturn& observation) {
         if (failed_)
             throw std::runtime_error("Deuteros raw-read gate is terminal after a failed observation");
-        if (!started_ || complete_ || pending_) return std::nullopt;
+        if (!started_ || eon_registration_ || complete_ || pending_) return std::nullopt;
         if (observation.trace_sequence <= last_sequence_)
             throw std::runtime_error("Deuteros raw-read DoIO return is stale");
         const auto total = profile_.read_full_chunk_count
@@ -417,6 +425,25 @@ public:
     }
 
     [[nodiscard]] bool complete() const noexcept { return complete_ && !pending_; }
+    // Eon's read-only device supplies the actual four disk extents. This
+    // completes the local policy without inventing Exec registers or io_Error
+    // observations. The caller must pass the device's verified payload.
+    [[nodiscard]] bool accept_eon_media(std::span<const std::uint8_t> bytes,
+        const std::uint32_t request_address) {
+        if (!started_ || failed_ || complete_ || pending_ || completed_ != 0
+            || request_address != 0x205e4 || bytes.size() != 0x5800
+            || to_hex(sha256(bytes)) !=
+                "9e8a1946d3c5e9ebb42c66f409669d55fd15cbb2f2c2ed17fd2cff59b89c47d0")
+            return false;
+        const auto count = profile_.read_full_chunk_count + (profile_.read_tail_bytes ? 1U : 0U);
+        if (count != 4 || profile_.read_first_disk_offset != 0x13400
+            || profile_.read_buffer_address != 0x26cc0 || profile_.read_chunk_bytes != 0x1600)
+            return false;
+        request_address_ = request_address;
+        completed_ = count;
+        complete_ = true;
+        return true;
+    }
     [[nodiscard]] bool failed() const noexcept { return failed_; }
     [[nodiscard]] std::uint64_t last_sequence() const noexcept { return last_sequence_; }
 
@@ -430,6 +457,7 @@ private:
     bool started_ = false;
     bool complete_ = false;
     bool failed_ = false;
+    bool eon_registration_ = false;
 };
 
 enum class DeuterosAmigaTitleLoadServiceOutcome { zero_retry_boundary, one_exit, copy_boundary };
@@ -439,6 +467,7 @@ struct DeuterosAmigaObservedLoadSelector {
     std::uint32_t instruction_address = 0;
     std::uint32_t source_address = 0;
     std::uint16_t observed_value = 0;
+    bool eon_owned_read = false;
 };
 
 struct DeuterosAmigaTitleLoadServiceSelectorPlan {
@@ -1621,7 +1650,7 @@ struct DeuterosAmigaMainStageLoopGraphicsPlan {
     std::uint32_t d2_value=0;
     std::uint16_t outer_input_status_register=0;
     std::uint64_t outer_input_instruction_count=0;
-    std::vector<m68k::BranchCheckpoint> outer_input_branches;
+    std::vector<m68k::BranchCheckpoint> outer_input_branches{};
 };
 struct DeuterosAmigaObservedLoopRequestService {
     std::uint64_t trace_sequence=0;
@@ -1651,6 +1680,7 @@ finish_deuteros_amiga_optional_resource_init(
 }
 inline std::optional<DeuterosAmigaObservedLoopRequestService>
 deuteros_amiga_bootstrap_graphics_boundary(const DeuterosAmigaMainStageLoopGraphicsPlan&plan){
+    if(plan.next_instruction_address!=0)return std::nullopt;
     constexpr std::array<std::uint32_t,11> calls{0x1309e,0x13154,0x13188,0x1319a,0x131a6,
         0x131bc,0x131cc,0x13202,0x132c0,0x132f4,0x13306};
     constexpr std::array<std::int16_t,11> vectors{-0x186,-0xc6,-0xd8,-0xd2,-0xde,
@@ -1766,6 +1796,20 @@ DeuterosAmigaMainStageLoopGraphicsPlan execute_deuteros_amiga_auxiliary_local_pa
     plan.next_vector=-0xc0;plan.local_call_target=0;
     plan.pending_read_instruction=0x133a4;plan.pending_read_address=0x12fec;
     return plan;
+}
+
+// The wrapper sets D0 to 5 before the Exec call. Eon retains that
+// scratch value on return. The next boundary is selected by the caller.
+template<class Read>
+DeuterosAmigaObservedLoopRequestService prepare_deuteros_amiga_outer_exec_return(
+    const DeuterosAmigaMainStageLoopGraphicsPlan& plan, const std::uint64_t sequence, Read read) {
+    if (!sequence || (plan.next_call_address != 0x218b8 && plan.next_call_address != 0x218f8)
+        || plan.local_call_target != 0x208ba || plan.next_return_address != plan.next_call_address + 6)
+        throw std::runtime_error("Deuteros outer Exec return does not match the local wrapper");
+    const auto base = read(4, 4);
+    if (!base || (base & 1U) || base >= 0x1000000U)
+        throw std::runtime_error("Deuteros outer ExecBase is invalid");
+    return {sequence, 0x208c6, 4, base, 0x208ca, 0x208ce, 5, -0xae};
 }
 
 template<class Read,class Write>
@@ -2215,7 +2259,7 @@ DeuterosAmigaMainStageLoopGraphicsPlan execute_deuteros_amiga_outer_service(
         }
         return plan;
     }
-    const bool handoff=plan.next_instruction_address==0x21a4c;
+    const bool handoff=plan.next_instruction_address==0x21a4c||plan.next_instruction_address==0x21a56;
     const auto bootstrap_call=plan.next_call_address;
     if(bootstrap_call==0x128be||bootstrap_call==0x128ea||bootstrap_call==0x12910){
         const auto read_site=bootstrap_call==0x128be?0x128baU:bootstrap_call==0x128ea?0x128e6U:0x1290cU;
@@ -2265,7 +2309,8 @@ DeuterosAmigaMainStageLoopGraphicsPlan execute_deuteros_amiga_outer_service(
             ||o.return_address!=(handoff?0x21a84U:0x21a92U)||o.vector!=(handoff?-0x1c2:-0x168))
             throw std::runtime_error("Deuteros special transition service is inconsistent");
         if(handoff){
-            write(0x219f4,MemoryTransferElementWidth::longword,1);
+            if(plan.next_instruction_address==0x21a4c)
+                write(0x219f4,MemoryTransferElementWidth::longword,1);
             if(read(0x21706,2)!=0){
                 const auto buffer=read(0x12ff4,4);
                 if((buffer&1U)||buffer>0x1000000U-32000)
@@ -2336,18 +2381,17 @@ DeuterosAmigaMainStageLoopGraphicsPlan execute_deuteros_amiga_outer_service(
 // Pure continuation over an already admitted graphics return. Memory writes
 // (including the fade counter) belong to the coordinator's private transaction.
 inline DeuterosAmigaMainStageLoopGraphicsPlan resume_deuteros_amiga_fade_palette(
-    DeuterosAmigaMainStageLoopGraphicsPlan plan,const DeuterosAmigaObservedMainStageExecReturn&o,
+    DeuterosAmigaMainStageLoopGraphicsPlan plan,std::uint32_t result_d0,
     std::uint32_t library,std::optional<std::uint16_t> remaining){
-    if(plan.outer_fade_return==0||(plan.next_call_address!=0x222fc&&plan.next_call_address!=0x22312)
-        ||o.call_address!=plan.next_call_address||o.return_address!=plan.next_return_address||o.vector!=-0xc0)
+    if(plan.outer_fade_return==0||(plan.next_call_address!=0x222fc&&plan.next_call_address!=0x22312))
         throw std::runtime_error("Deuteros fade palette return does not match boundary");
     if(plan.next_call_address==0x222fc){
         plan.a0_value=0x12f12;plan.a1_value=0x12ecc;plan.a6_value=library;
-        plan.d0_value=(o.result_d0&0xffff0000U)|16U;
+        plan.d0_value=(result_d0&0xffff0000U)|16U;
         plan.next_call_address=0x22312;plan.next_return_address=0x22316;
     }else{
         if(!remaining)throw std::runtime_error("Deuteros fade requires owned counter update");
-        plan.d0_value=o.result_d0;plan.next_vector=0;
+        plan.d0_value=result_d0;plan.next_vector=0;
         plan.next_call_address=0;plan.next_return_address=0;
         if(*remaining!=0){
             plan.pending_read_instruction=0x222ac;plan.pending_read_address=0xdff01f;
@@ -2357,6 +2401,30 @@ inline DeuterosAmigaMainStageLoopGraphicsPlan resume_deuteros_amiga_fade_palette
         }
     }
     return plan;
+}
+
+inline DeuterosAmigaMainStageLoopGraphicsPlan resume_deuteros_amiga_fade_palette(
+    DeuterosAmigaMainStageLoopGraphicsPlan plan,const DeuterosAmigaObservedMainStageExecReturn& o,
+    std::uint32_t library,std::optional<std::uint16_t> remaining) {
+    if (o.call_address != plan.next_call_address || o.return_address != plan.next_return_address
+        || o.vector != -0xc0)
+        throw std::runtime_error("Deuteros fade palette return does not match boundary");
+    return resume_deuteros_amiga_fade_palette(plan, o.result_d0, library, remaining);
+}
+
+inline std::optional<DeuterosAmigaMainStageLoopGraphicsPlan> prepare_deuteros_amiga_native_fade_rgb4(
+    const DeuterosAmigaMainStageLoopGraphicsPlan& current, const std::uint32_t library,
+    const std::optional<std::uint16_t> remaining) {
+    if (!library || !current.outer_fade_return || current.next_vector != -0xc0
+        || (current.next_call_address != 0x222fc && current.next_call_address != 0x22312)
+        || current.next_return_address != (current.next_call_address == 0x222fc ? 0x22300U : 0x22316U)
+        || current.a0_value != (current.next_call_address == 0x222fc ? 0x12e12U : 0x12f12U)
+        || (current.d0_value & 0xffffU) != 16U || !current.a1_value
+        || (current.next_call_address == 0x22312 && !remaining))
+        return std::nullopt;
+    // LoadRGB4 has a void result. Eon retains the caller's scratch D0
+    // where the continuation needs a register value.
+    return resume_deuteros_amiga_fade_palette(current, current.d0_value, library, remaining);
 }
 
 inline DeuterosAmigaMainStageLoopGraphicsPlan finish_deuteros_amiga_fade_buffers(
@@ -2430,6 +2498,9 @@ public:
     [[nodiscard]] DeuterosAmigaMainStageState main_stage_state() const noexcept {
         return main_stage_state_;
     }
+    [[nodiscard]] std::uint64_t last_command_sequence() const noexcept {
+        return last_command_sequence_;
+    }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopPrepareBodyPlan>
     main_stage_loop_prepare_body_plan() const { return main_stage_loop_prepare_body_plan_; }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan>
@@ -2447,6 +2518,11 @@ public:
     }
     [[nodiscard]] std::span<const std::uint8_t> main_stage_outer_input_code() const noexcept {
         constexpr std::size_t offset=0x185e,length=0x34;
+        if(main_stage_source_bytes_.size()<offset+length)return {};
+        return std::span<const std::uint8_t>(main_stage_source_bytes_).subspan(offset,length);
+    }
+    [[nodiscard]] std::span<const std::uint8_t> main_stage_scheduler_call_code() const noexcept {
+        constexpr std::size_t offset=0x181c,length=6;
         if(main_stage_source_bytes_.size()<offset+length)return {};
         return std::span<const std::uint8_t>(main_stage_source_bytes_).subspan(offset,length);
     }
@@ -3194,6 +3270,9 @@ public:
             throw std::runtime_error("Deuteros tail source-table observation does not match boundary");
         }
         observed_tail_source_table_ = observation;
+        // The local tail transitions have their own sequence fields. The
+        // Eon interrupt gate starts after this newly owned table read.
+        last_command_sequence_ = observation.trace_sequence;
         return DeuterosAmigaTitleTailSourceTableLocalPlan{observation,
             tail_return_.destination_addresses, observation.observed_longwords,
             tail_return_.local_service_call_address, tail_return_.local_service_address,
@@ -3206,7 +3285,7 @@ public:
 
     [[nodiscard]] std::optional<DeuterosAmigaTitleTailExecReturnLocalPlan>
     observe_tail_exec_return(const DeuterosAmigaObservedTailExecReturn& observation) {
-        if (!observed_tail_source_table_ || observed_tail_exec_return_) {
+        if (!observed_tail_source_table_ || observed_tail_exec_return_ || eon_tail_registered_) {
             return std::nullopt;
         }
         if (observation.trace_sequence <= observed_tail_source_table_->trace_sequence
@@ -3226,9 +3305,21 @@ public:
             0x404f0, 0x389e2, 0x404f0};
     }
 
+    [[nodiscard]] bool register_eon_title_interrupt() {
+        if (!observed_tail_source_table_ || observed_tail_exec_return_
+            || eon_tail_registered_ || load_doio_gate_) return false;
+        DeuterosAmigaTitleLoadDoIoGate gate(load_service_);
+        if (!gate.begin_eon(last_command_sequence_)) return false;
+        load_doio_gate_ = std::move(gate);
+        eon_tail_registered_ = true;
+        return true;
+    }
+
     [[nodiscard]] std::optional<DeuterosAmigaTitleLoadServiceLocalPlan>
     observe_load_service_return(const DeuterosAmigaObservedLocalCallReturn& observation) {
-        if (!observed_tail_exec_return_ || observed_load_service_return_) return std::nullopt;
+        if ((!observed_tail_exec_return_ && !eon_tail_registered_)
+            || observed_load_service_return_ || eon_load_service_completed_)
+            return std::nullopt;
         if (!load_doio_gate_ || !load_doio_gate_->complete()) {
             throw std::runtime_error("Deuteros load-service return precedes successful typed DoIO reads");
         }
@@ -3247,7 +3338,39 @@ public:
 
     [[nodiscard]] bool title_load_reads_complete() const noexcept {
         return load_doio_gate_ && load_doio_gate_->complete()
-            && observed_load_service_return_.has_value();
+            && (observed_load_service_return_.has_value() || eon_load_service_completed_);
+    }
+
+    [[nodiscard]] bool can_advance_eon_title_load() const noexcept {
+        return (observed_tail_exec_return_.has_value() || eon_tail_registered_) && load_doio_gate_.has_value()
+            && !observed_load_service_return_ && !eon_load_service_completed_;
+    }
+
+    [[nodiscard]] bool advance_eon_title_load(std::span<const std::uint8_t> bytes,
+        const std::uint32_t request_address) {
+        if (!can_advance_eon_title_load() || !load_doio_gate_->accept_eon_media(bytes, request_address))
+            return false;
+        // The pinned local loader's successful read tail is policy-owned.
+        // No original Exec/DoIO return or register values are asserted.
+        eon_load_service_completed_ = true;
+        return true;
+    }
+
+    [[nodiscard]] std::optional<std::uint64_t> next_owned_load_selector_sequence() const noexcept {
+        if ((!observed_load_service_return_ && !eon_load_service_completed_) || observed_load_selector_
+            || last_command_sequence_ == UINT64_MAX) return std::nullopt;
+        return last_command_sequence_ + 1U;
+    }
+
+    // The zero selector returned to the prompt. A real queued key may
+    // subsequently reach $389fa again after the prompt-clear call.
+    [[nodiscard]] bool resume_eon_language_selector() {
+        if (!eon_load_service_completed_ || !observed_load_selector_
+            || !observed_load_selector_->eon_owned_read
+            || observed_load_selector_->observed_value != 0
+            || load_copy_transfer_) return false;
+        observed_load_selector_.reset();
+        return true;
     }
 
     [[nodiscard]] std::optional<DeuterosAmigaTitleLoadDoIoReturnPlan>
@@ -3273,8 +3396,9 @@ public:
 
     [[nodiscard]] std::optional<DeuterosAmigaTitleLoadServiceSelectorPlan>
     observe_load_selector(const DeuterosAmigaObservedLoadSelector& observation) {
-        if (!observed_load_service_return_ || observed_load_selector_) return std::nullopt;
-        if (observation.trace_sequence <= observed_load_service_return_->trace_sequence
+        if ((!observed_load_service_return_ && !eon_load_service_completed_) || observed_load_selector_)
+            return std::nullopt;
+        if (observation.trace_sequence <= last_command_sequence_
             || observation.instruction_address != 0x389fa
             || observation.source_address != load_service_.selector_word_address) {
             throw std::runtime_error("Deuteros load selector does not match boundary");
@@ -4175,12 +4299,16 @@ public:
             if(it==second_dispatch_decode_addresses_.end()||*it!=address)
                 throw std::runtime_error("Deuteros second merge mask lies outside decoded bytes");
             const auto index=static_cast<std::size_t>(it-second_dispatch_decode_addresses_.begin());
+            if(index+1U>=second_dispatch_decode_addresses_.size()
+                ||index+1U>=second_dispatch_decode_values_.size()
+                ||second_dispatch_decode_addresses_[index+1U]!=address+1U)
+                throw std::runtime_error("Deuteros second merge mask is not a complete word");
             return static_cast<std::uint16_t>(
                 static_cast<std::uint16_t>(second_dispatch_decode_values_[index])<<8U
                 |second_dispatch_decode_values_[index+1U]);
         };
         std::vector<std::uint32_t> addresses;std::vector<std::uint16_t> values;
-        addresses.reserve(320);values.reserve(320);required_index=0;
+        addresses.reserve(320);values.reserve(320);
         for(std::uint32_t row=0;row<16;++row)for(std::uint32_t word=0;word<5;++word){
             std::array<std::uint16_t,4> masks{};std::uint16_t combined=0;
             for(std::uint32_t plane=0;plane<4;++plane){masks[plane]=decoded_word(
@@ -5099,7 +5227,10 @@ public:
             if(o.trace_sequence<=last_command_sequence_)
                 throw std::runtime_error("Deuteros recurring resource observation is stale");
             const auto current=resume_deuteros_amiga_recurring_resource(*main_stage_loop_graphics_plan_,o,restart_d0);
-            if(current.next_call_address==0x21816)reset_main_stage_loop_continuations();
+            if(current.next_call_address==0x21816){
+                reset_main_stage_loop_continuations();
+                main_stage_state_=DeuterosAmigaMainStageState::awaiting_loop_prepare_body;
+            }
             main_stage_loop_graphics_plan_=current;last_command_sequence_=o.trace_sequence;
             return DeuterosAmigaMainStageResourceLoadPlan{o,0x2ad24,0x32a24,0x21978,
                 current.next_call_address,current.local_call_target,current.next_return_address,true};
@@ -5151,6 +5282,7 @@ public:
             next.d1_value&=0xffff0000U;next.command_stop.reset();
             next.command_palette_address=0;next.outer_transition_return=0;next.outer_fade_return=0;
             reset_main_stage_loop_continuations();
+            main_stage_state_=DeuterosAmigaMainStageState::awaiting_loop_prepare_body;
         }
         main_stage_loop_graphics_plan_=next;
         return DeuterosAmigaEonMainStageResourceLoadPlan{index,retry_port_value,0x2ad24,0x32a24,
@@ -5197,12 +5329,16 @@ public:
             0x12fec,a6_value,0x21314,0x10,-0xc0,
             "f86946a0b1323b9f85c0ab5259395fa11962961c72ca17bc02ab230bc008dbed"};
         main_stage_loop_prepare_body_plan_=result;
-        if(main_stage_state_==DeuterosAmigaMainStageState::awaiting_loop_prepare_body)
+        const bool restarted=main_stage_loop_graphics_plan_
+            &&main_stage_loop_graphics_plan_->next_call_address==0x21816;
+        if(main_stage_state_==DeuterosAmigaMainStageState::awaiting_loop_prepare_body
+            ||(restarted&&main_stage_state_==DeuterosAmigaMainStageState::loop_runtime_active))
             main_stage_state_=DeuterosAmigaMainStageState::awaiting_first_loop_graphics_return;
-        // A restart has its own reached $21816 boundary. Once its new body
-        // is prepared, expose the fresh palette call, not the stale caller.
-        if(main_stage_loop_graphics_plan_&&main_stage_loop_graphics_plan_->next_call_address==0x21816)
-            main_stage_loop_graphics_plan_.reset();
+        // Both initial entry and re-entry reach the same first palette call.
+        // Publish its freshly loaded registers for the deterministic driver.
+        DeuterosAmigaMainStageLoopGraphicsPlan graphics{
+            0x21310,0x21314,0x12e12,a1_value,a6_value,0x10,-0xc0,0};
+        main_stage_loop_graphics_plan_=std::move(graphics);
         return result;
     }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan>
@@ -5552,7 +5688,7 @@ public:
                 throw std::runtime_error("Deuteros bootstrap re-entry return is invalid or stale");
             main_stage_loop_graphics_plan_=plan;last_command_sequence_=o.trace_sequence;return plan;
         }
-        const bool handoff=current.next_instruction_address==0x21a4c;
+        const bool handoff=current.next_instruction_address==0x21a4c||current.next_instruction_address==0x21a56;
         const auto bootstrap_call=current.next_call_address;
         if(bootstrap_call==0x128be||bootstrap_call==0x128ea||bootstrap_call==0x12910){
             const auto read_site=bootstrap_call==0x128be?0x128baU:bootstrap_call==0x128ea?0x128e6U:0x1290cU;
@@ -5605,6 +5741,19 @@ public:
         main_stage_loop_graphics_plan_=plan;return plan;
     }
     [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan>
+    execute_native_main_stage_fade_rgb4(const std::uint32_t library,
+        const std::optional<std::uint16_t> remaining) {
+        if (!main_stage_loop_graphics_plan_
+            || last_command_sequence_ == std::numeric_limits<std::uint64_t>::max())
+            return std::nullopt;
+        auto plan = prepare_deuteros_amiga_native_fade_rgb4(*main_stage_loop_graphics_plan_, library, remaining);
+        if (!plan) return std::nullopt;
+        main_stage_loop_graphics_plan_ = plan;
+        ++last_command_sequence_;
+        return plan;
+    }
+
+    [[nodiscard]] std::optional<DeuterosAmigaMainStageLoopGraphicsPlan>
     observe_main_stage_command_palette_return(const DeuterosAmigaObservedMainStageExecReturn&o,
         std::uint32_t library,std::optional<std::uint16_t> fade_remaining=std::nullopt){
         if(!main_stage_loop_graphics_plan_)
@@ -5620,7 +5769,7 @@ public:
             throw std::runtime_error("Deuteros command palette return does not match boundary");
         auto plan=current;
         if(fade){
-            plan=resume_deuteros_amiga_fade_palette(plan,o,library,fade_remaining);
+            plan=resume_deuteros_amiga_fade_palette(plan,o.result_d0,library,fade_remaining);
             main_stage_loop_graphics_plan_=plan;last_command_sequence_=o.trace_sequence;return plan;
         }
         if(first){
@@ -5940,6 +6089,8 @@ private:
     std::optional<DeuterosAmigaObservedTailSourceTable> observed_tail_source_table_;
     std::optional<DeuterosAmigaObservedTailExecReturn> observed_tail_exec_return_;
     std::optional<DeuterosAmigaObservedLocalCallReturn> observed_load_service_return_;
+    bool eon_load_service_completed_ = false;
+    bool eon_tail_registered_ = false;
     std::optional<DeuterosAmigaTitleLoadDoIoGate> load_doio_gate_;
     std::optional<DeuterosAmigaObservedLoadSelector> observed_load_selector_;
     std::optional<BoundedMemoryTransferSession> load_copy_transfer_;

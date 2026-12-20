@@ -19,6 +19,8 @@ struct DeuterosAmigaMainStageFrameSnapshot {
     std::uint16_t height = 200;
     std::uint64_t generation = 0;
     std::uint32_t plane_base = 0;
+    // Nonzero only for an explicitly selected partial View presentation.
+    std::uint32_t selected_view = 0;
     std::uint16_t frame_counter = 0;
     std::size_t runtime_memory_revision = 0;
     std::array<std::uint16_t, 16> palette_rgb4{};
@@ -32,6 +34,11 @@ struct DeuterosAmigaMainStageFrameSnapshot {
 
 using DeuterosAmigaMainStageFrame =
     std::shared_ptr<const DeuterosAmigaMainStageFrameSnapshot>;
+
+// Number a staged image when it becomes visible, after any intervening
+// palette publications. The caller owns and advances the generation counter.
+[[nodiscard]] DeuterosAmigaMainStageFrame publish_deuteros_amiga_main_stage_frame(
+    DeuterosAmigaMainStageFrameSnapshot frame, std::uint64_t last_generation);
 
 [[nodiscard]] std::optional<DeuterosAmigaMainStageFrameSnapshot>
 decode_deuteros_amiga_main_stage_frame(

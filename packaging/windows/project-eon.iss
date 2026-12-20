@@ -1,7 +1,7 @@
 ; The CI job fills dist/ with executable, SDL runtime and Project Eon's own
 ; cards. Original Millennium/Deuteros archives are intentionally excluded.
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.11"
+  #define MyAppVersion "0.1.12"
 #endif
 #define StagingDir "..\..\dist"
 
@@ -32,6 +32,17 @@ Source: "{#StagingDir}\SDL3_image.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StagingDir}\SDL3_ttf.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StagingDir}\libpng*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StagingDir}\zlib*.dll"; DestDir: "{app}"; Flags: ignoreversion
+; Release x64 Visual C++ app-local runtime. The CI staging script admits only
+; reviewed names and checks the PE imports before invoking Inno Setup.
+Source: "{#StagingDir}\msvcp140.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#StagingDir}\vcruntime140.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#StagingDir}\vcruntime140_1.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#StagingDir}\msvcp140_1.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#StagingDir}\msvcp140_2.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#StagingDir}\msvcp140_atomic_wait.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#StagingDir}\msvcp140_codecvt_ids.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#StagingDir}\vcruntime140_threads.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#StagingDir}\concrt140.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#StagingDir}\assets\*"; DestDir: "{app}\assets"; Flags: recursesubdirs ignoreversion
 Source: "{#StagingDir}\po\*"; DestDir: "{app}\po"; Flags: recursesubdirs ignoreversion
 Source: "{#StagingDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion

@@ -1,21 +1,35 @@
 #include "launcher.hpp"
+#include "launcher_resource_verification.hpp"
+#include "display_pixel_coordinate.hpp"
 #include "launcher_text.hpp"
+#include "sdl_texture_reset.hpp"
+#include "diagnostic_text_pages.hpp"
 #include "presentation_preferences.hpp"
 #include "presentation/modern_presentation_pipeline.hpp"
 #include "i18n.hpp"
 #include "platform/resource_paths.hpp"
+#include "platform/primary_touch_pointer.hpp"
+#include "platform/sdl_gamepad_registry.hpp"
+#include "platform/millennium_sdl_scancode.hpp"
+#include "platform/sdl_localized_text_overlay.hpp"
 #include "game_text_localization.hpp"
 #include "engine/deuteros_amiga_opening.hpp"
+#include "engine/deuteros_amiga_eon_vblank_sample_gate.hpp"
+#include "engine/deuteros_amiga_outer_host_input.hpp"
 #include "engine/release_runtime.hpp"
 #include "engine/deuteros_amiga_paula.hpp"
+#include "engine/deuteros_amiga_sprite_pixels.hpp"
 #include "engine/deuteros_atari_bootstrap_session.hpp"
 #include "engine/millennium_dos_game_session.hpp"
 #include "engine/menu_runtime_launch.hpp"
 #include "engine/native_session_controller.hpp"
 #include "engine/runtime_host.hpp"
+#include "engine/host_held_keys.hpp"
 #include "engine/millennium_dos_sound_selection_session.hpp"
 #include "engine/millennium_dos_title_session.hpp"
 #include "engine/millennium_dos_sdl_framebuffer.hpp"
+#include "engine/millennium_dos_title_ega_retrace_clock.hpp"
+#include "engine/standard_pc_int1c_delivery_clock.hpp"
 #include "engine/millennium_dos_save_session.hpp"
 #include "engine/millennium_atari_bootstrap_session.hpp"
 #include "engine/millennium_amiga_bootstrap_session.hpp"
@@ -62,6 +76,8 @@
 #include "platform/game_data.hpp"
 #include "platform/platform_coverage.hpp"
 #include "display_geometry.hpp"
+#include "millennium_input_latch.hpp"
+#include "deuteros_gameplay_input_latch.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_dialog.h>
@@ -79,6 +95,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <span>
 #include <stdexcept>
@@ -88,6 +105,18 @@
 #include <vector>
 
 namespace {
+
+[[nodiscard]] std::uint8_t eon_pc_bios_shift_flags(const SDL_Keymod modifiers) {
+    std::uint8_t flags = 0;
+    if (modifiers & SDL_KMOD_RSHIFT) flags |= 0x01U;
+    if (modifiers & SDL_KMOD_LSHIFT) flags |= 0x02U;
+    if (modifiers & SDL_KMOD_CTRL) flags |= 0x04U;
+    if (modifiers & SDL_KMOD_ALT) flags |= 0x08U;
+    if (modifiers & SDL_KMOD_SCROLL) flags |= 0x10U;
+    if (modifiers & SDL_KMOD_NUM) flags |= 0x20U;
+    if (modifiers & SDL_KMOD_CAPS) flags |= 0x40U;
+    return flags;
+}
 
 [[nodiscard]] std::uint16_t eon_deuteros_key_qualifier(const SDL_Keymod modifiers) {
     std::uint16_t qualifier = 0;
@@ -109,60 +138,6 @@ namespace {
     return qualifier;
 }
 
-[[nodiscard]] std::uint16_t eon_window_coordinate(const float value) {
-    const auto bounded = std::clamp(std::lround(value), 0L, 65535L);
-    return static_cast<std::uint16_t>(bounded);
-}
-
-// Set-1 positions for the admitted non-extended DOS INT 9 path. This maps
-// physical SDL positions, never translated text or game-action meanings.
-[[nodiscard]] std::optional<std::uint8_t> eon_millennium_set1_scancode(
-    const SDL_Scancode scancode) {
-    // EON_ARTIFACT_POLICY_ALLOW: independently specified IBM PC/AT Set-1 scancodes.
-    constexpr std::array<std::uint8_t, 26> letters{
-        0x1e,0x30,0x2e,0x20,0x12,0x21,0x22,0x23,0x17,0x24,0x25,0x26,0x32,
-        0x31,0x18,0x19,0x10,0x13,0x1f,0x14,0x16,0x2f,0x11,0x2d,0x15,0x2c};
-    if (scancode >= SDL_SCANCODE_A && scancode <= SDL_SCANCODE_Z)
-        return letters[static_cast<std::size_t>(scancode - SDL_SCANCODE_A)];
-    if (scancode >= SDL_SCANCODE_1 && scancode <= SDL_SCANCODE_9)
-        return static_cast<std::uint8_t>(0x02U + scancode - SDL_SCANCODE_1);
-    switch (scancode) {
-    case SDL_SCANCODE_0: return 0x0b;
-    case SDL_SCANCODE_ESCAPE: return 0x01;
-    case SDL_SCANCODE_MINUS: return 0x0c;
-    case SDL_SCANCODE_EQUALS: return 0x0d;
-    case SDL_SCANCODE_BACKSPACE: return 0x0e;
-    case SDL_SCANCODE_TAB: return 0x0f;
-    case SDL_SCANCODE_LEFTBRACKET: return 0x1a;
-    case SDL_SCANCODE_RIGHTBRACKET: return 0x1b;
-    case SDL_SCANCODE_RETURN: return 0x1c;
-    case SDL_SCANCODE_SEMICOLON: return 0x27;
-    case SDL_SCANCODE_APOSTROPHE: return 0x28;
-    case SDL_SCANCODE_GRAVE: return 0x29;
-    case SDL_SCANCODE_BACKSLASH: return 0x2b;
-    case SDL_SCANCODE_COMMA: return 0x33;
-    case SDL_SCANCODE_PERIOD: return 0x34;
-    case SDL_SCANCODE_SLASH: return 0x35;
-    case SDL_SCANCODE_SPACE: return 0x39;
-    case SDL_SCANCODE_LSHIFT: return 0x2a;
-    case SDL_SCANCODE_RSHIFT: return 0x36;
-    case SDL_SCANCODE_LCTRL: return 0x1d;
-    case SDL_SCANCODE_CAPSLOCK: return 0x3a;
-    case SDL_SCANCODE_F1: return 0x3b;
-    case SDL_SCANCODE_F2: return 0x3c;
-    case SDL_SCANCODE_F3: return 0x3d;
-    case SDL_SCANCODE_F4: return 0x3e;
-    case SDL_SCANCODE_F5: return 0x3f;
-    case SDL_SCANCODE_F6: return 0x40;
-    case SDL_SCANCODE_F7: return 0x41;
-    case SDL_SCANCODE_F8: return 0x42;
-    case SDL_SCANCODE_F9: return 0x43;
-    case SDL_SCANCODE_F10: return 0x44;
-    case SDL_SCANCODE_F11: return 0x57;
-    case SDL_SCANCODE_F12: return 0x58;
-    default: return std::nullopt;
-    }
-}
 
 // A Modern pack never becomes an active renderer input merely because a path
 // was picked.  This session-local state records the result of the strict,
@@ -573,7 +548,7 @@ constexpr int modern_graphics_option_count = 11;
 // These renderer-space bounds are shared by drawing and touch handling.  A
 // Custom profile must remain usable on an iPad even when no hardware F10 key
 // is attached; they are Eon's own chrome, never a game input surface.
-constexpr SDL_FRect modern_graphics_popup_bounds{356, 32, 568, 680};
+constexpr SDL_FRect modern_graphics_popup_bounds{180, 32, 920, 680};
 constexpr float modern_graphics_option_first_baseline = 272.0F;
 constexpr float modern_graphics_option_stride = 38.0F;
 
@@ -821,6 +796,27 @@ void draw_text(SDL_Renderer* renderer, float x, float y, const std::string& text
     SDL_RenderDebugText(renderer, x, y, localized.c_str());
 }
 
+void draw_heading_text(SDL_Renderer* renderer, float x, float y, const std::string& text) {
+    const auto translated = active_translator ? active_translator->translate(text) : std::string_view(text);
+    if (active_text_renderer && active_text_renderer->draw_heading(x, y, translated)) return;
+    draw_text(renderer, x, y, text);
+}
+
+void draw_control_text(SDL_Renderer* renderer, const SDL_FRect& bounds, const std::string& text) {
+    const auto translated = active_translator ? active_translator->translate(text) : std::string_view(text);
+    if (active_text_renderer && active_text_renderer->draw_wrapped(bounds.x + 10.0F,
+        bounds.y + 4.0F, static_cast<int>(bounds.w) - 20,
+        static_cast<int>(bounds.h) - 8, translated)) return;
+    draw_text(renderer, bounds.x + 10.0F, bounds.y + 9.0F, text);
+}
+
+void draw_bounded_text(SDL_Renderer* renderer, const float x, const float y,
+    const int width, const int height, const std::string& text) {
+    const auto translated = active_translator ? active_translator->translate(text) : std::string_view(text);
+    if (active_text_renderer && active_text_renderer->draw_wrapped(x, y, width, height, translated)) return;
+    draw_text(renderer, x, y, text);
+}
+
 void draw_admitted_game_text(SDL_Renderer* renderer, const float x, const float y,
     const eon::Game game, const eon::Platform platform,
     const std::span<const eon::AdmittedGameText> admitted,
@@ -976,7 +972,8 @@ void report_startup_boundary(const eon::ReleaseArchive& release) {
 
 void write_json_string(std::ostream& output, const std::string_view value) {
     output << '"';
-    for (const unsigned char character : value) {
+    for (const char byte : value) {
+        const auto character = static_cast<unsigned char>(byte);
         switch (character) {
         case '"': output << "\\\""; break;
         case '\\': output << "\\\\"; break;
@@ -2062,10 +2059,10 @@ void draw_modern_graphics_popup(SDL_Renderer* renderer,
     SDL_SetRenderDrawColor(renderer, 39, 202, 213, 255);
     SDL_RenderRect(renderer, &modern_graphics_popup_bounds);
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
-    if (modern) draw_text(renderer, 390, 174, tr("MODERN GRAPHICS SETTINGS"));
-    else draw_text(renderer, 390, 174, tr("ORIGINAL DISPLAY SETTINGS"));
-    draw_text(renderer, 390, 212, tr("UP/DOWN: SELECT   LEFT/RIGHT: CHANGE   F10: CLOSE"));
-    draw_text(renderer, 390, 232, tr("TOUCH: TAP ROW TO CHANGE   TAP OUTSIDE TO CLOSE"));
+    if (modern) draw_text(renderer, 210, 174, tr("MODERN GRAPHICS SETTINGS"));
+    else draw_text(renderer, 210, 174, tr("ORIGINAL DISPLAY SETTINGS"));
+    draw_text(renderer, 210, 212, tr("UP/DOWN: SELECT   LEFT/RIGHT: CHANGE   F10: CLOSE"));
+    draw_text(renderer, 210, 232, tr("TOUCH: TAP ROW TO CHANGE   TAP OUTSIDE TO CLOSE"));
     constexpr std::array<const char*, modern_graphics_option_count> names{{
         "GRAPHICS PRESET", "OUTPUT RESOLUTION", "ASPECT RATIO", "RENDER PACING", "PIXEL RECONSTRUCTION", "SMOOTH SCALING", "SCANLINES", "MODERN FRAME",
         "MODERN ASSET PACK", "DEVELOPER DIAGNOSTICS", "REDUCED MOTION",
@@ -2103,37 +2100,28 @@ void draw_modern_graphics_popup(SDL_Renderer* renderer,
         SDL_SetRenderDrawColor(renderer, index == static_cast<std::size_t>(settings.focused_option)
                 ? 255 : 205, index == static_cast<std::size_t>(settings.focused_option) ? 195 : 225,
             index == static_cast<std::size_t>(settings.focused_option) ? 80 : 235, 255);
-        draw_text(renderer, 390, modern_graphics_option_first_baseline
+        draw_text(renderer, 210, modern_graphics_option_first_baseline
             + static_cast<float>(index) * modern_graphics_option_stride,
             std::string(index == static_cast<std::size_t>(settings.focused_option) ? "> " : "  ")
                 + tr(modern ? names[index] : original_names[index]));
-        draw_text(renderer, 690, modern_graphics_option_first_baseline
+        draw_text(renderer, 680, modern_graphics_option_first_baseline
             + static_cast<float>(index) * modern_graphics_option_stride,
             modern ? values[index] : original_values[index]);
     }
     SDL_SetRenderDrawColor(renderer, 205, 225, 235, 255);
-    draw_text(renderer, 390, 692, tr("SETTINGS APPLY TO SDL RENDERING ONLY."));
+    draw_text(renderer, 210, 692, tr("SETTINGS APPLY TO SDL RENDERING ONLY."));
 }
 
 // This is a separate page of the existing F10 modal, rather than an overlay
 // on a recovered screen.  The only values it reads are launcher provenance
 // and SDL renderer configuration.  It has no route to original media bytes,
 // guest input, simulation state, or save serialization.
-void draw_modern_runtime_diagnostics_popup(SDL_Renderer* renderer,
+auto modern_runtime_diagnostic_rows(
     const ModernGraphicsSettings& settings, const ModernRuntimeDiagnostics& diagnostics,
     const eon::Translator& translator) {
     const auto tr = [&translator](const std::string_view message) {
         return std::string(translator.translate(message));
     };
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(renderer, 3, 10, 20, 240);
-    SDL_RenderFillRect(renderer, &modern_graphics_popup_bounds);
-    SDL_SetRenderDrawColor(renderer, 39, 202, 213, 255);
-    SDL_RenderRect(renderer, &modern_graphics_popup_bounds);
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
-
-    draw_text(renderer, 390, 174, tr("MODERN RUNTIME DIAGNOSTICS"));
-    draw_text(renderer, 390, 212, tr("ENTER: VIEW FUNCTION MAP   F10 / ESC: BACK TO SETTINGS"));
     const auto& resolution = output_resolutions.at(settings.output_resolution_index);
     const std::array<std::pair<const char*, std::string>, 16> rows{{
         {"RELEASE IDENTITY", diagnostics.release_identity},
@@ -2177,17 +2165,39 @@ void draw_modern_runtime_diagnostics_popup(SDL_Renderer* renderer,
             + " / " + tr("MODERN FRAME") + "=" + tr(settings.frame ? "ON" : "OFF")},
         {"FRAME PACING", tr(render_pacing_names.at(static_cast<std::size_t>(settings.render_pacing)))},
     }};
-    for (std::size_t index = 0; index < rows.size(); ++index) {
-        // Sixteen two-line provenance rows must remain above the fixed
-        // read-only notice in the 720p logical diagnostics panel.
-        const float y = 226.0F + static_cast<float>(index) * 24.0F;
-        SDL_SetRenderDrawColor(renderer, 205, 225, 235, 255);
-        draw_text(renderer, 390, y, tr(rows[index].first));
-        SDL_SetRenderDrawColor(renderer, 39, 202, 213, 255);
-        draw_text(renderer, 390, y + 20.0F, rows[index].second);
-    }
+    return rows;
+}
+
+void draw_modern_runtime_diagnostics_popup(SDL_Renderer* renderer,
+    const ModernGraphicsSettings& settings, const ModernRuntimeDiagnostics& diagnostics,
+    const eon::Translator& translator, const std::size_t page) {
+    const auto tr = [&translator](const std::string_view message) {
+        return std::string(translator.translate(message));
+    };
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, 3, 10, 20, 240);
+    SDL_RenderFillRect(renderer, &modern_graphics_popup_bounds);
+    SDL_SetRenderDrawColor(renderer, 39, 202, 213, 255);
+    SDL_RenderRect(renderer, &modern_graphics_popup_bounds);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+    const auto rows = modern_runtime_diagnostic_rows(settings, diagnostics, translator);
+    std::vector<std::pair<std::string, std::string>> pages;
+    for (const auto& [label, value] : rows)
+        for (auto& part : eon::diagnostic_text_pages(value))
+            pages.emplace_back(label, std::move(part));
+    const auto index = page % pages.size();
+    draw_text(renderer, 210, 62, tr("MODERN RUNTIME DIAGNOSTICS"));
+    draw_bounded_text(renderer, 210, 100, 860, 30,
+        "ENTER: VIEW FUNCTION MAP   F10 / ESC: BACK TO SETTINGS");
+    draw_text(renderer, 210, 140, tr("F10 / ESC: BACK TO SETTINGS"));
     SDL_SetRenderDrawColor(renderer, 205, 225, 235, 255);
-    draw_text(renderer, 390, 656, tr("DIAGNOSTICS ARE READ-ONLY; ORIGINAL DATA IS NOT MODIFIED."));
+    draw_bounded_text(renderer, 210, 204, 860, 34, tr(pages[index].first));
+    SDL_SetRenderDrawColor(renderer, 39, 202, 213, 255);
+    draw_bounded_text(renderer, 210, 252, 860, 360, pages[index].second);
+    SDL_SetRenderDrawColor(renderer, 205, 225, 235, 255);
+    draw_text(renderer, 210, 628, "< " + tr("PAGE") + " " + std::to_string(index + 1)
+        + "/" + std::to_string(pages.size()) + " >");
+    draw_bounded_text(renderer, 210, 670, 860, 30, tr("DIAGNOSTICS ARE READ-ONLY; ORIGINAL DATA IS NOT MODIFIED."));
 }
 
 // The function map is deliberately its own diagnostics subpage.  Unlike a
@@ -2212,38 +2222,39 @@ void draw_recovery_function_map_popup(SDL_Renderer* renderer,
         (diagnostics.recovery_functions.size() + rows_per_page - 1U) / rows_per_page);
     const auto first = std::min(page * rows_per_page, diagnostics.recovery_functions.size());
     const auto last = std::min(first + rows_per_page, diagnostics.recovery_functions.size());
-    draw_text(renderer, 390, 174, tr("RECOVERY FUNCTION MAP"));
-    draw_text(renderer, 390, 212, tr("UP/DOWN: PAGE   F10 / ESC: BACK TO DIAGNOSTICS"));
-    draw_text(renderer, 390, 240, diagnostics.release_identity);
-    draw_text(renderer, 850, 240, tr("PAGE") + " " + std::to_string(page + 1U)
+    draw_text(renderer, 210, 62, tr("RECOVERY FUNCTION MAP"));
+    draw_text(renderer, 210, 100, tr("UP/DOWN: PAGE   F10 / ESC: BACK TO DIAGNOSTICS"));
+    draw_bounded_text(renderer, 210, 134, 860, 30, diagnostics.release_identity);
+    draw_text(renderer, 210, 174, tr("PAGE") + " " + std::to_string(page + 1U)
         + "/" + std::to_string(page_count));
     if (first == last) {
         SDL_SetRenderDrawColor(renderer, 205, 225, 235, 255);
-        draw_text(renderer, 390, 320, tr("NO HASH-BOUND FUNCTION ENTRIES FOR THIS RELEASE."));
+        draw_text(renderer, 210, 320, tr("NO HASH-BOUND FUNCTION ENTRIES FOR THIS RELEASE."));
     }
     for (std::size_t index = first; index < last; ++index) {
         const auto& entry = diagnostics.recovery_functions[index];
         const float y = 286.0F + static_cast<float>(index - first) * 112.0F;
         SDL_SetRenderDrawColor(renderer, 39, 202, 213, 255);
-        draw_text(renderer, 390, y, entry.id);
+        draw_bounded_text(renderer, 210, y, 860, 26, entry.id);
         SDL_SetRenderDrawColor(renderer, 205, 225, 235, 255);
         const auto span_identity = entry.source_span_sha256.empty()
             ? entry.source_asset_sha256 : entry.source_span_sha256;
-        draw_text(renderer, 390, y + 22.0F, entry.cpu + " / " + entry.source_offset + " -> "
+        draw_text(renderer, 210, y + 26.0F, entry.cpu + " / " + entry.source_offset + " -> "
             + entry.runtime_address + (entry.address_space == "runtime" ? "" : " [" + entry.address_space + "]")
             + " / OWNER " + truncated_identity_hash(entry.source_asset_sha256)
             + " / SPAN " + truncated_identity_hash(span_identity));
-        draw_text(renderer, 390, y + 44.0F, entry.profile + " / " + entry.evidence_level);
+        draw_text(renderer, 210, y + 52.0F, entry.profile + " / " + entry.evidence_level);
         // Function-map uncertainty is preservation metadata, not original
         // text. Keep it readable within the 720p modal instead of letting a
         // long, honest boundary run off screen and conceal its status. The
         // complete value remains available from --inspect-json; truncation
         // here never changes admission or drops the row from diagnostics.
-        draw_text(renderer, 390, y + 66.0F,
+        draw_text(renderer, 210, y + 78.0F,
             truncated_diagnostic_value(entry.runtime_status + "; " + entry.uncertainty, 92U));
     }
     SDL_SetRenderDrawColor(renderer, 205, 225, 235, 255);
-    draw_text(renderer, 390, 630, tr("DECLARATIVE DIAGNOSTICS ONLY; THIS DOES NOT EXECUTE ORIGINAL CODE."));
+    draw_bounded_text(renderer, 210, 650, 860, 30,
+        tr("DECLARATIVE DIAGNOSTICS ONLY; THIS DOES NOT EXECUTE ORIGINAL CODE."));
 }
 
 bool inside(const SDL_FRect& rectangle, float x, float y) {
@@ -2254,7 +2265,7 @@ bool inside(const SDL_FRect& rectangle, float x, float y) {
 SDL_Texture* load_launcher_asset(SDL_Renderer* renderer, const char* directory,
     const char* filename) {
     const auto candidates = eon::launcher_asset_paths(
-        std::filesystem::path(SDL_GetBasePath()),
+        eon::sdl_resource_path(SDL_GetBasePath()),
         directory, filename,
 #ifdef EON_DEVELOPER_RESOURCE_FALLBACKS
         EON_SOURCE_DIR
@@ -2264,7 +2275,8 @@ SDL_Texture* load_launcher_asset(SDL_Renderer* renderer, const char* directory,
     );
     for (const auto& path : candidates) {
         if (path.empty()) continue;
-        if (SDL_Texture* texture = IMG_LoadTexture(renderer, path.string().c_str())) return texture;
+        const auto filename_utf8 = eon::sdl_resource_filename(path);
+        if (SDL_Texture* texture = IMG_LoadTexture(renderer, filename_utf8.c_str())) return texture;
     }
     std::cerr << "Unable to load launcher asset " << directory << '/' << filename << ": "
               << SDL_GetError() << '\n';
@@ -2281,7 +2293,7 @@ SDL_Texture* load_branding_texture(SDL_Renderer* renderer, const char* filename)
 
 std::optional<std::filesystem::path> find_font_directory() {
     const auto candidates = eon::launcher_font_paths(
-        std::filesystem::path(SDL_GetBasePath()),
+        eon::sdl_resource_path(SDL_GetBasePath()),
 #ifdef EON_DEVELOPER_RESOURCE_FALLBACKS
         EON_SOURCE_DIR
 #else
@@ -4634,6 +4646,20 @@ void report_modern_asset_packs(const std::filesystem::path& root,
 } // namespace
 
 int main(int argc, char** argv) {
+    // This standalone packaging check never selects or scans a media path,
+    // reads preferences, or initializes a video or audio device.
+    if (argc > 1 && std::string_view(argv[1]) == "--verify-launcher-resources") {
+        if (argc != 2) {
+            std::cerr << "--verify-launcher-resources must be used alone.\n";
+            return 2;
+        }
+        const char* base = SDL_GetBasePath();
+        if (!base) {
+            std::cerr << "Unable to locate executable resources: " << SDL_GetError() << '\n';
+            return 1;
+        }
+        return eon::verify_launcher_resources(eon::sdl_resource_path(base), std::cout, std::cerr);
+    }
     const auto parsed = eon::parse_command_line(argc, argv);
     if (parsed.help) {
         std::cout << eon::usage();
@@ -4644,6 +4670,14 @@ int main(int argc, char** argv) {
         return 2;
     }
     auto request = *parsed.request;
+#ifdef _WIN32
+    // argv[0] may be a bare PATH lookup or a relative name. SDL resolves the
+    // actual executable directory and supplies its path as UTF-8.
+    if (request.data_directory_is_default) {
+        const auto executable_base = eon::sdl_resource_path(SDL_GetBasePath());
+        if (executable_base.is_absolute()) request.data_directory = executable_base / "data";
+    }
+#endif
     const auto presentation_preferences_path = eon::default_presentation_preferences_path();
     const auto saved_presentation_preferences = eon::load_presentation_preferences(
         presentation_preferences_path);
@@ -4656,7 +4690,7 @@ int main(int argc, char** argv) {
         request.language = saved_presentation_preferences->launcher_language;
     }
     auto translator = eon::Translator::from_language(request.language,
-        argc > 0 ? std::filesystem::path(SDL_GetBasePath()) : std::filesystem::path{});
+        argc > 0 ? eon::sdl_resource_path(SDL_GetBasePath()) : std::filesystem::path{});
     active_translator = &translator;
     const auto tr = [&translator](std::string_view message) {
         return std::string(translator.translate(message));
@@ -4950,9 +4984,16 @@ int main(int argc, char** argv) {
         if (!request.game || !active_platform) return {};
         const auto identities = eon::available_release_identities(
             releases, *request.game, *active_platform);
+        // A missing requested hash still permits showing verified alternatives.
+        // The rejected request remains rejected and no alternative is launched.
+        const bool requested_hash_present = active_release_sha256 && std::any_of(
+            identities.begin(), identities.end(), [&](const auto& identity) {
+                return identity.sha256 == *active_release_sha256;
+            });
         std::vector<eon::ReleaseArchive> selectable;
         bool preservation_only_match = false;
         for (const auto& identity : identities) {
+            if (requested_hash_present && identity.sha256 != *active_release_sha256) continue;
             if (active_release_language && identity.language != *active_release_language) continue;
             if (eon::platform_coverage(identity) == eon::PlatformCoverage::preservation_only) {
                 preservation_only_match = true;
@@ -4985,10 +5026,15 @@ int main(int argc, char** argv) {
             eon::release_runtime_rejection_label(admission.rejection));
         if (!admission.accepted()) {
             if (admission.rejection == eon::ReleaseRuntimeRejection::launch_identity) {
-                std::cerr << "The selected game and platform need one exact verified original release. "
-                             "Use --release-sha256 when several outer containers share a language; "
-                             "no scan-order fallback was selected."
-                          << release_selection_hint() << '\n';
+                const auto hint = release_selection_hint();
+                if (hint.find("preservation-only") != std::string::npos) {
+                    std::cerr << "Launch rejected." << hint << '\n';
+                } else {
+                    std::cerr << "The selected game and platform need one exact verified original release. "
+                                 "Use --release-sha256 when several outer containers share a language; "
+                                 "no scan-order fallback was selected."
+                              << hint << '\n';
+                }
             } else {
                 // The common runtime gate intentionally keeps parser and
                 // source details private. Its stable rejection vocabulary is
@@ -5231,7 +5277,8 @@ int main(int argc, char** argv) {
         std::cout << "LAUNCH CHECK  " << eon::name(active_launch()->release.game) << " / "
                   << eon::name(active_launch()->release.platform) << " / "
                   << active_launch()->release.language << " / "
-                  << eon::release_runtime_admission_label(runtime.admission()) << '\n';
+                  << eon::release_runtime_admission_label(runtime.admission())
+                  << " (launch admission only; gameplay parity is not verified)\n";
         return 0;
     }
 
@@ -5287,6 +5334,11 @@ int main(int argc, char** argv) {
     SDL_Texture* project_eon_logo_texture = load_branding_texture(renderer, "project-eon-logo-v2.png");
     SDL_AudioStream* deuteros_audio_stream = nullptr;
     std::optional<std::uint64_t> deuteros_native_audio_generation;
+    SDL_AudioStream* millennium_audio_stream = nullptr;
+    std::optional<std::uint64_t> millennium_audio_generation;
+    std::uint64_t millennium_sample_silent_tick = 0;
+    bool millennium_sample_silent_clock_active = false;
+    bool millennium_sample_stream_owned = false;
     SDL_Texture* preview_texture = nullptr;
     // These transient textures are derived from decoded original pixels only.
     // They have no on-disk representation and are selected exclusively by
@@ -5305,14 +5357,28 @@ int main(int argc, char** argv) {
     // alpha texture so its invalid pixels reveal the launcher background,
     // never a stale opening frame or a fabricated Original fill colour.
     SDL_Texture* deuteros_title_planar_texture = nullptr;
+    SDL_Texture* deuteros_localized_title_texture = nullptr;
+    std::string deuteros_localized_title_key;
+    std::uint32_t deuteros_localized_title_color = 0;
+    int deuteros_localized_title_width=0, deuteros_localized_title_height=0;
+    struct LocalizedPromptTexture { std::string text; std::uint32_t color=0; SDL_Texture* texture=nullptr; int w=0,h=0; };
+    std::array<LocalizedPromptTexture,3> deuteros_prompt_textures{};
+    const auto clear_deuteros_prompt_textures=[&] {
+        for (auto& item:deuteros_prompt_textures) {
+            SDL_DestroyTexture(item.texture);
+            item={};
+        }
+    };
     std::optional<std::uint64_t> deuteros_title_planar_generation;
     std::optional<std::uint64_t> deuteros_title_planar_memory_checksum;
+    std::string deuteros_title_planar_palette_sha256;
     // The main-stage bootstrap display is a later recovered original frame
     // than the held opening. Keep a distinct texture so its disappearance or
     // replacement can never expose stale opening pixels behind it.
     SDL_Texture* deuteros_bootstrap_frame_texture = nullptr;
     std::optional<std::uint64_t> deuteros_bootstrap_frame_generation;
     std::optional<std::uint64_t> deuteros_native_frame_memory_identity;
+    std::string deuteros_native_frame_rgba_identity;
     // A complete external Modern sequence is an alternative presentation of
     // the finite held-input route only.  It neither provides VM state nor
     // substitutes a single original pixel in Original mode.
@@ -5323,7 +5389,7 @@ int main(int argc, char** argv) {
     std::optional<std::uint64_t> deuteros_external_modern_source_tick;
     bool deuteros_external_modern_attempted = false;
     const auto create_deuteros_opening_texture = [&] {
-        if (runtime.state() != eon::NativeSessionState::deuteros_amiga_opening || preview_texture) return;
+        if (preview_texture) return;
         preview_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
             SDL_TEXTUREACCESS_STREAMING, eon::DeuterosAmigaFrame::width,
             eon::DeuterosAmigaFrame::height);
@@ -5345,6 +5411,21 @@ int main(int argc, char** argv) {
             std::cerr << "Unable to start Deuteros audio output: " << SDL_GetError() << '\n';
             SDL_DestroyAudioStream(deuteros_audio_stream);
             deuteros_audio_stream = nullptr;
+        }
+    };
+    const auto start_millennium_audio = [&] {
+        if (millennium_audio_stream) return;
+        const SDL_AudioSpec format{SDL_AUDIO_F32, 2, 48'000};
+        millennium_audio_stream = SDL_OpenAudioDeviceStream(
+            SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &format, nullptr, nullptr);
+        if (!millennium_audio_stream) {
+            std::cerr << "Unable to open Millennium PC speaker output: " << SDL_GetError() << '\n';
+            return;
+        }
+        if (!SDL_ResumeAudioStreamDevice(millennium_audio_stream)) {
+            std::cerr << "Unable to start Millennium PC speaker output: " << SDL_GetError() << '\n';
+            SDL_DestroyAudioStream(millennium_audio_stream);
+            millennium_audio_stream = nullptr;
         }
     };
     const auto discard_deuteros_external_modern_sequence = [&] {
@@ -5432,14 +5513,28 @@ int main(int argc, char** argv) {
     bool millennium_external_modern_attempted = false;
     SDL_Texture* millennium_gx_canvas_texture = nullptr;
     SDL_Texture* millennium_ega_planar_overlay_texture = nullptr;
+    eon::SdlLocalizedTextOverlay millennium_f4_text_overlay;
+    bool millennium_f4_text_overlay_failed = false;
+    const auto millennium_f4_fonts = find_font_directory().value_or(std::filesystem::path{});
     std::uint64_t millennium_ega_planar_overlay_generation = 0;
+    std::optional<std::size_t> millennium_ega_planar_overlay_revision;
+    std::optional<decltype(eon::MillenniumDosVirtualVgaEonPaletteCheckpoint::palette)>
+        millennium_ega_planar_overlay_palette;
+    SDL_Texture* millennium_mcga_overlay_texture = nullptr;
+    std::uint64_t millennium_mcga_overlay_generation = 0;
+    std::optional<std::size_t> millennium_mcga_overlay_revision;
+    std::optional<decltype(eon::MillenniumDosMcgaPresentationState::palette)>
+        millennium_mcga_overlay_palette;
     const auto discard_millennium_assets = [&] {
+        millennium_f4_text_overlay.clear();
+        millennium_f4_text_overlay_failed = false;
         if (millennium_preview_texture) SDL_DestroyTexture(millennium_preview_texture);
         if (millennium_modern_preview_texture) SDL_DestroyTexture(millennium_modern_preview_texture);
         if (millennium_external_modern_texture) SDL_DestroyTexture(millennium_external_modern_texture);
         if (millennium_gx_canvas_texture) SDL_DestroyTexture(millennium_gx_canvas_texture);
         if (millennium_ega_planar_overlay_texture)
             SDL_DestroyTexture(millennium_ega_planar_overlay_texture);
+        if (millennium_mcga_overlay_texture) SDL_DestroyTexture(millennium_mcga_overlay_texture);
         millennium_preview_texture = nullptr;
         millennium_modern_preview_texture = nullptr;
         millennium_modern_pipeline.reset();
@@ -5450,6 +5545,12 @@ int main(int argc, char** argv) {
         millennium_gx_canvas_texture = nullptr;
         millennium_ega_planar_overlay_texture = nullptr;
         millennium_ega_planar_overlay_generation = 0;
+        millennium_ega_planar_overlay_revision.reset();
+        millennium_ega_planar_overlay_palette.reset();
+        millennium_mcga_overlay_texture = nullptr;
+        millennium_mcga_overlay_generation = 0;
+        millennium_mcga_overlay_revision.reset();
+        millennium_mcga_overlay_palette.reset();
         millennium_assets.reset();
     };
     const auto create_millennium_textures = [&] {
@@ -5458,9 +5559,13 @@ int main(int argc, char** argv) {
             SDL_TEXTUREACCESS_STATIC, millennium_assets->assets.title.width,
             millennium_assets->assets.title.height);
         if (millennium_preview_texture) {
-            SDL_UpdateTexture(millennium_preview_texture, nullptr,
+            if (!SDL_UpdateTexture(millennium_preview_texture, nullptr,
                 millennium_assets->assets.title.rgba_frames.front().data(),
-                millennium_assets->assets.title.width * 4);
+                millennium_assets->assets.title.width * 4)) {
+                SDL_DestroyTexture(millennium_preview_texture);
+                millennium_preview_texture = nullptr;
+                return;
+            }
         }
         if (millennium_assets->assets.gx_canvas) {
             millennium_gx_canvas_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
@@ -5514,8 +5619,10 @@ int main(int argc, char** argv) {
     const auto load_millennium_assets_if_available = [&] {
         if (!millennium_assets) {
             millennium_assets = runtime.millennium_dos_presentation();
-            create_millennium_textures();
         }
+        // Menu launch can acquire the snapshot before entering this helper.
+        // Ensure SDL resources exist for either acquisition route.
+        create_millennium_textures();
         if (!millennium_assets || millennium_assets->assets.language != "en"
             || millennium_external_modern_attempted || !selected_modern_pack_manifest
             || request.presentation != eon::Presentation::modern
@@ -5554,10 +5661,26 @@ int main(int argc, char** argv) {
     bool deuteros_fire_held = false;
     bool deuteros_opening_input_accepted = false;
     bool deuteros_keyboard_fire_held = false;
+    bool deuteros_space_held = false;
+    bool deuteros_enter_held = false;
     bool deuteros_gamepad_fire_held = false;
+    std::set<SDL_JoystickID> deuteros_gamepad_fire_devices;
+    std::set<SDL_JoystickID> deuteros_gamepad_secondary_devices;
     bool deuteros_mouse_fire_held = false;
+    bool deuteros_touch_fire_held = false;
+    eon::PrimaryTouchPointer deuteros_touch_pointer;
     bool deuteros_right_mouse_held = false;
-    std::uint64_t deuteros_outer_input_sequence = 0;
+    eon::DeuterosGameplayInputLatch deuteros_gameplay_input;
+    bool deuteros_title_left_down = false;
+    bool deuteros_title_right_down = false;
+    std::array<bool, 128> millennium_keys_held{};
+    eon::MillenniumInputLatch millennium_input_latch;
+    eon::MillenniumInputLatch millennium_mouse_latch;
+    eon::MillenniumPrimaryButtonSources millennium_primary_sources;
+    eon::PrimaryTouchPointer millennium_touch_pointer;
+    std::optional<eon::DisplayPoint> millennium_touch_position;
+    eon::MillenniumDosMouseState millennium_mouse_state{};
+    eon::HostHeldKeys<SDL_SCANCODE_COUNT> deuteros_keys_held;
     auto& launcher_page = launcher_route.page;
     eon::Game selected = request.game.value_or(eon::Game::millennium);
     auto& card_focus = launcher_interaction.focus;
@@ -5596,9 +5719,19 @@ int main(int argc, char** argv) {
     };
     // Leave room for the localized language autonym in the bundled UI font;
     // the setting stays clear of the original-data controls to its right.
-    const SDL_FRect data_directory_picker_bounds{640.0F, 16.0F, 372.0F, 34.0F};
-    const SDL_FRect data_archive_picker_bounds{640.0F, 56.0F, 372.0F, 34.0F};
+    const SDL_FRect data_directory_picker_bounds{640.0F, 16.0F, 372.0F, 64.0F};
+    const SDL_FRect data_archive_picker_bounds{640.0F, 86.0F, 372.0F, 64.0F};
     const SDL_FRect launcher_language_bounds{230.0F, 16.0F, 370.0F, 34.0F};
+    const std::array<SDL_FRect, 3> game_page_controls{{
+        {210.0F, 110.0F, 400.0F, 34.0F},
+        {804.0F, 20.0F, 418.0F, 62.0F},
+        {804.0F, 90.0F, 418.0F, 62.0F},
+    }};
+    const auto launcher_control_bounds = [&] {
+        if (launcher_page == LauncherPage::games) return game_page_controls;
+        return std::array<SDL_FRect, 3>{{
+            launcher_language_bounds, data_directory_picker_bounds, data_archive_picker_bounds}};
+    };
     // These are Eon-shell controls, rendered in the same logical coordinate
     // space as cards. They contain no release identity and therefore cannot
     // select or launch original media by themselves.
@@ -5606,9 +5739,11 @@ int main(int argc, char** argv) {
     const SDL_FRect release_page_previous_bounds{320.0F, 82.0F, 108.0F, 30.0F};
     const SDL_FRect release_page_next_bounds{438.0F, 82.0F, 108.0F, 30.0F};
     bool show_modern_graphics_settings = false;
+    bool renderer_f10_down = false;
     bool show_modern_runtime_diagnostics = false;
     bool show_recovery_function_map = false;
     std::size_t recovery_function_map_page = 0;
+    std::size_t diagnostic_page = 0;
     const auto clear_deuteros_opening_input = [&] {
         // The recovered `$14` path receives only a held host signal. A
         // launcher-modal transition is not an original input poll, so it
@@ -5629,6 +5764,7 @@ int main(int argc, char** argv) {
     // poll. Keep it active only while TITLES.EXE's recovered title boundary
     // is live; raw key presses alone do not prove a nonzero DOS AL result.
     bool millennium_title_text_input_active = false;
+    bool millennium_title_character_pending = false;
     // This evidence-only object is intentionally never constructed by the
     // launcher until a genuine DOS return/startup path is recovered.
     std::unique_ptr<eon::MillenniumDosGameSession> millennium_game_session;
@@ -5689,6 +5825,9 @@ int main(int argc, char** argv) {
             platform_card_templates.end(), [&](const PlatformCard& card) {
                 return card.platform == *active_platform;
             });
+        const auto game_artwork = cards[static_cast<std::size_t>(focused)].texture;
+        const auto release_artwork = artwork != platform_card_templates.end() && artwork->texture
+            ? artwork->texture : game_artwork;
         for (std::size_t visible_index = 0; visible_index < page.visible_count; ++visible_index) {
             const auto identity_index = page.first_identity + visible_index;
             SDL_FRect bounds;
@@ -5711,7 +5850,7 @@ int main(int argc, char** argv) {
             }
             cards_for_platform.push_back({identity_index, identities[identity_index].language,
                 identities[identity_index].sha256, bounds,
-                artwork == platform_card_templates.end() ? nullptr : artwork->texture});
+                release_artwork});
         }
         result.cards = std::move(cards_for_platform);
         return result;
@@ -5736,7 +5875,15 @@ int main(int argc, char** argv) {
         // DOS availability result nor modifies original title/game data.
         if (millennium_title_text_input_active) SDL_StopTextInput(window);
         millennium_title_text_input_active = false;
+        millennium_title_character_pending = false;
         millennium_startup_input.reset();
+        millennium_keys_held.fill(false);
+        millennium_input_latch.reset();
+        millennium_mouse_latch.reset();
+        millennium_primary_sources.reset();
+        millennium_touch_pointer.clear();
+        millennium_touch_position.reset();
+        millennium_mouse_state = {};
     };
     const auto reset_deuteros_runtime = [&] {
         // A replacement scanner has no authority to retain decoded frames,
@@ -5744,6 +5891,15 @@ int main(int argc, char** argv) {
         // preceding user-supplied release.  Keep the SDL audio device itself
         // open, but flush it before discarding the source-bound mixer.
         clear_deuteros_opening_input();
+        deuteros_gameplay_input.reset();
+        deuteros_touch_pointer.clear();
+        deuteros_touch_fire_held = false;
+        deuteros_gamepad_fire_devices.clear();
+        deuteros_gamepad_secondary_devices.clear();
+        deuteros_gamepad_fire_held = false;
+        deuteros_keys_held.clear();
+        deuteros_title_left_down = false;
+        deuteros_title_right_down = false;
         if (deuteros_audio_stream) {
             static_cast<void>(SDL_ClearAudioStream(deuteros_audio_stream));
         }
@@ -5755,6 +5911,10 @@ int main(int argc, char** argv) {
         if (preview_texture) SDL_DestroyTexture(preview_texture);
         if (modern_preview_texture) SDL_DestroyTexture(modern_preview_texture);
         if (deuteros_title_planar_texture) SDL_DestroyTexture(deuteros_title_planar_texture);
+        SDL_DestroyTexture(deuteros_localized_title_texture);
+        clear_deuteros_prompt_textures();
+        deuteros_localized_title_texture=nullptr;
+        deuteros_localized_title_key.clear();
         if (deuteros_bootstrap_frame_texture) SDL_DestroyTexture(deuteros_bootstrap_frame_texture);
         preview_texture = nullptr;
         modern_preview_texture = nullptr;
@@ -5762,8 +5922,10 @@ int main(int argc, char** argv) {
         deuteros_bootstrap_frame_texture = nullptr;
         deuteros_title_planar_generation.reset();
         deuteros_title_planar_memory_checksum.reset();
+        deuteros_title_planar_palette_sha256.clear();
         deuteros_bootstrap_frame_generation.reset();
         deuteros_native_frame_memory_identity.reset();
+        deuteros_native_frame_rgba_identity.clear();
         discard_deuteros_external_modern_sequence();
     };
     // SDL textures, queued audio and IME state are all host-generation
@@ -5777,16 +5939,21 @@ int main(int argc, char** argv) {
     std::optional<std::pair<std::uint64_t, eon::ActiveNativeSessionDriveResult>>
         active_native_session_drive;
     std::optional<std::uint64_t> deuteros_vblank_clock_generation;
+    eon::DeuterosAmigaEonVblankSampleGate deuteros_fade_vblank_gate;
     std::optional<std::uint64_t> deuteros_vblank_registration_clock_generation;
     std::optional<std::pair<std::uint64_t,eon::DeuterosAmigaVblankTickResult>>
         active_deuteros_vblank_tick;
     std::uint64_t deuteros_vblank_last_ns = SDL_GetTicksNS();
     std::uint64_t deuteros_vblank_accumulator_ns = 0;
     bool deuteros_vblank_audio_blocked = false;
-    std::optional<std::uint64_t> millennium_ega_retrace_generation;
-    std::uint64_t millennium_ega_retrace_last_ns = SDL_GetTicksNS();
-    std::uint64_t millennium_ega_retrace_accumulator_ns = 0;
-    std::uint64_t millennium_ega_retrace_tick = 0;
+    const auto reset_deuteros_vblank_input_epoch = [&] {
+        // Do not deliver elapsed pulses from before this input transition
+        // against the newly held/released button level.
+        deuteros_vblank_last_ns = SDL_GetTicksNS();
+        deuteros_vblank_accumulator_ns = 0;
+    };
+    eon::MillenniumDosTitleEgaRetraceClock millennium_ega_retrace_clock;
+    eon::StandardPcInt1cDeliveryClock millennium_int1c_clock;
     const auto reset_active_runtime = [&] {
         // Leaving a launch or changing its source is a hard preservation
         // boundary. Nothing derived from the former exact archive may remain
@@ -5810,10 +5977,8 @@ int main(int argc, char** argv) {
         deuteros_vblank_last_ns = SDL_GetTicksNS();
         deuteros_vblank_accumulator_ns = 0;
         deuteros_vblank_audio_blocked = false;
-        millennium_ega_retrace_generation.reset();
-        millennium_ega_retrace_last_ns = SDL_GetTicksNS();
-        millennium_ega_retrace_accumulator_ns = 0;
-        millennium_ega_retrace_tick = 0;
+        millennium_ega_retrace_clock.reset();
+        millennium_int1c_clock.reset();
         launcher_runtime_admission = std::string(
             eon::release_runtime_admission_label(runtime.admission()));
         launcher_runtime_rejection = std::string(
@@ -5873,6 +6038,9 @@ int main(int argc, char** argv) {
         launcher_runtime_rejection = std::string(
             eon::release_runtime_rejection_label(menu_launch.rejection));
         if (!menu_launch.accepted()) return;
+        // The preceding reset already revoked every old SDL resource. Associate
+        // the resources created below with this newly acquired generation.
+        sdl_resource_generation = runtime.generation();
         // The chosen release card is part of the Modern-pack identity.  A
         // previously valid candidate becomes rejected rather than silently
         // following a different language/container/platform selection. Read
@@ -5981,7 +6149,7 @@ int main(int argc, char** argv) {
             : (index + 1U) % languages.size();
         request.language = std::string(languages[next]);
         translator = eon::Translator::from_language(request.language,
-            argc > 0 ? std::filesystem::path(argv[0]) : std::filesystem::path{});
+            eon::sdl_resource_path(SDL_GetBasePath()));
         // This changes Eon's chrome only. `release_language` remains the
         // selected original archive identity and never follows UI locale.
         active_translator = &translator;
@@ -5995,9 +6163,10 @@ int main(int argc, char** argv) {
         // SDL mouse and touch input share one card route. The latter is
         // needed by the iPad build; both still pass through the same
         // hash-verified platform/release admission checks as keyboard focus.
-        if (inside(launcher_language_bounds, x, y)) {
-            cycle_launcher_language(x < launcher_language_bounds.x
-                    + launcher_language_bounds.w / 2.0F
+        const auto [language_bounds, directory_bounds, archive_bounds] = launcher_control_bounds();
+        if (inside(language_bounds, x, y)) {
+            cycle_launcher_language(x < language_bounds.x
+                    + language_bounds.w / 2.0F
                 ? -1
                 : 1);
         } else if (launcher_page != LauncherPage::games && inside(launcher_back_bounds, x, y)) {
@@ -6008,9 +6177,9 @@ int main(int argc, char** argv) {
         } else if (launcher_page == LauncherPage::releases
             && inside(release_page_next_bounds, x, y)) {
             page_release_cards(1);
-        } else if (inside(data_directory_picker_bounds, x, y)) {
+        } else if (inside(directory_bounds, x, y)) {
             open_original_data_source_dialog(OriginalDataSourceDialogKind::directory);
-        } else if (inside(data_archive_picker_bounds, x, y)) {
+        } else if (inside(archive_bounds, x, y)) {
             open_original_data_source_dialog(OriginalDataSourceDialogKind::archive);
         } else if (launcher_page == LauncherPage::games) {
             for (std::size_t index = 0; index < cards.size(); ++index) {
@@ -6311,6 +6480,7 @@ int main(int argc, char** argv) {
         case 9:
             show_recovery_function_map = false;
             recovery_function_map_page = 0;
+            diagnostic_page = 0;
             show_modern_runtime_diagnostics = true;
             break;
         case 10: modern_graphics_settings.reduced_motion = !modern_graphics_settings.reduced_motion;
@@ -6349,11 +6519,11 @@ int main(int argc, char** argv) {
         return request.presentation == eon::Presentation::modern
             ? modern_graphics_option_count : original_display_option_count;
     };
-    const auto modal_pointer_position = [&](const SDL_Event& event) -> std::optional<SDL_FPoint> {
+    const auto launcher_pointer_position = [&](const SDL_Event& event) -> std::optional<SDL_FPoint> {
         // A touchscreen can synthesize a mouse click. Admit exactly one of
         // those representations so one physical tap cannot change a renderer
         // setting twice. Both forms use renderer coordinates and are consumed
-        // by the F10 modal before they can reach recovered input handling.
+        // by the launcher or F10 modal before reaching recovered input handling.
         float window_x = 0.0F;
         float window_y = 0.0F;
         if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.which != SDL_TOUCH_MOUSEID) {
@@ -6362,7 +6532,8 @@ int main(int argc, char** argv) {
         } else if (event.type == SDL_EVENT_FINGER_DOWN) {
             int window_width = 0;
             int window_height = 0;
-            SDL_GetWindowSize(window, &window_width, &window_height);
+            if (!SDL_GetWindowSize(window, &window_width, &window_height)
+                || window_width <= 0 || window_height <= 0) return std::nullopt;
             window_x = event.tfinger.x * static_cast<float>(window_width);
             window_y = event.tfinger.y * static_cast<float>(window_height);
         } else {
@@ -6381,21 +6552,47 @@ int main(int argc, char** argv) {
                 &renderer_position.x, &renderer_position.y)) {
             return std::nullopt;
         }
-        const auto viewport = aspect_viewport(64.0F, 350.0F, 576.0F,
-            350.0F, modern_graphics_settings);
-        if (renderer_position.x < viewport.x || renderer_position.y < viewport.y
-            || renderer_position.x >= viewport.x + viewport.w
-            || renderer_position.y >= viewport.y + viewport.h) {
-            return std::nullopt;
-        }
-        return SDL_FPoint{
-            (renderer_position.x - viewport.x) * eon::DeuterosAmigaFrame::width / viewport.w,
-            (renderer_position.y - viewport.y) * eon::DeuterosAmigaFrame::height / viewport.h};
+        const auto viewport = eon::deuteros_frame_viewport(
+            bool(runtime.deuteros_amiga_main_stage_frame()),
+            display_aspect_ratios.at(modern_graphics_settings.aspect_ratio_index));
+        const auto point = eon::display_to_game_point(viewport,
+            {renderer_position.x, renderer_position.y}, eon::DeuterosAmigaFrame::width,
+            eon::DeuterosAmigaFrame::height);
+        if (!point) return std::nullopt;
+        return SDL_FPoint{point->x, point->y};
+    };
+    const auto release_deuteros_title_buttons = [&] {
+        using Kind = eon::DeuterosAmigaInputDeviceEonHostEventKind;
+        const auto release = [&](const std::uint8_t button) {
+            reset_deuteros_vblank_input_epoch();
+            if (button == SDL_BUTTON_LEFT) deuteros_title_left_down = false;
+            else deuteros_title_right_down = false;
+            if (runtime.state() == eon::NativeSessionState::deuteros_amiga_title_stage_boundary) {
+                static_cast<void>(runtime.observe_deuteros_amiga_sdl_input_event({
+                    Kind::mouse_button_up, 0, button,
+                    eon_deuteros_mouse_qualifier(deuteros_title_left_down, deuteros_title_right_down),
+                    0, 0, false}));
+            }
+        };
+        if (deuteros_title_left_down) release(SDL_BUTTON_LEFT);
+        if (deuteros_title_right_down) release(SDL_BUTTON_RIGHT);
     };
     const auto recovery_function_map_page_count = [&] {
         constexpr std::size_t rows_per_page = 3;
         const auto function_count = current_modern_runtime_diagnostics().recovery_functions.size();
         return std::max<std::size_t>(1, (function_count + rows_per_page - 1U) / rows_per_page);
+    };
+    const auto diagnostic_page_count = [&] {
+        const auto rows = modern_runtime_diagnostic_rows(modern_graphics_settings,
+            current_modern_runtime_diagnostics(), translator);
+        std::size_t count = 0;
+        for (const auto& row : rows) count += eon::diagnostic_text_pages(row.second).size();
+        return std::max<std::size_t>(1, count);
+    };
+    const auto move_diagnostic_page = [&](const bool previous) {
+        const auto count = diagnostic_page_count();
+        diagnostic_page = previous ? (diagnostic_page + count - 1U) % count
+                                   : (diagnostic_page + 1U) % count;
     };
     const auto handle_modal_pointer_down = [&](const float x, const float y) {
         // F10's pages are launcher-only. This handler deliberately has no
@@ -6414,16 +6611,18 @@ int main(int argc, char** argv) {
                 // The visible ENTER prompt occupies this header band; pointer
                 // activation is equivalent to Enter, not an alternate source
                 // of diagnostic data.
-                if (y >= 192.0F && y <= 224.0F) {
+                if (y >= 96.0F && y <= 134.0F) {
                     show_recovery_function_map = true;
                     recovery_function_map_page = 0;
+                } else if (y >= 620.0F && y <= 660.0F) {
+                    move_diagnostic_page(x < 640.0F);
                 }
                 return;
             }
             // The function-map header has no mutable data. Its left/right
             // halves page the same read-only rows as Up/Down; any body tap
             // returns to the diagnostics page like Escape/F10.
-            if (y >= 192.0F && y <= 252.0F) {
+            if (y >= 90.0F && y <= 202.0F) {
                 const auto page_count = recovery_function_map_page_count();
                 recovery_function_map_page = x < 640.0F
                     ? (recovery_function_map_page + page_count - 1U) % page_count
@@ -6441,14 +6640,74 @@ int main(int argc, char** argv) {
         }
     };
     std::optional<std::uint64_t> last_capped_present_ns;
+    eon::SdlGamepadRegistry gamepads;
+    gamepads.open_existing();
     bool running = true;
+    const auto millennium_game_owns_escape = [&] {
+        if (screen != Screen::launching || selected != eon::Game::millennium) return false;
+        const auto session = runtime.session_snapshot();
+        return session && session->kind == eon::RuntimeSessionKind::millennium_dos_title_handoff_boundary;
+    };
+    const auto send_millennium_game_key = [&](const std::uint8_t code, const bool down) {
+        if (eon::millennium_navigation_code(code)) {
+            // The owned IRQ handler masks E0 to $60 and records it as a
+            // release before consuming the following Set-1 byte.
+            auto prefix = runtime.observe_millennium_dos_game_sdl_scan_code(0x60, false);
+            if (!prefix.accepted) return prefix;
+        }
+        return runtime.observe_millennium_dos_game_sdl_scan_code(code, down);
+    };
+    const auto release_millennium_held_keys = [&] {
+        // SDL can omit key-up on focus loss, and the settings modal consumes
+        // key-up events while it is open. Release only previously accepted keys.
+        millennium_input_latch.reset();
+        millennium_mouse_latch.reset();
+        millennium_primary_sources.reset();
+        millennium_touch_pointer.clear();
+        millennium_touch_position.reset();
+        millennium_mouse_state.buttons = 0;
+        for (std::size_t scan = 0; scan < millennium_keys_held.size(); ++scan) {
+            if (!millennium_keys_held[scan]) continue;
+            const auto code = static_cast<std::uint8_t>(scan);
+            const auto released = send_millennium_game_key(code, false);
+            if (!released.accepted && !eon::millennium_navigation_code(code))
+                static_cast<void>(runtime.observe_millennium_dos_sdl_scan_code(code, false));
+            millennium_keys_held[scan] = false;
+        }
+    };
+    const auto deliver_millennium_game_key = [&](const eon::MillenniumInputLatch::Edge edge) {
+        const auto result = send_millennium_game_key(edge.code, edge.down);
+        bool accepted = result.accepted;
+        if (!accepted && !eon::millennium_navigation_code(edge.code) && millennium_startup_input
+            && millennium_startup_input->title_handed_off)
+            accepted = runtime.observe_millennium_dos_sdl_scan_code(edge.code, edge.down).accepted;
+        if (accepted) millennium_keys_held[edge.code] = edge.down;
+        return accepted;
+    };
+    const auto deliver_millennium_mouse = [&](const eon::MillenniumInputLatch::Edge edge) {
+        const auto mask = static_cast<std::uint8_t>(1U << edge.code);
+        if (edge.down) millennium_mouse_state.buttons |= mask;
+        else millennium_mouse_state.buttons &= static_cast<std::uint8_t>(~mask);
+        if (edge.positioned) {
+            millennium_mouse_state.x = edge.x;
+            millennium_mouse_state.y = edge.y;
+        }
+        return true;
+    };
+    const auto release_deuteros_held_keys = [&] {
+        using Kind = eon::DeuterosAmigaInputDeviceEonHostEventKind;
+        deuteros_keys_held.release_all([&](const std::size_t scan) {
+            static_cast<void>(runtime.observe_deuteros_amiga_sdl_input_event({
+                Kind::physical_key_up, static_cast<std::uint16_t>(scan), 0, 0, 0, 0, false}));
+        });
+    };
     while (running) {
-        // A copied RuntimeHost snapshot is the only lifecycle input here.
+        // The host generation is the lifecycle input here.
         // If it names a new generation, discard every source-derived SDL
         // object before processing input, scheduling, or rendering. This is
         // cleanup only: it neither observes an original value nor changes
         // the native engine state.
-        const auto runtime_generation = runtime.snapshot().generation;
+        const auto runtime_generation = runtime.generation();
         if (!sdl_resource_generation || *sdl_resource_generation != runtime_generation) {
             stop_millennium_title();
             millennium_game_session.reset();
@@ -6526,9 +6785,180 @@ int main(int argc, char** argv) {
                 mailbox.pending_selection.reset();
             }
         }
+        const auto reset_renderer_textures = [&] {
+            // Keep runtime state and decoded media intact. SDL requires all
+            // textures to be recreated after a device reset, even if the native
+            // frame's generation and memory revision have not changed.
+            active_text_renderer.reset();
+            if (const auto fonts = find_font_directory())
+                active_text_renderer = eon::UnicodeTextRenderer::create(renderer, *fonts);
+            for (auto& card : cards) {
+                eon::reset_sdl_texture(card.texture);
+                card.texture = load_card(renderer, card.filename);
+            }
+            for (auto& card : platform_card_templates) {
+                eon::reset_sdl_texture(card.texture);
+                card.texture = load_card(renderer, card.filename);
+            }
+            for (auto& card : profile_cards) {
+                eon::reset_sdl_texture(card.texture);
+                card.texture = load_card(renderer, card.filename);
+            }
+            eon::reset_sdl_texture(project_eon_logo_texture);
+            project_eon_logo_texture = load_branding_texture(renderer, "project-eon-logo-v2.png");
+            eon::reset_sdl_texture(preview_texture, deuteros_preview_source_tick);
+            eon::reset_sdl_texture(modern_preview_texture);
+            eon::reset_sdl_texture(deuteros_localized_title_texture);
+            clear_deuteros_prompt_textures();
+            deuteros_localized_title_key.clear();
+            eon::reset_sdl_texture(deuteros_title_planar_texture, deuteros_title_planar_generation,
+                deuteros_title_planar_memory_checksum);
+            deuteros_title_planar_palette_sha256.clear();
+            eon::reset_sdl_texture(deuteros_bootstrap_frame_texture, deuteros_bootstrap_frame_generation,
+                deuteros_native_frame_memory_identity);
+            deuteros_native_frame_rgba_identity.clear();
+            eon::reset_sdl_texture(deuteros_external_modern_texture, deuteros_external_modern_source_tick);
+            eon::reset_sdl_texture(millennium_preview_texture);
+            eon::reset_sdl_texture(millennium_modern_preview_texture);
+            eon::reset_sdl_texture(millennium_gx_canvas_texture);
+            eon::reset_sdl_texture(millennium_ega_planar_overlay_texture, millennium_ega_planar_overlay_revision,
+                millennium_ega_planar_overlay_palette);
+            millennium_f4_text_overlay.clear();
+            millennium_f4_text_overlay_failed = false;
+            eon::reset_sdl_texture(millennium_mcga_overlay_texture, millennium_mcga_overlay_revision,
+                millennium_mcga_overlay_palette);
+            if (millennium_external_modern_texture) {
+                eon::reset_sdl_texture(millennium_external_modern_texture);
+                // Re-admit the selected pack through its normal loading path.
+                millennium_external_modern_attempted = false;
+                millennium_external_modern_surface.reset();
+                millennium_external_modern_resolver.reset();
+                load_millennium_assets_if_available();
+            } else {
+                create_millennium_textures();
+            }
+    };
+        if (screen == Screen::launching && selected == eon::Game::millennium
+            && !show_modern_graphics_settings)
+        {
+            millennium_input_latch.begin_frame(deliver_millennium_game_key);
+            millennium_mouse_latch.begin_frame(deliver_millennium_mouse);
+        }
+        if (screen == Screen::launching && selected == eon::Game::deuteros
+            && !show_modern_graphics_settings)
+            deuteros_gameplay_input.begin_frame();
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) running = false;
+            if (event.type == SDL_EVENT_RENDER_DEVICE_RESET) {
+                reset_renderer_textures();
+                continue;
+            }
+            if (event.type == SDL_EVENT_RENDER_DEVICE_LOST) {
+                std::cerr << "SDL rendering device lost: " << SDL_GetError() << '\n';
+                running = false;
+                continue;
+            }
+            if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
+                if (!gamepads.open(event.gdevice.which))
+                    std::cerr << "Unable to open gamepad: " << SDL_GetError() << '\n';
+            }
+            if (event.type == SDL_EVENT_GAMEPAD_REMOVED) {
+                gamepads.remove(event.gdevice.which);
+                deuteros_gamepad_secondary_devices.erase(event.gdevice.which);
+                if (deuteros_gamepad_fire_devices.erase(event.gdevice.which)) {
+                    deuteros_gamepad_fire_held = !deuteros_gamepad_fire_devices.empty();
+                    deuteros_fire_held = deuteros_keyboard_fire_held
+                        || deuteros_gamepad_fire_held || deuteros_mouse_fire_held || deuteros_touch_fire_held;
+                    if (screen == Screen::launching && selected == eon::Game::deuteros)
+                        static_cast<void>(observe_deuteros_opening_held(deuteros_fire_held));
+                }
+                deuteros_gameplay_input.update(deuteros_fire_held, deuteros_right_mouse_held
+                    || !deuteros_gamepad_secondary_devices.empty());
+            }
+            if ((event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN
+                    || event.type == SDL_EVENT_GAMEPAD_BUTTON_UP)
+                && !gamepads.contains(event.gbutton.which)) continue;
+            if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST
+                && event.window.windowID == SDL_GetWindowID(window)) {
+                renderer_f10_down = false;
+                release_millennium_held_keys();
+            }
+            if ((event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP)
+                && screen == Screen::launching && selected == eon::Game::millennium
+                && !show_modern_graphics_settings && event.button.which != SDL_TOUCH_MOUSEID
+                && (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT)) {
+                SDL_FPoint point{};
+                const auto ega = runtime.millennium_dos_ega_presentation_state();
+                const auto mcga = runtime.millennium_dos_mcga_presentation_state();
+                const auto viewport = eon::millennium_frame_viewport(
+                    (ega && ega->game_active) || (mcga && (mcga->game_active || mcga->native_dac_active)),
+                    display_aspect_ratios.at(modern_graphics_settings.aspect_ratio_index));
+                const bool down = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+                std::optional<eon::DisplayPoint> position;
+                if (SDL_RenderCoordinatesFromWindow(renderer, event.button.x, event.button.y, &point.x, &point.y))
+                    position = eon::display_to_game_point(viewport, {point.x, point.y}, 640, 200);
+                if (position || !down) {
+                    if (event.button.button == SDL_BUTTON_LEFT) {
+                        const auto changed = millennium_primary_sources.mouse(down);
+                        if (!changed) continue;
+                    }
+                    eon::MillenniumInputLatch::Edge edge{
+                        static_cast<std::uint8_t>(event.button.button == SDL_BUTTON_LEFT ? 0 : 1), down};
+                    if (position) {
+                        edge.x = static_cast<std::uint16_t>(position->x);
+                        edge.y = static_cast<std::uint16_t>(position->y);
+                        edge.positioned = true;
+                    }
+                    if (!millennium_mouse_latch.submit(edge, deliver_millennium_mouse))
+                        release_millennium_held_keys();
+                }
+            }
+            if ((event.type == SDL_EVENT_FINGER_DOWN || event.type == SDL_EVENT_FINGER_MOTION
+                    || event.type == SDL_EVENT_FINGER_UP || event.type == SDL_EVENT_FINGER_CANCELED)
+                && event.tfinger.windowID == SDL_GetWindowID(window)
+                && screen == Screen::launching && selected == eon::Game::millennium
+                && !show_modern_graphics_settings) {
+                const auto id = static_cast<std::uint64_t>(event.tfinger.fingerID);
+                const bool down = event.type == SDL_EVENT_FINGER_DOWN;
+                const bool up = event.type == SDL_EVENT_FINGER_UP || event.type == SDL_EVENT_FINGER_CANCELED;
+                int width = 0, height = 0;
+                const auto point = SDL_GetWindowSize(window, &width, &height)
+                    ? eon::touch_window_point(event.tfinger.x, event.tfinger.y, width, height)
+                    : std::nullopt;
+                std::optional<eon::DisplayPoint> position;
+                SDL_FPoint rendered_point{};
+                if (point && SDL_RenderCoordinatesFromWindow(renderer, point->x, point->y,
+                        &rendered_point.x, &rendered_point.y)) {
+                    const auto ega = runtime.millennium_dos_ega_presentation_state();
+                    const auto mcga = runtime.millennium_dos_mcga_presentation_state();
+                    const auto viewport = eon::millennium_frame_viewport(
+                        (ega && ega->game_active) || (mcga && (mcga->game_active || mcga->native_dac_active)),
+                        display_aspect_ratios.at(modern_graphics_settings.aspect_ratio_index));
+                    position = eon::display_to_game_point(viewport,
+                        {rendered_point.x, rendered_point.y}, 640, 200);
+                }
+                if (down && !position) continue;
+                const bool admitted = down ? millennium_touch_pointer.begin(id)
+                    : up ? millennium_touch_pointer.end(id) : millennium_touch_pointer.owns(id);
+                if (!admitted) continue;
+                if (position) millennium_touch_position = position;
+                if (down || up) {
+                    const auto changed = millennium_primary_sources.touch(down);
+                    if (changed) {
+                        eon::MillenniumInputLatch::Edge edge{0, *changed};
+                        if (millennium_touch_position) {
+                            edge.x = static_cast<std::uint16_t>(millennium_touch_position->x);
+                            edge.y = static_cast<std::uint16_t>(millennium_touch_position->y);
+                            edge.positioned = true;
+                        }
+                        if (!millennium_mouse_latch.submit(edge, deliver_millennium_mouse))
+                            release_millennium_held_keys();
+                    }
+                    if (up) millennium_touch_position.reset();
+                }
+                continue;
+            }
             if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST
                 && event.window.windowID == SDL_GetWindowID(window)
                 && screen == Screen::launching && selected == eon::Game::deuteros) {
@@ -6536,16 +6966,34 @@ int main(int argc, char** argv) {
                 // loses focus. Clear the single recovered held signal so a
                 // stale Space/Enter or gamepad press cannot continue the
                 // original opening after focus returns.
+                release_deuteros_held_keys();
+                release_deuteros_title_buttons();
                 static_cast<void>(observe_deuteros_opening_held(false));
                 deuteros_fire_held = false;
                 deuteros_keyboard_fire_held = false;
+                deuteros_space_held = false;
+                deuteros_enter_held = false;
                 deuteros_gamepad_fire_held = false;
+                deuteros_gamepad_fire_devices.clear();
+                deuteros_gamepad_secondary_devices.clear();
                 deuteros_mouse_fire_held = false;
+                deuteros_touch_fire_held = false;
+                deuteros_touch_pointer.clear();
                 deuteros_right_mouse_held = false;
+                deuteros_gameplay_input.reset();
             }
-            if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F10 && !event.key.repeat) {
-                // F10 is consumed by Project Eon's renderer chrome, never by
-                // original DOS/Amiga input. Original exposes only its two
+            if (event.type == SDL_EVENT_KEY_UP && event.key.key == SDLK_F10 && renderer_f10_down) {
+                renderer_f10_down = false;
+                continue;
+            }
+            if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F10 && !event.key.repeat
+                && eon::renderer_handles_f10(screen == Screen::launching,
+                    selected == eon::Game::millennium, show_modern_graphics_settings,
+                    (event.key.mod & SDL_KMOD_SHIFT) != 0)) {
+                renderer_f10_down = true;
+                // Shift+F10 opens renderer settings during Millennium. Plain
+                // F10 belongs to the game. While the modal is open, F10 always
+                // closes or backs out of it. Original exposes only its two
                 // display-only controls; it never switches into Modern or
                 // enables a filter, art pack, pacing change, or diagnostic.
                 if (show_modern_runtime_diagnostics) {
@@ -6557,23 +7005,31 @@ int main(int argc, char** argv) {
                     continue;
                 }
                 if (!show_modern_graphics_settings) {
+                    release_millennium_held_keys();
+                    if (screen == Screen::launching && selected == eon::Game::deuteros) {
+                        release_deuteros_held_keys();
+                        release_deuteros_title_buttons();
+                    }
                     clear_deuteros_opening_input();
                     if (screen == Screen::launching && selected == eon::Game::deuteros) {
                         deuteros_keyboard_fire_held = false;
+                        deuteros_space_held = false;
+                        deuteros_enter_held = false;
                         deuteros_gamepad_fire_held = false;
+                        deuteros_gamepad_fire_devices.clear();
                         deuteros_mouse_fire_held = false;
+                        deuteros_touch_fire_held = false;
+                        deuteros_touch_pointer.clear();
                         deuteros_fire_held = false;
                         deuteros_right_mouse_held = false;
+                        deuteros_gameplay_input.reset();
                     }
+                    show_modern_graphics_settings = true;
                 } else {
-                    runtime.set_input_suppressed(false);
+                    close_modern_graphics_settings();
                 }
-                show_modern_graphics_settings = !show_modern_graphics_settings;
                 modern_graphics_settings.focused_option = std::min(
                     modern_graphics_settings.focused_option, visible_graphics_option_count() - 1);
-                if (!show_modern_graphics_settings && screen == Screen::menu
-                    && launcher_page == LauncherPage::profiles
-                    && focused_profile_card == 2) launcher_session.confirm_custom();
                 continue;
             }
             if (show_modern_graphics_settings) {
@@ -6587,6 +7043,11 @@ int main(int argc, char** argv) {
                         && event.key.key == SDLK_ESCAPE) {
                         if (show_recovery_function_map) show_recovery_function_map = false;
                         else show_modern_runtime_diagnostics = false;
+                    } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat
+                        && !show_recovery_function_map
+                        && (event.key.key == SDLK_UP || event.key.key == SDLK_DOWN
+                            || event.key.key == SDLK_LEFT || event.key.key == SDLK_RIGHT)) {
+                        move_diagnostic_page(event.key.key == SDLK_UP || event.key.key == SDLK_LEFT);
                     } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat
                         && !show_recovery_function_map
                         && (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER)) {
@@ -6603,7 +7064,7 @@ int main(int argc, char** argv) {
                         && event.gbutton.button == SDL_GAMEPAD_BUTTON_BACK) {
                         if (show_recovery_function_map) show_recovery_function_map = false;
                         else show_modern_runtime_diagnostics = false;
-                    } else if (const auto pointer = modal_pointer_position(event)) {
+                    } else if (const auto pointer = launcher_pointer_position(event)) {
                         handle_modal_pointer_down(pointer->x, pointer->y);
                     }
                 } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
@@ -6634,12 +7095,19 @@ int main(int argc, char** argv) {
                         change_modern_graphics_option(
                             event.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_LEFT ? -1 : 1);
                     }
-                } else if (const auto pointer = modal_pointer_position(event)) {
+                } else if (const auto pointer = launcher_pointer_position(event)) {
                     handle_modal_pointer_down(pointer->x, pointer->y);
                 }
                 continue;
             }
-            if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) {
+            if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE
+                && eon::renderer_handles_escape(
+                    millennium_game_owns_escape(),
+                    (event.key.mod & SDL_KMOD_SHIFT) != 0)) {
+                // Holding Escape must not traverse successive pages or quit
+                // after the initial press has returned to the game cards.
+                if (event.key.repeat) continue;
+                if (screen == Screen::launching) release_millennium_held_keys();
                 if (screen == Screen::launching && !request.game) {
                     reset_active_runtime();
                     screen = Screen::menu;
@@ -6666,10 +7134,12 @@ int main(int argc, char** argv) {
                 // game/menu controls can reinterpret the input.
                 continue;
             }
-            if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F1 && !event.key.repeat) {
+            if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F1 && !event.key.repeat
+                && !eon::millennium_owns_f1(screen == Screen::launching,
+                    selected == eon::Game::millennium)) {
                 // Presentation is chosen by the profile card before launch.
-                // Keep this historical shortcut inert so it cannot violate
-                // an Original session's immutable renderer contract.
+                // In Millennium the game owns F1, so let its scan code reach
+                // the native keyboard handler.
                 continue;
             }
             if (event.type == SDL_EVENT_TEXT_INPUT && event.text.text && event.text.text[0] != '\0'
@@ -6691,40 +7161,76 @@ int main(int argc, char** argv) {
                     }
                     continue;
                 }
+                if (millennium_startup_input->title_handed_off) continue;
                 // TITLES.EXE's INT 21h/AH=06h poll distinguishes a nonzero
                 // console character from a raw physical key. SDL text input
                 // supplies only that availability signal; UTF-8 contents are
                 // deliberately never decoded as a DOS character or command.
-                if (!millennium_startup_input->title_handed_off) {
-                    const auto input_result = runtime.observe_input(
-                        eon::RuntimeInputObservation::available_character());
+                millennium_title_character_pending = true;
+                const auto disposition = runtime.observe_input(
+                    eon::RuntimeInputObservation::available_character());
+                if (disposition == eon::RuntimeInputDisposition::boundary_reached) {
+                    millennium_title_character_pending = false;
                     millennium_startup_input = runtime.millennium_dos_startup_input();
-                    if (input_result == eon::RuntimeInputDisposition::boundary_reached
-                        && millennium_title_text_input_active) {
-                        SDL_StopTextInput(window);
-                        millennium_title_text_input_active = false;
-                    }
+                    if (millennium_title_text_input_active) SDL_StopTextInput(window);
+                    millennium_title_text_input_active = false;
+                }
+            }
+            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat
+                && (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER)
+                && screen == Screen::launching && selected == eon::Game::millennium
+                && millennium_startup_input && millennium_startup_input->title_active
+                && !millennium_startup_input->sound_selection_active
+                && !millennium_startup_input->title_handed_off) {
+                // SDL text input may omit Return. DOS console input treats it
+                // as the carriage-return character, which satisfies the poll.
+                millennium_title_character_pending = true;
+            }
+            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat
+                && screen == Screen::launching && selected == eon::Game::deuteros
+                && (event.key.key == SDLK_1 || event.key.key == SDLK_2)) {
+                const auto checkpoint = runtime.deuteros_amiga_title_dependency_chain_checkpoint();
+                if (checkpoint && checkpoint->main_stage_loop_graphics
+                    && checkpoint->main_stage_loop_graphics->pending_read_instruction == 0x21a40) {
+                    static_cast<void>(runtime.select_deuteros_amiga_inserted_disk(
+                        event.key.key == SDLK_1 ? eon::AmigaDiskKind::dos : eon::AmigaDiskKind::deuteros_data));
+                    continue;
+                }
+                if (checkpoint && checkpoint->main_stage_loop_graphics
+                    && (checkpoint->main_stage_loop_graphics->next_instruction_address == 0x219f8
+                        || checkpoint->main_stage_loop_graphics->next_instruction_address == 0x21a02)) {
+                    static_cast<void>(runtime.begin_deuteros_amiga_disk_transition(
+                        event.key.key == SDLK_1 ? eon::AmigaDiskKind::dos : eon::AmigaDiskKind::deuteros_data));
+                    continue;
                 }
             }
             if ((event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)
-                && screen == Screen::launching && selected == eon::Game::millennium
-                && millennium_startup_input && millennium_startup_input->title_handed_off) {
-                if (const auto scan = eon_millennium_set1_scancode(event.key.scancode)) {
-                    static_cast<void>(runtime.observe_millennium_dos_sdl_scan_code(
-                        *scan, event.type == SDL_EVENT_KEY_DOWN));
+                && screen == Screen::launching && selected == eon::Game::millennium) {
+                const auto navigation = eon::millennium_navigation_scancode(event.key.scancode);
+                const auto scan = navigation ? navigation : eon::millennium_set1_scancode(event.key.scancode);
+                if (scan && !event.key.repeat) {
+                    const bool down = event.type == SDL_EVENT_KEY_DOWN;
+                    if (!millennium_input_latch.submit({*scan, down}, deliver_millennium_game_key))
+                        release_millennium_held_keys();
                 }
             }
             if ((event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)
                 && screen == Screen::launching && selected == eon::Game::deuteros
+                && (event.type == SDL_EVENT_KEY_UP || !event.key.repeat)
                 && (event.key.key == SDLK_SPACE || event.key.key == SDLK_RETURN)) {
                 // $14 consumes the input word last polled by the original loop.
                 // Feed the physical held state, leaving acceptance to the VM's
-                // recovered timing and input-gate logic.
-                static_cast<void>(observe_deuteros_opening_held(
-                    event.type == SDL_EVENT_KEY_DOWN));
-                deuteros_keyboard_fire_held = event.type == SDL_EVENT_KEY_DOWN;
+                // recovered timing and input-gate logic. Repeats after a focus
+                // loss or settings dialog must not recreate a cleared hold.
+                const bool held = event.type == SDL_EVENT_KEY_DOWN;
+                if (event.key.key == SDLK_SPACE) deuteros_space_held = held;
+                else deuteros_enter_held = held;
+                deuteros_keyboard_fire_held = deuteros_space_held || deuteros_enter_held;
                 deuteros_fire_held = deuteros_keyboard_fire_held
-                    || deuteros_gamepad_fire_held || deuteros_mouse_fire_held;
+                    || deuteros_gamepad_fire_held || deuteros_mouse_fire_held || deuteros_touch_fire_held;
+                deuteros_gameplay_input.update(deuteros_fire_held, deuteros_right_mouse_held
+                    || !deuteros_gamepad_secondary_devices.empty());
+                static_cast<void>(observe_deuteros_opening_held(deuteros_fire_held));
             }
             if ((event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)
                 && screen == Screen::launching && selected == eon::Game::deuteros
@@ -6732,9 +7238,26 @@ int main(int argc, char** argv) {
                 const auto kind = event.type == SDL_EVENT_KEY_DOWN
                     ? eon::DeuterosAmigaInputDeviceEonHostEventKind::physical_key_down
                     : eon::DeuterosAmigaInputDeviceEonHostEventKind::physical_key_up;
-                static_cast<void>(runtime.observe_deuteros_amiga_sdl_input_event({
+                const auto input = runtime.observe_deuteros_amiga_sdl_input_event({
                     kind, static_cast<std::uint16_t>(event.key.scancode), 0,
-                    eon_deuteros_key_qualifier(event.key.mod), 0, 0, event.key.repeat}));
+                    eon_deuteros_key_qualifier(event.key.mod), 0, 0, event.key.repeat});
+                if (!event.key.repeat && (input.accepted || event.type == SDL_EVENT_KEY_UP)) {
+                    deuteros_keys_held.set(static_cast<std::size_t>(event.key.scancode),
+                        input.accepted && input.disposition
+                            != eon::DeuterosAmigaInputDeviceEonHostEventDisposition::ignored_by_eon_mapping
+                            && event.type == SDL_EVENT_KEY_DOWN);
+                }
+            }
+            if ((event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN
+                    || event.type == SDL_EVENT_GAMEPAD_BUTTON_UP)
+                && screen == Screen::launching && selected == eon::Game::deuteros
+                && event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) {
+                if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)
+                    deuteros_gamepad_secondary_devices.insert(event.gbutton.which);
+                else
+                    deuteros_gamepad_secondary_devices.erase(event.gbutton.which);
+                deuteros_gameplay_input.update(deuteros_fire_held, deuteros_right_mouse_held
+                    || !deuteros_gamepad_secondary_devices.empty());
             }
             if ((event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN
                     || event.type == SDL_EVENT_GAMEPAD_BUTTON_UP)
@@ -6743,11 +7266,16 @@ int main(int argc, char** argv) {
                 // The sole gamepad route into the recovered Amiga opening is
                 // the same physical held signal as Space/Enter. It does not
                 // manufacture a title or gameplay action.
-                static_cast<void>(observe_deuteros_opening_held(
-                    event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN));
-                deuteros_gamepad_fire_held = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+                if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)
+                    deuteros_gamepad_fire_devices.insert(event.gbutton.which);
+                else
+                    deuteros_gamepad_fire_devices.erase(event.gbutton.which);
+                deuteros_gamepad_fire_held = !deuteros_gamepad_fire_devices.empty();
                 deuteros_fire_held = deuteros_keyboard_fire_held
-                    || deuteros_gamepad_fire_held || deuteros_mouse_fire_held;
+                    || deuteros_gamepad_fire_held || deuteros_mouse_fire_held || deuteros_touch_fire_held;
+                deuteros_gameplay_input.update(deuteros_fire_held, deuteros_right_mouse_held
+                    || !deuteros_gamepad_secondary_devices.empty());
+                static_cast<void>(observe_deuteros_opening_held(deuteros_fire_held));
             }
             if ((event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP)
                 && screen == Screen::launching && selected == eon::Game::deuteros
@@ -6756,7 +7284,7 @@ int main(int argc, char** argv) {
                 if (event.button.button == SDL_BUTTON_LEFT) {
                     deuteros_mouse_fire_held = held;
                     deuteros_fire_held = deuteros_keyboard_fire_held
-                        || deuteros_gamepad_fire_held || deuteros_mouse_fire_held;
+                        || deuteros_gamepad_fire_held || deuteros_mouse_fire_held || deuteros_touch_fire_held;
                     if (runtime.state() == eon::NativeSessionState::deuteros_amiga_opening) {
                         // The opening VM has one recovered held-input signal.
                         // Map the primary mouse button to that same signal so
@@ -6768,24 +7296,89 @@ int main(int argc, char** argv) {
                     }
                 }
                 if (event.button.button == SDL_BUTTON_RIGHT) deuteros_right_mouse_held = held;
+                deuteros_gameplay_input.update(deuteros_fire_held, deuteros_right_mouse_held
+                    || !deuteros_gamepad_secondary_devices.empty());
                 if (runtime.state() == eon::NativeSessionState::deuteros_amiga_title_stage_boundary) {
-                    const auto mouse_mask = SDL_GetMouseState(nullptr, nullptr);
-                    const bool left_down = event.button.button == SDL_BUTTON_LEFT
-                        ? held : (mouse_mask & SDL_BUTTON_LMASK) != 0;
-                    const bool right_down = event.button.button == SDL_BUTTON_RIGHT
-                        ? held : (mouse_mask & SDL_BUTTON_RMASK) != 0;
+                    // SDL's current mouse state can include later queued events.
+                    // These levels have already been updated for this event.
+                    const auto qualifier = eon::deuteros_mouse_qualifier(
+                        deuteros_mouse_fire_held, deuteros_touch_fire_held, deuteros_right_mouse_held);
                     const auto kind = held
                         ? eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_down
                         : eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_up;
-                    if (const auto game_position = deuteros_game_position(
-                            event.button.x, event.button.y)) {
-                        static_cast<void>(runtime.observe_deuteros_amiga_sdl_input_event({
+                    const auto game_position = deuteros_game_position(event.button.x, event.button.y);
+                    // A release outside the viewport still ends the host button hold.
+                    // Button callbacks use the qualifier and code, and do not use
+                    // these coordinates for title hit selection on release.
+                    if (game_position || (!held && (event.button.button == SDL_BUTTON_LEFT
+                            || event.button.button == SDL_BUTTON_RIGHT))) {
+                        const auto result = runtime.observe_deuteros_amiga_sdl_input_event({
                             kind, 0, event.button.button,
-                            eon_deuteros_mouse_qualifier(left_down, right_down),
-                            eon_window_coordinate(game_position->x),
-                            eon_window_coordinate(game_position->y), false}));
+                            qualifier,
+                            game_position ? eon::display_pixel_coordinate(game_position->x,
+                                eon::DeuterosAmigaFrame::width) : std::uint16_t{0},
+                            game_position ? eon::display_pixel_coordinate(game_position->y,
+                                eon::DeuterosAmigaFrame::height) : std::uint16_t{0}, false});
+                        if (result.accepted) {
+                            if (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT)
+                                reset_deuteros_vblank_input_epoch();
+                            if (event.button.button == SDL_BUTTON_LEFT) deuteros_title_left_down = held;
+                            if (event.button.button == SDL_BUTTON_RIGHT) deuteros_title_right_down = held;
+                        }
                     }
                 }
+            }
+            if ((event.type == SDL_EVENT_FINGER_DOWN || event.type == SDL_EVENT_FINGER_MOTION
+                    || event.type == SDL_EVENT_FINGER_UP || event.type == SDL_EVENT_FINGER_CANCELED)
+                && event.tfinger.windowID == SDL_GetWindowID(window)
+                && screen == Screen::launching && selected == eon::Game::deuteros) {
+                const auto id = static_cast<std::uint64_t>(event.tfinger.fingerID);
+                const bool down = event.type == SDL_EVENT_FINGER_DOWN;
+                const bool up = event.type == SDL_EVENT_FINGER_UP || event.type == SDL_EVENT_FINGER_CANCELED;
+                const bool admitted = down ? deuteros_touch_pointer.begin(id)
+                    : up ? deuteros_touch_pointer.end(id) : deuteros_touch_pointer.owns(id);
+                if (!admitted) continue;
+                int width = 0, height = 0;
+                const auto point = SDL_GetWindowSize(window, &width, &height)
+                    ? eon::touch_window_point(event.tfinger.x, event.tfinger.y, width, height)
+                    : std::nullopt;
+                const auto position = point ? deuteros_game_position(point->x, point->y) : std::nullopt;
+                if (down && !position
+                    && runtime.state() == eon::NativeSessionState::deuteros_amiga_title_stage_boundary) {
+                    static_cast<void>(deuteros_touch_pointer.end(id));
+                    continue;
+                }
+                if (down || up) {
+                    deuteros_touch_fire_held = down;
+                    deuteros_fire_held = deuteros_keyboard_fire_held || deuteros_gamepad_fire_held
+                        || deuteros_mouse_fire_held || deuteros_touch_fire_held;
+                    deuteros_gameplay_input.update(deuteros_fire_held, deuteros_right_mouse_held
+                        || !deuteros_gamepad_secondary_devices.empty());
+                    if (runtime.state() == eon::NativeSessionState::deuteros_amiga_opening)
+                        static_cast<void>(observe_deuteros_opening_held(deuteros_fire_held));
+                }
+                if (runtime.state() == eon::NativeSessionState::deuteros_amiga_title_stage_boundary
+                    && (position || up)) {
+                    using Kind = eon::DeuterosAmigaInputDeviceEonHostEventKind;
+                    const auto kind = down ? Kind::mouse_button_down
+                        : up ? Kind::mouse_button_up : Kind::mouse_motion;
+                    const auto result = runtime.observe_deuteros_amiga_sdl_input_event({
+                        kind, 0, static_cast<std::uint8_t>(down || up ? SDL_BUTTON_LEFT : 0),
+                        eon::deuteros_mouse_qualifier(deuteros_mouse_fire_held,
+                            deuteros_touch_fire_held, deuteros_right_mouse_held),
+                        position ? eon::display_pixel_coordinate(position->x, eon::DeuterosAmigaFrame::width)
+                            : std::uint16_t{0},
+                        position ? eon::display_pixel_coordinate(position->y, eon::DeuterosAmigaFrame::height)
+                            : std::uint16_t{0}, false});
+                    if (result.accepted) {
+                        if (down || up) reset_deuteros_vblank_input_epoch();
+                        if (down) deuteros_title_left_down = true;
+                        if (up) deuteros_title_left_down = false;
+                        if (result.selection_checkpoint)
+                            deuteros_modern_selection_guide = result.selection_checkpoint;
+                    }
+                }
+                continue;
             }
             if (event.type == SDL_EVENT_MOUSE_MOTION && screen == Screen::launching
                 && selected == eon::Game::deuteros
@@ -6793,14 +7386,12 @@ int main(int argc, char** argv) {
                 && runtime.state() == eon::NativeSessionState::deuteros_amiga_title_stage_boundary) {
                 if (const auto game_position = deuteros_game_position(
                         event.motion.x, event.motion.y)) {
-                    const auto mouse_state = SDL_GetMouseState(nullptr, nullptr);
                     const auto input_result = runtime.observe_deuteros_amiga_sdl_input_event({
                         eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion, 0, 0,
-                        eon_deuteros_mouse_qualifier(
-                            (mouse_state & SDL_BUTTON_LMASK) != 0,
-                            (mouse_state & SDL_BUTTON_RMASK) != 0),
-                        eon_window_coordinate(game_position->x),
-                        eon_window_coordinate(game_position->y), false});
+                        eon::deuteros_mouse_qualifier(deuteros_mouse_fire_held,
+                            deuteros_touch_fire_held, deuteros_right_mouse_held),
+                        eon::display_pixel_coordinate(game_position->x, eon::DeuterosAmigaFrame::width),
+                        eon::display_pixel_coordinate(game_position->y, eon::DeuterosAmigaFrame::height), false});
                     if (input_result.accepted && input_result.selection_checkpoint) {
                         deuteros_modern_selection_guide = input_result.selection_checkpoint;
                     }
@@ -6844,21 +7435,11 @@ int main(int argc, char** argv) {
                     activate_launcher_card(std::nullopt);
                 }
             }
-            if (screen == Screen::menu && event.type == SDL_EVENT_MOUSE_BUTTON_DOWN
-                && event.button.which != SDL_TOUCH_MOUSEID) {
-                float x = 0, y = 0;
-                SDL_RenderCoordinatesFromWindow(renderer, event.button.x, event.button.y, &x, &y);
-                handle_menu_pointer_down(x, y);
-            }
-            if (screen == Screen::menu && event.type == SDL_EVENT_FINGER_DOWN) {
-                int window_width = 0;
-                int window_height = 0;
-                SDL_GetWindowSize(window, &window_width, &window_height);
-                float x = 0, y = 0;
-                SDL_RenderCoordinatesFromWindow(renderer,
-                    event.tfinger.x * static_cast<float>(window_width),
-                    event.tfinger.y * static_cast<float>(window_height), &x, &y);
-                handle_menu_pointer_down(x, y);
+            if (screen == Screen::menu && (event.type == SDL_EVENT_FINGER_DOWN
+                || (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT))) {
+                if (const auto pointer = launcher_pointer_position(event)) {
+                    handle_menu_pointer_down(pointer->x, pointer->y);
+                }
             }
         }
 
@@ -6871,7 +7452,7 @@ int main(int argc, char** argv) {
             constexpr std::uint64_t pal_vblank_period_ns = 1'000'000'000ULL / 50ULL;
             constexpr std::uint32_t maximum_vblank_catch_up_per_frame = 8;
             const auto now_ns = SDL_GetTicksNS();
-            const auto current_generation = runtime.snapshot().generation;
+            const auto current_generation = runtime.generation();
             if (deuteros_vblank_clock_generation != current_generation) {
                 deuteros_vblank_clock_generation = current_generation;
                 deuteros_vblank_registration_clock_generation.reset();
@@ -6926,55 +7507,62 @@ int main(int argc, char** argv) {
             deuteros_vblank_audio_blocked = false;
         }
 
-        // The DOS EGA title's function-$0013 wait is advanced by an Eon-owned
-        // host PAL tick. This scheduler is generation-scoped and runs only at
-        // the exact hash-bound EGA wait boundary; it does not report original
-        // VGA port observations. MCGA has a distinct callback path and stays
-        // at its explicit boundary.
-        constexpr std::uint64_t eon_pal_period_ns = 1'000'000'000ULL / 50ULL;
-        const auto title_compatibility = runtime.millennium_dos_title_compatibility_checkpoint();
-        const bool waiting_for_ega_retrace = screen == Screen::launching
+        // Retain a real text event until the recovered DOS poll can consume it.
+        // The title may still be drawing its initial passes when the event arrives.
+        if (millennium_title_character_pending && screen == Screen::launching
+            && selected == eon::Game::millennium && millennium_startup_input
+            && millennium_startup_input->title_active) {
+            const auto disposition = runtime.observe_input(
+                eon::RuntimeInputObservation::available_character());
+            if (disposition == eon::RuntimeInputDisposition::boundary_reached) {
+                millennium_title_character_pending = false;
+                millennium_startup_input = runtime.millennium_dos_startup_input();
+                if (millennium_title_text_input_active) SDL_StopTextInput(window);
+                millennium_title_text_input_active = false;
+            }
+        }
+
+        // Eon supplies a generation-scoped display tick at admitted title
+        // waits and the MCGA startup DAC retrace boundary.
+        const auto retrace_driver = screen == Screen::launching
             && selected == eon::Game::millennium
-            && runtime.state() == eon::NativeSessionState::millennium_dos_title
-            && title_compatibility && title_compatibility->eon_video_driver
-            && title_compatibility->eon_video_driver->driver_kind
-                == eon::MillenniumDosVideoDriverKind::ega640
-            && title_compatibility->title_initialization
-            && title_compatibility->title_initialization->state
-                == eon::MillenniumDosTitleInitializationState::
-                    descriptor_loop_wait_private_interrupt_boundary;
-        if (waiting_for_ega_retrace) {
-            const auto now_ns = SDL_GetTicksNS();
-            const auto generation = runtime.snapshot().generation;
-            if (millennium_ega_retrace_generation != generation) {
-                millennium_ega_retrace_generation = generation;
-                millennium_ega_retrace_last_ns = now_ns;
-                millennium_ega_retrace_accumulator_ns = 0;
-                millennium_ega_retrace_tick = 0;
+            ? runtime.millennium_dos_title_retrace_driver() : std::nullopt;
+        if (retrace_driver) {
+            const auto generation = runtime.generation();
+            const bool mcga = *retrace_driver == eon::MillenniumDosVideoDriverKind::mcga;
+            millennium_ega_retrace_clock.advance(SDL_GetTicksNS(), generation,
+                [&](const std::uint64_t tick) {
+                    return mcga
+                        ? runtime.tick_millennium_dos_title_mcga_retrace(generation, tick).accepted
+                        : runtime.tick_millennium_dos_title_ega_retrace(generation, tick).accepted;
+                });
+        } else {
+            millennium_ega_retrace_clock.suspend();
+        }
+
+        // Modern opts into the documented standard-PC BIOS cadence. Original
+        // timing remains an explicit host-delivery boundary until measured.
+        const auto int1c_driver = screen == Screen::launching
+            && selected == eon::Game::millennium && active_launch()
+            && active_launch()->request.presentation == eon::Presentation::modern
+            && !show_modern_graphics_settings && SDL_GetKeyboardFocus() == window
+            ? runtime.millennium_dos_int1c_driver_state() : std::nullopt;
+        if (int1c_driver) {
+            const auto flags = eon_pc_bios_shift_flags(SDL_GetModState());
+            const auto generation = int1c_driver->runtime_generation;
+            const bool initialized = !int1c_driver->delivery_ready || int1c_driver->bios_initialized
+                || runtime.initialize_millennium_dos_int1c_bios(generation, flags).accepted;
+            if (initialized) {
+                millennium_int1c_clock.advance(SDL_GetTicksNS(), generation, int1c_driver->delivery_ready,
+                    [&](const std::uint64_t current_generation, const std::uint64_t sequence) {
+                        return runtime.deliver_millennium_dos_int1c(
+                            current_generation, sequence, flags).accepted;
+                    });
             } else {
-                const auto elapsed = now_ns >= millennium_ega_retrace_last_ns
-                    ? now_ns - millennium_ega_retrace_last_ns : 0;
-                millennium_ega_retrace_last_ns = now_ns;
-                millennium_ega_retrace_accumulator_ns = elapsed
-                        > std::numeric_limits<std::uint64_t>::max()
-                            - millennium_ega_retrace_accumulator_ns
-                    ? std::numeric_limits<std::uint64_t>::max()
-                    : millennium_ega_retrace_accumulator_ns + elapsed;
-                if (millennium_ega_retrace_accumulator_ns >= eon_pal_period_ns) {
-                    millennium_ega_retrace_accumulator_ns -= eon_pal_period_ns;
-                    if (millennium_ega_retrace_tick
-                        != std::numeric_limits<std::uint64_t>::max()) {
-                        ++millennium_ega_retrace_tick;
-                        static_cast<void>(runtime.tick_millennium_dos_title_ega_retrace(
-                            generation, millennium_ega_retrace_tick));
-                    }
-                }
+                millennium_int1c_clock.suspend();
             }
         } else {
-            millennium_ega_retrace_generation.reset();
-            millennium_ega_retrace_last_ns = SDL_GetTicksNS();
-            millennium_ega_retrace_accumulator_ns = 0;
-            millennium_ega_retrace_tick = 0;
+            millennium_int1c_clock.suspend();
         }
 
         // Advance the currently admitted deterministic native path exactly
@@ -6985,69 +7573,133 @@ int main(int argc, char** argv) {
         // In particular, rendering a held preview must never be what makes a
         // recovered program path advance.
         if (screen == Screen::launching) {
-            auto drive = runtime.drive_active_native_session();
+            if (selected == eon::Game::millennium) {
+                float window_x = 0, window_y = 0;
+                const auto buttons = SDL_GetMouseState(&window_x, &window_y);
+                SDL_FPoint point{};
+                const auto ega = runtime.millennium_dos_ega_presentation_state();
+                const auto mcga = runtime.millennium_dos_mcga_presentation_state();
+                const auto viewport = eon::millennium_frame_viewport(
+                    (ega && ega->game_active) || (mcga && (mcga->game_active || mcga->native_dac_active)),
+                    display_aspect_ratios.at(modern_graphics_settings.aspect_ratio_index));
+                if (millennium_touch_position && !millennium_mouse_latch.touched_this_frame()) {
+                    millennium_mouse_state.x = static_cast<std::uint16_t>(millennium_touch_position->x);
+                    millennium_mouse_state.y = static_cast<std::uint16_t>(millennium_touch_position->y);
+                } else if (!millennium_touch_position && !show_modern_graphics_settings && SDL_GetMouseFocus() == window
+                    && SDL_RenderCoordinatesFromWindow(renderer, window_x, window_y, &point.x, &point.y)
+                    ) {
+                    const auto game_point = eon::display_to_game_point(viewport,
+                        {point.x, point.y}, 640, 200);
+                    if (game_point && !millennium_mouse_latch.touched_this_frame()) {
+                        millennium_mouse_state.x = static_cast<std::uint16_t>(game_point->x);
+                        millennium_mouse_state.y = static_cast<std::uint16_t>(game_point->y);
+                    }
+                }
+                // Button levels follow the ordered event latch. SDL's final
+                // state can already be released after a same-frame tap.
+                static_cast<void>(buttons);
+                runtime.set_millennium_dos_mouse_state(millennium_mouse_state);
+            } else {
+                runtime.set_millennium_dos_mouse_state(std::nullopt);
+            }
+            // Reconcile changes made by lifecycle cleanup or device removal.
+            deuteros_gameplay_input.update(deuteros_fire_held, deuteros_right_mouse_held
+                || !deuteros_gamepad_secondary_devices.empty());
+            auto drive = runtime.drive_active_native_session(64, deuteros_gameplay_input.fire(),
+                deuteros_gameplay_input.right());
+            if (selected == eon::Game::millennium && millennium_startup_input
+                && millennium_startup_input->sound_selection_active
+                && runtime.state() == eon::NativeSessionState::millennium_dos_title) {
+                millennium_startup_input = runtime.millennium_dos_startup_input();
+                if (millennium_startup_input && millennium_startup_input->title_active
+                    && !millennium_title_text_input_active) {
+                    millennium_title_text_input_active = SDL_StartTextInput(window);
+                    if (!millennium_title_text_input_active)
+                        std::cerr << "Unable to enable Millennium DOS title text input: "
+                                  << SDL_GetError() << '\n';
+                }
+            }
             // The result is presentation-only and generation-scoped. It is
             // never a route for a diagnostic panel to supply a value, change
             // a scheduler limit, or resurrect a revoked source.
-            active_native_session_drive.emplace(runtime.snapshot().generation, std::move(drive));
+            active_native_session_drive.emplace(runtime.generation(), std::move(drive));
             // The admitted main-stage driver stops at these exact custom-chip
             // reads. Supply a byte from the live SDL device state only at that
             // boundary; the recovered code still owns all branch and state
             // transitions. Amiga controller pins are active low: CIAA bit 6
             // is fire, while POTINP bit 10 maps to byte bit 2 (right mouse).
+            bool deuteros_fade_waiting = false;
             if (selected == eon::Game::deuteros
                 && runtime.state() == eon::NativeSessionState::deuteros_amiga_title_stage_boundary) {
-                if (const auto checkpoint = runtime.deuteros_amiga_title_dependency_chain_checkpoint();
+                if (auto checkpoint = runtime.deuteros_amiga_title_dependency_chain_checkpoint();
                     checkpoint && (checkpoint->main_stage_loop_graphics
                         || checkpoint->main_stage_initial_resource_index)) {
                     if (checkpoint->main_stage_initial_resource_index
                         || (checkpoint->main_stage_loop_graphics
                             && checkpoint->main_stage_loop_graphics->next_instruction_address == 0x21926)) {
                         const auto resource=runtime.advance_deuteros_amiga_eon_resource_load(
-                            deuteros_right_mouse_held ? 0x00U : 0x04U);
+                            deuteros_gameplay_input.right() ? 0x00U : 0x04U);
                         if(resource.accepted){
                             if(checkpoint->main_stage_initial_resource_index){
                                 static_cast<void>(runtime.advance_deuteros_amiga_eon_initial_loop_service_return());
                             }
-                            const auto resumed=runtime.drive_active_native_session();
-                            active_native_session_drive.emplace(runtime.snapshot().generation,resumed);
+                            const auto resumed=runtime.drive_active_native_session(64, deuteros_gameplay_input.fire(),
+                                deuteros_gameplay_input.right());
+                            active_native_session_drive.emplace(runtime.generation(),resumed);
+                            // The resource return can advance the pending
+                            // instruction. Poll only the refreshed boundary.
+                            checkpoint = runtime.deuteros_amiga_title_dependency_chain_checkpoint();
                         }
                     }
-                    if(checkpoint->main_stage_loop_graphics){
-                    const auto instruction = checkpoint->main_stage_loop_graphics->pending_read_instruction;
+                    if(checkpoint && checkpoint->main_stage_loop_graphics){
+                    const auto& graphics = *checkpoint->main_stage_loop_graphics;
+                    const auto host_input = eon::deuteros_amiga_outer_host_input(
+                        graphics.next_instruction_address, graphics.pending_read_instruction,
+                        deuteros_gameplay_input.fire(), deuteros_gameplay_input.right());
+                    const auto instruction = graphics.pending_read_instruction;
                     std::uint32_t port = 0;
                     std::uint8_t bit = 0;
                     std::uint8_t value = 0;
-                    if (instruction == 0x217e4) {
-                        // The hash-bound CIA prefix at $217e4 reads and
-                        // rewrites PRA, setting only direction bit 1. Preserve
-                        // the live active-low fire signal on bit 6 so its
-                        // caller-connected local branch sees the same SDL
-                        // input state as the other main-stage poll sites.
-                        port = 0xbfe001;
-                        // The boundary's bit field identifies BSET #1; the
-                        // sampled byte independently carries fire on active-low
-                        // CIAA bit 6.
-                        bit = 1;
-                        value = deuteros_fire_held ? 0x00U : 0x40U;
-                    } else if (instruction == 0x21822) {
-                        port = 0xdff016;
-                        bit = 10;
-                        value = deuteros_right_mouse_held ? 0x00U : 0x04U;
-                    } else if (instruction == 0x2185e || instruction == 0x218be) {
-                        port = 0xbfe001;
-                        bit = 6;
-                        value = deuteros_fire_held ? 0x00U : 0x40U;
+                    std::uint32_t input_instruction = instruction;
+                    if (host_input) {
+                        input_instruction = host_input->instruction;
+                        port = host_input->port;
+                        bit = host_input->bit;
+                        value = host_input->value;
+                    } else if (instruction == 0x21a40) {
+                        static_cast<void>(runtime.observe_deuteros_amiga_disk_transition_input({
+                            0x21a40, 0xbfe001, 6, static_cast<std::uint8_t>(deuteros_gameplay_input.fire() ? 0x00 : 0x40)}));
+                    } else if (instruction == 0x222ac) {
+                        deuteros_fade_waiting = true;
+                        const auto generation = runtime.generation();
+                        std::optional<std::uint64_t> applied_tick;
+                        if (active_deuteros_vblank_tick
+                            && active_deuteros_vblank_tick->first == generation
+                            && active_deuteros_vblank_tick->second.status
+                                == eon::DeuterosAmigaVblankTickStatus::tick_applied)
+                            applied_tick = active_deuteros_vblank_tick->second.tick_index;
+                        // INTREQR bit 5 is sampled once per fresh Eon VBL pulse.
+                        // A pulse predating this wait cannot advance the fade.
+                        if (deuteros_fade_vblank_gate.sample(generation, applied_tick)) {
+                            port = 0xdff01f;
+                            bit = 5;
+                            value = 0x20U;
+                        }
                     }
-                    if (port != 0) {
-                        static_cast<void>(runtime.observe_deuteros_amiga_outer_input({
-                            ++deuteros_outer_input_sequence, instruction, port, bit, value}));
+                    if (port != 0 && checkpoint->last_command_sequence
+                            != std::numeric_limits<std::uint64_t>::max()) {
+                        const auto observed = runtime.observe_deuteros_amiga_outer_input({
+                            checkpoint->last_command_sequence + 1U, input_instruction, port, bit, value});
+                        if (instruction == 0x222ac && observed.accepted)
+                            deuteros_fade_vblank_gate.reset();
                     }
                     }
                 }
             }
+            if (!deuteros_fade_waiting) deuteros_fade_vblank_gate.reset();
         } else {
             active_native_session_drive.reset();
+            deuteros_fade_vblank_gate.reset();
         }
 
         if (!scanner->done()) {
@@ -7063,6 +7715,9 @@ int main(int argc, char** argv) {
             apply_launcher_navigation(source_before_scan);
             if (screen == Screen::menu && !request.platform) focus_menu_card(focused);
         }
+        if (screen == Screen::launching && selected == eon::Game::millennium
+            && millennium_assets && !millennium_preview_texture)
+            create_millennium_textures();
         if (screen == Screen::launching && selected == eon::Game::deuteros
             && runtime.state() == eon::NativeSessionState::deuteros_amiga_opening) {
             const auto advance = runtime.advance(SDL_GetTicks());
@@ -7070,9 +7725,9 @@ int main(int argc, char** argv) {
                 // A scheduler can only be restarted for this already admitted
                 // native opening. Rebuild transient SDL objects from its live
                 // presentation rather than retaining a prior release's ones.
-            create_deuteros_opening_texture();
-            start_deuteros_audio();
-            load_deuteros_external_modern_sequence();
+                create_deuteros_opening_texture();
+                start_deuteros_audio();
+                load_deuteros_external_modern_sequence();
             }
             // The runner owns only scheduler arithmetic and delegates every
             // tick through the native lifecycle controller. A title-boundary
@@ -7101,7 +7756,10 @@ int main(int argc, char** argv) {
                 constexpr int queued_target_bytes = 960 * 2 * static_cast<int>(sizeof(float));
                 constexpr int bytes_per_frame = 2 * static_cast<int>(sizeof(float));
                 int queued = SDL_GetAudioStreamQueued(deuteros_audio_stream);
-                while (queued >= 0 && queued < queued_target_bytes) {
+                // The device may consume data as quickly as it is produced.
+                // Bound refill work so a starved device cannot block input.
+                for (unsigned refill = 0;
+                     refill < 2 && queued >= 0 && queued < queued_target_bytes; ++refill) {
                     const auto missing_frames = static_cast<std::size_t>(
                         (queued_target_bytes - queued + bytes_per_frame - 1) / bytes_per_frame);
                     const auto samples = runtime.render_deuteros_amiga_opening_audio(missing_frames);
@@ -7140,8 +7798,122 @@ int main(int argc, char** argv) {
             }
         }
 
+        const auto pc_speaker = runtime.millennium_dos_pc_speaker_checkpoint();
+        const bool sample_active = runtime.millennium_dos_sibm_sample_playback_active();
+        if (runtime.state() == eon::NativeSessionState::menu
+            || runtime.state() == eon::NativeSessionState::admission_rejected
+            || runtime.state() == eon::NativeSessionState::returning_to_menu) {
+            if (millennium_sample_stream_owned && millennium_audio_stream)
+                static_cast<void>(SDL_ClearAudioStream(millennium_audio_stream));
+            millennium_sample_stream_owned = false;
+            millennium_sample_silent_clock_active = false;
+        }
+        if (sample_active && !millennium_sample_stream_owned) {
+            if (millennium_audio_stream)
+                static_cast<void>(SDL_ClearAudioStream(millennium_audio_stream));
+            millennium_audio_generation.reset();
+            millennium_sample_stream_owned = true;
+        }
+        if (sample_active) {
+            if (!millennium_audio_stream && !millennium_sample_silent_clock_active)
+                start_millennium_audio();
+            if (millennium_audio_stream) {
+                constexpr int queued_target_bytes = 960 * 2 * static_cast<int>(sizeof(float));
+                constexpr int bytes_per_frame = 2 * static_cast<int>(sizeof(float));
+                int queued = SDL_GetAudioStreamQueued(millennium_audio_stream);
+                for (unsigned refill = 0;
+                     refill < 2 && queued >= 0 && queued < queued_target_bytes; ++refill) {
+                    const auto frames = static_cast<std::size_t>(
+                        (queued_target_bytes - queued + bytes_per_frame - 1) / bytes_per_frame);
+                    const auto mono = runtime.render_millennium_dos_sibm_sample_audio(frames);
+                    if (!mono || mono->empty()) break;
+                    std::vector<float> stereo;
+                    stereo.reserve(mono->size() * 2U);
+                    for (const float sample : *mono) {
+                        stereo.push_back(sample);
+                        stereo.push_back(sample);
+                    }
+                    if (!SDL_PutAudioStreamData(millennium_audio_stream, stereo.data(),
+                        static_cast<int>(stereo.size() * sizeof(float)))) {
+                        queued = -1;
+                        break;
+                    }
+                    queued = SDL_GetAudioStreamQueued(millennium_audio_stream);
+                }
+                if (queued < 0) {
+                    std::cerr << "Millennium sample output failed: " << SDL_GetError() << '\n';
+                    SDL_DestroyAudioStream(millennium_audio_stream);
+                    millennium_audio_stream = nullptr;
+                    millennium_sample_silent_tick = SDL_GetTicks();
+                    millennium_sample_silent_clock_active = true;
+                }
+            }
+            if (!millennium_audio_stream) {
+                // Advance the same deterministic sample clock when no audio
+                // device is available, so synchronous DOS playback can finish.
+                const std::uint64_t now = SDL_GetTicks();
+                const auto previous_tick = millennium_sample_silent_clock_active
+                    ? millennium_sample_silent_tick : now;
+                if (now > previous_tick) {
+                    const auto elapsed = std::min<std::uint64_t>(now - previous_tick, 1000);
+                    static_cast<void>(runtime.render_millennium_dos_sibm_sample_audio(
+                        static_cast<std::size_t>(elapsed * 48U)));
+                }
+                millennium_sample_silent_tick = now;
+                millennium_sample_silent_clock_active = true;
+            }
+        } else {
+            millennium_sample_silent_clock_active = false;
+            if (millennium_sample_stream_owned && (!millennium_audio_stream
+                || SDL_GetAudioStreamQueued(millennium_audio_stream) <= 0))
+                millennium_sample_stream_owned = false;
+        }
+        if (!sample_active && !millennium_sample_stream_owned && pc_speaker && pc_speaker->enabled) {
+            if (millennium_audio_generation != pc_speaker->generation) {
+                if (millennium_audio_stream)
+                    static_cast<void>(SDL_ClearAudioStream(millennium_audio_stream));
+                millennium_audio_generation = pc_speaker->generation;
+            }
+            start_millennium_audio();
+            if (millennium_audio_stream) {
+                constexpr int queued_target_bytes = 960 * 2 * static_cast<int>(sizeof(float));
+                constexpr int bytes_per_frame = 2 * static_cast<int>(sizeof(float));
+                int queued = SDL_GetAudioStreamQueued(millennium_audio_stream);
+                // Yield to the event loop even if the device drains every
+                // submitted chunk before the next queue measurement.
+                for (unsigned refill = 0;
+                     refill < 2 && queued >= 0 && queued < queued_target_bytes; ++refill) {
+                    const auto missing_frames = static_cast<std::size_t>(
+                        (queued_target_bytes - queued + bytes_per_frame - 1) / bytes_per_frame);
+                    const auto samples = runtime.render_millennium_dos_pc_speaker_audio(
+                        missing_frames);
+                    if (!samples || samples->empty()) break;
+                    if (!SDL_PutAudioStreamData(millennium_audio_stream, samples->data(),
+                        static_cast<int>(samples->size() * sizeof(float)))) {
+                        std::cerr << "Unable to queue Millennium PC speaker audio: "
+                                  << SDL_GetError() << '\n';
+                        break;
+                    }
+                    queued = SDL_GetAudioStreamQueued(millennium_audio_stream);
+                }
+            }
+        } else if (!sample_active && !millennium_sample_stream_owned && millennium_audio_generation) {
+            if (millennium_audio_stream)
+                static_cast<void>(SDL_ClearAudioStream(millennium_audio_stream));
+            millennium_audio_generation.reset();
+        }
+
         const bool modern = request.presentation == eon::Presentation::modern;
         SDL_SetRenderDrawColor(renderer, modern ? 5 : 0, modern ? 15 : 0, modern ? 27 : 0, 255);
+        // Texture creation may fail during launch. Retry while this game is
+        // visible so a transient renderer failure cannot hide its entire view.
+        const auto presentation_state = runtime.state();
+        if (screen == Screen::launching && selected == eon::Game::deuteros
+            && (presentation_state == eon::NativeSessionState::deuteros_amiga_opening
+                || presentation_state == eon::NativeSessionState::deuteros_amiga_title_stage_boundary
+                || presentation_state == eon::NativeSessionState::deuteros_amiga_title_program_entry
+                || presentation_state == eon::NativeSessionState::deuteros_amiga_title_display_trace_boundary))
+            create_deuteros_opening_texture();
         SDL_RenderClear(renderer);
         if (modern) draw_modern_chrome(renderer);
         SDL_SetRenderDrawColor(renderer, 205, 225, 235, 255);
@@ -7181,6 +7953,8 @@ int main(int argc, char** argv) {
             }};
             for (std::size_t index = 0; index < masthead_stars.size(); ++index) {
                 const auto& star = masthead_stars[index];
+                // Leave the game selection title and its controls clear.
+                if (launcher_page == LauncherPage::games && star.x < 784.0F) continue;
                 SDL_SetRenderDrawColor(renderer,
                     index % 4U == 0 ? 221 : 62,
                     index % 4U == 0 ? 164 : 153,
@@ -7192,62 +7966,63 @@ int main(int argc, char** argv) {
             // The orbital instrument sits in its own clear bay; the folder
             // controls stop short of it so neither the logo nor its rings get
             // covered by a button.
-            SDL_SetRenderDrawColor(renderer, 49, 111, 134, 255);
-            constexpr float tau = 6.28318530718F;
-            constexpr int orbit_segments = 48;
-            for (int segment = 0; segment < orbit_segments; ++segment) {
-                const float a0 = tau * static_cast<float>(segment)
-                    / static_cast<float>(orbit_segments);
-                const float a1 = tau * static_cast<float>(segment + 1)
-                    / static_cast<float>(orbit_segments);
-                SDL_RenderLine(renderer,
-                    1184.0F + std::cos(a0) * 46.0F, 67.0F + std::sin(a0) * 31.0F,
-                    1184.0F + std::cos(a1) * 46.0F, 67.0F + std::sin(a1) * 31.0F);
-            }
-            SDL_SetRenderDrawColor(renderer, 213, 149, 57, 255);
-            SDL_RenderLine(renderer, 1139.0F, 67.0F, 1150.0F, 67.0F);
-            SDL_RenderLine(renderer, 1218.0F, 67.0F, 1229.0F, 67.0F);
-
             if (launcher_page != LauncherPage::games) {
+                SDL_SetRenderDrawColor(renderer, 49, 111, 134, 255);
+                constexpr float tau = 6.28318530718F;
+                constexpr int orbit_segments = 48;
+                for (int segment = 0; segment < orbit_segments; ++segment) {
+                    const float a0 = tau * static_cast<float>(segment)
+                        / static_cast<float>(orbit_segments);
+                    const float a1 = tau * static_cast<float>(segment + 1)
+                        / static_cast<float>(orbit_segments);
+                    SDL_RenderLine(renderer,
+                        1184.0F + std::cos(a0) * 46.0F, 67.0F + std::sin(a0) * 31.0F,
+                        1184.0F + std::cos(a1) * 46.0F, 67.0F + std::sin(a1) * 31.0F);
+                }
+                SDL_SetRenderDrawColor(renderer, 213, 149, 57, 255);
+                SDL_RenderLine(renderer, 1139.0F, 67.0F, 1150.0F, 67.0F);
+                SDL_RenderLine(renderer, 1218.0F, 67.0F, 1229.0F, 67.0F);
                 SDL_SetRenderDrawColor(renderer, 66, 108, 132, 255);
                 SDL_RenderRect(renderer, &masthead_bounds);
-            }
-            if (launcher_page != LauncherPage::games) {
                 SDL_SetRenderDrawColor(renderer, 236, 172, 64, 255);
                 draw_text(renderer, 76.0F, 50.0F, tr("PROJECT EON"));
-            }
-            if (project_eon_logo_texture) {
-                const SDL_FRect logo_bounds{1155.0F, 38.0F, 58.0F, 58.0F};
-                SDL_RenderTexture(renderer, project_eon_logo_texture, nullptr, &logo_bounds);
+                if (project_eon_logo_texture) {
+                    const SDL_FRect logo_bounds{1155.0F, 38.0F, 58.0F, 58.0F};
+                    SDL_RenderTexture(renderer, project_eon_logo_texture, nullptr, &logo_bounds);
+                }
             }
             if (launcher_page == LauncherPage::games) {
+                if (project_eon_logo_texture) {
+                    const SDL_FRect logo_bounds{56.0F, 24.0F, 128.0F, 128.0F};
+                    SDL_RenderTexture(renderer, project_eon_logo_texture, nullptr, &logo_bounds);
+                }
+                SDL_SetRenderDrawColor(renderer, 49, 111, 134, 255);
+                SDL_RenderLine(renderer, 194.0F, 34.0F, 194.0F, 144.0F);
+                SDL_RenderLine(renderer, 784.0F, 34.0F, 784.0F, 144.0F);
                 SDL_SetRenderDrawColor(renderer, 236, 172, 64, 255);
-                draw_text(renderer, 52.0F, 18.0F, tr("PROJECT EON"));
+                draw_heading_text(renderer, 210.0F, 27.0F, tr("PROJECT EON"));
                 SDL_SetRenderDrawColor(renderer, 197, 217, 222, 255);
-                draw_text(renderer, 52.0F, 48.0F, tr("SELECT A GAME"));
+                draw_text(renderer, 212.0F, 73.0F, tr("SELECT A GAME"));
             }
+            const auto [language_bounds, directory_bounds, archive_bounds] = launcher_control_bounds();
             SDL_SetRenderDrawColor(renderer, 24, 55, 88, 255);
-            SDL_RenderFillRect(renderer, &launcher_language_bounds);
-            SDL_SetRenderDrawColor(renderer, 185, 210, 135, 255);
-            SDL_RenderRect(renderer, &launcher_language_bounds);
-            draw_text(renderer, launcher_language_bounds.x + 10.0F,
-                launcher_language_bounds.y + 9.0F,
+            SDL_RenderFillRect(renderer, &language_bounds);
+            SDL_SetRenderDrawColor(renderer, 80, 148, 174, 255);
+            SDL_RenderRect(renderer, &language_bounds);
+            draw_text(renderer, language_bounds.x + 10.0F,
+                language_bounds.y + 9.0F,
                 "< " + tr("LANGUAGE") + ": "
                     + std::string(eon::launcher_language_autonym(request.language)) + " >");
             SDL_SetRenderDrawColor(renderer, 24, 55, 88, 255);
-            SDL_RenderFillRect(renderer, &data_directory_picker_bounds);
-            SDL_SetRenderDrawColor(renderer, 185, 210, 135, 255);
-            SDL_RenderRect(renderer, &data_directory_picker_bounds);
-            draw_text(renderer, data_directory_picker_bounds.x + 10.0F,
-                data_directory_picker_bounds.y + 9.0F,
-                tr("CHOOSE ORIGINAL DATA FOLDER (O)"));
+            SDL_RenderFillRect(renderer, &directory_bounds);
+            SDL_SetRenderDrawColor(renderer, 80, 148, 174, 255);
+            SDL_RenderRect(renderer, &directory_bounds);
+            draw_control_text(renderer, directory_bounds, "CHOOSE ORIGINAL DATA FOLDER (O)");
             SDL_SetRenderDrawColor(renderer, 24, 55, 88, 255);
-            SDL_RenderFillRect(renderer, &data_archive_picker_bounds);
-            SDL_SetRenderDrawColor(renderer, 185, 210, 135, 255);
-            SDL_RenderRect(renderer, &data_archive_picker_bounds);
-            draw_text(renderer, data_archive_picker_bounds.x + 10.0F,
-                data_archive_picker_bounds.y + 9.0F,
-                tr("CHOOSE ORIGINAL ARCHIVE (A)"));
+            SDL_RenderFillRect(renderer, &archive_bounds);
+            SDL_SetRenderDrawColor(renderer, 80, 148, 174, 255);
+            SDL_RenderRect(renderer, &archive_bounds);
+            draw_control_text(renderer, archive_bounds, "CHOOSE ORIGINAL ARCHIVE (A)");
             const auto draw_card_border = [&](const SDL_FRect& bounds, const bool active, const bool enabled) {
                 SDL_SetRenderDrawColor(renderer, active ? 255 : enabled ? 185 : 85,
                     active ? 195 : enabled ? 210 : 90, active ? 80 : enabled ? 135 : 90, 255);
@@ -7262,7 +8037,7 @@ int main(int argc, char** argv) {
                     "<<");
             }
             if (launcher_page == LauncherPage::games) {
-                draw_text(renderer, 64, 160,
+                draw_text(renderer, 64, 174,
                     tr("CLICK A GAME CARD OR USE LEFT/RIGHT, THEN ENTER"));
                 for (std::size_t index = 0; index < cards.size(); ++index) {
                     auto& card = cards[index];
@@ -7377,10 +8152,10 @@ int main(int argc, char** argv) {
                     auto& card = profile_cards[index];
                     if (card.texture) SDL_RenderTexture(renderer, card.texture, nullptr, &card.bounds);
                     draw_card_border(card.bounds, index == static_cast<std::size_t>(focused_profile_card), true);
-                    draw_text(renderer, card.bounds.x + 18, card.bounds.y + card.bounds.h - 46,
+                    draw_text(renderer, card.bounds.x + 18, card.bounds.y + card.bounds.h - 80,
                         tr(card.title));
-                    draw_text(renderer, card.bounds.x + 18, card.bounds.y + card.bounds.h - 22,
-                        tr(card.subtitle));
+                    draw_bounded_text(renderer, card.bounds.x + 18, card.bounds.y + card.bounds.h - 53,
+                        static_cast<int>(card.bounds.w) - 36, 50, card.subtitle);
                 }
                 if (focused_profile_card == 2 && custom_profile_ready) {
                     draw_text(renderer, 64, 530, tr("CUSTOM SETTINGS READY — ENTER / CLICK TO START MODERN"));
@@ -7412,6 +8187,14 @@ int main(int argc, char** argv) {
                     : tr("Scanning in progress. Press D to hide this progress panel."));
             }
         } else {
+            const auto ega_native = runtime.millennium_dos_ega_presentation_state();
+            const auto mcga_native = runtime.millennium_dos_mcga_presentation_state();
+            const bool published_native_game =
+                (selected == eon::Game::deuteros && bool(runtime.deuteros_amiga_main_stage_frame()))
+                || (selected == eon::Game::millennium
+                    && ((ega_native && ega_native->game_active)
+                        || (mcga_native && (mcga_native->game_active || mcga_native->native_dac_active))));
+            if (!published_native_game) {
             draw_text(renderer, 64, 56, tr("LAUNCH REQUEST ACCEPTED"));
             draw_text(renderer, 64, 92, tr("Game: ") + tr(launcher_game_label(selected)));
             draw_text(renderer, 64, 116, tr("Platform: ")
@@ -7419,6 +8202,7 @@ int main(int argc, char** argv) {
             draw_text(renderer, 64, 136, modern ? tr("Presentation: Modern") : tr("Presentation: Original"));
             draw_text(renderer, 64, 156, tr("Original data is present and selected."));
             draw_text(renderer, 64, 180, tr("The simulation is incomplete; no synthetic substitute will run."));
+            }
             if (selected == eon::Game::millennium && millennium_assets
                 && millennium_startup_input && millennium_startup_input->sound_selection_active
                 && millennium_assets->assets.sound_selection_prompt
@@ -7441,14 +8225,18 @@ int main(int argc, char** argv) {
                     draw_text(renderer, 64, 478,
                         tr("The simulation is incomplete; no synthetic substitute will run."));
                 }
-            } else if (selected == eon::Game::millennium && millennium_preview_texture && millennium_assets) {
-                // Input availability proves only TITLES.EXE's local exit path.
-                // Neither DOS EXEC return nor 2200AD startup is observed, so
-                // a GX canvas must never replace the original title frame.
+            } else if (selected == eon::Game::millennium && millennium_assets) {
+                const auto ega_presentation = runtime.millennium_dos_ega_presentation_state();
+                const auto mcga_presentation = runtime.millennium_dos_mcga_presentation_state();
+                const bool game_active = (ega_presentation && ega_presentation->game_active)
+                    || (mcga_presentation && mcga_presentation->game_active);
+                const bool native_surface = game_active
+                    || (mcga_presentation && mcga_presentation->native_dac_active);
+                // Legacy diagnostic panels do not establish original execution.
                 constexpr bool millennium_game_execution_observed = false;
-                SDL_Texture* texture = millennium_texture_for(
+                SDL_Texture* texture = native_surface ? nullptr : millennium_texture_for(
                     modern ? modern_graphics_settings.pixel_reconstruction : PixelReconstruction::off);
-                if (modern && millennium_external_modern_texture && millennium_external_modern_surface) {
+                if (!native_surface && modern && millennium_external_modern_texture && millennium_external_modern_surface) {
                     draw_text(renderer, 64, 202, tr("MODERN TITLE PACK: ")
                         + millennium_external_modern_surface->pack_id + " ("
                         + std::to_string(millennium_external_modern_surface->width) + "x"
@@ -7460,7 +8248,7 @@ int main(int argc, char** argv) {
                         tr("AUTHENTIC DOS HANDOFF - TITLES.EXE -> 2200ad.exe; GX.LIB IMG00 -> IMG01"));
                     draw_text(renderer, 64, 238,
                         tr("ORIGINAL GX CANVAS + READ-ONLY 2200SAVE.I POSITIONAL TABLE"));
-                } else {
+                } else if (!native_surface) {
                     if (millennium_assets->assets.language == "es") {
                         draw_text(renderer, 64, 220,
                             tr("AUTHENTIC SPANISH DOS TITLE - FAT12 TITLE.LIB P00 + VGA RGB6 DAC"));
@@ -7476,51 +8264,236 @@ int main(int argc, char** argv) {
                             : tr("TYPE A CHARACTER: ORIGINAL INT 21h/AH=06h TITLE HANDOFF"));
                     }
                 }
-                SDL_SetTextureScaleMode(texture,
+                if (texture) SDL_SetTextureScaleMode(texture,
                     modern && modern_graphics_settings.smooth_scaling
                         ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
-                const auto preview_bounds = aspect_viewport(64, 250, 576, 400,
-                    modern_graphics_settings);
+                const auto bounds = eon::millennium_frame_viewport(native_surface,
+                    display_aspect_ratios.at(modern_graphics_settings.aspect_ratio_index));
+                const SDL_FRect preview_bounds{bounds.x, bounds.y, bounds.width, bounds.height};
                 if (modern && modern_graphics_settings.frame) draw_modern_surface_frame(renderer, preview_bounds);
-                SDL_RenderTexture(renderer, texture, nullptr, &preview_bounds);
-                if (const auto ega = runtime.millennium_dos_title_compatibility_checkpoint();
-                    ega && ega->title_initialization && ega->title_initialization->eon_ega_draw_caller
-                    && ega->title_initialization->eon_ega_draw_caller
-                        ->eon_function_six_planar_copy_completed
-                    && ega->eon_video_driver && ega->eon_video_function_zero
-                    && ega->eon_virtual_vga_palette
-                    && ega->eon_video_driver->driver_kind
-                        == eon::MillenniumDosVideoDriverKind::ega640
-                    && ega->eon_virtual_vga_palette->generation == ega->generation) {
-                    const auto memory = runtime.native_runtime_memory_checkpoint();
-                    if (memory) {
-                        std::string overlay_error;
-                        const auto rgba = eon::millennium_dos_ega_planar_overlay_rgba(
-                            *memory, ega->eon_virtual_vga_palette->palette, overlay_error);
-                        if (rgba) {
-                            if (millennium_ega_planar_overlay_generation != ega->generation) {
-                                if (millennium_ega_planar_overlay_texture)
-                                    SDL_DestroyTexture(millennium_ega_planar_overlay_texture);
-                                millennium_ega_planar_overlay_texture = SDL_CreateTexture(renderer,
-                                    SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
-                                    640, 200);
-                                millennium_ega_planar_overlay_generation = ega->generation;
-                                if (millennium_ega_planar_overlay_texture) {
-                                    SDL_SetTextureBlendMode(millennium_ega_planar_overlay_texture,
-                                        SDL_BLENDMODE_BLEND);
-                                    SDL_SetTextureScaleMode(millennium_ega_planar_overlay_texture,
-                                        SDL_SCALEMODE_NEAREST);
-                                }
+                if (native_surface) {
+                    // Unknown native pixels must not reveal the static title preview.
+                    Uint8 red = 0, green = 0, blue = 0, alpha = 255;
+                    SDL_GetRenderDrawColor(renderer, &red, &green, &blue, &alpha);
+                    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+                    SDL_RenderFillRect(renderer, &preview_bounds);
+                    SDL_SetRenderDrawColor(renderer, red, green, blue, alpha);
+                } else if (texture) {
+                    SDL_RenderTexture(renderer, texture, nullptr, &preview_bounds);
+                }
+                if (const auto& ega = ega_presentation) {
+                    const auto revision = runtime.native_runtime_display_revision();
+                    if (millennium_ega_planar_overlay_generation != ega->generation) {
+                        if (millennium_ega_planar_overlay_texture)
+                            SDL_DestroyTexture(millennium_ega_planar_overlay_texture);
+                        millennium_ega_planar_overlay_texture = nullptr;
+                        millennium_ega_planar_overlay_generation = ega->generation;
+                        millennium_ega_planar_overlay_revision.reset();
+                        millennium_ega_planar_overlay_palette.reset();
+                    }
+                    auto palette = ega->palette;
+                    if (ega->game_palette) {
+                        auto converted = palette;
+                        bool valid = true;
+                        for (std::size_t i = 0; i < converted.size(); ++i) {
+                            const auto& write = (*ega->game_palette)[i];
+                            const auto color = eon::millennium_dos_ega_attribute_color(write.color_value);
+                            if (write.register_index != i || !color) {
+                                valid = false;
+                                break;
                             }
-                            if (millennium_ega_planar_overlay_texture
-                                && SDL_UpdateTexture(millennium_ega_planar_overlay_texture,
-                                    nullptr, rgba->data(), 640 * 4)) {
-                                SDL_RenderTexture(renderer,
-                                    millennium_ega_planar_overlay_texture, nullptr,
-                                    &preview_bounds);
+                            converted[i] = *color;
+                        }
+                        if (valid) palette = converted;
+                    }
+                    if (revision && (!millennium_ega_planar_overlay_texture
+                        || millennium_ega_planar_overlay_revision != revision
+                        || !millennium_ega_planar_overlay_palette
+                        || *millennium_ega_planar_overlay_palette != palette)) {
+                        const auto memory = runtime.native_runtime_display_cells();
+                        if (memory) {
+                            std::string overlay_error;
+                            const auto rgba = eon::millennium_dos_ega_planar_overlay_rgba(
+                                *memory, palette, overlay_error);
+                            if (rgba) {
+                                if (!millennium_ega_planar_overlay_texture) {
+                                    millennium_ega_planar_overlay_texture = SDL_CreateTexture(renderer,
+                                        SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, 640, 200);
+                                    if (millennium_ega_planar_overlay_texture) {
+                                        SDL_SetTextureBlendMode(millennium_ega_planar_overlay_texture,
+                                            SDL_BLENDMODE_BLEND);
+                                        SDL_SetTextureScaleMode(millennium_ega_planar_overlay_texture,
+                                            SDL_SCALEMODE_NEAREST);
+                                    }
+                                }
+                                if (millennium_ega_planar_overlay_texture
+                                    && SDL_UpdateTexture(millennium_ega_planar_overlay_texture,
+                                        nullptr, rgba->data(), 640 * 4)) {
+                                    millennium_ega_planar_overlay_revision = revision;
+                                    millennium_ega_planar_overlay_palette = palette;
+                                } else {
+                                    millennium_ega_planar_overlay_revision.reset();
+                                }
+                            } else {
+                                millennium_ega_planar_overlay_revision.reset();
                             }
                         }
                     }
+                    if (revision && millennium_ega_planar_overlay_texture
+                        && millennium_ega_planar_overlay_revision == revision
+                        && millennium_ega_planar_overlay_palette
+                        && *millennium_ega_planar_overlay_palette == palette)
+                        SDL_RenderTexture(renderer, millennium_ega_planar_overlay_texture,
+                            nullptr, &preview_bounds);
+                    // The native framebuffer retains the original glyphs.
+                    // Localized cells are composed only on the host surface,
+                    // identically in Original and Modern.
+                    const auto f4_language = eon::canonical_launcher_language(request.language);
+                    if (game_active && f4_language != "en" && f4_language != "en_GB") {
+                        const auto f4 = runtime.millennium_dos_f4_label_presentation();
+                        std::vector<eon::SdlLocalizedTextLabel> labels;
+                        if (f4 && f4->generation == ega->generation) {
+                            const auto rgba6 = [](const auto color) {
+                                const auto expand = [](const std::uint8_t v) {
+                                    return static_cast<std::uint32_t>((v << 2U) | (v >> 4U));
+                                };
+                                return (expand(color.red) << 24U) | (expand(color.green) << 16U)
+                                    | (expand(color.blue) << 8U) | 0xffU;
+                            };
+                            const auto append_label = [&](const auto& cell, const bool list_cell) {
+                                if (!cell.drawn || cell.foreground_index >= palette.size()
+                                    || cell.background_index >= palette.size()) return;
+                                std::string text;
+                                try {
+                                    const auto localized = eon::localize_admitted_game_text(
+                                        eon::Game::millennium, eon::Platform::dos,
+                                        cell.text, request.language, translator);
+                                    auto original = cell.text.original_text;
+                                    while (!original.empty() && original.back() == ' ') original.pop_back();
+                                    if (localized.displayed_text == original) return;
+                                    text = localized.displayed_text;
+                                } catch (const std::runtime_error&) {
+                                    // An unadmitted translation is masked below.
+                                }
+                                const auto width = static_cast<std::uint16_t>(
+                                    std::min<std::size_t>(cell.width, cell.text.source_size * 16U));
+                                labels.push_back({std::move(text), cell.x, cell.y, width, cell.height,
+                                    rgba6(palette[cell.foreground_index]),
+                                    rgba6(palette[cell.background_index])});
+                                // The selected detail panel covers this part of the list.
+                                if (list_cell && f4->selection_active)
+                                    labels.back().occlusion = eon::SdlNativeTextRect{184, 36, 416, 152};
+                            };
+                            for (const auto& cell : f4->labels) append_label(cell, true);
+                            if (f4->preview) append_label(*f4->preview, false);
+                            bool translated_analysis_progress = false;
+                            for (const auto& cell : f4->selected_text) {
+                                if (cell.foreground_index >= palette.size()
+                                    || cell.background_index >= palette.size()) continue;
+                                std::string text;
+                                try {
+                                    const auto localized = eon::localize_admitted_game_text(
+                                        eon::Game::millennium, eon::Platform::dos,
+                                        cell.text, request.language, translator);
+                                    auto original = cell.text.original_text;
+                                    while (!original.empty() && original.back() == ' ') original.pop_back();
+                                    if (localized.displayed_text == original) continue;
+                                    text = localized.displayed_text;
+                                } catch (const std::runtime_error&) {
+                                    // Cover an unadmitted translation without exposing native text.
+                                }
+                                auto width = cell.complete ? cell.width : cell.visible_width;
+                                if (cell.transparent_background && cell.text.id == "millennium.dos.analysis.progress") {
+                                    // The native number and percent sign occupy the last
+                                    // three cells. Keep them in their original positions.
+                                    if (cell.complete) {
+                                        if (text.empty() || text.back() != '%') continue;
+                                        text.pop_back();
+                                        while (!text.empty() && text.back() == ' ') text.pop_back();
+                                    }
+                                    width = std::min<std::uint16_t>(width, 144);
+                                }
+                                if (!width) continue;
+                                labels.push_back({cell.complete ? std::move(text) : std::string{},
+                                    cell.x, cell.y, width, cell.height,
+                                    rgba6(palette[cell.foreground_index]),
+                                    rgba6(palette[cell.background_index]), !cell.complete});
+                                if (cell.transparent_background) {
+                                    // The EG6 glyph preserves the underlying pixels. Restore
+                                    // that preimage before drawing the localized presentation.
+                                    if (cell.background_pixels.size() != static_cast<std::size_t>(cell.width) * cell.height) {
+                                        labels.pop_back();
+                                        continue;
+                                    }
+                                    auto& label = labels.back();
+                                    // EG6 advances through the linear EGA aperture when a
+                                    // glyph crosses the right edge of a scanline.
+                                    label.linear_scanlines = static_cast<unsigned>(cell.x) + width > 640U;
+                                    for (unsigned y = 0; y < cell.height; ++y) {
+                                        const auto first = cell.background_pixels.begin() + y * cell.width;
+                                        label.background_indices.insert(label.background_indices.end(), first, first + width);
+                                    }
+                                    for (std::size_t i = 0; i < label.background_palette.size(); ++i)
+                                        label.background_palette[i] = rgba6(palette[i]);
+                                    if (cell.text.id == "millennium.dos.analysis.progress")
+                                        translated_analysis_progress = true;
+                                }
+                            }
+                            // The original number is drawn after the Progress label.
+                            // Restore its native pixels over the translated presentation.
+                            if (translated_analysis_progress && f4->analysis_digit_patch) {
+                                const auto& patch = *f4->analysis_digit_patch;
+                                labels.push_back({{}, patch.x, patch.y, patch.width, patch.height, 0, 0, true});
+                                labels.back().background_indices = patch.pixels;
+                                for (std::size_t i = 0; i < labels.back().background_palette.size(); ++i)
+                                    labels.back().background_palette[i] = rgba6(palette[i]);
+                            }
+                        }
+                        if (!labels.empty()) {
+                            const bool ready = millennium_f4_text_overlay.draw(renderer, preview_bounds,
+                                640, 200, millennium_f4_fonts, labels);
+                            if (!ready && !millennium_f4_text_overlay_failed)
+                                std::cerr << "Millennium localized F4 labels are unavailable\n";
+                            millennium_f4_text_overlay_failed = !ready;
+                        } else millennium_f4_text_overlay_failed = false;
+                    }
+                }
+                if (const auto& mcga = mcga_presentation) {
+                    if (millennium_mcga_overlay_generation != mcga->generation) {
+                        if (millennium_mcga_overlay_texture) SDL_DestroyTexture(millennium_mcga_overlay_texture);
+                        millennium_mcga_overlay_texture = nullptr;
+                        millennium_mcga_overlay_generation = mcga->generation;
+                        millennium_mcga_overlay_revision.reset();
+                        millennium_mcga_overlay_palette.reset();
+                    }
+                    const auto revision = runtime.native_runtime_display_revision();
+                    if (revision && (!millennium_mcga_overlay_revision
+                        || millennium_mcga_overlay_revision != revision
+                        || !millennium_mcga_overlay_palette || *millennium_mcga_overlay_palette != mcga->palette)) {
+                        millennium_mcga_overlay_revision.reset();
+                        if (const auto memory = runtime.native_runtime_display_cells()) {
+                            std::string overlay_error;
+                            const auto rgba = eon::millennium_dos_mcga_overlay_rgba(*memory, mcga->palette, overlay_error);
+                            if (rgba) {
+                                if (!millennium_mcga_overlay_texture) {
+                                    millennium_mcga_overlay_texture = SDL_CreateTexture(renderer,
+                                        SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, 320, 200);
+                                    if (millennium_mcga_overlay_texture) {
+                                        SDL_SetTextureBlendMode(millennium_mcga_overlay_texture, SDL_BLENDMODE_BLEND);
+                                        SDL_SetTextureScaleMode(millennium_mcga_overlay_texture, SDL_SCALEMODE_NEAREST);
+                                    }
+                                }
+                                if (millennium_mcga_overlay_texture && SDL_UpdateTexture(
+                                    millennium_mcga_overlay_texture, nullptr, rgba->data(), 320 * 4)) {
+                                    millennium_mcga_overlay_revision = revision;
+                                    millennium_mcga_overlay_palette = mcga->palette;
+                                }
+                            }
+                        }
+                    }
+                    if (revision && millennium_mcga_overlay_texture && millennium_mcga_overlay_revision == revision
+                        && millennium_mcga_overlay_palette && *millennium_mcga_overlay_palette == mcga->palette)
+                        SDL_RenderTexture(renderer, millennium_mcga_overlay_texture, nullptr, &preview_bounds);
                 }
                 if (modern && modern_graphics_settings.scanlines) draw_scanlines(renderer, preview_bounds);
                 if (modern) draw_modern_preset_overlay(renderer, preview_bounds,
@@ -7690,7 +8663,8 @@ int main(int argc, char** argv) {
                           << "  <- / ->";
                     draw_text(renderer, 610, 496, pager.str());
                 }
-                draw_text(renderer, 64, 680, request.game ? tr("ESC: QUIT") : tr("ESC: BACK TO MENU"));
+                if (!native_surface)
+                    draw_text(renderer, 64, 680, request.game ? tr("ESC: QUIT") : tr("ESC: BACK TO MENU"));
             } else if (selected == eon::Game::millennium && active_platform
                 && *active_platform != eon::Platform::dos) {
                 draw_text(renderer, 64, 220,
@@ -7794,7 +8768,7 @@ int main(int argc, char** argv) {
                         tr("STATIC BOOT EVIDENCE ONLY — NO XBIOS, RAW READ, STATE SELECTION, TITLE, OR GAMEPLAY."));
                 }
                 draw_text(renderer, 64, 680, request.game ? tr("ESC: QUIT") : tr("ESC: BACK TO MENU"));
-            } else if (selected == eon::Game::deuteros && preview_texture) {
+            } else if (selected == eon::Game::deuteros) {
                 // The active opening and its post-handoff title evidence are
                 // copied through the native-session firewall.  In particular,
                 // this renderer never inspects the coordinator-owned VM or
@@ -7805,362 +8779,535 @@ int main(int argc, char** argv) {
                 // clipped, or unavailable SDL texture affect native progress.
                 const auto opening = runtime.deuteros_amiga_opening_presentation();
                 const auto title_stage = runtime.deuteros_amiga_title_stage_boundary();
-                const auto title_surface = runtime.deuteros_amiga_title_planar_surface();
-                const auto bootstrap_frame = runtime.deuteros_amiga_bootstrap_frame();
                 const auto main_stage_frame = runtime.deuteros_amiga_main_stage_frame();
+                // Once the main stage publishes a frame, its pixels take
+                // precedence over the earlier sparse title surface.
+                const auto title_surface = main_stage_frame
+                    ? std::optional<eon::DeuterosAmigaTitlePlanarSurfaceSnapshot>{}
+                    : [&] {
+                        auto prompt = runtime.deuteros_amiga_localized_language_prompt_surface(
+                            request.language, translator);
+                        if (prompt) return prompt;
+                        auto localized = runtime.deuteros_amiga_localized_initializer_title_surface(
+                            request.language, translator);
+                        return localized ? localized : runtime.deuteros_amiga_title_planar_surface();
+                    }();
+                // The bootstrap frame owns large pixel buffers. Once a newer
+                // frame or title surface is selected, it cannot be presented.
+                const auto bootstrap_frame = main_stage_frame || title_surface
+                    ? std::optional<eon::DeuterosAmigaBootstrapFrameSnapshot>{}
+                    : runtime.deuteros_amiga_bootstrap_frame();
                 if (!opening && !title_stage && !title_surface && !bootstrap_frame
                     && !main_stage_frame) {
                     draw_text(renderer, 64, 220, request.game ? tr("ESC: QUIT") : tr("ESC: BACK TO MENU"));
-                    continue;
-                }
-                const auto source_tick = opening ? opening->checkpoint.tick
-                    : deuteros_preview_source_tick.value_or(0);
-                if (opening && (!deuteros_preview_source_tick
-                        || *deuteros_preview_source_tick != source_tick)) {
-                    deuteros_preview_rgba = opening->rgba_frame;
-                    deuteros_preview_source_tick = source_tick;
-                    if (deuteros_preview_rgba) {
-                        SDL_UpdateTexture(preview_texture, nullptr, deuteros_preview_rgba->data(),
-                            eon::DeuterosAmigaFrame::width * 4);
+                } else {
+                    const auto source_tick = opening ? opening->checkpoint.tick
+                        : deuteros_preview_source_tick.value_or(0);
+                    if (opening && (!deuteros_preview_source_tick
+                            || *deuteros_preview_source_tick != source_tick)) {
+                        deuteros_preview_rgba = opening->rgba_frame;
+                        create_deuteros_opening_texture();
+                        // Retry the same frame if SDL could not upload it. The
+                        // opening can remain on one tick while waiting for input.
+                        if (preview_texture && deuteros_preview_rgba && SDL_UpdateTexture(preview_texture, nullptr,
+                                deuteros_preview_rgba->data(), eon::DeuterosAmigaFrame::width * 4))
+                            deuteros_preview_source_tick = source_tick;
                     }
-                }
-                const auto& frame = deuteros_preview_rgba;
-                if (title_surface && (!deuteros_title_planar_generation
-                        || *deuteros_title_planar_generation
-                            != title_surface->last_command_generation
-                        || !deuteros_title_planar_memory_checksum
-                        || *deuteros_title_planar_memory_checksum
-                            != title_surface->runtime_memory_checksum)) {
-                    if (!deuteros_title_planar_texture) {
-                        deuteros_title_planar_texture = SDL_CreateTexture(renderer,
-                            SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
-                            title_surface->width, title_surface->height);
-                        if (deuteros_title_planar_texture
-                            && !SDL_SetTextureBlendMode(
-                                deuteros_title_planar_texture, SDL_BLENDMODE_BLEND)) {
-                            std::cerr << "Unable to enable sparse Deuteros title alpha: "
-                                      << SDL_GetError() << '\n';
-                            SDL_DestroyTexture(deuteros_title_planar_texture);
-                            deuteros_title_planar_texture = nullptr;
-                        }
-                    }
-                    if (deuteros_title_planar_texture
-                        && SDL_UpdateTexture(deuteros_title_planar_texture, nullptr,
-                            title_surface->rgba.data(), title_surface->width * 4)) {
-                        deuteros_title_planar_generation =
-                            title_surface->last_command_generation;
-                        deuteros_title_planar_memory_checksum =
-                            title_surface->runtime_memory_checksum;
-                    } else if (deuteros_title_planar_texture) {
-                        std::cerr << "Unable to update sparse Deuteros title texture: "
-                                  << SDL_GetError() << '\n';
-                    }
-                }
-                const auto update_native_frame_texture = [&](const auto& native_frame,
-                    const std::uint64_t memory_identity) {
-                    if (deuteros_bootstrap_frame_generation
-                        && *deuteros_bootstrap_frame_generation == native_frame.generation
-                        && deuteros_native_frame_memory_identity
-                        && *deuteros_native_frame_memory_identity
-                            == memory_identity) return;
-                    if (!deuteros_bootstrap_frame_texture) {
-                        deuteros_bootstrap_frame_texture = SDL_CreateTexture(renderer,
-                            SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
-                            native_frame.width, native_frame.height);
-                    }
-                    if (deuteros_bootstrap_frame_texture
-                        && SDL_UpdateTexture(deuteros_bootstrap_frame_texture, nullptr,
-                            native_frame.rgba.data(), native_frame.width * 4)) {
-                        deuteros_bootstrap_frame_generation = native_frame.generation;
-                        deuteros_native_frame_memory_identity = memory_identity;
-                    } else if (deuteros_bootstrap_frame_texture) {
-                        std::cerr << "Unable to update Deuteros native frame texture: "
-                                  << SDL_GetError() << '\n';
-                    }
-                };
-                if (main_stage_frame) {
-                    update_native_frame_texture(*main_stage_frame,
-                        main_stage_frame->runtime_memory_revision);
-                } else if (bootstrap_frame && (!deuteros_bootstrap_frame_generation
-                        || *deuteros_bootstrap_frame_generation != bootstrap_frame->generation
-                        || !deuteros_native_frame_memory_identity
-                        || *deuteros_native_frame_memory_identity
-                            != bootstrap_frame->runtime_memory_checksum)) {
-                    update_native_frame_texture(*bootstrap_frame,
-                        bootstrap_frame->runtime_memory_checksum);
-                }
-                if (opening) {
-                    draw_text(renderer, 64, 220, tr("AUTHENTIC AMIGA OPENING - ORIGINAL CHANNEL PROGRAM + PALETTE"));
-                    draw_text(renderer, 64, 238, tr("HOLD SPACE / ENTER: ORIGINAL INPUT SIGNAL"));
-                    draw_text(renderer, 64, 252, tr("PAULA: ORIGINAL PCM + PERIOD + VOLUME (FIRST DMA PASS)"));
-                }
-                // Machine-state telemetry is deliberately notation-only: it
-                // makes the recovered 50 Hz opening observable without
-                // naming a title/menu action or creating a host control.
-                std::ostringstream opening_provenance;
-                if (opening) {
-                    opening_provenance << "T=" << opening->checkpoint.tick
-                                      << "; VBL=0x" << std::hex << opening->checkpoint.vblank_counter
-                                      << "; PAL=" << std::dec << opening->palette_index
-                                      << "; CH=" << opening->active_channel_count
-                                      << "; $2171e=" << (opening->checkpoint.input_gate ? 1 : 0)
-                                      << "; H=" << (deuteros_fire_held ? 1 : 0)
-                                      << "; A=" << (deuteros_opening_input_accepted ? 1 : 0);
-                    draw_text(renderer, 760, 238, opening_provenance.str());
-                }
-                if (deuteros_title_resource) {
-                    std::ostringstream handoff;
-                    handoff << std::hex << *deuteros_title_resource;
-                    draw_text(renderer, 64, 268, tr("ORIGINAL TITLE HANDOFF: RESOURCE 0x")
-                        + handoff.str()
-                        + "; "
-                        + tr("TITLE-STAGE EXECUTION IS NOT YET RECOVERED; NO TITLE SCREEN IS FABRICATED"));
-                }
-                if (title_stage) {
-                    std::ostringstream provenance;
-                    provenance << tr("AUTHENTIC TITLE STAGE READY") << ": ADF +0x" << std::hex
-                               << title_stage->stage.disk_offset << "; 0x"
-                               << title_stage->stage.length << " -> RAM 0x"
-                               << title_stage->stage.destination << "; 0x"
-                               << title_stage->stage.entry_address;
-                    draw_text(renderer, 64, 284, provenance.str());
-                    draw_text(renderer, 64, 298,
-                        tr("TITLE-STAGE EXECUTION IS NOT YET RECOVERED; NO TITLE SCREEN IS FABRICATED"));
-                    draw_text(renderer, 64, 312,
-                        tr("ORIGINAL TITLE STAGE SHA-256: ") + title_stage->original_sha256);
-                    // This compact row is machine-state provenance, not
-                    // launcher prose or a simulated title display. These
-                    // are the only caller-proven title writes before the
-                    // unresolved Exec read, followed by its local A7 setup.
-                    const auto& prefix_state = title_stage->entry_prefix_state;
-                    const auto& exec_prelude = title_stage->exec_prelude;
-                    std::ostringstream prefix_provenance;
-                    prefix_provenance << "0x" << std::hex << prefix_state.writes[0].address
-                                      << ".w=0x" << prefix_state.writes[0].value
-                                      << "; 0x" << prefix_state.writes[1].address
-                                      << ".b=0x" << prefix_state.writes[1].value
-                                      << "; A7=0x" << exec_prelude.stack_pointer_value;
-                    draw_text(renderer, 64, 326, prefix_provenance.str());
-                    std::ostringstream vblank_provenance;
-                    if (active_deuteros_vblank_tick
-                        && active_deuteros_vblank_tick->first == runtime.snapshot().generation) {
-                        const auto& tick = active_deuteros_vblank_tick->second;
-                        if (tick.status == eon::DeuterosAmigaVblankTickStatus::tick_applied) {
-                            vblank_provenance << "VBL=" << tick.tick_index << " APPLIED $2079e=0x"
-                                << std::hex << tick.counter_after;
-                            if (tick.audio_service_dispatched) {
-                                vblank_provenance << "; $22bea INTENT="
-                                    << std::hex << tick.audio_dma_write_intents[0] << "/"
-                                    << tick.audio_dma_write_intents[1];
-                            }
-                        } else if (tick.status == eon::DeuterosAmigaVblankTickStatus::pending_audio_service) {
-                            vblank_provenance << "VBL=" << tick.tick_index << " WAIT $22bea @0x"
-                                << std::hex << tick.stop_before_address;
-                        } else if (tick.status == eon::DeuterosAmigaVblankTickStatus::waiting_for_registration) {
-                            vblank_provenance << "VBL=WAIT REGISTRATION";
-                        } else if (tick.status == eon::DeuterosAmigaVblankTickStatus::stale_generation) {
-                            vblank_provenance << "VBL=STALE GENERATION";
-                        } else {
-                            vblank_provenance << "VBL=STOP";
-                        }
-                    } else {
-                        vblank_provenance << "VBL=WAIT REGISTRATION";
-                    }
-                    draw_text(renderer, 64, 338, vblank_provenance.str());
-                    const auto& palette = title_stage->graphics_setup_palette;
-                    for (std::size_t index = 0; index < palette.size(); ++index) {
-                        const auto& color = palette[index];
-                        SDL_SetRenderDrawColor(renderer, color.red, color.green, color.blue, 255);
-                        const SDL_FRect swatch{520.0F + static_cast<float>(index) * 14.0F,
-                            326.0F, 14.0F, 14.0F};
-                        SDL_RenderFillRect(renderer, &swatch);
-                        SDL_SetRenderDrawColor(renderer, 205, 225, 235, 255);
-                        SDL_RenderRect(renderer, &swatch);
-                    }
-                }
-                if (title_stage && title_stage->alternate_renderer_trace) {
-                    const auto& trace = *title_stage->alternate_renderer_trace;
-                    draw_text(renderer, 64, title_stage ? 356 : 284, tr("ORIGINAL $20580 STREAM: +0x")
-                        + [&] { std::ostringstream stream; stream << std::hex << trace.stream_offset;
-                            return stream.str(); }()
-                        + " - " + std::to_string(trace.glyph_codes.size()));
-                }
-                if (title_surface) {
-                    draw_text(renderer, 64, 220, tr("ORIGINAL") + " " +
-                        std::to_string(title_surface->decoded_pixel_count) + "/64000");
-                    std::ostringstream surface_provenance;
-                    surface_provenance << "GEN=" << title_surface->last_command_generation
-                        << "; PATCH=" << title_surface->applied_patch_count
-                        << "; PLANE-BYTES=" << title_surface->initialized_plane_byte_count;
-                    draw_text(renderer, 64, 238, surface_provenance.str());
-                } else if (main_stage_frame) {
-                    std::ostringstream frame_provenance;
-                    frame_provenance << "FRAME=" << main_stage_frame->frame_counter
-                        << "; GEN=" << main_stage_frame->generation
-                        << "; PLANAR=" << main_stage_frame->planar_sha256.substr(0, 16);
-                    draw_text(renderer, 64, 238, frame_provenance.str());
-                }
-                SDL_Texture* texture = title_surface ? deuteros_title_planar_texture
-                    : (main_stage_frame || bootstrap_frame)
-                        ? deuteros_bootstrap_frame_texture : preview_texture;
-                if (modern && !title_surface && !bootstrap_frame && !main_stage_frame) {
-                    if (SDL_Texture* external = refresh_deuteros_external_modern_texture(source_tick,
-                            title_stage.has_value())) {
-                        texture = external;
-                        const auto& surface = *deuteros_external_modern_surface;
-                        draw_text(renderer, 64, title_stage ? 342 : 284,
-                            tr("MODERN") + " " + surface.pack_id + " ("
-                            + std::to_string(surface.width) + "x" + std::to_string(surface.height)
-                            + "; " + surface.provenance + "; T=1-82)");
-                    }
-                }
-                if ((title_surface || bootstrap_frame || texture == preview_texture || main_stage_frame) && modern
-                    && modern_graphics_settings.pixel_reconstruction != PixelReconstruction::off
-                    && (title_surface || bootstrap_frame || frame || main_stage_frame)) {
-                    if (const auto release = resolve_active_release(eon::Game::deuteros)) {
-                        const auto reconstruction_tick = title_surface
-                            ? title_surface->last_command_generation
-                            : bootstrap_frame ? bootstrap_frame->generation
-                            : main_stage_frame ? main_stage_frame->generation : source_tick;
-                        const auto reconstruction_revision = title_surface
-                            ? title_surface->runtime_memory_checksum
-                                ^ (title_surface->applied_patch_count * 0x9e3779b97f4a7c15ULL)
-                                ^ std::hash<std::string>{}(title_surface->palette_rgb4_sha256)
-                            : bootstrap_frame ? bootstrap_frame->runtime_memory_checksum
-                            : main_stage_frame ? main_stage_frame->runtime_memory_revision : 0;
-                        const eon::ModernReconstructionCacheKey requested_key{release->sha256,
-                            title_surface ? "deuteros.amiga.title-surface"
-                                : bootstrap_frame ? "deuteros.amiga.bootstrap-frame"
-                                : main_stage_frame ? "deuteros.amiga.main-stage" : "deuteros.amiga.opening",
-                            reconstruction_tick,
-                            modern_graphics_settings.pixel_reconstruction,
-                            reconstruction_revision};
-                        // A new source tick, release or F10 reconstruction mode
-                        // has different dimensions/pixels. The pipeline revokes
-                        // its CPU surface first; SDL follows that exact key
-                        // boundary rather than treating texture existence as
-                        // cache validity.
-                        if (modern_preview_texture && !deuteros_modern_pipeline.matches(requested_key)) {
-                            SDL_DestroyTexture(modern_preview_texture);
-                            modern_preview_texture = nullptr;
-                        }
-                        const auto source_rgba = title_surface
-                            ? std::span<const std::uint8_t>(title_surface->rgba)
-                            : bootstrap_frame ? std::span<const std::uint8_t>(bootstrap_frame->rgba)
-                            : main_stage_frame ? std::span<const std::uint8_t>(main_stage_frame->rgba)
-                                : std::span<const std::uint8_t>(*frame);
-                        const auto source_width = title_surface ? int(title_surface->width)
-                            : bootstrap_frame ? int(bootstrap_frame->width)
-                            : main_stage_frame ? int(main_stage_frame->width)
-                                : eon::DeuterosAmigaFrame::width;
-                        const auto source_height = title_surface ? int(title_surface->height)
-                            : bootstrap_frame ? int(bootstrap_frame->height)
-                            : main_stage_frame ? int(main_stage_frame->height)
-                                : eon::DeuterosAmigaFrame::height;
-                        const auto* enhanced = deuteros_modern_pipeline.resolve(requested_key,
-                            source_rgba, source_width, source_height);
-                        if (enhanced) {
-                            if (!modern_preview_texture) {
-                                modern_preview_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
-                                    SDL_TEXTUREACCESS_STREAMING, enhanced->width, enhanced->height);
-                            }
-                            if (modern_preview_texture && SDL_UpdateTexture(modern_preview_texture, nullptr,
-                                    enhanced->rgba.data(), enhanced->width * 4)) {
-                                texture = modern_preview_texture;
-                            } else if (modern_preview_texture) {
-                                std::cerr << "Unable to update transient Modern Deuteros texture: "
+                    const auto& frame = deuteros_preview_rgba;
+                    if (title_surface && (!deuteros_title_planar_generation
+                            || *deuteros_title_planar_generation
+                                != title_surface->last_command_generation
+                            || !deuteros_title_planar_memory_checksum
+                            || *deuteros_title_planar_memory_checksum
+                                != title_surface->runtime_memory_checksum
+                            || deuteros_title_planar_palette_sha256 != title_surface->palette_rgb4_sha256)) {
+                        if (!deuteros_title_planar_texture) {
+                            deuteros_title_planar_texture = SDL_CreateTexture(renderer,
+                                SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+                                title_surface->width, title_surface->height);
+                            if (deuteros_title_planar_texture
+                                && !SDL_SetTextureBlendMode(
+                                    deuteros_title_planar_texture, SDL_BLENDMODE_BLEND)) {
+                                std::cerr << "Unable to enable sparse Deuteros title alpha: "
                                           << SDL_GetError() << '\n';
+                                SDL_DestroyTexture(deuteros_title_planar_texture);
+                                deuteros_title_planar_texture = nullptr;
                             }
-                        } else if (deuteros_modern_pipeline.failure()) {
-                            std::cerr << "Modern Deuteros reconstruction rejected: "
-                                      << *deuteros_modern_pipeline.failure() << '\n';
+                        }
+                        if (deuteros_title_planar_texture
+                            && SDL_UpdateTexture(deuteros_title_planar_texture, nullptr,
+                                title_surface->rgba.data(), title_surface->width * 4)) {
+                            deuteros_title_planar_generation =
+                                title_surface->last_command_generation;
+                            deuteros_title_planar_memory_checksum =
+                                title_surface->runtime_memory_checksum;
+                            deuteros_title_planar_palette_sha256 = title_surface->palette_rgb4_sha256;
+                        } else if (deuteros_title_planar_texture) {
+                            std::cerr << "Unable to update sparse Deuteros title texture: "
+                                      << SDL_GetError() << '\n';
                         }
                     }
-                }
-                if (texture) SDL_SetTextureScaleMode(texture,
-                    modern && modern_graphics_settings.smooth_scaling
-                        ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
-                // Keep the original pixels intact while allowing the extra
-                // provenance boundary to remain visible after title handoff.
-                const auto preview_bounds = aspect_viewport(64,
-                    title_stage || title_surface || bootstrap_frame || main_stage_frame ? 350.0F
-                        : deuteros_title_resource ? 306.0F : 274.0F,
-                    576, title_stage || title_surface || bootstrap_frame || main_stage_frame ? 350.0F : 400.0F,
-                    modern_graphics_settings);
-                if (modern && modern_graphics_settings.frame) draw_modern_surface_frame(renderer, preview_bounds);
-                if (texture) SDL_RenderTexture(renderer, texture, nullptr, &preview_bounds);
-                if (modern && modern_graphics_settings.scanlines) draw_scanlines(renderer, preview_bounds);
-                if (modern) draw_modern_preset_overlay(renderer, preview_bounds,
-                    modern_graphics_settings.preset, modern_graphics_settings.reduced_motion);
-                // The recovered mouse routine supplies exact MoveSprite
-                // coordinates, and its hash-locked source supplies the
-                // 16x12 two-bit cursor shape. Modern draws an Eon-colored
-                // software cursor from those pixels; the live ViewPort,
-                // sprite tables and original sprite palette remain unknown.
-                // Original remains the recovered pixels only.
-                if (modern && title_stage && deuteros_modern_selection_guide) {
-                    const auto& selection = *deuteros_modern_selection_guide;
-                    if (selection.selection_count != 0
-                        && selection.stop_before_address == selection.graphics_call_address
-                        && selection.graphics_call_address == 0x201b6
-                        && selection.graphics_vector == -0x1aa
-                        && selection.graphics_d0 < eon::DeuterosAmigaFrame::width
-                        && selection.graphics_d1 < eon::DeuterosAmigaFrame::height) {
-                        const float pixel_width = preview_bounds.w
-                            / eon::DeuterosAmigaFrame::width;
-                        const float pixel_height = preview_bounds.h
-                            / eon::DeuterosAmigaFrame::height;
-                        SDL_SetRenderDrawColor(renderer, 72, 255, 210, 230);
-                        for (std::size_t row = 0;
-                             row < selection.modern_sprite_pixel_rows.size(); ++row) {
-                            const auto destination_y = static_cast<std::size_t>(
-                                selection.graphics_d1) + row;
-                            if (destination_y >= eon::DeuterosAmigaFrame::height) continue;
-                            const auto visible_columns = std::min<std::size_t>(16U,
-                                eon::DeuterosAmigaFrame::width - selection.graphics_d0);
-                            std::size_t x = 0;
-                            while (x < visible_columns) {
-                                const auto pixel_code = [&](const std::size_t column) {
-                                    return (selection.modern_sprite_pixel_rows[row]
-                                        >> ((15U - column) * 2U)) & 0x03U;
-                                };
-                                if (pixel_code(x) == 0U) {
-                                    ++x;
-                                    continue;
+                    const auto update_native_frame_texture = [&](const auto& native_frame,
+                        const std::uint64_t memory_identity, const std::string& rgba_identity) {
+                        if (deuteros_bootstrap_frame_generation
+                            && *deuteros_bootstrap_frame_generation == native_frame.generation
+                            && deuteros_native_frame_memory_identity
+                            && *deuteros_native_frame_memory_identity
+                                == memory_identity
+                            && deuteros_native_frame_rgba_identity == rgba_identity) return;
+                        if (!deuteros_bootstrap_frame_texture) {
+                            deuteros_bootstrap_frame_texture = SDL_CreateTexture(renderer,
+                                SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+                                native_frame.width, native_frame.height);
+                            if (deuteros_bootstrap_frame_texture
+                                && !SDL_SetTextureBlendMode(deuteros_bootstrap_frame_texture, SDL_BLENDMODE_BLEND)) {
+                                SDL_DestroyTexture(deuteros_bootstrap_frame_texture);
+                                deuteros_bootstrap_frame_texture = nullptr;
+                            }
+                        }
+                        if (deuteros_bootstrap_frame_texture
+                            && SDL_UpdateTexture(deuteros_bootstrap_frame_texture, nullptr,
+                                native_frame.rgba.data(), native_frame.width * 4)) {
+                            deuteros_bootstrap_frame_generation = native_frame.generation;
+                            deuteros_native_frame_memory_identity = memory_identity;
+                            deuteros_native_frame_rgba_identity = rgba_identity;
+                        } else if (deuteros_bootstrap_frame_texture) {
+                            std::cerr << "Unable to update Deuteros native frame texture: "
+                                      << SDL_GetError() << '\n';
+                        }
+                    };
+                    if (main_stage_frame) {
+                        update_native_frame_texture(*main_stage_frame,
+                            main_stage_frame->runtime_memory_revision, main_stage_frame->rgba_sha256);
+                    } else if (bootstrap_frame) {
+                        update_native_frame_texture(*bootstrap_frame,
+                            bootstrap_frame->runtime_memory_checksum, bootstrap_frame->rgba_sha256);
+                    }
+                    if (opening) {
+                        draw_text(renderer, 64, 220, tr("AUTHENTIC AMIGA OPENING - ORIGINAL CHANNEL PROGRAM + PALETTE"));
+                        draw_text(renderer, 64, 238, tr("HOLD SPACE / ENTER: ORIGINAL INPUT SIGNAL"));
+                        draw_text(renderer, 64, 252, tr("PAULA: ORIGINAL PCM + PERIOD + VOLUME (FIRST DMA PASS)"));
+                    }
+                    // Machine-state telemetry is deliberately notation-only: it
+                    // makes the recovered 50 Hz opening observable without
+                    // naming a title/menu action or creating a host control.
+                    std::ostringstream opening_provenance;
+                    if (opening) {
+                        opening_provenance << "T=" << opening->checkpoint.tick
+                                          << "; VBL=0x" << std::hex << opening->checkpoint.vblank_counter
+                                          << "; PAL=" << std::dec << opening->palette_index
+                                          << "; CH=" << opening->active_channel_count
+                                          << "; $2171e=" << (opening->checkpoint.input_gate ? 1 : 0)
+                                          << "; H=" << (deuteros_fire_held ? 1 : 0)
+                                          << "; A=" << (deuteros_opening_input_accepted ? 1 : 0);
+                        draw_text(renderer, 760, 238, opening_provenance.str());
+                    }
+                    if (deuteros_title_resource) {
+                        std::ostringstream handoff;
+                        handoff << std::hex << *deuteros_title_resource;
+                        draw_text(renderer, 64, 268, tr("ORIGINAL TITLE HANDOFF: RESOURCE 0x")
+                            + handoff.str()
+                            + "; "
+                            + tr("TITLE-STAGE EXECUTION IS NOT YET RECOVERED; NO TITLE SCREEN IS FABRICATED"));
+                    }
+                    if (title_stage) {
+                        std::ostringstream provenance;
+                        provenance << tr("AUTHENTIC TITLE STAGE READY") << ": ADF +0x" << std::hex
+                                   << title_stage->stage.disk_offset << "; 0x"
+                                   << title_stage->stage.length << " -> RAM 0x"
+                                   << title_stage->stage.destination << "; 0x"
+                                   << title_stage->stage.entry_address;
+                        draw_text(renderer, 64, 284, provenance.str());
+                        draw_text(renderer, 64, 298,
+                            tr("TITLE-STAGE EXECUTION IS NOT YET RECOVERED; NO TITLE SCREEN IS FABRICATED"));
+                        draw_text(renderer, 64, 312,
+                            tr("ORIGINAL TITLE STAGE SHA-256: ") + title_stage->original_sha256);
+                        // This compact row is machine-state provenance, not
+                        // launcher prose or a simulated title display. These
+                        // are the only caller-proven title writes before the
+                        // unresolved Exec read, followed by its local A7 setup.
+                        const auto& prefix_state = title_stage->entry_prefix_state;
+                        const auto& exec_prelude = title_stage->exec_prelude;
+                        std::ostringstream prefix_provenance;
+                        prefix_provenance << "0x" << std::hex << prefix_state.writes[0].address
+                                          << ".w=0x" << prefix_state.writes[0].value
+                                          << "; 0x" << prefix_state.writes[1].address
+                                          << ".b=0x" << prefix_state.writes[1].value
+                                          << "; A7=0x" << exec_prelude.stack_pointer_value;
+                        draw_text(renderer, 64, 326, prefix_provenance.str());
+                        std::ostringstream vblank_provenance;
+                        if (active_deuteros_vblank_tick
+                            && active_deuteros_vblank_tick->first == runtime.generation()) {
+                            const auto& tick = active_deuteros_vblank_tick->second;
+                            if (tick.status == eon::DeuterosAmigaVblankTickStatus::tick_applied) {
+                                vblank_provenance << "VBL=" << tick.tick_index << " APPLIED $2079e=0x"
+                                    << std::hex << tick.counter_after;
+                                if (tick.audio_service_dispatched) {
+                                    vblank_provenance << "; $22bea INTENT="
+                                        << std::hex << tick.audio_dma_write_intents[0] << "/"
+                                        << tick.audio_dma_write_intents[1];
                                 }
-                                const auto run_start = x;
-                                const auto color_code = pixel_code(x);
-                                do {
-                                    ++x;
-                                } while (x < visible_columns
-                                    && pixel_code(x) == color_code);
-                                const SDL_FRect pixel_run{
-                                    preview_bounds.x
-                                        + (static_cast<float>(selection.graphics_d0)
-                                            + static_cast<float>(run_start)) * pixel_width,
-                                    preview_bounds.y
-                                        + static_cast<float>(destination_y) * pixel_height,
-                                    static_cast<float>(x - run_start) * pixel_width,
-                                    pixel_height};
-                                // Keep the admitted sprite's two-plane color
-                                // codes in Modern mode instead of painting
-                                // every opaque pixel with one Eon accent.
-                                constexpr std::array<std::array<std::uint8_t, 3>, 4>
-                                    modern_cursor_palette{{
-                                        {{0, 0, 0}}, {{238, 232, 198}},
-                                        {{86, 112, 132}}, {{224, 132, 72}},
-                                    }};
-                                const auto& color = modern_cursor_palette[color_code];
-                                SDL_SetRenderDrawColor(renderer, color[0], color[1],
-                                    color[2], 235);
-                                SDL_RenderFillRect(renderer, &pixel_run);
+                            } else if (tick.status == eon::DeuterosAmigaVblankTickStatus::pending_audio_service) {
+                                vblank_provenance << "VBL=" << tick.tick_index << " WAIT $22bea @0x"
+                                    << std::hex << tick.stop_before_address;
+                            } else if (tick.status == eon::DeuterosAmigaVblankTickStatus::waiting_for_registration) {
+                                vblank_provenance << "VBL=WAIT REGISTRATION";
+                            } else if (tick.status == eon::DeuterosAmigaVblankTickStatus::stale_generation) {
+                                vblank_provenance << "VBL=STALE GENERATION";
+                            } else {
+                                vblank_provenance << "VBL=STOP";
+                            }
+                        } else {
+                            vblank_provenance << "VBL=WAIT REGISTRATION";
+                        }
+                        draw_text(renderer, 64, 338, vblank_provenance.str());
+                        const auto& palette = title_stage->graphics_setup_palette;
+                        for (std::size_t index = 0; index < palette.size(); ++index) {
+                            const auto& color = palette[index];
+                            SDL_SetRenderDrawColor(renderer, color.red, color.green, color.blue, 255);
+                            const SDL_FRect swatch{520.0F + static_cast<float>(index) * 14.0F,
+                                326.0F, 14.0F, 14.0F};
+                            SDL_RenderFillRect(renderer, &swatch);
+                            SDL_SetRenderDrawColor(renderer, 205, 225, 235, 255);
+                            SDL_RenderRect(renderer, &swatch);
+                        }
+                    }
+                    if (title_stage && title_stage->alternate_renderer_trace) {
+                        const auto& trace = *title_stage->alternate_renderer_trace;
+                        draw_text(renderer, 64, title_stage ? 356 : 284, tr("ORIGINAL $20580 STREAM: +0x")
+                            + [&] { std::ostringstream stream; stream << std::hex << trace.stream_offset;
+                                return stream.str(); }()
+                            + " - " + std::to_string(trace.glyph_codes.size()));
+                    }
+                    if (title_surface) {
+                        draw_text(renderer, 64, 220, tr("ORIGINAL") + " " +
+                            std::to_string(title_surface->decoded_pixel_count) + "/64000");
+                        std::ostringstream surface_provenance;
+                        surface_provenance << "GEN=" << title_surface->last_command_generation
+                            << "; PATCH=" << title_surface->applied_patch_count
+                            << "; PLANE-BYTES=" << title_surface->initialized_plane_byte_count;
+                        draw_text(renderer, 64, 238, surface_provenance.str());
+                    } else if (main_stage_frame) {
+                        std::ostringstream frame_provenance;
+                        frame_provenance << "FRAME=" << main_stage_frame->frame_counter
+                            << "; GEN=" << main_stage_frame->generation
+                            << "; PLANAR=" << main_stage_frame->planar_sha256.substr(0, 16);
+                        draw_text(renderer, 64, 238, frame_provenance.str());
+                    }
+                    const bool title_uploaded = title_surface && deuteros_title_planar_texture
+                        && deuteros_title_planar_generation == title_surface->last_command_generation
+                        && deuteros_title_planar_memory_checksum == title_surface->runtime_memory_checksum
+                        && deuteros_title_planar_palette_sha256 == title_surface->palette_rgb4_sha256;
+                    const auto native_frame_uploaded = [&](const auto& frame,
+                        const std::uint64_t memory_identity) {
+                        return deuteros_bootstrap_frame_texture
+                            && deuteros_bootstrap_frame_generation == frame.generation
+                            && deuteros_native_frame_memory_identity == memory_identity
+                            && deuteros_native_frame_rgba_identity == frame.rgba_sha256;
+                    };
+                    SDL_Texture* texture = title_surface
+                        ? (title_uploaded ? deuteros_title_planar_texture : nullptr)
+                        : main_stage_frame
+                            ? (native_frame_uploaded(*main_stage_frame, main_stage_frame->runtime_memory_revision)
+                                ? deuteros_bootstrap_frame_texture : nullptr)
+                        : bootstrap_frame
+                            ? (native_frame_uploaded(*bootstrap_frame, bootstrap_frame->runtime_memory_checksum)
+                                ? deuteros_bootstrap_frame_texture : nullptr)
+                        : preview_texture;
+                    if (modern && !title_surface && !bootstrap_frame && !main_stage_frame) {
+                        if (SDL_Texture* external = refresh_deuteros_external_modern_texture(source_tick,
+                                title_stage.has_value())) {
+                            texture = external;
+                            const auto& surface = *deuteros_external_modern_surface;
+                            draw_text(renderer, 64, title_stage ? 342 : 284,
+                                tr("MODERN") + " " + surface.pack_id + " ("
+                                + std::to_string(surface.width) + "x" + std::to_string(surface.height)
+                                + "; " + surface.provenance + "; T=1-82)");
+                        }
+                    }
+                    if ((title_surface || bootstrap_frame || (preview_texture && texture == preview_texture)
+                            || main_stage_frame) && modern
+                        && modern_graphics_settings.pixel_reconstruction != PixelReconstruction::off
+                        && (title_surface || bootstrap_frame || frame || main_stage_frame)) {
+                        if (const auto release = resolve_active_release(eon::Game::deuteros)) {
+                            const auto reconstruction_tick = title_surface
+                                ? title_surface->last_command_generation
+                                : main_stage_frame ? main_stage_frame->generation
+                                : bootstrap_frame ? bootstrap_frame->generation : source_tick;
+                            const auto reconstruction_revision = title_surface
+                                ? title_surface->runtime_memory_checksum
+                                    ^ (title_surface->applied_patch_count * 0x9e3779b97f4a7c15ULL)
+                                    ^ std::hash<std::string>{}(title_surface->palette_rgb4_sha256)
+                                : main_stage_frame ? main_stage_frame->runtime_memory_revision
+                                : bootstrap_frame ? bootstrap_frame->runtime_memory_checksum : 0;
+                            const eon::ModernReconstructionCacheKey requested_key{release->sha256,
+                                title_surface ? "deuteros.amiga.title-surface"
+                                    : main_stage_frame ? "deuteros.amiga.main-stage"
+                                    : bootstrap_frame ? "deuteros.amiga.bootstrap-frame" : "deuteros.amiga.opening",
+                                reconstruction_tick,
+                                modern_graphics_settings.pixel_reconstruction,
+                                reconstruction_revision};
+                            // A new source tick, release or F10 reconstruction mode
+                            // has different dimensions/pixels. The pipeline revokes
+                            // its CPU surface first; SDL follows that exact key
+                            // boundary rather than treating texture existence as
+                            // cache validity.
+                            if (modern_preview_texture && !deuteros_modern_pipeline.matches(requested_key)) {
+                                SDL_DestroyTexture(modern_preview_texture);
+                                modern_preview_texture = nullptr;
+                            }
+                            const auto source_rgba = title_surface
+                                ? std::span<const std::uint8_t>(title_surface->rgba)
+                                : main_stage_frame ? std::span<const std::uint8_t>(main_stage_frame->rgba)
+                                : bootstrap_frame ? std::span<const std::uint8_t>(bootstrap_frame->rgba)
+                                    : std::span<const std::uint8_t>(*frame);
+                            const auto source_width = title_surface ? int(title_surface->width)
+                                : main_stage_frame ? int(main_stage_frame->width)
+                                : bootstrap_frame ? int(bootstrap_frame->width)
+                                    : eon::DeuterosAmigaFrame::width;
+                            const auto source_height = title_surface ? int(title_surface->height)
+                                : main_stage_frame ? int(main_stage_frame->height)
+                                : bootstrap_frame ? int(bootstrap_frame->height)
+                                    : eon::DeuterosAmigaFrame::height;
+                            const auto* enhanced = deuteros_modern_pipeline.resolve(requested_key,
+                                source_rgba, source_width, source_height);
+                            if (enhanced) {
+                                if (!modern_preview_texture) {
+                                    modern_preview_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                                        SDL_TEXTUREACCESS_STREAMING, enhanced->width, enhanced->height);
+                                }
+                                if (modern_preview_texture && SDL_UpdateTexture(modern_preview_texture, nullptr,
+                                        enhanced->rgba.data(), enhanced->width * 4)) {
+                                    texture = modern_preview_texture;
+                                } else if (modern_preview_texture) {
+                                    std::cerr << "Unable to update transient Modern Deuteros texture: "
+                                              << SDL_GetError() << '\n';
+                                }
+                            } else if (deuteros_modern_pipeline.failure()) {
+                                std::cerr << "Modern Deuteros reconstruction rejected: "
+                                          << *deuteros_modern_pipeline.failure() << '\n';
                             }
                         }
                     }
+                    if (texture) SDL_SetTextureScaleMode(texture,
+                        modern && modern_graphics_settings.smooth_scaling
+                            ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
+                    // Keep the original pixels intact while allowing the extra
+                    // provenance boundary to remain visible after title handoff.
+                    const auto game_viewport = eon::deuteros_frame_viewport(true,
+                        display_aspect_ratios.at(modern_graphics_settings.aspect_ratio_index));
+                    const auto preview_bounds = main_stage_frame
+                        ? SDL_FRect{game_viewport.x, game_viewport.y, game_viewport.width, game_viewport.height}
+                        : aspect_viewport(64,
+                        title_stage || title_surface || bootstrap_frame || main_stage_frame ? 350.0F
+                            : deuteros_title_resource ? 306.0F : 274.0F,
+                        576, title_stage || title_surface || bootstrap_frame || main_stage_frame ? 350.0F : 400.0F,
+                        modern_graphics_settings);
+                    if (modern && modern_graphics_settings.frame) draw_modern_surface_frame(renderer, preview_bounds);
+                    if (texture) SDL_RenderTexture(renderer, texture, nullptr, &preview_bounds);
+                    if (title_surface) {
+                        for (std::size_t row=0;row<deuteros_prompt_textures.size();++row) {
+                            auto& item=deuteros_prompt_textures[row];
+                            if (row>=title_surface->text_overlays.size()) {
+                                if (item.texture) { SDL_DestroyTexture(item.texture); item={}; }
+                                continue;
+                            }
+                            const auto& overlay=title_surface->text_overlays[row];
+                            if (item.text!=overlay.utf8 || item.color!=overlay.rgba) {
+                                SDL_DestroyTexture(item.texture);
+                                item={};
+                                if (const auto fonts=find_font_directory()) {
+                                    if (const auto raster=eon::rasterize_unicode_text(*fonts,overlay.utf8,16,overlay.rgba)) {
+                                        auto* tex=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,
+                                            SDL_TEXTUREACCESS_STATIC,raster->width,raster->height);
+                                        if (tex && SDL_UpdateTexture(tex,nullptr,raster->rgba.data(),raster->width*4)
+                                            && SDL_SetTextureBlendMode(tex,SDL_BLENDMODE_BLEND))
+                                            item={overlay.utf8,overlay.rgba,tex,raster->width,raster->height};
+                                        else SDL_DestroyTexture(tex);
+                                    }
+                                }
+                            }
+                            if (!item.texture || item.w<=0 || item.h<=0) continue;
+                            const float scale=std::min(float(overlay.width)/static_cast<float>(item.w),
+                                float(overlay.height)/static_cast<float>(item.h));
+                            const float w=static_cast<float>(item.w)*scale,h=static_cast<float>(item.h)*scale;
+                            const SDL_FRect bounds{
+                                preview_bounds.x+(overlay.x+(overlay.width-w)/2)*preview_bounds.w/title_surface->width,
+                                preview_bounds.y+(overlay.y+(overlay.height-h)/2)*preview_bounds.h/title_surface->height,
+                                w*preview_bounds.w/title_surface->width,h*preview_bounds.h/title_surface->height};
+                            SDL_RenderTexture(renderer,item.texture,nullptr,&bounds);
+                        }
+                    }
+                    if (title_surface && !title_surface->localized_utf8.empty()
+                        && title_surface->localized_width && title_surface->localized_height) {
+                        const auto& label=title_surface->localized_utf8;
+                        if (deuteros_localized_title_key!=label
+                            || deuteros_localized_title_color!=title_surface->localized_rgba) {
+                            eon::reset_sdl_texture(deuteros_localized_title_texture);
+                            deuteros_localized_title_key.clear();
+                            if (const auto fonts=find_font_directory()) {
+                                const auto raster=eon::rasterize_unicode_text(
+                                    *fonts,label,16,title_surface->localized_rgba);
+                                if (raster) {
+                                    auto* localized_texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,
+                                        SDL_TEXTUREACCESS_STATIC,raster->width,raster->height);
+                                    if (localized_texture
+                                        && SDL_UpdateTexture(localized_texture,nullptr,raster->rgba.data(),raster->width*4)
+                                        && SDL_SetTextureBlendMode(localized_texture,SDL_BLENDMODE_BLEND)) {
+                                        deuteros_localized_title_texture=localized_texture;
+                                        deuteros_localized_title_width=raster->width;
+                                        deuteros_localized_title_height=raster->height;
+                                        deuteros_localized_title_key=label;
+                                        deuteros_localized_title_color=title_surface->localized_rgba;
+                                    } else SDL_DestroyTexture(localized_texture);
+                                }
+                            }
+                        }
+                        if (deuteros_localized_title_texture && deuteros_localized_title_width>0
+                            && deuteros_localized_title_height>0) {
+                            const float scale=std::min(
+                                float(title_surface->localized_width)/static_cast<float>(deuteros_localized_title_width),
+                                float(title_surface->localized_height)/static_cast<float>(deuteros_localized_title_height));
+                            const float w=static_cast<float>(deuteros_localized_title_width)*scale;
+                            const float h=static_cast<float>(deuteros_localized_title_height)*scale;
+                            const SDL_FRect bounds{
+                                preview_bounds.x+(title_surface->localized_x
+                                    +(title_surface->localized_width-w)/2)*preview_bounds.w/title_surface->width,
+                                preview_bounds.y+(title_surface->localized_y
+                                    +(title_surface->localized_height-h)/2)*preview_bounds.h/title_surface->height,
+                                w*preview_bounds.w/title_surface->width,
+                                h*preview_bounds.h/title_surface->height};
+                            SDL_RenderTexture(renderer,deuteros_localized_title_texture,nullptr,&bounds);
+                        }
+                    }
+                    if (modern && modern_graphics_settings.scanlines) draw_scanlines(renderer, preview_bounds);
+                    if (modern) draw_modern_preset_overlay(renderer, preview_bounds,
+                        modern_graphics_settings.preset, modern_graphics_settings.reduced_motion);
+                    // The recovered mouse routine supplies exact MoveSprite
+                    // coordinates, and its hash-locked source supplies the
+                    // 16x12 two-bit cursor shape. Modern draws an Eon-colored
+                    // software cursor from those pixels. The Eon virtual list
+                    // can supply the admitted RGB4 colors for Modern presentation.
+                    // Original remains the recovered pixels only.
+                    if (modern && title_stage) {
+                        std::optional<std::array<std::uint32_t, 12>> sprite_rows;
+                        std::uint16_t sprite_x = 0, sprite_y = 0;
+                        constexpr std::array<std::array<std::uint8_t, 4>, 4> accent_palette{{
+                            {{0, 0, 0, 0}}, {{238, 232, 198, 235}},
+                            {{86, 112, 132, 235}}, {{224, 132, 72, 235}},
+                        }};
+                        auto sprite_palette = accent_palette;
+                        const auto chain = runtime.deuteros_amiga_title_dependency_chain_checkpoint();
+                        if (chain && chain->native_graphics_compatibility
+                            && chain->native_graphics_compatibility->eon_sprite_list_updated
+                            && chain->native_post_exec_graphics_compatibility) {
+                            sprite_palette = eon::deuteros_amiga_eon_sprite_palette(
+                                chain->native_post_exec_graphics_compatibility->rgb4_palette);
+                        }
+                        if (deuteros_modern_selection_guide) {
+                            const auto& selection = *deuteros_modern_selection_guide;
+                            if (selection.selection_count != 0
+                                && selection.stop_before_address == selection.graphics_call_address
+                                && selection.graphics_call_address == 0x201b6
+                                && selection.graphics_vector == -0x1aa) {
+                                sprite_rows = selection.modern_sprite_pixel_rows;
+                                sprite_x = selection.graphics_d0;
+                                sprite_y = selection.graphics_d1;
+                            }
+                        } else if (chain && chain->native_graphics_compatibility
+                            && chain->native_graphics_compatibility->title_sprite_image_bound) {
+                            const auto& graphics = *chain->native_graphics_compatibility;
+                            sprite_rows = graphics.modern_title_sprite_rows;
+                            sprite_x = graphics.title_sprite_x;
+                            sprite_y = graphics.title_sprite_y;
+                        }
+                        if (sprite_rows && sprite_x < eon::DeuterosAmigaFrame::width
+                            && sprite_y < eon::DeuterosAmigaFrame::height) {
+                            const float pixel_width = preview_bounds.w
+                                / eon::DeuterosAmigaFrame::width;
+                            const float pixel_height = preview_bounds.h
+                                / eon::DeuterosAmigaFrame::height;
+                            for (std::size_t row = 0;
+                                 row < sprite_rows->size(); ++row) {
+                                const auto destination_y = static_cast<std::size_t>(
+                                    sprite_y) + row;
+                                if (destination_y >= eon::DeuterosAmigaFrame::height) continue;
+                                const auto visible_columns = std::min<std::size_t>(16U,
+                                    eon::DeuterosAmigaFrame::width - sprite_x);
+                                std::size_t x = 0;
+                                while (x < visible_columns) {
+                                    const auto pixel_code = [&](const std::size_t column) {
+                                        return eon::deuteros_amiga_sprite_pixel((*sprite_rows)[row], column);
+                                    };
+                                    if (pixel_code(x) == 0U) {
+                                        ++x;
+                                        continue;
+                                    }
+                                    const auto run_start = x;
+                                    const auto color_code = pixel_code(x);
+                                    do {
+                                        ++x;
+                                    } while (x < visible_columns
+                                        && pixel_code(x) == color_code);
+                                    const SDL_FRect pixel_run{
+                                        preview_bounds.x
+                                            + (static_cast<float>(sprite_x)
+                                                + static_cast<float>(run_start)) * pixel_width,
+                                        preview_bounds.y
+                                            + static_cast<float>(destination_y) * pixel_height,
+                                        static_cast<float>(x - run_start) * pixel_width,
+                                        pixel_height};
+                                    // Keep the admitted sprite's two-plane color
+                                    // codes in Modern mode instead of painting
+                                    // every opaque pixel with one Eon accent.
+                                    const auto& color = sprite_palette[color_code];
+                                    SDL_SetRenderDrawColor(renderer, color[0], color[1],
+                                        color[2], color[3]);
+                                    SDL_RenderFillRect(renderer, &pixel_run);
+                                }
+                            }
+                        }
+                    }
+                    if (!main_stage_frame)
+                        draw_text(renderer, 64, 580, request.game ? tr("ESC: QUIT") : tr("ESC: BACK TO MENU"));
+                    if (const auto checkpoint = runtime.deuteros_amiga_title_dependency_chain_checkpoint();
+                        checkpoint && checkpoint->main_stage_loop_graphics
+                        && (checkpoint->main_stage_loop_graphics->next_instruction_address == 0x219f8
+                            || checkpoint->main_stage_loop_graphics->next_instruction_address == 0x21a02
+                            || checkpoint->main_stage_loop_graphics->pending_read_instruction == 0x21a40)) {
+                        const SDL_FRect disk_panel{56.0F, 610.0F, 380.0F, 42.0F};
+                        SDL_SetRenderDrawColor(renderer, 20, 32, 44, 255);
+                        SDL_RenderFillRect(renderer, &disk_panel);
+                        SDL_SetRenderDrawColor(renderer, 205, 225, 235, 255);
+                        draw_text(renderer, 64, 622, tr("1: DOS   2: DEUTEROS"));
+                    }
                 }
-                draw_text(renderer, 64, 580, request.game ? tr("ESC: QUIT") : tr("ESC: BACK TO MENU"));
             } else {
                 draw_text(renderer, 64, 220, request.game ? tr("ESC: QUIT") : tr("ESC: BACK TO MENU"));
+            }
+        }
+        // A failed native driver must remain visible even when the last
+        // published game frame is retained. This is host chrome only.
+        if (screen == Screen::launching && active_native_session_drive
+            && active_native_session_drive->first == runtime.generation()) {
+            const auto& drive = active_native_session_drive->second;
+            const bool failed = !drive.error.empty()
+                || (drive.millennium_dos && (drive.millennium_dos->stop_reason
+                    == eon::MillenniumDosSessionStopReason::failed
+                    || !drive.millennium_dos->error.empty()))
+                || (drive.deuteros_amiga && (drive.deuteros_amiga->stop_reason
+                    == eon::DeuterosAmigaSessionStopReason::failed
+                    || !drive.deuteros_amiga->error.empty()));
+            if (failed) {
+                SDL_SetRenderDrawColor(renderer, 20, 32, 44, 255);
+                const SDL_FRect notice{64, 602, 1152, 102};
+                SDL_RenderFillRect(renderer, &notice);
+                SDL_SetRenderDrawColor(renderer, 205, 225, 235, 255);
+                draw_text(renderer, 84, 614, tr("PROJECT EON") + std::string(" / ") + tr("SESSION BOUNDARY"));
+                draw_text(renderer, 84, 638, tr("The simulation is incomplete; no synthetic substitute will run."));
+                const bool game_owns_escape = millennium_game_owns_escape();
+                draw_text(renderer, 84, 662, (game_owns_escape ? std::string("Shift+") : std::string{})
+                    + (request.game ? tr("ESC: QUIT") : tr("ESC: BACK TO MENU")));
             }
         }
         // These are Project Eon launcher credits, not original game text.
@@ -8178,7 +9325,7 @@ int main(int argc, char** argv) {
                         recovery_function_map_page, translator);
                 } else {
                     draw_modern_runtime_diagnostics_popup(renderer, modern_graphics_settings,
-                        diagnostics, translator);
+                        diagnostics, translator, diagnostic_page);
                 }
             } else {
                 draw_modern_graphics_popup(renderer, modern_graphics_settings,
@@ -8224,12 +9371,18 @@ int main(int argc, char** argv) {
     SDL_DestroyTexture(millennium_external_modern_texture);
     SDL_DestroyTexture(millennium_gx_canvas_texture);
     SDL_DestroyTexture(millennium_ega_planar_overlay_texture);
+    millennium_f4_text_overlay.clear();
+    SDL_DestroyTexture(millennium_mcga_overlay_texture);
     SDL_DestroyTexture(preview_texture);
     SDL_DestroyTexture(modern_preview_texture);
     SDL_DestroyTexture(deuteros_title_planar_texture);
+    SDL_DestroyTexture(deuteros_localized_title_texture);
+    clear_deuteros_prompt_textures();
     SDL_DestroyTexture(deuteros_bootstrap_frame_texture);
     SDL_DestroyTexture(deuteros_external_modern_texture);
     SDL_DestroyAudioStream(deuteros_audio_stream);
+    SDL_DestroyAudioStream(millennium_audio_stream);
+    gamepads.clear();
     active_text_renderer.reset();
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);

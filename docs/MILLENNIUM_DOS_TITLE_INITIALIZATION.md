@@ -47,7 +47,8 @@ state are Eon choices, not observations or claims about DOS. Before that
 boundary, the Eon path hash-admits and loads the selected English EGA640 or
 MCGA driver into its own runtime segment and writes its Eon-owned `INT $91`
 pointer. CLI option `--dos-video-profile ega640|mcga` selects the Eon profile;
-the default is explicitly Eon portable MCGA. Neither the profile nor its
+the default is Eon EGA640, which currently reaches the interactive map.
+Neither the profile nor its
 vector is a `MILL.COM` selector, DOS `SetVect`, or observed IVT result. The
 Eon virtual VGA path records its count-one return separately and stops at the
 next function-$0004 request; the observation-only path still stops at its

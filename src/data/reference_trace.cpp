@@ -346,9 +346,19 @@ bool validate_adapter_events(const std::filesystem::path& path,
         error = "Unable to read reference trace events";
         return false;
     }
-    const std::string contents((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
-    if (stream.bad()) {
+    // Read exactly the admitted extent. Parsing an iterator range could grow
+    // without bound if the file changed after the size check.
+    std::string contents(static_cast<std::size_t>(expected_size), '\0');
+    if (!contents.empty()) stream.read(contents.data(), static_cast<std::streamsize>(contents.size()));
+    if (!stream || stream.peek() != std::char_traits<char>::eof() || stream.bad()) {
         error = "Unable to read reference trace events";
+        return false;
+    }
+    // Bind the validator to the bytes actually read, even if the source was
+    // replaced between the separate file hashes.
+    if (to_hex(sha256(std::span<const std::uint8_t>(
+            reinterpret_cast<const std::uint8_t*>(contents.data()), contents.size()))) != expected_sha256) {
+        error = "Reference trace events changed while it was being read";
         return false;
     }
     if (!validate(contents, diagnostics, error)) return false;

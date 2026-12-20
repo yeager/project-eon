@@ -125,7 +125,7 @@ void MillenniumDosVideoFunctionSixMcgaCallerSession::observe_mode_byte(
         const auto restored_ds = stack_reads_[4].value;
         const auto restored_di = static_cast<std::uint16_t>(initial.di + helper_.final_ax);
         const MillenniumDosVideoFunctionSixMcgaOverlayRegisters overlay_registers{
-            initial.cx, restored_bx, restored_ax, restored_dx, initial.si, restored_di,
+            restored_ax, restored_bx, initial.cx, restored_dx, initial.si, restored_di,
             restored_bp, restored_ds, helper_.final_dx, setup_.initial_registers.ss,
             sp_, direction_flag_};
         outcome_ = MillenniumDosVideoFunctionSixMcgaCallerOutcome{

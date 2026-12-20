@@ -6,6 +6,7 @@
 #include "data/sha256.hpp"
 
 #include <array>
+#include <algorithm>
 #include <cstdint>
 #include <span>
 #include <stdexcept>
@@ -41,9 +42,8 @@ DeuterosAmigaOuterInputRoute execute_deuteros_amiga_owned_outer_transition(
 template<class Read, class Write>
 DeuterosAmigaOuterInputRoute execute_deuteros_amiga_owned_secondary_input(
     const std::span<const std::uint8_t> code, const std::uint8_t port_value,
-    const std::uint32_t initial_d0, Read read, Write write) {
-    constexpr std::uint32_t entry = 0x2185e;
-    constexpr std::uint32_t branch_join = 0x21870;
+    const std::uint32_t initial_d0, Read read, Write write,
+    const std::span<const std::uint8_t> scheduler_call_code = {}) {
     constexpr std::uint32_t scheduler = 0x2181c;
     constexpr std::uint32_t transition = 0x21982;
     if (code.size() != 0x34U
@@ -51,82 +51,76 @@ DeuterosAmigaOuterInputRoute execute_deuteros_amiga_owned_secondary_input(
             != "82eaf3c25827471bcc4005c155722c63bd6913af294677ab592162b13904fd86")
         throw std::runtime_error("Deuteros secondary input source span is unavailable");
 
-    std::array<std::uint8_t, 1> port{port_value};
-    std::array<std::uint8_t, 1> latch{};
-    std::array<m68k::MemoryRange, 2> first_memory{{
-        {0xbfe001, port, false}, {0x21720, latch, true}}};
-    m68k::MachineState state;
-    state.pc = entry;
-    state.data[0] = initial_d0;
+    std::uint32_t d0 = initial_d0;
+    std::uint16_t sr = 0;
     std::vector<m68k::BranchCheckpoint> branches;
-    std::uint64_t instructions = 0;
-
-    const auto run = [&](std::span<m68k::MemoryRange> memory,
-                         const std::uint64_t limit,
-                         const std::span<const std::uint32_t> stops) {
-        const auto result = m68k::execute(code, entry, state, memory, limit, stops);
-        if (result.reason != m68k::StopReason::requested_address)
-            throw std::runtime_error("Deuteros secondary input instruction path is unsupported or incomplete");
-        state = result.state;
-        instructions += result.instructions_executed;
-        branches.insert(branches.end(), result.branches.begin(), result.branches.end());
+    std::uint64_t instructions = 1; // BTST.B #6, port
+    const auto move_flags = [&](std::uint32_t value, std::uint32_t sign) {
+        sr = static_cast<std::uint16_t>((sr & 0xfff0U)
+            | ((value & sign) ? 8U : 0U) | (value == 0 ? 4U : 0U));
     };
-
-    const std::array<std::uint32_t, 1> join_stop{branch_join};
-    run(first_memory, 3U, join_stop);
-    if (state.pc != branch_join || branches.size() != 1U
-        || branches.front().instruction_address != 0x21866U)
-        throw std::runtime_error("Deuteros secondary input did not reach the hash-bound branch join");
-    const bool latch_store_executed = !branches.front().taken;
-
-    std::array<std::uint8_t, 1> first_latch{static_cast<std::uint8_t>(read(0x2171e, 1))};
-    std::array<m68k::MemoryRange, 1> first_flag_memory{{{0x2171e, first_latch, false}}};
-    const std::array<std::uint32_t, 2> flag_stops{0x21878U, 0x21880U};
-    run(first_flag_memory, 2U, flag_stops);
-
-    if (state.pc == 0x21878U) {
-        if (!latch_store_executed)
-            latch[0] = static_cast<std::uint8_t>(read(0x21720, 1));
-        std::array<m68k::MemoryRange, 1> latch_memory{{{0x21720, latch, false}}};
-        const std::array<std::uint32_t, 2> latch_stops{0x21882U, 0x21880U};
-        run(latch_memory, 2U, latch_stops);
+    const auto test_bit = [&](bool clear) {
+        sr = static_cast<std::uint16_t>((sr & 0xfffbU) | (clear ? 4U : 0U));
+    };
+    const auto branch = [&](std::uint32_t pc, std::uint32_t target, bool taken) {
+        branches.push_back({pc, sr, target, taken});
+        ++instructions;
+    };
+    test_bit((port_value & 0x40U) == 0);
+    const bool latch_store_executed = (port_value & 0x40U) == 0;
+    branch(0x21866, 0x21870, !latch_store_executed);
+    if (latch_store_executed) { move_flags(1, 0x80); ++instructions; }
+    const auto first_latch = static_cast<std::uint8_t>(read(0x2171e, 1));
+    move_flags(first_latch, 0x80); ++instructions;
+    branch(0x21876, 0x21880, first_latch != 0);
+    bool take_counter = false;
+    if (first_latch == 0) {
+        const auto second_latch = latch_store_executed ? 1U : read(0x21720, 1);
+        move_flags(second_latch, 0x80); ++instructions;
+        take_counter = second_latch != 0;
+        branch(0x2187e, 0x21882, take_counter);
     }
-
-    if (state.pc == 0x21880U) {
-        std::array<m68k::MemoryRange, 0> no_memory{};
-        const std::array<std::uint32_t, 2> terminal_stops{scheduler, transition};
-        run(no_memory, 1U, terminal_stops);
-    } else if (state.pc == 0x21882U) {
+    std::uint32_t pc = scheduler;
+    if (!take_counter) {
+        branch(0x21880, scheduler, true);
+    } else {
         const auto counter = static_cast<std::uint16_t>(read(0x21696, 2));
-        std::array<std::uint8_t, 2> counter_bytes{
-            static_cast<std::uint8_t>(counter >> 8U), static_cast<std::uint8_t>(counter)};
-        std::array<m68k::MemoryRange, 1> counter_memory{{{0x21696, counter_bytes, false}}};
-        const std::array<std::uint32_t, 2> terminal_stops{scheduler, transition};
-        run(counter_memory, 4U, terminal_stops);
+        d0 = (d0 & 0xffff0000U) | counter;
+        move_flags(counter, 0x8000); ++instructions;
+        test_bit((counter & 1U) == 0); ++instructions;
+        branch(0x2188c, scheduler, (counter & 1U) != 0);
+        if ((counter & 1U) == 0) {
+            branch(0x2188e, transition, true);
+            pc = transition;
+        }
     }
-
-    if (state.pc != scheduler && state.pc != transition)
-        throw std::runtime_error("Deuteros secondary input stopped at an unsupported instruction");
-    if (branches.size() > 5U)
-        throw std::runtime_error("Deuteros secondary input exceeded its bounded branch trace");
-    if(state.pc==transition){
+    if(pc==transition){
         auto route=execute_deuteros_amiga_owned_outer_transition(
-            transition,state.data[0],read,write);
+            transition,d0,read,write);
         write(0xbfe001, MemoryTransferElementWidth::byte, port_value);
         if (latch_store_executed)
-            write(0x21720, MemoryTransferElementWidth::byte, latch[0]);
-        route.status_register=state.sr;
+            write(0x21720, MemoryTransferElementWidth::byte, 1);
+        route.status_register=sr;
         route.instructions_executed=instructions;
         route.branch_checkpoints=std::move(branches);
         return route;
     }
     write(0xbfe001, MemoryTransferElementWidth::byte, port_value);
     if (latch_store_executed)
-        write(0x21720, MemoryTransferElementWidth::byte, latch[0]);
+        write(0x21720, MemoryTransferElementWidth::byte, 1);
     DeuterosAmigaOuterInputRoute route;
-    route.next_instruction = state.pc;
-    route.d0 = state.data[0];
-    route.status_register = state.sr;
+    route.next_instruction = pc;
+    if(pc==scheduler&&!scheduler_call_code.empty()){
+        // The hash-bound secondary routine returns to the JSR at $2181c.
+        // Verify those caller bytes before resuming at the scheduler target.
+        if(scheduler_call_code.size()!=6U
+            ||to_hex(sha256(scheduler_call_code))
+                !="91c2210c9aae535291275c95f4f39367c59bb37924438e9fa86f461e5dfe3d3a")
+            throw std::runtime_error("Deuteros scheduler caller span is unavailable");
+        route.next_instruction=0x21380;
+    }
+    route.d0 = d0;
+    route.status_register = sr;
     route.instructions_executed = instructions;
     route.branch_checkpoints = std::move(branches);
     return route;
@@ -245,13 +239,24 @@ DeuterosAmigaOuterInputRoute execute_deuteros_amiga_owned_outer_input(
     throw std::runtime_error("Unsupported Deuteros outer input instruction");
 }
 
+// The primary POTINP branch is connected to its loaded instruction bytes.
+template<class Read,class Write>
+DeuterosAmigaOuterInputRoute execute_deuteros_amiga_owned_primary_input(
+    std::span<const std::uint8_t> code,std::uint8_t value,std::uint32_t d0,Read read,Write write){
+    if(code.size()!=0x3cU || to_hex(sha256(code))
+        !="21e88ea2d99122f66e1b39561a644eb4d0ea8f1ce6062fc5e7c05749c145867e")
+        throw std::runtime_error("Deuteros primary input source span is unavailable");
+    return execute_deuteros_amiga_owned_outer_input(0x21822,value,d0,read,write);
+}
+
 template<class Read,class Write>
 DeuterosAmigaOuterInputRoute execute_deuteros_amiga_owned_outer_input(
     std::uint32_t instruction,std::uint8_t value,std::uint32_t d0,Read read,Write write,
-    const std::span<const std::uint8_t> secondary_input_code){
+    const std::span<const std::uint8_t> secondary_input_code,
+    const std::span<const std::uint8_t> scheduler_call_code={}){
     if(instruction==0x2185e)
         return execute_deuteros_amiga_owned_secondary_input(secondary_input_code,value,d0,
-            read,write);
+            read,write,scheduler_call_code);
     return execute_deuteros_amiga_owned_outer_input(instruction,value,d0,read,write);
 }
 

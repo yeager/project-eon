@@ -213,6 +213,77 @@ class DeuterosAmigaCaptureRunnerTests(LfTextFixtureWrites, unittest.TestCase):
                 with self.assertRaisesRegex(TOOL.CaptureError, "size does not match"):
                     TOOL.validate_recorder(recorder)
 
+    def test_v30_exec_boundary_requires_display_read_and_ordered_sendio_pair(self) -> None:
+        with temporary_directory() as directory:
+            sidecar = CanonicalReceiptPath(Path(directory) / "exec-boundary.txt")
+            prefix = (
+                "exec-boundary 1 cycles=10 pc=0x0001eda6 opcode=0x2039 d0=0x00000000 "
+                "a6=0x00c00276 sr=0x0000 usp=0x00040b5a isp=0x0007fff0 "
+                "sp=0x00040b5e source=0x00012ff4 value=0x0000ab00\n")
+            call = (
+                "exec-boundary 2 cycles=20 pc=0x0001f04e opcode=0x4eae d0=0x00000000 "
+                "a6=0x00c00276 sr=0x0000 usp=0x00040b5a isp=0x0007fff0 "
+                "sp=0x00040b5e\n")
+            returned = (
+                "exec-boundary 3 cycles=30 pc=0x0001f052 opcode=0x4e75 d0=0x00000000 "
+                "a6=0x00c00276 sr=0x0000 usp=0x00040b5a isp=0x0007fff0 "
+                "sp=0x00040b5e\n")
+            sidecar.write_text(prefix + call + returned, encoding="ascii")
+            status = dict(line.split("=", 1) for line in
+                TOOL.exec_boundary_receipt_status(sidecar,
+                    sites=TOOL.EXEC_BOUNDARY_V30_SITES,
+                    require_display_base_read=True,
+                    require_sendio_call_return=True).splitlines())
+            self.assertEqual(status["exec_boundary_site_counts"],
+                "0x0001eda6:1,0x0001f04e:1,0x0001f052:1")
+            sidecar.write_text(prefix
+                + returned.replace(" 3 cycles=30", " 2 cycles=20")
+                + call.replace(" 2 cycles=20", " 3 cycles=30"), encoding="ascii")
+            with self.assertRaisesRegex(TOOL.CaptureError, "return has no unique"):
+                TOOL.exec_boundary_receipt_status(sidecar,
+                    sites=TOOL.EXEC_BOUNDARY_V30_SITES,
+                    require_display_base_read=True,
+                    require_sendio_call_return=True)
+            sidecar.write_text(prefix + call, encoding="ascii")
+            with self.assertRaisesRegex(TOOL.CaptureError, "requires one ordered"):
+                TOOL.exec_boundary_receipt_status(sidecar,
+                    sites=TOOL.EXEC_BOUNDARY_V30_SITES,
+                    require_display_base_read=True,
+                    require_sendio_call_return=True)
+
+    def test_v30_requires_all_four_custom_chip_writes_without_changing_v29(self) -> None:
+        with temporary_directory() as directory:
+            sidecar = CanonicalReceiptPath(Path(directory) / "custom-chip-write.txt")
+            one = TOOL.CUSTOM_CHIP_WRITE_SITES[0]
+            sidecar.write_text(
+                f"custom-write 1 cycles=10 pc=0x{one[0]:08x} address=0x{one[1]:08x} "
+                f"base=0x00dff000 register=0x{one[2]:04x} value=0x{one[3]:04x} "
+                "hpos=0 vpos=0 origin=cpu\n", encoding="ascii")
+            # The historical v29 validator continues to accept a bounded prefix.
+            self.assertIn("custom_chip_write_complete=false",
+                          TOOL.custom_chip_write_receipt_status(sidecar))
+            with self.assertRaisesRegex(TOOL.CaptureError, "all four"):
+                TOOL.custom_chip_write_receipt_status(sidecar, require_complete=True)
+            sidecar.write_text("".join(
+                f"custom-write {ordinal} cycles={ordinal * 10} pc=0x{pc:08x} "
+                f"address=0x{address:08x} base=0x00dff000 register=0x{register:04x} "
+                f"value=0x{value:04x} hpos=0 vpos=0 origin=cpu\n"
+                for ordinal, (pc, address, register, value) in enumerate(
+                    TOOL.CUSTOM_CHIP_WRITE_SITES, start=1)), encoding="ascii")
+            self.assertIn("custom_chip_write_complete=true",
+                          TOOL.custom_chip_write_receipt_status(sidecar, require_complete=True))
+
+    def test_v30_recorder_is_admitted_by_its_exact_identity(self) -> None:
+        self.assertEqual(len(TOOL.TRV2_RECORDER_V30_SENDIO_RETURN_SHA256), 64)
+        self.assertGreater(TOOL.TRV2_RECORDER_V30_SENDIO_RETURN_SIZE, 0)
+        self.assertEqual(TOOL.reviewed_recorder_hashes()["reviewed-fs-uae-trv2-v30-sendio-return"],
+                         TOOL.TRV2_RECORDER_V30_SENDIO_RETURN_SHA256)
+        with temporary_directory() as directory:
+            recorder = Path(directory) / "candidate"
+            recorder.write_bytes(b"not reviewed")
+            with self.assertRaisesRegex(TOOL.CaptureError, "does not match a reviewed"):
+                TOOL.validate_recorder(recorder)
+
     def test_v24_reviewed_hash_is_available_for_diagnostic_capture(self) -> None:
         self.assertIn(TOOL.TRV2_RECORDER_V24_SHA256,
                       TOOL.reviewed_recorder_hashes().values())
@@ -1024,6 +1095,70 @@ class DeuterosAmigaCaptureRunnerTests(LfTextFixtureWrites, unittest.TestCase):
             self.assertIn("recorder_protocol=deuteros-amiga-fsuae-v29-custom-chip-write\n",
                           receipt)
             self.assertIn("exec_boundary=present\n", receipt)
+
+    def test_v30_selects_schema40_and_sendio_exec_site_set(self) -> None:
+        candidate_sha = "a" * 64
+        candidate_size = 61_000_000
+        with temporary_directory() as directory:
+            root = Path(directory)
+            media, cache = root / "media", root / "cache"
+            media.mkdir()
+            cache.mkdir()
+            disk1, disk2, kickstart, recorder = (media / name for name in
+                ("disk1.zip", "disk2.zip", "kickstart.zip", "recorder"))
+            for path in (disk1, disk2, kickstart, recorder):
+                path.write_bytes(b"placeholder")
+            recorder.chmod(0o700)
+            output = (cache / "capture").resolve()
+            args = SimpleNamespace(source_release=None, disk1_archive=str(disk1),
+                disk2_archive=str(disk2), kickstart_archive=str(kickstart),
+                recorder=str(recorder), output=str(output), duration_seconds=15,
+                focus_settle_seconds=0, capture_intent="diagnostic-no-input",
+                timing_profile="realtime")
+            process = SimpleNamespace(stdout=io.BytesIO(b"bounded test console\n"),
+                                      poll=lambda: 0)
+            exec_status = "exec_boundary=present\nexec_boundary_format=v1\n"
+            custom_status = ("custom_chip_write=present\ncustom_chip_write_format=v1\n"
+                             "custom_chip_write_records=4\ncustom_chip_write_complete=true\n")
+
+            def identity(path, label, expected_hash, expected_size):
+                return expected_hash, expected_size
+
+            with mock.patch.object(TOOL, "TRV2_RECORDER_V30_SENDIO_RETURN_SHA256",
+                                   candidate_sha), \
+                    mock.patch.object(TOOL, "TRV2_RECORDER_V30_SENDIO_RETURN_SIZE",
+                                      candidate_size), \
+                    mock.patch.object(TOOL, "require_visible_operator_input"), \
+                    mock.patch.object(TOOL, "validate_identity", side_effect=identity), \
+                    mock.patch.object(TOOL, "validate_recorder", return_value=(
+                        candidate_sha, candidate_size)), \
+                    mock.patch.object(TOOL, "mount_read_only"), \
+                    mock.patch.object(TOOL, "unmount"), \
+                    mock.patch.object(TOOL, "vblank_read_receipt_status",
+                                      return_value="vblank_read=empty\n"), \
+                    mock.patch.object(TOOL, "exec_boundary_receipt_status",
+                                      return_value=exec_status) as exec_status_mock, \
+                    mock.patch.object(TOOL, "custom_chip_write_receipt_status",
+                                      return_value=custom_status) as custom_status_mock, \
+                    mock.patch.object(TOOL.subprocess, "Popen", return_value=process) as popen, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                TOOL.run_capture(args)
+
+            environment = popen.call_args.kwargs["env"]
+            self.assertEqual(environment["PROJECT_EON_FS_UAE_EXEC_BOUNDARY_RECORD"],
+                             str(output / "exec-boundary.txt"))
+            self.assertEqual(environment["PROJECT_EON_FS_UAE_CUSTOM_CHIP_WRITE_RECORD"],
+                             str(output / "custom-chip-write.txt"))
+            self.assertNotIn("PROJECT_EON_FS_UAE_RAW_RECORD", environment)
+            self.assertEqual(exec_status_mock.call_args.kwargs, {
+                "require_display_base_read": True,
+                "require_sendio_call_return": True})
+            self.assertTrue(custom_status_mock.call_args.kwargs["require_complete"])
+            self.assertNotIn("PROJECT_EON_FS_UAE_LATE_RAW_RECORD", environment)
+            receipt = (output / "run-status.txt").read_text(encoding="utf-8")
+            self.assertIn("capture_receipt_version=40\n", receipt)
+            self.assertIn(f"recorder_protocol={TOOL.DEUTEROS_AMIGA_V30_PROTOCOL}\n", receipt)
+            self.assertIn("custom_chip_write_complete=true\n", receipt)
 
     def test_standalone_capture_rejects_disk_change_and_unmounts_all_views(self) -> None:
         with temporary_directory() as directory:
