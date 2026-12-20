@@ -244,6 +244,8 @@ jobs:
         shell: pwsh
         run: python -m pip install --user --requirement requirements-analysis.txt
       - name: Test preservation tooling
+        env:
+          PYTHONUTF8: '1'
         run: python -m unittest discover -s tests -v
       - name: Verify preservation ledger
         run: python tools/verify_preservation_ledger.py

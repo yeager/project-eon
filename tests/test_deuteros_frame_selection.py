@@ -86,7 +86,7 @@ class DeuterosFrameSelectionTest(unittest.TestCase):
         self.assertIn("eon::AmigaDiskKind::dos : eon::AmigaDiskKind::deuteros_data", choice)
         self.assertIn('tr("1: DOS   2: DEUTEROS")', SOURCE)
         for catalog in (Path(__file__).resolve().parents[1] / "po").glob("*.po"):
-            self.assertIn('msgid "1: DOS   2: DEUTEROS"', catalog.read_text())
+            self.assertIn('msgid "1: DOS   2: DEUTEROS"', catalog.read_text(encoding="utf-8"))
 
     def test_disk_retry_reuses_inserted_media_and_reaches_shared_tail(self):
         retry = RUNTIME_SOURCE.split("&& checkpoint->main_stage_loop_graphics->next_instruction_address == 0x21a02", 1)[1][:450]
