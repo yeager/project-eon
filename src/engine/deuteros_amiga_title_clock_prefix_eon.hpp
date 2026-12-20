@@ -12,6 +12,7 @@ struct DeuterosAmigaTitleClockPrefixEonResult {
     std::uint64_t generation = 0, pulse = 0;
     std::uint32_t ticks_before = 0, ticks_after = 0, date_before = 0, date_after = 0;
     std::uint32_t elapsed_before = 0, elapsed_after = 0, stop_before_address = 0;
+    std::optional<std::uint16_t> vblank_color14;
 };
 
 // Project only the local $203a4..$203dc tail on a private candidate. The

@@ -103,10 +103,22 @@ void test_millennium_dos_research_secondary_clock(std::span<const std::uint8_t> 
         put(0x12ee, 100);
         assert(kind_two.apply(setup).accepted);
         assert(!plan_millennium_dos_research_kind_two(game, kind_two, 1, cs).accepted);
+        const auto saturated = finish_millennium_dos_research_kind_two_saturated(game, kind_two, 1, cs);
+        assert(saturated.accepted && saturated.next_instruction == 0x86e2 && !saturated.next_target);
+        auto stopped = kind_two;
+        assert(stopped.apply(saturated.effects).accepted);
+        assert(stopped.read_dos_owned_byte(cs, record + 6U) == 99);
+        assert(stopped.read_dos_owned_byte(cs, record + 0x19U) == 44);
+        assert(stopped.read_dos_owned_byte(cs, 0x1306) == 99);
+        assert(stopped.read_dos_owned_byte(cs, 0x1300) == 6);
+        assert(stopped.read_dos_owned_byte(cs, 0x1301) == 6);
+        assert(stopped.read_dos_owned_byte(cs, 0xdb19) == 0x80);
+        assert(stopped.read_dos_owned_byte(cs, 0x12ee) == 100);
         setup = {"test-research-kind-two-no-carry", true, {}};
         put(0x12ee, 99); put(record + 0x19U, 0);
         assert(kind_two.apply(setup).accepted);
         assert(!plan_millennium_dos_research_kind_two(game, kind_two, 1, cs).accepted);
+        assert(!finish_millennium_dos_research_kind_two_saturated(game, kind_two, 1, cs).accepted);
     }
 
     setup = {"test-research-secondary-dispatch-source", true, {}};

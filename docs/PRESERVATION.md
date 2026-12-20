@@ -19473,6 +19473,19 @@ It does not establish a fresh-game sequence.
 | `[$8636,$86b4)` | `9b8ecc0b79c5355ca2a185b312a72851215290b447dbd3b27d27806294f1981b` |
 | `[$b290,$b2b4)` | `981da2b66b201ec2a7d30e153cf383704b02e42ae61237c04c2ca1d4e0c1a03e` |
 
+For kind two, $897c returns AL=6 when the base counter is already
+at least 100. The $890f path restores both progress bytes to 99 and
+sets $1300 to $0606. The fraction has already been updated by $8883.
+The branch bypasses the type bit and sound request and returns to
+$86e2. The isolated test checks both the carry and the unchanged
+counter and bit field using controlled owned state.
+
+| Runtime span | SHA-256 |
+| --- | --- |
+| `[$887a,$88a5)` | `8120a4e026cb3d99e88e4bb65330b776ce1ebebe1645ad6c311b6a323e84e70a` |
+| `[$88c5,$891c)` | `00139cdae0612974003ec4b0b7ff1108eeb9bddcb80d602c5315e0df87e6a2dc` |
+| `[$897c,$898f)` | `b05a30dbce64fa3c088eac141a9f6aae4acfbc6ca91d8f610567e6a755b85937` |
+
 ### Millennium DOS S.I.O.S. production order and colony count
 
 The English 2200AD.EXE SHA-256 is
@@ -19502,9 +19515,119 @@ the destination. $b1e0 sets state $0e when its guards pass. The
 $b393 dispatch table then reaches $b4b3, and command 6 branches to
 $b509. $b52e stores the old $da26 count in $da3b and $b533 writes
 the incremented count. Record initialization follows at $b53a and
-remains outside the isolated count helper. Its caller must own the
-actual $b529 entry and BX. The helper is not a playable acquisition
-path by itself.
+is covered by a separate source-bound helper. The caller must own the
+actual $b529 entry and BX. These helpers do not establish a playable
+acquisition path by themselves.
+
+At $b536 the new count selects a pointer from $27c4. The restored
+command object supplies the category and three fields. The selected
+production entry supplies the amount and the index into the 15-byte
+$97c2 table row. $b53a..$b5c3 writes the colony record, expanding
+each table byte to a word. The next boundary is the $bcf4 sound call
+at $b5c3, returning to $b5c6. The test uses original code and pointer
+table with controlled owned command and table data. It does not
+establish a fresh-game route to this call.
+
+| Runtime span | SHA-256 |
+| --- | --- |
+| `[$b536,$b5c6)` | `9e7b8584b8a2949e1d704404367d5c0fe0a8cf0c62309c98343b0160da70e69` |
+| `[$b53a,$b5c6)` | `ebb6073831354b7e25930e168c4b0d8e1ee13bfd60951069d323b94988dafa01` |
+| `[$27c4,$27fc)` | `91bb96d08a34966220f947dfd1744bfc1bbad07244c59ea1b1c726242f53699d` |
+| `[$97c2,$9a22)` | `b3f8b88093f68ed17b3391e96b3eb68cdd021b6f8bd09bfafcba5eb2cae3195d` |
+
+The owned $b5c6 return helper follows the selector-three sound service
+through $bdaa and $bce0. It models the queue shift and pointer from the
+owned English bank, then the $b5d8 category-counter decrement and the
+$b386 command-object return. The resulting checkpoint is $b38c with
+AX zero. The test exercises this after record initialization and rejects
+an altered bank or an incorrect checkpoint. Actual audio playback and
+the route from a fresh game remain separate boundaries.
+
+The $da2a selection has several source writers. $5cb5..$5d1c
+collects eligible object offsets into $8ce9. The generated list
+uses the $31c7 hit records, whose callbacks select $af50.
+$af50..$af5f copies the selected $8ce9 entry into $da2a.
+$8d03..$8d1c also selects through a caller-supplied table.
+$7130..$7138 selects from the F2 list at $6e99, and
+$9231..$9242 computes a pool offset from an index.
+These writers establish selection mechanisms, including a way to
+select a state-$0e command already in the pool. They do not establish
+the entry to $b145. A static scan of the hash-identified executable
+found no direct relative call or jump into [$b145,$b1fb), and no
+literal $b145 pointer. The single matching byte pair is inside
+other code. This does not rule out a computed or patched entry.
+The $b06b target-confirmation path writes state 3 at $b0dc,
+whereas $b1e0 writes state $0e after the $b145 guards. The
+connection from a newly created type-six command to that latter
+path remains unverified. No input or state is synthesized to bridge it.
+
+The map input service owns $7610/$75c8 hover selection and the
+$769a/$76c9 calls to $0666. A left press dispatches the previously
+selected callback through $76cf/$76d7. After $0bd7 and $d104,
+the command-list selection helper admits $af50 for an owned type-six
+object in state six or fourteen. It checks the $5cb5-built pool
+list, $31c7 bounds, $8ce9 offsets and selected action, then stores
+$da2a and $da3a. The cursor is already hidden at $af68. The next
+boundary is $af6e/$4e80, followed by the shared icon service.
+The regression uses controlled owned objects and real executable
+bytes. It does not establish that the list is reached during a
+fresh game or that the subsequent object action is supported.
+
+After the $71 icon, $ae40 reads the selected object's state. For
+type six in state six or fourteen, $ae68 saves the category minus
+eight, calls the $65 graphic at $ae75, and restores and clamps the
+selector to nine before calling $5b0f at $ae84. The isolated
+continuation requires an unchanged owned EGA return at each call
+and rechecks the saved selector against the selected object. The
+$5b0f wrapper and the return to $ae28 remain separate boundaries.
+The test uses the real executable with controlled owned objects
+and return receipts, including a changed selector and a clamped one.
+
+| Runtime span | SHA-256 |
+| --- | --- |
+| `[$ae3a,$ae40)` | `d6e82ba997e70c4d6818f7c6df6744af4b3ec120d813b52307cf62eea47363f6` |
+| `[$ae40,$ae89)` | `1d0b773fe59c3925dd9a9b1a98089930a94bb7093fde34c8ff5282e901b25058` |
+| `[$5b0f,$5b1f)` | `ba43debb43af59e135b0612022a99d501b5de30f3002e384676a4852f0fb03ba` |
+| `[$af71,$af86)` | `182987b1a7abb60511ae126ccf6e4ac64059ee72557cf7658a421def847bd925` |
+
+| Runtime span | SHA-256 |
+| --- | --- |
+| `[$b145,$b1fb)` | `1d349c3dd08b969b093b93d525a2d3067a4a055e3b5b4e9ae22f34fe20af35ab` |
+| `[$5cb5,$5d1c)` | `28a109033f670c580974783436d0a8ebfe8f53cd7e4a6f60fc460a7065e3ac66` |
+| `[$af50,$af63)` | `a59d8e43c3e9d50d6c119acd833afa25d5a10430b8aaad97cbd98e7dda351c95` |
+| `[$8d03,$8d22)` | `6e06d571d15e5792236297fe36a55fdeacdae60be2379949ad44d440ee0ad1a0` |
+| `[$7130,$713b)` | `19d39307dc96a29a07b6c5694ae8f83537e39b74c3eeeac661d8f7c93bbde7ee` |
+| `[$9231,$9246)` | `983f9737e45f87983dd8ae9fa7e088b8329058224f32a77c1563b062782d2044` |
+| `[$75c8,$75f3)` | `817d2580034882d271463a35e51f5f8ff51a5f9d2796875a64b7a05057828201` |
+| `[$09fa,$0a0c)` | `adf8e81252c90830c5bb075c74bd99c8b6e13b2c7044600cf23a60eb38b4cd32` |
+| `[$af50,$af68)` | `f84ab7936e261db5805f623ae840201b48828604bf76875030725bbaa913f7d9` |
+
+For an owned state-$0e type-six command, $b371 indexes $b393
+and dispatches to $b4b3. The $b509 call to $9549 toggles the
+object bitmap, decrements $da27 and clears the command type.
+$b512 selects the flag row through the original production row's
+index, and $b523 marks that row's flag $65. $b549 restores the
+original row for record initialization. The test uses different
+indices for the two rows.
+The $b529 count and $b536 record helpers then lead to the
+$b5c6 sound return. The runtime stops for other state-$0e types.
+The test uses original code with a controlled owned command;
+it does not establish that a fresh game has reached this state.
+
+| Runtime span | SHA-256 |
+| --- | --- |
+| `[$b371,$b393)` | `e547b1bd2a1fe9757fea11c1d53e94c72e91ecf5dd841bc3ed2ddb295286e343` |
+| `[$b393,$b3b1)` | `86642ecc684bcfeedea85738d99f1eff1f5109ada2aaeda433c7e647a30cb541` |
+| `[$b4b3,$b509)` | `d2fab3b79251a0d734fc36398b8dddd61e658ae3017ee9ce3b0d2a1bf40eb8d4` |
+| `[$9549,$957a)` | `37a2e9cccdbb5b2195043f13485944711c5c1ddb095d8d43b2ae981615be5394` |
+
+| Runtime span | SHA-256 |
+| --- | --- |
+| `[$b5c6,$b5e0)` | `a407cccd62fcf6db86559558f370da2770a86104bd3215017e40110a9ed63e14` |
+| `[$bdaa,$bdc1)` | `0037a4c70e70fde693441137a504b8440ef984ee887a3a5637709e7d3be274d2` |
+| `[$bd2c,$bd45)` | `84c7adbf41de9c88f8fe81886b4485562fe4b0b3e14da917d57faa1d8276aff3` |
+| `[$bcc5,$bcf4)` | `5b19f9c6ad98d533ea54cf37644fd9f82346b07e8ea3ef0c7bb769f05cdcd34a` |
+| `[$bcf4,$bd2c)` | `12e054bbc898b0272ee4a0d89969a5d29243a1004ae2a3c7ae735588d1bfaccf` |
 
 The selected target and menu-entry branches still require an owned
 input path from a fresh game. In particular, the precise mouse
@@ -19559,3 +19682,87 @@ intervening display calls remains unverified.
 | `[$b86e,$b886)` | `abf70a01c2ea58708e43474b5f1c003499caa54e2d0ce9e81f3c8505eaf7c401` |
 | `[$b886,$b8b4)` | `56256a5df1deee450ded040239d98e8789cf2545bbe74eb06d3b7cfe5a1e51b3` |
 | `[$b0c0,$b0fe)` | `a17630dcb4fe8a8731988841a8ddaefd3fc5965a41b9202e21fbeedcaedfc218` |
+
+### Deuteros Amiga countdown expiry draw
+
+The isolated expiry draw admits the owned $41a68 call with index $35
+and position $0330. The source at $422fa + $22748 + 4 + 5*$700 + 8*12
+has 16 rows of 12 bytes, separated by a $70-byte stride. The SHA-256
+of the concatenated rows is
+`7789d8047de2a8aa36d670c81460e25ad0ff50ba2adb0f7cc003235abf5a216a`.
+The four planes are copied to the display at byte offset $783 with
+$28-byte row and $1f40-byte plane strides. The caller resumes at $23cd6.
+The focused original-ADF test checks every copied byte and rejects a
+changed draw argument without modifying memory. Other image indices and
+positions remain outside this adapter. The isolated test does not
+establish a complete live turn.
+
+The separate expiry Training entry resumes at $23cd6 after that draw.
+The source-bound adapter reuses the existing active or empty first-queue
+model without decrementing the already consumed countdown. It requires
+the pending turn flag and an owned draw receipt. The original-ADF test
+covers the empty queue and rejects a stale generation. Later queues
+remain separate continuation steps.
+
+The next-status continuation at $238e0 scans a second table of 144
+records, each $1c bytes apart, starting at $1aca6. The code span
+[$238e0,$23990) has SHA-256
+`f80add3a9f13de03848d27f8d1b185b31372dd2738935b99aa5534edcddaf3f0`.
+The isolated scan skips empty records and stops at $238f6 for a
+populated record or $23990 after the last record. It does not execute
+the populated-record dispatch. The original-ADF test covers both
+boundaries and rejects modified code.
+
+The active VBL sequence at $20364 is independently modeled for phase
+4 after the byte increment at $2034c. The span [$20364,$203a4) has
+SHA-256 `7cf40e26aaab40a730ddbabb7a6ce54dd1720fa58e8b34407ed0ffef101d161b`.
+With $1c396 set, the call selects image $51 through $58 and position
+$0330 through the caller table at $20a3a. The $41a68 copy writes 192
+bytes and returns to $203a4. The focused original-ADF test covers all
+eight phases and rejects an inactive sequence. The independent $202bc
+phase-zero path remains outside this adapter.
+
+### Deuteros Amiga active VBL sequence drawing
+
+The registered title VBL's $20372..$203a3 branch at ADF $7b372
+has SHA-256 `5e7847e20e047bdd0900fafe8ac959d4b21f934ed0a94c8fa46654804a06be0f`.
+At a phase divisible by eight, the nonzero word at $202bc selects
+one of eight table entries at $20a14. The phase bits select one of
+eight frames within that entry. The $41a68 helper copies 16 rows of
+12 source bytes with $70 stride to four display planes. The 64 source
+hashes in the adapter identify the rows in copy order from the owned
+original-derived title memory. The table and helper code are separately
+hash-bound. The live display base and each destination must be owned.
+
+The Eon VBL adapter stages the phase increment and draw together. A
+changed source, unsupported sequence or missing display leaves that
+phase unmodified. Tests check each plane for eight representative frames
+and reject modified source bytes. The separate active $1c396 branch
+and original VBL execution remain unverified.
+
+The $202e2..$2034b prefix decrements the low byte of $20294.
+When it reaches zero, the source restores that byte to one, increments
+$20296, and selects one of four RGB4 words from the bank at $20298.
+The bank selector is $202b8. Eon models the SetRGB4 request for color 14
+in the owned color map and presentation shadow. The prefix and its
+32-byte color table have SHA-256
+`4b24855f2ea0a3c2c4542d55ef44626ffaa77876187519e84428cddf5deadf17`
+and `bdc0dda4ffe334c4f77ce9f2c24d0dc1b2aceb019cfab183babc7332c5c15214`.
+The original-library execution is unobserved. Private fixtures cover
+all four banks and reject a palette call without an owned graphics
+capability.
+
+The Research ship pass can encounter a signed status word with a zero
+stage. The $23502 continuation searches the ship's 32 status bytes
+from the low five bits of that word, wrapping at 32. The source span
+[$23502,$23522) has SHA-256
+`54b89b4385ad6294f5bbda10eaf413fac5c04f4590189b9b6056fd0119dee265`.
+An empty search resumes the $2363c ship loop. A populated entry stops
+at $23522 until its effects can be verified. The focused test covers
+wrapping, an empty table, a changed table and a stale receipt.
+
+The $23522 dispatch now also covers the local clear and ordinary packed
+progress branches. Source spans [$23522,$23544) and [$23544,$23576)
+are bound by the hashes in the adapter. A zero progress nibble and the
+special index $12 retain their respective service boundaries. The test
+checks the clear, ordinary and boundary cases against owned source bytes.

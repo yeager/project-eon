@@ -1258,6 +1258,36 @@ if(BUILD_TESTING)
             COMMAND eon-millennium-colony-setup-tests
                 "${EON_DIRECT_DATA_DIR}/Millennium-Return-to-Earth_DOS_EN.zip")
         set_tests_properties(millennium-dos-colony-setup-real-media PROPERTIES SKIP_RETURN_CODE 77)
+        add_executable(eon-millennium-colony-allocation-tests
+            tests/millennium_dos_colony_allocation_test.cpp
+            src/data/zip_archive.cpp src/data/sha256.cpp
+            src/engine/native_runtime_memory.cpp src/engine/bounded_memory_transfer.cpp)
+        target_include_directories(eon-millennium-colony-allocation-tests PRIVATE src)
+        target_link_libraries(eon-millennium-colony-allocation-tests PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-millennium-colony-allocation-tests PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(eon-millennium-colony-allocation-tests PRIVATE -UNDEBUG)
+        endif()
+        add_test(NAME millennium-dos-colony-allocation-real-media
+            COMMAND eon-millennium-colony-allocation-tests
+                "${EON_DIRECT_DATA_DIR}/Millennium-Return-to-Earth_DOS_EN.zip")
+        set_tests_properties(millennium-dos-colony-allocation-real-media PROPERTIES SKIP_RETURN_CODE 77)
+        add_executable(eon-millennium-command-list-hit-tests
+            tests/millennium_dos_command_list_hit_test.cpp
+            src/data/zip_archive.cpp src/data/sha256.cpp
+            src/engine/native_runtime_memory.cpp src/engine/bounded_memory_transfer.cpp)
+        target_include_directories(eon-millennium-command-list-hit-tests PRIVATE src)
+        target_link_libraries(eon-millennium-command-list-hit-tests PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-millennium-command-list-hit-tests PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(eon-millennium-command-list-hit-tests PRIVATE -UNDEBUG)
+        endif()
+        add_test(NAME millennium-dos-command-list-hit-real-media
+            COMMAND eon-millennium-command-list-hit-tests
+                "${EON_DIRECT_DATA_DIR}/Millennium-Return-to-Earth_DOS_EN.zip")
+        set_tests_properties(millennium-dos-command-list-hit-real-media PROPERTIES SKIP_RETURN_CODE 77)
         add_executable(eon-millennium-industry-prefix-tests
             tests/millennium_dos_industry_panel_prefix_test.cpp
             src/data/zip_archive.cpp src/data/sha256.cpp

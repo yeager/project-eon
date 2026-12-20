@@ -24,7 +24,9 @@ advance_millennium_dos_colony_allocation_count(std::span<const std::uint8_t> gam
     for (unsigned at = 0xb509; at < 0xb536; ++at)
         if (byte(at) != game[at - 0x100U]) return out;
     if (owned_bx < 0x2aa6 || (owned_bx - 0x2aa6U) % 0x1cU
-        || (owned_bx - 0x2aa6U) / 0x1cU >= 38U || byte(owned_bx + 7U) != 0x65) return out;
+        || (owned_bx - 0x2aa6U) / 0x1cU >= 38U) return out;
+    const auto category = byte(owned_bx + 9U);
+    if (!category || *category >= 38 || byte(0x2aa6U + 0x1cU * *category + 7U) != 0x65) return out;
     const auto count = byte(0xda26);
     if (!count || !*count || *count >= 28 || !byte(0xda3b) || !byte(0xda3c)) return out;
     out.effects = {"colony-allocation-count-" + std::to_string(memory.revision()), true, {

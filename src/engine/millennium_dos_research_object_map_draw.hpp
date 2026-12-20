@@ -32,8 +32,14 @@ draw_millennium_dos_research_object_map_clear(std::span<const std::uint8_t> game
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     };
     const auto cs = prior.game_segment;
+    const auto pool = word(cs, 0x0114);
+    const bool command = prior.cx == 0xaf50 && prior.ax >= 4
+        && (prior.ax - 4U) % 0x50U == 0 && (prior.ax - 4U) / 0x50U < 32
+        && word(cs, 0x0112) == 4 && pool && *pool
+        && word(cs, 0xda2a) == prior.ax && byte(cs, 0x75a9) == 0x47
+        && memory.read_dos_owned_byte(*pool, prior.ax) == 6;
     if (word(0, 0x244) != 0 || word(0, 0x246) != driver_segment || byte(cs, 0x07d8) != 0
-        || byte(cs, 0xda05) != 4 || byte(cs, 0xda3a) != 1) return out;
+        || (byte(cs, 0xda05) != 4 && !command) || byte(cs, 0xda3a) != 1) return out;
     for (const auto& [start, count] : {std::pair{0xaf50U, 0x24U}, {0x4e76U, 0x26U},
              {0x4d8U, 0x17U}, {0x498U, 0x20U}, {0x124U, 13U}})
         for (unsigned i = 0; i < count; ++i)

@@ -106,6 +106,11 @@
 #include "deuteros_amiga_training_slot_six_dispatch_test.hpp"
 #include "deuteros_amiga_training_slot_six_return_test.hpp"
 #include "deuteros_amiga_title_clock_prefix_test.hpp"
+#include "deuteros_amiga_clock_active_sequence_draw_test.hpp"
+#include "deuteros_amiga_research_ship_status_scan_test.hpp"
+#include "deuteros_amiga_research_ship_status_dispatch_test.hpp"
+#include "deuteros_amiga_time_button_initial_call_test.hpp"
+#include "deuteros_amiga_turn_secondary_status_scan_test.hpp"
 #include "deuteros_amiga_title_clock_status_test.hpp"
 #include "deuteros_amiga_action_label_test.hpp"
 #include "deuteros_amiga_earth_city_entry_test.hpp"
@@ -932,6 +937,13 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
     // values and a modeled counter receipt in private test copies.
     eon::test::check_deuteros_amiga_title_clock_prefix(click_branch);
     eon::test::check_deuteros_amiga_title_clock_delivery(click_branch);
+    eon::test::check_deuteros_amiga_vbl_sequence_draw(click_branch, *dependency->native_graphics_compatibility);
+    eon::test::check_deuteros_amiga_vbl_palette(click_branch, *dependency->native_graphics_compatibility);
+    eon::test::check_deuteros_clock_active_sequence_draw(click_branch);
+    eon::test::check_deuteros_research_ship_status_scan(click_branch);
+    eon::test::check_deuteros_research_ship_status_dispatch(click_branch);
+    eon::test::check_deuteros_amiga_time_button_initial_call(click_branch);
+    eon::test::check_deuteros_turn_secondary_status_scan(click_branch);
     eon::test::check_deuteros_amiga_title_clock_status(click_branch);
     const auto boot_bridge = eon::prepare_deuteros_amiga_boot_bitmap_bridge_eon(
         boot_image, *dependency->native_graphics_compatibility, click_branch);
@@ -2561,7 +2573,9 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
                     || (address >= 0x1f42a && address < 0x1f42c));
             if (before.location.address_space == eon::NativeRuntimeAddressSpace::linear && !before.location.segment) {
                 palette_write |= (first_title_vbl.title_clock_prefix_applied || second_title_vbl.title_clock_prefix_applied)
-                    && (address == 0x202baU || (address >= 0x13788U && address < 0x13790U)
+                    && (address == 0x202baU || (address >= 0x20294U && address < 0x20298U)
+                    || (address >= 0x12ee8U && address < 0x12eeaU)
+                    || (address >= 0x13788U && address < 0x13790U)
                     || (address >= 0x40410U && address < 0x40414U));
                 palette_write |= (first_title_vbl.title_clock_status_applied || second_title_vbl.title_clock_status_applied)
                     && ((address >= 0x20278U && address < 0x2027cU)
@@ -2647,41 +2661,58 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
             && !returned->native_callback_selector_return->original_execution_observed
             && returned->native_callback_selector_return->pointer_x == 32);
         if (time_button_only) {
-            // Use only normal VBLs and the already selected time button.
-            // A pending turn must actually exist before the first press.
-            std::optional<eon::NativeRuntimeMemoryCheckpoint> pending;
-            for (unsigned pulse = 0; pulse < 256; ++pulse) {
-                const auto tick = host.tick_deuteros_amiga_vblank(returned->native_callback_selector_return->generation);
-                if (tick.status != eon::DeuterosAmigaVblankTickStatus::tick_applied)
-                    throw std::runtime_error("Deuteros time-button VBL: " + tick.error);
-                const auto memory = host.native_runtime_memory_checkpoint();
-                assert(memory);
-                if (clock_word(*memory, 0x20291, 1) == 1) { pending = *memory; break; }
-            }
-            if (!pending) {
-                const auto state = host.native_runtime_memory_checkpoint();
-                assert(state);
-                // The live sequence can stop before the clock rollover.
-                // The pending-call adapter is independently tested with an
-                // owned fixture; a live click here would lack its prerequisite.
-                assert(clock_word(*state, 0x202ba, 1) == 7
-                    && clock_word(*state, 0x202bc, 2) != 0
-                    && clock_word(*state, 0x20291, 1) == 0);
-                return 0;
-            }
+            // Press the selected time button before a turn is pending, then
+            // hold it through the short clock window using normal VBLs.
+            const auto initial_clock = host.native_runtime_memory_checkpoint();
+            if (!initial_clock || clock_word(*initial_clock, 0x20291, 1) != 0)
+                throw std::runtime_error("Deuteros time button requires an initially idle turn");
             const auto click = host.observe_deuteros_amiga_sdl_input_event({
                 eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_down,
                 0, 1, 0x4000, 32, 24, false});
             const auto clicked = host.deuteros_amiga_title_dependency_chain_checkpoint();
             if (!click.accepted || click.title_hit_selection_boundary || !clicked
-                || !clicked->native_callback_action_wait || !clicked->native_callback_action_wait->initial_time_called)
-                throw std::runtime_error("Deuteros pending time-button click: "
+                || !clicked->native_callback_action_wait
+                || clicked->native_callback_action_wait->phase != eon::DeuterosAmigaActionButtonPhase::waiting_release)
+                throw std::runtime_error("Deuteros time-button click: "
                     + click.title_hit_selection_boundary.value_or(click.error));
-            const auto after = host.native_runtime_memory_checkpoint();
-            const auto countdown = clock_word(*pending, 0x1c397, 1);
-            assert(after && clock_word(*after, 0x20276, 2) == clock_word(*pending, 0x2027c, 2)
-                && clock_word(*after, 0x2027c, 2) == 0x38 && clock_word(*after, 0x2027e, 2) == 0x3c
-                && clock_word(*after, 0x1c397, 1) == (countdown ? countdown - 1U : 0U));
+            const auto pressed = host.native_runtime_memory_checkpoint();
+            if (!pressed || !(clock_word(*pressed, 0x1ffd4, 2) & 1U)
+                || clock_word(*pressed, 0x20276, 2) != clock_word(*initial_clock, 0x2027c, 2)
+                || clock_word(*pressed, 0x2027c, 2) != 0x38 || clock_word(*pressed, 0x2027e, 2) != 0x3c)
+                throw std::runtime_error("Deuteros time-button press did not open its clock window");
+            bool turn_advanced = false;
+            std::uint32_t last_stop = 0;
+            std::string tick_error, trace;
+            for (unsigned pulse = 0; pulse < 64; ++pulse) {
+                const auto tick = host.tick_deuteros_amiga_vblank(returned->native_callback_selector_return->generation);
+                if (tick.status != eon::DeuterosAmigaVblankTickStatus::tick_applied)
+                    throw std::runtime_error("Deuteros held time-button VBL: " + tick.error);
+                if (!tick.error.empty()) tick_error = tick.error;
+                last_stop = tick.stop_before_address;
+                if (pulse < 4) {
+                    const auto state = host.native_runtime_memory_checkpoint();
+                    if (state) trace += " pulse=" + std::to_string(pulse)
+                        + " stop=" + std::to_string(last_stop)
+                        + " clock=" + std::to_string(tick.title_clock_status_applied)
+                        + " pending=" + std::to_string(clock_word(*state, 0x20291, 1))
+                        + " period=" + std::to_string(clock_word(*state, 0x2027c, 2))
+                        + " limit=" + std::to_string(clock_word(*state, 0x2027e, 2))
+                        + " countdown=" + std::to_string(clock_word(*state, 0x1c397, 1))
+                        + " scan=" + std::to_string(clock_word(*state, 0x1bf30, 1));
+                }
+                if (tick.title_clock_status_applied) {
+                    const auto state = host.native_runtime_memory_checkpoint();
+                    if (!state) throw std::runtime_error("Deuteros held time-button state missing");
+                    if (clock_word(*state, 0x20291, 1) == 1
+                        && clock_word(*state, 0x1bf30, 1) != clock_word(*pressed, 0x1bf30, 1)) {
+                        turn_advanced = true;
+                        break;
+                    }
+                }
+            }
+            if (!turn_advanced)
+                throw std::runtime_error("Deuteros held time button did not reach turn status scan: stop="
+                    + std::to_string(last_stop) + " error=" + tick_error + trace);
             const auto release = host.observe_deuteros_amiga_sdl_input_event({
                 eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_up,
                 0, 1, 0, 32, 24, false});
@@ -2689,7 +2720,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
             if (!release.accepted || release.title_hit_selection_boundary || !released
                 || !released->native_callback_action_wait
                 || released->native_callback_action_wait->phase != eon::DeuterosAmigaActionButtonPhase::waiting_press)
-                throw std::runtime_error("Deuteros pending time-button release: "
+                throw std::runtime_error("Deuteros time-button release: "
                     + release.title_hit_selection_boundary.value_or(release.error));
             return 0;
         }

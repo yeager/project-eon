@@ -2863,6 +2863,7 @@ private:
     // pending until the title interrupt callback is modeled.
     std::uint64_t deuteros_amiga_title_interrupt_generation_ = 0;
     std::uint64_t deuteros_amiga_vblank_tick_count_ = 0;
+    std::optional<std::uint16_t> deuteros_amiga_vblank_color14_;
     std::uint64_t deuteros_amiga_display_pulse_tick_ = 0;
     std::uint64_t deuteros_amiga_vblank_pending_service_generation_ = 0;
     std::optional<DeuterosAmigaTitleDisplayTraceSession>

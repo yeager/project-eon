@@ -2474,6 +2474,10 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         const bool returned = prior.research_timer_phase == 2 && prior.next_instruction == 0x8846
             && !prior.next_target && !checkpoint.research_timer_phase
             && checkpoint.next_instruction == 0x7be2 && !checkpoint.next_target;
+        const bool saturated_returned = prior.research_timer_phase == 2 && prior.next_instruction == 0x8846
+            && !prior.next_target && checkpoint.research_timer_phase == 6
+            && checkpoint.next_instruction == 0xb2b4 && !checkpoint.next_target
+            && checkpoint.research_timer_saved_da20 == prior.research_timer_saved_da20;
         const bool kind_one = prior.research_timer_phase == 2 && prior.next_instruction == 0x8846
             && !prior.next_target && checkpoint.research_timer_phase == 4
             && checkpoint.research_timer_saved_da20 == prior.research_timer_saved_da20
@@ -2531,6 +2535,25 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             && prior.next_target == 0xbcf4 && (prior.ax == 7 || prior.ax == 0x87)
             && checkpoint.research_timer_phase == 7 && checkpoint.next_instruction == 0xb38c
             && !checkpoint.next_target && checkpoint.si == prior.si && checkpoint.generation == prior.generation;
+        const bool colony_arrival = prior.research_timer_phase == 7 && prior.next_instruction == 0xb371
+            && !prior.next_target && checkpoint.research_timer_phase == 7
+            && checkpoint.next_instruction == 0xb529 && !checkpoint.next_target
+            && (checkpoint.ax & 0xffU) == 0x65 && (checkpoint.ax >> 8U) <= 4
+            && checkpoint.si == prior.si && checkpoint.generation == prior.generation;
+        const bool colony_count = prior.research_timer_phase == 7 && prior.next_instruction == 0xb529
+            && !prior.next_target && (prior.ax & 0xffU) == 0x65 && (prior.ax >> 8U) <= 4
+            && checkpoint.research_timer_phase == 7
+            && checkpoint.next_instruction == 0xb536 && !checkpoint.next_target
+            && checkpoint.si == prior.si && checkpoint.generation == prior.generation
+            && checkpoint.ax >= 2 && checkpoint.ax <= 28;
+        const bool colony_record = prior.research_timer_phase == 7 && prior.next_instruction == 0xb536
+            && !prior.next_target && checkpoint.research_timer_phase == 7
+            && checkpoint.next_instruction == 0xb5c6 && checkpoint.next_target == 0xbcf4
+            && checkpoint.ax == 3 && checkpoint.si == prior.si && checkpoint.generation == prior.generation;
+        const bool colony_sound = prior.research_timer_phase == 7 && prior.next_instruction == 0xb5c6
+            && prior.next_target == 0xbcf4 && prior.ax == 3 && checkpoint.research_timer_phase == 7
+            && checkpoint.next_instruction == 0xb38c && !checkpoint.next_target && checkpoint.ax == 0
+            && checkpoint.si == prior.si && checkpoint.generation == prior.generation;
         const bool removed_object = prior.research_timer_phase == 7 && prior.next_instruction == 0xb2fb
             && !prior.next_target && checkpoint.research_timer_phase == 7
             && checkpoint.next_instruction == 0xb339 && checkpoint.next_target == 0xbcf4 && checkpoint.ax == 6
@@ -2544,9 +2567,9 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             && prior.next_target == 0xb72b && checkpoint.research_timer_phase == 7
             && checkpoint.next_instruction == 0xb2f8 && !checkpoint.next_target
             && checkpoint.si == prior.si && checkpoint.generation == prior.generation;
-        if (entry || first || sound || returned || kind_one || kind_one_initialized || kind_two || kind_one_returned
+        if (entry || first || sound || returned || saturated_returned || kind_one || kind_one_initialized || kind_two || kind_one_returned
             || object_scan || resumed_scan || moved_object || arrived_object || arrival_sound || activity_direction
-            || removed_object || removal_sound) {
+            || removed_object || removal_sound || colony_arrival || colony_count || colony_record || colony_sound) {
             post_gx_sequence_ = checkpoint;
             return;
         }
@@ -2575,7 +2598,9 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         && checkpoint.game_segment == post_gx_sequence_->game_segment
         && checkpoint.eon_owned && !checkpoint.original_execution_observed && checkpoint.map_navigation) {
         const auto& prior = *post_gx_sequence_;
-        const bool selected = !prior.map_navigation && prior.next_instruction == 0x76e8
+        const bool selected = (!prior.map_navigation || (!prior.map_hover_phase && checkpoint.ax >= 4
+                && (checkpoint.ax - 4U) % 0x50U == 0 && (checkpoint.ax - 4U) / 0x50U < 32))
+            && prior.next_instruction == 0x76e8
             && prior.next_target == 0xaf50 && prior.cx == 0xaf50
             && checkpoint.next_instruction == 0xaf6e && checkpoint.next_target == 0x4e80
             && checkpoint.cx == prior.cx;

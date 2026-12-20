@@ -14,6 +14,8 @@ struct DeuterosAmigaActionButtonEonCheckpoint {
     bool eon_applied = false, original_execution_observed = false;
     std::optional<DeuterosAmigaCallbackActionPlanarEonCheckpoint> restored_planar;
     bool initial_time_called = false;
+    std::optional<std::uint32_t> initial_status_scan_counter;
+    bool held_scan_released = false;
 };
 
 struct DeuterosAmigaActionButtonEonResult {
@@ -98,6 +100,7 @@ begin_deuteros_amiga_action_button_wait(
     result.checkpoint = {planar.generation, planar.host_event_count, planar.prior_word,
         static_cast<std::uint16_t>(*input), 0x23f96,
         DeuterosAmigaActionButtonPhase::waiting_release, true, false, std::nullopt};
+    result.checkpoint.initial_status_scan_counter = read(memory, 0x1bf30, 1);
     result.accepted = true;
     return result;
 }
@@ -109,12 +112,32 @@ advance_deuteros_amiga_action_button_wait(
     using namespace deuteros_action_button_detail;
     DeuterosAmigaActionButtonEonResult result;
     const auto input = read(memory, 0x1ffd4, 2);
+    // A held click can reach the turn's next-status scan after the initial
+    // call returned with no pending turn. The counter proves that scan was
+    // reached, not that the full turn or the original $23fa0 call returned.
+    const auto scan_counter = read(memory, 0x1bf30, 1);
+    const auto expected_scan = previous.initial_status_scan_counter
+        ? std::optional<std::uint32_t>{((*previous.initial_status_scan_counter + 1U) & 0xffU)
+            ? ((*previous.initial_status_scan_counter + 1U) & 0xffU) : 1U} : std::nullopt;
+    const bool held_scan_release = !previous.initial_time_called
+        && previous.phase == DeuterosAmigaActionButtonPhase::waiting_release
+        && previous.stop_before_address == 0x23f96 && (previous.input_word & 1U)
+        && input && !(*input & 1U) && read(memory, 0x20291, 1) == 1
+        && expected_scan && scan_counter == expected_scan && code_owned(memory);
+    // At $23fb0 a new press falls through to the planar restore at $23fba.
+    // The pending flag is not tested on this edge. Retain the prior scan
+    // evidence and require the exact release checkpoint and real press.
+    const bool held_scan_press = previous.held_scan_released && !previous.initial_time_called
+        && previous.phase == DeuterosAmigaActionButtonPhase::waiting_press
+        && previous.stop_before_address == 0x23fb0 && !(previous.input_word & 1U)
+        && input && (*input & 1U) && read(memory, 0x20291, 1) == 1
+        && expected_scan && scan_counter == expected_scan && code_owned(memory);
     if (!previous.eon_applied || !previous.generation || previous.generation != graphics.generation
         || host_event_count <= previous.host_event_count || !input
         || read(memory, 0x202bc, 2) != 1 || read(memory, 0x23f5e, 2) != previous.saved_word
         || !(previous.initial_time_called
             ? code_owned(memory) && (read(memory, 0x20291, 1) == 0 || read(memory, 0x20291, 1) == 1)
-            : local_return_owned(memory))) {
+            : (held_scan_release || held_scan_press || local_return_owned(memory)))) {
         result.error = "Deuteros action button continuation lacks owned state or local return";
         return result;
     }
@@ -135,6 +158,7 @@ advance_deuteros_amiga_action_button_wait(
     if (release) {
         out.phase = DeuterosAmigaActionButtonPhase::waiting_press;
         out.stop_before_address = 0x23fb0;
+        out.held_scan_released = held_scan_release;
     } else {
         const auto restored = advance_deuteros_amiga_callback_action_planar_owned(previous.generation,
             host_event_count, previous.saved_word, 1, DeuterosAmigaActionPlanarCaller::restore,

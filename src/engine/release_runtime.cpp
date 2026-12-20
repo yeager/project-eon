@@ -92,9 +92,11 @@
 #include "engine/millennium_dos_research_completion.hpp"
 #include "engine/millennium_dos_research_kind_one_production.hpp"
 #include "engine/millennium_dos_research_kind_two.hpp"
+#include "engine/millennium_dos_research_kind_two_return.hpp"
 #include "engine/millennium_dos_research_secondary_clock.hpp"
 #include "engine/millennium_dos_research_kind_one_return.hpp"
 #include "engine/millennium_dos_object_activity.hpp"
+#include "engine/millennium_dos_colony_arrival.hpp"
 #include "engine/millennium_dos_research_list_entry.hpp"
 #include "engine/millennium_dos_research_panel_graphics.hpp"
 #include "engine/millennium_dos_research_panel_sound.hpp"
@@ -103,6 +105,7 @@
 #include "engine/millennium_dos_research_panel_outline.hpp"
 #include "engine/millennium_dos_research_panel_host.hpp"
 #include "engine/millennium_dos_research_object_map_select.hpp"
+#include "engine/millennium_dos_command_list_hit.hpp"
 #include "engine/millennium_dos_research_object_map_draw.hpp"
 #include "engine/millennium_dos_energy_render.hpp"
 #include "engine/millennium_dos_energy_return_eon.hpp"
@@ -184,10 +187,14 @@
 #include "engine/deuteros_amiga_turn_next_status_expiry_eon.hpp"
 #include "engine/deuteros_amiga_turn_next_status_empty_dispatch_eon.hpp"
 #include "engine/deuteros_amiga_turn_next_status_resume_eon.hpp"
+#include "engine/deuteros_amiga_turn_secondary_status_scan_eon.hpp"
+#include "engine/deuteros_amiga_research_ship_status_scan_eon.hpp"
+#include "engine/deuteros_amiga_research_ship_status_dispatch_eon.hpp"
 #include "engine/deuteros_amiga_idle_first_training_queue_eon.hpp"
 #include "engine/deuteros_amiga_time_button_initial_call_eon.hpp"
 #include "engine/deuteros_amiga_turn_countdown_expiry_eon.hpp"
 #include "engine/deuteros_amiga_turn_expiry_graphics_eon.hpp"
+#include "engine/deuteros_amiga_turn_expiry_training_entry_eon.hpp"
 #include "platform/game_data.hpp"
 #include "data/reference_trace.hpp"
 #include "data/reference_trace_registry.hpp"
@@ -633,6 +640,7 @@ void ReleaseRuntimeCoordinator::reset() {
     deuteros_amiga_vblank_registration_generation_ = 0;
     deuteros_amiga_title_interrupt_generation_ = 0;
     deuteros_amiga_vblank_tick_count_ = 0;
+    deuteros_amiga_vblank_color14_.reset();
     deuteros_amiga_display_pulse_tick_ = 0;
     deuteros_amiga_vblank_pending_service_generation_ = 0;
     deuteros_amiga_bootstrap_frame_.reset();
@@ -13723,8 +13731,11 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             }
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Research object map selection lacks admitted game"; return result; }
-                            const auto selected = advance_millennium_dos_research_object_map_select(
-                                *game, *process->post_gx_sequence, *native_runtime_memory_);
+                            const auto selected = process->post_gx_sequence->map_navigation
+                                ? finish_millennium_dos_command_list_selection(
+                                    *game, *native_runtime_memory_, *process->post_gx_sequence)
+                                : advance_millennium_dos_research_object_map_select(
+                                    *game, *process->post_gx_sequence, *native_runtime_memory_);
                             if (!selected.accepted) { result.error = selected.error; return result; }
                             try {
                                 auto memory = *native_runtime_memory_;
@@ -14693,6 +14704,30 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                             *native_runtime_memory_ = std::move(memory);
                                             result.boundary_reached = true; return result;
                                         }
+                                        const auto saturated = finish_millennium_dos_research_kind_two_saturated(
+                                            *game, memory, prior.generation, prior.game_segment);
+                                        if (saturated.accepted) {
+                                            apply(saturated.effects);
+                                            auto returned = prior;
+                                            returned.next_instruction = 0x86e2; returned.next_target = 0;
+                                            const auto lo = memory.read_dos_owned_byte(prior.game_segment, 0xda27);
+                                            const auto hi = memory.read_dos_owned_byte(prior.game_segment, 0xda28);
+                                            if (!lo || !hi) { result.error = "Research allocation count is unowned"; return result; }
+                                            const bool allocated = (*lo | *hi) != 0;
+                                            const auto status = allocated
+                                                ? finish_millennium_dos_status_before_object_scan(*game, returned, memory,
+                                                    prior.research_timer_saved_da20)
+                                                : finish_millennium_dos_status_selector_one_after_events(*game, returned, memory,
+                                                    prior.research_timer_saved_da20);
+                                            if (!status.accepted) { result.error = status.error; return result; }
+                                            apply(status.effects);
+                                            checkpoint = status.checkpoint;
+                                            checkpoint.research_timer_phase = allocated ? 6 : 0;
+                                            if (!allocated) {
+                                                checkpoint.research_timer_saved_da20 = checkpoint.research_timer_project = 0;
+                                                checkpoint.status_sprite_restore_phase = 0;
+                                            }
+                                        } else {
                                         const auto plan = plan_millennium_dos_research_secondary_output(
                                             *game, memory, prior.generation, prior.game_segment);
                                         if (!plan.accepted) { result.error = plan.error; return result; }
@@ -14709,6 +14744,13 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                             *game, memory, output, sound.returned);
                                         if (!second.accepted) { result.error = second.error; return result; }
                                         apply(second.effects);
+                                        }
+                                    }
+                                    if (checkpoint.research_timer_phase == 6 || (checkpoint.research_timer_phase == 0
+                                        && checkpoint.next_instruction == 0x7be2)) {
+                                        millennium_dos_native_process_->commit_eon_post_gx_sequence(checkpoint);
+                                        *native_runtime_memory_ = std::move(memory);
+                                        result.boundary_reached = true; return result;
                                     }
                                     auto returned = prior;
                                     returned.next_instruction = 0x86e2; returned.next_target = 0;
@@ -14751,10 +14793,16 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 } else if (prior.research_timer_phase == 5) {
                                     // Both successful kind-one allocation and kind-two
                                     // counter updates return through $890b.
-                                    const auto returned = finish_millennium_dos_kind_one_return(*game, memory, prior);
-                                    if (!returned.accepted || !returned.memory) { result.error = returned.error; return result; }
-                                    memory = *returned.memory;
-                                    checkpoint = returned.checkpoint;
+                                    const bool kind_two = memory.read_dos_owned_byte(prior.game_segment, prior.si) == 2;
+                                    if (kind_two) {
+                                        const auto returned = finish_millennium_dos_research_kind_two_return(*game, memory, prior);
+                                        if (!returned.accepted || !returned.memory) { result.error = returned.error; return result; }
+                                        memory = *returned.memory; checkpoint = returned.checkpoint;
+                                    } else {
+                                        const auto returned = finish_millennium_dos_kind_one_return(*game, memory, prior);
+                                        if (!returned.accepted || !returned.memory) { result.error = returned.error; return result; }
+                                        memory = *returned.memory; checkpoint = returned.checkpoint;
+                                    }
                                 } else if (prior.research_timer_phase == 6) {
                                     const auto scan = advance_millennium_dos_live_object_scan(*game, memory, prior);
                                     if (!scan.accepted) { result.error = scan.error; return result; }
@@ -14767,10 +14815,38 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         apply(movement.effects);
                                         checkpoint = movement.checkpoint;
                                     } else if (prior.next_instruction == 0xb371 && !prior.next_target) {
-                                        const auto arrival = advance_millennium_dos_object_arrival(*game, memory, prior);
+                                        const auto colony = prepare_millennium_dos_colony_arrival(*game, memory, prior);
+                                        const auto arrival = colony.accepted ? colony
+                                            : advance_millennium_dos_object_arrival(*game, memory, prior);
                                         if (!arrival.accepted) { result.boundary_reached = true; return result; }
                                         apply(arrival.effects);
                                         checkpoint = arrival.checkpoint;
+                                    } else if ((prior.next_instruction == 0xb529 || prior.next_instruction == 0xb536)
+                                        && !prior.next_target) {
+                                        const auto pool = memory.read_dos_owned_byte(prior.game_segment, 0x0114);
+                                        const auto pool_hi = memory.read_dos_owned_byte(prior.game_segment, 0x0115);
+                                        if (!pool || !pool_hi || prior.si > 0xffe2U) {
+                                            result.error = "Colony command lacks an owned pool"; return result;
+                                        }
+                                        const auto segment = static_cast<std::uint16_t>(*pool | (*pool_hi << 8U));
+                                        const auto lo = memory.read_dos_owned_byte(segment, prior.si + 0x1cU);
+                                        const auto hi = memory.read_dos_owned_byte(segment, prior.si + 0x1dU);
+                                        if (!lo || !hi || static_cast<unsigned>(*lo | (*hi << 8U)) + 0x12ccU > 0xffffU) {
+                                            result.error = "Colony command lacks an owned production row"; return result;
+                                        }
+                                        const auto bx = static_cast<std::uint16_t>((*lo | (*hi << 8U)) + 0x12ccU);
+                                        const auto next = prior.next_instruction == 0xb529
+                                            ? advance_millennium_dos_colony_allocation_count(*game, memory, prior, bx)
+                                            : initialize_millennium_dos_colony_record(*game, memory, prior, bx);
+                                        if (!next.accepted) { result.error = next.error; return result; }
+                                        apply(next.effects); checkpoint = next.checkpoint;
+                                    } else if (prior.next_instruction == 0xb5c6 && prior.next_target == 0xbcf4) {
+                                        const auto bank = active_media_->borrow(
+                                            "1919e5776616ca0ec8b70232c82c152c4c917791cd84a2eade97c8a47e47d");
+                                        if (!bank) { result.error = "Colony sound lacks admitted bank"; return result; }
+                                        const auto next = return_millennium_dos_colony_record_sound(*game, *bank, memory, prior);
+                                        if (!next.accepted) { result.error = next.error; return result; }
+                                        apply(next.effects); checkpoint = next.checkpoint;
                                     } else if ((prior.next_instruction == 0xb43f || prior.next_instruction == 0xb339)
                                         && prior.next_target == 0xbcf4) {
                                         const auto sound = return_millennium_dos_object_arrival_sound(*game, memory, prior);
@@ -22030,6 +22106,20 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
                                             const auto tick = advance_deuteros_research_ship_status_tick(scan, memory);
                                             if (!tick.accepted) break;
                                             stop_before_address = tick.stop_before_address;
+                                            if (tick.stop_before_address == 0x23502) {
+                                                const auto status_scan = advance_deuteros_research_ship_status_scan(tick, memory);
+                                                if (!status_scan.accepted) break;
+                                                stop_before_address = status_scan.stop_before_address;
+                                                if (status_scan.entry_found) {
+                                                    const auto dispatch = advance_deuteros_research_ship_status_dispatch(
+                                                        status_scan, memory);
+                                                    if (!dispatch.accepted) break;
+                                                    stop_before_address = dispatch.stop_before_address;
+                                                    if (dispatch.stop_before_address != 0x2363c) break;
+                                                    scan = advance_deuteros_research_ship_scan_resume(dispatch, memory);
+                                                } else scan = advance_deuteros_research_ship_scan_resume(status_scan, memory);
+                                                continue;
+                                            }
                                             if (tick.stop_before_address != 0x2363c) break;
                                             scan = advance_deuteros_research_ship_scan_resume(tick, memory);
                                             continue;
@@ -22044,7 +22134,13 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
                                                 const auto finish_next_status = [&](DeuterosTurnNextStatusScanEon next_status) {
                                                     for (unsigned index = 0; next_status.accepted && index <= 98; ++index) {
                                                         stop_before_address = next_status.stop_before_address;
-                                                        if (!next_status.record_found) return;
+                                                        if (!next_status.record_found) {
+                                                            const auto secondary = advance_deuteros_turn_secondary_status_scan(
+                                                                next_status, memory);
+                                                            if (secondary.accepted)
+                                                                stop_before_address = secondary.stop_before_address;
+                                                            return;
+                                                        }
                                                         const auto timer = advance_deuteros_turn_next_status_timer(
                                                             next_status, memory);
                                                         if (!timer.accepted) return;
@@ -22178,6 +22274,21 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
         }
     }
     return stop_before_address;
+}
+
+// Continue the countdown's source-bound draw into the Training queues.
+// A rejected draw retains the graphics-call boundary in the caller.
+static std::optional<std::uint32_t> finish_deuteros_amiga_turn_expiry(
+    const DeuterosTurnExpiryGraphicsEon& graphics,
+    const DeuterosAmigaGraphicsEonCheckpoint& display, NativeRuntimeMemory& memory) {
+    auto candidate = memory;
+    const auto draw = advance_deuteros_turn_expiry_draw(graphics, display, candidate);
+    if (!draw.accepted) return std::nullopt;
+    const auto queue = advance_deuteros_turn_expiry_training_entry(draw, display, candidate);
+    const auto stop = queue.accepted ? finish_deuteros_amiga_training_turn(queue, candidate)
+                                     : draw.stop_before_address;
+    memory = std::move(candidate);
+    return stop;
 }
 
 template <typename... Caller>
@@ -24206,8 +24317,13 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                     const auto expiry = advance_deuteros_turn_countdown_expiry(delivery, action_memory);
                                                     if (expiry.accepted) {
                                                         const auto graphics = advance_deuteros_turn_expiry_graphics(expiry, action_memory);
-                                                        if (graphics.accepted) waiting = retain_deuteros_amiga_time_button_wait(
-                                                            initial, planar.checkpoint, action_memory);
+                                                        if (graphics.accepted) {
+                                                            static_cast<void>(finish_deuteros_amiga_turn_expiry(graphics,
+                                                                deuteros_amiga_graphics_eon_compatibility_->checkpoint(),
+                                                                action_memory));
+                                                            waiting = retain_deuteros_amiga_time_button_wait(
+                                                                initial, planar.checkpoint, action_memory);
+                                                        }
                                                         else waiting.error = graphics.error;
                                                     } else waiting.error = expiry.error;
                                                 } else if (delivery.accepted)
@@ -27958,13 +28074,17 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
             // Only project the source-local path when no earlier palette,
             // sequence or auxiliary service is required. Other pulses retain
             // the counter boundary and never imply an OS return.
+            const auto display = deuteros_amiga_graphics_eon_compatibility_
+                ? std::optional{deuteros_amiga_graphics_eon_compatibility_->checkpoint()} : std::nullopt;
             const auto clock = advance_deuteros_amiga_title_clock_delivery(
-                expected_generation, pulse, counter, *native_runtime_memory_);
+                expected_generation, pulse, counter, *native_runtime_memory_, display ? &*display : nullptr);
             if (clock.accepted) {
+                if (clock.vblank_color14) deuteros_amiga_vblank_color14_ = clock.vblank_color14;
                 result.title_clock_prefix_applied = true;
                 result.title_counter_only = false;
                 result.stop_before_address = clock.stop_before_address;
                 const auto status = advance_deuteros_amiga_title_clock_status(clock, *native_runtime_memory_);
+                if (!status.accepted) result.error = status.error;
                 if (status.accepted) {
                     result.title_clock_status_applied = true;
                     result.stop_before_address = status.stop_before_address;
@@ -27982,9 +28102,13 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
                             if (expiry.accepted) {
                                 const auto graphics = advance_deuteros_turn_expiry_graphics(expiry, next);
                                 if (graphics.accepted) {
+                                    const auto stop = deuteros_amiga_graphics_eon_compatibility_
+                                        ? finish_deuteros_amiga_turn_expiry(graphics,
+                                            deuteros_amiga_graphics_eon_compatibility_->checkpoint(), next)
+                                        : std::nullopt;
                                     *native_runtime_memory_ = std::move(next);
                                     training_queue_applied = true;
-                                    result.stop_before_address = graphics.stop_before_address;
+                                    result.stop_before_address = stop.value_or(graphics.stop_before_address);
                                 } else result.error = graphics.error;
                             }
                         }
@@ -28015,7 +28139,7 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
                         }
                     }
                 }
-            }
+            } else result.error = clock.error;
             const auto button_tick = advance_deuteros_amiga_training_button_vblank(
                 expected_generation, pulse, counter, *native_runtime_memory_);
             if (button_tick.accepted) {
@@ -30480,6 +30604,13 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
         deuteros_amiga_->title_stage_session()->graphics_setup_palette_evidence();
     std::array<RgbColor, 16> palette{};
     std::copy_n(palette20.begin(), palette.size(), palette.begin());
+    if (session_snapshot_->kind == RuntimeSessionKind::deuteros_amiga_title_stage
+        && deuteros_amiga_vblank_color14_) {
+        const auto color = *deuteros_amiga_vblank_color14_;
+        palette[14] = {static_cast<std::uint8_t>(((color >> 8U) & 15U) * 17U),
+            static_cast<std::uint8_t>(((color >> 4U) & 15U) * 17U),
+            static_cast<std::uint8_t>((color & 15U) * 17U)};
+    }
     if (session_snapshot_->kind == RuntimeSessionKind::deuteros_amiga_title_stage
         && deuteros_amiga_news_bulletins_palette_ && deuteros_amiga_news_bulletins_palette_->accepted
         && deuteros_amiga_news_bulletins_palette_->eon_load_rgb4
