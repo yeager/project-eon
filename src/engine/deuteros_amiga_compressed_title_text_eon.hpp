@@ -6,6 +6,7 @@ namespace eon {
 
 struct DeuterosAmigaCompressedTitleTextEonCheckpoint {
     std::uint64_t generation = 0;
+    std::size_t render_revision = 0;
     std::uint32_t source = 0, position = 0, cursor_after = 0, stop_before_address = 0x20e80;
     std::string text_key, original_text;
     bool eon_rendered = false, original_execution_observed = false;
@@ -98,7 +99,7 @@ advance_deuteros_amiga_compressed_title_text(
     const auto background = memory.read_linear_range(0x1f8ec, 8);
     if (!foreground || !background) return reject("Deuteros title text masks are unavailable");
     NativeRuntimeEffectBatch effects{"deuteros-compressed-title-text-"
-        + std::to_string(previous.generation) + deuteros_amiga_invocation_suffix(invocation), true, {}};
+        + std::to_string(previous.generation) + deuteros_amiga_execution_suffix(invocation, memory.revision()), true, {}};
     const auto add = [&effects](std::uint32_t address, MemoryTransferElementWidth width,
                                 std::uint32_t value) {
         effects.effects.push_back({effects.effects.size() + 1U,
@@ -128,6 +129,7 @@ advance_deuteros_amiga_compressed_title_text(
     const auto applied = next.apply(effects);
     if (!applied.accepted) { result.error = applied.error; return result; }
     result.checkpoint.generation = previous.generation;
+    result.checkpoint.render_revision = next.revision();
     result.checkpoint.source = source_address;
     result.checkpoint.position = previous.position;
     result.checkpoint.cursor_after = after;

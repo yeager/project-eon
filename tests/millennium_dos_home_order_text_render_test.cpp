@@ -1,4 +1,5 @@
 #include "engine/millennium_dos_home_order_inline.hpp"
+#include "engine/millennium_dos_home_order_object.hpp"
 #include "data/zip_archive.hpp"
 
 #include <cassert>
@@ -30,7 +31,7 @@ int main(int argc, char** argv) {
             put(seg, at, static_cast<std::uint8_t>(value));
             put(seg, at + 1U, static_cast<std::uint8_t>(value >> 8U));
         };
-        for (const auto& [start, count] : {std::pair{0xae89U, 0x46U}, {0x05c2U, 6U}, {0x0666U, 0x1cU},
+        for (const auto& [start, count] : {std::pair{0xae89U, 0x4fU}, {0x05c2U, 6U}, {0x0666U, 0x1cU}, {0x07bdU, 0x19U},
                  {0x05f7U, 27U}, {0x077eU, 0x3fU}, {0x0131U, 13U},
                  {0x06c3U, 0x18U}, {0x0741U, 0x3dU}, {0x04efU, 0x4bU}, {0x0653U, 0x13U}})
             for (unsigned i = 0; i < count; ++i) put(cs, start + i, (*game)[start - 0x100U + i]);
@@ -104,5 +105,29 @@ int main(int argc, char** argv) {
             inline_cursor = step.cursor;
         }
         assert(inline_steps == 2);
+        setup = {"home-order-object-fixture", true, {}};
+        put(pool, 5, 0x1a); put(pool, 6, 0); put(pool, 7, 8);
+        for (unsigned i = 0; i < 5; ++i) put(pool, 8 + i, (*game)[0x8b5a + i]);
+        put(pool, 13, 0); put(pool, 4 + 0x0e, 8);
+        assert(memory.apply(setup).accepted);
+        std::vector<AdmittedGameText> tokens;
+        for (const auto& d : game_text_definitions()) {
+            if (d.id != "millennium.dos.home-order.base" && d.id != "millennium.dos.celestial.02-mercury") continue;
+            if (d.source_sha256 != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
+                && d.source_sha256 != "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d") continue;
+            assert(verify_game_text_source(d, d.source_leaf == "2200AD.EXE" ? *game : *bank));
+            tokens.push_back({std::string(d.id), std::string(d.original_text), std::string(d.canonical_english),
+                std::string(d.source_leaf), std::string(d.source_sha256), d.source_offset, d.source_size, "en"});
+        }
+        auto object_caller = inline_cursor->caller;
+        object_caller.next_instruction = 0xaecf;
+        const auto object = render_millennium_dos_home_order_object(
+            *game, *bank, driver, memory, vga, video, object_caller, tokens);
+        if (!object.accepted) throw std::runtime_error(object.error);
+        assert(object.memory && object.checkpoint.next_instruction == 0xaed8);
+        assert(object.presentation && object.presentation->selected_text.size() == 2);
+        auto detached = object_caller; detached.ax = 0x42;
+        assert(!render_millennium_dos_home_order_object(
+            *game, *bank, driver, memory, vga, video, detached, {}).accepted);
     }
 }

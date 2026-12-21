@@ -52,7 +52,7 @@ advance_deuteros_amiga_nested_title_update(
         return result;
     }
     NativeRuntimeEffectBatch effects{"deuteros-nested-title-update-" + std::to_string(previous.generation)
-        + std::string(scope),
+        + std::string(scope) + "-visit-" + std::to_string(memory.revision()),
         true, {}};
     const auto add = [&effects](std::uint32_t address, MemoryTransferElementWidth width,
                                 std::uint32_t value) {

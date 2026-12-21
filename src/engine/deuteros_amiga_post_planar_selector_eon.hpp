@@ -68,7 +68,7 @@ advance_deuteros_amiga_post_planar_selector(
     const auto low = static_cast<std::uint8_t>(*word);
     const auto descriptor = static_cast<std::uint16_t>(low && !(low & 0x40U) ? 0xb0U : 0xbdU);
     NativeRuntimeEffectBatch effects{"deuteros-post-planar-selector-"
-        + std::to_string(previous.generation) + deuteros_amiga_invocation_suffix(invocation), true, {
+        + std::to_string(previous.generation) + deuteros_amiga_execution_suffix(invocation, memory.revision()), true, {
         {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1f96c},
             MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, 0x1f964},
         {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x417a2},

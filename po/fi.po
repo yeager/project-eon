@@ -1137,3 +1137,6 @@ msgstr "rakennettu..."
 
 msgid "Jackson"
 msgstr "Jackson"
+
+msgid "Base"
+msgstr "Tukikohta"

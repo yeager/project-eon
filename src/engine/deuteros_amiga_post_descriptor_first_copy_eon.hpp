@@ -66,7 +66,7 @@ advance_deuteros_amiga_post_descriptor_first_copy(
     if (to_hex(sha256(pixels)) != "27dc81c8f5c50dd8b0d8c5f97fd14034e4d9d7e9392ad14c2d636b3101c95796")
         return reject("Deuteros post-descriptor copy source differs from the admitted image");
     NativeRuntimeEffectBatch effects{"deuteros-post-descriptor-first-copy-"
-        + std::to_string(selector.generation) + deuteros_amiga_invocation_suffix(invocation), true, {}};
+        + std::to_string(selector.generation) + deuteros_amiga_execution_suffix(invocation, memory.revision()), true, {}};
     for (std::uint32_t row = 0; row < 16; ++row)
         for (std::uint32_t column = 0; column < 3; ++column)
             for (std::uint32_t plane = 0; plane < 4; ++plane) {

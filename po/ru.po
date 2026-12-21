@@ -1164,3 +1164,6 @@ msgstr "построен..."
 
 msgid "Jackson"
 msgstr "Jackson"
+
+msgid "Base"
+msgstr "База"

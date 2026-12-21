@@ -67,7 +67,7 @@ decode_deuteros_amiga_post_copy_descriptor(
         return reject("Deuteros post-copy descriptor geometry changed");
     const auto destination = graphics.display_base + 0x88U * 0x28U;
     NativeRuntimeEffectBatch effects{"deuteros-post-copy-descriptor-"
-        + std::to_string(previous.generation) + deuteros_amiga_invocation_suffix(invocation), true, {}};
+        + std::to_string(previous.generation) + deuteros_amiga_execution_suffix(invocation, memory.revision()), true, {}};
     const auto add = [&effects](std::uint32_t address, MemoryTransferElementWidth width,
                                 std::uint32_t value) {
         effects.effects.push_back({effects.effects.size() + 1U,

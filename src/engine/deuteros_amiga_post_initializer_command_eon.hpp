@@ -86,7 +86,7 @@ advance_deuteros_amiga_post_initializer_command(
             >= static_cast<std::uint64_t>(graphics.display_base) + graphics.display_byte_count)
         return reject("Deuteros initializer glyphs exceed the owned display");
     NativeRuntimeEffectBatch effects{"deuteros-post-initializer-command-"
-        + std::to_string(previous.generation) + deuteros_amiga_invocation_suffix(invocation), true, {}};
+        + std::to_string(previous.generation) + deuteros_amiga_execution_suffix(invocation, memory.revision()), true, {}};
     const auto add = [&effects](std::uint32_t address, MemoryTransferElementWidth width,
                                 std::uint32_t value) {
         effects.effects.push_back({effects.effects.size() + 1U,

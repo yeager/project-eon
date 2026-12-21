@@ -1137,3 +1137,6 @@ msgstr "κατασκευαστεί..."
 
 msgid "Jackson"
 msgstr "Jackson"
+
+msgid "Base"
+msgstr "Βάση"

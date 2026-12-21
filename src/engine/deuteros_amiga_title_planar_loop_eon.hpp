@@ -79,7 +79,7 @@ advance_deuteros_amiga_title_planar_loop(
     const auto pairs = memory.read_linear_range(0x20a14, 32);
     if (!pairs) return reject("Deuteros title planar loop table is unowned");
     NativeRuntimeEffectBatch effects{"deuteros-title-planar-loop-"
-        + std::to_string(caller.generation) + deuteros_amiga_invocation_suffix(invocation), true, {}};
+        + std::to_string(caller.generation) + deuteros_amiga_execution_suffix(invocation, memory.revision()), true, {}};
     auto d7 = caller.d7_word;
     auto d5 = caller.d5_word;
     std::uint32_t calls = 0, skipped = 0;

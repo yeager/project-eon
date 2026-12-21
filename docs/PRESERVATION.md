@@ -20027,3 +20027,18 @@ through $75f3 and $0666 before waiting at $76e9. Cursor restoration
 returns through $76ef to $d3d8. The source tests cover these boundaries
 with supplied owned state. A complete interactive Research-object
 session remains unverified.
+
+The DOS home-order path now follows the $aebd and $aec5 text calls,
+the $aecb inline glyph and $aecf segment return. For type six, the
+$aed5 object stream admits the verified Base template and its nested
+celestial name through $aed8. The bounded tests cover EGA and MCGA
+rendering and the localized source ranges. Other object templates and
+the continuation after $aed8 remain open. The SDL overlay has automated
+coverage of its coordinate and palette inputs, with visual verification
+still pending.
+
+The continuous Amiga test also returns from Research to Earth City,
+moves to Time and reaches its input wait. Re-entering Earth City
+retires the prior department waits. The test covers repeated title
+and palette loading into reused work memory. It does not establish
+that a complete research turn advances the project state.

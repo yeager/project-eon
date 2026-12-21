@@ -125,6 +125,19 @@ inline void check_deuteros_amiga_continuous_session(RuntimeHost& host) {
         || !state->native_research_action_return
         || !state->native_research_action_return->accepted)
         throw std::runtime_error("Deuteros continuous named Research return unavailable");
+    // Re-enter Earth City from Research, then resume its selector with a
+    // separate motion before selecting Time again.
+    send(Kind::mouse_motion, 8, 64);
+    send(Kind::mouse_button_down, 8, 64);
+    state = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!state || !state->native_earth_city_input_gate)
+        throw std::runtime_error("Deuteros continuous Earth City reentry unavailable");
+    send(Kind::mouse_button_up, 8, 64);
+    send(Kind::mouse_motion, 32, 24);
+    send(Kind::mouse_button_down, 32, 24);
+    state = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!state || !state->native_callback_action_wait)
+        throw std::runtime_error("Deuteros continuous returned Time wait unavailable");
 }
 
 } // namespace eon::test

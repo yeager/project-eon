@@ -64,7 +64,7 @@ advance_deuteros_amiga_title_planar_helper(
     if (to_hex(sha256(pixels)) != "a5d3c8ce976f25a2eb4d4324a28963d6b59c5490959b3f0ceea6dd6f861c364f")
         return reject("Deuteros title planar helper source differs from the admitted image");
     NativeRuntimeEffectBatch effects{"deuteros-title-planar-helper-"
-        + std::to_string(previous.generation) + deuteros_amiga_invocation_suffix(invocation), true, {}};
+        + std::to_string(previous.generation) + deuteros_amiga_execution_suffix(invocation, memory.revision()), true, {}};
     for (std::uint32_t row = 0; row < 16; ++row)
         for (std::uint32_t column = 0; column < 3; ++column)
             for (std::uint32_t plane = 0; plane < 4; ++plane) {

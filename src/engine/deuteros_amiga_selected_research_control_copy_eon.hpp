@@ -11,7 +11,11 @@ namespace eon {
     NativeRuntimeMemory& destination) {
     using namespace deuteros_action_button_detail;
     constexpr auto hash = "c1642c92374a3be5d8837e87b7ad7807fd3846e3cdf422daa5d27a1463504046";
-    if (!generation || (english && read(source, 0x1c5da, 2) != 0x0c33)
+    if (!generation) return false;
+    const std::uint32_t resident = english ? 0x1ce7fU : 0x1cf52U;
+    if (read(destination, 0x1c582, 2) == resident - 0x1c482U
+        && matches(destination, resident, 3, hash)) return true;
+    if ((english && read(source, 0x1c5da, 2) != 0x0c33)
         || (!english && read(source, 0x29698, 2) != 0x0d22)) return false;
     const auto word = source.read_linear_range(english ? 0x1c582U : 0x29640U, 2);
     if (!word) return false;

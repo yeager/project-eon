@@ -69,4 +69,13 @@ int main() {
     assert(is_millennium_dos_home_order_text_transition(end, resume));
     invalid = resume; invalid.next_instruction = 0xaed0;
     assert(!is_millennium_dos_home_order_text_transition(end, invalid));
+    auto object_call = resume; object_call.ax = 0x47;
+    auto object_return = object_call; object_return.next_instruction = 0xaed8;
+    assert(is_millennium_dos_home_order_text_transition(object_call, object_return));
+    invalid = object_return; invalid.ax = 0x42;
+    assert(!is_millennium_dos_home_order_text_transition(object_call, invalid));
+    invalid = object_return; invalid.si += 0x50;
+    assert(!is_millennium_dos_home_order_text_transition(object_call, invalid));
+    object_call.ax = object_return.ax = 0x42;
+    assert(!is_millennium_dos_home_order_text_transition(object_call, object_return));
 }

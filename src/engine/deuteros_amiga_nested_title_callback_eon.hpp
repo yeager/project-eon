@@ -44,7 +44,7 @@ advance_deuteros_amiga_nested_title_callback_owned(
         {0x137f6, 1, Width::byte, 1}, {0x222ae, 0x2151a, Width::longword, 4}
     }};
     NativeRuntimeEffectBatch effects{"deuteros-nested-title-callback-" + std::to_string(generation)
-        + std::string(scope),
+        + std::string(scope) + "-visit-" + std::to_string(memory.revision()),
         true, {}};
     for (const auto& write : writes) {
         if (!memory.read_linear_range(write.address, write.size)) {

@@ -1126,3 +1126,6 @@ msgstr "بناؤها..."
 
 msgid "Jackson"
 msgstr "Jackson"
+
+msgid "Base"
+msgstr "قاعدة"

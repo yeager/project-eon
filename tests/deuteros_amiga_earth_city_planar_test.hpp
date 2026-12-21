@@ -134,6 +134,40 @@ inline void test_deuteros_amiga_earth_city_planar(
     const auto rejected_return = advance_deuteros_amiga_earth_city_after_copy(
         invalid_entry, post.copy_descriptor, graphics, memory);
     assert(!rejected_return.accepted && memory.checksum() == after_post);
+    // $41170 overwrites these three colors before LoadRGB4. A prior
+    // screen may have changed them since the original image was loaded.
+    {
+        auto palette_memory = memory;
+        const auto returned = advance_deuteros_amiga_earth_city_copy_return(
+            initializer, post.copy_descriptor, palette_memory);
+        assert(returned.accepted);
+        DeuterosAmigaNestedInitializerPassEonCheckpoint caller;
+        caller.generation = returned.checkpoint.generation;
+        caller.return_address = returned.checkpoint.return_address;
+        caller.eon_completed = true;
+        auto changed = palette_memory;
+        assert(changed.apply({"test-earth-city-live-palette", true, {{1,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1ed2e},
+            MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, 0x01230234},
+            {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1ed32},
+            MemoryTransferElementWidth::word, NativeRuntimeByteOrder::big_endian, 0x0456}}}).accepted);
+        const auto loaded = advance_deuteros_amiga_nested_palette(caller, graphics, changed, "-earth-city");
+        const auto reference = advance_deuteros_amiga_nested_palette(caller, graphics, palette_memory, "-earth-city");
+        assert(loaded.accepted && reference.accepted && loaded.checkpoint.rgb4 == reference.checkpoint.rgb4);
+        assert(changed.read_linear_range(0x1ed24, 16) == palette_memory.read_linear_range(0x1ed24, 16));
+        for (const std::uint32_t address : {0x1ed24U, 0x1ed34U}) {
+            auto damaged = palette_memory;
+            const auto original = damaged.read_linear_range(address, 1);
+            assert(original);
+            assert(damaged.apply({"test-earth-city-palette-damage", true, {{1,
+                {NativeRuntimeAddressSpace::linear, std::nullopt, address},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian,
+                static_cast<std::uint32_t>((*original)[0] ^ 1U)}}}).accepted);
+            const auto checksum = damaged.checksum();
+            assert(!advance_deuteros_amiga_nested_palette(caller, graphics, damaged, "-earth-city").accepted);
+            assert(damaged.checksum() == checksum);
+        }
+    }
     auto damaged_return = memory;
     assert(damaged_return.apply({"test-earth-city-copy-return-damage", true, {{1,
         {NativeRuntimeAddressSpace::linear, std::nullopt, 0x20c80},

@@ -105,7 +105,7 @@ decode_deuteros_amiga_post_planar_descriptor(
         || to_hex(sha256(output)) != "6bd7ce7df9a32e9d711ae89571937d261a446b30eb97c8b25f0c49fa5bd24c17")
         return reject("Deuteros post-planar descriptor completion differs from the admitted route");
     NativeRuntimeEffectBatch effects{"deuteros-post-planar-descriptor-"
-        + std::to_string(previous.generation) + deuteros_amiga_invocation_suffix(invocation), true, {}};
+        + std::to_string(previous.generation) + deuteros_amiga_execution_suffix(invocation, memory.revision()), true, {}};
     const auto add = [&effects](std::uint32_t address, MemoryTransferElementWidth width,
                                 std::uint32_t value) {
         effects.effects.push_back({effects.effects.size() + 1U,

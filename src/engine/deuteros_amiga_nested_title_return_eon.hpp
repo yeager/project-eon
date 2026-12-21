@@ -41,7 +41,7 @@ advance_deuteros_amiga_nested_title_return(
         return result;
     }
     NativeRuntimeEffectBatch effects{"deuteros-nested-title-return-" + std::to_string(previous.generation)
-        + std::string(scope),
+        + std::string(scope) + "-visit-" + std::to_string(memory.revision()),
         true, {
         {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x222aa},
             MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, 0x20d62},

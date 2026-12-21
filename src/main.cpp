@@ -8494,6 +8494,49 @@ int main(int argc, char** argv) {
                     if (revision && millennium_mcga_overlay_texture && millennium_mcga_overlay_revision == revision
                         && millennium_mcga_overlay_palette && *millennium_mcga_overlay_palette == mcga->palette)
                         SDL_RenderTexture(renderer, millennium_mcga_overlay_texture, nullptr, &preview_bounds);
+                    const auto language = eon::canonical_launcher_language(request.language);
+                    if (mcga->game_active && language != "en" && language != "en_GB") {
+                        const auto view = runtime.millennium_dos_f4_label_presentation();
+                        std::vector<eon::SdlLocalizedTextLabel> labels;
+                        const auto rgba6 = [](const auto color) {
+                            const auto expand = [](const std::uint8_t v) {
+                                return static_cast<std::uint32_t>((v << 2U) | (v >> 4U));
+                            };
+                            return (expand(color.red) << 24U) | (expand(color.green) << 16U)
+                                | (expand(color.blue) << 8U) | 0xffU;
+                        };
+                        if (view && view->generation == mcga->generation) {
+                            for (const auto& cell : view->selected_text) {
+                                // MCGA AH=1 writes an opaque glyph. Other
+                                // presentation types require their own preimage.
+                                if (cell.transparent_background || !mcga->palette[cell.foreground_index]
+                                    || !mcga->palette[cell.background_index]) continue;
+                                std::string text;
+                                try {
+                                    const auto localized = eon::localize_admitted_game_text(
+                                        eon::Game::millennium, eon::Platform::dos,
+                                        cell.text, request.language, translator);
+                                    auto original = cell.text.original_text;
+                                    while (!original.empty() && original.back() == ' ') original.pop_back();
+                                    if (localized.displayed_text == original) continue;
+                                    text = localized.displayed_text;
+                                } catch (const std::runtime_error&) {}
+                                const auto width = cell.complete ? cell.width : cell.visible_width;
+                                if (!width) continue;
+                                labels.push_back({cell.complete ? std::move(text) : std::string{},
+                                    cell.x, cell.y, width, cell.height, rgba6(*mcga->palette[cell.foreground_index]),
+                                    rgba6(*mcga->palette[cell.background_index]), !cell.complete});
+                                labels.back().linear_scanlines = static_cast<unsigned>(cell.x) + width > 640U;
+                            }
+                        }
+                        if (!labels.empty()) {
+                            const bool ready = millennium_f4_text_overlay.draw(renderer, preview_bounds,
+                                640, 200, millennium_f4_fonts, labels);
+                            if (!ready && !millennium_f4_text_overlay_failed)
+                                std::cerr << "Millennium localized MCGA labels are unavailable\n";
+                            millennium_f4_text_overlay_failed = !ready;
+                        }
+                    }
                 }
                 if (modern && modern_graphics_settings.scanlines) draw_scanlines(renderer, preview_bounds);
                 if (modern) draw_modern_preset_overlay(renderer, preview_bounds,

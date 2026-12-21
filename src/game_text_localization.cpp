@@ -10,6 +10,9 @@ namespace {
 
 constexpr std::array definitions{
     GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.home-order.base", "2200AD.EXE", "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57", 0x8b5a, 5,
+        "Base ", "Base"},
+    GameTextDefinition{Game::millennium, Platform::dos,
         "millennium.dos.assignment.colony-ship-for", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x2819, 15,
         "Colony ship for", "Colony ship for"},
     GameTextDefinition{Game::millennium, Platform::dos,

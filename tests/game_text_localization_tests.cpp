@@ -95,6 +95,10 @@ int main() {
         assert(!definition.id.empty());
         assert(definition.source_leaf == "MILL.COM"
             || definition.source_leaf == "2200AD4.BIN"
+            || (definition.source_leaf == "2200AD.EXE"
+                && definition.id == "millennium.dos.home-order.base"
+                && definition.source_sha256 == "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
+                && definition.source_offset == 0x8b5a && definition.source_size == 5)
             || definition.source_leaf
                 == "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf");
         assert(definition.source_sha256.size() == 64);

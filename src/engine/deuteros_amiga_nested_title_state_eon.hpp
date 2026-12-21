@@ -40,7 +40,8 @@ advance_deuteros_amiga_nested_title_state(
         result.error = "Deuteros nested title state lacks its owned caller or clear local branch";
         return result;
     }
-    NativeRuntimeEffectBatch effects{"deuteros-nested-title-state-" + std::to_string(previous.generation),
+    NativeRuntimeEffectBatch effects{"deuteros-nested-title-state-" + std::to_string(previous.generation)
+        + "-visit-" + std::to_string(memory.revision()),
         true, {
         {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x202bc},
             MemoryTransferElementWidth::word, NativeRuntimeByteOrder::big_endian, 7},

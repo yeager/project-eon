@@ -62,9 +62,14 @@ advance_deuteros_amiga_post_title_numeric(
         || !matches(0x1fb00, 0x3a, "617e05e145ee984b224a3e2c58bcc7dfaa0cf66b91dfff98ecda2d7aca94a660")
         || !matches(0x22bae, 2, "79d045c052a716dcab0ff53f372dba9557a741a2aed00ff94323a5f454d49732"))
         return reject("Deuteros post-title numeric path differs from its owned source");
-    const auto selected = read(0x13792, 4);
+    // $20e80 indexes live numeric state with $13006. The admitted
+    // post-title caller uses entry zero, whose value changes during play.
+    const auto index = read(0x13006, 2);
+    if (index != std::optional<std::uint32_t>{0})
+        return reject("Deuteros post-title numeric table is unowned");
+    const auto selected = read(0x13792U + *index * 4U, 4);
     const auto position = read(0x22bae, 2);
-    if (selected != std::optional<std::uint32_t>{0x127a3980} || !position)
+    if (!selected || !position)
         return reject("Deuteros post-title numeric operands are unowned");
     const auto offset = std::min(*position & 0xffU, 0x30U) * 4U * 0x28U + (*position >> 8U);
     const auto cursor = (graphics.display_base & 0xffff0000U)
@@ -73,7 +78,7 @@ advance_deuteros_amiga_post_title_numeric(
         return reject("Deuteros post-title numeric cursor exceeds the owned display");
     auto next = memory;
     NativeRuntimeEffectBatch effects{"deuteros-post-title-numeric-entry-" + std::to_string(previous.generation)
-        + deuteros_amiga_invocation_suffix(invocation), true, {}};
+        + deuteros_amiga_execution_suffix(invocation, previous.render_revision), true, {}};
     const auto add = [&effects](std::uint32_t address, MemoryTransferElementWidth width, std::uint32_t value) {
         effects.effects.push_back({effects.effects.size() + 1U,
             {NativeRuntimeAddressSpace::linear, std::nullopt, address}, width,
@@ -88,7 +93,7 @@ advance_deuteros_amiga_post_title_numeric(
     add(0x1f974, Width::longword, cursor);
     const auto applied = next.apply(effects);
     if (!applied.accepted) return reject(applied.error);
-    const auto scope = std::string("-post-title") + deuteros_amiga_invocation_suffix(invocation);
+    const auto scope = std::string("-post-title") + deuteros_amiga_execution_suffix(invocation, memory.revision());
     DeuterosAmigaCallbackCursorEonCheckpoint positioned;
     positioned.generation = previous.generation;
     positioned.position_word = static_cast<std::uint16_t>(*position);

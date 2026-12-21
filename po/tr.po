@@ -1176,3 +1176,6 @@ msgstr "inşa edildi..."
 
 msgid "Jackson"
 msgstr "Jackson"
+
+msgid "Base"
+msgstr "Üs"

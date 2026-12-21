@@ -1165,3 +1165,6 @@ msgstr "建造完成..."
 
 msgid "Jackson"
 msgstr "Jackson"
+
+msgid "Base"
+msgstr "基地"

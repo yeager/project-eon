@@ -9,7 +9,12 @@ namespace eon {
     std::uint64_t generation, bool english, const NativeRuntimeMemory& source,
     NativeRuntimeMemory& destination) {
     using namespace deuteros_action_button_detail;
-    if (!generation || (english && read(source, 0x1c5da, 2) != 0x0c33)
+    if (!generation) return false;
+    const std::uint32_t resident = english ? 0x1cfdfU : 0x1d0d5U;
+    if (matches(destination, resident, english ? 12U : 18U, english
+        ? "77023e75d37919f8aebdda59c550367b70ae2306396a937d81686ce35fb184b9"
+        : "3e049e33b5058c711b3aa1717bd463ed724c83f5f6acea2d86f7d6fdd2996cdd")) return true;
+    if ((english && read(source, 0x1c5da, 2) != 0x0c33)
         || (!english && read(source, 0x29698, 2) != 0x0d22)) return false;
     const std::uint32_t target = english ? 0x1cfdfU : 0x1d0d5U;
     const auto bytes = source.read_linear_range(english ? target : 0x29540U + target - 0x1c482U, english ? 12U : 18U);

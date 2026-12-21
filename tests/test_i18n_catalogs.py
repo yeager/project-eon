@@ -77,6 +77,9 @@ CELESTIAL_PROPER_NAMES = {
 LANGUAGE_NEUTRAL_GAME_PUNCTUATION = {"."}
 INTENTIONALLY_IDENTICAL_TRANSLATIONS["es"].add("No...")
 INTENTIONALLY_IDENTICAL_TRANSLATIONS["it"].add("No...")
+for _language in {"es", "fr", "it", "no", "pt_BR"}:
+    # Base is the standard spelling in these languages.
+    INTENTIONALLY_IDENTICAL_TRANSLATIONS[_language].add("Base")
 for _language in INTENTIONALLY_IDENTICAL_TRANSLATIONS:
     INTENTIONALLY_IDENTICAL_TRANSLATIONS[_language].add("C.T.R.")
 INTENTIONALLY_IDENTICAL_TRANSLATIONS["fr"] |= {"Colonies", "Population"}
@@ -191,8 +194,8 @@ class CatalogTests(unittest.TestCase):
     def test_game_text_map_covers_both_original_celestial_tables(self) -> None:
         document = json.loads((ROOT / "docs" / "game-text-map.json").read_text(encoding="utf-8"))
         entries = document["entries"]
-        self.assertEqual(len(entries), 292)
-        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 215)
+        self.assertEqual(len(entries), 293)
+        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 216)
         file_errors = [entry for entry in entries if entry["id"] in {
             "millennium.dos.file-panel.save-failed", "millennium.dos.file-panel.load-failed",
             "millennium.dos.file-panel.not-found"}]

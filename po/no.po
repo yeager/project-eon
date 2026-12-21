@@ -1176,3 +1176,6 @@ msgstr "bygget..."
 
 msgid "Jackson"
 msgstr "Jackson"
+
+msgid "Base"
+msgstr "Base"

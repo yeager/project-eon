@@ -2442,6 +2442,7 @@ private:
     std::optional<MillenniumDosColonyListCursor> millennium_dos_colony_list_;
     std::optional<MillenniumDosHomeOrderTextCursor> millennium_dos_home_order_text_;
     std::optional<MillenniumDosHomeOrderInlineCursor> millennium_dos_home_order_inline_;
+    std::optional<MillenniumDosF4LabelPresentation> millennium_dos_home_order_object_presentation_;
     std::shared_ptr<MillenniumDosResearchDebitAnimation> millennium_dos_research_debit_animation_;
     struct MillenniumDosResearchSavedScreen {
         std::uint64_t generation = 0;

@@ -10,6 +10,7 @@
 #include "engine/millennium_dos_target_confirmation.hpp"
 #include "engine/millennium_dos_home_order_redraw.hpp"
 #include "engine/millennium_dos_home_order_text_presentation.hpp"
+#include "engine/millennium_dos_home_order_object.hpp"
 #include "engine/millennium_dos_research_object_list_schedule.hpp"
 #include "engine/millennium_dos_colony_panel_setup.hpp"
 #include "engine/millennium_dos_colony_panel_release.hpp"
@@ -1045,6 +1046,7 @@ void ReleaseRuntimeCoordinator::reset() {
     millennium_dos_research_presentation_.reset();
     millennium_dos_home_order_text_.reset();
     millennium_dos_home_order_inline_.reset();
+    millennium_dos_home_order_object_presentation_.reset();
     millennium_dos_research_debit_animation_.reset();
     millennium_dos_research_saved_screen_.reset();
     millennium_dos_industry_input_released_generation_.reset();
@@ -5474,12 +5476,17 @@ ReleaseRuntimeCoordinator::millennium_dos_ega_presentation_state() const {
 std::optional<MillenniumDosF4LabelPresentation>
 ReleaseRuntimeCoordinator::millennium_dos_f4_label_presentation() const {
     if (!active_ || !session_snapshot_ || !millennium_dos_ || !millennium_dos_native_process_
-        || !native_runtime_memory_ || !millennium_dos_video_driver_eon_compatibility_
-        || millennium_dos_video_driver_eon_compatibility_->checkpoint().driver_kind
-            != MillenniumDosVideoDriverKind::ega640) return std::nullopt;
+        || !native_runtime_memory_ || !millennium_dos_video_driver_eon_compatibility_) return std::nullopt;
     const auto& sequence = millennium_dos_native_process_->post_gx_sequence();
     if (!sequence || sequence->generation != active_runtime_generation_ || !sequence->eon_owned
         || sequence->original_execution_observed) return std::nullopt;
+    const auto kind = millennium_dos_video_driver_eon_compatibility_->checkpoint().driver_kind;
+    if (kind != MillenniumDosVideoDriverKind::ega640 && kind != MillenniumDosVideoDriverKind::mcga)
+        return std::nullopt;
+    if (sequence->map_navigation && sequence->next_instruction == 0xaed8 && !sequence->next_target
+        && millennium_dos_home_order_object_presentation_
+        && millennium_dos_home_order_object_presentation_->generation == sequence->generation)
+        return millennium_dos_home_order_object_presentation_;
     if (millennium_dos_home_order_text_
         && millennium_dos_home_order_text_->stream.generation == sequence->generation
         && sequence->next_instruction == 0x067b
@@ -5487,6 +5494,7 @@ ReleaseRuntimeCoordinator::millennium_dos_f4_label_presentation() const {
         && sequence->helper_offset == millennium_dos_home_order_text_->stream.helper_offset)
         return millennium_dos_home_order_text_presentation(
             *millennium_dos_home_order_text_, millennium_dos_->admitted_game_text);
+    if (kind != MillenniumDosVideoDriverKind::ega640) return std::nullopt;
     if (sequence->secondary_assignment_warning_active
         && (sequence->next_instruction == 0x832c || sequence->next_instruction == 0x8332
             || sequence->next_instruction == 0x8335)) {
@@ -13920,6 +13928,32 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->next_instruction == 0xaecf
+                            && !process->post_gx_sequence->next_target) {
+                            if (!native_runtime_memory_ || !active_media_
+                                || !process->startup_allocations_eon_checkpoint
+                                || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                result.error = "Home order object lacks owned services"; return result;
+                            }
+                            const auto& sequence = *process->post_gx_sequence;
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto bank = active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !bank || !driver || !text.mode_file_int93_vector_installed_by_eon) {
+                                result.error = "Home order object lacks admitted media"; return result;
+                            }
+                            auto rendered = render_millennium_dos_home_order_object(*game, *bank, *driver,
+                                *native_runtime_memory_, millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),
+                                text.mode_file_int93_handler_segment, sequence, millennium_dos_->admitted_game_text);
+                            if (!rendered.accepted || !rendered.memory) { result.error = rendered.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(rendered.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(*rendered.memory);
+                            millennium_dos_home_order_object_presentation_ = std::move(rendered.presentation);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
                             && ((process->post_gx_sequence->next_instruction == 0xaec5
                                     && !process->post_gx_sequence->next_target)
                                 || (millennium_dos_home_order_inline_
@@ -14057,6 +14091,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }
                             *native_runtime_memory_ = std::move(memory);
+                            millennium_dos_home_order_object_presentation_.reset();
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0xb88e
@@ -25583,6 +25618,13 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
     if (next_action_input_return)
         deuteros_amiga_callback_action_input_return_eon_ = std::move(next_action_input_return);
     if (initializer_branch_memory && initializer_branch_checkpoint) {
+        if (earth_city_input_gate && earth_city_input_gate->accepted) {
+            // The re-entered Earth City owns input again. Earlier department
+            // waits must not route subsequent motion through the old grid.
+            deuteros_amiga_research_action_return_.reset();
+            deuteros_amiga_research_input_wait_.reset();
+            deuteros_amiga_training_input_wait_.reset();
+        }
         deuteros_amiga_earth_city_planar_ = std::move(earth_city_planar);
         deuteros_amiga_earth_city_post_planar_ = std::move(earth_city_post_planar);
         deuteros_amiga_earth_city_after_copy_ = std::move(earth_city_after_copy);
@@ -32643,8 +32685,14 @@ std::optional<MillenniumDosRuntimeAssets> load_millennium_dos_runtime(
                 gx_canvas.canvas.width, gx_canvas.canvas.height, {gx_canvas.rgba}},
             .static_game_data = parse_millennium_dos_game_data(*static_data),
             .static_data_evidence = parse_millennium_dos_static_data_evidence(*static_data),
-            .admitted_game_text = admit_all_game_text_from_source(
-                Game::millennium, Platform::dos, "2200AD4.BIN", *static_data),
+            .admitted_game_text = [&] {
+                auto tokens = admit_all_game_text_from_source(
+                    Game::millennium, Platform::dos, "2200AD4.BIN", *static_data);
+                auto executable = admit_all_game_text_from_source(
+                    Game::millennium, Platform::dos, "2200AD.EXE", game_code.view->bytes);
+                tokens.insert(tokens.end(), executable.begin(), executable.end());
+                return tokens;
+            }(),
             .admitted_launcher_text = admit_all_game_text_from_source(
                 Game::millennium, Platform::dos, "MILL.COM", launcher_code.view->bytes),
             .voice_bank = parse_millennium_dos_voice_bank(media),

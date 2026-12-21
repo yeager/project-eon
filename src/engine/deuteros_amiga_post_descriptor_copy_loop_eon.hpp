@@ -69,7 +69,7 @@ advance_deuteros_amiga_post_descriptor_copy_loop(
     const auto pairs = memory.read_linear_range(0x20a3c, 48);
     if (!pairs) return reject("Deuteros post-descriptor loop table is unowned");
     NativeRuntimeEffectBatch effects{"deuteros-post-descriptor-copy-loop-"
-        + std::to_string(first.generation) + deuteros_amiga_invocation_suffix(invocation), true, {}};
+        + std::to_string(first.generation) + deuteros_amiga_execution_suffix(invocation, memory.revision()), true, {}};
     auto d5 = first.d5_word;
     std::uint32_t calls = 0;
     for (std::uint32_t iteration = 1; iteration < 12; ++iteration) {

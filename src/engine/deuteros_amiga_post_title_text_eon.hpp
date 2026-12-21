@@ -45,9 +45,10 @@ prepare_deuteros_amiga_post_title_loop(std::uint64_t generation, const NativeRun
     const auto bits = read(0x13008, 2);
     const auto counter = read(0x202bc, 2);
     const auto first_pair = read(0x20a14, 4);
-    if (selected != std::optional<std::uint32_t>{0x127a3980}
-        || read(0x1378e, 4) != selected || !bits || !counter || !first_pair)
-        return reject("Deuteros post-title selector or loop operands are unowned");
+    if (!selected || !bits || !counter || !first_pair)
+        return reject("Deuteros post-title loop operands are unavailable");
+    if (read(0x1378e, 4) != selected)
+        return reject("Deuteros post-title loop selected value was not copied");
     const auto d7 = static_cast<std::uint16_t>((*bits & 0xff00U) | ((*bits & 0xffU) >> 1U));
     const auto d5 = static_cast<std::uint16_t>((*counter & 0xff00U) | ((*counter - 1U) & 0xffU));
     if (!(*bits & 1U) || !(d5 & 0xffU))
@@ -108,10 +109,10 @@ advance_deuteros_amiga_post_title_text(
     if (*callback_flag != 0)
         return reject("Deuteros post-title selector reached the $22bd8 nonzero numeric path");
     const auto selected = read(0x13792, 4);
-    if (selected != std::optional<std::uint32_t>{0x127a3980})
+    if (!selected)
         return reject("Deuteros post-title selector or loop operands are unowned");
     NativeRuntimeEffectBatch effects{"deuteros-post-title-text-" + std::to_string(previous.generation)
-        + deuteros_amiga_invocation_suffix(invocation),
+        + deuteros_amiga_execution_suffix(invocation, previous.render_revision),
         true, {{1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1378e},
             MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, *selected}}};
     auto next = memory;

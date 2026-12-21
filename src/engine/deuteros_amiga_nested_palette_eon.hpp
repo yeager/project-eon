@@ -53,12 +53,16 @@ advance_deuteros_amiga_nested_palette(
         return reject("Deuteros nested palette helper code or branch differs");
     if (!matches(0x410dc, 6, "801e455141015ea76c2961145e02fdd9e23ab2ed6c204e16371e10b382340fa8"))
         return reject("Deuteros nested palette color source differs");
-    if (!matches(0x1ed24, 40, "5903a1c83619d7667c04ac1f3c923dfaa3a1ce0d090d6fd95109616a9b506a55"))
+    // The helper overwrites $1ed2e..$1ed33 before loading RGB4.
+    // Other screen operations can change those six bytes between visits.
+    if (!matches(0x1ed24, 10, "ab8b541d0269adfb083a42c34462f0aead0d10e8f72fb340ce43349dc2c3f843")
+        || !matches(0x1ed34, 24, "9aff4e2b745f1f2dea5c79113c32d94f8773eaa59b1726d9b42a5107045fbf54")
+        || !memory.read_linear_range(0x1ed2e, 6))
         return reject("Deuteros nested palette initial destination differs");
     const auto colors = memory.read_linear_range(0x410dc, 6);
     if (!colors) return reject("Deuteros nested palette source is unowned");
     NativeRuntimeEffectBatch effects{"deuteros-nested-palette-" + std::to_string(previous.generation)
-        + std::string(scope), true, {}};
+        + std::string(scope) + "-visit-" + std::to_string(memory.revision()), true, {}};
     const auto add = [&effects](std::uint32_t address, MemoryTransferElementWidth width,
                                 std::uint32_t value) {
         effects.effects.push_back({effects.effects.size() + 1U,

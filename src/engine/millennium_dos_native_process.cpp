@@ -46,6 +46,12 @@ bool is_millennium_dos_home_order_text_transition(
             && next.next_target == 0x0666 && next.ax == 0x3b && object(next.si) && category(next.cx);
     if (!object(prior.si) || !category(prior.cx) || next.si != prior.si || next.cx != prior.cx)
         return false;
+    // The host services the complete type-six object stream on a private
+    // memory copy, including its nested bank call. No intermediate cursor
+    // is committed to the native process.
+    if (prior.next_instruction == 0xaecf && !prior.next_target && prior.ax == 0x47
+        && no_stream(prior) && no_stream(next) && next.ax == prior.ax
+        && next.next_instruction == 0xaed8 && !next.next_target) return true;
     if ((prior.next_instruction == 0xaebd || prior.next_instruction == 0xaec5)
         && prior.next_target == 0x0666 && no_stream(prior)) {
         const unsigned start = prior.next_instruction == 0xaebd && prior.ax == 0x3b ? 0x5a5U
