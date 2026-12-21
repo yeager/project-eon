@@ -1136,6 +1136,9 @@ msgstr "بناؤها..."
 msgid "Jackson"
 msgstr "Jackson"
 
+msgid "Apprentice"
+msgstr "متدرّب"
+
 msgid "Base"
 msgstr "قاعدة"
 

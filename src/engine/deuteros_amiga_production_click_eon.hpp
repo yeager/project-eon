@@ -10,11 +10,13 @@ struct DeuterosAmigaProductionDeselectEon {
     std::string error;
     std::uint64_t generation = 0, host_event_count = 0, selection_sequence = 0;
     std::uint32_t queue_address = 0, stop_before_address = 0;
+    std::uint32_t transferred_team = 0, bay_slot = 0;
     std::uint16_t returned_index = 0;
 };
 
 // Only the live left-button event may enter $222cc. The descriptor copy
-// precedes the indirect action at $2238e. Only the empty-team RTS is admitted.
+// precedes the indirect action at $2238e. Admit the empty-team RTS or
+// the first owned team's transfer into a free bay.
 [[nodiscard]] inline DeuterosAmigaProductionDeselectEon
 advance_deuteros_amiga_production_click(
     const DeuterosAmigaProductionEntryPrefixEon& entry,
@@ -38,7 +40,8 @@ advance_deuteros_amiga_production_click(
         || input.checkpoint.host_event_count <= hit.host_event_count
         || input.checkpoint.last_event_code != std::optional<std::uint16_t>{0x68}
         || event.mouse_x * 2U + 16U != hit.native_x || event.mouse_y + 6U != hit.native_y
-        || read(memory, 0x19d1e, 4) != 0x19dc6 || read(memory, 0x19dc6, 2) != 0
+        || read(memory, 0x19d1e, 4) != 0x19dc6
+        || (read(memory, 0x19dc6, 2) != 0 && read(memory, 0x19dc6, 2) != 1)
         || read(memory, 0x1ffc8, 2) != hit.native_x || read(memory, 0x1ffce, 2) != hit.native_y
         || read(memory, 0x22292, 4) != 173 || read(memory, 0x2229e, 2) != 60
         || !matches(memory, 0x25074, 0x10, "672afb2928d6e1adc22afcba81bcb00002cd9a3f0c7906976e1e6a44b626c2de"))
@@ -84,11 +87,39 @@ advance_deuteros_amiga_production_click(
     auto next_graphics = graphics;
     if (!library || !next_graphics.hide_title_sprite_eon(0x1ffda, 0x2001e, *library, next))
         return fail("Production click sprite clear is outside the owned graphics subset");
+    const auto team = read(next, 0x19dc6, 2);
+    if (!team) return fail("Production team is unowned");
+    if (*team) {
+        // $25074 moves the selected team to the first free of four planet
+        // slots. Admit the first generated team and the clear $24e16 branch.
+        const auto bays = read(next, 0x19d2c, 4), kind = read(next, 0x19d48, 1);
+        if (bays != 0x19e0a || !kind
+            || read(next, 0x197c2, 2) != 0x4102 || read(next, 0x19dc9, 1) != 0
+            || !matches(next, 0x25074, 0x56, "737618ac3f4a9e598fd7bf678a33f8a0244d3de768f1e91bc26342105efb3141")
+            || !matches(next, 0x38f7c, 0x5a, "23dead3665c87f408e1bd2a9d7d0a63da3e806cc4b7087de8344d7d020375275")
+            || !matches(next, 0x24e16, 0x4a, "2cadb6602b86b6237bfa84a02a67a7621f951dc6ff17344de93d60bc649904eb"))
+            return fail("Production team transfer lacks its owned bay or source");
+        std::optional<std::uint32_t> slot;
+        for (unsigned i = 0; i < 4; ++i) {
+            const auto value = read(next, *bays + i * 2U, 2);
+            if (!value) return fail("Production bay is unowned");
+            if (!*value) { slot = *bays + i * 2U; break; }
+        }
+        if (!slot) return fail("Production bay is full");
+        const auto moved = next.apply({"deuteros-production-team-transfer-"
+            + std::to_string(entry.generation) + "-" + std::to_string(input.checkpoint.host_event_count), true, {
+            {1, {NativeRuntimeAddressSpace::linear, std::nullopt, *slot}, W::word, NativeRuntimeByteOrder::big_endian, *team},
+            {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x19dc6}, W::word, NativeRuntimeByteOrder::big_endian, 0},
+            {3, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x197c8}, W::byte, NativeRuntimeByteOrder::big_endian, *kind},
+            {4, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x197c9}, W::byte, NativeRuntimeByteOrder::big_endian, 3}}});
+        if (!moved.accepted) return fail(moved.error);
+        out.transferred_team = *team; out.bay_slot = *slot;
+    }
     out.accepted = out.eon_applied = true;
     out.generation = entry.generation;
     out.host_event_count = input.checkpoint.host_event_count;
     out.selection_sequence = hit.host_event_count;
-    out.stop_before_address = 0x22390;
+    out.stop_before_address = out.transferred_team ? 0x24c60 : 0x22390;
     memory = std::move(next);
     graphics = std::move(next_graphics);
     return out;

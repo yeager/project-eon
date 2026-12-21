@@ -20635,11 +20635,49 @@ address-ordered SHA-256
 `45ba187fe0c6fc7239b7994aad486a1e667167ad44a94d40c6e36a64504037bf`.
 The original-media test and optional independent
 `tools/verify_deuteros_atari_startup_sprites.py` check the pass.
-The intervening $18f6e sound, palette and score services are still
-unprojected. This does not establish a complete screen or live input.
+The intervening $18f6e graphics and character services remain separate
+from this sprite projection. This does not establish a complete screen
+or live input.
+
+The following $18e54 path requests palette index zero at $18e5a.
+The $2c0ee service reads the bank at $2c0d8, copies six bytes from
+$2c05a into $14484..$14489 and requests XBIOS 6 at $2c120 with
+pointer $1447a. The 32-byte source palette has SHA-256
+`2dc8f663059fdafb783e2b2a32514cf1ff973023491311cca3c6d1d4260f24e5`.
+The original-media test and optional independent
+`tools/verify_deuteros_atari_startup_palette.py` check this request.
+The projection stops before the trap. Setpalette hardware/VBL timing,
+the intervening $18f6e services and the subsequent score drawing remain
+unprojected. This is not a displayed-palette or live-input receipt.
 
 The Amiga second Training pair writes the queue word at $19d5c.
 The live host test checks increment, decrement and release, then
 follows Time/VBL until the selected team is allocated at $19dc6.
 The first queue at $19d5a and the Research team at $19dfc remain
 separate. The $2e438 status scan tests all three flag bytes.
+
+The Amiga Production transfer test follows a real Training allocation
+through $25074. The first free word of the four-slot bay list at $19e0a
+receives the selected team, $19dc6 is cleared, and $38f7c updates the
+team's location and assignment fields. The source ranges $25074 (0x56
+bytes), $38f7c (0x5a), and $24e16 (0x4a) have SHA-256
+737618ac3f4a9e598fd7bf678a33f8a0244d3de768f1e91bc26342105efb3141,
+23dead3665c87f408e1bd2a9d7d0a63da3e806cc4b7087de8344d7d020375275,
+and 2cadb6602b86b6237bfa84a02a67a7621f951dc6ff17344de93d60bc649904eb
+respectively. The tail jump at $250c4 (6 bytes, SHA-256
+30789d503ba5ede6cdb0653624465264c703b1b03619f1559df82328bf85a5d0)
+calls the existing $24c60 view services. The $24e14 RTS returns to
+$22390, bypassing $25134. Only the first generated team, an available
+bay, and the empty status redraw are admitted. Other assignments and
+full-bay messages remain unverified.
+
+The indexed Production name uses the packed Jackson source at $40cc5
+(disk offset 0x9bcc5, 7 bytes, SHA-256
+ea18dc118bf0a337edf7875eacb0b132366adade87c2daea245d5234698e997e).
+The skill label at $1caeb (disk offset 0x77aeb, 10 bytes, SHA-256
+6948498fc0ad4af91343ef727daa3c7bcb3d0cb700c4a19257db81b9dc04dd29)
+is Apprentice. The German label at $1cb2e (disk offset 0x1632c, 8 bytes,
+SHA-256 8d74a29a60b3d6a954a2f54a679db4589fa527d08e3dd0e6b9012a1c02bd5baa)
+is Lehrling. The original source remains unchanged and both labels map
+to the same canonical translation. Other skill labels and team records
+remain outside this bounded path.

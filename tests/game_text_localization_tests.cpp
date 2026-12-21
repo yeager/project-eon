@@ -188,6 +188,13 @@ int main() {
             const auto localized = eon::localize_admitted_game_text_by_id(eon::Game::deuteros,
                 eon::Platform::amiga, std::span(&token, 1), token.id, "sv", eon::Translator::from_language("sv"));
             assert(localized.displayed_text == "Jackson");
+        } else if (definition.id == "deuteros.amiga.production.status-apprentice"
+            || definition.id == "deuteros.amiga.production.status-apprentice-german") {
+            const bool german = definition.id.ends_with("-german");
+            assert(definition.source_offset == (german ? 0x1632c : 0x77aeb)
+                && definition.source_size == (german ? 8 : 10)
+                && definition.original_text == (german ? "Lehrling" : "Apprentice")
+                && definition.canonical_english == "Apprentice");
         } else if (definition.id == "deuteros.amiga.training.return-to-pool-german") {
             // The original uses one byte for ü.
             assert(definition.source_size == 15 && definition.original_text == "Zurück zum Pool");
@@ -309,6 +316,9 @@ int main() {
                     && definition.source_offset == 0x16236 && definition.source_size == 9 && definition.original_text == "Wasserstf")
                 || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.chart.methane-german"
                     && definition.source_offset == 0x1624a && definition.source_size == 6 && definition.original_text == "Methan")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.production.status-apprentice-german"
+                    && definition.source_offset == 0x1632c && definition.source_size == 8
+                    && definition.original_text == "Lehrling" && definition.canonical_english == "Apprentice")
                 || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.chart.any-factory-german"
                     && definition.source_offset == 0x166fc && definition.source_size == 16 && definition.original_text == "von jeder Fabrik"));
         }

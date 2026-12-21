@@ -1136,6 +1136,9 @@ msgstr "निर्माण हो चुका है..."
 msgid "Jackson"
 msgstr "Jackson"
 
+msgid "Apprentice"
+msgstr "प्रशिक्षु"
+
 msgid "Base"
 msgstr "अड्डा"
 

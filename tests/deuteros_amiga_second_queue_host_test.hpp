@@ -76,5 +76,72 @@ inline void check_second_training_queue(RuntimeHost& host) {
     }
     if (!word(0x19dc6) || word(0x19dfc))
         throw std::runtime_error("Second Training did not allocate its selected team");
+    const auto team = word(0x19dc6);
+    for (unsigned click = 0; click < 2; ++click) {
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+    }
+    send(Kind::mouse_motion, 32, 96);
+    send(Kind::mouse_button_down, 32, 96);
+    send(Kind::mouse_button_up, 32, 96);
+    {
+        const auto state = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        const auto layout = state ? state->native_production_status_layout_return : std::nullopt;
+        if (!state || !state->native_production_entry || !state->native_earth_city_input_gate || !layout)
+            throw std::runtime_error("Production entry team=" + std::to_string(team)
+            + " record=" + std::to_string(word(0x197c2))
+            + " next=" + std::to_string(word(0x197c4))
+            + " table1=" + std::to_string(word(0x1c484))
+            + " mode=" + std::to_string(word(0x22d34))
+            + " ptrlo=" + std::to_string(word(0x19d20))
+            + " descriptorlo=" + std::to_string(word(0x222b4))
+            + " entry=" + std::to_string(state && state->native_production_entry.has_value())
+            + " third=" + std::to_string(state && state->native_production_third_view.has_value())
+            + " layout=" + (layout ? std::to_string(static_cast<unsigned>(layout->branch)) : "missing")
+            + " status=" + (layout ? std::to_string(layout->status_word) : "missing")
+            + " descriptor=" + (layout ? std::to_string(layout->descriptor) : "missing"));
+        const auto translator = Translator::from_language("sv");
+        const auto surface = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
+        if (!surface || !std::ranges::any_of(surface->text_overlays, [&](const auto& overlay) {
+            return overlay.utf8 == translator.translate("Apprentice");
+        })) throw std::runtime_error("Production apprentice localization missing");
+        const bool german_source = word(0x1c5da) == 0x0d22;
+        const auto other_language = german_source ? "en" : "de";
+        const auto other_translator = Translator::from_language(other_language);
+        const auto other_surface = host.deuteros_amiga_localized_initializer_title_surface(other_language, other_translator);
+        const auto other_label = german_source ? "Apprentice" : "Lehrling";
+        if (!other_surface || !std::ranges::any_of(other_surface->text_overlays, [&](const auto& overlay) {
+            return overlay.utf8 == other_label;
+        })) throw std::runtime_error("Production apprentice cross-language localization missing");
+    }
+    send(Kind::mouse_motion, 170, 165);
+    const auto click = host.observe_deuteros_amiga_sdl_input_event({Kind::mouse_button_down, 0, 1, 0x4000, 170, 165, false});
+    const auto bays = (word(0x19d2c) << 16U) | word(0x19d2e);
+    if (!click.accepted || click.title_hit_selection_boundary
+        || word(0x19dc6) || word(bays) != team)
+        throw std::runtime_error("Production team transfer failed: "
+            + click.title_hit_selection_boundary.value_or(click.error)
+            + " bays=" + std::to_string(bays));
+    const auto redrawn = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!redrawn || !redrawn->native_production_status_layout_return
+        || redrawn->native_production_status_layout_return->branch
+            != DeuterosAmigaProductionStatusLayoutBranchEon::empty
+        || !redrawn->native_earth_city_input_gate)
+        throw std::runtime_error("Production transfer failed to redraw and resume");
+    send(Kind::mouse_button_up, 170, 165);
+    send(Kind::mouse_motion, 32, 24);
+    const auto motion = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!motion || !motion->native_earth_city_hover
+        || motion->native_earth_city_hover->selection.dispatch_target != 0x23f60)
+        throw std::runtime_error("Production transfer to Time hover unavailable");
+    send(Kind::mouse_button_down, 32, 24);
+    const auto time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!time || !time->native_callback_action_wait || time->native_production_entry)
+        throw std::runtime_error("Production transfer to Time unavailable");
+    send(Kind::mouse_button_up, 32, 24);
+    const auto tick = host.tick_deuteros_amiga_vblank(generation);
+    if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+        throw std::runtime_error("Production transfer to Time VBL: " + tick.error);
 }
 }

@@ -1148,6 +1148,9 @@ msgstr "construit..."
 msgid "Jackson"
 msgstr "Jackson"
 
+msgid "Apprentice"
+msgstr "Apprenti"
+
 msgid "Base"
 msgstr "Base"
 

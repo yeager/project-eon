@@ -10,7 +10,7 @@ struct AtariStartupSpriteDrawReceipt {
 };
 
 // Independently projects the first $18cfe draw pass. The caller must also
-// model the intervening $18f6e sound, palette and score services before
+// model the intervening $18f6e graphics services before
 // claiming live execution reached this pass.
 class AtariStartupSpriteDrawProjection {
 public:

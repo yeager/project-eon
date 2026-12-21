@@ -14,15 +14,17 @@ struct MillenniumDosKindOneReturn {
 
 // $890b queues the sound, $8636 refreshes the second slot, and $86e2
 // resumes the status pass. Stop when $b290 enters the nonempty object scan.
-[[nodiscard]] inline MillenniumDosKindOneReturn finish_millennium_dos_kind_one_return(
+[[nodiscard]] inline MillenniumDosKindOneReturn finish_millennium_dos_research_object_return(
     std::span<const std::uint8_t> game, const NativeRuntimeMemory& initial,
     const MillenniumDosPostGxSequenceCheckpoint& prior) {
     MillenniumDosKindOneReturn out;
-    out.error = "Kind-one return requires the owned $890b sound boundary";
+    out.error = "Research object return requires the owned $890b sound boundary";
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
         || !prior.status_update_dispatch || !prior.status_update_selector_one || prior.research_timer_phase != 5
         || prior.next_instruction != 0x890b || prior.next_target != 0xbcf4 || !prior.research_timer_project
-        || prior.si != 0x281bU + prior.research_timer_project) return out;
+        || prior.si != 0x281bU + prior.research_timer_project
+        || (initial.read_dos_owned_byte(prior.game_segment, prior.si) != 0
+            && initial.read_dos_owned_byte(prior.game_segment, prior.si) != 1)) return out;
     auto memory = initial;
     MillenniumDosResearchCompletion request;
     request.accepted = true; request.generation = prior.generation; request.segment = prior.game_segment;
@@ -45,6 +47,12 @@ struct MillenniumDosKindOneReturn {
     out.checkpoint = status.checkpoint;
     out.checkpoint.research_timer_phase = 6;
     out.memory = std::move(memory); out.accepted = true; out.error.clear(); return out;
+}
+
+[[nodiscard]] inline MillenniumDosKindOneReturn finish_millennium_dos_kind_one_return(
+    std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
+    const MillenniumDosPostGxSequenceCheckpoint& prior) {
+    return finish_millennium_dos_research_object_return(game, memory, prior);
 }
 
 } // namespace eon

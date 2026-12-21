@@ -1186,6 +1186,9 @@ msgstr "inşa edildi..."
 msgid "Jackson"
 msgstr "Jackson"
 
+msgid "Apprentice"
+msgstr "Çırak"
+
 msgid "Base"
 msgstr "Üs"
 

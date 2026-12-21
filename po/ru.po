@@ -1174,6 +1174,9 @@ msgstr "построен..."
 msgid "Jackson"
 msgstr "Jackson"
 
+msgid "Apprentice"
+msgstr "Ученик"
+
 msgid "Base"
 msgstr "База"
 

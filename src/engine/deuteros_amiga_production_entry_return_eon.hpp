@@ -4,6 +4,7 @@
 #include "engine/deuteros_amiga_earth_city_graphics_service_eon.hpp"
 #include "engine/deuteros_amiga_input_device_eon_compatibility_service.hpp"
 #include "engine/deuteros_amiga_callback_action_wait_eon.hpp"
+#include "engine/deuteros_amiga_production_named_team_eon.hpp"
 
 namespace eon {
 // $25134 completes the Production entry after the status service. The
@@ -13,7 +14,8 @@ namespace eon {
 advance_production_entry_return(const DeuterosAmigaProductionEntryPrefixEon& entry,
     const DeuterosAmigaProductionThirdViewEon& third,
     const DeuterosAmigaProductionStatusLayoutReturnEon& layout,
-    const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
+    const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory,
+    const ProductionNamedTeamProjection* named = nullptr) {
     using namespace deuteros_action_button_detail;
     DeuterosAmigaEarthCityInputGateEonResult out;
     const auto fail = [&out](const char* error) { out.error = error; return out; };
@@ -21,7 +23,14 @@ advance_production_entry_return(const DeuterosAmigaProductionEntryPrefixEon& ent
         || entry.generation != graphics.generation || third.generation != entry.generation
         || layout.generation != entry.generation || third.selection_sequence != entry.selection_sequence
         || layout.selection_sequence != entry.selection_sequence
-        || layout.branch != DeuterosAmigaProductionStatusLayoutBranchEon::empty
+        || !(layout.branch == DeuterosAmigaProductionStatusLayoutBranchEon::empty
+            || (layout.branch == DeuterosAmigaProductionStatusLayoutBranchEon::indexed
+                && named && named->accepted && named->generation == entry.generation
+                && named->selection_sequence == entry.selection_sequence
+                && named->host_event_count == layout.host_event_count
+                && named->team == 1 && named->stop_before_address == 0x24e14
+                && read(memory, 0x19dc6, 2) == named->team
+                && read(memory, 0x1f974, 4) == named->number_cursor + 3U))
         || read(memory, 0x222be, 1) != 0 || read(memory, 0x3f752, 1) != 0
         || read(memory, 0x20a12, 1) != 0 || read(memory, 0x1f168, 4) != graphics.display_base
         || !matches(memory, 0x25134, 0x32, "f1d7e581469affedd60c41e7600d0f9dac48eaa12b718b782d9a3da704104f00")

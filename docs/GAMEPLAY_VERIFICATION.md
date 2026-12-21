@@ -80,6 +80,10 @@ the sixth control through its palette and return path.
 The second Training control pair has a separate live test. Its input
 changes the second queue, and Time/VBL allocates the selected team
 without changing the Research team.
+The host test now transfers that team to an available Production bay,
+checks the redraw and release, and returns to Time. The first team's
+name and skill label are localized. Other team and full-bay paths
+remain unverified.
 
 The continuous English Amiga test starts from Earth City, enters Training,
 advances Time with host VBL ticks, then enters Research and selects two grid
@@ -135,9 +139,9 @@ the full panel layout remain unverified on this route.
 The completed Research list admits the first kind-zero project.
 An original-media fixture follows its second completion event through
 the type-one template, available-slot allocation and object copy to
-$89f0. The native continuation retains the resulting state at that
-boundary. The complete live input route and the following completion
-bitmap and sound return remain unverified.
+$89f0. The bounded return follows the sound queue and status dispatch
+to $b2b4. The complete live input route and subsequent simulation
+remain unverified.
 
 On Amiga, the owned clock and time-button paths have separate evidence.
 The first button call can process an already pending turn. A held button

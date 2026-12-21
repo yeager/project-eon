@@ -1175,6 +1175,9 @@ msgstr "건조됨..."
 msgid "Jackson"
 msgstr "Jackson"
 
+msgid "Apprentice"
+msgstr "견습생"
+
 msgid "Base"
 msgstr "기지"
 

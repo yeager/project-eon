@@ -5,6 +5,7 @@
 #include "engine/millennium_dos_research_secondary_clock.hpp"
 #include "engine/millennium_dos_research_kind_one_production.hpp"
 #include "engine/millennium_dos_research_kind_zero_production.hpp"
+#include "engine/millennium_dos_research_kind_one_return.hpp"
 
 #include <cassert>
 
@@ -63,6 +64,8 @@ void test_millennium_dos_research_production_chain(std::span<const std::uint8_t>
         word(cs, 0x1046, 0); word(cs, 0x1048, lookup); word(lookup, 0, 0);
         word(cs, 0x1354, 0);
         word(cs, 0x0112, 4); word(cs, 0x0114, pool);
+        word(cs, 0x0116, bank); word(bank, 132, 0x1234);
+        word(cs, 0x27c4, 0x12cc); put(cs, 0xda26, 1); put(cs, 0xdb44, 0);
         word(cs, 0x93bb, 0); word(cs, 0x93bd, 0); word(cs, 0xda27, 0);
         put(cs, 0x12ce, 0x11); put(cs, 0x12d5, 3); put(cs, 0xda0b, 0);
         for (unsigned i = 0; i < 0x50; ++i) put(pool, 4 + i, 0);
@@ -111,6 +114,24 @@ void test_millennium_dos_research_production_chain(std::span<const std::uint8_t>
         assert(first.read_dos_owned_byte(pool, 4 + 0x0e) == 0x11);
         assert(first.read_dos_owned_byte(pool, 4 + 0x18) == 3);
         assert(first.read_dos_owned_byte(pool, 4 + 0x1a) == 2);
+        auto detached_object = initialized;
+        ++detached_object.memory_revision;
+        assert(!finish_millennium_dos_kind_zero_initialization(game, first, carry, detached_object).accepted);
+        const auto finished = finish_millennium_dos_kind_zero_initialization(game, first, carry, initialized);
+        assert(finished.accepted && finished.next_instruction == 0x890b && finished.next_target == 0xbcf4);
+        assert(first.apply(finished.effects).accepted);
+        assert(first.read_dos_owned_byte(cs, 0xdb19) == 1);
+        assert(first.read_dos_owned_byte(cs, 0xda29) == 1);
+        MillenniumDosPostGxSequenceCheckpoint prior;
+        prior.generation = 1; prior.game_segment = cs; prior.eon_owned = true;
+        prior.status_update_dispatch = true; prior.status_update_selector_one = true;
+        prior.research_timer_phase = 5; prior.next_instruction = 0x890b; prior.next_target = 0xbcf4;
+        prior.research_timer_project = 1; prior.research_timer_saved_da20 = 0x12cc; prior.si = 0x281c;
+        const auto returned = finish_millennium_dos_research_object_return(game, first, prior);
+        assert(returned.accepted && returned.memory && returned.checkpoint.research_timer_phase == 6
+            && returned.checkpoint.next_instruction == 0xb2b4);
+        auto detached_return = prior; ++detached_return.si;
+        assert(!finish_millennium_dos_research_object_return(game, first, detached_return).accepted);
     }
 
     setup = {"research-host-fixture", true, {}};

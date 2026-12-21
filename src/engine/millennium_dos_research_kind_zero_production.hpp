@@ -157,6 +157,8 @@ struct MillenniumDosKindZeroInitialized {
     bool accepted = false;
     NativeRuntimeEffectBatch effects;
     std::uint16_t next_instruction = 0;
+    std::uint16_t segment = 0, project = 0, slot = 0, destination = 0, pool_segment = 0;
+    std::uint64_t generation = 0, memory_revision = 0;
 };
 
 // $89a9 records the object pointer and type. $8cb8 increments the
@@ -236,7 +238,55 @@ struct MillenniumDosKindZeroInitialized {
     put(cs, allocated.slot, W::word, allocated.destination); put(cs, allocated.slot + 2U, W::word, 1);
     put(cs, 0xda0b, W::byte, number); put(cs, 0x8beb, W::byte, object[5]); put(cs, 0x8bec, W::byte, object[6]);
     for (unsigned i = 0; i < object.size(); ++i) put(allocated.pool_segment, allocated.destination + i, W::byte, object[i]);
-    out.next_instruction = 0x89f0; out.accepted = true; return out;
+    out.next_instruction = 0x89f0; out.segment = cs; out.project = request.project;
+    out.slot = allocated.slot; out.destination = allocated.destination; out.pool_segment = allocated.pool_segment;
+    out.generation = request.generation; out.memory_revision = memory.revision() + 1U;
+    out.accepted = true; return out;
+}
+
+// $89f0 returns to $88c5 with AL zero. Kind zero sets bit zero in
+// $db19, recounts the completion bits and calls $bcf4 at $8908.
+[[nodiscard]] inline MillenniumDosResearchCompletion finish_millennium_dos_kind_zero_initialization(
+    std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
+    const MillenniumDosResearchCompletion& request, const MillenniumDosKindZeroInitialized& initialized) {
+    MillenniumDosResearchCompletion out;
+    out.error = "Kind-zero completion requires the owned initialized object";
+    if (!request.accepted || !initialized.accepted || !request.generation || !request.segment
+        || initialized.generation != request.generation || initialized.segment != request.segment
+        || initialized.project != request.project || initialized.memory_revision != memory.revision()
+        || initialized.next_instruction != 0x89f0 || request.next_instruction != 0x88a5 || request.next_target
+        || game.size() != 54391 || to_hex(sha256(game))
+            != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return out;
+    const auto byte = [&](std::uint16_t seg, unsigned at) -> std::optional<std::uint8_t> {
+        if (at > 0xffffU) return std::nullopt;
+        return memory.read_dos_owned_byte(seg, static_cast<std::uint16_t>(at));
+    };
+    const auto word = [&](std::uint16_t seg, unsigned at) -> std::optional<std::uint16_t> {
+        const auto lo = byte(seg, at), hi = byte(seg, at + 1U);
+        if (!lo || !hi) return std::nullopt;
+        return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
+    };
+    const auto cs = request.segment;
+    for (unsigned i = 0; i < 0x46U; ++i)
+        if (byte(cs, 0x88c5U + i) != game[0x87c5U + i]) return out;
+    if (word(cs, 0x1302) != request.project || byte(cs, 0x1306) != 100
+        || byte(cs, 0x281bU + request.project) != 0 || word(cs, initialized.slot) != initialized.destination
+        || word(cs, initialized.slot + 2U) != 1 || byte(initialized.pool_segment, initialized.destination) != 1
+        || !byte(cs, 0xda29)) return out;
+    const auto a = byte(cs, 0xdb19), b = byte(cs, 0xdb1a), c = byte(cs, 0xdb1b);
+    if (!a || !b || !c) return out;
+    const auto flags = static_cast<std::uint8_t>(*a | 0x01U);
+    const auto count = static_cast<std::uint8_t>(std::popcount(static_cast<unsigned>(flags))
+        + std::popcount(static_cast<unsigned>(*b)) + std::popcount(static_cast<unsigned>(*c)));
+    out.effects = {"millennium-kind-zero-completion-" + std::to_string(request.generation)
+        + "-" + std::to_string(memory.revision()), true, {
+        {1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0xdb19},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, flags},
+        {2, {NativeRuntimeAddressSpace::dos_segmented, cs, 0xda29},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, count}}};
+    out.generation = request.generation; out.segment = cs; out.project = request.project;
+    out.next_instruction = 0x890b; out.next_target = 0xbcf4;
+    out.accepted = true; out.error.clear(); return out;
 }
 
 } // namespace eon

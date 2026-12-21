@@ -3,6 +3,7 @@
 #include "engine/deuteros_atari_startup_first_resource.hpp"
 #include "engine/deuteros_atari_startup_second_resource.hpp"
 #include "engine/deuteros_atari_startup_sprite_draw.hpp"
+#include "engine/deuteros_atari_startup_palette.hpp"
 #include "data/zip_archive.hpp"
 #include <cassert>
 #include <filesystem>
@@ -83,6 +84,7 @@ int main(int argc, char** argv) {
         auto wrong_machine = source_machine;
         wrong_machine.screen_25f4 = 0xb000;
         assert(!eon::AtariStartupSecondResourceProjection::project(*ram));
+        assert(!eon::AtariStartupPaletteProjection::project(*ram));
         assert(!eon::AtariStartupSpriteDrawProjection::project(*ram));
         assert(!eon::AtariStartupFirstResourceProjection::project(*ram,wrong_machine));
         assert(!ram->read(0x78418,2));
@@ -143,6 +145,16 @@ int main(int argc, char** argv) {
         }
         assert(eon::to_hex(eon::sha256(footprint)) ==
             "45ba187fe0c6fc7239b7994aad486a1e667167ad44a94d40c6e36a64504037bf");
+        const auto palette=eon::AtariStartupPaletteProjection::project(*ram);
+        assert(palette && palette->trap_pc==0x2c120 && palette->source_pointer==0x1447a
+            && palette->return_pc==0x2c122 && palette->selector==6);
+        assert(eon::to_hex(eon::sha256(palette->source_bytes)) ==
+            "2dc8f663059fdafb783e2b2a32514cf1ff973023491311cca3c6d1d4260f24e5");
+        const auto palette_ram=ram->read(0x1447a,32);
+        assert(palette_ram && std::equal(palette_ram->begin(),palette_ram->end(),
+            palette->source_bytes.begin()));
+        assert((*ram->read(0x18884,1))[0]==0);
+        assert(!eon::AtariStartupPaletteProjection::project(*ram));
         assert(!ram->read(0x71100,1));
         assert(eon::to_hex(eon::sha256(*ram->read(0xc8000,0x21c00))) ==
             "f2ac88817dfba2ecdabc68687e3feabca159f19950fdd7159a13dd47bd5dae84");

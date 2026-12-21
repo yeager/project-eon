@@ -1175,6 +1175,9 @@ msgstr "建造完成..."
 msgid "Jackson"
 msgstr "Jackson"
 
+msgid "Apprentice"
+msgstr "学徒"
+
 msgid "Base"
 msgstr "基地"
 

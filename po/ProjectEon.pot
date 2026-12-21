@@ -1397,6 +1397,9 @@ msgstr ""
 msgid "Jackson"
 msgstr ""
 
+msgid "Apprentice"
+msgstr ""
+
 msgid "Base"
 msgstr ""
 
