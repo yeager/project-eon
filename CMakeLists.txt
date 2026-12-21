@@ -804,6 +804,51 @@ if(BUILD_TESTING)
     add_test(NAME deuteros-atari-pass43 COMMAND eon-deuteros-atari-pass43-test
         "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
     set_tests_properties(deuteros-atari-pass43 PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-pass46-test
+        tests/deuteros_atari_pass46_test.cpp
+        src/data/deuteros_atari_boot.cpp
+        src/data/zip_archive.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-pass46-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-pass46-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-pass46-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-pass46-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-pass46 COMMAND eon-deuteros-atari-pass46-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
+    set_tests_properties(deuteros-atari-pass46 PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-pass47-50-test
+        tests/deuteros_atari_pass47_50_test.cpp
+        src/data/deuteros_atari_boot.cpp
+        src/data/zip_archive.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-pass47-50-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-pass47-50-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-pass47-50-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-pass47-50-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-pass47-50 COMMAND eon-deuteros-atari-pass47-50-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
+    set_tests_properties(deuteros-atari-pass47-50 PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-scripted-frame-test
+        tests/deuteros_atari_scripted_frame_test.cpp
+        src/data/deuteros_atari_boot.cpp
+        src/data/zip_archive.cpp
+        src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-scripted-frame-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-scripted-frame-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-scripted-frame-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-scripted-frame-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-scripted-frame COMMAND eon-deuteros-atari-scripted-frame-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
+    set_tests_properties(deuteros-atari-scripted-frame PROPERTIES SKIP_RETURN_CODE 77)
     # An externally retained checkpoint can join a developer's CTest run only
     # through an explicit absolute directory. It remains opaque to the native
     # tests and is never copied into the build tree or a package.
@@ -1554,7 +1599,7 @@ if(BUILD_TESTING)
             COMMAND eon-millennium-file-selection-tests
                 "${EON_DIRECT_DATA_DIR}/Millennium-Return-to-Earth_DOS_EN.zip")
         set_tests_properties(millennium-dos-file-selection-real-media PROPERTIES SKIP_RETURN_CODE 77)
-        foreach(eon_map_test IN ITEMS target_hover map_target_screen map_target_return target_order_redraw target_order_text target_order_map_resume map_input_alias research_screen_save_host research_screen_finish research_object_map_return home_order_text home_order_text_render home_order_text_presentation home_order_text_transition home_order_mcga_presentation home_order_status home_order_category home_order_value home_order_date home_order_eta home_order_eta_tail home_order_return)
+        foreach(eon_map_test IN ITEMS target_hover map_target_screen map_target_return target_order_redraw target_order_text target_order_map_resume map_input_alias target_order_ega_cursor research_screen_save_host research_screen_finish research_object_map_return home_order_text home_order_text_render home_order_text_presentation home_order_text_transition home_order_mcga_presentation home_order_status home_order_category home_order_value home_order_date home_order_eta home_order_eta_tail home_order_return)
         string(REPLACE "_" "-" eon_map_test_name "${eon_map_test}")
         add_executable(eon-millennium-${eon_map_test_name}-tests
             tests/millennium_dos_${eon_map_test}_test.cpp

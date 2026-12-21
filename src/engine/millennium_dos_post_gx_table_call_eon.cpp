@@ -3472,6 +3472,7 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_map_input_idle(
                 MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, value});
     }
     result.checkpoint = sequence;
+    result.checkpoint.target_order_map_alias = false;
     // The first SHR tests the left button and jumps to $76cf.
     // The second SHR tests the right button only while both mode
     // flags are clear. The pushed action address follows the same cursor
@@ -3483,6 +3484,7 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_map_input_idle(
         result.checkpoint.next_instruction = target ? 0x76dc : 0xd3d8;
         result.checkpoint.next_target = target ? 0x0bd7 : 0x7bcb;
         result.checkpoint.cx = target;
+        result.checkpoint.target_order_map_alias = sequence.target_order_map_alias && target == 0xb886;
         result.accepted = true;
         result.error.clear();
         return result;
@@ -3498,6 +3500,7 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_map_input_idle(
                 {NativeRuntimeAddressSpace::dos_segmented, sequence.game_segment, 0xda20},
                 MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, 0x12cc});
             result.checkpoint = sequence;
+            result.checkpoint.target_order_map_alias = false;
             result.checkpoint.cx = 0x7f75;
             result.checkpoint.next_instruction = 0x76dc;
             result.checkpoint.next_target = 0x0bd7;

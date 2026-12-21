@@ -5,7 +5,12 @@
 #include "engine/deuteros_atari_state0_interrupt_service.hpp"
 #include "engine/deuteros_atari_state0_initial_sprites.hpp"
 #include "engine/deuteros_atari_state0_setscreen.hpp"
-#include "engine/deuteros_atari_state0_pass43.hpp"
+#include "engine/deuteros_atari_state0_pass45_46.hpp"
+#include "engine/deuteros_atari_state0_pass47_50.hpp"
+#include "engine/deuteros_atari_state0_scripted_frame.hpp"
+#include "engine/deuteros_atari_state0_script.hpp"
+#include "engine/deuteros_atari_state0_renderer.hpp"
+#include <algorithm>
 #include <chrono>
 
 namespace eon {
@@ -13,7 +18,7 @@ namespace eon {
 struct DeuterosAtariNativeRuntime::State {
     std::vector<std::uint8_t> game;
     DeuterosAtariVirtualInterruptMemory interrupt_memory{};
-    std::array<std::uint8_t, 0x3e6> sprite_workspace{};
+    std::array<std::uint8_t, 0x466> sprite_workspace{};
     std::vector<std::uint8_t> front_screen;
     std::optional<DeuterosAtariState0InitialPayload> initial_payload;
     DeuterosAtariVirtualPaletteMemory palette_memory{};
@@ -24,6 +29,7 @@ struct DeuterosAtariNativeRuntime::State {
     std::array<std::uint8_t, 4 * 0x18> slots{};
     std::array<std::uint8_t, 0x3020> sprite_scratch{};
     DeuterosAtariSpriteCache sprite_cache{};
+    std::uint8_t input_gate = 0;
     std::vector<std::uint8_t> back_screen;
     std::chrono::steady_clock::time_point next_tick;
 };
@@ -81,7 +87,7 @@ bool DeuterosAtariNativeRuntime::begin(std::span<const std::uint8_t> disk, std::
     if (!dispatch) return false;
     auto payload = read_deuteros_atari_state0_initial_payload(*game, disk, *dispatch);
     if (!payload) return false;
-    std::array<std::uint8_t, 0x3e6> sprite_workspace{};
+    std::array<std::uint8_t, 0x466> sprite_workspace{};
     std::copy_n(game->begin() + (0x16ee4 - 0x13200), sprite_workspace.size(), sprite_workspace.begin());
     const auto sprites = advance_deuteros_atari_state0_initial_sprites(*game, *dispatch,
         std::span(sprite_workspace).first(0x358));
@@ -140,7 +146,7 @@ bool DeuterosAtariNativeRuntime::begin(std::span<const std::uint8_t> disk, std::
 }
 
 bool DeuterosAtariNativeRuntime::advance() {
-    if (!state_ || !snapshot_ || !state_->initial_payload || snapshot_->sequence >= 43)
+    if (!state_ || !snapshot_ || !state_->initial_payload || snapshot_->sequence >= 81)
         return false;
     const auto now = std::chrono::steady_clock::now();
     if (now < state_->next_tick) return false;
@@ -151,14 +157,34 @@ bool DeuterosAtariNativeRuntime::advance() {
     const bool second = snapshot_->sequence == 1;
     const bool fourth = snapshot_->sequence == 3;
     const bool pass43 = snapshot_->sequence == 42;
-    const bool movement = snapshot_->sequence >= 4 && !pass43;
-    const bool front = second || fourth || (movement && (snapshot_->sequence & 1U));
+    const bool pass44 = snapshot_->sequence == 43;
+    const bool pass45_46 = snapshot_->sequence >= 44 && snapshot_->sequence < 46;
+    const bool pass47_50 = snapshot_->sequence >= 46 && snapshot_->sequence < 50;
+    const bool scripted = snapshot_->sequence >= 50;
+    const bool movement = snapshot_->sequence >= 4 && snapshot_->sequence < 42;
+    const bool front = second || fourth || (snapshot_->sequence >= 4 && (snapshot_->sequence & 1U));
     auto scratch = state_->sprite_scratch;
     auto cache = state_->sprite_cache;
+    auto gate = state_->input_gate;
     auto screen = front ? state_->front_screen : state_->back_screen;
     const auto tick = second
         ? advance_deuteros_atari_state0_second_tick(state_->game, *state_->initial_payload,
-            video, palette, true, 1, 0xb000, 0x71100, 0x71100, slots, sprites, screen)
+            video, palette, true, 1, 0xb000, 0x71100, 0x71100, slots, std::span(sprites).first(0x3e6), screen)
+        : scripted
+            ? advance_deuteros_atari_state0_scripted_frame(*state_->initial_payload, video,
+                static_cast<unsigned>(snapshot_->sequence), true, true, slots, sprites,
+                scratch, cache, palette, gate, screen)
+        : pass47_50
+            ? advance_deuteros_atari_state0_pass47_50(*state_->initial_payload, video,
+                static_cast<unsigned>(snapshot_->sequence + 1), true, slots, sprites,
+                front ? state_->back_screen : state_->front_screen, screen, scratch, cache)
+        : pass45_46
+            ? advance_deuteros_atari_state0_pass45_46(state_->game, *state_->initial_payload,
+                video, static_cast<unsigned>(snapshot_->sequence + 1), slots,
+                front ? state_->back_screen : state_->front_screen, screen, scratch, cache)
+        : pass44
+            ? advance_deuteros_atari_state0_pass44(state_->game, *state_->initial_payload,
+                video, slots, std::span(sprites).first(0x3e6), state_->back_screen, screen, scratch, cache)
         : pass43
             ? advance_deuteros_atari_state0_pass43(state_->game, *state_->initial_payload,
                 video, slots, state_->front_screen, screen, scratch, cache)
@@ -173,7 +199,46 @@ bool DeuterosAtariNativeRuntime::advance() {
             : advance_deuteros_atari_state0_third_tick(state_->game, *state_->initial_payload,
                 video, 2, 0xb000, 0x71100, 0xb000, slots, screen);
     if (!tick) return false;
-    const auto vsync = pass43
+    if (!scripted) {
+    // The source script interpreter independently checks every slot write
+    // before the rendering and service projections are committed.
+    auto interpreted_slots = state_->slots;
+    const auto effects = advance_deuteros_atari_state0_scripts(*state_->initial_payload, interpreted_slots);
+    if (!effects || interpreted_slots != slots) return false;
+    using Effect = AtariState0ScriptEffectKind;
+    if (snapshot_->sequence == 1) {
+        if (effects->count != 3 || effects->entries[0].kind != Effect::set_gate
+            || effects->entries[1].kind != Effect::sprite_descriptors
+            || effects->entries[1].first != 1 || effects->entries[1].second != 1
+            || effects->entries[2].kind != Effect::palette || effects->entries[2].first != 1)
+            return false;
+        gate = 1;
+    } else if (pass44 || snapshot_->sequence == 49) {
+        const auto first = pass44 ? 2 : 18;
+        const auto count = pass44 ? 1 : 3;
+        if (effects->count != 1 || effects->entries[0].kind != Effect::sprite_descriptors
+            || effects->entries[0].first != first || effects->entries[0].second != count) return false;
+    } else if (effects->count) return false;
+    // Render from the verified slot state. Compare the source-specific
+    // projection before committing either screen or virtual sprite cache.
+    auto rendered_scratch = scratch;
+    auto rendered_cache = cache;
+    std::array<std::uint8_t, 32000> rendered{};
+    if (!render_deuteros_atari_state0(*state_->initial_payload, slots,
+            rendered_scratch, rendered_cache, rendered)
+        || !std::equal(rendered.begin(), rendered.end(), screen.begin(), screen.end())
+        || rendered_scratch != scratch
+        || rendered_cache.key != cache.key || rendered_cache.width != cache.width
+        || rendered_cache.height != cache.height) return false;
+    }
+    const auto vsync = scripted
+        ? advance_deuteros_atari_state0_scripted_setscreen(*tick, true, video)
+        : pass47_50
+        ? advance_deuteros_atari_state0_pass47_50_setscreen(*tick, true, video)
+        : pass45_46
+        ? advance_deuteros_atari_state0_pass45_46_setscreen(*tick, true, video)
+        : pass44 ? advance_deuteros_atari_state0_pass44_setscreen(*tick, true, video)
+        : pass43
         ? advance_deuteros_atari_state0_pass43_setscreen(*tick, true, video)
         : movement
         ? advance_deuteros_atari_state0_movement_setscreen(*tick, true, video)
@@ -192,6 +257,7 @@ bool DeuterosAtariNativeRuntime::advance() {
     state_->sprite_workspace = sprites;
     state_->sprite_scratch = scratch;
     state_->sprite_cache = cache;
+    state_->input_gate = gate;
     snapshot_->frame = std::move(*frame);
     snapshot_->sequence = tick->frame_counter;
     snapshot_->stop_before_address = *resume;

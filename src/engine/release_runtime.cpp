@@ -32,6 +32,7 @@
 #include "engine/millennium_dos_target_order_cursor_video_mode.hpp"
 #include "engine/millennium_dos_target_order_cursor_destination.hpp"
 #include "engine/millennium_dos_target_order_cursor_mcga.hpp"
+#include "engine/millennium_dos_target_order_cursor_ega.hpp"
 #include "engine/millennium_dos_target_order_cursor_return.hpp"
 #include "engine/millennium_dos_target_order_map_resume.hpp"
 #include "engine/millennium_dos_research_object_list_schedule.hpp"
@@ -254,6 +255,10 @@
 #include "engine/deuteros_amiga_research_turn_glyph_continue_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_text_projection_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_status_after_label_eon.hpp"
+#include "engine/deuteros_amiga_research_turn_status_bar_glyph_eon.hpp"
+#include "engine/deuteros_amiga_research_turn_status_redraw_complete_eon.hpp"
+#include "engine/deuteros_amiga_automatic_research_return_eon.hpp"
+#include "engine/deuteros_amiga_automatic_research_shared_return_eon.hpp"
 #include "engine/deuteros_amiga_research_report_return_eon.hpp"
 #include "engine/deuteros_amiga_callback_action_no_change_eon.hpp"
 #include "engine/deuteros_amiga_research_callback_click_eon.hpp"
@@ -13661,16 +13666,26 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             }
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Order MCGA cursor lacks admitted game"; return result; }
-                            const auto drawn = advance_millennium_dos_target_order_cursor_mcga(
-                                *game, *process->post_gx_sequence, *native_runtime_memory_,
-                                millennium_dos_virtual_vga_eon_compatibility_->checkpoint());
+                            const auto& vga_state = millennium_dos_virtual_vga_eon_compatibility_->checkpoint();
+                            const auto drawn = vga_state.current_mode == 0x0e
+                                ? advance_millennium_dos_target_order_cursor_ega(
+                                    *game, *process->post_gx_sequence, *native_runtime_memory_, vga_state)
+                                : advance_millennium_dos_target_order_cursor_mcga(
+                                    *game, *process->post_gx_sequence, *native_runtime_memory_, vga_state);
                             if (!drawn.accepted) { result.error = drawn.error; return result; }
                             auto memory = *native_runtime_memory_;
                             const auto applied = memory.apply(drawn.effects);
                             if (!applied.accepted) { result.error = applied.error; return result; }
+                            auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
+                            if (vga_state.current_mode == 0x0e) {
+                                const auto ports = vga.execute_ega_status_cursor_ports(
+                                    *game, process->post_gx_sequence->generation);
+                                if (!ports.accepted) { result.error = ports.error; return result; }
+                            }
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(drawn.checkpoint); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }
                             *native_runtime_memory_ = std::move(memory);
+                            *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
@@ -23556,7 +23571,8 @@ static const AmigaAdf* selected_deuteros_research_disk(const DeuterosAmigaOpenin
 static std::uint32_t finish_deuteros_amiga_training_turn(
     const DeuterosActiveTrainingQueueEon& queue, NativeRuntimeMemory& memory,
     const DeuterosAmigaGraphicsEonCheckpoint* display, const AmigaAdf* mounted_disk,
-    std::optional<DeuterosResearchDiskPromptSessionEon>* disk_prompt) {
+    std::optional<DeuterosResearchDiskPromptSessionEon>* disk_prompt,
+    const DeuterosTurnExpiryDrawEon* expiry_draw = nullptr) {
     std::uint32_t stop_before_address = queue.stop_before_address;
     if (queue.accepted) {
         stop_before_address = queue.stop_before_address;
@@ -23797,7 +23813,32 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
                                                                                                                                         stop_before_address = continuation.stop_before_address;
                                                                                                                                         if (continuation.terminated) {
                                                                                                                                             const auto status = advance_deuteros_research_turn_status_after_label(continuation, *display, memory);
-                                                                                                                                            if (status.accepted) stop_before_address = status.stop_before_address;
+                                                                                                                                            if (status.accepted) {
+                                                                                                                                                if (status.stop_before_address == 0x25298) {
+                                                                                                                                                    const auto redraw = advance_deuteros_research_turn_status_redraw(status, memory);
+                                                                                                                                                    if (redraw.accepted) {
+                                                                                                                                                        stop_before_address = redraw.stop_before_address;
+                                                                                                                                                        const auto execution_id = static_cast<std::uint64_t>(memory.revision()) + 1U;
+                                                                                                                                                        const auto completed = complete_deuteros_research_turn_status_redraw(
+                                                                                                                                                            redraw, *display, memory, execution_id);
+                                                                                                                                                        if (completed.accepted) {
+                                                                                                                                                            stop_before_address = completed.dispatch.stop_before_address;
+                                                                                                                                                            if (stop_before_address == 0x252c6) {
+                                                                                                                                                                const auto returned = advance_deuteros_amiga_automatic_research_zero_return(
+                                                                                                                                                                    completed, *display, memory);
+                                                                                                                                                                if (returned.accepted) {
+                                                                                                                                                                    stop_before_address = returned.stop_before_address;
+                                                                                                                                                                    if (expiry_draw) {
+                                                                                                                                                                        const auto shared = advance_deuteros_amiga_automatic_research_shared_return(
+                                                                                                                                                                            returned, *expiry_draw, *display, memory);
+                                                                                                                                                                        if (shared.accepted) stop_before_address = shared.stop_before_address;
+                                                                                                                                                                    }
+                                                                                                                                                                }
+                                                                                                                                                            }
+                                                                                                                                                        }
+                                                                                                                                                    }
+                                                                                                                                                }
+                                                                                                                                            }
                                                                                                                                             break;
                                                                                                                                         }
                                                                                                                                         if (index == 7) break;
@@ -23980,7 +24021,7 @@ static std::optional<std::uint32_t> finish_deuteros_amiga_turn_expiry(
     const auto draw = advance_deuteros_turn_expiry_draw(graphics, display, candidate);
     if (!draw.accepted) return std::nullopt;
     const auto queue = advance_deuteros_turn_expiry_training_entry(draw, display, candidate);
-    const auto stop = queue.accepted ? finish_deuteros_amiga_training_turn(queue, candidate, &display, mounted_disk, disk_prompt)
+    const auto stop = queue.accepted ? finish_deuteros_amiga_training_turn(queue, candidate, &display, mounted_disk, disk_prompt, &draw)
                                      : draw.stop_before_address;
     memory = std::move(candidate);
     return stop;
@@ -32631,6 +32672,8 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
         if (!surface) return std::nullopt;
         const auto research_turn_text = graphics.generation == active_runtime_generation_
             ? deuteros_research_turn_text_projection(graphics, *native_runtime_memory_) : std::nullopt;
+        const auto research_turn_bar = graphics.generation == active_runtime_generation_
+            ? deuteros_research_turn_status_bar_glyph_projection(graphics, *native_runtime_memory_) : std::nullopt;
         // The initializer owns the background while input continuations own
         // their checked display writes in the live memory image.
         if ((deuteros_amiga_earth_city_hover_ && deuteros_amiga_callback_hover_highlight_eon_)
@@ -32638,7 +32681,7 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
             || deuteros_amiga_production_first_view_
             || deuteros_amiga_research_first_view_ || deuteros_amiga_research_second_view_
             || deuteros_amiga_research_third_view_ || deuteros_amiga_research_fourth_view_
-            || deuteros_amiga_research_buffer_blit_ || research_turn_text) {
+            || deuteros_amiga_research_buffer_blit_ || research_turn_text || research_turn_bar) {
             const auto live = decode_deuteros_amiga_owned_title_surface(native_runtime_memory_->checkpoint(),
                 graphics.display_base, active_runtime_generation_, 1, palette);
             if (!live) return std::nullopt;
@@ -32662,6 +32705,7 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
             };
             if (research_turn_text && !copy_rectangle(research_turn_text->position,
                     research_turn_text->glyph_count, 8)) return std::nullopt;
+            if (research_turn_bar && !copy_rectangle(*research_turn_bar, 1, 8)) return std::nullopt;
             if (deuteros_amiga_training_view_
                 && !copy_rectangle(deuteros_amiga_training_view_->destination, 34, 168)) return std::nullopt;
             if (deuteros_amiga_production_first_view_

@@ -11,6 +11,7 @@ struct DeuterosResearchTurnTextProjectionEon {
 
 // Recover presentation metadata only when the complete selected label and
 // its exact native glyph pixels are still present in the owned display.
+// Later status drawing changes the live cursor and color pointers.
 [[nodiscard]] inline std::optional<DeuterosResearchTurnTextProjectionEon>
 deuteros_research_turn_text_projection(const DeuterosAmigaGraphicsEonCheckpoint& graphics,
     const NativeRuntimeMemory& memory) {
@@ -29,8 +30,6 @@ deuteros_research_turn_text_projection(const DeuterosAmigaGraphicsEonCheckpoint&
         || static_cast<std::uint64_t>(graphics.display_base) + 0x7d00U > 0x1000000U
         || read(memory, 0x22d34, 2) != 5 || read(memory, 0x19d24, 4) != 0x19dfc
         || read(memory, 0x19dfc, 2) != 0 || read(memory, 0x1f168, 4) != graphics.display_base
-        || read(memory, 0x1f974, 4) != graphics.display_base + offset + length
-        || read(memory, 0x1f970, 4) != 0x1f8ec || read(memory, 0x1f96c, 4) != 0x1f964
         || !matches(memory, source, length + 1U, hash)
         || !matches(memory, 0x1f46e, 0x2f8, "78a226e56981c1853a2acab20513aa32966e5e45ec86fde0df8818fd99439438"))
         return std::nullopt;

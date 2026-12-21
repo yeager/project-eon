@@ -75,8 +75,8 @@ int main(int argc, char** argv) {
     assert(sw(4) == 103 && sw(6) == 3 && sw(8) == 0 && sl(16) == 0x27756);
     assert(sw(0x1c) == 121 && sw(0x1e) == 3 && sw(0x20) == 24 && sl(0x28) == 0x27410);
     assert(sw(2 * 0x18 + 8) == 38 && sw(3 * 0x18 + 8) == 38);
-    assert(eon::to_hex(eon::sha256(b)) ==
-        "66aae906e9784287f39c42eeb7a10d04f5efaa292d716dc3dd0b0959346bc91f");
+    assert(eon::to_hex(eon::sha256(a)) ==
+        "2f56c1148096930d7b62acdd1ee421d4d6442d8972355b1338bb34430050f767");
     assert(!eon::advance_deuteros_atari_state0_pass43(*game, *payload, video, slots, b, a, scratch, cache));
     sync = eon::advance_deuteros_atari_state0_pass43_setscreen(*tick43, true, video);
     assert(sync && eon::complete_deuteros_atari_state0_vsync(*sync, true, video));

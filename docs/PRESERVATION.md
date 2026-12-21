@@ -3331,19 +3331,18 @@ descriptor base `$22a6e`, field offset `$000a`, and stride `$000e` are raw
 facts only. No caller register, pointer, branch, read, or write is supplied,
 dereferenced, or executed by Project Eon.
 
-Static call-site review found literal JSR targets to `$22bb4` at `$23e40` and
+An earlier linear call-site review found literal JSR targets to `$22bb4` at `$23e40` and
 `$23e4e`; the latter is reached from the title-stage loop at `$4057a` after its
 preceding call returns. Under the admitted direct load map, `$22bb4` is ADF
 `+$8bb4` and lies two bytes into the MOVE instruction beginning at `$22bb2` in
 the hash-bound `$22b8a..$22be9` routine. Decoding the target as an entry yields
-an invalid 68000 instruction. No currently admitted startup or sparse-memory
-mutation writes this target span, and the known main-stage reload restores the
-original bytes. Static evidence cannot decide whether an unmodeled runtime
-writer patches the span or whether the call target/profile is wrong. Keep both
-calls unresolved: do not execute the target or synthesize a return. Resolving
-it requires an admissible observation of PC/exception vector, bytes
-`$22bb2..$22bb9` immediately before either call, and write chronology since the
-main-stage load. The read-only audit and its generated listing remain in the
+an invalid 68000 instruction in that linear decoding. Separate decoding from
+the actual entry at `$22bb4` resolves this ambiguity. It tests `$20291`,
+returns if zero, and otherwise calls `$22bca` before clearing the flag.
+The source-bound pause-return helper validates this entry. Runtime timing and
+the write chronology remain unobserved. See the later automatic Research
+return evidence below and the separate pause-return record.
+The read-only audit and its generated listing remain in the
 external tool cache; only these hashes, addresses, and uncertainty are
 preserved here.
 
@@ -19939,6 +19938,17 @@ The bounded test covers all three branches using the verified label
 pixels and rejects an unterminated caller. The subsequent redraw and
 sound service remain separate boundaries.
 
+The changed-status branch now scans the 16 interleaved bars at $25178.
+Its $c8-byte source span hashes to
+`1a63c8167da3dd2af228bb3ed6b3e8f0ba5a43806d16282577038ec65d1b300c`.
+The $25298/$2e-byte caller hashes to
+`6e9c3c5355a58cac8d54251bfaef6f7f32013004aac6f301bfb90529aed352bf`.
+The first nonzero bar reaches $251d0 or $25214. The bounded glyph
+adapter follows $20a8c and writes the transparent marker in four planes,
+then stops at $251de or $25222. With no nonzero bars the scan clears
+$1f98c and returns to $2529c. The remaining bars and subsequent
+descriptor work are separate boundaries.
+
 The continuous Earth City, Training, Time and Research input route exposed
 an unchanged action-mode cache. At $22390 the dispatcher can return to
 $2239e without drawing another stream. The bounded adapter checks the live
@@ -20264,12 +20274,69 @@ The $153a6 commands at payload+$3b0 and +$6a set type 3 waits 1 and
 25. The immediate decrement at $152be leaves 0 and 24, and the script
 pointers advance to payload+$3b4 and +$6e. The projected 32000-byte
 screen hashes to
-`66aae906e9784287f39c42eeb7a10d04f5efaa292d716dc3dd0b0959346bc91f`.
-This hash pins the native projection. An original framebuffer comparison
-and the next interactive script transition remain unverified.
+`2f56c1148096930d7b62acdd1ee421d4d6442d8972355b1338bb34430050f767`.
+This hash pins the native projection.
+Pass 44 enters $0b at payload+$3b4. The $1744a path selects descriptor
+2 and updates the owned intermediate sprite workspace. Commands $08,
+$01 and $03 then adjust Y by -1, set the sprite index to 2 and establish wait 1 after
+the immediate decrement. The script pointer advances to +$3c6.
+The ordinary sprite at payload+$3716 is 12×18 words. Its projected
+screen hashes to
+`4a493888a348979ecb5761a5522e681795ddfd64eb017bb380147e852066db56`.
+Pass 45 decrements the wait to zero without changing the image.
+Pass 46 executes $08, $01 and $03 at +$3c6, setting Y to 103, the sprite index to 3,
+the type-3 wait to 1 before its immediate decrement to 0, and the script
+pointer to +$3d2. The ordinary sprite at
+payload+$384e is 16×17 words. The projected screen hashes to
+`34acebd6fd0a4744db5b816e2451a1de3e7d26f9f5597187ec506274c360fa5c`.
+These hashes pin native projections. The sprite index at slot+$0 and X
+coordinate at slot+$2 are independent. $14cfc selects the source by
+index and uses the X coordinate to place it. $14f08 applies the
+four-plane mask to the special sprite. An instruction-level comparison
+of the original compositor matched the native projection for passes
+2–49. No physical framebuffer capture has been compared. Subsequent
+interactive script transitions remain unverified.
+The bounded slot projection follows $1529a and $153a6 for the observed
+commands $00, $01, $02, $03, $04, $06, $07, $08, $0b and $13.
+It stages the four $18-byte slots and returns service receipts for palette,
+descriptor and gate operations. Unsupported commands reject the pass.
+Runtime compares the staged slots and expected service receipts with the
+existing projections before committing. A separate instruction-level
+audit compared all slot bytes for passes 2–49 with the original 68000
+instructions, with display and descriptor services bypassed. The first
+runtime integration admitted passes through 46. The timer regression checks
+the source words at +$3ce and +$3d0 and the immediate decrement at $152be.
 
 The source mouse handler at $136ce maps relative packet button bits
 to the word at $1356c and updates bit 7 at $13574. The SDL host supplies
 left and right button state and clears it on focus loss or input
 suppression. The packet format is described in the
 [IKBD protocol reference](https://docs.kernel.org/6.4/input/devices/atarikbd.html).
+
+The Atari state-zero continuation admits passes 47–50. At pass 50 the
+$0b descriptor operation selects index 18 with count 3. The owned
+descriptor workspace extends to $1734a, including the auxiliary area at
+$172ca. The pass-50 workspace and screen hashes are respectively
+`6dde6de3b26d85d78ce39769efcb1e758a9469f9fb3fd7ab6143ffc9ec0f1ee3`
+and `bdcf6106f0cebaa5ea7acb1349d463bc1f8c6fcebc0617f21b30ebec9212c408`.
+An independent 68000 instruction comparison matched slot, descriptor and
+compositor projections through pass 81, including palette services at
+passes 67, 68 and 76. The runtime projects these passes transactionally
+using the source script and bounded planar sprite renderer. Later sprite
+shapes and interactive transitions remain unadmitted.
+
+The Deuteros Amiga zero-selection Research return checks $252c6, the
+indexed color stream and the caller at $23e3e. The unchanged status path
+returns to $23e40. Changed status and selected records remain separate
+boundaries. The focused ADF test checks the return and rejected preimages.
+The expiry-draw receipt can continue through the immediate $22bb4 return
+when $20291 is zero. The caller tests its busy, pause and held-button state.
+The nonzero $20291 service remains a separate boundary.
+
+The Millennium DOS target-order cursor admits the EGA $c4e/$d68/$e28
+path. It saves four planes and uses the target image at $962 and mask at
+$982, with the source-selected bit shift. The owned port service retains
+the graphics-controller write history. Focused tests cover all eight
+shifts and saved backgrounds. An original-media test traversed the
+connected target-order return with an explicitly supplied starting
+checkpoint.

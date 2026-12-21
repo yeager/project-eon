@@ -65,7 +65,7 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
     const auto drawn = host.deuteros_atari_native_snapshot();
     assert(drawn && drawn->sequence == 3 && drawn->stop_before_address == 0x1390e
         && drawn->frame.rgba != initial->frame.rgba);
-    for (unsigned pass = 3; pass < 43; ++pass) {
+    for (unsigned pass = 3; pass < 81; ++pass) {
         std::this_thread::sleep_for(std::chrono::milliseconds(25));
         const auto step = host.drive_active_native_session();
         assert(step.error.empty());
@@ -73,7 +73,7 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(frame && frame->sequence == pass + 1U);
     }
     static_cast<void>(host.drive_active_native_session());
-    assert(host.deuteros_atari_native_snapshot()->sequence == 43);
+    assert(host.deuteros_atari_native_snapshot()->sequence == 81);
     assert(host.observe_deuteros_atari_mouse_buttons(true, false));
     assert(host.deuteros_atari_native_snapshot()->mouse_buttons.status_1356c == 1);
     assert(host.observe_deuteros_atari_mouse_buttons(false, true));

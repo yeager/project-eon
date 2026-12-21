@@ -52,6 +52,17 @@ inline void check_deuteros_research_turn_text_projection(const NativeRuntimeMemo
             && projection->source_offset == (language == 0x0d22 ? 0x162f1U : 0x77ab0U)
             && projection->text_key == (language == 0x0d22
                 ? "deuteros.amiga.production.status-none-german" : "deuteros.amiga.production.status-none"));
+        auto later = memory;
+        assert(later.apply({"research-projection-later-cursor", true, {
+            {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1f974}, Width::longword,
+                NativeRuntimeByteOrder::big_endian, 0x50486},
+            {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1f96c}, Width::longword,
+                NativeRuntimeByteOrder::big_endian, 0x1f95c},
+            {3, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1f970}, Width::longword,
+                NativeRuntimeByteOrder::big_endian, 0x1f954}}}).accepted);
+        const auto after_redraw = deuteros_research_turn_text_projection(display, later);
+        assert(after_redraw && after_redraw->position == projection->position
+            && after_redraw->text_key == projection->text_key);
         auto damaged = memory;
         const auto pixel = read(damaged, 0x5186d, 1);
         assert(pixel && damaged.apply({"projection-damaged-pixel", true, {{1,

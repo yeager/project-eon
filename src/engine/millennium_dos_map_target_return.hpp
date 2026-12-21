@@ -25,7 +25,8 @@ namespace eon {
     for (const auto& [start, count] : {std::pair{0xb886U, 0x2eU}, {0xae28U, 0x12U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return out;
-    if (byte(0xda13) != 1 || byte(0xda1e) != 0 || byte(0x07d8) != 0
+    if (!millennium_dos_target_context_owned(game, prior, memory) || (byte(0xda1e) != 0
+        && !millennium_dos_target_map_alias_owned(game, prior, memory)) || byte(0x07d8) != 0
         || byte(0x07e2) != 0 || byte(0x07e3) != 0 || byte(0x07e4) != 0x6e
         || byte(0x07e5) != 2 || byte(0x07e6) != 0x88 || byte(0x07e7) != 0
         || byte(0x07e8) != 0xbc || byte(0x07e9) != 0) return out;

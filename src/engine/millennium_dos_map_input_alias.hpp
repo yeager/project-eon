@@ -24,6 +24,8 @@ advance_millennium_dos_map_input_alias(std::span<const std::uint8_t> game,
         game[0xaede] | (static_cast<unsigned>(game[0xaedf]) << 8U))) != 0x7610) return out;
     out.checkpoint = prior;
     out.checkpoint.next_target = 0x7610;
+    out.checkpoint.map_navigation = true;
+    out.checkpoint.target_order_map_alias = true;
     out.accepted = true;
     out.error.clear();
     return out;

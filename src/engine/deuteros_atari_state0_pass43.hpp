@@ -65,8 +65,22 @@ advance_deuteros_atari_state0_pass43(
         std::copy_n(first.begin() + static_cast<std::ptrdiff_t>(r * 24), 24,
             raster.begin() + static_cast<std::ptrdiff_t>((103 + r) * 160 + 64));
     for (std::size_t r = 0; r < 77; ++r)
-        std::copy_n(packed.begin() + static_cast<std::ptrdiff_t>(r * 56), 56,
-            raster.begin() + static_cast<std::ptrdiff_t>((121 + r) * 160 + 56));
+        for (std::size_t g = 0; g < 7; ++g) {
+            std::uint16_t mask = 0;
+            std::array<std::uint16_t, 4> planes{};
+            for (std::size_t p = 0; p < 4; ++p) {
+                const auto at = r * 56 + g * 8 + p * 2;
+                planes[p] = static_cast<std::uint16_t>((packed[at] << 8U) | packed[at + 1]);
+                mask |= planes[p];
+            }
+            for (std::size_t p = 0; p < 4; ++p) {
+                const auto at = (121 + r) * 160 + 56 + g * 8 + p * 2;
+                const auto old = static_cast<std::uint16_t>((raster[at] << 8U) | raster[at + 1]);
+                const auto value = static_cast<std::uint16_t>((old & ~mask) | planes[p]);
+                raster[at] = static_cast<std::uint8_t>(value >> 8U);
+                raster[at + 1] = static_cast<std::uint8_t>(value);
+            }
+        }
     const auto put = [&](std::size_t i, unsigned v) {
         slots[i] = static_cast<std::uint8_t>(v >> 8U);
         slots[i + 1] = static_cast<std::uint8_t>(v);

@@ -65,10 +65,11 @@ struct MillenniumDosTargetDispatch {
     if (stack_word(sp) != 0x76df || stack_word(sp + 2U) != 0xb886
         || stack_word(sp + 4U) != 0x76e9) return out;
     auto scratch = memory;
-    const auto click = advance_millennium_dos_map_input_idle(game, prior, scratch, mouse);
+    auto click = advance_millennium_dos_map_input_idle(game, prior, scratch, mouse);
     out.error = "Target click does not select the owned target";
     if (!click.accepted || click.checkpoint.next_instruction != 0x76dc
         || click.checkpoint.next_target != 0x0bd7 || click.checkpoint.cx != 0xb886) return out;
+    click.checkpoint.map_navigation = true;
     if (!click.effects.effects.empty() && !scratch.apply(click.effects).accepted) return out;
     out.error = "Target cursor hide was not accepted";
     const auto hide = draw_millennium_dos_status_cursor(game, click.checkpoint, scratch, vga);

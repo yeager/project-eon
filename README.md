@@ -82,15 +82,17 @@ Research, selected panels, command-list and colony-record processing,
 colony bulletins, and file-error recovery. Deuteros Amiga has tested title,
 Earth City, Training, Research, bounded Production and time-button paths
 through the next status scan. Millennium also has bounded EGA target
-selection, Research-screen transitions and DOS home-order rendering.
+selection, Research-screen transitions and DOS home-order rendering,
+including the EGA target cursor and its return path.
 Continuous original-media tests exercise Deuteros recruitment,
 Research progress and repeated Time input. A Millennium input probe
 reaches Research completion and the production warning for an
 occupied category. Successful assignment and complete campaigns
 remain unverified.
 Deuteros Atari ST reads the physical raw tracks in source order and
-reads the source-selected screen and advances state zero through the first
-drawn sprite with mouse-button state available. Gameplay remains incomplete. Other targets have narrower
+reads the source-selected screen and advances state zero through pass 81
+with source-bound sprite, descriptor and palette processing. Mouse-button state is
+available. Gameplay remains incomplete. Other targets have narrower
 verified startup coverage. Persistent saves,
 complete simulation and full playthroughs remain unverified. See the
 [parity matrix](docs/PARITY.md) and

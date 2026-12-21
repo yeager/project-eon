@@ -35,6 +35,7 @@ finish_millennium_dos_target_confirmation(std::span<const std::uint8_t> game,
         || byte(cs, 0x75a8) != byte(cs, 0x7412) || !word(cs, 0x75ac)
         || !byte(cs, 0x75ae) || !byte(cs, 0x75a8)) return out;
     out.checkpoint = prior;
+    out.checkpoint.target_order_map_alias = false;
     if (prior.ax) {
         out.checkpoint.next_instruction = 0xb8b3;
         out.accepted = true; out.error.clear(); return out;

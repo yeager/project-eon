@@ -4,6 +4,7 @@
 #include "engine/millennium_dos_energy_gx.hpp"
 #include "engine/millennium_dos_planet_info_render.hpp"
 #include "engine/millennium_dos_secondary_transition.hpp"
+#include "engine/millennium_dos_map_target_commit.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -110,6 +111,13 @@ bool is_millennium_dos_home_order_text_transition(
         return next.next_instruction == 0xb277 && !next.next_target
             && next.si == *prior.target_order_cursor_saved_si && next.ax == prior.ax
             && next.cx == prior.cx && next.dx == prior.dx
+            && !next.target_order_cursor_destination && !next.target_order_cursor_saved_si;
+    if (prior.next_instruction == 0xc3c && !prior.next_target && prior.target_order_cursor_destination
+        && prior.target_order_cursor_saved_si && prior.ax == *prior.target_order_cursor_destination
+        && prior.cx == 16 && (prior.dx & 0xffU) == 4 && no_stream(prior) && no_stream(next))
+        return next.next_instruction == 0xb277 && !next.next_target
+            && next.si == *prior.target_order_cursor_saved_si && next.ax == 0x0410
+            && next.cx < 8 && next.dx == 0x03c5
             && !next.target_order_cursor_destination && !next.target_order_cursor_saved_si;
     if (prior.next_instruction == 0xc3c && !prior.next_target && prior.target_order_cursor_destination
         && prior.ax == *prior.target_order_cursor_destination && prior.cx == 16 && prior.dx == 1
@@ -2055,6 +2063,11 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_table_loop(
 
 void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
     const MillenniumDosPostGxSequenceCheckpoint& checkpoint) {
+    if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_
+        && is_millennium_dos_map_target_commit(*post_gx_sequence_, checkpoint)) {
+        post_gx_sequence_ = checkpoint;
+        return;
+    }
     if (post_gx_sequence_ && checkpoint.generation == post_gx_sequence_->generation
         && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned
         && !checkpoint.original_execution_observed && checkpoint.map_navigation) {
@@ -4134,7 +4147,8 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                     && checkpoint.next_instruction == 0xd3d5 && checkpoint.next_target == 0x7601)
                 || (post_gx_sequence_->next_instruction == 0xd3d5 && post_gx_sequence_->next_target == 0x7601
                     && checkpoint.next_instruction == 0x760f && (checkpoint.next_target == checkpoint.ax
-                        || (checkpoint.next_target == 0x7610 && checkpoint.ax == 0xafdd)))
+                        || (checkpoint.next_target == 0x7610 && checkpoint.ax == 0xafdd
+                            && checkpoint.map_navigation && checkpoint.target_order_map_alias)))
                 || (post_gx_sequence_->next_instruction == 0x760f && post_gx_sequence_->next_target == 0x7610
                     && ((checkpoint.next_instruction == 0xd3d8 && checkpoint.next_target == 0x7bcb)
                         || (checkpoint.next_instruction == 0x769d && checkpoint.next_target == 0x0666

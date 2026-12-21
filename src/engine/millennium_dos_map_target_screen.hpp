@@ -39,7 +39,8 @@ namespace eon {
         for (unsigned i = 0; i < count; ++i)
             if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return out;
     if (word(0x0107) != 0xa000 || word(0x010a) != saved.offset || word(0x010c) != saved.segment
-        || byte(0xda13) != 1 || byte(0xda1e) != 0 || byte(0x07d8) != 0) return out;
+        || !millennium_dos_target_context_owned(game, prior, memory) || (byte(0xda1e) != 0
+            && !millennium_dos_target_map_alias_owned(game, prior, memory)) || byte(0x07d8) != 0) return out;
     auto planes = copy_millennium_dos_ega_saved_planes(memory, {saved.segment, saved.offset});
     if (!planes) return out;
     out.effects = std::move(*planes);
