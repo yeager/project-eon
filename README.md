@@ -105,9 +105,11 @@ complete campaigns remain unverified.
 The live English DOS Moon Base test draws eight vacant slots and returns
 to the map. A separate live test clicks a vacant slot and returns to base
 input. The map can also enter the base-status path through its EGA text
-positioning service. The status graphics and later base interactions remain
-incomplete. The Deuteros Amiga Research path can reopen a completed project
-after returning to Earth City.
+positioning and tracking-heading graphics services. The remaining status
+fields and later base interactions remain incomplete. The Deuteros Amiga
+Research path can reopen a completed project after returning to Earth City.
+An active Orbital Factory Section order can return its team to the bay with
+its partial progress retained.
 Deuteros Atari ST reads the physical raw tracks in source order and
 advances state zero through pass 83 with source-bound sprite, descriptor,
 palette and gated wait-text processing. The right-button path continues
