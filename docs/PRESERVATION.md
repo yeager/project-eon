@@ -19952,6 +19952,12 @@ now check this distinction against the original executable and owned
 memory. The chain test covers the bounded transitions with a supplied
 command; the target-preview input bridge remains open.
 
+The bounded target-preview helpers save the hit-list fields at $b839,
+follow the $ef7 return at $b868, and check the zero callback at $b886.
+The callback frame, EGA screen restore, cursor bounds and $b894 map
+restore are separately checked against owned state. Their source tests
+do not establish the live screen-save or hit-dispatch bridge.
+
 The Research selector is index 16, immediately after the generic
 16-entry table. Its owned callback click reuses the already applied button
 prefix and checks the Research table entry and target before dispatch.
