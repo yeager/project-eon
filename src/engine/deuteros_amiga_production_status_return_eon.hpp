@@ -11,11 +11,12 @@ namespace eon {
 advance_deuteros_amiga_production_status_return(const DeuterosAmigaProductionThirdViewEon& previous,
     const DeuterosAmigaProductionStatusPrefixEon& prefix,
     const DeuterosAmigaProductionStatusRenderEon& rendered,
-    const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
+    const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory,
+    const DeuterosAmigaProductionOrderReceiptEon* order = nullptr) {
     using namespace deuteros_action_button_detail;
     DeuterosAmigaProductionStatusReturnEon result;
     const auto reject = [&result](std::string error) { result.error = std::move(error); return result; };
-    const auto verified = advance_deuteros_amiga_production_status_prefix(previous, graphics, memory);
+    const auto verified = advance_deuteros_amiga_production_status_prefix(previous, graphics, memory, order);
     if (!prefix.accepted || !prefix.eon_resolved || prefix.original_execution_observed
         || !verified.accepted || verified.boundary != DeuterosAmigaProductionStatusBoundaryEon::first_color
         || prefix.boundary != verified.boundary || prefix.stop_before_address != 0x24bc6

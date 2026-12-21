@@ -1,3 +1,4 @@
+#include "millennium_dos_empty_base_slot_click_test.hpp"
 #include "engine/millennium_dos_base_empty_slot_render.hpp"
 #include "engine/millennium_dos_base_view_return.hpp"
 #include <cassert>
@@ -5,6 +6,7 @@
 
 inline void test_millennium_dos_base_empty_slot_render(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> bank, std::span<const std::uint8_t> driver) {
+    test_millennium_dos_empty_base_slot_click(game);
     using namespace eon;
     constexpr std::uint16_t cs = 0x4000, data = 0x5000, eg6 = 0x6000;
     NativeRuntimeMemory memory;

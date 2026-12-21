@@ -43,7 +43,7 @@ public:
             return (word(at)<<16U)|word(at+2);
         };
         if (character<0x20 || character>=0x80 || !has(0x16e40,4)
-            || !has(0x178d4,12) || !has(0x178f4,3) || !has(0x17904,8)
+            || !has(0x178d4,12) || !has(0x178f4,1) || !has(0x178f6,1) || !has(0x17904,8)
             || !matches(0x17b64,0x46,"fc2b20d987358c2a4fde84835327aea241bc2785e22704241cec31f6c99b25d9")
             || !matches(0x17ba0,0x92,"ce7b8130094465d86ac10f22355218b4d178434a71b77390b4ad9b3ab8bfc590")
             || !matches(0x173d6,0x300,"97c9f0ceaa5f01ee3fe922f3ab3e628b791600f1338f9da8e1d45fb99b8d6297")

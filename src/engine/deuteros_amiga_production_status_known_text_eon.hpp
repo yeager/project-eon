@@ -13,15 +13,22 @@ advance_deuteros_amiga_production_status_known_text(const DeuterosAmigaProductio
     using namespace deuteros_action_button_detail;
     DeuterosAmigaProductionStatusKnownTextEon result;
     const auto reject = [&result](const char* error) { result.error = error; return result; };
+    const bool orbital = field.table_index == 0x106 && read(memory, 0x19dc9, 1) == 6;
+    const bool german = orbital && read(memory, 0x1c5da, 2) == 0x0d22;
+    const std::uint32_t first_stream = read(memory, 0x1c5da, 2) == 0x0d22 ? 0x1cee9U : 0x1ce24U;
+    const auto source = german ? 0x1d91fU : 0x1d7bbU;
+    const auto size = orbital ? (german ? 10U : 8U) : 7U;
     if (!field.accepted || !field.eon_resolved || field.original_execution_observed
         || !position.accepted || !position.eon_applied || position.original_execution_observed
         || !field.generation || field.generation != graphics.generation || position.generation != field.generation
         || !field.selection_sequence || position.selection_sequence != field.selection_sequence
         || !field.host_event_count || position.host_event_count != field.host_event_count
-        || position.stop_before_address != 0x24cec || position.stream_next != 0x1ce39
-        || field.stop_before_address != 0x24cf6 || field.table_index != 0x101 || field.stream != 0x1d790
-        || read(memory, 0x19d1e, 4) != 0x19dc6 || read(memory, 0x19dc9, 1) != 1
-        || read(memory, 0x1c5da, 2) != 0x0c33 || read(memory, 0x1f97c, 4) != 0x1c482
+        || position.stop_before_address != 0x24cec || position.stream_next != first_stream + 21U
+        || field.stop_before_address != 0x24cf6
+        || !(orbital ? field.stream == source && (german || read(memory, 0x1c5da, 2) == 0x0c33)
+                      : field.table_index == 0x101 && field.stream == 0x1d790
+                        && read(memory, 0x19dc9, 1) == 1 && read(memory, 0x1c5da, 2) == 0x0c33)
+        || read(memory, 0x19d1e, 4) != 0x19dc6 || read(memory, 0x1f97c, 4) != 0x1c482
         || read(memory, 0x1f974, 4) != position.cursor || read(memory, 0x1f98e, 1) != 0
         || read(memory, 0x1f99c, 4) != 0x1f46e || read(memory, 0x1f9a0, 4) != 1
         || read(memory, 0x1f168, 4) != graphics.display_base || graphics.display_byte_count != 0x7d00
@@ -33,24 +40,27 @@ advance_deuteros_amiga_production_status_known_text(const DeuterosAmigaProductio
         || !matches(memory, 0x1fbe6, 8, "bf29f469ea5c1961f937bbf8e9004a581799f25a6ee64742304bf3f499de263e")
         || !matches(memory, 0x1fc22, 0xe8, "462ee99cb31e7973684e15bb0df26b6858f98384b888ca30671fb3928706c548")
         || !matches(memory, 0x1f46e, 0x2f8, "78a226e56981c1853a2acab20513aa32966e5e45ec86fde0df8818fd99439438")
-        || !matches(memory, 0x1d790, 7, "b764cdc0eab7137467211272fa539f1260d1bf2e71bcf6ff3bdc960f5c16aa14"))
+        || !(orbital ? matches(memory, source, size + 1U, german
+                ? "53a2d8e6b5f11ae6450faf0a233374132cb96c462b8fb9f0270b000e6dc7c97f"
+                : "6e49bf0b1024edc40db613ec98e769334d45dffc76f8ec3b169a6b3ba0e4731b")
+            : matches(memory, 0x1d790, 7, "b764cdc0eab7137467211272fa539f1260d1bf2e71bcf6ff3bdc960f5c16aa14")))
         return reject("Deuteros Production known text lacks its owned English source or caller");
     const auto table_word = read(memory, 0x1c482U + field.table_index * 2U, 2);
     if (!table_word || static_cast<std::int64_t>(0x1c482) + (*table_word & 0x8000U
             ? static_cast<std::int32_t>(*table_word) - 0x10000 : static_cast<std::int32_t>(*table_word)) != field.stream
-        || read(memory, field.stream + 7U, 1) != 0)
+        || read(memory, field.stream + size, 1) != 0)
         return reject("Deuteros Production known text table or terminator differs");
     const auto foreground_address = read(memory, 0x1f96c, 4), background_address = read(memory, 0x1f970, 4);
     if (!foreground_address || !background_address || *foreground_address != 0x1f93c || *background_address != 0x1f8ec)
         return reject("Deuteros Production known text palette differs");
     const auto foreground = memory.read_linear_range(*foreground_address, 8);
     const auto background = memory.read_linear_range(*background_address, 8);
-    const auto text = memory.read_linear_range(field.stream, 7);
+    const auto text = memory.read_linear_range(field.stream, size);
     const auto font = memory.read_linear_range(0x1f46e, 0x2f8);
     if (!foreground || !background || !text || !font || position.cursor < graphics.display_base)
         return reject("Deuteros Production known text source or cursor is unowned");
     const auto offset = position.cursor - graphics.display_base;
-    if (offset >= 0x1f40U || offset % 0x28U + 7U > 0x28U || offset / 0x28U + 8U > 200U)
+    if (offset >= 0x1f40U || offset % 0x28U + size > 0x28U || offset / 0x28U + 8U > 200U)
         return reject("Deuteros Production known text exceeds the display");
     NativeRuntimeEffectBatch effects{"deuteros-production-known-text-" + std::to_string(field.generation)
         + "-" + std::to_string(field.host_event_count), true, {}};
@@ -61,7 +71,7 @@ advance_deuteros_amiga_production_status_known_text(const DeuterosAmigaProductio
     };
     using Width = MemoryTransferElementWidth;
     add(0x1f98c, Width::byte, 0);
-    for (std::uint32_t column = 0; column < 7; ++column) {
+    for (std::uint32_t column = 0; column < size; ++column) {
         const auto glyph = (*text)[column];
         if (glyph < 0x20U || glyph >= 0x7fU) return reject("Deuteros Production known text glyph differs");
         for (std::uint32_t row = 0; row < 8; ++row)
@@ -75,16 +85,18 @@ advance_deuteros_amiga_production_status_known_text(const DeuterosAmigaProductio
                 add(address, Width::byte, static_cast<std::uint32_t>(pixel));
             }
     }
-    add(0x1f974, Width::longword, position.cursor + 7U);
+    add(0x1f974, Width::longword, position.cursor + size);
     const auto applied = memory.apply(effects);
     if (!applied.accepted) { result.error = applied.error; return result; }
     result.generation = field.generation;
     result.selection_sequence = field.selection_sequence;
     result.host_event_count = field.host_event_count;
-    result.text_key = "deuteros.amiga.production.status-unknown";
-    result.source_offset = 0x78790;
-    result.source_size = 7;
-    result.cursor_after = position.cursor + 7U;
+    result.text_key = orbital ? (german ? "deuteros.amiga.research.completed-orbital-factory-section-german"
+                                       : "deuteros.amiga.research.completed-orbital-factory-section")
+                              : "deuteros.amiga.production.status-unknown";
+    result.source_offset = orbital ? (german ? 0x1711dU : 0x787bbU) : 0x78790U;
+    result.source_size = size;
+    result.cursor_after = position.cursor + size;
     // The text service returns to $24cfc. The caller then loads the
     // status byte and descriptor before the separate graphics service.
     result.stop_before_address = 0x24d06;

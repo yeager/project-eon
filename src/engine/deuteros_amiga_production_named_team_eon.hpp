@@ -12,7 +12,7 @@ struct ProductionNamedTeamProjection {
     std::uint32_t team = 0;
 };
 
-// The first allocated Production team uses the indexed $24dd0 branch.
+// The first two allocated Production teams use the indexed $24dd0 branch.
 // Follow the packed name, the separately indexed skill label and the
 // three-column decimal formatter before returning to the entry service.
 [[nodiscard]] inline ProductionNamedTeamProjection project_production_named_team(
@@ -26,19 +26,26 @@ struct ProductionNamedTeamProjection {
     const bool german = language == 0x0d22;
     const auto label_address = german ? 0x1cb2eU : 0x1caebU;
     const auto label_size = german ? 8U : 10U;
+    const auto team = layout.status_word;
+    const bool second = team == 2;
+    const auto record = second ? 0x197caU : 0x197c2U;
+    const auto name_address = second ? 0x40cccU : 0x40cc5U;
     if (!layout.accepted || !layout.eon_applied || layout.original_execution_observed
         || !layout.generation || layout.generation != graphics.generation || !layout.selection_sequence
         || !layout.host_event_count || layout.branch != DeuterosAmigaProductionStatusLayoutBranchEon::indexed
-        || layout.status_word != 1 || layout.descriptor != 0x197c2 || layout.stop_before_address != 0x24dd0
-        || read(memory, 0x19d1e, 4) != 0x19dc6 || read(memory, 0x19dc6, 2) != 1
-        || read(memory, 0x197c2, 2) != 0x4102 || read(memory, 0x197c4, 1) != 0
+        || (team != 1 && team != 2) || layout.descriptor != record || layout.stop_before_address != 0x24dd0
+        || read(memory, 0x19d1e, 4) != 0x19dc6 || read(memory, 0x19dc6, 2) != team
+        || read(memory, record, 2) != (second ? 0x4103U : 0x4102U) || read(memory, record + 2U, 1) != 0
         || (language != 0x0c33 && !german) || read(memory, 0x1f974, 4) != layout.cursor
         || read(memory, 0x1f168, 4) != graphics.display_base || graphics.display_byte_count != 0x7d00
         || read(memory, 0x1f97c, 4) != 0x1c482 || read(memory, 0x1f96c, 4) != 0x1f964
         || read(memory, 0x1f970, 4) != 0x1f8ec || read(memory, 0x1f98e, 1) != 0
         || !matches(memory, 0x24dd0, 0x44, "d201bd15ec3cde47ab110cac74c69eaa6653cb03df4642b3a668441049e79a3f")
         || !matches(memory, 0x240ce, 14, "dc95b1e696ac8eeeede405afafd66bf19f6546464e5a466ce98b0a512197b0f1")
-        || !matches(memory, 0x40cc5, 7, "ea18dc118bf0a337edf7875eacb0b132366adade87c2daea245d5234698e997e")
+        || read(memory, 0x40b66U + (second ? 6U : 4U), 2) != name_address - 0x40b66U
+        || !matches(memory, name_address, 7, second
+            ? "6083842237a80f78b09e0f744d96585c671fd4fd6d0aff2273309090e1bb86f8"
+            : "ea18dc118bf0a337edf7875eacb0b132366adade87c2daea245d5234698e997e")
         || read(memory, 0x40b6a, 2) != 0x15f || read(memory, 0x1c51c, 2) != (german ? 0x6acU : 0x669U)
         || !matches(memory, label_address, label_size + 1U, german
             ? "8d74a29a60b3d6a954a2f54a679db4589fa527d08e3dd0e6b9012a1c02bd5baa"
@@ -48,7 +55,7 @@ struct ProductionNamedTeamProjection {
         || !matches(memory, 0x1f46e, 0x2f8, "78a226e56981c1853a2acab20513aa32966e5e45ec86fde0df8818fd99439438")
         || !matches(memory, 0x1fe7a, 0x64, "e8f8207bac8209ddc01e09238cac0d026007fc83135dc914b9319a44edf35e57"))
         return fail("Production named team lacks its admitted caller and record");
-    const auto packed = memory.read_linear_range(0x40cc5, 7);
+    const auto packed = memory.read_linear_range(name_address, 7);
     const auto lower = memory.read_linear_range(0x1fede, 16);
     const auto upper = memory.read_linear_range(0x1feee, 16);
     const auto label = memory.read_linear_range(label_address, label_size);
@@ -68,7 +75,7 @@ struct ProductionNamedTeamProjection {
         }
         if (terminated) break;
     }
-    if (!terminated || name != "Jackson ") return fail("Production name differs");
+    if (!terminated || name != (second ? "Straker " : "Jackson ")) return fail("Production name differs");
     const auto position = [&graphics](unsigned x, unsigned y) -> std::optional<std::uint32_t> {
         const auto offset = y * 0xa0U + x;
         const auto address = graphics.display_base + offset;
@@ -111,7 +118,7 @@ struct ProductionNamedTeamProjection {
     const auto applied = memory.apply(effects);
     if (!applied.accepted) { result.error = applied.error; return result; }
     result.generation = layout.generation; result.selection_sequence = layout.selection_sequence;
-    result.host_event_count = layout.host_event_count; result.team = 1;
+    result.host_event_count = layout.host_event_count; result.team = team;
     result.name_cursor = layout.cursor; result.skill_cursor = *skill_pos; result.number_cursor = *number_pos;
     result.stop_before_address = 0x24e14; result.accepted = true;
     return result;

@@ -2,6 +2,7 @@
 
 #include "engine/deuteros_amiga_production_third_view_eon.hpp"
 #include "engine/deuteros_amiga_production_status_types.hpp"
+#include "engine/deuteros_amiga_production_order_eon.hpp"
 
 namespace eon {
 
@@ -18,7 +19,8 @@ namespace eon {
 // Resolve only up to the first service call; no graphics service is simulated.
 [[nodiscard]] inline DeuterosAmigaProductionStatusPrefixEon
 advance_deuteros_amiga_production_status_prefix(const DeuterosAmigaProductionThirdViewEon& previous,
-    const DeuterosAmigaGraphicsEonCheckpoint& graphics, const NativeRuntimeMemory& memory) {
+    const DeuterosAmigaGraphicsEonCheckpoint& graphics, const NativeRuntimeMemory& memory,
+    const DeuterosAmigaProductionOrderReceiptEon* order = nullptr) {
     using namespace deuteros_action_button_detail;
     using Boundary = DeuterosAmigaProductionStatusBoundaryEon;
     DeuterosAmigaProductionStatusPrefixEon result;
@@ -29,6 +31,13 @@ advance_deuteros_amiga_production_status_prefix(const DeuterosAmigaProductionThi
         || previous.output_bytes != 1856 || previous.destination != graphics.display_base + 0x1800U
         || graphics.display_byte_count != 0x7d00 || read(memory, 0x1f168, 4) != graphics.display_base)
         return reject("Deuteros Production status lacks its owned previous view or display");
+    if (order && (!order->accepted || !order->eon_applied || order->original_execution_observed
+        || order->generation != graphics.generation || !order->selection_sequence || !order->host_event_count
+        || order->stop_before_address != 0x24ca2 || (order->ordered_project != 5 && order->ordered_project != 6)
+        || (order->ordered_team != 1 && order->ordered_team != 2)
+        || read(memory, 0x19dc6, 2) != order->ordered_team || read(memory, 0x19dc9, 1) != order->ordered_project
+        || read(memory, 0x19dc8, 1) != 1 || read(memory, 0x222be, 1) != 1))
+        return reject("Deuteros Production status lacks its owned order return");
     if (!matches(memory, 0x24ca2, 0x38, "3655ae9c442fe9e18ebee73ce1721ccdd5bb2a4a9d06fce59da9e66d0f3cf773"))
         return reject("Deuteros Production status caller $24ca2 differs or is unowned");
     if (!matches(memory, 0x24b60, 0x7c, "30f37b1dc3fc13afde23b427fefa34663cfc3cf10cc6b93a2e432ca5ff4d50fe"))
@@ -42,8 +51,8 @@ advance_deuteros_amiga_production_status_prefix(const DeuterosAmigaProductionThi
     const auto pending = read(memory, 0x24e61, 1);
     if (!pending) return reject("Deuteros Production panel flag is unowned");
     result.generation = previous.generation;
-    result.selection_sequence = previous.selection_sequence;
-    result.host_event_count = previous.host_event_count;
+    result.selection_sequence = order ? order->selection_sequence : previous.selection_sequence;
+    result.host_event_count = order ? order->host_event_count : previous.host_event_count;
     if (*pending) {
         result.boundary = Boundary::pending_panel;
         result.stop_before_address = 0x24caa;

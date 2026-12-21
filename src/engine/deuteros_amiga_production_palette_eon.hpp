@@ -28,7 +28,7 @@ advance_deuteros_amiga_production_palette(const Call& entry,
     DeuterosAmigaProductionPaletteEonResult result;
     const bool owned_call = [&] {
         if constexpr (std::is_same_v<Call, DeuterosAmigaProductionDeselectEon>) {
-            return entry.transferred_team == 1 && entry.stop_before_address == 0x24c60
+            return (entry.transferred_team == 1 || entry.transferred_team == 2) && entry.stop_before_address == 0x24c60
                 && entry.bay_slot >= 0x19e0a && entry.bay_slot < 0x19e12
                 && !(entry.bay_slot & 1U) && read(memory, entry.bay_slot, 2) == entry.transferred_team
                 && read(memory, 0x19dc6, 2) == 0

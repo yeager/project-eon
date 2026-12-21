@@ -74,11 +74,21 @@ struct DeuterosResearchCompletedDetailEon : DeuterosResearchCompletedTextProject
             || read(next, address + static_cast<std::uint32_t>(length), 1) != 0) return false;
         const auto bytes = next.read_linear_range(address, length);
         if (!bytes) return false;
-        try {
-            localized = localize_game_text(Game::deuteros, Platform::amiga, deuteros_research_marker_disk_hash,
-                std::string(bytes->begin(), bytes->end()), language, translator);
-        } catch (const std::exception&) { return false; }
-        return localized.source_offset == (german ? address - 0x6802U : address + 0x5b000U);
+        const auto offset = german ? address - 0x6802U : address + 0x5b000U;
+        const auto definitions = game_text_definitions();
+        const auto definition = std::ranges::find_if(definitions, [&](const auto& d) {
+            return d.game == Game::deuteros && d.platform == Platform::amiga
+                && d.source_sha256 == deuteros_research_marker_disk_hash && d.source_offset == offset
+                && d.source_size == length && d.original_text == std::string(bytes->begin(), bytes->end());
+        });
+        if (definition == definitions.end()) return false;
+        const AdmittedGameText token{std::string(definition->id), std::string(definition->original_text),
+            std::string(definition->canonical_english), std::string(definition->source_leaf),
+            std::string(definition->source_sha256), definition->source_offset, definition->source_size,
+            std::string(definition->source_language)};
+        try { localized = localize_admitted_game_text(Game::deuteros, Platform::amiga, token, language, translator); }
+        catch (const std::exception&) { return false; }
+        return true;
     };
     const auto factory_address = german ? 0x1cefeU : 0x1ce39U;
     if (!local_text(0x7a, factory_address, german ? 16U : 14U, out.labels[0]))
@@ -92,7 +102,10 @@ struct DeuterosResearchCompletedDetailEon : DeuterosResearchCompletedTextProject
         const auto value = read(next, service.record + 4U + index * 2U, 2);
         if (!value) return reject("Completed Research chart point is unowned");
         if (!*value) continue;
-        if ((index != 5 && index != 7) || *value != 2 || point >= 2)
+        const std::array<unsigned, 8> values = *item == 5
+            ? std::array<unsigned, 8>{0, 0, 0, 0, 0, 2, 0, 2}
+            : std::array<unsigned, 8>{55, 80, 50, 25, 40, 0, 0, 0};
+        if (index >= values.size() || *value != values[index] || point >= (*item == 5 ? 2U : 5U))
             return reject("Completed Research chart point is outside the admitted route");
         const auto coord = read(next, 0x25168U + point * 2U, 2);
         if (!coord) return reject("Completed Research chart position is unowned");
@@ -100,18 +113,24 @@ struct DeuterosResearchCompletedDetailEon : DeuterosResearchCompletedTextProject
             return graphics.display_base + (packed & 0xffU) * 0xa0U + (packed >> 8U);
         };
         const auto label_index = 0x32U + index;
-        const auto label_address = german ? (index == 5 ? 0x1ca38U : 0x1ca4cU)
-                                          : (index == 5 ? 0x1ca03U : 0x1ca16U);
-        const auto label_size = german ? (index == 5 ? 9U : 6U) : (index == 5 ? 8U : 7U);
-        auto& label = out.labels[1U + point];
-        out.positions[1U + point] = position(*coord + 0x400U);
+        const std::array<std::uint32_t, 8> addresses = german
+            ? std::array<std::uint32_t, 8>{0x1ca11, 0x1ca17, 0x1ca1d, 0x1ca27, 0x1ca31, 0x1ca38, 0x1ca42, 0x1ca4c}
+            : std::array<std::uint32_t, 8>{0x1c9dd, 0x1c9e2, 0x1c9eb, 0x1c9f5, 0x1c9fc, 0x1ca03, 0x1ca0c, 0x1ca16};
+        const std::array<unsigned, 8> sizes = german
+            ? std::array<unsigned, 8>{5, 5, 9, 9, 6, 9, 9, 6}
+            : std::array<unsigned, 8>{4, 8, 9, 6, 6, 8, 9, 7};
+        const auto label_address = addresses[index];
+        const auto label_size = sizes[index];
+        LocalizedGameText temporary;
+        auto& label = point < 2 ? out.labels[1U + point] : temporary;
+        if (point < 2) out.positions[1U + point] = position(*coord + 0x400U);
         if (!local_text(label_index, label_address, label_size, label)
             || !draw(position(*coord - 0x200U), number(*value))
             || !draw(position(*coord + 0x400U), label.original_text))
             return reject("Completed Research chart text is unowned or unlocalized");
         ++point;
     }
-    if (point != 2 || read(next, 0x4190aU + *item, 1) != *item
+    if (point != (*item == 5 ? 2U : 5U) || read(next, 0x4190aU + *item, 1) != *item
         || read(next, 0x420f2U + (*item - 5U) * 4U, 4) != (*item == 5 ? 0x2ac04U : 0x2ac90U)
         || read(next, 0x416ee, 2) != 13 || read(next, 0x416f0, 2) != 68
         || read(next, 0x416f2, 4) != 0 || read(next, 0x416f6, 2) != 0x1f3e

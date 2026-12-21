@@ -1085,6 +1085,21 @@ if(BUILD_TESTING)
                 "${text_kind}")
         set_tests_properties("deuteros-atari-startup-text-${text_kind}" PROPERTIES SKIP_RETURN_CODE 77)
     endforeach()
+    add_executable(eon-deuteros-atari-startup-first-text-test
+        tests/deuteros_atari_startup_first_text_test.cpp
+        src/data/deuteros_atari_boot.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-startup-first-text-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-startup-first-text-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-startup-first-text-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-startup-first-text-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-startup-first-text
+        COMMAND eon-deuteros-atari-startup-first-text-test
+            "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip"
+            "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 2 of 2).zip")
+    set_tests_properties(deuteros-atari-startup-first-text PROPERTIES SKIP_RETURN_CODE 77)
     add_executable(eon-deuteros-atari-startup-ikbd-poll-test
         tests/deuteros_atari_startup_ikbd_poll_test.cpp
         src/data/deuteros_atari_boot.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
@@ -1590,6 +1605,13 @@ if(BUILD_TESTING)
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
             SKIP_RETURN_CODE 77
             TIMEOUT 240)
+        add_test(NAME deuteros-amiga-production-order-real-media
+            COMMAND eon-native-tests --deuteros-amiga-production-order
+                "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(deuteros-amiga-production-order-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 360)
         add_test(NAME deuteros-amiga-second-queue-real-media
             COMMAND eon-native-tests --deuteros-amiga-second-queue
                 "${EON_DIRECT_DATA_DIR}")
@@ -1703,6 +1725,11 @@ if(BUILD_TESTING)
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
         set_tests_properties(millennium-dos-base-view-return-real-media PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_BASE_VIEW_ENTRY=1;EON_TEST_EGA_BASE_VIEW_RETURN=1"
+            TIMEOUT 1200)
+        add_test(NAME millennium-dos-empty-base-slot-click-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-empty-base-slot-click-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_BASE_VIEW_ENTRY=1;EON_TEST_EGA_BASE_VIEW_RETURN=1;EON_TEST_EGA_BASE_SLOT_CLICK=1"
             TIMEOUT 1200)
         add_test(NAME millennium-dos-ega-idle-clock-real-media
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")

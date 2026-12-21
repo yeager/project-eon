@@ -67,7 +67,7 @@ class AtariStartupTextCommandProjection {
 public:
     [[nodiscard]] static std::optional<AtariStartupTextCommandReceipt> string(
         std::span<const std::uint8_t> ram,std::span<const std::uint8_t> owned,
-        std::uint8_t index) {
+        std::uint8_t index,unsigned selection=1) {
         auto context=begin(ram,owned);
         if(!context) return std::nullopt;
         auto& c=*context;
@@ -76,7 +76,7 @@ public:
             || !c.matches(0x17968,0xec,"28432a945418f5a53975c8489df08da118c1cfff2f2cf5c89f7fdd4734750ccc")
             || !c.matches(0x17a68,0x44,"c4099f38e050b5af569f08c442f41f92449935d00a940ac4ba36fca8b3c25dc6")
             || !c.matches(0x17df2,0x18,"87f6568d4270e56cd6fd1e9487d5cd80fd10dfadd5dca5164575f2874133dfe9")
-            || !c.matches(0x144cc,0x200,"962294ca51a4cc1f51de1d20d2e930e7794d47e557cf6be95dc0f3c5795b7e11"))
+            || !table_matches(c,0x144cc,selection,false))
             return std::nullopt;
         auto source=c.relative(0x144cc,0x144cc+index*2U);
         if(!source) return std::nullopt;
@@ -121,13 +121,13 @@ public:
 
     [[nodiscard]] static std::optional<AtariStartupTextCommandReceipt> compressed(
         std::span<const std::uint8_t> ram,std::span<const std::uint8_t> owned,
-        std::uint8_t index) {
+        std::uint8_t index,unsigned selection=1) {
         auto context=begin(ram,owned);
         if(!context) return std::nullopt;
         auto& c=*context;
-        if(!c.matches(0x17ebe,0xc0,"a3ab4f28868c3bdc86a6bc2fa4c14a07f28875cb7d134c9e043d4f5577b4af4b")
+        if(c.bytes[0x178f4] || !c.matches(0x17ebe,0xc0,"a3ab4f28868c3bdc86a6bc2fa4c14a07f28875cb7d134c9e043d4f5577b4af4b")
             || !c.matches(0x17e94,0x20,"c78110568cf04fe18f72181b38ac7b44f56649de55125f84a2e56f5cfaec5560")
-            || !c.matches(0x168cc,0x200,"5c15e41bef412170d78527f4ab33d9b75b301e3c7d9e0ba531133a7729375a21"))
+            || !table_matches(c,0x168cc,selection,true))
             return std::nullopt;
         const auto source=c.relative(0x168cc,0x168cc+index*2U);
         if(!source) return std::nullopt;
@@ -149,12 +149,23 @@ public:
     }
 
 private:
+    static bool table_matches(const Context& c,std::uint32_t at,unsigned selection,bool compressed) {
+        constexpr const char* hashes[2][3]={
+            {"962294ca51a4cc1f51de1d20d2e930e7794d47e557cf6be95dc0f3c5795b7e11",
+             "d66c348107e517e70ad71df7800e8e2437acf536410a0829c6636a9ed9390555",
+             "579b9e1ea34e64fdfe9d0859d812718a7fef411a8e49b0b48c4d6d1dfa869c44"},
+            {"5c15e41bef412170d78527f4ab33d9b75b301e3c7d9e0ba531133a7729375a21",
+             "713c159f2274d470763e20c93db9428aea99e07ef5d549905ed66ba34ce06718",
+             "187a4845c9b01dd9f0ab135c825b0430854dd2426820be815c33bd8af42d18f5"}
+        };
+        return selection>=1 && selection<=3 && c.matches(at,0x200,hashes[compressed][selection-1]);
+    }
     static std::optional<Context> begin(std::span<const std::uint8_t> ram,
         std::span<const std::uint8_t> owned) {
         if(ram.size()>0x100000 || owned.size()<ram.size()) return std::nullopt;
         Context c(ram,owned);
-        if(!c.has(0x178d4,16) || !c.has(0x178f4,3)
-            || c.bytes[0x178f4] || c.bytes[0x178f6])
+        if(!c.has(0x178d4,16) || !c.has(0x178f4,1) || !c.has(0x178f6,1)
+            || c.bytes[0x178f6])
             return std::nullopt;
         return c;
     }

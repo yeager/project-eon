@@ -106,8 +106,8 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     send(Kind::mouse_motion, 160, 157);
     check_overlay("Skicka team till dockan");
     send(Kind::mouse_button_down, 160, 157);
-    if (word_at(0x19dc6) != 0 || word_at(0x19e4a) != 0)
-        throw std::runtime_error("Deuteros Production empty-team click changed the queue");
+    if (word_at(0x19dc6) != 0 || word_at(0x19e0a) != 2 || word_at(0x19e4a) != 0)
+        throw std::runtime_error("Deuteros Production did not transfer team 2 to the first free bay");
     const auto clicked = host.deuteros_amiga_title_dependency_chain_checkpoint();
     if (!clicked || !clicked->native_earth_city_input_gate
         || clicked->native_earth_city_input_gate->boundary != DeuterosAmigaEarthCityInputBoundary::waiting_for_release

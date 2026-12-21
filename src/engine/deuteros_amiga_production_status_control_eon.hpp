@@ -13,10 +13,13 @@ advance_deuteros_amiga_production_status_control(const DeuterosAmigaProductionSt
     using namespace deuteros_action_button_detail;
     DeuterosAmigaProductionStatusControlEon result;
     const auto reject = [&result](const char* error) { result.error = error; return result; };
+    const auto language = read(memory, 0x1c5da, 2);
+    const std::uint32_t stream_address = language == 0x0d22 ? 0x1cee9U : 0x1ce24U;
     if (!field.accepted || !field.eon_resolved || field.original_execution_observed
         || !field.generation || field.generation != graphics.generation || !field.selection_sequence
         || !field.host_event_count || field.record != 0x19dc6 || !field.value || field.value > 255U
-        || field.table_index != 0x79 || field.stream != 0x1ce24 || field.stop_before_address != 0x24ce6
+        || (language != 0x0c33 && language != 0x0d22)
+        || field.table_index != 0x79 || field.stream != stream_address || field.stop_before_address != 0x24ce6
         || read(memory, 0x19d1e, 4) != field.record || read(memory, field.record + 3U, 1) != field.value
         || read(memory, 0x1f97c, 4) != 0x1c482 || read(memory, 0x1f168, 4) != graphics.display_base
         || read(memory, 0x1f98e, 1) != 0 || graphics.display_byte_count != 0x7d00

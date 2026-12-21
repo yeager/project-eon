@@ -1,0 +1,112 @@
+#pragma once
+
+#include "engine/runtime_host.hpp"
+#include "engine/deuteros_amiga_production_indexed_layout_graphics_eon.hpp"
+#include <algorithm>
+#include <stdexcept>
+
+namespace eon::test {
+
+// Start with the live Time wait after allocating both teams and selecting
+// project 6 in Research. No game state is written by this test.
+inline void check_deuteros_amiga_production_order_host(RuntimeHost& host) {
+    // Independently step the $41c98–$41cf0 destination pointer.
+    for (std::uint32_t row = 0; row < 48; ++row) {
+        std::uint32_t destination = 0x6e8U + row * 0x28U;
+        for (std::uint32_t word = 0; word < 16; ++word) {
+            if (deuteros_amiga_production_indexed_layout_word_offset(row * 16U + word) != destination)
+                throw std::runtime_error("Production indexed graphics geometry differs");
+            destination += 2U + 0x1f3eU;
+            if (destination >= 0x7d00U) destination -= 0x7cfeU;
+        }
+    }
+    using Kind = DeuterosAmigaInputDeviceEonHostEventKind;
+    const auto initial = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!initial || !initial->native_callback_action_wait)
+        throw std::runtime_error("Production order lacks Time wait");
+    const auto generation = initial->native_callback_action_wait->generation;
+    const auto word = [&](std::uint32_t at) {
+        const auto snapshot = host.native_runtime_memory_checkpoint();
+        if (!snapshot) throw std::runtime_error("Production order memory unavailable");
+        const auto byte = [&](std::uint32_t address) {
+            const NativeRuntimeLocation location{NativeRuntimeAddressSpace::linear, std::nullopt, address};
+            const auto& cells = snapshot->initialized_bytes;
+            const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                [](const auto& cell, const auto& key) { return cell.location < key; });
+            if (found == cells.end() || found->location != location)
+                throw std::runtime_error("Production order byte unavailable");
+            return static_cast<unsigned>(found->value);
+        };
+        return (byte(at) << 8U) | byte(at + 1U);
+    };
+    const auto send = [&](Kind kind, std::uint16_t x, std::uint16_t y) {
+        const auto result = host.observe_deuteros_amiga_sdl_input_event({kind, 0,
+            static_cast<std::uint8_t>(kind == Kind::mouse_motion ? 0 : 1),
+            static_cast<std::uint16_t>(kind == Kind::mouse_button_down ? 0x4000 : 0), x, y, false});
+        if (!result.accepted || result.title_hit_selection_boundary)
+            throw std::runtime_error("Production order input " + std::to_string(static_cast<unsigned>(kind))
+                + " at " + std::to_string(x) + "," + std::to_string(y) + ": "
+                + result.title_hit_selection_boundary.value_or(result.error));
+    };
+    unsigned turn = 0;
+    for (; turn < 700 && (word(0x19f1e) >> 8U) < 100; ++turn) {
+        send(Kind::mouse_button_up, 32, 24);
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
+        send(Kind::mouse_button_up, 32, 24);
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
+        for (unsigned pulse = 0; pulse < 64; ++pulse) {
+            const auto tick = host.tick_deuteros_amiga_vblank(generation);
+            if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                throw std::runtime_error("Production prerequisite VBL: " + tick.error);
+        }
+    }
+    if (turn == 700 || (word(0x19f1e) >> 8U) < 100)
+        throw std::runtime_error("Production prerequisite did not complete");
+    send(Kind::mouse_button_up, 32, 24);
+    for (unsigned click = 0; click < 2; ++click) {
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+    }
+    send(Kind::mouse_motion, 32, 96);
+    send(Kind::mouse_button_down, 32, 96);
+    const auto production = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!production || !production->native_production_entry || !production->native_earth_city_input_gate
+        || !production->native_production_status_layout_return
+        || production->native_production_status_layout_return->status_word != 2)
+        throw std::runtime_error("Production team 2 entry incomplete");
+    send(Kind::mouse_button_up, 32, 96);
+    unsigned slot = 0;
+    while (slot < 32 && word(0x19e12U + slot * 2U) != 6) ++slot;
+    if (slot == 32) throw std::runtime_error("Completed orbital project absent from Production");
+    const auto x = static_cast<std::uint16_t>(266U + (slot / 16U) * 16U);
+    const auto y = static_cast<std::uint16_t>(12U + (slot % 16U) * 8U);
+    send(Kind::mouse_motion, x, y);
+    send(Kind::mouse_button_down, x, y);
+    send(Kind::mouse_button_up, x, y);
+    if ((word(0x19dc8) & 0xffU) != 6 || (word(0x19dc6) != 2))
+        throw std::runtime_error("Production order did not assign the completed project");
+    const auto ordered = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!ordered || !ordered->native_production_status_known_text
+        || !ordered->native_production_status_known_text->accepted
+        || ordered->native_production_status_known_text->text_key
+            != "deuteros.amiga.research.completed-orbital-factory-section-german"
+        || !ordered->native_production_status_layout_return
+        || ordered->native_production_status_layout_return->status_word != 2)
+        throw std::runtime_error("Production order status receipt is incomplete");
+    const auto localized = host.deuteros_amiga_localized_initializer_title_surface(
+        "sv", Translator::from_language("sv"));
+    const auto has_text = [&](std::string_view text) {
+        return localized && std::ranges::any_of(localized->text_overlays,
+            [text](const auto& cell) { return cell.utf8 == text; });
+    };
+    if (!has_text("Sektion till omloppsfabrik") || !has_text("Lärling")) {
+        std::string observed;
+        if (localized) for (const auto& cell : localized->text_overlays) observed += " [" + cell.utf8 + "]";
+        throw std::runtime_error("Production order Swedish status is incomplete:" + observed);
+    }
+}
+
+} // namespace eon::test

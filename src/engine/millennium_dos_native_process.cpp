@@ -3837,6 +3837,12 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         && checkpoint.game_segment == post_gx_sequence_->game_segment
         && checkpoint.eon_owned && !checkpoint.original_execution_observed && checkpoint.map_navigation) {
         const auto& prior = *post_gx_sequence_;
+        const bool base_probe_click = prior.cx == 0x8cf9
+            && ((prior.next_instruction == 0x76e8 && prior.next_target == 0x8cf9
+                    && ((checkpoint.next_instruction == 0x8d18 && checkpoint.next_target == 0x0b76)
+                        || (checkpoint.next_instruction == 0x8d4f && !checkpoint.next_target)))
+                || (prior.next_instruction == 0x8d18 && prior.next_target == 0x0b76
+                    && checkpoint.next_instruction == 0x76e9 && checkpoint.next_target == 0x0b76));
         const bool base_empty_slot = prior.map_navigation && prior.cx == 0x8528
             && prior.next_instruction == 0x8562 && prior.next_target == 0x068a && prior.ax >= 0xa8 && prior.ax <= 0xaf
             && (prior.ax == 0xa8 || prior.remaining == 0xb0U - prior.ax)
@@ -3922,7 +3928,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 || (prior.next_instruction == 0x7a89 && !prior.next_target
                     && ((checkpoint.next_instruction == 0x7a99 && checkpoint.next_target == 0x5b1f)
                         || (checkpoint.next_instruction == 0x7a9c && !checkpoint.next_target))));
-        if (base_empty_slot || base_slot_loop || base_release || base_view_entry || research_panel_entry || research_list_entry || analysis_entry || energy_entry || planet_entry || resource_entry || energy_transition || entered || selected || dispatched || released || returned || panel_return || high_entry || high_return) {
+        if (base_probe_click || base_empty_slot || base_slot_loop || base_release || base_view_entry || research_panel_entry || research_list_entry || analysis_entry || energy_entry || planet_entry || resource_entry || energy_transition || entered || selected || dispatched || released || returned || panel_return || high_entry || high_return) {
             post_gx_sequence_ = checkpoint;
             return;
         }

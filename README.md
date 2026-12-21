@@ -86,6 +86,9 @@ selection, Research-screen transitions and DOS home-order rendering,
 including the EGA target cursor and its return path.
 Deuteros Amiga Research can reach completion, update bounded resource
 stocks and return to Production navigation in the live English test.
+The live Production test can assign a completed Orbital Factory Section to
+an eligible team and display its localized status. Other orders and the
+subsequent production cycle remain incomplete.
 Deuteros Atari ST also has an isolated Disk 2 selector projection through
 pass 200. The interactive path to that selector and subsequent scene play
 remain incomplete.
@@ -100,7 +103,8 @@ returns to the map. A separate original-executable test covers successful
 kind-one allocation with a supplied empty object pool. Live kind-one allocation and
 complete campaigns remain unverified.
 The live English DOS Moon Base test draws eight vacant slots and returns
-to the map. Occupied slots and later base interactions remain incomplete.
+to the map. A separate live test clicks a vacant slot and returns to base
+input. Occupied-slot details and later base interactions remain incomplete.
 Deuteros Atari ST reads the physical raw tracks in source order and
 advances state zero through pass 83 with source-bound sprite, descriptor,
 palette and gated wait-text processing. The right-button path continues

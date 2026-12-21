@@ -28,7 +28,7 @@ advance_production_entry_return(const DeuterosAmigaProductionEntryPrefixEon& ent
                 && named && named->accepted && named->generation == entry.generation
                 && named->selection_sequence == entry.selection_sequence
                 && named->host_event_count == layout.host_event_count
-                && named->team == 1 && named->stop_before_address == 0x24e14
+                && (named->team == 1 || named->team == 2) && named->stop_before_address == 0x24e14
                 && read(memory, 0x19dc6, 2) == named->team
                 && read(memory, 0x1f974, 4) == named->number_cursor + 3U))
         || read(memory, 0x222be, 1) != 0 || read(memory, 0x3f752, 1) != 0
@@ -117,12 +117,15 @@ advance_production_entry_release(const DeuterosAmigaProductionEntryPrefixEon& en
         || device.checkpoint.host_event_count <= entry.host_event_count
         || device.disposition != DeuterosAmigaInputDeviceEonHostEventDisposition::wrote_rawmouse_state
         || event.kind != DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_up
-        || event.mouse_button != 1 || event.repeated
-        || read(memory, 0x1ee16, 1) != 0 || read(memory, 0x222be, 1) != 0
-        || read(memory, 0x1be86, 1) != 1 || read(memory, 0x22d34, 2) != 4
-        || read(memory, 0x1ffd8, 1) != 0 || !matches(memory, 0x1f3e0, 0x18,
-            "9375aa20ec5c6e7b136c76e3abdc7985aa5776d1fd11c59b1312ae154f9e323c"))
+        || event.mouse_button != 1 || event.repeated)
         { out.error = "Production release lacks its owned input wait"; return out; }
+    if (read(memory, 0x1ee16, 1) != 0 || read(memory, 0x222be, 1) != 0)
+        { out.error = "Production release input flags differ"; return out; }
+    if (read(memory, 0x1be86, 1) != 1 || read(memory, 0x22d34, 2) != 4)
+        { out.error = "Production release display mode differs"; return out; }
+    if (read(memory, 0x1ffd8, 1) != 0 || !matches(memory, 0x1f3e0, 0x18,
+            "9375aa20ec5c6e7b136c76e3abdc7985aa5776d1fd11c59b1312ae154f9e323c"))
+        { out.error = "Production release input source differs"; return out; }
     const auto input = read(memory, 0x1ffd4, 2);
     if (!input || (*input & 3U)) { out.error = "Production release still held"; return out; }
     out = previous;

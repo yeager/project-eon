@@ -22,12 +22,17 @@ advance_deuteros_amiga_production_deselect_highlight(const DeuterosAmigaProducti
     DeuterosAmigaProductionDeselectHighlightEon out;
     const auto fail = [&out](std::string error) { out.error = std::move(error); return out; };
     const bool german = read(memory, 0x1c5da, 2) == 0x0d22;
-    const auto source = german ? 0x1d1b2U : 0x1d0c3U;
-    const auto size = german ? 24U : 16U;
+    const bool project = hit.index == 35 && (hit.identity == 0x55 || hit.identity == 0x56)
+        && hit.action_target == 0x24e62;
+    const bool orbital = project && hit.identity == 0x56;
+    const auto source = project ? (orbital ? (german ? 0x1cbc2U : 0x1cb5bU)
+                                         : (german ? 0x1cba4U : 0x1cb44U)) : (german ? 0x1d1b2U : 0x1d0c3U);
+    const auto size = project ? (orbital ? (german ? 24U : 23U) : (german ? 29U : 22U)) : (german ? 24U : 16U);
     if (!hit.accepted || hit.original_execution_observed || !hit.generation || hit.generation != graphics.generation
-        || !hit.host_event_count || !hit.selector_changed || hit.identity != 173 || hit.index != 60
-        || hit.action_target != 0x25074 || hit.stop_before_address != 0x22484
-        || read(memory, 0x22292, 4) != 173 || read(memory, 0x2229e, 2) != 60
+        || !hit.host_event_count || !hit.selector_changed
+        || (!project && (hit.identity != 173 || hit.index != 60 || hit.action_target != 0x25074))
+        || hit.stop_before_address != 0x22484
+        || read(memory, 0x22292, 4) != hit.identity || read(memory, 0x2229e, 2) != hit.index
         || (!german && read(memory, 0x1c5da, 2) != 0x0c33) || read(memory, 0x3f752, 1) != 0
         || read(memory, 0x1f97c, 4) != 0x1c482 || read(memory, 0x1f98e, 1) != 0
         || read(memory, 0x1f99c, 4) != 0x1f46e || read(memory, 0x1f9a0, 4) != 1
@@ -40,7 +45,12 @@ advance_deuteros_amiga_production_deselect_highlight(const DeuterosAmigaProducti
         || !matches(memory, 0x1c5dc, 2, german
             ? "c5935935552375e4ef684c88fb65a4d3b33b9fb3e7b4e5899bd1b4b01b2a135f"
             : "d0c112dd7bb8ea30c1b1850f5f9df91d5b81fcad9c053937dd283dcdd1ced464")
-        || !matches(memory, source, size + 1U, german
+        || !matches(memory, source, size + 1U, project
+            ? (orbital ? (german ? "20532030e4b47d7fdec97ab54839fb734345b3828551b912f862bd4ac483903f"
+                                 : "e5ba195083a1834c2389dbdf5ebe20f8c87e54dd071a99781355eec2eb4f6a4d")
+                       : (german ? "8e51f1a1f7f3f7bf66b8675f83e9f613f62066496a44d5458de30dbe52e176da"
+                                 : "9fd732f6b7b6bb67950faaadd96b942eba0af2c32fab50e1bf1dcb54300d5b8e"))
+            : german
             ? "66e91a8b1a5a6d606eb61234de3640ae759b6c85c5a5fd9cb0a4016eb3c160dc"
             : "74851440cdb8ea9ebeb5764cc970bac8db3614b12912d7db5790a4b5e7972d58")
         || !matches(memory, 0x1fc22, 0xe8, "462ee99cb31e7973684e15bb0df26b6858f98384b888ca30671fb3928706c548")
@@ -82,8 +92,14 @@ advance_deuteros_amiga_production_deselect_highlight(const DeuterosAmigaProducti
     const auto applied = memory.apply(effects);
     if (!applied.accepted) return fail(applied.error);
     out.generation = hit.generation; out.host_event_count = hit.host_event_count;
-    out.cursor = cursor; out.cursor_after = cursor + size; out.source_offset = german ? 0x169b0U : 0x780c3U;
-    out.text_key = german ? "deuteros.amiga.production.send-team-to-bay-german"
+    out.cursor = cursor; out.cursor_after = cursor + size;
+    out.source_offset = project ? (orbital ? (german ? 0x163c0U : 0x77b5bU) : (german ? 0x163a2U : 0x77b44U))
+                               : (german ? 0x169b0U : 0x780c3U);
+    out.text_key = orbital ? (german ? "deuteros.amiga.research.orbital-factory-section-german"
+                                    : "deuteros.amiga.research.orbital-factory-section")
+        : project ? (german ? "deuteros.amiga.research.hydrogen-methanol-fuel-german"
+                                    : "deuteros.amiga.research.hydrogen-methanol-fuel")
+        : german ? "deuteros.amiga.production.send-team-to-bay-german"
         : "deuteros.amiga.production.send-team-to-bay";
     out.stop_before_address = 0x1fbae; out.eon_rendered = out.accepted = true;
     return out;

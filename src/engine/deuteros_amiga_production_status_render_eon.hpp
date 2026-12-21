@@ -9,7 +9,8 @@ namespace eon {
 [[nodiscard]] inline DeuterosAmigaProductionStatusRenderEon
 advance_deuteros_amiga_production_status_render(const DeuterosAmigaProductionThirdViewEon& previous,
     const DeuterosAmigaProductionStatusPrefixEon& prefix,
-    const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
+    const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory,
+    const DeuterosAmigaProductionOrderReceiptEon* order = nullptr) {
     using namespace deuteros_action_button_detail;
     DeuterosAmigaProductionStatusRenderEon result;
     const auto reject = [&result](const char* error) { result.error = error; return result; };
@@ -18,8 +19,9 @@ advance_deuteros_amiga_production_status_render(const DeuterosAmigaProductionThi
         || prefix.stop_before_address != 0x24bc6)
         return reject("Deuteros Production status render lacks its first colour boundary");
     if (!prefix.generation || prefix.generation != graphics.generation || !prefix.selection_sequence
-        || prefix.generation != previous.generation || prefix.selection_sequence != previous.selection_sequence
-        || prefix.host_event_count != previous.host_event_count
+        || prefix.generation != previous.generation
+        || prefix.selection_sequence != (order ? order->selection_sequence : previous.selection_sequence)
+        || prefix.host_event_count != (order ? order->host_event_count : previous.host_event_count)
         || !prefix.host_event_count || prefix.status_pointer != 0x19dc6
         || prefix.record_index < 1 || prefix.record_index > 32
         || prefix.record != 0x19e54U + (prefix.record_index - 1U) * 0x28U
@@ -39,7 +41,7 @@ advance_deuteros_amiga_production_status_render(const DeuterosAmigaProductionThi
         || !matches(memory, 0x1fc9c, 0x6e, "4a9f28164b9d07b6c1b4e273adfa832040c190c3046877b043b2e37bcb391501")
         || !matches(memory, 0x1f646, 8, "658813689a5a70523102ef6936c4ebcf718f24febb44a63afe48d5f5b52ecf2a"))
         return reject("Deuteros Production status render lacks owned code or display");
-    const auto verified = advance_deuteros_amiga_production_status_prefix(previous, graphics, memory);
+    const auto verified = advance_deuteros_amiga_production_status_prefix(previous, graphics, memory, order);
     if (!verified.accepted || verified.boundary != prefix.boundary || verified.record != prefix.record
         || verified.record_index != prefix.record_index || verified.coordinate != prefix.coordinate
         || verified.color_command != prefix.color_command)

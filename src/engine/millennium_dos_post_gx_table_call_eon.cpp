@@ -523,7 +523,7 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
                 && ((sequence.f4_cancel_phase == 1 && completed_playback->voice_index() == 2)
                     || (completed_playback->voice_index() == 1 && (sequence.cx == 0x7415 || sequence.cx == 0x74ab || sequence.cx == 0x7511 || sequence.cx == 0x7519 || sequence.cx == 0x7f75 || sequence.cx == 0x79fa || sequence.cx == 0x6f9a
                     || sequence.cx == 0x7e42 || sequence.cx == 0x7fb0 || sequence.cx == 0x834e || sequence.cx == 0x843c
-                    || sequence.cx == 0x8528
+                    || sequence.cx == 0x8528 || sequence.cx == 0x8cf9
                     || sequence.cx == 0x8180 || sequence.cx == 0x8233 || sequence.cx == 0x833c || sequence.cx == 0x9dcb
                     || sequence.cx == 0x71ca || sequence.cx == 0x72f9 || sequence.cx == 0x7521 || sequence.cx == 0x7597 || sequence.cx == 0x7306
                     || sequence.cx == 0x7339 || sequence.cx == 0x7384)))

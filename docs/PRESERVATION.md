@@ -20778,6 +20778,19 @@ is Lehrling. The original source remains unchanged and both labels map
 to the same canonical translation. Other skill labels and team records
 remain outside this bounded path.
 
+The Atari text prelude is now projected before $171a2 from the owned
+selection and cold-image fields. For each of the three language selections,
+the first $18f6e text call and following compressed call match independent
+68000 write footprints of 256 and 224 bytes. The projection stops before
+$18fd6. The prelude's pixel clearing, audio and timing remain unprojected.
+
+The English Millennium DOS base slot handler at $8cf9 accepts an empty
+four-byte slot and waits for input release through $0b76. The live test
+opens Moon Base, draws eight vacant slots, clicks the first and returns
+through $76ec to the base input loop at $760f. The admitted game image
+has SHA-256 `427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`.
+Occupied type-one slots reach $8d4f, where detail rendering remains unverified.
+
 The English Millennium DOS base view now draws its first vacant slot
 after the $76e8 map dispatch. The live EGA test reaches $85a5 through
 the $8562 number stream at index $a8 and the vacant stream at $b9.
@@ -20790,7 +20803,8 @@ captures the preceding pixels for the same text placement.
 The live $85a5 loop also draws all eight vacant slots, waits for button
 release at $85c9, restores the cursor and reaches the $76ef map return.
 The original-media test checks all eight localized placements.
-Occupied slots and subsequent base interactions remain outside this path.
+The first empty-slot click also returns to base input after release. Occupied
+slots and subsequent base interactions remain outside this path.
 
 The Amiga Research team name at ADF offset $9bccc is a seven-byte
 nibble-encoded source for Straker. Its source SHA-256 is
@@ -20809,5 +20823,18 @@ The independent 68000 checks match 768 glyph cases with transcript SHA-256
 `726ef112c90a7f18eeec6cd28cf487f28c09a09001219101ae179c52c47deefd`
 and the first indexed string plus six compressed strings with transcript
 SHA-256 `e18f8b59d69664491966920f437cd901bb3b7ce8fd20c91c22615bdf5a355b30`.
-These bounded projections return staged writes. Their live startup invocation
-and other text modes remain unverified.
+The native driver now invokes the bounded prelude, entry, resource and text
+projections through $18fd6. The VBL prefix is previewed on a separate copy.
+The driver does not present a complete frame because prelude pixel clearing,
+audio, timing and other text modes remain outside the projection. Host tests
+exercise all three language selections with original media.
+
+The Deuteros Amiga Production order path admits completed projects 5 and 6
+for an eligible unassigned team through $2238e and $24e62. The English
+live-media test exercises motion, press and release for project 6 and team 2,
+including the Swedish status overlay. The indexed status graphic at $41cea
+uses the descriptor at the active layout pointer. Its 1536 decoded bytes
+have SHA-256 `80422bc3d307b4a25bdafcc84ac7fb01cb55a09810e8b0f37bb12e0edb5c48ca`.
+All 768 word destinations are checked against the four-plane address
+calculation. Other progress layouts and the subsequent production cycle
+remain outside this bounded path.

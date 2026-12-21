@@ -70,6 +70,7 @@ private:
     friend class AtariStartupFirstMapBlockProjection;
     friend class AtariStartupPostResourcePrefixProjection;
     friend class AtariStartupMapContinuationProjection;
+    friend class AtariStartupFirstTextProjection;
 #ifdef EON_ATARI_RAM_TEST_CLOCK
     friend class AtariStartupTestClock;
 #endif
@@ -107,6 +108,10 @@ private:
         retain(0x18e6e,0x14);
         retain(0x18eaa,0x82);
         retain(0x26434,0x176);
+        // The text prelude reads these cold-image fields before writing
+        // them. Source traces for all three selections retain these bytes
+        // from the $b000 image through the first text call.
+        retain(0x178f6,1); retain(0x17904,8);
         std::fill_n(owned_.begin()+0x1e89a,4,0); // Written by $171b4.
     }
     [[nodiscard]] std::uint16_t word(std::uint32_t a) const {
@@ -140,6 +145,8 @@ private:
     bool startup_map_prefix_projected_ = false;
     bool startup_random_seeded_ = false, startup_random_table_prepared_ = false;
     bool startup_post_resource_prefix_projected_ = false;
+    bool startup_first_text_projected_ = false;
+    bool startup_text_prelude_projected_ = false;
     unsigned startup_map_blocks_completed_ = 0;
 };
 

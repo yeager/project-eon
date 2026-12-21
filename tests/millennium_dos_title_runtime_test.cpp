@@ -804,7 +804,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
         mouse.buttons = 1;
         ega_runtime.set_millennium_dos_mouse_state(mouse);
         if (std::getenv("EON_TEST_EGA_BASE_VIEW_ENTRY")) {
-            bool selected = false, drawing = false;
+            bool selected = false, drawing = false, base_returned = false;
             unsigned base_slots = 0;
             for (unsigned step = 0; step < 4096; ++step) {
                 const auto sequence = drive();
@@ -823,8 +823,49 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                         assert(presentation && presentation->selected_text.size() == 8);
                         for (const auto& text : presentation->selected_text)
                             assert(text.text.id == "millennium.dos.base-slot.vacant");
-                        return;
+                        if (!std::getenv("EON_TEST_EGA_BASE_SLOT_CLICK")) return;
+                        base_returned = true;
                     }
+                }
+                if (base_returned && sequence.next_instruction == 0x760f) {
+                    refresh(); rectangles.clear();
+                    if (bytes[0xda3a] == 0) append_rectangles(0x2fbf, 10);
+                    if (const auto table = word(0x75a6)) append_rectangles(*table, bytes[0x75a8].value_or(0));
+                    if (const auto table = word(0x75ac)) append_rectangles(*table, bytes[0x75ae].value_or(0));
+                    assert(word(0x75a6) == 0x317f && bytes[0x75a8] == 9);
+                    std::optional<eon::MillenniumDosMouseState> slot;
+                    for (unsigned y = 8; y < 188 && !slot; ++y)
+                        for (unsigned x = 0; x < 80 && !slot; ++x) {
+                            if (!contains(0x317f, x, y)) continue;
+                            const auto hit = std::find_if(rectangles.begin(), rectangles.end(),
+                                [&](unsigned candidate) { return contains(candidate, x, y); });
+                            if (hit != rectangles.end() && *hit == 0x317f)
+                                slot = eon::MillenniumDosMouseState{static_cast<std::uint16_t>(x * 8U),
+                                    static_cast<std::uint16_t>(y), 0};
+                        }
+                    if (!slot) throw std::runtime_error("First base slot is unreachable");
+                    ega_runtime.set_millennium_dos_mouse_state(*slot);
+                    bool hovered = false;
+                    for (unsigned n = 0; n < 4096 && !hovered; ++n) {
+                        if (drive().next_instruction != 0x760f) continue;
+                        refresh(); hovered = word(0x75aa) == 0x8cf9 && bytes[0x75a9] == 0x98;
+                    }
+                    if (!hovered) throw std::runtime_error("First base slot did not hover");
+                    slot->buttons = 1; ega_runtime.set_millennium_dos_mouse_state(*slot);
+                    bool clicked = false, released = false, returned = false;
+                    std::uint16_t last_ip = 0, last_target = 0;
+                    for (unsigned n = 0; n < 4096 && !returned; ++n) {
+                        const auto next = drive(); last_ip = next.next_instruction; last_target = next.next_target;
+                        if (last_ip == 0x8d18) {
+                            clicked = true; slot->buttons = 0;
+                            ega_runtime.set_millennium_dos_mouse_state(*slot);
+                        }
+                        released |= clicked && last_ip == 0x76ec;
+                        returned = released && last_ip == 0x760f;
+                    }
+                    if (!returned) throw std::runtime_error("Empty base slot did not return to input: ip="
+                        + std::to_string(last_ip) + " target=" + std::to_string(last_target));
+                    return;
                 }
                 if (drawing && std::getenv("EON_TEST_EGA_BASE_FIRST_SLOT")
                     && sequence.next_instruction == 0x85a5 && !sequence.next_target) {
@@ -845,6 +886,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                 }
                 if (drawing && !std::getenv("EON_TEST_EGA_BASE_FIRST_SLOT")
                     && !std::getenv("EON_TEST_EGA_BASE_VIEW_RETURN")
+                    && !std::getenv("EON_TEST_EGA_BASE_SLOT_CLICK")
                     && sequence.next_instruction == 0x8562 && sequence.next_target == 0x068a) {
                     return;
                 }

@@ -9,7 +9,7 @@
 namespace eon::test {
 
 // Invoke after the genuine English Amiga Earth City input gate has opened.
-inline void check_deuteros_amiga_continuous_session(RuntimeHost& host) {
+inline void check_deuteros_amiga_continuous_session(RuntimeHost& host, bool orbital_last = false) {
     using Kind = DeuterosAmigaInputDeviceEonHostEventKind;
     const auto send = [&host](Kind kind, std::uint16_t x, std::uint16_t y) {
         auto result = host.observe_deuteros_amiga_sdl_input_event({kind, 0,
@@ -42,6 +42,9 @@ inline void check_deuteros_amiga_continuous_session(RuntimeHost& host) {
             throw std::runtime_error("Deuteros continuous Training recruitment stopped");
     }
     send(Kind::mouse_button_up, 310, 128);
+    send(Kind::mouse_motion, 215, 122);
+    send(Kind::mouse_button_down, 215, 122);
+    send(Kind::mouse_button_up, 215, 122);
     send(Kind::mouse_motion, 32, 24);
     send(Kind::mouse_button_down, 32, 24);
     state = host.deuteros_amiga_title_dependency_chain_checkpoint();
@@ -110,27 +113,29 @@ inline void check_deuteros_amiga_continuous_session(RuntimeHost& host) {
     }
     const auto research_generation = state->native_research_entry->generation;
     send(Kind::mouse_button_up, 64, 136);
-    send(Kind::mouse_motion, 266, 60);
+    const auto first_y = static_cast<std::uint16_t>(orbital_last ? 52 : 60);
+    const auto second_y = static_cast<std::uint16_t>(orbital_last ? 60 : 52);
+    send(Kind::mouse_motion, 266, first_y);
     state = host.deuteros_amiga_title_dependency_chain_checkpoint();
     if (!state || !state->native_research_descriptor_motion
-        || state->native_research_descriptor_motion->hit.cell != 5)
+        || state->native_research_descriptor_motion->hit.cell != (orbital_last ? 4 : 5))
         throw std::runtime_error("Deuteros continuous Research first grid selection unavailable");
-    send(Kind::mouse_button_down, 266, 60);
+    send(Kind::mouse_button_down, 266, first_y);
     state = host.deuteros_amiga_title_dependency_chain_checkpoint();
     if (!state || !state->native_research_descriptor_service)
         throw std::runtime_error("Deuteros continuous Research first grid action unavailable");
-    send(Kind::mouse_button_up, 266, 60);
-    send(Kind::mouse_motion, 266, 52);
+    send(Kind::mouse_button_up, 266, first_y);
+    send(Kind::mouse_motion, 266, second_y);
     state = host.deuteros_amiga_title_dependency_chain_checkpoint();
     if (!state || !state->native_research_descriptor_motion
-        || state->native_research_descriptor_motion->hit.cell != 4)
+        || state->native_research_descriptor_motion->hit.cell != (orbital_last ? 5 : 4))
         throw std::runtime_error("Deuteros continuous Research second grid selection unavailable");
-    const auto second_click = send(Kind::mouse_button_down, 266, 52);
+    const auto second_click = send(Kind::mouse_button_down, 266, second_y);
     state = host.deuteros_amiga_title_dependency_chain_checkpoint();
     if (!state || !state->native_research_descriptor_service
         || state->native_research_descriptor_service->selection_sequence != second_click.checkpoint.host_event_count)
         throw std::runtime_error("Deuteros continuous Research second grid action unavailable");
-    send(Kind::mouse_button_up, 266, 52);
+    send(Kind::mouse_button_up, 266, second_y);
     bool clock_status_applied = false;
     for (unsigned pulse = 0; pulse < 52; ++pulse) {
         const auto tick = host.tick_deuteros_amiga_vblank(research_generation);
@@ -164,16 +169,17 @@ inline void check_deuteros_amiga_continuous_session(RuntimeHost& host) {
         || state->native_callback_action_wait->host_event_count != time_click.checkpoint.host_event_count
         || live_word(0x2027e) != 0x003c)
         throw std::runtime_error("Deuteros continuous returned Time wait unavailable");
-    const auto effort_before = live_word(0x19f18);
+    const auto effort_before = live_word(orbital_last ? 0x19f40U : 0x19f18U);
     for (unsigned pulse = 0; pulse < 64; ++pulse) {
         const auto tick = host.tick_deuteros_amiga_vblank(generation);
         if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
             throw std::runtime_error("Deuteros continuous research progress VBL: " + tick.error);
     }
-    const auto effort_after = live_word(0x19f18);
+    const auto effort_after = live_word(orbital_last ? 0x19f40U : 0x19f18U);
     if ((effort_before >> 8U) != 0x40U || (effort_after >> 8U) != 0x40U
         || (effort_after & 0xffU) <= (effort_before & 0xffU))
-        throw std::runtime_error("Deuteros continuous research effort did not advance");
+        throw std::runtime_error("Deuteros continuous research effort did not advance: "
+            + std::to_string(effort_before) + " -> " + std::to_string(effort_after));
     // Each completed Time action waits for another click. Continue through
     // the original byte carry and status transition using those input events.
     bool research_advanced = false, named_projection_observed = false;
@@ -204,7 +210,7 @@ inline void check_deuteros_amiga_continuous_session(RuntimeHost& host) {
             if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
                 throw std::runtime_error("Deuteros continuous research carry VBL: " + tick.error);
         }
-        if ((live_word(0x19ef6) >> 8U) == 12U) {
+        if ((live_word(orbital_last ? 0x19f1eU : 0x19ef6U) >> 8U) == 12U) {
             research_advanced = true;
             break;
         }

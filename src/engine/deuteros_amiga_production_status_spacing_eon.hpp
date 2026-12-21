@@ -11,16 +11,17 @@ advance_deuteros_amiga_production_status_spacing(const DeuterosAmigaProductionSt
     const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
     using namespace deuteros_action_button_detail;
     DeuterosAmigaProductionStatusSpacingEon result;
+    const std::uint32_t stream_address = read(memory, 0x1c5da, 2) == 0x0d22 ? 0x1cee9U : 0x1ce24U;
     const auto reject = [&result](const char* error) { result.error = error; return result; };
     if (!previous.accepted || !previous.eon_rendered || previous.original_execution_observed
         || !previous.generation || previous.generation != graphics.generation || !previous.selection_sequence
-        || !previous.host_event_count || previous.stream_next != 0x1ce2c || previous.stop_before_address != 0x1fa08
+        || !previous.host_event_count || previous.stream_next != stream_address + 8U || previous.stop_before_address != 0x1fa08
         || read(memory, 0x1f974, 4) != previous.cursor_after || read(memory, 0x1f98c, 1) != 0
         || read(memory, 0x1f98e, 1) != 0 || read(memory, 0x1f99c, 4) != 0x1f46e
         || read(memory, 0x1f9a0, 4) != 1 || read(memory, 0x1f168, 4) != graphics.display_base
         || graphics.display_byte_count != 0x7d00
         || static_cast<std::uint64_t>(graphics.display_base) + 0x7d00U > 0x1000000U
-        || !matches(memory, 0x1ce2c, 9, "670af646a34cdc2a616874dc29d30abc2b5523cc091c081c25a2e51079484b9c")
+        || !matches(memory, stream_address + 8U, 9, "670af646a34cdc2a616874dc29d30abc2b5523cc091c081c25a2e51079484b9c")
         || !matches(memory, 0x1fa00, 0xbc, "d352d7f90052423ad8792cf2d0a5c849d1d830c10f1bbb7df9ce7e2c46467874")
         || !matches(memory, 0x1fbe6, 8, "bf29f469ea5c1961f937bbf8e9004a581799f25a6ee64742304bf3f499de263e")
         || !matches(memory, 0x1fc22, 0xe8, "462ee99cb31e7973684e15bb0df26b6858f98384b888ca30671fb3928706c548")
@@ -66,7 +67,7 @@ advance_deuteros_amiga_production_status_spacing(const DeuterosAmigaProductionSt
     result.selection_sequence = previous.selection_sequence;
     result.host_event_count = previous.host_event_count;
     result.glyph_count = 9;
-    result.stream_next = 0x1ce35;
+    result.stream_next = stream_address + 17U;
     result.cursor_after = cursor + 9U;
     result.stop_before_address = 0x1fa08;
     result.eon_rendered = result.accepted = true;

@@ -12,9 +12,10 @@ advance_deuteros_amiga_production_status_next_field(const DeuterosAmigaProductio
     using namespace deuteros_action_button_detail;
     DeuterosAmigaProductionStatusNextFieldEon result;
     const auto reject = [&result](const char* error) { result.error = error; return result; };
+    const std::uint32_t stream_address = read(memory, 0x1c5da, 2) == 0x0d22 ? 0x1cee9U : 0x1ce24U;
     if (!previous.accepted || !previous.eon_applied || previous.original_execution_observed
         || !previous.generation || previous.generation != graphics.generation || !previous.selection_sequence
-        || !previous.host_event_count || previous.stop_before_address != 0x24cec || previous.stream_next != 0x1ce39
+        || !previous.host_event_count || previous.stop_before_address != 0x24cec || previous.stream_next != stream_address + 21U
         || read(memory, 0x1f974, 4) != previous.cursor || read(memory, 0x19d1e, 4) != 0x19dc6
         || read(memory, 0x1f97c, 4) != 0x1c482 || read(memory, 0x1f168, 4) != graphics.display_base
         || !matches(memory, 0x24cec, 0x10, "b9732d0c39ae4fdb26de311f3ad8032d7dd4860a4b71b30e6c8f49a17c0f07f3")

@@ -154,6 +154,7 @@
 #include "engine/millennium_dos_base_view_entry.hpp"
 #include "engine/millennium_dos_base_empty_slot_render.hpp"
 #include "engine/millennium_dos_base_view_return.hpp"
+#include "engine/millennium_dos_empty_base_slot_click.hpp"
 #include "engine/millennium_dos_research_object_map_select.hpp"
 #include "engine/millennium_dos_command_list_hit.hpp"
 #include "engine/millennium_dos_command_icon_conversion.hpp"
@@ -261,6 +262,9 @@
 #include "engine/deuteros_amiga_automatic_named_research_eon.hpp"
 #include "engine/deuteros_amiga_production_entry_return_eon.hpp"
 #include "engine/deuteros_amiga_production_click_eon.hpp"
+#include "engine/deuteros_amiga_production_order_eon.hpp"
+#include "engine/deuteros_amiga_production_order_graphics_eon.hpp"
+#include "engine/deuteros_amiga_production_order_status_eon.hpp"
 #include "engine/deuteros_amiga_production_transfer_redraw_eon.hpp"
 #include "engine/deuteros_amiga_callback_action_no_change_eon.hpp"
 #include "engine/deuteros_amiga_turn_post_queue_scan_eon.hpp"
@@ -19254,6 +19258,40 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             millennium_dos_industry_input_released_generation_.reset();
                             result.boundary_reached = true; return result;
                         }
+                        if (process->post_gx_sequence
+                            && process->post_gx_sequence->cx == 0x8cf9
+                            && ((process->post_gx_sequence->next_instruction == 0x76e8
+                                    && process->post_gx_sequence->next_target == 0x8cf9)
+                                || (process->post_gx_sequence->map_navigation && (process->post_gx_sequence->next_instruction == 0x8d18
+                                        || process->post_gx_sequence->next_instruction == 0x76e9)
+                                    && process->post_gx_sequence->next_target == 0x0b76))) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Base slot click lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Base slot click lacks admitted game"; return result; }
+                            const auto& sequence = *process->post_gx_sequence;
+                            auto memory = *native_runtime_memory_;
+                            auto step = sequence.next_instruction == 0x76e8
+                                ? begin_millennium_dos_empty_base_slot_click(*game, memory, sequence)
+                                : wait_millennium_dos_empty_base_slot_click(*game, memory, sequence, millennium_dos_mouse_state_);
+                            if (!step.accepted && sequence.next_instruction == 0x76e8) {
+                                auto callback = sequence; callback.map_navigation = true;
+                                step = select_millennium_dos_base_probe(*game, memory, callback);
+                            }
+                            if (!step.accepted) { result.error = step.error; return result; }
+                            if (step.checkpoint.next_instruction == sequence.next_instruction) {
+                                result.boundary_reached = true; return result;
+                            }
+                            if (!step.effects.effects.empty()) {
+                                const auto applied = memory.apply(step.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
                         if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0x76e8
                             && process->post_gx_sequence->next_target == 0x8528) {
                             if (!native_runtime_memory_ || !active_media_) {
@@ -19451,6 +19489,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         || process->post_gx_sequence->cx == 0x7e42
                                         || process->post_gx_sequence->cx == 0x834e
                                         || process->post_gx_sequence->cx == 0x8528
+                                        || process->post_gx_sequence->cx == 0x8cf9
                                         || (process->post_gx_sequence->cx == 0x9d19
                                             && process->post_gx_sequence->energy_status_selector_phase == 2)
                                         || process->post_gx_sequence->cx == 0x843c
@@ -24630,20 +24669,26 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         && deuteros_amiga_research_descriptor_service_->selection_sequence
             == deuteros_amiga_research_action_return_->selection_sequence;
     using InputKind = DeuterosAmigaInputDeviceEonHostEventKind;
-    if (deuteros_amiga_production_entry_ && deuteros_amiga_earth_city_input_gate_
-        && deuteros_amiga_earth_city_input_gate_->boundary != DeuterosAmigaEarthCityInputBoundary::waiting_for_release
+    if (deuteros_amiga_production_entry_
+        && (!deuteros_amiga_earth_city_input_gate_
+            || deuteros_amiga_earth_city_input_gate_->boundary != DeuterosAmigaEarthCityInputBoundary::waiting_for_release)
         && deuteros_amiga_graphics_eon_compatibility_
         && memory.read_linear_range(0x222b2, 4) == std::optional{std::vector<std::uint8_t>{0, 2, 0x16, 0x5c}}
         && !event.repeated) {
         const bool label_position = event.mouse_x >= 160 && event.mouse_x < 184
             && event.mouse_y >= 157 && event.mouse_y < 173;
-        if (event.kind == InputKind::mouse_motion && label_position) {
+        const bool grid_position = event.mouse_x >= 266 && event.mouse_x < 298
+            && event.mouse_y >= 12 && event.mouse_y < 140;
+        if (event.kind == InputKind::mouse_motion && (label_position || grid_position)) {
             const auto hit = advance_deuteros_amiga_production_native_hit(
                 *deuteros_amiga_production_entry_, event, result, memory);
             if (!hit.accepted) result.title_hit_selection_boundary = hit.error;
             else {
                 deuteros_amiga_production_native_hit_ = hit;
-                if (hit.selector_changed) {
+                if (hit.index == 35 && !draw_deuteros_amiga_production_order_grid(hit,
+                        deuteros_amiga_graphics_eon_compatibility_->checkpoint(), memory))
+                    result.title_hit_selection_boundary = "Production grid graphics differ";
+                else if (hit.selector_changed) {
                     const auto highlight = advance_deuteros_amiga_production_deselect_highlight(hit,
                         deuteros_amiga_graphics_eon_compatibility_->checkpoint(), memory);
                     if (!highlight.accepted) result.title_hit_selection_boundary = highlight.error;
@@ -24655,14 +24700,114 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             return result;
         }
         if (event.kind == InputKind::mouse_button_down && event.mouse_button == 1
-            && label_position && deuteros_amiga_production_native_hit_ && deuteros_amiga_production_deselect_highlight_) {
-            const auto clicked = advance_deuteros_amiga_production_click(*deuteros_amiga_production_entry_,
-                *deuteros_amiga_production_native_hit_, *deuteros_amiga_production_deselect_highlight_,
-                event, result, *deuteros_amiga_graphics_eon_compatibility_, memory);
+            && (label_position || grid_position) && deuteros_amiga_production_native_hit_ && deuteros_amiga_production_deselect_highlight_) {
+            auto clicked = grid_position
+                ? advance_deuteros_amiga_production_order(*deuteros_amiga_production_entry_,
+                    *deuteros_amiga_production_native_hit_, *deuteros_amiga_production_deselect_highlight_,
+                    event, result, *deuteros_amiga_graphics_eon_compatibility_, memory)
+                : advance_deuteros_amiga_production_click(*deuteros_amiga_production_entry_,
+                    *deuteros_amiga_production_native_hit_, *deuteros_amiga_production_deselect_highlight_,
+                    event, result, *deuteros_amiga_graphics_eon_compatibility_, memory);
             if (!clicked.accepted) result.title_hit_selection_boundary = clicked.error;
             else {
                 deuteros_amiga_production_deselect_ = clicked;
                 bool resumed_click = clicked.stop_before_address == 0x22390;
+                if (clicked.stop_before_address == 0x250cc) {
+                    // The same $250cc return service is used after a project
+                    // order. The selected team changes from empty to occupied.
+                    using namespace deuteros_action_button_detail;
+                    const auto pointer = read(memory, 0x19d1e, 4);
+                    const auto word = pointer ? read(memory, *pointer, 2) : std::nullopt;
+                    const auto detail = pointer ? read(memory, *pointer + 3U, 1) : std::nullopt;
+                    const auto old = read(memory, 0x250ca, 2), value = read(memory, 0x19d48, 1);
+                    const auto ui_detail = read(memory, 0x19d1a, 1);
+                    if (pointer == 0x19dc6 && word && detail && old && value && ui_detail
+                        && read(memory, 0x22d34, 2) == 4
+                        && read(memory, 0x1be88, 4) == (0x80000000U | *value)
+                        && read(memory, 0x1be8c, 4) == 0xf0U + (*ui_detail == 0 ? 1U + (*value != 0 ? 1U : 0U) : 0U)
+                        && (*old == 6U || *old == 13U) && read(memory, 0x3f752, 1) == 0
+                        && matches(memory, 0x250cc, 0x5c, "3fa9a7a859bd7aba8b3b16d6523434fdbc1597a1fdeeb65ea5ec519892a196e9")
+                        && matches(memory, 0x255f2, 0x2e, "54e6c5fe2aab7411570f6d4b3f9b2cf201593e2853a85cb3dd57ceed22d2e6d9")
+                        && matches(memory, 0x3fbf8, 0xb8, "a2301bf08c6c1c5615368687c620f17293d3f148e19934092854762ca91507b2")) {
+                        using W = MemoryTransferElementWidth;
+                        NativeRuntimeEffectBatch effects{"deuteros-production-order-mode-"
+                            + std::to_string(clicked.generation) + "-" + std::to_string(clicked.host_event_count), true, {}};
+                        const auto add = [&effects](std::uint32_t at, W width, std::uint32_t v) {
+                            effects.effects.push_back({effects.effects.size() + 1U,
+                                {NativeRuntimeAddressSpace::linear, std::nullopt, at}, width,
+                                NativeRuntimeByteOrder::big_endian, v});
+                        };
+                        add(0x202c8, W::word, *detail ? 2U : 0U);
+                        auto mask = read(memory, 0x3f7be, 2);
+                        const auto selector = read(memory, 0x20a12, 1);
+                        const auto shadow = [&](unsigned index, unsigned bit) {
+                            const auto row = 0x3f7faU + index * 14U;
+                            const auto first = read(memory, row, 4);
+                            const auto src = first && (*first & 0x80000000U) ? read(memory, row + 4U, 4)
+                                : std::optional<std::uint32_t>{row};
+                            const auto bytes = src ? memory.read_linear_range(*src, 14) : std::nullopt;
+                            if (!first || !bytes || !mask) return false;
+                            *mask |= bit;
+                            const auto dst = 0x3f7c2U + (bit == 1 ? 0U : bit == 2 ? 14U : 28U);
+                            for (unsigned i = 0; i < 7; ++i)
+                                add(dst + 2U * i, W::word, (std::uint32_t{(*bytes)[2U * i]} << 8U) | (*bytes)[2U * i + 1U]);
+                            return true;
+                        };
+                        const auto selected = *detail ? 6U : 13U;
+                        bool valid = mask && selector;
+                        if (valid && *old != selected) {
+                            const auto index = *selector ? 0x36U : selected;
+                            valid = shadow(index, 1) && shadow(index + 1U, 2);
+                            if (valid) { add(0x250ca, W::word, selected); add(0x20a13, W::byte, *selector); }
+                        }
+                        if (valid && *old != selected) valid = shadow(13, 4);
+                        if (valid && *old != selected) add(0x3f7be, W::word, *mask);
+                        const auto updated = valid ? memory.apply(effects) : NativeRuntimeMemoryApplyResult{false, "Production order shadow is unowned"};
+                        if (updated.accepted) {
+                            clicked.stop_before_address = 0x24ca2;
+                            DeuterosAmigaProductionOrderReceiptEon order;
+                            order.accepted = clicked.accepted;
+                            order.eon_applied = clicked.eon_applied;
+                            order.generation = clicked.generation;
+                            order.selection_sequence = clicked.selection_sequence;
+                            order.host_event_count = clicked.host_event_count;
+                            order.stop_before_address = clicked.stop_before_address;
+                            order.ordered_project = read(memory, 0x19dc9, 1).value_or(0);
+                            order.ordered_team = read(memory, 0x19dc6, 2).value_or(0);
+                            const auto status = deuteros_amiga_production_third_view_
+                                ? advance_deuteros_amiga_production_order_status(order,
+                                    *deuteros_amiga_production_third_view_,
+                                    deuteros_amiga_graphics_eon_compatibility_->checkpoint(), memory)
+                                : DeuterosAmigaProductionOrderStatusEon{};
+                            if (status.accepted) {
+                                deuteros_amiga_production_status_prefix_ = status.prefix;
+                                deuteros_amiga_production_status_render_ = status.render;
+                                deuteros_amiga_production_status_return_ = status.returned;
+                                deuteros_amiga_production_status_field_ = status.field;
+                                deuteros_amiga_production_status_control_ = status.control;
+                                deuteros_amiga_production_status_glyph_ = status.glyph;
+                                deuteros_amiga_production_status_spacing_ = status.spacing;
+                                deuteros_amiga_production_status_position_return_ = status.position;
+                                deuteros_amiga_production_status_next_field_ = status.next;
+                                deuteros_amiga_production_status_known_text_ = status.text;
+                                deuteros_amiga_production_status_layout_ = status.layout;
+                                deuteros_amiga_production_status_layout_graphics_ = status.layout_graphics;
+                                deuteros_amiga_production_status_layout_return_ = status.layout_return;
+                                const auto cleared = memory.apply({"deuteros-production-order-return-"
+                                    + std::to_string(clicked.generation) + "-" + std::to_string(clicked.host_event_count), true, {{
+                                    1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x222be}, W::byte,
+                                    NativeRuntimeByteOrder::big_endian, 0}}});
+                                if (cleared.accepted) {
+                                    clicked.stop_before_address = 0x22390;
+                                    deuteros_amiga_production_deselect_ = clicked;
+                                    deuteros_amiga_production_deselect_highlight_.reset();
+                                    resumed_click = true;
+                                } else result.title_hit_selection_boundary = cleared.error;
+                            } else result.title_hit_selection_boundary = status.error.empty()
+                                ? "Production order status redraw is unowned" : status.error;
+                        } else result.title_hit_selection_boundary = updated.error;
+                    } else result.title_hit_selection_boundary = "Production order changes the display mode";
+                }
                 if (clicked.transferred_team && clicked.stop_before_address == 0x24c60) {
                     const auto redraw = advance_deuteros_amiga_production_transfer_redraw(clicked,
                         deuteros_amiga_graphics_eon_compatibility_->checkpoint(), memory);
@@ -25290,7 +25435,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
     }
     if (deuteros_amiga_production_deselect_ && (deuteros_amiga_production_deselect_->stop_before_address == 0x22390
             || (deuteros_amiga_production_deselect_->stop_before_address == 0x24c60
-                && deuteros_amiga_production_deselect_->transferred_team == 1))
+                && (deuteros_amiga_production_deselect_->transferred_team == 1
+                    || deuteros_amiga_production_deselect_->transferred_team == 2)))
         && deuteros_amiga_production_entry_ && deuteros_amiga_production_native_hit_
         && deuteros_amiga_earth_city_input_gate_
         && deuteros_amiga_earth_city_input_gate_->boundary == DeuterosAmigaEarthCityInputBoundary::waiting_for_release
@@ -25305,8 +25451,10 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         using namespace deuteros_action_button_detail;
         const auto& hit = *deuteros_amiga_production_native_hit_;
         if (!gate.accepted || !resumed.accepted || resumed.resumed.stop_before_address != 0x223f0
-            || hit.generation != active_runtime_generation_ || hit.identity != 173 || hit.index != 60
-            || read(memory, 0x22292, 4) != 173 || read(memory, 0x2229e, 2) != 60
+            || hit.generation != active_runtime_generation_
+            || !((hit.identity == 173 && hit.index == 60)
+                || ((hit.identity == 0x55 || hit.identity == 0x56) && hit.index == 35))
+            || read(memory, 0x22292, 4) != hit.identity || read(memory, 0x2229e, 2) != hit.index
             || read(memory, 0x1ffc8, 2) != hit.native_x || read(memory, 0x1ffce, 2) != hit.native_y
             || read(memory, 0x222b2, 4) != 0x2165c || read(memory, 0x22d34, 2) != 4
             || !matches(memory, 0x225ce, 0x100, "1179f671ee359ee63b22063731a79671276046181ba55f5a88653216f0a0e109")) {
@@ -26339,7 +26487,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                                                             }
                                                                                         } else result.title_hit_selection_boundary = empty_stream.error;
                                                                                     } else if (layout_return.branch == DeuterosAmigaProductionStatusLayoutBranchEon::indexed
-                                                                                        && layout_return.status_word == 1 && layout_return.descriptor == 0x197c2) {
+                                                                                        && ((layout_return.status_word == 1 && layout_return.descriptor == 0x197c2)
+                                                                                            || (layout_return.status_word == 2 && layout_return.descriptor == 0x197ca))) {
                                                                                         const auto named = project_production_named_team(layout_return,
                                                                                             deuteros_amiga_graphics_eon_compatibility_->checkpoint(), memory);
                                                                                         if (named.accepted) {
@@ -26352,7 +26501,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                                                                 deuteros_amiga_callback_action_return_eon_.reset();
                                                                                                 deuteros_amiga_callback_action_resume_eon_.reset();
                                                                                             } else result.title_hit_selection_boundary = gate.error;
-                                                                                        } else if (deuteros_action_button_detail::read(memory, 0x197c3, 1) != 0) {
+                                                                                            } else if (deuteros_action_button_detail::read(memory, layout_return.descriptor + 1U, 1) != 0) {
                                                                                             result.title_hit_selection_boundary = named.error;
                                                                                         } else {
                                                                                         const auto indexed = advance_deuteros_amiga_production_status_indexed_text_entry(
@@ -32791,6 +32940,7 @@ std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
 ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface_base(
     const std::string_view language, const Translator& translator) const {
     if (active_ && session_snapshot_ && session_snapshot_->kind == RuntimeSessionKind::deuteros_amiga_title_stage
+        && !deuteros_amiga_production_entry_
         && (deuteros_amiga_research_marker_first_text_ || deuteros_amiga_research_descriptor_title_
             || deuteros_amiga_research_named_team_status_)
         && deuteros_amiga_graphics_eon_compatibility_
@@ -32819,6 +32969,8 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface_ba
             const LocalizedGameText* localized;
         };
         std::vector<MarkerCell> cells;
+        std::vector<LocalizedGameText> extra_completed_labels;
+        extra_completed_labels.reserve(3);
         const auto add_text = [&cells](const auto& text) {
             if (text.accepted) cells.push_back({text.generation, text.position, text.cursor_after,
                 text.foreground, &text.localized});
@@ -32852,6 +33004,40 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface_ba
                 cells.push_back({completed.generation, completed.positions[i],
                     completed.positions[i] + static_cast<std::uint32_t>(completed.labels[i].source_size),
                     0x1f964, &completed.labels[i]});
+            // The orbital section has five cost entries. The first two share
+            // the existing projection; reconstruct the remaining positions
+            // from the same owned chart table for presentation only.
+            if (completed.accepted && completed.labels[0].id.starts_with(
+                    "deuteros.amiga.research.completed-orbital-factory-section")) {
+                using namespace deuteros_action_button_detail;
+                const bool german = read(*native_runtime_memory_, 0x1c5da, 2) == 0x0d22;
+                const std::array<std::uint32_t, 3> addresses = german
+                    ? std::array<std::uint32_t, 3>{0x1ca1d, 0x1ca27, 0x1ca31}
+                    : std::array<std::uint32_t, 3>{0x1c9eb, 0x1c9f5, 0x1c9fc};
+                const std::array<unsigned, 3> sizes = german
+                    ? std::array<unsigned, 3>{9, 9, 6} : std::array<unsigned, 3>{9, 6, 6};
+                for (std::uint32_t i = 0; i < 3; ++i) {
+                    const auto address = addresses[i];
+                    const auto coord = read(*native_runtime_memory_, 0x25168U + (i + 2U) * 2U, 2);
+                    const auto bytes = native_runtime_memory_->read_linear_range(address, sizes[i]);
+                    if (!coord || !bytes || read(*native_runtime_memory_, 0x1c482U + (0x34U + i) * 2U, 2)
+                        != address - 0x1c482U) return std::nullopt;
+                    const auto offset = german ? address - 0x6802U : address + 0x5b000U;
+                    const auto token = std::ranges::find(admitted, offset, &AdmittedGameText::source_offset);
+                    if (token == admitted.end() || token->source_sha256 != deuteros_research_marker_disk_hash
+                        || token->original_text != std::string(bytes->begin(), bytes->end())) return std::nullopt;
+                    try {
+                        extra_completed_labels.push_back(localize_admitted_game_text(Game::deuteros, Platform::amiga,
+                            *token, "en", translator));
+                    } catch (const std::exception&) { return std::nullopt; }
+                    const auto& label = extra_completed_labels.back();
+                    if (label.source_offset != (german ? address - 0x6802U : address + 0x5b000U))
+                        return std::nullopt;
+                    const auto packed = *coord + 0x400U;
+                    const auto position = graphics.display_base + (packed & 0xffU) * 0xa0U + (packed >> 8U);
+                    cells.push_back({completed.generation, position, position + sizes[i], 0x1f964, &label});
+                }
+            }
         }
         for (const auto& text : cells) {
             if (text.generation != active_runtime_generation_
@@ -32981,18 +33167,25 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface_ba
         if (deuteros_amiga_production_status_layout_return_) {
             const auto& layout = *deuteros_amiga_production_status_layout_return_;
             using namespace deuteros_action_button_detail;
+            const bool second_team = layout.status_word == 2 && layout.descriptor == 0x197ca;
             if (layout.branch == DeuterosAmigaProductionStatusLayoutBranchEon::indexed
-                && layout.status_word == 1 && layout.descriptor == 0x197c2
-                && read(*native_runtime_memory_, 0x19dc6, 2) == 1
-                && read(*native_runtime_memory_, 0x197c2, 2) == 0x4102) {
+                && ((layout.status_word == 1 && layout.descriptor == 0x197c2) || second_team)
+                && read(*native_runtime_memory_, 0x19dc6, 2) == layout.status_word
+                && read(*native_runtime_memory_, layout.descriptor, 2) == (second_team ? 0x4103U : 0x4102U)) {
                 const bool german = read(*native_runtime_memory_, 0x1c5da, 2) == 0x0d22;
                 const auto skill_address = german ? 0x1cb2eU : 0x1caebU;
                 const auto skill_size = german ? 8U : 10U;
                 const auto skill_cursor = graphics.display_base + 0x29U * 0xa0U + 0x1dU;
                 const auto value_cursor = graphics.display_base + 0x2bU * 0xa0U + 0x1eU;
+                const bool hover_owns_cursor = deuteros_amiga_production_deselect_highlight_
+                    && deuteros_amiga_production_deselect_highlight_->accepted
+                    && deuteros_amiga_production_deselect_highlight_->generation == graphics.generation
+                    && read(*native_runtime_memory_, 0x1f974, 4) == deuteros_amiga_production_deselect_highlight_->cursor_after;
                 if (!layout.accepted || layout.generation != graphics.generation
-                    || read(*native_runtime_memory_, 0x1f974, 4) != value_cursor + 3U
-                    || !matches(*native_runtime_memory_, 0x40cc5, 7, "ea18dc118bf0a337edf7875eacb0b132366adade87c2daea245d5234698e997e")
+                    || (read(*native_runtime_memory_, 0x1f974, 4) != value_cursor + 3U && !hover_owns_cursor)
+                    || !matches(*native_runtime_memory_, second_team ? 0x40cccU : 0x40cc5U, 7, second_team
+                        ? "6083842237a80f78b09e0f744d96585c671fd4fd6d0aff2273309090e1bb86f8"
+                        : "ea18dc118bf0a337edf7875eacb0b132366adade87c2daea245d5234698e997e")
                     || !matches(*native_runtime_memory_, skill_address, skill_size + 1U, german
                         ? "8d74a29a60b3d6a954a2f54a679db4589fa527d08e3dd0e6b9012a1c02bd5baa"
                         : "6948498fc0ad4af91343ef727daa3c7bcb3d0cb700c4a19257db81b9dc04dd29"))
@@ -33028,7 +33221,9 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface_ba
                     surface->runtime_memory_checksum ^= 0x517cc1b727220a95ULL + start;
                     return true;
                 };
-                if (!overlay_label("deuteros.amiga.research.status-jackson", 0x9bcc5, 7, layout.cursor, 8)
+                if (!overlay_label(second_team ? "deuteros.amiga.research.status-straker"
+                                               : "deuteros.amiga.research.status-jackson",
+                        second_team ? 0x9bcccU : 0x9bcc5U, 7, layout.cursor, 8)
                     || !overlay_label(german ? "deuteros.amiga.production.status-apprentice-german"
                         : "deuteros.amiga.production.status-apprentice", german ? 0x1632cU : 0x77aebU,
                         skill_size, skill_cursor, skill_size))

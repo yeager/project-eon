@@ -14,8 +14,7 @@ struct DeuterosAmigaProductionNativeHitEon {
     std::uint16_t native_x = 0, native_y = 0, index = 0, cell = 0;
 };
 
-// Eon's viewport policy uses the inverse sprite transform for the
-// $2165c deselect rectangle. The separate grid remains unadmitted.
+// Eon's viewport policy uses the inverse sprite transform for $2165c.
 [[nodiscard]] inline DeuterosAmigaProductionNativeHitEon
 advance_deuteros_amiga_production_native_hit(
     const DeuterosAmigaProductionEntryPrefixEon& entry,
@@ -53,6 +52,24 @@ advance_deuteros_amiga_production_native_hit(
         out.identity = 173; out.index = 60; out.action_target = 0x25074;
         out.selector_changed = *prior != out.identity;
         out.stop_before_address = out.selector_changed ? 0x22484U : 0x2265cU;
+    } else if (x >= 548 && x < 611 && y >= 18 && y < 146) {
+        const auto cell = ((x - 548U) / 32U) * 16U + (y - 18U) / 8U;
+        const auto project = read(memory, 0x19e12U + cell * 2U, 2);
+        const auto identity = project && *project && *project <= 32
+            ? read(memory, 0x19e54U + (*project - 1U) * 0x28U, 1) : std::nullopt;
+        const auto progress = project && *project && *project <= 32
+            ? read(memory, 0x19e56U + (*project - 1U) * 0x28U, 1) : std::nullopt;
+        if (!project || !identity || !progress || *progress < 100 || *identity != *project
+            || (*project != 5 && *project != 6) || read(memory, 0x2133c, 4) != 0x24e62
+            || read(memory, 0x4190a + *project, 1) != *project)
+            return fail("Production grid cell is outside the admitted completed project: cell=" + std::to_string(cell)
+                + " project=" + std::to_string(project.value_or(0xffffU))
+                + " identity=" + std::to_string(identity.value_or(0xffU))
+                + " progress=" + std::to_string(progress.value_or(0xffU)));
+        out.identity = 0x50U + *identity;
+        out.index = 35; out.cell = static_cast<std::uint16_t>(cell); out.action_target = 0x24e62;
+        out.selector_changed = *prior != out.identity;
+        out.stop_before_address = out.selector_changed ? 0x22484U : 0x226beU;
     } else return fail("Production motion is outside the admitted native rectangles");
     NativeRuntimeEffectBatch effects{"deuteros-production-native-hit-"
         + std::to_string(entry.generation) + "-" + std::to_string(input.checkpoint.host_event_count), true, {}};
@@ -62,8 +79,8 @@ advance_deuteros_amiga_production_native_hit(
     };
     using W = MemoryTransferElementWidth;
     add(0x1ffc8, W::word, x); add(0x1ffce, W::word, y); add(0x3f77c, W::word, *mode);
-    add(0x222be, W::byte, 0); add(0x222a0, W::word, out.cell); add(0x2229e, W::word, out.index);
-    if (out.index == 60 && out.selector_changed) add(0x22292, W::longword, out.identity);
+    add(0x222be, W::byte, out.index == 35 ? 1U : 0U); add(0x222a0, W::word, out.cell); add(0x2229e, W::word, out.index);
+    if (out.selector_changed) add(0x22292, W::longword, out.identity);
     const auto applied = memory.apply(effects);
     if (!applied.accepted) return fail(applied.error);
     out.generation = entry.generation; out.host_event_count = input.checkpoint.host_event_count;

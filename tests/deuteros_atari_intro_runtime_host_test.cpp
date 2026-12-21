@@ -127,72 +127,77 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
 
     // Exercise the same admitted media through the host, including the
     // right-button release, explicit Disk 2 selection and a fresh Return.
-    RuntimeHost right;
-    assert(right.launch_direct(request, scanner.releases()).accepted());
-    assert(right.drive_active_native_session().error.empty());
-    assert(right.begin_deuteros_atari_native());
-    const auto tick = [&] {
-        std::this_thread::sleep_for(std::chrono::milliseconds(25));
+    for (unsigned language = 1; language <= 3; ++language) {
+        RuntimeHost right;
+        assert(right.launch_direct(request, scanner.releases()).accepted());
         assert(right.drive_active_native_session().error.empty());
-        return right.deuteros_atari_native_snapshot();
-    };
-    for (unsigned attempt = 0; attempt < 100
-        && right.deuteros_atari_native_snapshot()->sequence < 83; ++attempt) assert(tick());
-    assert(right.deuteros_atari_native_snapshot()->sequence == 83);
-    assert(right.observe_deuteros_atari_mouse_buttons(false, true));
-    assert(tick()->sequence == 84);
-    assert(right.observe_deuteros_atari_mouse_buttons(false, false));
-    assert(tick()->sequence == 85);
-    // The first right click selects the next scene. A second click exits it.
-    assert(right.observe_deuteros_atari_mouse_buttons(false, true));
-    assert(tick()->sequence == 86);
-    assert(right.observe_deuteros_atari_mouse_buttons(false, false));
-    unsigned attempts = 0;
-    while (right.deuteros_atari_native_snapshot()->stop_before_address != 0xb000 && attempts++ < 769)
-        assert(tick());
-    if (right.deuteros_atari_native_snapshot()->stop_before_address != 0xb000)
-        std::fprintf(stderr, "right exit stopped at %x sequence %llu attempts %u\n",
-            right.deuteros_atari_native_snapshot()->stop_before_address,
-            static_cast<unsigned long long>(right.deuteros_atari_native_snapshot()->sequence), attempts);
-    assert(right.deuteros_atari_native_snapshot()->stop_before_address == 0xb000);
-    const auto menu = tick();
-    assert(menu && menu->menu_phase == DeuterosAtariMenuPhase::language
-        && menu->menu_labels.size() == 3 && menu->stop_before_address == 0x27b28);
-    assert(!right.select_deuteros_atari_disk2());
-    assert(right.observe_deuteros_atari_key(3)); // French
-    const auto prompt = tick();
-    assert(prompt && prompt->menu_phase == DeuterosAtariMenuPhase::disk_prompt
-        && prompt->menu_text.size() == 3 && prompt->stop_before_address == 0x279aa);
-    assert(right.observe_deuteros_atari_key(0x1c)); // No disk inserted.
-    assert(tick()->menu_phase == DeuterosAtariMenuPhase::disk_prompt);
-    assert(right.select_deuteros_atari_disk2());
-    assert(right.observe_deuteros_atari_key(0x1c)); // Still held at insertion.
-    assert(tick()->menu_phase == DeuterosAtariMenuPhase::disk_prompt);
-    right.set_input_suppressed(true);
-    assert(!right.select_deuteros_atari_disk2() && !right.observe_deuteros_atari_key(0x1c));
-    right.set_input_suppressed(false);
-    assert(right.observe_deuteros_atari_key(0));
-    assert(right.observe_deuteros_atari_key(0x1c));
-    const auto loaded = tick();
-    assert(loaded && loaded->menu_phase == DeuterosAtariMenuPhase::source_boundary
-        && loaded->stop_before_address == 0x171a2 && !loaded->vbl_projection);
-    assert(!right.select_deuteros_atari_disk2());
-    assert(!right.observe_deuteros_atari_key(0x1c));
-    assert(!right.observe_deuteros_atari_mouse_buttons(true, false));
-    const auto projected = tick();
-    assert(projected && projected->stop_before_address == 0x171a2
-        && projected->vbl_projection
-        && projected->vbl_projection->stop_before_address == 0x188f4
-        && projected->vbl_projection->d1_low == 0x0504
-        && projected->vbl_projection->game_clock_200hz == 4
-        && !projected->vbl_projection->palette
-        && projected->presentation_revision == loaded->presentation_revision);
-    const auto still_stopped = tick();
-    assert(still_stopped && still_stopped->stop_before_address == 0x171a2
-        && still_stopped->vbl_projection
-        && still_stopped->vbl_projection->game_clock_200hz == 4);
-    right.begin_source_revocation();
-    assert(!right.observe_deuteros_atari_key(0) && !right.select_deuteros_atari_disk2());
-    right.finish_source_revocation();
+        assert(right.begin_deuteros_atari_native());
+        const auto tick = [&] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(25));
+            assert(right.drive_active_native_session().error.empty());
+            return right.deuteros_atari_native_snapshot();
+        };
+        for (unsigned attempt = 0; attempt < 100
+            && right.deuteros_atari_native_snapshot()->sequence < 83; ++attempt) assert(tick());
+        assert(right.deuteros_atari_native_snapshot()->sequence == 83);
+        assert(right.observe_deuteros_atari_mouse_buttons(false, true));
+        assert(tick()->sequence == 84);
+        assert(right.observe_deuteros_atari_mouse_buttons(false, false));
+        assert(tick()->sequence == 85);
+        // The first right click selects the next scene. A second click exits it.
+        assert(right.observe_deuteros_atari_mouse_buttons(false, true));
+        assert(tick()->sequence == 86);
+        assert(right.observe_deuteros_atari_mouse_buttons(false, false));
+        unsigned attempts = 0;
+        while (right.deuteros_atari_native_snapshot()->stop_before_address != 0xb000 && attempts++ < 769)
+            assert(tick());
+        if (right.deuteros_atari_native_snapshot()->stop_before_address != 0xb000)
+            std::fprintf(stderr, "right exit stopped at %x sequence %llu attempts %u\n",
+                right.deuteros_atari_native_snapshot()->stop_before_address,
+                static_cast<unsigned long long>(right.deuteros_atari_native_snapshot()->sequence), attempts);
+        assert(right.deuteros_atari_native_snapshot()->stop_before_address == 0xb000);
+        const auto menu = tick();
+        assert(menu && menu->menu_phase == DeuterosAtariMenuPhase::language
+            && menu->menu_labels.size() == 3 && menu->stop_before_address == 0x27b28);
+        assert(!right.select_deuteros_atari_disk2());
+        assert(right.observe_deuteros_atari_key(language + 1));
+        const auto prompt = tick();
+        assert(prompt && prompt->menu_phase == DeuterosAtariMenuPhase::disk_prompt
+            && prompt->menu_text.size() == 3 && prompt->stop_before_address == 0x279aa);
+        assert(right.observe_deuteros_atari_key(0x1c)); // No disk inserted.
+        assert(tick()->menu_phase == DeuterosAtariMenuPhase::disk_prompt);
+        assert(right.select_deuteros_atari_disk2());
+        assert(right.observe_deuteros_atari_key(0x1c)); // Still held at insertion.
+        assert(tick()->menu_phase == DeuterosAtariMenuPhase::disk_prompt);
+        right.set_input_suppressed(true);
+        assert(!right.select_deuteros_atari_disk2() && !right.observe_deuteros_atari_key(0x1c));
+        right.set_input_suppressed(false);
+        assert(right.observe_deuteros_atari_key(0));
+        assert(right.observe_deuteros_atari_key(0x1c));
+        const auto loaded = tick();
+        assert(loaded && loaded->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && loaded->stop_before_address == 0x171a2 && !loaded->vbl_projection);
+        assert(!right.select_deuteros_atari_disk2());
+        assert(!right.observe_deuteros_atari_key(0x1c));
+        assert(!right.observe_deuteros_atari_mouse_buttons(true, false));
+        const auto projected = tick();
+        assert(projected && projected->stop_before_address == 0x171a2
+            && projected->vbl_projection
+            && projected->vbl_projection->stop_before_address == 0x188f4
+            && projected->vbl_projection->d1_low == 0x0504
+            && projected->vbl_projection->game_clock_200hz == 4
+            && !projected->vbl_projection->palette
+            && projected->presentation_revision == loaded->presentation_revision);
+        const auto still_stopped = tick();
+        assert(still_stopped && still_stopped->stop_before_address == 0x18fd6
+            && still_stopped->vbl_projection
+            && still_stopped->vbl_projection->game_clock_200hz == 4);
+        const auto boundary = tick();
+        assert(boundary && boundary->stop_before_address == 0x18fd6
+            && boundary->presentation_revision == still_stopped->presentation_revision);
+        right.begin_source_revocation();
+        assert(!right.observe_deuteros_atari_key(0) && !right.select_deuteros_atari_disk2());
+        right.finish_source_revocation();
+    }
     return 0;
 }

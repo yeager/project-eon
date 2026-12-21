@@ -21,6 +21,8 @@
 #include "engine/deuteros_atari_psg_control.hpp"
 #include "engine/deuteros_atari_post_wait_menu.hpp"
 #include "engine/deuteros_atari_game_ram_vbl.hpp"
+#include "engine/deuteros_atari_startup_first_text.hpp"
+#include "engine/deuteros_atari_startup_second_resource.hpp"
 #include <algorithm>
 #include <chrono>
 
@@ -278,11 +280,13 @@ bool DeuterosAtariNativeRuntime::advance() {
         }
         if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
             && state_->reload_ram && !snapshot_->vbl_projection) {
-            // This is an independent virtual interrupt projection, not
-            // execution of the unmodeled $171a2 preamble.
-            const auto receipt = AtariReloadVblPrefix::deliver(*state_->reload_ram);
+            // Preview the independent interrupt prefix without committing
+            // an unfinished callback to the foreground machine. Source
+            // traces reach the first text before the next VBL callback.
+            auto preview = *state_->reload_ram;
+            const auto receipt = AtariReloadVblPrefix::deliver(preview);
             if (!receipt) return false;
-            const auto clock = state_->reload_ram->read(0x18850, 4);
+            const auto clock = preview.read(0x18850, 4);
             if (!clock) return false;
             const auto elapsed = (static_cast<std::uint32_t>((*clock)[0]) << 24U)
                 | (static_cast<std::uint32_t>((*clock)[1]) << 16U)
@@ -290,6 +294,23 @@ bool DeuterosAtariNativeRuntime::advance() {
             snapshot_->vbl_projection = DeuterosAtariVblProjection{
                 receipt->next_pc, elapsed, receipt->d1_low, receipt->palette_ffff825c};
             state_->next_tick = now + std::chrono::milliseconds(20);
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && state_->menu_machine && snapshot_->vbl_projection
+            && snapshot_->stop_before_address == 0x171a2) {
+            // These receipts cover the foreground text state and the
+            // directly written pixels. Other preamble services and a full
+            // screen remain unowned. Do not present a partial screen.
+            auto next = *state_->reload_ram;
+            const auto& machine = *state_->menu_machine;
+            if (!AtariStartupFirstTextProjection::project_prelude(next, machine)
+                || !AtariStartupEntryProjection::project(next, machine.ram)
+                || !AtariStartupFirstResourceProjection::project(next, machine)
+                || !AtariStartupSecondResourceProjection::project(next)
+                || !AtariStartupFirstTextProjection::project(next)) return false;
+            state_->reload_ram = std::move(next);
+            snapshot_->stop_before_address = 0x18fd6;
             return true;
         }
         return false;

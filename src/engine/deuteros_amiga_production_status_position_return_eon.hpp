@@ -12,14 +12,15 @@ advance_deuteros_amiga_production_status_position_return(const DeuterosAmigaProd
     using namespace deuteros_action_button_detail;
     DeuterosAmigaProductionStatusPositionReturnEon result;
     const auto reject = [&result](const char* error) { result.error = error; return result; };
+    const std::uint32_t stream_address = read(memory, 0x1c5da, 2) == 0x0d22 ? 0x1cee9U : 0x1ce24U;
     if (!previous.accepted || !previous.eon_rendered || previous.original_execution_observed
         || !previous.generation || previous.generation != graphics.generation || !previous.selection_sequence
-        || !previous.host_event_count || previous.glyph_count != 9 || previous.stream_next != 0x1ce35
+        || !previous.host_event_count || previous.glyph_count != 9 || previous.stream_next != stream_address + 17U
         || previous.stop_before_address != 0x1fa08 || read(memory, 0x1f974, 4) != previous.cursor_after
         || read(memory, 0x1f98c, 1) != 0 || read(memory, 0x1f98e, 1) != 0
         || read(memory, 0x1f168, 4) != graphics.display_base || graphics.display_byte_count != 0x7d00
         || static_cast<std::uint64_t>(graphics.display_base) + 0x7d00U > 0x1000000U
-        || !matches(memory, 0x1ce35, 4, "9aef3a59abdccbfce8cb02ae28a8cc974a80b1665a22ef23fe1231ffe785c883")
+        || !matches(memory, stream_address + 17U, 4, "9aef3a59abdccbfce8cb02ae28a8cc974a80b1665a22ef23fe1231ffe785c883")
         || !matches(memory, 0x1fa00, 0xbc, "d352d7f90052423ad8792cf2d0a5c849d1d830c10f1bbb7df9ce7e2c46467874")
         || !matches(memory, 0x1fb00, 0x3a, "617e05e145ee984b224a3e2c58bcc7dfaa0cf66b91dfff98ecda2d7aca94a660")
         || !matches(memory, 0x1fb9a, 0x18, "173ecec3e880b6b6d9022567622548e25629dd23d671f6f8f9e46fe700edcbbb")
