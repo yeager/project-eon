@@ -1,9 +1,11 @@
 #include "engine/millennium_dos_post_gx_table_call_eon.hpp"
 #include "engine/millennium_dos_virtual_vga_eon_compatibility.hpp"
+#include "engine/millennium_dos_target_dispatch.hpp"
 #include "data/zip_archive.hpp"
 #include <cassert>
 #include <filesystem>
 #include <map>
+#include <iostream>
 
 int main(int argc, char** argv) {
     using namespace eon;
@@ -52,12 +54,13 @@ int main(int argc, char** argv) {
              {0xd0c9U, 0x3bU}, {0x0124U, 13U}, {0xd3ccU, 3U}, {0x0ea4U, 0x16U},
              {0x0ae3U, 0x1aU}, {0x0ef7U, 9U}, {0x0bdfU, 0x72U}, {0x09faU, 0x12U},
              {0x0a0cU, 0xd7U}, {0x04efU, 0x2aU}, {0x0caaU, 10U}, {0x0d68U, 0xc1U},
-             {0x76cfU, 0x20U}, {0x0bd7U, 8U}})
+             {0x76cfU, 0x20U}, {0x0bd7U, 8U}, {0xb86eU, 0x20U}})
         for (unsigned i = 0; i < count; ++i) video_put(start + i, (*game)[start - 0x100U + i]);
     for (const auto& [at, value] : {std::pair{0x0120U, 1U}, {0x0121U, 1U},
              {0x07d8U, 1U}, {0xd0c7U, 0U}, {0xd0c8U, 0U}, {0xda05U, 1U},
              {0x07d9U, 1U}, {0x0107U, 0U}, {0x0108U, 0xa0U},
-             {0x07daU, 0x80U}, {0x07dbU, 0U}, {0x07dcU, 0x7eU}, {0x07ddU, 0U}})
+             {0x07daU, 0x80U}, {0x07dbU, 0U}, {0x07dcU, 0x7eU}, {0x07ddU, 0U},
+             {0xda13U, 1U}, {0xda1eU, 0U}})
         video_put(at, static_cast<std::uint8_t>(value));
     for (unsigned i = 0; i < 128; ++i) video_put(0x07faU + i, static_cast<std::uint8_t>(i));
     for (const auto& [at, value] : video_bytes)
@@ -69,6 +72,32 @@ int main(int argc, char** argv) {
     clicked.status_video_segment = 0xa000;
     MillenniumDosVirtualVgaEonCheckpoint vga;
     vga.generation = 1; vga.function_zero_complete = true; vga.current_mode = 0x13;
+    NativeRuntimeEffectBatch stack{"target-dispatch-stack", true, {}};
+    for (const auto& [at, value] : {std::pair{0x100U, 0x76dfU}, {0x102U, 0xb886U}, {0x104U, 0x76e9U}})
+        stack.effects.push_back({stack.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, 0x6000, at}, MemoryTransferElementWidth::word,
+            NativeRuntimeByteOrder::little_endian, value});
+    assert(memory.apply(stack).accepted);
+    auto transaction_memory = memory;
+    auto transaction_prior = prior;
+    transaction_prior.status_video_segment = 0xa000;
+    const auto revision = transaction_memory.revision();
+    assert(!dispatch_millennium_dos_target_click(*game, transaction_prior, transaction_memory, vga,
+        {0x80, 0x7e, 1}, 0x6000, 0x102).accepted);
+    assert(transaction_memory.revision() == revision);
+    auto bad_vga = vga; bad_vga.function_zero_complete = false;
+    assert(!dispatch_millennium_dos_target_click(*game, transaction_prior, transaction_memory, bad_vga,
+        {0x80, 0x7e, 1}, 0x6000, 0x100).accepted);
+    assert(transaction_memory.revision() == revision);
+    const auto dispatch = dispatch_millennium_dos_target_click(*game, transaction_prior, transaction_memory,
+        vga, {0x80, 0x7e, 1}, 0x6000, 0x100);
+    if (!dispatch.accepted) std::cerr << dispatch.error << '\n';
+    assert(dispatch.accepted && dispatch.checkpoint.next_instruction == 0xb88e
+        && dispatch.checkpoint.next_target == 0x4bf7 && dispatch.stack_pointer == 0x102);
+    assert(transaction_memory.read_dos_owned_byte(0x6000, 0x102) == 0);
+    assert(transaction_memory.read_dos_owned_byte(0x6000, 0x103) == 0);
+    assert(transaction_memory.read_dos_owned_byte(0x6000, 0x104) == 0xe9);
+    assert(transaction_memory.read_dos_owned_byte(cs, 0x07d8) == 0);
     const auto hidden_result = draw_millennium_dos_status_cursor(*game, clicked, memory, vga);
     assert(hidden_result.accepted && hidden_result.checkpoint.next_instruction == 0x76e5
         && hidden_result.checkpoint.next_target == 0xd104 && hidden_result.effects.effects.size() == 129);
