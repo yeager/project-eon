@@ -134,8 +134,10 @@ the full panel layout remain unverified on this route.
 
 The completed Research list admits the first kind-zero project.
 An original-media fixture follows its second completion event through
-the type-one template and available-slot search. The live selection
-caller and the bitmap copy remain unverified on this route.
+the type-one template, available-slot allocation and object copy to
+$89f0. The native continuation retains the resulting state at that
+boundary. The complete live input route and the following completion
+bitmap and sound return remain unverified.
 
 On Amiga, the owned clock and time-button paths have separate evidence.
 The first button call can process an already pending turn. A held button

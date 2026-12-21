@@ -20616,9 +20616,27 @@ $78418 with a 160-byte row stride. Their plane-major hash is
 `500c618cbe15f3b4e15461b77221cde4b924b4184b4ae5a229481286a5901dfe`.
 The real-media test and optional independent
 `tools/verify_deuteros_atari_first_resource.py` check the footprint.
-Other screen bytes remain unowned because intervening startup drawing
-has not been projected. The second resource call and live mouse input
-remain outside this projection.
+The second $4e call at $171c8 uses the same bounded planar decoder.
+Its descriptor is at $2c664 and its source is $63c3e..$63d27, SHA-256
+`ce49354c992b9bfd0ef442d249f9431e125e9c0fa05b653e2352609bd39897a4`.
+The 640 directly written bytes begin at $71178 with a 160-byte row
+stride. Their plane-major hash is
+`120fdce54035a9966e52a293aa19bb5160cede2dc7665ccf68d879b2ed095c51`.
+The optional independent source check is
+`tools/verify_deuteros_atari_second_resource.py`. Other screen bytes
+remain unowned because intervening startup drawing has not been projected.
+Live mouse input remains outside these projections.
+
+The first $18cfe sprite pass projects eight $2ca14 direct-copy blits.
+The source bank pointer is at $2d052, the position table at $18b6a,
+and the initial mask at $b008. Each source row contains 12 bytes
+with a 112-byte stride. The 1,536 unique destination bytes have
+address-ordered SHA-256
+`45ba187fe0c6fc7239b7994aad486a1e667167ad44a94d40c6e36a64504037bf`.
+The original-media test and optional independent
+`tools/verify_deuteros_atari_startup_sprites.py` check the pass.
+The intervening $18f6e sound, palette and score services are still
+unprojected. This does not establish a complete screen or live input.
 
 The Amiga second Training pair writes the queue word at $19d5c.
 The live host test checks increment, decrement and release, then

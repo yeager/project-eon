@@ -50,6 +50,15 @@ struct MillenniumDosKindZeroProbe {
     std::uint16_t next_instruction = 0, target = 0, slot = 0, source = 0;
 };
 
+struct MillenniumDosKindZeroAllocation {
+    bool accepted = false;
+    NativeRuntimeEffectBatch effects;
+    std::uint16_t next_instruction = 0, slot = 0, source = 0;
+    std::uint16_t pool_segment = 0, destination = 0;
+    std::uint16_t segment = 0, project = 0;
+    std::uint64_t generation = 0, memory_revision = 0;
+};
+
 // $8970 selects $8be6. $8999 searches the eight base slots via $894a.
 // The separate $8b09 allocation and subsequent copy remain pending.
 [[nodiscard]] inline MillenniumDosKindZeroProbe probe_millennium_dos_kind_zero_production(
@@ -93,6 +102,141 @@ struct MillenniumDosKindZeroProbe {
         }
     }
     out.next_instruction = 0x89a0; out.accepted = true; return out;
+}
+
+// $8b09 sets the first free bitmap bit and increments $da27. On return
+// $89a9 still has to write the slot pointer and copy the type-one template.
+[[nodiscard]] inline MillenniumDosKindZeroAllocation allocate_millennium_dos_kind_zero_production(
+    std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
+    const MillenniumDosResearchCompletion& request, const MillenniumDosKindZeroProbe& call) {
+    MillenniumDosKindZeroAllocation out;
+    const auto probe = probe_millennium_dos_kind_zero_production(game, memory, request);
+    if (!call.accepted || !probe.accepted || call.next_instruction != 0x89a4 || call.target != 0x8b09
+        || call.slot != probe.slot || call.source != 0x8be6 || probe.target != call.target) return out;
+    const auto cs = request.segment;
+    const auto byte = [&](std::uint16_t seg, unsigned at) -> std::optional<std::uint8_t> {
+        if (at > 0xffffU) return std::nullopt;
+        return memory.read_dos_owned_byte(seg, static_cast<std::uint16_t>(at));
+    };
+    const auto word = [&](std::uint16_t seg, unsigned at) -> std::optional<std::uint16_t> {
+        const auto lo = byte(seg, at), hi = byte(seg, at + 1U);
+        if (!lo || !hi) return std::nullopt;
+        return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
+    };
+    for (unsigned i = 0; i < 0x51U; ++i)
+        if (byte(cs, 0x8b09U + i) != game[0x8a09U + i]) return out;
+    const auto count = word(cs, 0xda27), pool = word(cs, 0x0112), segment = word(cs, 0x0114);
+    if (!count || *count >= 32 || !pool || !segment || !*segment) return out;
+    std::array<std::uint8_t, 4> bits{};
+    unsigned used = 0, free = 32;
+    for (unsigned i = 0; i < bits.size(); ++i) {
+        const auto value = byte(cs, 0x93bbU + i);
+        if (!value) return out;
+        bits[i] = *value; used += static_cast<unsigned>(std::popcount(static_cast<unsigned>(*value)));
+        for (unsigned b = 0; b < 8 && free == 32; ++b)
+            if (!(*value & (0x80U >> b))) free = i * 8U + b;
+    }
+    if (used != *count || free >= 32 || static_cast<unsigned>(*pool) + free * 0x50U + 0x4fU > 0xffffU)
+        return out;
+    out.effects = {"millennium-kind-zero-allocation-" + std::to_string(request.generation)
+        + "-" + std::to_string(memory.revision()), true, {
+        {1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x93bbU + free / 8U},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian,
+            static_cast<std::uint8_t>(bits[free / 8U] | (0x80U >> (free % 8U)))},
+        {2, {NativeRuntimeAddressSpace::dos_segmented, cs, 0xda27},
+            MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian,
+            static_cast<std::uint16_t>(*count + 1U)}}};
+    out.slot = call.slot; out.source = call.source; out.pool_segment = *segment;
+    out.destination = static_cast<std::uint16_t>(*pool + free * 0x50U);
+    out.segment = cs; out.project = request.project; out.generation = request.generation;
+    out.memory_revision = memory.revision() + 1U;
+    out.next_instruction = 0x89a9; out.accepted = true; return out;
+}
+
+struct MillenniumDosKindZeroInitialized {
+    bool accepted = false;
+    NativeRuntimeEffectBatch effects;
+    std::uint16_t next_instruction = 0;
+};
+
+// $89a9 records the object pointer and type. $8cb8 increments the
+// type-one counter at $da0b and formats the two digits in $8be6.
+// $89bf copies 26 bytes, clears the remaining 54 and sets the base fields.
+[[nodiscard]] inline MillenniumDosKindZeroInitialized initialize_millennium_dos_kind_zero_object(
+    std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
+    const MillenniumDosResearchCompletion& request, const MillenniumDosKindZeroAllocation& allocated) {
+    MillenniumDosKindZeroInitialized out;
+    if (!request.accepted || !allocated.accepted || !request.generation || !request.segment
+        || allocated.generation != request.generation || allocated.segment != request.segment
+        || allocated.project != request.project || allocated.memory_revision != memory.revision()
+        || allocated.next_instruction != 0x89a9 || allocated.source != 0x8be6 || !allocated.pool_segment
+        || request.next_instruction != 0x88a5 || request.next_target || game.size() != 54391
+        || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57")
+        return out;
+    const auto cs = request.segment;
+    const auto byte = [&](std::uint16_t seg, unsigned at) -> std::optional<std::uint8_t> {
+        if (at > 0xffffU) return std::nullopt;
+        return memory.read_dos_owned_byte(seg, static_cast<std::uint16_t>(at));
+    };
+    const auto word = [&](std::uint16_t seg, unsigned at) -> std::optional<std::uint16_t> {
+        const auto lo = byte(seg, at), hi = byte(seg, at + 1U);
+        if (!lo || !hi) return std::nullopt;
+        return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
+    };
+    for (const auto& [start, count] : {std::pair{0x89a1U, 0x50U}, {0x8caaU, 0x3fU}})
+        for (unsigned i = 0; i < count; ++i)
+            if (byte(cs, start + i) != game[start - 0x100U + i]) return out;
+    if (word(cs, allocated.slot) != 0 || !word(cs, allocated.slot + 2U)
+        || word(cs, 0xda20) != 0x12cc || word(cs, 0x0114) != allocated.pool_segment
+        || byte(cs, 0x281bU + request.project) != 0 || word(cs, 0x1302) != request.project
+        || byte(cs, 0x1306) != 100) return out;
+    const auto pool = word(cs, 0x0112);
+    if (!pool || allocated.destination < *pool || (allocated.destination - *pool) % 0x50U
+        || (allocated.destination - *pool) / 0x50U >= 32) return out;
+    const unsigned index = (allocated.destination - *pool) / 0x50U;
+    const auto bitmap = byte(cs, 0x93bbU + index / 8U), counter = byte(cs, 0xda0b);
+    const auto category = byte(cs, 0x12ce), attribute = byte(cs, 0x12d5);
+    if (!bitmap || !(*bitmap & (0x80U >> (index % 8U))) || !counter || *counter >= 100
+        || !category || !attribute) return out;
+    const auto range = [](std::uint16_t seg, unsigned off, unsigned size) {
+        return std::pair{static_cast<unsigned>(seg) * 16U + off, size};
+    };
+    const std::array ranges{range(cs, allocated.slot, 4), range(cs, 0x8be6, 0x1a),
+        range(cs, 0xda0b, 1), range(cs, 0x89a1, 0x50), range(cs, 0x8caa, 0x3f),
+        range(cs, 0x88c5, 0x46), range(cs, 0x12cc, 0x0a), range(cs, 0x1302, 5),
+        range(cs, 0x281bU + request.project, 0x1c), range(cs, 0xda22, 2),
+        range(cs, 0xdb19, 3), range(cs, 0xda29, 1),
+        range(allocated.pool_segment, allocated.destination, 0x50)};
+    for (unsigned i = 0; i < ranges.size(); ++i) {
+        if (ranges[i].first + ranges[i].second > 0x100000U) return out;
+        for (unsigned j = 0; j < i; ++j)
+            if (ranges[i].first < ranges[j].first + ranges[j].second
+                && ranges[j].first < ranges[i].first + ranges[i].second) return out;
+    }
+    std::array<std::uint8_t, 0x50> object{};
+    for (unsigned i = 0; i < object.size(); ++i) {
+        if (!byte(allocated.pool_segment, static_cast<unsigned>(allocated.destination) + i)) return out;
+        if (i >= 0x1aU) continue;
+        const auto v = byte(cs, 0x8be6U + i);
+        if (!v || (i != 5 && i != 6 && *v != game[0x8ae6U + i])) return out;
+        object[i] = *v;
+    }
+    if (object[0] != 1) return out;
+    const auto number = static_cast<std::uint8_t>((*counter + 1U) % 100U);
+    object[5] = static_cast<std::uint8_t>('0' + number / 10U);
+    object[6] = static_cast<std::uint8_t>('0' + number % 10U);
+    object[0x0e] = *category; object[0x18] = *attribute; object[0x1a] = 2;
+    out.effects = {"millennium-kind-zero-initialize-" + std::to_string(request.generation)
+        + "-" + std::to_string(memory.revision()), true, {}};
+    const auto put = [&](std::uint16_t seg, unsigned at, MemoryTransferElementWidth width, std::uint16_t value) {
+        out.effects.effects.push_back({out.effects.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, seg, at}, width, NativeRuntimeByteOrder::little_endian, value});
+    };
+    using W = MemoryTransferElementWidth;
+    put(cs, allocated.slot, W::word, allocated.destination); put(cs, allocated.slot + 2U, W::word, 1);
+    put(cs, 0xda0b, W::byte, number); put(cs, 0x8beb, W::byte, object[5]); put(cs, 0x8bec, W::byte, object[6]);
+    for (unsigned i = 0; i < object.size(); ++i) put(allocated.pool_segment, allocated.destination + i, W::byte, object[i]);
+    out.next_instruction = 0x89f0; out.accepted = true; return out;
 }
 
 } // namespace eon

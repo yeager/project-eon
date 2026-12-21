@@ -62,6 +62,10 @@ void test_millennium_dos_research_production_chain(std::span<const std::uint8_t>
         word(cs, 0x12dc, 7); word(cs, 0x86b4, 1); word(cs, 0xda22, 0x12cc);
         word(cs, 0x1046, 0); word(cs, 0x1048, lookup); word(lookup, 0, 0);
         word(cs, 0x1354, 0);
+        word(cs, 0x0112, 4); word(cs, 0x0114, pool);
+        word(cs, 0x93bb, 0); word(cs, 0x93bd, 0); word(cs, 0xda27, 0);
+        put(cs, 0x12ce, 0x11); put(cs, 0x12d5, 3); put(cs, 0xda0b, 0);
+        for (unsigned i = 0; i < 0x50; ++i) put(pool, 4 + i, 0);
         assert(first.apply(setup).accepted);
         assert(!plan_millennium_dos_kind_zero_production(game, first, 1, cs).accepted);
         unsigned ticks = 0;
@@ -78,6 +82,35 @@ void test_millennium_dos_research_production_chain(std::span<const std::uint8_t>
         assert(probe.accepted && probe.source == 0x8be6 && probe.slot == 0x1354
             && probe.next_instruction == 0x89a4 && probe.target == 0x8b09);
         assert(!probe_millennium_dos_kind_zero_production(game, first, {}).accepted);
+        auto detached = probe;
+        detached.source = 0x8c02;
+        assert(!allocate_millennium_dos_kind_zero_production(game, first, carry, detached).accepted);
+        auto inconsistent = first;
+        setup = {"research-kind-zero-inconsistent-bitmap", true, {}};
+        put(cs, 0x93bb, 0x80);
+        assert(inconsistent.apply(setup).accepted);
+        assert(!allocate_millennium_dos_kind_zero_production(game, inconsistent, carry, probe).accepted);
+        const auto allocation = allocate_millennium_dos_kind_zero_production(game, first, carry, probe);
+        assert(allocation.accepted && allocation.next_instruction == 0x89a9
+            && allocation.destination == 4 && allocation.pool_segment == pool);
+        assert(first.apply(allocation.effects).accepted);
+        assert(first.read_dos_owned_byte(cs, 0x93bb) == 0x80);
+        assert(first.read_dos_owned_byte(cs, 0xda27) == 1);
+        auto stale = allocation;
+        ++stale.memory_revision;
+        assert(!initialize_millennium_dos_kind_zero_object(game, first, carry, stale).accepted);
+        const auto initialized = initialize_millennium_dos_kind_zero_object(game, first, carry, allocation);
+        assert(initialized.accepted && initialized.next_instruction == 0x89f0);
+        assert(first.apply(initialized.effects).accepted);
+        assert(first.read_dos_owned_byte(cs, 0x1354) == 4);
+        assert(first.read_dos_owned_byte(cs, 0x1356) == 1);
+        assert(first.read_dos_owned_byte(cs, 0xda0b) == 1);
+        assert(first.read_dos_owned_byte(pool, 4) == 1);
+        assert(first.read_dos_owned_byte(pool, 9) == '0');
+        assert(first.read_dos_owned_byte(pool, 10) == '1');
+        assert(first.read_dos_owned_byte(pool, 4 + 0x0e) == 0x11);
+        assert(first.read_dos_owned_byte(pool, 4 + 0x18) == 3);
+        assert(first.read_dos_owned_byte(pool, 4 + 0x1a) == 2);
     }
 
     setup = {"research-host-fixture", true, {}};

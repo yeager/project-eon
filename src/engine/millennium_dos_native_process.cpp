@@ -2834,7 +2834,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         const bool kind_one = prior.research_timer_phase == 2 && prior.next_instruction == 0x8846
             && !prior.next_target && checkpoint.research_timer_phase == 4
             && checkpoint.research_timer_saved_da20 == prior.research_timer_saved_da20
-            && checkpoint.research_timer_project && checkpoint.si == 0x8c02
+            && checkpoint.research_timer_project && (checkpoint.si == 0x8c02 || checkpoint.si == 0x8be6)
             && ((checkpoint.next_instruction == 0x89a4 && checkpoint.next_target == 0x8b09
                     && checkpoint.research_timer_slot)
                 || (checkpoint.next_instruction == 0x89a0 && !checkpoint.next_target
@@ -2842,6 +2842,13 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         const bool kind_one_initialized = prior.research_timer_phase == 4 && prior.next_instruction == 0x89a4
             && prior.next_target == 0x8b09 && checkpoint.research_timer_phase == 5
             && checkpoint.next_instruction == 0x890b && checkpoint.next_target == 0xbcf4
+            && checkpoint.research_timer_saved_da20 == prior.research_timer_saved_da20
+            && checkpoint.research_timer_project == prior.research_timer_project
+            && checkpoint.research_timer_slot == prior.research_timer_slot
+            && checkpoint.si == static_cast<std::uint16_t>(0x281bU + prior.research_timer_project);
+        const bool kind_zero_initialized = prior.research_timer_phase == 4 && prior.next_instruction == 0x89a4
+            && prior.next_target == 0x8b09 && prior.si == 0x8be6 && checkpoint.research_timer_phase == 4
+            && checkpoint.next_instruction == 0x89f0 && !checkpoint.next_target
             && checkpoint.research_timer_saved_da20 == prior.research_timer_saved_da20
             && checkpoint.research_timer_project == prior.research_timer_project
             && checkpoint.research_timer_slot == prior.research_timer_slot
@@ -2920,7 +2927,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             && prior.next_target == 0xb72b && checkpoint.research_timer_phase == 7
             && checkpoint.next_instruction == 0xb2f8 && !checkpoint.next_target
             && checkpoint.si == prior.si && checkpoint.generation == prior.generation;
-        if (entry || first || sound || returned || saturated_returned || kind_one || kind_one_initialized || kind_two || kind_one_returned
+        if (entry || first || sound || returned || saturated_returned || kind_one || kind_one_initialized || kind_zero_initialized || kind_two || kind_one_returned
             || object_scan || resumed_scan || moved_object || arrived_object || arrival_sound || activity_direction
             || removed_object || removal_sound || colony_arrival || colony_count || colony_record || colony_sound) {
             post_gx_sequence_ = checkpoint;

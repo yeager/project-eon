@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/deuteros_atari_startup_entry.hpp"
+#include "engine/deuteros_atari_startup_planar_rle.hpp"
 
 namespace eon {
 
@@ -42,50 +43,9 @@ public:
         const auto destination = machine.screen_25f4 + y*stride + x*8U;
         constexpr unsigned groups=17, rows=16, planes=4;
         constexpr std::size_t size=groups*rows*planes*2;
-        std::array<std::uint8_t,size> decoded{};
         const auto encoded = *ram.read(source,0x1c9);
-        std::size_t cursor=4, out=0;
-        const auto take = [&]() -> std::optional<std::uint8_t> {
-            if (cursor >= encoded.size()) return std::nullopt;
-            return encoded[cursor++];
-        };
-        while (out < size) {
-            const auto tag=take();
-            if (!tag) return std::nullopt;
-            unsigned count=*tag;
-            enum class Run { literal, byte, pair } run=Run::literal;
-            if (*tag >= 0x40 && *tag < 0x80) {
-                run=Run::byte; count=*tag & 0x3fU;
-                if (!count) count=65536;
-            } else if (*tag >= 0x80) {
-                run=Run::pair; count=*tag & 0x3fU;
-                if (*tag < 0xc0) {
-                    const auto low=take();
-                    if (!low) return std::nullopt;
-                    count=(count<<8U)|*low;
-                }
-                if (!count) count=65536;
-            } else if (!count) count=256;
-            std::uint8_t a=0,b=0;
-            if (run == Run::byte) {
-                const auto value=take();
-                if (!value) return std::nullopt;
-                a=b=*value;
-            } else if (run == Run::pair) {
-                // The source writes the pair in reverse order.
-                if (cursor+2 > encoded.size()) return std::nullopt;
-                a=encoded[cursor+1]; b=encoded[cursor];
-            }
-            while (count-- && out<size) {
-                if (run == Run::literal) {
-                    const auto first=take(), second=take();
-                    if (!first || !second) return std::nullopt;
-                    a=*first; b=*second;
-                }
-                decoded[out++]=a; decoded[out++]=b;
-            }
-            if (run == Run::pair && out<size) cursor+=2;
-        }
+        const auto decoded = AtariStartupPlanarRle::decode<size>(encoded);
+        if (!decoded) return std::nullopt;
         // Validate the complete output before committing any writes.
         if (destination < machine.screen_25f4
             || destination + (planes-1)*2 + (rows-1)*stride + (groups-1)*8+2
@@ -98,7 +58,7 @@ public:
             for (unsigned row=0;row<rows;++row)
                 for (unsigned col=0;col<groups;++col) {
                     const auto i=((plane*rows+row)*groups+col)*2;
-                    const std::array<std::uint8_t,2> pair{decoded[i],decoded[i+1]};
+                    const std::array<std::uint8_t,2> pair{(*decoded)[i],(*decoded)[i+1]};
                     ram.store(destination+plane*2+row*stride+col*8,pair);
                 }
         ram.first_resource_projected_=true;

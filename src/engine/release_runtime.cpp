@@ -141,6 +141,7 @@
 #include "engine/millennium_dos_research_kind_two_return.hpp"
 #include "engine/millennium_dos_research_secondary_clock.hpp"
 #include "engine/millennium_dos_research_kind_one_return.hpp"
+#include "engine/millennium_dos_research_kind_zero_production.hpp"
 #include "engine/millennium_dos_object_activity.hpp"
 #include "engine/millennium_dos_colony_arrival.hpp"
 #include "engine/millennium_dos_research_list_entry.hpp"
@@ -16252,6 +16253,25 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         if (second.accepted) apply(second.effects);
                                     }
                                     if (!second.accepted) {
+                                        const auto kind_zero = plan_millennium_dos_kind_zero_production(
+                                            *game, memory, prior.generation, prior.game_segment);
+                                        if (kind_zero.accepted) {
+                                            apply(kind_zero.effects);
+                                            const auto allocation = probe_millennium_dos_kind_zero_production(
+                                                *game, memory, kind_zero);
+                                            if (!allocation.accepted) {
+                                                result.error = "Kind-zero slot probe is unowned"; return result;
+                                            }
+                                            checkpoint.next_instruction = allocation.next_instruction;
+                                            checkpoint.next_target = allocation.target;
+                                            checkpoint.si = allocation.source;
+                                            checkpoint.research_timer_phase = 4;
+                                            checkpoint.research_timer_project = kind_zero.project;
+                                            checkpoint.research_timer_slot = allocation.slot;
+                                            millennium_dos_native_process_->commit_eon_post_gx_sequence(checkpoint);
+                                            *native_runtime_memory_ = std::move(memory);
+                                            result.boundary_reached = true; return result;
+                                        }
                                         const auto kind_one = plan_millennium_dos_kind_one_production(
                                             *game, memory, prior.generation, prior.game_segment);
                                         if (kind_one.accepted) {
@@ -16342,6 +16362,11 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     checkpoint.research_timer_saved_da20 = checkpoint.research_timer_project = 0;
                                     checkpoint.status_sprite_restore_phase = 0;
                                 } else if (prior.research_timer_phase == 4) {
+                                    if (prior.next_instruction == 0x89f0 && !prior.next_target) {
+                                        // Kind-zero object copied. The $88c5 completion
+                                        // bitmap and sound return remain a separate boundary.
+                                        result.boundary_reached = true; return result;
+                                    }
                                     // A full slot table remains a separate return boundary.
                                     if (prior.next_instruction != 0x89a4 || prior.next_target != 0x8b09) {
                                         result.boundary_reached = true; return result;
@@ -16350,6 +16375,26 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     request.accepted = true; request.generation = prior.generation;
                                     request.segment = prior.game_segment; request.project = prior.research_timer_project;
                                     request.next_instruction = 0x88a5;
+                                    if (prior.si == 0x8be6) {
+                                        const auto probe = probe_millennium_dos_kind_zero_production(*game, memory, request);
+                                        if (!probe.accepted || probe.slot != prior.research_timer_slot || probe.source != prior.si) {
+                                            result.error = "Kind-zero allocation has a detached slot probe"; return result;
+                                        }
+                                        const auto allocation = allocate_millennium_dos_kind_zero_production(
+                                            *game, memory, request, probe);
+                                        if (!allocation.accepted) { result.error = "Kind-zero bitmap allocation failed"; return result; }
+                                        apply(allocation.effects);
+                                        const auto initialized = initialize_millennium_dos_kind_zero_object(
+                                            *game, memory, request, allocation);
+                                        if (!initialized.accepted) { result.error = "Kind-zero object initialization failed"; return result; }
+                                        apply(initialized.effects);
+                                        checkpoint.next_instruction = initialized.next_instruction;
+                                        checkpoint.next_target = 0;
+                                        checkpoint.si = static_cast<std::uint16_t>(0x281bU + request.project);
+                                        millennium_dos_native_process_->commit_eon_post_gx_sequence(checkpoint);
+                                        *native_runtime_memory_ = std::move(memory);
+                                        result.boundary_reached = true; return result;
+                                    }
                                     const auto probe = probe_millennium_dos_kind_one_allocation(*game, memory, request);
                                     if (!probe.accepted || probe.slot != prior.research_timer_slot || probe.source != prior.si) {
                                         result.error = "Kind-one allocation has a detached slot probe"; return result;

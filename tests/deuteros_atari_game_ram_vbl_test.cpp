@@ -1,6 +1,8 @@
 #include "engine/deuteros_atari_game_ram_vbl.hpp"
 #include "engine/deuteros_atari_startup_entry.hpp"
 #include "engine/deuteros_atari_startup_first_resource.hpp"
+#include "engine/deuteros_atari_startup_second_resource.hpp"
+#include "engine/deuteros_atari_startup_sprite_draw.hpp"
 #include "data/zip_archive.hpp"
 #include <cassert>
 #include <filesystem>
@@ -80,6 +82,8 @@ int main(int argc, char** argv) {
         source_machine.workspace_25dc = 0xc8000;
         auto wrong_machine = source_machine;
         wrong_machine.screen_25f4 = 0xb000;
+        assert(!eon::AtariStartupSecondResourceProjection::project(*ram));
+        assert(!eon::AtariStartupSpriteDrawProjection::project(*ram));
         assert(!eon::AtariStartupFirstResourceProjection::project(*ram,wrong_machine));
         assert(!ram->read(0x78418,2));
         const auto resource = eon::AtariStartupFirstResourceProjection::project(*ram,source_machine);
@@ -97,6 +101,49 @@ int main(int argc, char** argv) {
                 }
         assert(eon::to_hex(eon::sha256(footprint)) ==
             "500c618cbe15f3b4e15461b77221cde4b924b4184b4ae5a229481286a5901dfe");
+        const auto second_source = *ram->read(0x63c3e,0xe9);
+        assert(!eon::AtariStartupPlanarRle::decode<640>(second_source.first(0xe8)));
+        const auto second = eon::AtariStartupSecondResourceProjection::project(*ram);
+        assert(second && second->return_pc==0x171ce && second->source_address==0x63c3e
+            && second->destination_address==0x71178 && second->written_bytes==640);
+        assert(!eon::AtariStartupSecondResourceProjection::project(*ram));
+        footprint.clear();
+        for (unsigned plane=0;plane<4;++plane)
+            for (unsigned row=0;row<16;++row)
+                for (unsigned col=0;col<5;++col) {
+                    const auto word = ram->read(0x71178+plane*2+row*160+col*8,2);
+                    assert(word);
+                    footprint.insert(footprint.end(),word->begin(),word->end());
+                }
+        assert(eon::to_hex(eon::sha256(footprint)) ==
+            "120fdce54035a9966e52a293aa19bb5160cede2dc7665ccf68d879b2ed095c51");
+        assert(!ram->read(0x71100,1));
+        const auto sprites = eon::AtariStartupSpriteDrawProjection::project(*ram);
+        assert(sprites && sprites->stop_before_address==0x18d46
+            && sprites->blits==8 && sprites->written_bytes==1536);
+        assert(!eon::AtariStartupSpriteDrawProjection::project(*ram));
+        std::vector<std::uint32_t> addresses;
+        for (const auto start : {0x71b00U,0x71b09U,0x72500U,0x72509U,
+                0x72f00U,0x72f09U,0x73900U,0x73909U})
+            for (unsigned row=0;row<16;++row) {
+                auto at=start+row*160;
+                for (unsigned col=0;col<3;++col) {
+                    for (unsigned plane=0;plane<4;++plane) addresses.push_back(at+plane*2);
+                    ++at;
+                    if (!(at & 1U)) at+=6;
+                }
+            }
+        std::sort(addresses.begin(),addresses.end());
+        assert(std::adjacent_find(addresses.begin(),addresses.end())==addresses.end());
+        footprint.clear();
+        for (const auto address:addresses) {
+            const auto byte=ram->read(address,1);
+            assert(byte);
+            footprint.push_back((*byte)[0]);
+        }
+        assert(eon::to_hex(eon::sha256(footprint)) ==
+            "45ba187fe0c6fc7239b7994aad486a1e667167ad44a94d40c6e36a64504037bf");
+        assert(!ram->read(0x71100,1));
         assert(eon::to_hex(eon::sha256(*ram->read(0xc8000,0x21c00))) ==
             "f2ac88817dfba2ecdabc68687e3feabca159f19950fdd7159a13dd47bd5dae84");
         assert(eon::to_hex(eon::sha256(*ram->read(0xe9c00,0xf400))) ==
