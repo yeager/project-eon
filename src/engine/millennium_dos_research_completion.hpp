@@ -365,8 +365,10 @@ struct MillenniumDosResearchTimerEntry {
     if (word(cs, 0x1302) != request.project || word(cs, 0xda22) != 0x12cc || byte(cs, record) != 5
         || byte(cs, record + 6U) != 100 || byte(cs, 0x1306) != 100 || !fraction
         || word(cs, 0x8926) != 0x89f1 || !output_flags || !output_flags_1 || !output_flags_2
-        || !category || *category < 8 || *category >= 0x40 || !output_id || *output_id < 8
-        || *output_id >= 0x40 || !output_state || !pool || !pool_segment || !*pool_segment
+        || !category || *category < 8 || *category >= 0x40 || !output_id
+        || (*output_id != 0 && (*output_id < 8 || *output_id >= 0x40))
+        || !output_state || (*output_id == 0 && (*output_state != 0 || *category != 0x11 || !byte(cs, 0xdad0)))
+        || !pool || !pool_segment || !*pool_segment
         || !allocated || *allocated >= 32) return out;
     const unsigned counter = 0xdb1cU + *category - 8U;
     const auto count = byte(cs, counter);
@@ -408,7 +410,10 @@ struct MillenniumDosResearchTimerEntry {
     put(cs, counter, W::byte, static_cast<std::uint8_t>(*count + 1U));
     put(cs, 0x93bbU + slot / 8U, W::byte, static_cast<std::uint8_t>(bitmap[slot / 8U] | (0x80U >> (slot % 8U))));
     put(cs, 0xda27, W::word, static_cast<std::uint16_t>(*allocated + 1U));
-    put(cs, 0xdad8U + *output_id - 8U, W::byte, 1);
+    // $8a18 subtracts eight in AX before adding $dad8. An unassigned
+    // new-game destination is zero, so the 16-bit address wraps to $dad0.
+    const auto busy_address = static_cast<std::uint16_t>(0xdad8U + *output_id - 8U);
+    put(cs, busy_address, W::byte, 1);
     // $8a6e copies 26 bytes and clears 38. The remaining bytes in the
     // 80-byte slot are preserved, except the explicit $8a13 store at $4b.
     for (unsigned i = 0; i < 0x40U; ++i) put(*pool_segment, address + i, W::byte, object[i]);

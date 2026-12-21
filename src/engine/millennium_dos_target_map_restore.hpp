@@ -15,7 +15,7 @@ namespace eon {
     out.error = "Target map restore requires owned returned services and zero callback frame";
     if (!screen_and_cursor_returned || !ss || sp == 0xffff || !prior.generation
         || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
-        || !prior.map_navigation || prior.next_instruction != 0xb891 || prior.next_target
+        || !prior.map_navigation || prior.next_instruction != 0xb894 || prior.next_target
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return out;
     const auto byte = [&](std::uint16_t at) { return memory.read_dos_owned_byte(prior.game_segment, at); };

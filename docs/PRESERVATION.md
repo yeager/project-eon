@@ -19958,6 +19958,12 @@ The callback frame, EGA screen restore, cursor bounds and $b894 map
 restore are separately checked against owned state. Their source tests
 do not establish the live screen-save or hit-dispatch bridge.
 
+For an unassigned new-game research output, $8a18 subtracts eight from
+zero before adding $dad8 in 16-bit arithmetic. The bounded completion
+path admits the verified zero destination with category $11 and writes
+the flag at $dad0. The source test rejects mixed zero/nonzero fields.
+This does not make the busy Moon destination available for assignment.
+
 The Research selector is index 16, immediately after the generic
 16-entry table. Its owned callback click reuses the already applied button
 prefix and checks the Research table entry and target before dispatch.

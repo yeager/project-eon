@@ -28,7 +28,7 @@ int main(int argc, char** argv) {
     assert(memory.apply(setup).accepted);
     MillenniumDosPostGxSequenceCheckpoint prior;
     prior.generation = 1; prior.game_segment = cs; prior.eon_owned = true;
-    prior.map_navigation = true; prior.next_instruction = 0xb891;
+    prior.map_navigation = true; prior.next_instruction = 0xb894;
     assert(!restore_millennium_dos_target_map(*game, prior, memory, ss, 0x100, false).accepted);
     auto step = restore_millennium_dos_target_map(*game, prior, memory, ss, 0x100, true);
     assert(step.accepted && step.checkpoint.ax == 0 && step.checkpoint.next_instruction == 0xb8ac);
