@@ -154,6 +154,7 @@
 #include "engine/millennium_dos_research_panel_host.hpp"
 #include "engine/millennium_dos_base_view_entry.hpp"
 #include "engine/millennium_dos_base_status_entry.hpp"
+#include "engine/millennium_dos_base_status_position.hpp"
 #include "engine/millennium_dos_base_empty_slot_render.hpp"
 #include "engine/millennium_dos_base_view_return.hpp"
 #include "engine/millennium_dos_empty_base_slot_click.hpp"
@@ -19459,8 +19460,30 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             && process->post_gx_sequence->cx == 0x85d4
                             && process->post_gx_sequence->next_instruction == 0x85e8
                             && !process->post_gx_sequence->next_target) {
-                            // $85e8 begins the status position/text work. Its
-                            // remaining rendering contract is not yet owned.
+                            if (!native_runtime_memory_ || !active_media_ || !process->startup_allocations_eon_checkpoint
+                                || !process->startup_allocations_eon_checkpoint->mode_file_int93_vector_installed_by_eon) {
+                                result.error = "Base status position lacks owned services"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto driver = active_media_->borrow(process->startup_allocations_eon_checkpoint->mode_file_sha256);
+                            if (!game || !driver) { result.error = "Base status position lacks admitted media"; return result; }
+                            const auto step = prepare_millennium_dos_base_status_position(*game, *driver,
+                                *native_runtime_memory_, process->startup_allocations_eon_checkpoint->mode_file_int93_handler_segment,
+                                *process->post_gx_sequence);
+                            if (!step.accepted) { result.error = step.error; return result; }
+                            auto memory = *native_runtime_memory_;
+                            const auto applied = memory.apply(step.effects);
+                            if (!applied.accepted) { result.error = applied.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->cx == 0x85d4
+                            && process->post_gx_sequence->next_instruction == 0x85f9
+                            && !process->post_gx_sequence->next_target) {
+                            // $8600 calls $a248, which draws the status graphics.
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0x76e8

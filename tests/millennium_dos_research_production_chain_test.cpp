@@ -151,7 +151,7 @@ void test_millennium_dos_research_production_chain(std::span<const std::uint8_t>
             put(cs, 0x75a8, 7); word(cs, 0x75a6, 0x300f); put(cs, 0x75ae, 0);
             put(cs, 0x75a9, 0); word(cs, 0x75aa, 0); put(cs, 0x07d8, 0);
             put(cs, 0x07d9, 1); put(cs, 0x07f9, 0);
-            word(cs, 0x07da, 116); put(cs, 0x07dc, 90);
+            word(cs, 0x07da, 180); put(cs, 0x07dc, 110);
             word(cs, 0x07e2, 0); word(cs, 0x07e4, 638);
             word(cs, 0x07e6, 0); word(cs, 0x07e8, 188);
             assert(view.apply(setup).accepted);
@@ -163,13 +163,13 @@ void test_millennium_dos_research_production_chain(std::span<const std::uint8_t>
                 caller.map_navigation = true;
                 caller.next_instruction = 0x760f; caller.next_target = 0x7610;
                 const auto hovered = advance_millennium_dos_map_input_idle(game, caller, status,
-                    MillenniumDosMouseState{352, 110, 0});
+                    MillenniumDosMouseState{180, 110, 0});
                 assert(hovered.accepted && status.apply(hovered.effects).accepted);
                 assert(status.read_dos_owned_byte(cs, 0x75aa) == 0xd4);
                 caller = hovered.checkpoint;
                 caller.next_instruction = 0x760f; caller.next_target = 0x7610;
                 const auto clicked = advance_millennium_dos_map_input_idle(game, caller, status,
-                    MillenniumDosMouseState{352, 110, 1});
+                    MillenniumDosMouseState{180, 110, 1});
                 assert(clicked.accepted && clicked.checkpoint.cx == 0x85d4
                     && status.apply(clicked.effects).accepted);
                 caller = clicked.checkpoint; caller.map_navigation = false;
@@ -191,6 +191,9 @@ void test_millennium_dos_research_production_chain(std::span<const std::uint8_t>
                 assert(status.read_dos_owned_byte(cs, 0x75a6) == 0xcf);
                 assert(status.read_dos_owned_byte(cs, 0x75a7) == 0x30);
             }
+            setup = {"research-base-view-cursor", true, {}};
+            word(cs, 0x07da, 116); put(cs, 0x07dc, 90);
+            assert(view.apply(setup).accepted);
             auto input = prior;
             input.map_navigation = true; input.next_instruction = 0x760f; input.next_target = 0x7610;
             const auto hover = advance_millennium_dos_map_input_idle(game, input, view,

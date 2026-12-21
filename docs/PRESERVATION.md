@@ -20974,3 +20974,15 @@ For 2200AD.EXE SHA-256 427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f5
 - Runtime [$301f,$3027), file offset 0x2f1f, SHA-256 158747d5c5065e0e8f2126443083a93a0765e82cb0a1477b6a4974e30a1863cd.
 - Runtime [$30cf,$30e7), file offset 0x2fcf, SHA-256 b2ee8f336781707b24d21824a7e26a040f178b655bd7cb49f73bb08b4246ed96.
 - Runtime [$76cf,$76e9), file offset 0x75cf, SHA-256 60b86da8481e954b53f9cf244dddcc729abe2305bd4bfec324798cff32dab1c0.
+
+### Millennium DOS base status position
+
+At $85e8 the $7c12 template sets position $061e and foreground $0c.
+The bounded EGA path returns from $05f7 at $85f9 without drawing a glyph.
+The $a248 call at $8600 performs further status drawing and is outside
+this prefix. Other text drivers and the subsequent status interaction remain
+open. The focused test uses an explicit owned icon-return fixture.
+
+- Runtime [$85e8,$85f9), file offset 0x84e8, SHA-256 3a06fd0145d8ad815a695f15a69fd20fde6f7fb5328f72570b35f5bedddb35b9.
+- Runtime [$05f1,$0652), file offset 0x04f1, SHA-256 69bfa19d916fd28942f3c3f5acd5207f8a4c8c1482769b7efeb76a74249e6b9d.
+- Runtime [$073c,$077e), file offset 0x063c, SHA-256 8acba2044159334a7b91800bc6e37de6cfeaceacbf1fae8cb98c51e9d51c54e5.
