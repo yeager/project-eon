@@ -87,8 +87,8 @@ including the EGA target cursor and its return path.
 Deuteros Amiga Research can reach completion, update bounded resource
 stocks and return to Production navigation in the live English test.
 The live Production test can assign a completed Orbital Factory Section to
-an eligible team and display its localized status. Other orders and the
-subsequent production cycle remain incomplete.
+an eligible team, display its localized status, and complete two successive
+units. Other team states and full campaign play remain unverified.
 Deuteros Atari ST also has an isolated Disk 2 selector projection through
 pass 200. The interactive path to that selector and subsequent scene play
 remain incomplete.
