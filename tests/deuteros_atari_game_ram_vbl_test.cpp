@@ -6,6 +6,7 @@
 #include "engine/deuteros_atari_startup_sprite_draw.hpp"
 #include "engine/deuteros_atari_startup_palette.hpp"
 #include "engine/deuteros_atari_startup_resource_1e.hpp"
+#include "engine/deuteros_atari_startup_sound_prefix.hpp"
 #include "engine/deuteros_atari_startup_cursor.hpp"
 #include "engine/deuteros_atari_startup_map_prefix.hpp"
 #include "engine/deuteros_atari_startup_random.hpp"
@@ -207,6 +208,22 @@ int main(int argc, char** argv) {
         assert(!setpalette.on_vbl(*ram,displayed));
         for(unsigned i=0;i<16;++i)
             assert(displayed[i]==((palette->source_bytes[i*2]<<8U)|palette->source_bytes[i*2+1]));
+        // The independent source trace reaches $29fe2 with D0=0 after
+        // updating the table pointer, flag, and sound control fields.
+        auto sound_ram=*ram;
+        const auto sound=eon::AtariStartupSoundPrefixProjection::project(sound_ram);
+        assert(sound && sound->stop_before==0x29fe2 && sound->return_pc==0x18e88 && sound->d0==0);
+        assert(!eon::AtariStartupSoundPrefixProjection::project(sound_ram));
+        const auto pointer=sound_ram.read(0x1a40e,4), flag=sound_ram.read(0x13e86,1);
+        const auto word=sound_ram.read(0x2a49a,2), byte=sound_ram.read(0x298a6,1);
+        assert(pointer && (*pointer)[0]==0 && (*pointer)[1]==1
+            && (*pointer)[2]==0x8e && (*pointer)[3]==0xb8);
+        assert(flag && (*flag)[0]==1 && word && (*word)[0]==0 && (*word)[1]==0);
+        assert(byte && (*byte)[0]==0);
+        // The independent table check also accepts the already-written
+        // pointer. This does not certify completion of the sound dispatch.
+        assert(eon::AtariStartupRandomProjection::seed_from_source(sound_ram,0));
+        assert(eon::AtariStartupRandomProjection::prepare_table(sound_ram));
         auto first_block=*ram;
         // $171f6 calls the cursor only after $26466 returns. The separate
         // cursor test below does not establish that full startup sequence.

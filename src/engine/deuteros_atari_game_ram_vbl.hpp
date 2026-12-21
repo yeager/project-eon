@@ -64,6 +64,7 @@ private:
     friend class AtariStartupSpriteDrawProjection;
     friend class AtariStartupPaletteProjection;
     friend class AtariStartupSetpaletteService;
+    friend class AtariStartupSoundPrefixProjection;
     friend class AtariStartupResource1eProjection;
     friend class AtariStartupCursorProjection;
     friend class AtariStartupMapPrefixProjection;
@@ -109,6 +110,9 @@ private:
         retain(0x196b4,0x8000); retain(0x17066,0x26); retain(0x171e4,0xc);
         retain(0x171d6,0xe);
         retain(0x18e6e,0x14);
+        // The first sound call's entry and dispatch code match the cold
+        // image at the observed $2a484/$29fe2 boundaries.
+        retain(0x2a484,0x14); retain(0x29fe2,0x10);
         retain(0x18eaa,0x82);
         retain(0x26434,0x176);
         // The text prelude reads these cold-image fields before writing
@@ -146,6 +150,7 @@ private:
     bool startup_palette_projected_ = false;
     bool startup_setpalette_serviced_ = false;
     bool startup_resource_1e_projected_ = false;
+    bool startup_sound_prefix_projected_ = false;
     bool startup_cursor_projected_ = false;
     bool startup_map_prefix_projected_ = false;
     bool startup_random_seeded_ = false, startup_random_table_prepared_ = false;

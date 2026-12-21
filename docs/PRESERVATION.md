@@ -20844,6 +20844,10 @@ The resource write footprint matches the independent CPU oracle
 `91ebc62bf26a7cf2e5fe86053db442963ffe972e95532d95bb08c2b0155265c9`.
 The original palette service timing and a complete visible frame remain
 unverified. The host keeps the previous frame until a complete frame is owned.
+The foreground $18e6e prefix then writes the random-table pointer at
+$1a40e and flag at $13e86. The $2a484 sound prefix clears $2a49a and $298a6
+before $29fe2. The host stops at that sound dispatch. The source-bound
+prefix is checked for all three language selections, with PSG effects pending.
 
 The Deuteros Amiga Production order path admits completed projects 5 and 6
 for an eligible unassigned team through $2238e and $24e62. The English

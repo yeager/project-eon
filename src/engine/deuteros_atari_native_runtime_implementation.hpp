@@ -26,6 +26,7 @@
 #include "engine/deuteros_atari_startup_score.hpp"
 #include "engine/deuteros_atari_startup_setpalette.hpp"
 #include "engine/deuteros_atari_startup_resource_1e.hpp"
+#include "engine/deuteros_atari_startup_sound_prefix.hpp"
 #include <algorithm>
 #include <chrono>
 
@@ -329,9 +330,11 @@ bool DeuterosAtariNativeRuntime::advance() {
             const auto palette = AtariStartupPaletteProjection::project(next);
             if (!palette || !service.request(next, *palette)
                 || !AtariStartupResource1eProjection::project(next)) return false;
+            const auto sound = AtariStartupSoundPrefixProjection::project(next);
+            if (!sound) return false;
             state_->reload_ram = std::move(next);
             state_->startup_setpalette = std::move(service);
-            snapshot_->stop_before_address = 0x18e6e;
+            snapshot_->stop_before_address = sound->stop_before;
             snapshot_->startup_palette_pending = true;
             state_->next_tick = now + std::chrono::milliseconds(20);
             return true;

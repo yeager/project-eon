@@ -29,7 +29,9 @@ public:
         if (!ram.startup_random_seeded_ || ram.startup_random_table_prepared_
             || ram.callback_pending_
             || !matches(ram,0x18e6e,0x14,"bbf93bc65496a46ccad3d96d043bdcacf8860ce4bd6879155ae84a0ad63dee05")
-            || !matches(ram,0x1a40e,4,"df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"))
+            || !matches(ram,0x1a40e,4,ram.startup_sound_prefix_projected_
+                ? "b2deb0800ae3a40d0172d89fda7d6ac7be4b61788a50481629d94b5ce583de8c"
+                : "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"))
             return false;
         const auto table=ram.read(0x196b4,0x8000);
         if (!table) return false;
@@ -38,9 +40,11 @@ public:
         expected[at]=0; expected[at+1]=1; expected[at+2]=0x8e; expected[at+3]=0xb8;
         if (to_hex(sha256(expected))!="0013d516a62ea5e74439085831a3dbb1939d3c7653c77365cb0d9994124bc916")
             return false;
-        ram.longword(0x1a40e,0x18eb8);
-        const std::array<std::uint8_t,1> flag{1};
-        ram.store(0x13e86,flag);
+        if (!ram.startup_sound_prefix_projected_) {
+            ram.longword(0x1a40e,0x18eb8);
+            const std::array<std::uint8_t,1> flag{1};
+            ram.store(0x13e86,flag);
+        } else if (!ram.read(0x13e86,1) || ram.bytes_[0x13e86]!=1) return false;
         ram.startup_random_table_prepared_=true;
         return true;
     }
