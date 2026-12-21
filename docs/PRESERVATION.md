@@ -20476,3 +20476,18 @@ completes Waverider, selects the completed entry, displays its analysis
 label and returns to the map through F9. The label is the hash-addressed
 bank entry $45 at offset $05e7 in 2200AD4.BIN. This establishes the
 tested kind-3 return path, including its initial allocation state.
+
+The separate Atari cold-start choice at $27b28 requires a zero keyboard
+result from $1879a before accepting ASCII 1–3. It stores the choice at
+$25d8. Choices 2 and 3 select distinct $2880-byte image ranges at
+$144cc. Choice 2 checks the inserted Disk 2 signature before reading
+$1200 bytes from logical $13200 to $69400 and copying $e00 bytes to
+$65cc8. The two image SHA-256 values are
+`25b32a8ecc7e9e5bb492b6ec75b800bd97577b5598988dd873459b6661947f6c`
+and `ec34a52b6d6a97764659a00774f99e30c1588a7353cfb87ec780ab0afeffed51`.
+The copied Disk 2 range hashes to
+`178b46ea4d15c735ba64309dbe714118b87527351672d6205b5c41eef99270f0`.
+The bounded test supplies the source PC and guard state
+explicitly. A cold CPU trace reaches the choice through $b000, $170fe
+and $17196 with modeled TOS and display services. The rendered menu,
+remaining initialization and host input integration are still unverified.
