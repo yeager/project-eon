@@ -3,6 +3,7 @@
 #include "engine/deuteros_atari_game_ram_vbl.hpp"
 #include "engine/deuteros_atari_startup_pre_vbl.hpp"
 #include "engine/deuteros_atari_startup_text_commands.hpp"
+#include "engine/deuteros_atari_startup_timer_initialization.hpp"
 
 namespace eon {
 
@@ -100,6 +101,7 @@ public:
         if(!ended || !cursor || !line || !fg || !bg) return false;
         next.longword(0x178dc,*cursor); next.longword(0x178e0,*line);
         next.longword(0x178d4,*fg); next.longword(0x178d8,*bg);
+        if(!AtariStartupTimerInitialization::project(next)) return false;
         next.startup_text_prelude_projected_=true;
         ram=std::move(next);
         return true;

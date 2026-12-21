@@ -1,6 +1,7 @@
 #define EON_ATARI_RAM_TEST_CLOCK
 #include "engine/deuteros_atari_startup_first_text.hpp"
 #include "engine/deuteros_atari_reload_vbl_initial_services.hpp"
+#include "engine/deuteros_atari_reload_vbl_next_services.hpp"
 #include "engine/deuteros_atari_startup_second_resource.hpp"
 #include "engine/deuteros_atari_startup_score.hpp"
 #include "engine/deuteros_atari_startup_palette.hpp"
@@ -100,6 +101,7 @@ int main(int argc,char** argv) {
         assert(pre_vbl && pre_vbl->stop_before_address==0x171d0 && pre_vbl->d0==0);
         auto live=*ram;
         assert(!eon::AtariReloadVblInitialServices::deliver(live));
+        assert(!eon::AtariReloadVblNextServices::project(live));
         const auto live_text=eon::AtariStartupFirstTextProjection::project_string_pass(live);
         assert(live_text && live_text->stop_before==0x18fc6);
         const auto interrupt=eon::AtariReloadVblInitialServices::deliver(live);
@@ -108,6 +110,15 @@ int main(int argc,char** argv) {
         const auto live_clock=live.read(0x18850,4), live_counter=live.read(0x18886,1);
         assert(live_clock && longword(*live_clock)==4 && live_counter && (*live_counter)[0]==1);
         assert(!eon::AtariReloadVblInitialServices::deliver(live));
+        const auto timer=eon::AtariReloadVblNextServices::project(live);
+        assert(timer && timer->stop_before_address==0x18a26 && timer->timer_write_count==12);
+        const auto elapsed=live.read(0x18848,2), limit=live.read(0x1884a,2);
+        const auto time=live.read(0x170f6,4), sub=live.read(0xb788,2), last=live.read(0x18844,4);
+        assert(elapsed && (*elapsed)[0]==0 && (*elapsed)[1]==4);
+        assert(limit && (*limit)[0]==0xf6 && (*limit)[1]==0x90);
+        assert(time && longword(*time)==4 && sub && (*sub)[0]==0 && (*sub)[1]==4);
+        assert(last && longword(*last)==0x1234567c);
+        assert(!eon::AtariReloadVblNextServices::project(live));
         assert(!eon::AtariStartupFirstTextProjection::project_compressed_pass(live));
         auto split=*ram;
         assert(!eon::AtariStartupFirstTextProjection::project_compressed_pass(split));

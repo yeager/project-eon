@@ -21052,3 +21052,30 @@ explicit EGA directory state.
 - 2200AD.EXE [$5838,$583e), file offset 0x5738, SHA-256 aa430a7cad62b8b0db4eb4c8c455d8c77032605e721dee1f6f779bef4b7e6d89.
 - GX.LIB [0x48d8f,0x48dab), header SHA-256 73d42fcc7de7dc952ba4cd1a77e2f53470271c414930405c26b50aacb57e9497.
 - GX.LIB [0x34f8e,0x34faa), header SHA-256 26c281f7d39210b507368fdbd79edb321da5578298faaf5dc2b6217176df20c0.
+
+### Millennium DOS base status GX return
+
+After the EGA comparison and any required video dispatch, $a1cb requests
+indexed text $17d at $068a. The $a1bf path writes 2 to $da30, returns
+to $8606 and requests $0b2b at $8616. The text and mouse drawing
+operations are pending at these boundaries. Tests supply explicit EGA
+return receipts and reject missing video returns and repeated stores.
+
+- 2200AD.EXE [$a1cb,$a1d1), file offset 0xa0cb, SHA-256 9166d4760c1f1a15cd06f0c6475b5545b7ef9d0808d6e1e8c8d4eaa6a340e339.
+- 2200AD.EXE [$8603,$8636), file offset 0x8503, SHA-256 340d68c139b6337d7579a12594b1b3c7a38aec3a686f56c1d3f5bfc8e99dd8ea.
+- 2200AD.EXE [$0b1b,$0b40), file offset 0x0a1b, SHA-256 30dd05d5405e84bd2fb8632b68f2a3db9d7847e99d9b39487b44616b3d1fd747.
+
+### Deuteros Atari ST first startup VBL services
+
+The startup call through $1717e reaches $170c6 and initializes the timer
+through $18ab6 before $171a2. The Eon host delivers the pending VBL at the
+verified foreground checkpoint $18fc6. The bounded callback follows its
+cursor and sprite dispatch, the three verified return branches and the
+timer/score service through $18a16. It stops before the active sound call
+$2a296 at $18a26. The callback return and foreground continuation remain
+unowned. The host delivery policy does not establish historical timing.
+
+- Resident [$1717e,$17184), SHA-256 c79a43515834f4b4ff7e67fb9d05cbdc7132295a3b284e0a7cdb7f8f5b5c9e46.
+- Resident [$170c6,$170e0), SHA-256 8b0f763f730fe0385b550c78b37c3356f26726556929e159f9e75d32c69d9517.
+- Resident [$18ab6,$18adc), SHA-256 fde3995891a26801b54eae4b0fe7426a0cda684980d6fb354cd165779b0796f1.
+- Resident [$18962,$18a16), SHA-256 0c4400826d80c1a0a0410a56d46c5cea845bcf15298f3097ef44d5b9382a91b8.

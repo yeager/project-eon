@@ -45,6 +45,7 @@ public:
             || sprite->stop_before_address!=0x18952) return std::nullopt;
         const std::array<std::uint8_t,1> counter{sprite->counter_18886};
         next.store(0x18886,counter);
+        next.startup_vbl_initial_services_=true;
         ram=std::move(next);
         return AtariReloadVblInitialReceipt{*prefix,0x18952};
     }

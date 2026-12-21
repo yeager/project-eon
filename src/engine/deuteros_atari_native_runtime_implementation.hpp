@@ -22,6 +22,7 @@
 #include "engine/deuteros_atari_post_wait_menu.hpp"
 #include "engine/deuteros_atari_game_ram_vbl.hpp"
 #include "engine/deuteros_atari_reload_vbl_initial_services.hpp"
+#include "engine/deuteros_atari_reload_vbl_next_services.hpp"
 #include "engine/deuteros_atari_startup_first_text.hpp"
 #include "engine/deuteros_atari_startup_second_resource.hpp"
 #include "engine/deuteros_atari_startup_score.hpp"
@@ -330,6 +331,18 @@ bool DeuterosAtariNativeRuntime::advance() {
             snapshot_->stop_before_address=receipt->stop_before_address;
             // The callback remains pending. No foreground service may run
             // until the remaining source services and RTE are modeled.
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && snapshot_->vbl_projection
+            && snapshot_->stop_before_address == 0x18952) {
+            auto next=*state_->reload_ram;
+            const auto receipt=AtariReloadVblNextServices::project(next);
+            if(!receipt) return false;
+            state_->reload_ram=std::move(next);
+            snapshot_->stop_before_address=receipt->stop_before_address;
+            snapshot_->vbl_projection->stop_before_address=receipt->stop_before_address;
+            // The sound service and interrupt return are not yet projected.
             return true;
         }
         if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary

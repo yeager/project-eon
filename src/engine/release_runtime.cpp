@@ -158,6 +158,7 @@
 #include "engine/millennium_dos_base_status_graphics.hpp"
 #include "engine/millennium_dos_base_status_fields.hpp"
 #include "engine/millennium_dos_base_status_animation.hpp"
+#include "engine/millennium_dos_base_status_gx_return.hpp"
 #include "engine/millennium_dos_base_empty_slot_render.hpp"
 #include "engine/millennium_dos_base_view_return.hpp"
 #include "engine/millennium_dos_empty_base_slot_click.hpp"
@@ -12167,13 +12168,27 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         return result;
                     }
                     if (process->state == MillenniumDosNativeProcessState::startup_post_gx_ega_returned) {
-                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
-                            && process->post_gx_sequence->cx == 0x85d4
+                        if (process->post_gx_ega_return && !process->post_gx_ega_return->value_changed) {
+                        if (process->post_gx_sequence && process->post_gx_ega_return
+                            && process->post_gx_sequence->map_navigation && process->post_gx_sequence->cx == 0x85d4
                             && process->post_gx_sequence->next_target == 0x5b1f
-                            && ((process->post_gx_sequence->next_instruction == 0xa1cb && process->post_gx_sequence->ax == 0x8b)
-                                || (process->post_gx_sequence->next_instruction == 0xa1bf && process->post_gx_sequence->ax == 0x6c))) {
-                            // $a1cb/$a1bf continuation is still unowned after the GX return.
+                            && (process->post_gx_sequence->next_instruction == 0xa1cb
+                                || process->post_gx_sequence->next_instruction == 0xa1bf) && native_runtime_memory_ && active_media_) {
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Base status return lacks admitted game"; return result; }
+                            const auto next = finish_millennium_dos_base_status_gx(*game, *native_runtime_memory_,
+                                *process->post_gx_sequence, *process->post_gx_ega_return, nullptr);
+                            if (!next.accepted) { result.error = next.error; return result; }
+                            auto memory = *native_runtime_memory_;
+                            if (!next.effects.effects.empty()) {
+                                const auto applied = memory.apply(next.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
                             result.boundary_reached = true; return result;
+                        }
                         }
                         if (process->post_gx_sequence && process->post_gx_ega_return && native_runtime_memory_
                             && active_media_ && process->post_gx_sequence->cx == 0x8cf9
@@ -12589,6 +12604,27 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         return result;
                     }
                     if (process->state == MillenniumDosNativeProcessState::startup_post_gx_final_video_returned) {
+                        if (process->post_gx_sequence && process->post_gx_ega_return
+                            && process->post_gx_sequence->map_navigation && process->post_gx_sequence->cx == 0x85d4
+                            && process->post_gx_sequence->next_target == 0x5b1f
+                            && (process->post_gx_sequence->next_instruction == 0xa1cb
+                                || process->post_gx_sequence->next_instruction == 0xa1bf) && native_runtime_memory_ && active_media_) {
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Base status return lacks admitted game"; return result; }
+                            const auto next = finish_millennium_dos_base_status_gx(*game, *native_runtime_memory_,
+                                *process->post_gx_sequence, *process->post_gx_ega_return, &*process->post_gx_final_video_return);
+                            if (!next.accepted) { result.error = next.error; return result; }
+                            auto memory = *native_runtime_memory_;
+                            if (!next.effects.effects.empty()) {
+                                const auto applied = memory.apply(next.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+
                         if (!process->post_gx_final_video_return || !native_runtime_memory_ || !active_media_) {
                             result.error = "Post-GX local return lacks its owned video return";
                             return result;

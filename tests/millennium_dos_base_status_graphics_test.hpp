@@ -3,6 +3,7 @@
 #include "engine/millennium_dos_base_status_graphics.hpp"
 #include "engine/millennium_dos_base_status_fields.hpp"
 #include "engine/millennium_dos_base_status_gx.hpp"
+#include "engine/millennium_dos_base_status_gx_return.hpp"
 #include "engine/millennium_dos_post_gx_index_setup_eon.hpp"
 #include "engine/millennium_dos_base_status_animation.hpp"
 #include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
@@ -130,6 +131,26 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
         NativeRuntimeByteOrder::little_endian, 0}}};
     assert(gx_memory.apply(corrupt_gx).accepted);
     assert(!MillenniumDosPostGxIndexSetupEon::execute_sequence(game, animation.checkpoint, gx_memory).accepted);
+    MillenniumDosPostGxEgaReturnCheckpoint returned;
+    returned.generation = generation; returned.game_segment = cs; returned.ax = returned.previous_value = 3;
+    returned.next_instruction = 0x5b94;
+    const auto text_call = finish_millennium_dos_base_status_gx(game, *fields.memory, animation.checkpoint, returned);
+    assert(text_call.accepted && text_call.checkpoint.next_instruction == 0xa1d1
+        && text_call.checkpoint.next_target == 0x068a && text_call.checkpoint.ax == 0x17d
+        && text_call.effects.effects.empty());
+    const auto mouse_call = finish_millennium_dos_base_status_gx(game, guarded, animated.checkpoint, returned);
+    assert(mouse_call.accepted && mouse_call.checkpoint.next_instruction == 0x8619
+        && mouse_call.checkpoint.next_target == 0x0b2b && mouse_call.effects.effects.size() == 1);
+    auto returned_memory = guarded;
+    assert(returned_memory.apply(mouse_call.effects).accepted);
+    assert(returned_memory.read_dos_owned_byte(cs, 0xda30) == 2);
+    auto changed_return = returned; changed_return.value_changed = true;
+    changed_return.next_instruction = 0xd52c; changed_return.ax = 1; changed_return.previous_value = 3;
+    assert(!finish_millennium_dos_base_status_gx(game, guarded, animated.checkpoint, changed_return).accepted);
+    MillenniumDosPostGxFinalVideoReturnCheckpoint video_return;
+    video_return.generation = generation; video_return.game_segment = cs; video_return.driver_segment = ds; video_return.returned_ax = 0x34;
+    assert(finish_millennium_dos_base_status_gx(game, guarded, animated.checkpoint, changed_return, &video_return).accepted);
+    assert(!finish_millennium_dos_base_status_gx(game, returned_memory, animated.checkpoint, returned).accepted);
     auto wrong_fields = result.checkpoint; ++wrong_fields.cx;
     assert(!render_millennium_dos_base_status_fields(game, driver, fields_memory, *result.vga, ds, wrong_fields).accepted);
     auto detached = prior; ++detached.cx;

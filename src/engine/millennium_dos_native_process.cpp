@@ -2071,6 +2071,26 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_table_loop(
 
 void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
     const MillenniumDosPostGxSequenceCheckpoint& checkpoint) {
+    if (post_gx_sequence_ && post_gx_ega_return_ && post_gx_sequence_->map_navigation
+        && post_gx_sequence_->cx == 0x85d4 && post_gx_sequence_->next_target == 0x5b1f
+        && checkpoint.generation == post_gx_sequence_->generation
+        && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned
+        && !checkpoint.original_execution_observed && checkpoint.map_navigation && checkpoint.cx == 0x85d4
+        && ((state_ == MillenniumDosNativeProcessState::startup_post_gx_ega_returned
+                && !post_gx_ega_return_->value_changed && post_gx_ega_return_->ax == 3)
+            || (state_ == MillenniumDosNativeProcessState::startup_post_gx_final_video_returned
+                && post_gx_ega_return_->value_changed && post_gx_final_video_return_
+                && post_gx_final_video_return_->returned_ax == 0x34 && !post_gx_final_video_return_->driver_boundary))
+        && ((post_gx_sequence_->next_instruction == 0xa1cb && post_gx_sequence_->ax == 0x8b
+                && checkpoint.next_instruction == 0xa1d1 && checkpoint.next_target == 0x068a && checkpoint.ax == 0x17d)
+            || (post_gx_sequence_->next_instruction == 0xa1bf && post_gx_sequence_->ax == 0x6c
+                && checkpoint.next_instruction == 0x8619 && checkpoint.next_target == 0x0b2b && checkpoint.ax == 0x107
+                && checkpoint.dx == 0xb6))
+        && !checkpoint.remaining && !checkpoint.stream_call_depth) {
+        post_gx_sequence_ = checkpoint;
+        state_ = MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared;
+        return;
+    }
     if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_) {
         const auto& prior = *post_gx_sequence_;
         if (prior.map_navigation && prior.cx == 0x8cf9 && prior.next_instruction == 0x5b04
