@@ -94,4 +94,12 @@ int main() {
     assert(!is_millennium_dos_home_order_text_transition(label_return, invalid));
     invalid = type_return; invalid.stream_return_frames[0] = 1;
     assert(!is_millennium_dos_home_order_text_transition(label_return, invalid));
+    auto category_return = type_return;
+    category_return.next_instruction = 0xaf0e;
+    category_return.ax = type_return.cx & 0x3fU;
+    assert(is_millennium_dos_home_order_text_transition(type_return, category_return));
+    invalid = category_return; invalid.ax ^= 1U;
+    assert(!is_millennium_dos_home_order_text_transition(type_return, invalid));
+    invalid = category_return; invalid.si += 0x50;
+    assert(!is_millennium_dos_home_order_text_transition(type_return, invalid));
 }

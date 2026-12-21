@@ -20032,16 +20032,19 @@ The DOS home-order path now follows the $aebd and $aec5 text calls,
 the $aecb inline glyph and $aecf segment return. For type six, the
 $aed5 object stream admits the verified Base template and its nested
 celestial name through $aed8. The bounded tests cover EGA and MCGA
-rendering and the localized source ranges. Other object templates and
-the continuation after $aed8 remain open. The SDL overlay has automated
+rendering and the localized source ranges. For type six, $aede uses
+the saved DX value $0e to select $11e, "Landing on". The $aeed
+category call selects the low six bits of the saved CX and returns
+at $af0e. Tests cover all 38 categories in EGA and MCGA. Other object
+templates and the value calculation after $af0e remain open. The SDL overlay has automated
 coverage of its coordinate and palette inputs, with visual verification
 still pending.
 
 The continuous Amiga test also returns from Research to Earth City,
 moves to Time and reaches its input wait. Re-entering Earth City
 retires the prior department waits. The test covers repeated title
-and palette loading into reused work memory. It does not establish
-that a complete research turn advances the project state.
+and palette loading into reused work memory. Later tests cover
+research progress and the bounded project completion path.
 
 The Amiga named-team display reads the live byte at $197c4.
 $25342 passes that byte through $25348 to the decimal renderer at
@@ -20058,5 +20061,7 @@ The $236e6 completion branch now handles the verified project counters
 and bounded queue writes before reaching $22e12. The focused test covers
 the counter, queue and rejection paths using initialized original code
 and copied test memory. Projects 13 and 25 require separate external
-services. The technology skill and countdown continuation at $22e12
-remain a runtime boundary.
+services. The $22e12 continuation now handles the verified technology
+countdown and skill update, including the display path. The display
+service and return to the next status scan have focused tests with
+initialized original code and copied test memory.

@@ -65,6 +65,11 @@ bool is_millennium_dos_home_order_text_transition(
     if (prior.next_instruction == 0xaede && !prior.next_target && prior.ax == 0x6a
         && no_stream(prior) && no_stream(next) && next.ax == 0x11e
         && next.next_instruction == 0xaee7 && !next.next_target) return true;
+    // $aee7 prints $6b, then $aeed restores CX and masks its low
+    // byte to select the object category before restoring DS:SI.
+    if (prior.next_instruction == 0xaee7 && !prior.next_target && prior.ax == 0x11e
+        && no_stream(prior) && no_stream(next) && next.ax == (prior.cx & 0x3fU)
+        && next.next_instruction == 0xaf0e && !next.next_target) return true;
     if ((prior.next_instruction == 0xaebd || prior.next_instruction == 0xaec5)
         && prior.next_target == 0x0666 && no_stream(prior)) {
         const unsigned start = prior.next_instruction == 0xaebd && prior.ax == 0x3b ? 0x5a5U
