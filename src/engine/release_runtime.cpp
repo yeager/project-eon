@@ -14,6 +14,7 @@
 #include "engine/millennium_dos_home_order_status.hpp"
 #include "engine/millennium_dos_home_order_landing.hpp"
 #include "engine/millennium_dos_home_order_category.hpp"
+#include "engine/millennium_dos_home_order_value.hpp"
 #include "engine/millennium_dos_research_object_list_schedule.hpp"
 #include "engine/millennium_dos_colony_panel_setup.hpp"
 #include "engine/millennium_dos_colony_panel_release.hpp"
@@ -5491,7 +5492,7 @@ ReleaseRuntimeCoordinator::millennium_dos_f4_label_presentation() const {
         return std::nullopt;
     if (sequence->map_navigation && (sequence->next_instruction == 0xaed8
             || sequence->next_instruction == 0xaede || sequence->next_instruction == 0xaee7
-            || sequence->next_instruction == 0xaf0e) && !sequence->next_target
+            || sequence->next_instruction == 0xaf0e || sequence->next_instruction == 0xaf28) && !sequence->next_target
         && millennium_dos_home_order_object_presentation_
         && millennium_dos_home_order_object_presentation_->generation == sequence->generation)
         return millennium_dos_home_order_object_presentation_;
@@ -13510,6 +13511,23 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }
                             *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->next_instruction == 0xaf0e
+                            && !process->post_gx_sequence->next_target) {
+                            if (!native_runtime_memory_ || !active_media_
+                                || !millennium_dos_home_order_object_presentation_
+                                || millennium_dos_home_order_object_presentation_->generation != process->post_gx_sequence->generation) {
+                                result.error = "Home order value lacks owned services or presentation"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Home order value lacks admitted game"; return result; }
+                            const auto value = advance_millennium_dos_home_order_value(
+                                *game, *native_runtime_memory_, *process->post_gx_sequence);
+                            if (!value.accepted) { result.error = value.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(value.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation

@@ -20036,7 +20036,10 @@ rendering and the localized source ranges. For type six, $aede uses
 the saved DX value $0e to select $11e, "Landing on". The $aeed
 category call selects the low six bits of the saved CX and returns
 at $af0e. Tests cover all 38 categories in EGA and MCGA. Other object
-templates and the value calculation after $af0e remain open. The SDL overlay has automated
+templates remain open. At $af0e the type-six value path restores AX
+from BX, advances SI by $10, and calculates DX with byte wrap.
+The bounded test reaches $af28 for all 38 categories. Its date stream
+remains open. The SDL overlay has automated
 coverage of its coordinate and palette inputs, with visual verification
 still pending.
 

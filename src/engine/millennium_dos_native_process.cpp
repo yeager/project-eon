@@ -46,6 +46,13 @@ bool is_millennium_dos_home_order_text_transition(
     if (prior.next_instruction == 0x76e8 && prior.next_target == 0xb145 && prior.cx == 0xb145)
         return no_stream(prior) && no_stream(next) && next.next_instruction == 0xaebd
             && next.next_target == 0x0666 && next.ax == 0x3b && object(next.si) && category(next.cx);
+    // $af10 advances SI to the value fields. The admitted type-six
+    // fields are 45 and 0, so $af1f branches to $af28.
+    if (prior.next_instruction == 0xaf0e && !prior.next_target && object(prior.si)
+        && category(prior.cx) && prior.ax == (prior.cx & 0x3fU)
+        && no_stream(prior) && no_stream(next) && next.next_instruction == 0xaf28
+        && !next.next_target && next.ax == 0x6c && next.dx == 45
+        && next.si == prior.si + 0x10U && next.cx == prior.cx) return true;
     if (!object(prior.si) || !category(prior.cx) || next.si != prior.si || next.cx != prior.cx)
         return false;
     // The host services the complete type-six object stream on a private
