@@ -258,6 +258,9 @@ int main() {
                 || (definition.source_language == "fr" && definition.id == "deuteros.amiga.production.status-empty-french"
                     && definition.source_offset == 0x14817 && definition.source_size == 4
                     && definition.original_text == "Vide" && definition.canonical_english == "Empty")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.production.send-team-to-bay-german"
+                    && definition.source_offset == 0x169b0 && definition.source_size == 24
+                    && definition.original_text == "Team zum Hangar schicken" && definition.canonical_english == "Send Team To Bay")
                 || (definition.source_language == "fr" && definition.id == "deuteros.amiga.production.status-none-french"
                     && definition.source_offset == 0x13a76 && definition.source_size == 5
                     && definition.original_text == "N}ant" && definition.canonical_english == "None")

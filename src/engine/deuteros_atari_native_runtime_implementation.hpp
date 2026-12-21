@@ -58,7 +58,7 @@ struct DeuterosAtariNativeRuntime::State {
     std::optional<PostWaitExitProgress> post_wait_exit;
     std::optional<AtariPostWaitReload> post_wait_reload;
     std::optional<AtariState0LeftSelection> state0_left_pending;
-    std::optional<AtariState0LeftReload> state0_left_reload;
+    std::vector<std::uint8_t> left_reload_prefix;
     std::optional<DeuterosAtariPsgControl> psg_control;
     // $14a34 advances by four 200 Hz units for each installed VBL.
     std::uint32_t clock_200hz = 0;
@@ -196,30 +196,32 @@ bool DeuterosAtariNativeRuntime::begin(std::span<const std::uint8_t> disk, std::
 bool DeuterosAtariNativeRuntime::advance() {
     if (!state_ || !snapshot_ || !state_->initial_payload)
         return false;
-    if (state_->state0_left_reload) return false;
+    if (snapshot_->required_workspace_address) return false;
     const auto now = std::chrono::steady_clock::now();
     if (now < state_->next_tick) return false;
     if (state_->state0_left_pending) {
         // $151a2 is zero in selection 0. $139c8 skips the sound fade,
         // waits one VBL, removes $14a8e and restores the IKBD at $13790.
         // $137ae remains zero, so $13c48 skips the secondary-screen clear.
-        // The $17706 return writes only stack and memory overwritten by
-        // selector 5's reload. It leaves the visible framebuffer unchanged.
+        // The $17706 return precedes selector 5's reload.
         auto& irq = state_->interrupt_memory;
         if (state_->vbl.slot_4 != 0x14a8e || !irq.active_13560
             || irq.vector_118 != 0x135a6 || irq.sequence == UINT64_MAX
             || snapshot_->presentation_revision == UINT64_MAX) return false;
-        auto reload = reload_atari_state0_left(state_->disk, *state_->state0_left_pending,
-            0xb000, 0x71100);
-        if (!reload || state_->back_screen.size() != 32000) return false;
+        // $1f52 reads $b400 bytes to $b000, then $1f70 copies live
+        // $57a00 RAM to $b006. This runtime does not yet own that RAM.
+        const auto prefix = read_deuteros_atari_physical_raw_range(state_->disk, 0x55800, 0xb400);
+        if (!prefix || to_hex(sha256(*prefix)) !=
+            "1c42e16455e63f5085253d65ead2e209a086cb07f084760010e6466899f9d391"
+            || state_->back_screen.size() != 32000) return false;
         auto back = state_->back_screen;
-        std::copy_n(reload->intro_memory.begin(), back.size(), back.begin());
+        std::copy_n(prefix->begin(), back.size(), back.begin());
         const auto& visible = state_->video.physical_screen == 0xb000 ? back : state_->front_screen;
         auto frame = decode_atari_st_colour_frame(AtariStColourMode::low, visible,
             state_->palette_memory.display_palette);
         if (!frame) return false;
         state_->back_screen = std::move(back);
-        state_->state0_left_reload = std::move(reload);
+        state_->left_reload_prefix = *prefix;
         state_->state0_left_pending.reset();
         state_->vbl.slot_4 = 0;
         state_->clock_200hz += 4U;
@@ -228,7 +230,9 @@ bool DeuterosAtariNativeRuntime::advance() {
         irq.keyboard_commands = {0x80, 0};
         ++irq.sequence;
         snapshot_->frame = std::move(*frame);
-        snapshot_->stop_before_address = 0xb000;
+        snapshot_->stop_before_address = 0x1f70;
+        snapshot_->required_workspace_address = 0x57a00;
+        snapshot_->required_workspace_bytes = 0x9392;
         ++snapshot_->presentation_revision;
         return true;
     }

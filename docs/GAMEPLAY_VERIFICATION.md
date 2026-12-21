@@ -101,8 +101,10 @@ reloads the intro. Execution stops at the reloaded intro entry. PSG audio
 synthesis remains unverified. The host delivers one virtual VBL per frame,
 with four 200 Hz clock units per VBL.
 The selection-zero left path separately restores the virtual input vector and
-uses loader selector 5. Its live test reaches the reloaded entry. The source's
-last drawing call writes only stack and memory overwritten by that reload.
+uses loader selector 5. The live path stops at the copy from `$57a00` to
+`$b006` until the runtime owns that RAM. The bounded reload is tested
+separately with distinct workspace bytes. The source's last drawing call
+writes only stack and memory overwritten by that reload.
 
 Millennium DOS has bounded target selection, EGA screen save and restore,
 and command-home order transitions. The tests exercise these with

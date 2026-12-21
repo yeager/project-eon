@@ -1233,3 +1233,6 @@ msgstr "Kontakt crazylazycamel."
 
 msgid "by any factory"
 msgstr "av enhver fabrikk"
+
+msgid "Send Team To Bay"
+msgstr "Send teamet til hangaren"

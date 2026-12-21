@@ -1233,3 +1233,6 @@ msgstr "Neem contact op met crazylazycamel."
 
 msgid "by any factory"
 msgstr "door elke fabriek"
+
+msgid "Send Team To Bay"
+msgstr "Stuur team naar de hangar"

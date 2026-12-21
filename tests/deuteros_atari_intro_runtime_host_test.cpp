@@ -110,9 +110,16 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
     assert(exiting && exiting->sequence == 84 && exiting->stop_before_address == 0x139f2);
     std::this_thread::sleep_for(std::chrono::milliseconds(25));
     static_cast<void>(host.drive_active_native_session());
-    const auto reloaded = host.deuteros_atari_native_snapshot();
-    assert(reloaded && reloaded->sequence == 84 && reloaded->stop_before_address == 0xb000
-        && reloaded->presentation_revision > exiting->presentation_revision);
+    const auto blocked = host.deuteros_atari_native_snapshot();
+    assert(blocked && blocked->sequence == 84 && blocked->stop_before_address == 0x1f70
+        && blocked->required_workspace_address == 0x57a00
+        && blocked->required_workspace_bytes == 0x9392
+        && blocked->presentation_revision > exiting->presentation_revision);
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+    static_cast<void>(host.drive_active_native_session());
+    const auto still_blocked = host.deuteros_atari_native_snapshot();
+    assert(still_blocked && still_blocked->stop_before_address == 0x1f70
+        && still_blocked->presentation_revision == blocked->presentation_revision);
     host.begin_source_revocation();
     assert(!host.deuteros_atari_native_snapshot() && !host.begin_deuteros_atari_native());
     host.finish_source_revocation();

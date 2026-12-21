@@ -48,16 +48,19 @@ struct AtariState0LeftReload {
     std::vector<std::uint8_t> intro_memory;
 };
 
-// $1ec0 dispatches selector 5 to $1f52. Its first read, intermediate
-// copy and second read differ from selector 1's single contiguous read.
-// The second read overwrites the intermediate destination. Return before
+// $1ec0 dispatches selector 5 to $1f52. After the first read, the
+// source copies live RAM from $57a00 to $b006. The second read starts
+// at $16400 and does not overwrite that destination. Return before
 // executing $b000, with the source's D0 selector preserved.
 [[nodiscard]] inline std::optional<AtariState0LeftReload> reload_atari_state0_left(
     std::span<const std::uint8_t> disk, const AtariState0LeftSelection& selection,
-    std::uint32_t screen_25f0, std::uint32_t screen_25f4) {
+    std::uint32_t screen_25f0, std::uint32_t screen_25f4,
+    std::span<const std::uint8_t> workspace_57a00) {
+    constexpr std::size_t copy_size = 0x9392;
     if (!selection.generation || selection.branch != 0x13a96 || selection.loader_selection != 5
         || selection.boot_signature != 0x4452f018 || screen_25f0 != 0xb000
-        || screen_25f4 != 0x71100 || disk.size() != DeuterosAtariDisk::standard_size
+        || screen_25f4 != 0x71100 || workspace_57a00.size() != copy_size
+        || disk.size() != DeuterosAtariDisk::standard_size
         || to_hex(sha256(disk)) != "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee")
         return std::nullopt;
     const auto loader = read_deuteros_atari_physical_raw_range(disk, 0x2400, 0x1200);
@@ -68,13 +71,10 @@ struct AtariState0LeftReload {
         || to_hex(sha256(*first)) != "1c42e16455e63f5085253d65ead2e209a086cb07f084760010e6466899f9d391"
         || to_hex(sha256(*second)) != "52f447140cf8405119cd0420def9c9a991074f0ebd68df43028bc3e7f61473ad")
         return std::nullopt;
-    constexpr std::size_t copy_offset = 0x57a00 - 0xb000, copy_size = 0x9392;
     std::vector<std::uint8_t> memory(0x57c00);
     std::copy(first->begin(), first->end(), memory.begin());
-    std::copy_n(memory.begin() + 6, copy_size, memory.begin() + copy_offset);
+    std::copy(workspace_57a00.begin(), workspace_57a00.end(), memory.begin() + 6);
     std::copy(second->begin(), second->end(), memory.begin() + 0xb400);
-    if (to_hex(sha256(memory)) != "b061fc3353dd9636ebed54a8cf82610cb96497e349dc4b54fac8c01883559ed7")
-        return std::nullopt;
     return AtariState0LeftReload{selection.generation, 0xb000, 5, 78, copy_size, std::move(memory)};
 }
 

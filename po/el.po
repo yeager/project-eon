@@ -1194,3 +1194,6 @@ msgstr "Επικοινώνησε με τον crazylazycamel."
 
 msgid "by any factory"
 msgstr "από οποιοδήποτε εργοστάσιο"
+
+msgid "Send Team To Bay"
+msgstr "Αποστολή ομάδας στον χώρο"

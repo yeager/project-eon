@@ -1183,3 +1183,6 @@ msgstr "اتصل بـ crazylazycamel."
 
 msgid "by any factory"
 msgstr "بواسطة أي مصنع"
+
+msgid "Send Team To Bay"
+msgstr "إرسال الفريق إلى الحظيرة"

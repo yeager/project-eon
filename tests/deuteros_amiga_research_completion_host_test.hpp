@@ -96,6 +96,23 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host) {
     if (!production || !production->native_production_entry)
         throw std::runtime_error("Deuteros Production after Research completion unavailable");
     send(Kind::mouse_button_up, 32, 96);
+    const auto check_overlay = [&](const std::string& expected) {
+        const auto surface = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
+        if (!surface || !std::ranges::any_of(surface->text_overlays, [&](const auto& text) {
+            return text.utf8 == expected;
+        })) throw std::runtime_error("Deuteros Production translation missing: " + expected);
+    };
+    send(Kind::mouse_motion, 160, 157);
+    check_overlay("Skicka team till dockan");
+    send(Kind::mouse_button_down, 160, 157);
+    if (word_at(0x19dc6) != 0 || word_at(0x19e4a) != 0)
+        throw std::runtime_error("Deuteros Production empty-team click changed the queue");
+    const auto clicked = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!clicked || !clicked->native_earth_city_input_gate
+        || clicked->native_earth_city_input_gate->boundary != DeuterosAmigaEarthCityInputBoundary::waiting_for_release
+        || word_at(0x1ffd8) >> 8U != 0)
+        throw std::runtime_error("Deuteros Production click did not reach its release wait");
+    send(Kind::mouse_button_up, 160, 157);
 }
 
 } // namespace eon::test

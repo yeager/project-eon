@@ -1221,3 +1221,6 @@ msgstr "Свяжитесь с crazylazycamel."
 
 msgid "by any factory"
 msgstr "на любом заводе"
+
+msgid "Send Team To Bay"
+msgstr "Отправить команду в ангар"

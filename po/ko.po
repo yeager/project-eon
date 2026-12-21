@@ -1222,3 +1222,6 @@ msgstr "crazylazycamel에게 연락하세요."
 
 msgid "by any factory"
 msgstr "어느 공장에서나"
+
+msgid "Send Team To Bay"
+msgstr "팀을 격납고로 보내기"

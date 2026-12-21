@@ -1234,3 +1234,6 @@ msgstr "Kontakta crazylazycamel."
 
 msgid "by any factory"
 msgstr "av valfri fabrik"
+
+msgid "Send Team To Bay"
+msgstr "Skicka team till dockan"

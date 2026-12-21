@@ -2564,13 +2564,22 @@ The sixth vector (`$1f52`) makes two further static calls to `$70030`.
 `build_deuteros_atari_state5_raw_load_plan` records its first as ten complete
 nine-sector reads from Disk 1 `+$55800` (length `$b400`) to `$b000`, SHA-256
 `9659b21315e5c0528020be0b41eb75d57428f41b3b632fabfebe16d34038d298`.
-It then copies `$9393` bytes from RAM `$57a00` to `$b006` before the second
+It then copies `$9392` bytes from RAM `$57a00` to `$b006` before the second
 static raw plan: 68 complete nine-sector reads from Disk 1 `+$60c00` (length
 `$4c800`) to `$16400`, SHA-256
 `6b3e27702649ac201c4ecf92ad54f40656fd4d8633fadf5790014da34ce03ac6`.
 These are preserved instruction/dataflow facts only; they do not authorize
 Project Eon to select vector 5, perform its runtime callbacks, or infer title
 or game semantics for the loaded bytes.
+
+The bounded selector-5 reload requires the caller's live `$57a00` workspace
+of exactly `$9392` bytes. The source at `$1f70..$1f86` copies from
+`$57a00` to `$b006` after the first read and before the second. The second
+read starts at `$16400`, leaving that copy intact. The former projection
+reversed the copy and its full-memory hash did not represent the source
+operation. The test uses distinct source bytes solely to verify copy
+direction and bounds. The native runtime stops before `$1f70` when the
+live workspace is unavailable.
 
 The two vector-5 reads are physically contiguous (`+$55800..+$60c00` then
 `+$60c00..+$ad400`) and together form the first `$57c00` bytes of the separate
@@ -20446,6 +20455,14 @@ names at $17110 and $1711d are bound to the Disk 1 SHA-256
 Chart labels and the factory label have separate hash-addressed keys.
 The live English path reached Research progress 100 and returned to
 Production navigation. Full campaign playability remains unverified.
+
+The Production native deselect rectangle at $2165c selects identity $ad
+and descriptor index 60. The owned hover path draws the label at ADF
+$780c3 (German $169b0) through $22484. A left click on an empty team
+follows $25074, clears the sprite and returns through $22390. Release
+resumes the unchanged selector at $2265c. A live original-media test
+exercises this path after the 256-turn Research scenario. Other hit
+rectangles and occupied-team actions remain unverified.
 
 The isolated Atari selector-2 exchange verifies the $1bf96 JSR operand
 at $1bf94, the $12036 guard, the fresh-key polling path and the Disk 2

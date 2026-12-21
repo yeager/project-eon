@@ -608,6 +608,12 @@ streams and CRCs, and fingerprints all 67 contained assets. The verified corpus
 contains 17 Amiga ADF images, 18 Atari ST images and both English and Spanish
 DOS data for Millennium 2.2.
 
+The verified Deuteros Amiga path reaches Production after a complete Research
+turn sequence and supports the source-bound empty-team hover and click.
+Deuteros Atari's left reload stops when its required live RAM is unavailable.
+Full campaigns remain unverified. See [gameplay verification](docs/GAMEPLAY_VERIFICATION.md)
+for the tested boundaries.
+
 The out-of-scope Spanish Millennium floppy is opened only by the preservation
 scanner as a native FAT12 filesystem. Its 39 genuine root files can be listed
 and read through validated cluster chains; integration tests lock the

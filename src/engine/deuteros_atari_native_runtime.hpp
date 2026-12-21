@@ -22,6 +22,9 @@ struct DeuterosAtariNativeRuntimeSnapshot {
     // Changes whenever the displayed pixels change, including source
     // palette fades while the game frame counter remains fixed.
     std::uint64_t presentation_revision = 1;
+    // Nonzero when source execution needs previously owned virtual RAM.
+    std::uint32_t required_workspace_address = 0;
+    std::uint32_t required_workspace_bytes = 0;
 };
 
 // Owns the virtual state reached through the physical raw-track loader.

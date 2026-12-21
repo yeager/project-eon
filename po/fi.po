@@ -1194,3 +1194,6 @@ msgstr "Ota yhteyttä: crazylazycamel."
 
 msgid "by any factory"
 msgstr "millä tahansa tehtaalla"
+
+msgid "Send Team To Bay"
+msgstr "Lähetä tiimi hangaariin"

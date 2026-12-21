@@ -1233,3 +1233,6 @@ msgstr "crazylazycamel ile iletişime geç."
 
 msgid "by any factory"
 msgstr "herhangi bir fabrikada"
+
+msgid "Send Team To Bay"
+msgstr "Ekibi hangara gönder"

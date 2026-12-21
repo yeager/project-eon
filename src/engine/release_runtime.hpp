@@ -85,6 +85,7 @@
 #include "engine/deuteros_amiga_news_wait_action_return_eon.hpp"
 #include "engine/deuteros_amiga_training_entry_eon.hpp"
 #include "engine/deuteros_amiga_production_entry_eon.hpp"
+#include "engine/deuteros_amiga_production_click_eon.hpp"
 #include "engine/deuteros_amiga_production_palette_eon.hpp"
 #include "engine/deuteros_amiga_production_first_view_eon.hpp"
 #include "engine/deuteros_amiga_production_second_view_eon.hpp"
@@ -2781,6 +2782,9 @@ private:
     std::optional<DeuterosAmigaNewsActionWaitEonResult> deuteros_amiga_news_action_wait_;
     std::optional<DeuterosAmigaTrainingEntryEonResult> deuteros_amiga_training_entry_;
     std::optional<DeuterosAmigaProductionEntryPrefixEon> deuteros_amiga_production_entry_;
+    std::optional<DeuterosAmigaProductionNativeHitEon> deuteros_amiga_production_native_hit_;
+    std::optional<DeuterosAmigaProductionDeselectHighlightEon> deuteros_amiga_production_deselect_highlight_;
+    std::optional<DeuterosAmigaProductionDeselectEon> deuteros_amiga_production_deselect_;
     std::optional<DeuterosAmigaProductionPaletteEonResult> deuteros_amiga_production_palette_;
     std::optional<DeuterosAmigaProductionFirstViewEon> deuteros_amiga_production_first_view_;
     std::optional<DeuterosAmigaProductionSecondViewEon> deuteros_amiga_production_second_view_;

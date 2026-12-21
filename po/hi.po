@@ -1183,3 +1183,6 @@ msgstr "crazylazycamel से संपर्क करें।"
 
 msgid "by any factory"
 msgstr "किसी भी कारखाने द्वारा"
+
+msgid "Send Team To Bay"
+msgstr "टीम को हैंगर में भेजें"

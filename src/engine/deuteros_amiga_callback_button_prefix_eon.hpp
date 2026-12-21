@@ -24,7 +24,7 @@ struct DeuterosAmigaCallbackButtonPrefixEonResult {
 advance_deuteros_amiga_callback_button_prefix_owned(
     std::uint64_t generation, std::uint32_t stop_before_address,
     std::uint64_t host_event_count, NativeRuntimeMemory& memory,
-    bool research_descriptor_coordinates = false) {
+    bool research_descriptor_coordinates = false, bool production_coordinates = false) {
     DeuterosAmigaCallbackButtonPrefixEonResult result;
     const auto digest = [&memory](std::uint32_t address, std::size_t count) -> std::string {
         const auto bytes = memory.read_linear_range(address, count);
@@ -42,9 +42,13 @@ advance_deuteros_amiga_callback_button_prefix_owned(
     // viewport. Admit that range only while its own descriptor is installed.
     const bool descriptor_position = research_descriptor_coordinates && x && y
         && *x >= 548 && *x < 611 && *y >= 26 && *y < 154 && read(0x222b2, 4) == 0x21684;
-    const bool viewport_position = !research_descriptor_coordinates && x && y && *x < 320 && *y < 200;
+    const bool production_position = production_coordinates && !research_descriptor_coordinates && x && y
+        && *x >= 336 && *x < 384 && *y >= 163 && *y < 179 && read(0x222b2, 4) == 0x2165c
+        && read(0x22d34, 2) == 4 && read(0x22292, 4) == 173 && read(0x2229e, 2) == 60;
+    const bool viewport_position = !research_descriptor_coordinates && !production_coordinates
+        && x && y && *x < 320 && *y < 200;
     if (!generation || stop_before_address != 0x222cc || !host_event_count
-        || !input || !(*input & 1U) || (!descriptor_position && !viewport_position)) {
+        || !input || !(*input & 1U) || (!descriptor_position && !viewport_position && !production_position)) {
         result.error = "Deuteros left-button prefix lacks owned input or coordinates";
         return result;
     }

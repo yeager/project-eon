@@ -1195,3 +1195,6 @@ msgstr "Contactez crazylazycamel."
 
 msgid "by any factory"
 msgstr "par n’importe quelle usine"
+
+msgid "Send Team To Bay"
+msgstr "Envoyer l’équipe au hangar"
