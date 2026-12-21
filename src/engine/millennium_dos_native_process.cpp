@@ -2072,6 +2072,25 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
     const MillenniumDosPostGxSequenceCheckpoint& checkpoint) {
     if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_) {
         const auto& prior = *post_gx_sequence_;
+        if (prior.base_occupied_phase == 2 || prior.base_occupied_phase == 3) {
+            const bool linked = prior.map_navigation && prior.cx == 0x8528
+                && checkpoint.generation == prior.generation && checkpoint.game_segment == prior.game_segment
+                && checkpoint.eon_owned && !checkpoint.original_execution_observed
+                && checkpoint.map_navigation && checkpoint.cx == prior.cx;
+            const bool converted = prior.base_occupied_phase == 2 && prior.next_instruction == 0x5b6c
+                && prior.next_target == 0x47c6 && checkpoint.base_occupied_phase == 3
+                && checkpoint.next_instruction == 0x5b82 && checkpoint.next_target == 0x0124
+                && checkpoint.ax == 0x1b && checkpoint.si == prior.si + 4U;
+            const bool returned = prior.base_occupied_phase == 3 && prior.next_instruction == 0x5b82
+                && prior.next_target == 0x0124 && prior.ax == 0x1b && !checkpoint.base_occupied_phase
+                && checkpoint.next_instruction == 0x85a5 && !checkpoint.next_target && checkpoint.ax <= 7
+                && checkpoint.si == prior.si && checkpoint.remaining >= 1 && checkpoint.remaining <= 8
+                && checkpoint.dx == 0xb1U - checkpoint.remaining;
+            if (!linked || (!converted && !returned))
+                throw std::runtime_error("Rejected detached base occupied display");
+            post_gx_sequence_ = checkpoint;
+            return;
+        }
         if (prior.map_navigation && prior.cx == 0x8528 && prior.next_instruction == 0x8562
             && prior.next_target == 0x068a && checkpoint.generation == prior.generation
             && checkpoint.game_segment == prior.game_segment && checkpoint.eon_owned

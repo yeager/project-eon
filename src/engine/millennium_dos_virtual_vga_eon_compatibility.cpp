@@ -292,7 +292,7 @@ MillenniumDosVirtualVgaEonCompatibilityService::execute_ega_post_gx_aligned_copy
         || state.original_bios_observed || state.current_mode != 0x0e
         || state.ega_mode_register_profile != MillenniumDosVirtualVgaEonModeRegisterProfile::ega_mode_0e_reference_defaults
         || (state.ega_mode_graphics_controller_known_mask & required) != required
-        || gc[1] != 0 || (gc[5] & 3U) != 0 || gc[8] != 0xff || writes.size() < 12
+        || gc[1] != 0 || (gc[5] & 3U) != 0 || gc[8] != 0xff || writes.size() < 10
         || writes.size() > 8U + 12U * 65535U
         || state.ega_graphics_controller_write_count > std::numeric_limits<std::uint64_t>::max() - writes.size()) {
         result.error = "Eon EGA aligned copy requires known write-mode-zero device state";
@@ -314,6 +314,46 @@ MillenniumDosVirtualVgaEonCompatibilityService::execute_ega_post_gx_aligned_copy
         const std::uint16_t port, const std::uint16_t value) {
         return writes[i].instruction == instruction && writes[i].port == port && writes[i].value == value;
     };
+    if (matches(0, 0x108c, 0x03c4, 0x0f02)) {
+        if (writes.size() != 11 || driver[0x108c] != 0xef || driver[0x1092] != 0xef
+            || driver[0x10fe] != 0xef || driver[0x1102] != 0xef || driver[0x1120] != 0xef
+            || driver[0x1028] != 0xef || driver[0x102c] != 0xef || driver[0x1032] != 0xef
+            || !matches(1, 0x1092, 0x03ce, 0x0803) || !matches(2, 0x10fe, 0x03ce, 0x1003)
+            || !matches(3, 0x1102, 0x03ce, 0xff08) || !matches(8, 0x1028, 0x03ce, 0)
+            || !matches(9, 0x102c, 0x03ce, 0xff08) || !matches(10, 0x1032, 0x03c4, 0x0f02)) {
+            result.error = "Eon EGA shifted masked sprite port sequence differs"; return result;
+        }
+        for (unsigned plane = 0; plane < 4; ++plane)
+            if (!matches(4U + plane, 0x1120, 0x03c4, static_cast<std::uint16_t>(((1U << plane) << 8U) | 2U))) {
+                result.error = "Eon EGA shifted masked sprite plane differs"; return result;
+            }
+    } else if (matches(0, 0x0f72, 0x03c4, 0x0f02)) {
+        // $0e9b full-byte masked sprite. The mask pass is followed by
+        // four plane passes, each with a bit-mask write for every row.
+        if (writes.size() < 14 || (writes.size() - 10U) % 4U || (writes.size() - 10U) / 4U > 200U
+            || driver[0x0f72] != 0xef || driver[0x0f78] != 0xef || driver[0x0fba] != 0xef
+            || driver[0x0fd4] != 0xef || driver[0x0fe4] != 0xef || driver[0x1028] != 0xef
+            || driver[0x102c] != 0xef || driver[0x1032] != 0xef
+            || !matches(1, 0x0f78, 0x03ce, 0x0803) || !matches(2, 0x0fba, 0x03ce, 0x1003)) {
+            result.error = "Eon EGA masked sprite port prefix differs from the admitted route";
+            return result;
+        }
+        const auto rows = (writes.size() - 10U) / 4U;
+        std::size_t cursor = 3;
+        for (unsigned plane = 0; plane < 4; ++plane) {
+            if (!matches(cursor++, 0x0fd4, 0x03c4, static_cast<std::uint16_t>(((1U << plane) << 8U) | 2U))) {
+                result.error = "Eon EGA masked sprite plane selection differs"; return result;
+            }
+            for (std::size_t row = 0; row < rows; ++row)
+                if (!matches(cursor++, 0x0fe4, 0x03ce, 0xff08)) {
+                    result.error = "Eon EGA masked sprite row differs"; return result;
+                }
+        }
+        if (!matches(cursor++, 0x1028, 0x03ce, 0x0003) || !matches(cursor++, 0x102c, 0x03ce, 0xff08)
+            || !matches(cursor++, 0x1032, 0x03c4, 0x0f02) || cursor != writes.size()) {
+            result.error = "Eon EGA masked sprite cleanup differs"; return result;
+        }
+    } else {
     const bool sprite_xor = matches(0, 0x08ce, 0x03ce, 0x1803);
     std::size_t row_writes = 1;
     if (sprite_xor) {
@@ -382,6 +422,7 @@ MillenniumDosVirtualVgaEonCompatibilityService::execute_ega_post_gx_aligned_copy
                 return result;
             }
         }
+    }
     }
     auto next = state;
     for (const auto& write : writes) {

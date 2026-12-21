@@ -159,6 +159,63 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host) {
             + " mode=" + std::to_string(word(0x22d34))
             + " effort/fraction=" + std::to_string(word(0x19dca))
             + " countdown=" + std::to_string(word(0x1c396)));
+
+    // Completion clears the active project, so a second unit needs a new
+    // Production order through the same live controls.
+    send(Kind::mouse_button_up, 32, 24);
+    for (unsigned click = 0; click < 2; ++click) {
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+    }
+    send(Kind::mouse_motion, 32, 96);
+    send(Kind::mouse_button_down, 32, 96);
+    const auto reentered = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!reentered || !reentered->native_production_entry
+        || !reentered->native_production_status_layout_return
+        || reentered->native_production_status_layout_return->status_word != 2)
+        throw std::runtime_error("Completed Production team reentry unavailable");
+    send(Kind::mouse_button_up, 32, 96);
+    const auto first_count = word(0x19daa) & 0xffU;
+    unsigned next_slot = 0;
+    while (next_slot < 32 && word(0x19e12U + next_slot * 2U) != 6) ++next_slot;
+    if (next_slot == 32) throw std::runtime_error("Completed project absent from Production");
+    const auto next_x = static_cast<std::uint16_t>(266U + (next_slot / 16U) * 16U);
+    const auto next_y = static_cast<std::uint16_t>(12U + (next_slot % 16U) * 8U);
+    send(Kind::mouse_motion, next_x, next_y);
+    send(Kind::mouse_button_down, next_x, next_y);
+    send(Kind::mouse_button_up, next_x, next_y);
+    if (word(0x19dc8) != 0x0106 || word(0x19dc6) != 2
+        || (word(0x19daa) & 0xffU) != first_count)
+        throw std::runtime_error("Second Production order did not start: progress="
+            + std::to_string(word(0x19dc8)) + " team=" + std::to_string(word(0x19dc6))
+            + " count=" + std::to_string(word(0x19daa) & 0xffU)
+            + " packed=" + std::to_string(word(0x19dee)));
+    send(Kind::mouse_motion, 8, 64);
+    send(Kind::mouse_button_down, 8, 64);
+    send(Kind::mouse_button_up, 8, 64);
+    send(Kind::mouse_motion, 32, 24);
+    send(Kind::mouse_button_down, 32, 24);
+    bool second_produced = false;
+    for (unsigned turn = 0; turn < 300 && !second_produced; ++turn) {
+        for (unsigned pulse = 0; pulse < 64; ++pulse) {
+            const auto tick = host.tick_deuteros_amiga_vblank(generation);
+            if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                throw std::runtime_error("Second Production VBL: " + tick.error);
+        }
+        second_produced = (word(0x19daa) & 0xffU) != first_count;
+        if (!second_produced) {
+            send(Kind::mouse_button_up, 32, 24);
+            send(Kind::mouse_motion, 32, 24);
+            send(Kind::mouse_button_down, 32, 24);
+            send(Kind::mouse_button_up, 32, 24);
+            send(Kind::mouse_motion, 32, 24);
+            send(Kind::mouse_button_down, 32, 24);
+        }
+    }
+    if (!second_produced || word(0x19dc8) != 0 || (word(0x19daa) & 0xffU) != first_count + 1U
+        || (word(0x19dee) & 0x0fU) != 0)
+        throw std::runtime_error("Second Production unit did not complete");
 }
 
 } // namespace eon::test

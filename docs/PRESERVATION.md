@@ -20866,10 +20866,15 @@ status layouts for progress 1, 2 and 3 are admitted. Progress 4 enters
 $23330 before another status draw. The project 6 completion increments the
 counter at $19dab, clears the active stage and packed nibble, and follows
 the bounded mode-4 display return through $250e0 to $23418.
-The host test observes the first completed unit. Further production orders,
-other team records and a complete campaign remain unverified.
+The host test observes the first completed unit and reopens the team through
+the live controls. The empty-project status at $100 is admitted before the
+second order. The second unit completes and increments the counter again.
+Other team records and a complete campaign remain unverified.
 
 The Millennium DOS occupied base-slot fixture follows $8562 through the
 number and object name, then $5b05/$44a6 through the verified GX decoder.
-The result stops at $5b6c/$47c6. The actual live route to an occupied slot
-and masked display conversion remain unverified.
+The result reaches $5b6c/$47c6. The coordinate conversion and masked EGA copy
+are bounded for the admitted aligned and unaligned cases. Real-media fixtures
+check the converted coordinates and four-plane writes. Clipping and palette
+changes remain outside this path. The live route to an occupied slot remains
+unverified.

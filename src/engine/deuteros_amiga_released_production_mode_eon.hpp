@@ -32,8 +32,27 @@ advance_deuteros_amiga_released_production_mode(
     out.returned = advance_deuteros_amiga_production_status_return(view, out.prefix, out.render, graphics, next);
     if (!out.returned.accepted) return fail(out.returned.error);
     out.field = advance_deuteros_amiga_production_status_field(out.prefix, out.returned, graphics, next);
-    if (!out.field.accepted || out.field.table_index != 0x79)
+    if (!out.field.accepted || (out.field.table_index != 0x79 && out.field.table_index != 0x100))
         return fail(out.field.error.empty() ? "Production turn first field differs" : out.field.error);
+    if (out.field.table_index == 0x100) {
+        out.text = advance_deuteros_amiga_production_status_initial_empty_text(out.field, out.returned, graphics, next);
+        if (!out.text.accepted) return fail(out.text.error);
+        out.graphics = advance_deuteros_amiga_production_status_graphics(out.text, graphics, next);
+        if (!out.graphics.accepted) return fail(out.graphics.error);
+        out.layout = advance_deuteros_amiga_production_status_layout(out.text, out.graphics, next);
+        if (!out.layout.accepted) return fail(out.layout.error);
+        out.layout_graphics = advance_deuteros_amiga_production_status_layout_graphics(out.layout, graphics, next);
+        if (!out.layout_graphics.accepted) return fail(out.layout_graphics.error);
+        out.layout_return = advance_deuteros_amiga_production_status_layout_return(out.layout_graphics, graphics, next);
+        if (!out.layout_return.accepted) return fail(out.layout_return.error);
+        if (out.layout_return.branch != DeuterosAmigaProductionStatusLayoutBranchEon::indexed)
+            return fail("Production turn empty project lacks its indexed team");
+        out.named = project_production_named_team(out.layout_return, graphics, next);
+        if (!out.named.accepted) return fail(out.named.error);
+        memory = std::move(next);
+        out.accepted = true;
+        return out;
+    }
     out.control = advance_deuteros_amiga_production_status_control(out.field, graphics, next);
     if (!out.control.accepted) return fail(out.control.error);
     out.glyph = advance_deuteros_amiga_production_status_glyph(out.control, graphics, next);

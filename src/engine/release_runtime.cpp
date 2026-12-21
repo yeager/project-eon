@@ -157,6 +157,8 @@
 #include "engine/millennium_dos_empty_base_slot_click.hpp"
 #include "engine/millennium_dos_base_probe_detail.hpp"
 #include "engine/millennium_dos_base_occupied_sprite.hpp"
+#include "engine/millennium_dos_base_occupied_mask.hpp"
+#include "engine/millennium_dos_base_occupied_aligned.hpp"
 #include "engine/millennium_dos_research_object_map_select.hpp"
 #include "engine/millennium_dos_command_list_hit.hpp"
 #include "engine/millennium_dos_command_icon_conversion.hpp"
@@ -12956,8 +12958,47 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                     }
                     if (process->state == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared) {
                         if (process->post_gx_sequence && process->post_gx_sequence->base_occupied_phase == 2) {
-                            result.error = "Base occupied sprite requires the owned $47c6 coordinate conversion";
-                            return result;
+                            if (!process->post_gx_record_render || !native_runtime_memory_ || !active_media_) {
+                                result.error = "Base mask lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Base mask lacks admitted game"; return result; }
+                            const auto step = convert_millennium_dos_base_occupied_mask(*game, *native_runtime_memory_,
+                                *process->post_gx_sequence, *process->post_gx_record_render);
+                            if (!step.accepted) { result.error = step.error; return result; }
+                            auto memory = *native_runtime_memory_;
+                            const auto applied = memory.apply(step.effects);
+                            if (!applied.accepted) { result.error = applied.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->base_occupied_phase == 3) {
+                            if (!process->post_gx_record_render || !process->startup_allocations_eon_checkpoint
+                                || !native_runtime_memory_ || !active_media_ || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                result.error = "Base masked sprite lacks owned services"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !driver) { result.error = "Base masked sprite lacks admitted media"; return result; }
+                            auto memory = *native_runtime_memory_;
+                            auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
+                            const auto drawn = draw_millennium_dos_base_occupied_aligned(*game, *driver, memory,
+                                vga.checkpoint(), text.mode_file_int93_handler_segment, *process->post_gx_sequence,
+                                *process->post_gx_record_render);
+                            if (!drawn.sequence.accepted) { result.error = drawn.sequence.error; return result; }
+                            const auto ports = vga.execute_ega_post_gx_aligned_copy(*driver,
+                                active_runtime_generation_, drawn.ports);
+                            if (!ports.accepted) { result.error = ports.error; return result; }
+                            const auto applied = memory.apply(drawn.sequence.effects);
+                            if (!applied.accepted) { result.error = applied.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(drawn.sequence.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
+                            result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->command_icon_phase == 4) {
                             result.error = "Command graphic conversion requires the owned $47c6 service";

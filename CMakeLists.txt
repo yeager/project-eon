@@ -1265,6 +1265,7 @@ if(BUILD_TESTING)
         tests/millennium_dos_research_completion_test.cpp
         tests/millennium_dos_research_production_chain_test.cpp
         tests/millennium_dos_base_occupied_gx_test.cpp
+        tests/millennium_dos_base_occupied_aligned_test.cpp
         tests/millennium_dos_research_secondary_clock_test.cpp
         tests/millennium_dos_research_secondary_start_test.cpp
         tests/millennium_dos_research_secondary_rectangle_test.cpp

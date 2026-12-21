@@ -1,6 +1,7 @@
 #include "engine/millennium_dos_base_occupied_sprite.hpp"
 #include "engine/millennium_dos_post_gx_index_setup_eon.hpp"
 #include "engine/millennium_dos_post_gx_record_load_eon.hpp"
+#include "engine/millennium_dos_base_occupied_mask.hpp"
 #include <cassert>
 
 // Original GX and executable with an explicitly owned caller fixture.
@@ -17,12 +18,15 @@ void test_millennium_dos_base_occupied_gx(std::span<const std::uint8_t> game,
             NativeRuntimeByteOrder::little_endian, value});
     };
     for (const auto& [start, count] : {std::pair{0x5a44U, 0x37U}, {0x5b04U, 0x0bU},
-             {0x5b4eU, 0x26U}, {0x47c6U, 3U}, {0x594aU, 6U},
+             {0x5b4eU, 0x47U}, {0x47c6U, 0x12fU}, {0x594aU, 6U},
              {0x5b1fU, 27U}, {0x44a6U, 0xe3U}, {0x4589U, 0x3eU}, {0x45ceU, 0x14cU},
              {0x48f5U, 140U}, {0x053aU, 32U}, {0x0574U, 34U}, {0x0596U, 20U}})
         for (unsigned i = 0; i < count; ++i) put(cs, start + i, game[start - 0x100U + i]);
     for (const auto& [at, value] : {std::pair{0x55aeU, 1U}, {0x105cU, 180U}, {0x105dU, 0U},
-             {0xda05U, 4U}, {0x1046U, 0U}, {0x1047U, 0U}, {0x1048U, 0U}, {0x1049U, 0x60U},
+             {0xda05U, 4U}, {0x4368U, 4U}, {0x434cU, 0U}, {0x434dU, 0U},
+             {0x434eU, 0U}, {0x434fU, 0x90U}, {0x4350U, 0U}, {0x4351U, 0U},
+             {0x4352U, 0xd0U}, {0x4353U, 0x87U},
+             {0x1046U, 0U}, {0x1047U, 0U}, {0x1048U, 0U}, {0x1049U, 0x60U},
              {0x1058U, 0U}, {0x1059U, 0U}, {0x105aU, 0U}, {0x105bU, 0x70U},
              {0x010aU, 0U}, {0x010bU, 0U}, {0x010cU, 0U}, {0x010dU, 0x80U},
              {0x010eU, 0U}, {0x010fU, 0U}, {0x0110U, 0U}, {0x0111U, 0x90U}})
@@ -53,4 +57,21 @@ void test_millennium_dos_base_occupied_gx(std::span<const std::uint8_t> game,
     assert(conversion.accepted && conversion.checkpoint.next_instruction == 0x5b6c
         && conversion.checkpoint.next_target == 0x47c6 && memory.apply(conversion.effects).accepted);
     assert(!prepare_millennium_dos_base_occupied_conversion(game, memory, invalid, rendered.checkpoint).accepted);
+    const auto masked = convert_millennium_dos_base_occupied_mask(game, memory, conversion.checkpoint, rendered.checkpoint);
+    assert(masked.accepted && masked.checkpoint.base_occupied_phase == 3 && masked.checkpoint.ax == 0x1b
+        && masked.checkpoint.next_instruction == 0x5b82 && masked.checkpoint.next_target == 0x124
+        && masked.checkpoint.si == 0x5950 && memory.apply(masked.effects).accepted);
+    for (unsigned col = 0; col < 14; ++col) {
+        for (unsigned group = 0; group < 3; ++group) {
+            unsigned expected = 0;
+            for (unsigned i = 0; i < 4; ++i) {
+                const auto pixel = memory.read_dos_owned_byte(0x8000, col * 12 + group * 4 + i);
+                assert(pixel);
+                if (!*pixel) expected |= 3U << (6U - 2U * i);
+            }
+            assert(memory.read_dos_owned_byte(0x87d0, col * 3 + group) == expected);
+        }
+    }
+    auto wrong = conversion.checkpoint; wrong.base_occupied_phase = 1;
+    assert(!convert_millennium_dos_base_occupied_mask(game, memory, wrong, rendered.checkpoint).accepted);
 }
