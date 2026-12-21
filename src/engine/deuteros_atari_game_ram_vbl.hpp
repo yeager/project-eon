@@ -68,6 +68,8 @@ private:
     friend class AtariStartupMapPrefixProjection;
     friend class AtariStartupRandomProjection;
     friend class AtariStartupFirstMapBlockProjection;
+    friend class AtariStartupPostResourcePrefixProjection;
+    friend class AtariStartupMapContinuationProjection;
 #ifdef EON_ATARI_RAM_TEST_CLOCK
     friend class AtariStartupTestClock;
 #endif
@@ -103,6 +105,7 @@ private:
         retain(0x13f38,84); retain(0x2648a,0x1c);
         retain(0x196b4,0x8000); retain(0x17066,0x26); retain(0x171e4,0xc);
         retain(0x18e6e,0x14);
+        retain(0x18eaa,0x82);
         retain(0x26434,0x176);
         std::fill_n(owned_.begin()+0x1e89a,4,0); // Written by $171b4.
     }
@@ -136,6 +139,8 @@ private:
     bool startup_cursor_projected_ = false;
     bool startup_map_prefix_projected_ = false;
     bool startup_random_seeded_ = false, startup_random_table_prepared_ = false;
+    bool startup_post_resource_prefix_projected_ = false;
+    unsigned startup_map_blocks_completed_ = 0;
 };
 
 // Only the source-proven media writes at $27b62/$27ba6/$27bd6/$27bfa

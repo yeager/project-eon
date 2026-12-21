@@ -108,6 +108,7 @@ public:
             next.store(0x140a2+slot,tile);
         }
         const auto seed=next.word(0x17064);
+        next.startup_map_blocks_completed_=1;
         ram=std::move(next);
         return AtariStartupFirstMapBlockReceipt{0x265aa,count,seed};
     }

@@ -10,6 +10,8 @@
 #include "engine/deuteros_atari_startup_map_prefix.hpp"
 #include "engine/deuteros_atari_startup_random.hpp"
 #include "engine/deuteros_atari_startup_first_map_block.hpp"
+#include "engine/deuteros_atari_startup_post_resource_prefix.hpp"
+#include "engine/deuteros_atari_startup_map_continuation.hpp"
 #include "data/zip_archive.hpp"
 #include <cassert>
 #include <filesystem>
@@ -195,6 +197,10 @@ int main(int argc, char** argv) {
         eon::AtariStartupTestClock::set(first_block,12);
         assert(eon::AtariStartupRandomProjection::seed_from_source(first_block,0));
         assert(eon::AtariStartupRandomProjection::prepare_table(first_block));
+        assert(eon::AtariStartupPostResourcePrefixProjection::project(first_block));
+        assert(!eon::AtariStartupPostResourcePrefixProjection::project(first_block));
+        assert(eon::AtariStartupPostResourcePrefixProjection::admit_map_rng_page(first_block));
+        assert(eon::AtariStartupPostResourcePrefixProjection::admit_map_rng_ranges(first_block));
         const auto block=eon::AtariStartupFirstMapBlockProjection::project(first_block);
         assert(block);
         constexpr const char* board_hashes[]={
@@ -208,9 +214,28 @@ int main(int argc, char** argv) {
         assert(eon::to_hex(eon::sha256(*first_block.read(0x140a2,4)))==
             "4a27b315f7ae08b02b351d2dcdfdb8a03690b4c5f6596b6245abfb3ccee26c29");
         assert(!eon::AtariStartupFirstMapBlockProjection::project(first_block));
-        const auto signed_after=eon::AtariStartupRandomProjection::step(first_block,0);
+        auto signed_test=first_block;
+        const auto signed_after=eon::AtariStartupRandomProjection::step(signed_test,0);
         assert(signed_after && signed_after->table_address==
             static_cast<std::uint32_t>(0x196b4+static_cast<int>(seeds[selection-1]&0xfffeU)-0x10000));
+        for(unsigned i=1;i<8;++i) {
+            const auto part=eon::AtariStartupMapContinuationProjection::project_next(first_block);
+            assert(part && part->stop_before_address==0x265aa);
+        }
+        assert(!eon::AtariStartupMapContinuationProjection::project_next(first_block));
+        constexpr const char* all_boards[]={
+            "34e102680f2f7f9f922023705a20c624504ff869cbf234cd688c81a287b37893",
+            "662b5f8d6cb4411d3b6da0d6c67b962d16f5a0be9079391e0175255dbc3a748f",
+            "aab7dfc83ae4fd0e8287c694415ca0efb8885c7315ab6b6a3c7993aff170d130"};
+        constexpr const char* outputs[]={
+            "bee8da8ed8e2047d335bb0182b2b8c4dfaa11214bff8656f2a937f05a833d83e",
+            "c0d68c1ea2f541e301875dcc1bf9da05e808ba1c770d431584bfeccfe1e3bd5f",
+            "3c63de889cb7273082b50b49f499dc9101819c81877ed070dc1e4227ebb9d8d7"};
+        constexpr std::uint16_t all_seeds[]={0xfc34,0x0d0a,0x3b13};
+        assert(eon::to_hex(eon::sha256(*first_block.read(0x13f8c,236)))==all_boards[selection-1]);
+        assert(eon::to_hex(eon::sha256(*first_block.read(0x14078,160)))==outputs[selection-1]);
+        const auto final_seed=*first_block.read(0x17064,2);
+        assert(((final_seed[0]<<8U)|final_seed[1])==all_seeds[selection-1]);
         auto negative_index=*ram;
         assert(eon::AtariStartupRandomProjection::seed_from_source(negative_index,0x40000));
         assert(eon::AtariStartupRandomProjection::prepare_table(negative_index));

@@ -20682,8 +20682,7 @@ and writes their bits 5..8 to 42 bytes at $14078. The output SHA-256 is
 `00a93ad6879b0fcaff1746ccd2c945e9a6f2e9791a7ca2b33e68e7b15c9c3510`.
 The original-media test and optional independent
 `tools/verify_deuteros_atari_startup_map_prefix.py` check this loop.
-The preceding $17066 random service and subsequent map placement
-are unprojected. This conversion does not establish a generated map.
+The conversion alone does not establish the subsequent map placement.
 
 The bounded $17066 random service reads a word at $196b4 plus the
 signed even index from $17064, adds the 32-bit $18850 clock to D0
@@ -20715,6 +20714,19 @@ The original-media test and optional independent
 `tools/verify_deuteros_atari_startup_first_map_block.py` check the
 bounded instructions and output. Later blocks, actual clock scheduling,
 and completion of the surrounding initializer remain unprojected.
+
+The bounded continuation follows all eight $264de blocks to $264d8.
+The source $18eaa..$18f2c writes are projected separately after the
+unprojected sound calls. Map-entry admission checks $11d00..$11e00
+and the selected additional RAM ranges, omitting unprojected sound,
+timer, keyboard and VBL state. The concatenated additional ranges
+have SHA-256 `0d6b783eaa16b0994fddf9d72ed2c0d217eb8a33f336448a010df310a59d1a1d`.
+Unowned reads fail without committing the block. The independent
+source check and original-media test compare all 236 board bytes
+and 160 output bytes for three selections with an explicit clock
+$0c and seed zero. The test clock is a virtual scheduling policy,
+not evidence of original elapsed time. The $264d8 jump to $26624,
+the remaining initializer and live input are still unprojected.
 
 The Millennium DOS map's $302f/$3067 records dispatch action $a7 to
 $8528 in 2200AD.EXE, SHA-256
