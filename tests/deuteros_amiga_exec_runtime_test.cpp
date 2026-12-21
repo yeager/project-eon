@@ -2939,11 +2939,9 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
             eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_down,
             0, 1, 0x4000, 32, 72, false});
         const auto pending_city_action = host.deuteros_amiga_title_dependency_chain_checkpoint();
-        if (!clicked_city.accepted || !pending_city_action || !pending_city_action->native_earth_city_click)
+        if (!clicked_city.accepted || !pending_city_action || pending_city_action->native_earth_city_click)
             throw std::runtime_error("Deuteros Earth City selector click: "
                 + clicked_city.title_hit_selection_boundary.value_or(clicked_city.error));
-        assert(pending_city_action->native_earth_city_click->dispatch.action_target == 0x20cfe
-            && !pending_city_action->native_earth_city_click->dispatch.original_action_call_executed);
         if (!clicked_city.title_initializer_eon_candidate
             || !pending_city_action->native_earth_city_input_gate
             || pending_city_action->native_earth_city_input_gate->boundary

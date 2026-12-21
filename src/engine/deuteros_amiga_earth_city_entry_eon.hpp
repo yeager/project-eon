@@ -61,6 +61,8 @@ advance_deuteros_amiga_earth_city_entry(const DeuterosAmigaHoverTextEonCheckpoin
         DeuterosAmigaTitleInitializerEonCompatibilityService initializer(
             hover.generation, selection, dispatch, profile, original_stage, memory);
         auto next = memory;
+        const NativeRuntimeEffectScope scope("deuteros-earth-city-entry-"
+            + std::to_string(hover.generation) + "-" + std::to_string(button.host_event_count));
         const auto applied = next.apply(initializer.effects());
         if (!applied.accepted) { result.error = applied.error; return result; }
         result.checkpoint = initializer.checkpoint();

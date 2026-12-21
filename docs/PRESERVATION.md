@@ -20939,3 +20939,38 @@ threshold and the 25-entry score bank. The source code range has SHA-256
 `0c4400826d80c1a0a0410a56d46c5cea845bcf15298f3097ef44d5b9382a91b8`.
 The service requires an owned entry state. The preceding VBL services
 must complete before the live runtime can call it.
+
+The bounded Atari cursor erase projection covers $185da..$185fe and
+$1865a..$18694. Its source ranges have SHA-256
+`a105053ad51c76d995d28bb71cc5dd98d3fd4cf32092d401573d8bc377c26591`
+and `95cadc94cdac0652ac0313c7bf76546b7b0a7656ad4d96d3e07c18fb3f9454ef`.
+Four independent M68000 cases check the guarded paths and saved-under
+restoration. The projection stops before RTS and is not yet wired into
+the live VBL callback.
+
+### Deuteros Amiga Research reentry
+
+The completed orbital descriptor can return to the title selector after
+the Hydrogen completion path. When the displayed progress differs, $2534e
+updates the cached value and branches to $25298 for a status redraw.
+The bounded restart verifies the same descriptor before resuming the
+input wait. The real-media production-order test covers this path, Earth
+City reentry, 64 VBL ticks without a duplicate completion, and Production.
+The active callback memory is updated on an admitted Earth City reentry
+and its consumed click is retired. Other status branches remain bounded
+by their existing evidence checks.
+
+### Millennium DOS base status icon entry
+
+The map hit at $301f selects $85d4. The $72 icon request returns at
+$85da, before installing the $30cf hit table and reaching $85e8.
+The owned prefix stops at $85e8. Status text and subsequent interaction
+remain unverified. The EGA service return is required, including the
+separate final-video receipt when the mode changes.
+
+For 2200AD.EXE SHA-256 427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57:
+
+- Runtime [$85d4,$8633), file offset 0x84d4, SHA-256 99f54dd620e74d8868587b16a440c2cd193c72f49e6b4b506ee52a0eed43ae51.
+- Runtime [$301f,$3027), file offset 0x2f1f, SHA-256 158747d5c5065e0e8f2126443083a93a0765e82cb0a1477b6a4974e30a1863cd.
+- Runtime [$30cf,$30e7), file offset 0x2fcf, SHA-256 b2ee8f336781707b24d21824a7e26a040f178b655bd7cb49f73bb08b4246ed96.
+- Runtime [$76cf,$76e9), file offset 0x75cf, SHA-256 60b86da8481e954b53f9cf244dddcc729abe2305bd4bfec324798cff32dab1c0.

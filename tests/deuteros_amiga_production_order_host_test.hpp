@@ -323,7 +323,66 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host) {
         || !detail->native_research_named_team_status || !detail->native_research_named_team_status->accepted
         || word(0x1a354) != completed_fuel_projects + 1U)
         throw std::runtime_error("Completed orbital Research detail after Hydrogen unavailable");
+    if (!detail->native_research_action_return || !detail->native_research_input_wait)
+        throw std::runtime_error("Completed orbital input: action="
+            + std::to_string(detail->native_research_action_return.has_value()) + " wait="
+            + std::to_string(detail->native_research_input_wait.has_value()));
+    if (detail->native_research_input_wait->stop_before_address != 0x223f0
+        && !detail->native_research_input_wait->waiting_for_release)
+        throw std::runtime_error("Completed orbital wait stopped at "
+            + std::to_string(detail->native_research_input_wait->stop_before_address)
+            + " action=" + std::to_string(detail->native_research_action_return->stop_before_address));
     send(Kind::mouse_button_up, orbital_x, orbital_y);
+    // Leave the completed detail and advance the actual clock. The completed
+    // project must remain available without completing Hydrogen a second time.
+    for (unsigned click = 0; click < 2; ++click) {
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+    }
+    send(Kind::mouse_motion, 32, 24);
+    const auto time_hover = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!time_hover || !time_hover->native_earth_city_hover
+        || time_hover->native_earth_city_hover->selection.selector_index != 1)
+        throw std::runtime_error("Time hover after completed orbital: hover="
+            + std::to_string(time_hover && time_hover->native_earth_city_hover
+                ? time_hover->native_earth_city_hover->selection.selector_index : 999)
+            + " click=" + std::to_string(time_hover && time_hover->native_earth_city_click
+                ? time_hover->native_earth_city_click->dispatch.action_target : 0));
+    send(Kind::mouse_button_down, 32, 24);
+    const auto clock = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!clock || !clock->native_callback_action_wait
+        || clock->native_callback_action_wait->phase != DeuterosAmigaActionButtonPhase::waiting_release
+        || !clock->native_callback_action_entry || clock->native_callback_action_entry->target != 0x23f60)
+        throw std::runtime_error("Time after completed orbital detail: action="
+            + std::to_string(clock && clock->native_research_action_return.has_value()) + " wait="
+            + std::to_string(clock && clock->native_research_input_wait.has_value()) + " stop="
+            + std::to_string(clock && clock->native_research_input_wait
+                ? clock->native_research_input_wait->stop_before_address : 0)
+            + " installed=" + std::to_string(word(0x222b2)) + "," + std::to_string(word(0x222b4))
+            + " earth=" + std::to_string(clock && clock->native_earth_city_input_gate.has_value())
+            + " hover=" + std::to_string(clock && clock->native_earth_city_hover.has_value()));
+    for (unsigned pulse = 0; pulse < 64; ++pulse) {
+        const auto tick = host.tick_deuteros_amiga_vblank(generation);
+        if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+            throw std::runtime_error("Time after completed orbital detail: " + tick.error);
+    }
+    if (word(0x1a354) != completed_fuel_projects + 1U
+        || (word(0x19e56U + orbital_slot * 0x28U) >> 8U) < 100U)
+        throw std::runtime_error("Completed Research changed after Time");
+    send(Kind::mouse_button_up, 32, 24);
+    for (unsigned click = 0; click < 2; ++click) {
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+    }
+    send(Kind::mouse_motion, 32, 96);
+    send(Kind::mouse_button_down, 32, 96);
+    const auto production_after_research = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!production_after_research || !production_after_research->native_production_entry
+        || !production_after_research->native_production_status_layout_return)
+        throw std::runtime_error("Production after completed orbital detail unavailable");
+    send(Kind::mouse_button_up, 32, 96);
 }
 
 } // namespace eon::test

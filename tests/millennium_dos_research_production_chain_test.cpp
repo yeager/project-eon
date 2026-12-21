@@ -10,6 +10,7 @@
 #include "engine/millennium_dos_base_probe_selection.hpp"
 #include "engine/millennium_dos_base_probe_recycle.hpp"
 #include "engine/millennium_dos_base_view_entry.hpp"
+#include "engine/millennium_dos_base_status_entry.hpp"
 #include "engine/millennium_dos_base_probe_sprite_entry.hpp"
 
 #include <algorithm>
@@ -154,6 +155,42 @@ void test_millennium_dos_research_production_chain(std::span<const std::uint8_t>
             word(cs, 0x07e2, 0); word(cs, 0x07e4, 638);
             word(cs, 0x07e6, 0); word(cs, 0x07e8, 188);
             assert(view.apply(setup).accepted);
+            {
+                // The $301f rectangle is reached through the map dispatcher.
+                // The graphics return is an explicit service fixture.
+                auto status = view;
+                auto caller = prior;
+                caller.map_navigation = true;
+                caller.next_instruction = 0x760f; caller.next_target = 0x7610;
+                const auto hovered = advance_millennium_dos_map_input_idle(game, caller, status,
+                    MillenniumDosMouseState{352, 110, 0});
+                assert(hovered.accepted && status.apply(hovered.effects).accepted);
+                assert(status.read_dos_owned_byte(cs, 0x75aa) == 0xd4);
+                caller = hovered.checkpoint;
+                caller.next_instruction = 0x760f; caller.next_target = 0x7610;
+                const auto clicked = advance_millennium_dos_map_input_idle(game, caller, status,
+                    MillenniumDosMouseState{352, 110, 1});
+                assert(clicked.accepted && clicked.checkpoint.cx == 0x85d4
+                    && status.apply(clicked.effects).accepted);
+                caller = clicked.checkpoint; caller.map_navigation = false;
+                caller.next_instruction = 0x76e8; caller.next_target = 0x85d4;
+                const auto begun = begin_millennium_dos_base_status(game, status, caller);
+                assert(begun.accepted && begun.checkpoint.next_instruction == 0x85da
+                    && begun.checkpoint.next_target == 0x5b1f && begun.checkpoint.ax == 0x72);
+                auto wrong = caller; ++wrong.cx;
+                assert(!begin_millennium_dos_base_status(game, status, wrong).accepted);
+                MillenniumDosPostGxEgaReturnCheckpoint receipt;
+                receipt.generation = caller.generation; receipt.game_segment = cs;
+                receipt.next_instruction = 0x5b94; receipt.ax = receipt.previous_value = 3;
+                auto detached = receipt; ++detached.generation;
+                assert(!finish_millennium_dos_base_status_icon(game, status, begun, detached).accepted);
+                const auto icon = finish_millennium_dos_base_status_icon(game, status, begun, receipt);
+                assert(icon.accepted && icon.checkpoint.next_instruction == 0x85e8
+                    && status.apply(icon.effects).accepted);
+                assert(status.read_dos_owned_byte(cs, 0x75a8) == 3);
+                assert(status.read_dos_owned_byte(cs, 0x75a6) == 0xcf);
+                assert(status.read_dos_owned_byte(cs, 0x75a7) == 0x30);
+            }
             auto input = prior;
             input.map_navigation = true; input.next_instruction = 0x760f; input.next_target = 0x7610;
             const auto hover = advance_millennium_dos_map_input_idle(game, input, view,

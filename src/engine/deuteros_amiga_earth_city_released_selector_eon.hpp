@@ -166,6 +166,8 @@ advance(
         DeuterosAmigaTitleInitializerEonCompatibilityService initializer(
             generation, selection, dispatch, profile, stage, memory);
         auto next = memory;
+        const NativeRuntimeEffectScope scope("deuteros-earth-city-reentry-"
+            + std::to_string(generation) + "-" + std::to_string(button.host_event_count));
         const auto applied = next.apply(initializer.effects());
         if (!applied.accepted) { result.error = applied.error; return result; }
         result.checkpoint = initializer.checkpoint();

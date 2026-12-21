@@ -3,6 +3,7 @@
 #include "engine/millennium_amiga_display_owned_return.hpp"
 #include "engine/deuteros_amiga_research_hover_graphics_return_eon.hpp"
 #include "engine/deuteros_amiga_research_named_descriptor_status_eon.hpp"
+#include "engine/deuteros_amiga_completed_restart_eon.hpp"
 #include "engine/millennium_dos_research_object_entry.hpp"
 #include "engine/millennium_dos_selector_three_animation.hpp"
 #include "engine/millennium_dos_selector_three_clock.hpp"
@@ -152,6 +153,7 @@
 #include "engine/millennium_dos_research_panel_outline.hpp"
 #include "engine/millennium_dos_research_panel_host.hpp"
 #include "engine/millennium_dos_base_view_entry.hpp"
+#include "engine/millennium_dos_base_status_entry.hpp"
 #include "engine/millennium_dos_base_empty_slot_render.hpp"
 #include "engine/millennium_dos_base_view_return.hpp"
 #include "engine/millennium_dos_empty_base_slot_click.hpp"
@@ -12181,14 +12183,19 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_ega_return && native_runtime_memory_
-                            && active_media_ && process->post_gx_sequence->next_instruction == 0x852e
+                            && active_media_ && (process->post_gx_sequence->next_instruction == 0x852e
+                                || (process->post_gx_sequence->cx == 0x85d4
+                                    && process->post_gx_sequence->next_instruction == 0x85da))
                             && !process->post_gx_ega_return->value_changed) {
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Base icon lacks admitted game"; return result; }
                             MillenniumDosPostGxSequenceResult begun;
                             begun.accepted = true; begun.checkpoint = *process->post_gx_sequence;
-                            const auto next = finish_millennium_dos_base_view_icon(
-                                *game, *native_runtime_memory_, begun, *process->post_gx_ega_return);
+                            const auto next = process->post_gx_sequence->cx == 0x85d4
+                                ? finish_millennium_dos_base_status_icon(
+                                    *game, *native_runtime_memory_, begun, *process->post_gx_ega_return)
+                                : finish_millennium_dos_base_view_icon(
+                                    *game, *native_runtime_memory_, begun, *process->post_gx_ega_return);
                             if (!next.accepted) { result.error = next.error; return result; }
                             auto memory = *native_runtime_memory_;
                             const auto applied = memory.apply(next.effects);
@@ -12597,11 +12604,16 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_ega_return
-                            && process->post_gx_sequence->next_instruction == 0x852e) {
+                            && (process->post_gx_sequence->next_instruction == 0x852e
+                                || (process->post_gx_sequence->cx == 0x85d4
+                                    && process->post_gx_sequence->next_instruction == 0x85da))) {
                             MillenniumDosPostGxSequenceResult begun;
                             begun.accepted = true; begun.checkpoint = *process->post_gx_sequence;
-                            const auto next = finish_millennium_dos_base_view_icon(*game, *native_runtime_memory_,
-                                begun, *process->post_gx_ega_return, &*process->post_gx_final_video_return);
+                            const auto next = process->post_gx_sequence->cx == 0x85d4
+                                ? finish_millennium_dos_base_status_icon(*game, *native_runtime_memory_,
+                                    begun, *process->post_gx_ega_return, &*process->post_gx_final_video_return)
+                                : finish_millennium_dos_base_view_icon(*game, *native_runtime_memory_,
+                                    begun, *process->post_gx_ega_return, &*process->post_gx_final_video_return);
                             if (!next.accepted) { result.error = next.error; return result; }
                             auto memory = *native_runtime_memory_;
                             const auto applied = memory.apply(next.effects);
@@ -19443,6 +19455,28 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             *native_runtime_memory_ = std::move(memory);
                             result.boundary_reached = true; return result;
                         }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->cx == 0x85d4
+                            && process->post_gx_sequence->next_instruction == 0x85e8
+                            && !process->post_gx_sequence->next_target) {
+                            // $85e8 begins the status position/text work. Its
+                            // remaining rendering contract is not yet owned.
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0x76e8
+                            && process->post_gx_sequence->next_target == 0x85d4) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Base status lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Base status lacks admitted game"; return result; }
+                            const auto next = begin_millennium_dos_base_status(
+                                *game, *native_runtime_memory_, *process->post_gx_sequence);
+                            if (!next.accepted) { result.error = next.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            result.boundary_reached = true; return result;
+                        }
                         if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0x76e8
                             && process->post_gx_sequence->next_target == 0x8528) {
                             if (!native_runtime_memory_ || !active_media_) {
@@ -19641,6 +19675,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         || process->post_gx_sequence->cx == 0x7e42
                                         || process->post_gx_sequence->cx == 0x834e
                                         || process->post_gx_sequence->cx == 0x8528
+                                        || (process->post_gx_sequence->cx == 0x85d4
+                                            && process->post_gx_sequence->next_instruction == 0x85da)
                                         || process->post_gx_sequence->cx == 0x8cf9
                                         || (process->post_gx_sequence->cx == 0x9d19
                                             && process->post_gx_sequence->energy_status_selector_phase == 2)
@@ -26364,6 +26400,9 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
 
     const auto run_earth_city_candidate = [&](DeuterosAmigaTitleInitializerEonCheckpoint candidate,
         const NativeRuntimeMemory& before, NativeRuntimeMemory branch_memory) {
+        const NativeRuntimeEffectScope scope("deuteros-earth-city-entry-"
+            + std::to_string(active_runtime_generation_) + "-"
+            + std::to_string(input_device.checkpoint().host_event_count));
         if (deuteros_amiga_trackdisk_eon_checkpoint_
             && deuteros_title_command_source_available(*deuteros_amiga_trackdisk_eon_checkpoint_)
             && deuteros_amiga_graphics_eon_compatibility_) {
@@ -26446,6 +26485,19 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             } else result.title_hit_selection_boundary = command.error;
         }
         result.title_initializer_eon_candidate = candidate;
+        if (earth_city_input_gate && earth_city_input_gate->accepted) {
+            // A live Earth City reentry transfers the callback to its owned
+            // memory as well as retaining the initializer checkpoint.
+            memory = branch_memory;
+            deuteros_amiga_earth_city_click_.reset();
+            deuteros_amiga_earth_city_hover_.reset();
+            deuteros_amiga_earth_city_dispatch_.reset();
+            deuteros_amiga_earth_city_released_selector_.reset();
+            earth_click.reset();
+            earth_hover.reset();
+            earth_dispatch.reset();
+            earth_released.reset();
+        }
         initializer_branch_memory = std::move(branch_memory);
         initializer_branch_checkpoint = std::move(candidate);
         deuteros_amiga_callback_hover_text_eon_.reset();
@@ -26922,7 +26974,6 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         if (reentry.accepted) run_earth_city_candidate(reentry.checkpoint, memory, std::move(branch));
         else result.title_hit_selection_boundary = reentry.error;
     } else if (earth_click && deuteros_amiga_earth_city_hover_
-        && deuteros_amiga_callback_hover_text_eon_
         && !deuteros_amiga_earth_city_hover_->selection.selector_changed
         && deuteros_amiga_earth_city_callback_return_) {
         auto branch = memory;
@@ -27552,6 +27603,23 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
     if (research_click) {
         const auto entry = advance_deuteros_amiga_research_entry_eon(*research_click, memory);
         if (entry.accepted) {
+            // Research owns the new callback after the Earth City selection.
+            deuteros_amiga_earth_city_planar_.reset();
+            deuteros_amiga_earth_city_post_planar_.reset();
+            deuteros_amiga_earth_city_after_copy_.reset();
+            deuteros_amiga_earth_city_after_descriptor_.reset();
+            deuteros_amiga_earth_city_after_update_.reset();
+            deuteros_amiga_earth_city_callback_selector_.reset();
+            deuteros_amiga_earth_city_callback_return_.reset();
+            deuteros_amiga_earth_city_input_gate_.reset();
+            deuteros_amiga_earth_city_dispatch_.reset();
+            deuteros_amiga_earth_city_hover_.reset();
+            deuteros_amiga_earth_city_click_.reset();
+            deuteros_amiga_earth_city_released_selector_.reset();
+            earth_dispatch.reset();
+            earth_hover.reset();
+            earth_click.reset();
+            earth_released.reset();
             deuteros_amiga_production_entry_.reset();
             deuteros_amiga_production_native_hit_.reset();
             deuteros_amiga_production_deselect_highlight_.reset();
@@ -27649,22 +27717,39 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                                 const auto& graphics = deuteros_amiga_graphics_eon_compatibility_->checkpoint();
                                                                 const Translator translator;
                                                                 const auto detail = advance_deuteros_research_descriptor_status_detail(copied, graphics, next);
-                                                                const auto title_text = detail.accepted
+                                                                auto title_text = detail.accepted
                                                                     ? advance_deuteros_research_descriptor_text(detail, graphics, next, "en", translator, "-status-entry")
                                                                     : DeuterosResearchDescriptorTextEon{};
                                                                 auto service = title_text.accepted
                                                                     ? advance_deuteros_research_descriptor_service(title_text, detail, graphics, next, "en", translator)
                                                                     : DeuterosResearchDescriptorServiceEon{};
-                                                                const auto completed = service.accepted
+                                                                auto completed = service.accepted
                                                                     ? advance_deuteros_research_completed_detail(service, graphics, next, "en", translator)
                                                                     : DeuterosResearchCompletedDetailEon{};
                                                                 if (completed.accepted) {
                                                                     service.stop_before_address = completed.stop_before_address;
                                                                     service.cursor_after = read(next, 0x1f974, 4).value_or(0);
                                                                 }
-                                                                const auto named = completed.accepted
+                                                                const auto displayed_before_named = read(next, 0x19e01, 1);
+                                                                auto named = completed.accepted
                                                                     ? advance_deuteros_research_named_descriptor_status(service, graphics, next, "en", translator)
                                                                     : DeuterosResearchNamedTeamStatusEon{};
+                                                                if (named.accepted
+                                                                    && named.comparison.path == DeuterosResearchAfterNonePath::restart_status
+                                                                    && displayed_before_named) {
+                                                                    const auto restart = advance_deuteros_amiga_completed_restart(
+                                                                        named, copied, *displayed_before_named, graphics, next);
+                                                                    if (restart.accepted) {
+                                                                        title_text = restart.title;
+                                                                        service = restart.service;
+                                                                        completed = restart.completed;
+                                                                        named = restart.named;
+                                                                    } else {
+                                                                        result.title_hit_selection_boundary = restart.error;
+                                                                        named.accepted = false;
+                                                                        named.error = restart.error;
+                                                                    }
+                                                                }
                                                                 const auto returned = named.accepted
                                                                     && named.comparison.path == DeuterosResearchAfterNonePath::return_to_caller
                                                                     ? advance_deuteros_amiga_research_action_return_detail(entry, graphics, next)
@@ -27673,7 +27758,21 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                                     ? advance_deuteros_amiga_research_input_wait(returned, std::nullopt,
                                                                         input_device.checkpoint().host_event_count, next)
                                                                     : DeuterosAmigaResearchInputWaitEon{};
-                                                                if (waiting.accepted) {
+                                                                if (returned.accepted && returned.cache_updated) {
+                                                                    const auto display = advance_deuteros_amiga_research_changed_display(
+                                                                        returned, entry, graphics,
+                                                                        input_device.checkpoint().host_event_count, next);
+                                                                    if (display.accepted) {
+                                                                        memory = std::move(next);
+                                                                        deuteros_amiga_research_descriptor_title_ = title_text;
+                                                                        deuteros_amiga_research_descriptor_service_ = service;
+                                                                        deuteros_amiga_research_completed_text_ = completed;
+                                                                        deuteros_amiga_research_named_team_status_ = named;
+                                                                        deuteros_amiga_research_action_return_ = returned;
+                                                                        deuteros_amiga_research_changed_display_ = display;
+                                                                        deuteros_amiga_research_input_wait_ = display.input;
+                                                                    } else result.title_hit_selection_boundary = display.error;
+                                                                } else if (waiting.accepted) {
                                                                     memory = std::move(next);
                                                                     deuteros_amiga_research_descriptor_title_ = title_text;
                                                                     deuteros_amiga_research_descriptor_service_ = service;
@@ -27684,7 +27783,14 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                                 } else result.title_hit_selection_boundary = !detail.accepted ? detail.error
                                                                     : !title_text.accepted ? title_text.error : !service.accepted ? service.error
                                                                     : !completed.accepted ? completed.error : !named.accepted ? named.error
-                                                                    : !returned.accepted ? returned.error : waiting.error;
+                                                                    : !returned.accepted ? (returned.error.empty()
+                                                                        ? "Deuteros completed Research status path "
+                                                                            + std::to_string(static_cast<unsigned>(named.comparison.path))
+                                                                        : returned.error)
+                                                                    : waiting.error.empty()
+                                                                        ? "Deuteros completed Research return at "
+                                                                            + std::to_string(returned.stop_before_address)
+                                                                        : waiting.error;
                                                             } else {
                                                             const auto marker = advance_deuteros_amiga_research_status_marker_eon(
                                                                 copied, deuteros_amiga_graphics_eon_compatibility_->checkpoint(), memory);

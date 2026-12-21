@@ -39,7 +39,8 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         const auto& descriptor = *current->native_research_descriptor_service;
         if (!descriptor.accepted || !descriptor.localized.id.starts_with(
                 "deuteros.amiga.research.completed-hydrogen-methanol-fuel")) return;
-        if (descriptor.stop_before_address != 0x25410 || !current->native_research_named_team_status
+        if ((descriptor.stop_before_address != 0x25410 && descriptor.stop_before_address != 0x25178
+                && descriptor.stop_before_address != 0x252c6) || !current->native_research_named_team_status
             || !current->native_research_named_team_status->accepted)
             throw std::runtime_error("Deuteros completed Research receipts unavailable");
         const auto surface = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
@@ -82,10 +83,29 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         }
         check_localization();
     }
+    // Release Time, then open the completed project to check its displayed
+    // detail and localized labels.
+    send(Kind::mouse_button_up, 32, 24);
+    check_localization();
+    if (!localized_completion) {
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+        send(Kind::mouse_motion, 64, 136);
+        send(Kind::mouse_button_down, 64, 136);
+        send(Kind::mouse_button_up, 64, 136);
+        send(Kind::mouse_motion, 266, 52);
+        send(Kind::mouse_button_down, 266, 52);
+        check_localization();
+        send(Kind::mouse_button_up, 266, 52);
+    }
     if (turn == 700 || (word_at(0x19ef6) >> 8U) < 100U || word_at(0x19da2) <= initial_stock
         || word_at(0x416ec) != 0x52 || !localized_completion)
-        throw std::runtime_error("Deuteros Research completion, stock, sprite or localization unavailable");
-    send(Kind::mouse_button_up, 32, 24);
+        throw std::runtime_error("Deuteros Research completion unavailable: turns=" + std::to_string(turn)
+            + " progress=" + std::to_string(word_at(0x19ef6) >> 8U)
+            + " stock=" + std::to_string(initial_stock) + "/" + std::to_string(word_at(0x19da2))
+            + " sprite=" + std::to_string(word_at(0x416ec))
+            + " localized=" + std::to_string(localized_completion));
     for (unsigned click = 0; click < 2; ++click) {
         send(Kind::mouse_motion, 8, 64);
         send(Kind::mouse_button_down, 8, 64);
