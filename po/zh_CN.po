@@ -1162,3 +1162,6 @@ msgstr "已"
 
 msgid "constructed..."
 msgstr "建造完成..."
+
+msgid "Jackson"
+msgstr "Jackson"

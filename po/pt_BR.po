@@ -1174,3 +1174,6 @@ msgstr "de fato"
 
 msgid "constructed..."
 msgstr "construída..."
+
+msgid "Jackson"
+msgstr "Jackson"

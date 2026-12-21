@@ -773,6 +773,9 @@ constexpr std::array definitions{
         "deuteros.amiga.research.status-unassigned-name", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x9bcbc, 3,
         "None", "None"},
     GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.research.status-jackson", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x9bcc5, 7,
+        "Jackson ", "Jackson"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
         "deuteros.amiga.research.status-technician", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x77e5e, 10,
         "Technician", "Technician"},
     GameTextDefinition{Game::deuteros, Platform::amiga,
@@ -897,6 +900,29 @@ LocalizedGameText localize_definition(const GameTextDefinition& definition,
 
 bool game_text_range_matches(const GameTextDefinition& definition,
     const std::span<const std::uint8_t> source_bytes) {
+    if (definition.id == "deuteros.amiga.research.status-jackson") {
+        constexpr std::size_t offset = 0x9bcc5, lower = 0x7aede, upper = 0x7aeee;
+        if (definition.source_offset != offset || definition.source_size != 7
+            || source_bytes.size() < offset + 7
+            || to_hex(sha256(source_bytes.subspan(offset, 7))) !=
+                "ea18dc118bf0a337edf7875eacb0b132366adade87c2daea245d5234698e997e"
+            || to_hex(sha256(source_bytes.subspan(lower, 16))) !=
+                "0c83d6d907159b6becdacff3091408f725e8c78da5b53672cb34a7edfb2ab35a"
+            || to_hex(sha256(source_bytes.subspan(upper, 16))) !=
+                "8f393244625f11de8cb4a7d9c6da6fd905b8a72bc5322f5162c4618fae94ff82") return false;
+        auto table = lower;
+        std::string decoded;
+        for (std::size_t i = 0; i < 14; ++i) {
+            const auto byte = source_bytes[offset + i / 2];
+            const auto nibble = (i & 1U) ? byte & 15U : byte >> 4U;
+            if (!nibble) return decoded == definition.original_text;
+            if (nibble == 1) { table = table == lower ? upper : lower; continue; }
+            const auto value = source_bytes[table + nibble];
+            if (value < 0x20 || value > 0x7e) return false;
+            decoded.push_back(value == 0x20 ? ' ' : static_cast<char>(value - (decoded.empty() ? 0x20 : 0)));
+        }
+        return false;
+    }
     if (definition.id == "deuteros.amiga.training.return-to-pool-german") {
         // The original Amiga string uses $81 for ü.
         constexpr std::array<std::uint8_t, 15> encoded{

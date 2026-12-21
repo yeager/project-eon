@@ -1174,3 +1174,6 @@ msgstr "redan"
 
 msgid "constructed..."
 msgstr "byggts..."
+
+msgid "Jackson"
+msgstr "Jackson"

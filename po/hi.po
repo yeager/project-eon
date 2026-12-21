@@ -1123,3 +1123,6 @@ msgstr "पहले ही"
 
 msgid "constructed..."
 msgstr "निर्माण हो चुका है..."
+
+msgid "Jackson"
+msgstr "Jackson"

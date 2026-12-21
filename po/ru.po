@@ -1161,3 +1161,6 @@ msgstr "был"
 
 msgid "constructed..."
 msgstr "построен..."
+
+msgid "Jackson"
+msgstr "Jackson"

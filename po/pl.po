@@ -1172,3 +1172,6 @@ msgstr "już"
 
 msgid "constructed..."
 msgstr "zbudowany..."
+
+msgid "Jackson"
+msgstr "Jackson"

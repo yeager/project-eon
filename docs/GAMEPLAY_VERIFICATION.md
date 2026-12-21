@@ -67,6 +67,11 @@ bars and selected-record rectangle have bounded continuations. Production
 accepts a source-bound hover and entry, renders its bounded views and advances
 the verified zero-status layout and empty-label path. Training also admits
 the sixth control through its palette and return path.
+
+The continuous English Amiga test starts from Earth City, enters Training,
+advances Time with host VBL ticks, then enters Research and selects two grid
+cells. It checks the resulting descriptor services and clock-status delivery.
+It does not establish a completed research project or production cycle.
 Research now follows the zero-selection return through the bounded None
 label renderer. For a selected record it prepares the source-bound status
 marker controls. The following input read and marker glyph remain boundaries.

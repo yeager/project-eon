@@ -82,6 +82,7 @@ for _language in INTENTIONALLY_IDENTICAL_TRANSLATIONS:
 INTENTIONALLY_IDENTICAL_TRANSLATIONS["fr"] |= {"Colonies", "Population"}
 # Model designations retain the source's spelling in every language.
 MODEL_DESIGNATIONS = {"MkI", "MkI0", *(f"Mk{i}" for i in range(2, 10))}
+PERSONAL_NAMES = {"Jackson"}
 for _language in {"de", "es", "pt_BR", "sv"}:
     # Material is the standard spelling in these catalogues.
     INTENTIONALLY_IDENTICAL_TRANSLATIONS[_language].add("Material")
@@ -190,8 +191,8 @@ class CatalogTests(unittest.TestCase):
     def test_game_text_map_covers_both_original_celestial_tables(self) -> None:
         document = json.loads((ROOT / "docs" / "game-text-map.json").read_text(encoding="utf-8"))
         entries = document["entries"]
-        self.assertEqual(len(entries), 290)
-        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 214)
+        self.assertEqual(len(entries), 291)
+        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 215)
         file_errors = [entry for entry in entries if entry["id"] in {
             "millennium.dos.file-panel.save-failed", "millennium.dos.file-panel.load-failed",
             "millennium.dos.file-panel.not-found"}]
@@ -513,7 +514,7 @@ class CatalogTests(unittest.TestCase):
                              if message_id and message_id == translation}
                 self.assertEqual(
                     identical - CELESTIAL_PROPER_NAMES - LANGUAGE_NEUTRAL_GAME_PUNCTUATION
-                    - MODEL_DESIGNATIONS,
+                    - MODEL_DESIGNATIONS - PERSONAL_NAMES,
                     allowed,
                 )
 

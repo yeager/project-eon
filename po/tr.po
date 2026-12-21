@@ -1173,3 +1173,6 @@ msgstr "önceden"
 
 msgid "constructed..."
 msgstr "inşa edildi..."
+
+msgid "Jackson"
+msgstr "Jackson"

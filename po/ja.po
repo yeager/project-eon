@@ -1123,3 +1123,6 @@ msgstr "すでに"
 
 msgid "constructed..."
 msgstr "建造済み..."
+
+msgid "Jackson"
+msgstr "Jackson"

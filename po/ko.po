@@ -1162,3 +1162,6 @@ msgstr "이미"
 
 msgid "constructed..."
 msgstr "건조됨..."
+
+msgid "Jackson"
+msgstr "Jackson"

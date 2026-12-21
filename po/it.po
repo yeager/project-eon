@@ -1135,3 +1135,6 @@ msgstr "già stata"
 
 msgid "constructed..."
 msgstr "costruita..."
+
+msgid "Jackson"
+msgstr "Jackson"

@@ -1123,3 +1123,6 @@ msgstr "بالفعل"
 
 msgid "constructed..."
 msgstr "بناؤها..."
+
+msgid "Jackson"
+msgstr "Jackson"

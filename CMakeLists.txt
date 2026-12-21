@@ -1294,7 +1294,7 @@ if(BUILD_TESTING)
             COMMAND eon-millennium-colony-bulletin-source-tests
                 "${EON_DIRECT_DATA_DIR}/Millennium-Return-to-Earth_DOS_EN.zip")
         set_tests_properties(millennium-dos-colony-bulletin-source-real-media PROPERTIES SKIP_RETURN_CODE 77)
-        foreach(eon_colony_test IN ITEMS colony_destination target_map_restore target_preview unassigned_research_output)
+        foreach(eon_colony_test IN ITEMS colony_destination target_map_restore target_preview target_preview_text unassigned_research_output)
             string(REPLACE "_" "-" eon_colony_test_name "${eon_colony_test}")
             add_executable(eon-millennium-${eon_colony_test_name}-tests
                 tests/millennium_dos_${eon_colony_test}_test.cpp
