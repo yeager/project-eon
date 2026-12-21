@@ -1,4 +1,6 @@
 #include "engine/release_runtime.hpp"
+#include "engine/deuteros_amiga_research_hover_graphics_return_eon.hpp"
+#include "engine/deuteros_amiga_research_named_descriptor_status_eon.hpp"
 #include "engine/millennium_dos_colony_panel_setup.hpp"
 #include "engine/millennium_dos_colony_panel_release.hpp"
 #include "engine/millennium_dos_colony_panel_rectangle.hpp"
@@ -698,6 +700,7 @@ void ReleaseRuntimeCoordinator::reset() {
     deuteros_amiga_research_status_marker_.reset();
     deuteros_amiga_research_status_zero_return_.reset();
     deuteros_amiga_research_status_none_.reset();
+    deuteros_amiga_research_named_team_status_.reset();
     deuteros_amiga_research_after_none_.reset();
     deuteros_amiga_research_after_none_marker_.reset();
     deuteros_amiga_research_marker_first_text_.reset();
@@ -20981,6 +20984,12 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_dependency_chain_checkpoint() co
     if (deuteros_amiga_research_status_none_
         && deuteros_amiga_research_status_none_->generation == active_runtime_generation_)
         result.native_research_status_none = deuteros_amiga_research_status_none_;
+    if (deuteros_amiga_research_named_team_status_
+        && deuteros_amiga_research_named_team_status_->generation == active_runtime_generation_)
+        result.native_research_named_team_status = deuteros_amiga_research_named_team_status_;
+    if (deuteros_amiga_research_descriptor_tail_
+        && deuteros_amiga_research_descriptor_tail_->generation == active_runtime_generation_)
+        result.native_research_descriptor_tail = deuteros_amiga_research_descriptor_tail_;
     if (deuteros_amiga_research_after_none_
         && deuteros_amiga_research_after_none_->generation == active_runtime_generation_)
         result.native_research_after_none = deuteros_amiga_research_after_none_;
@@ -21352,6 +21361,7 @@ ReleaseRuntimeCoordinator::advance_deuteros_amiga_title_program_entry() {
         deuteros_amiga_research_status_marker_.reset();
         deuteros_amiga_research_status_zero_return_.reset();
         deuteros_amiga_research_status_none_.reset();
+        deuteros_amiga_research_named_team_status_.reset();
         deuteros_amiga_research_after_none_.reset();
         deuteros_amiga_research_after_none_marker_.reset();
         deuteros_amiga_research_marker_first_text_.reset();
@@ -22755,8 +22765,14 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 const auto unqualified_tail = unqualified ? advance_deuteros_research_unqualified_tail(
                     status_message, status_service, graphics, continuation, "en", translator)
                     : DeuterosResearchUnqualifiedTailEon{};
-                const auto tail = !no_team && !unqualified ? advance_deuteros_research_descriptor_status_tail(
-                    status_service, graphics, continuation, "en", translator)
+                const bool named_team = continuation.read_linear_range(0x19dfc, 2)
+                    == std::optional{std::vector<std::uint8_t>{0, 1}};
+                const auto named = named_team && !unqualified
+                    ? advance_deuteros_research_named_descriptor_status(status_service, graphics, continuation, "en", translator)
+                    : DeuterosResearchNamedTeamStatusEon{};
+                const auto tail = named_team && !unqualified ? deuteros_research_named_descriptor_tail_receipt(named)
+                    : !no_team && !unqualified ? advance_deuteros_research_descriptor_status_tail(
+                        status_service, graphics, continuation, "en", translator)
                     : DeuterosResearchDescriptorStatusTailEon{};
                 const auto marker = tail.accepted
                     ? advance_deuteros_research_after_none_marker(tail.comparison, graphics, continuation)
@@ -22797,6 +22813,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 deuteros_amiga_research_marker_second_text_.reset();
                 deuteros_amiga_research_marker_suffix_text_.reset();
                 deuteros_amiga_research_descriptor_tail_.reset();
+                deuteros_amiga_research_named_team_status_.reset();
                 deuteros_amiga_research_action_return_.reset();
                 deuteros_amiga_research_input_wait_.reset();
                 deuteros_amiga_research_descriptor_title_ = status_title;
@@ -23093,8 +23110,14 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 if (!returned.accepted) { result.title_hit_selection_boundary = returned.error; return; }
             }
             deuteros_amiga_callback_selector_return_eon_ = returned.checkpoint;
-            const auto loop = advance_deuteros_amiga_research_hover_loop_after_return(selected, returned.checkpoint, memory);
+            auto loop = advance_deuteros_amiga_research_hover_loop_after_return(selected, returned.checkpoint, memory);
             if (loop.accepted) {
+                if (loop.stop_before_address == 0x23e60) {
+                    const auto resumed = resume_deuteros_research_hover_graphics(loop, selected, returned.checkpoint, memory);
+                    if (!resumed.accepted) { result.title_hit_selection_boundary = resumed.error; return; }
+                    deuteros_amiga_callback_selector_return_eon_ = resumed.returned;
+                    loop = resumed.loop;
+                }
                 deuteros_amiga_research_hover_loop_ = loop;
                 if (!loop.queue_empty) result.title_hit_selection_boundary =
                     "Deuteros Research hover return awaits service at " + std::to_string(loop.stop_before_address);
@@ -24866,6 +24889,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                     deuteros_amiga_research_status_marker_.reset();
                                                     deuteros_amiga_research_status_zero_return_.reset();
                                                     deuteros_amiga_research_status_none_.reset();
+                                                    deuteros_amiga_research_named_team_status_.reset();
                                                     deuteros_amiga_research_after_none_.reset();
                                                     deuteros_amiga_research_after_none_marker_.reset();
                                                     deuteros_amiga_research_marker_first_text_.reset();
@@ -24895,6 +24919,33 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                             returned, deuteros_amiga_graphics_eon_compatibility_->checkpoint(), memory);
                                                         if (zero.accepted) {
                                                             deuteros_amiga_research_status_zero_return_ = zero;
+                                                            if (zero.descriptor) {
+                                                                const auto& graphics = deuteros_amiga_graphics_eon_compatibility_->checkpoint();
+                                                                const Translator source_translator;
+                                                                const auto named = advance_deuteros_research_named_team_status(
+                                                                    zero, graphics, memory, "en", source_translator);
+                                                                if (named.accepted) {
+                                                                    deuteros_amiga_research_named_team_status_ = named;
+                                                                    const auto returned = advance_deuteros_amiga_research_action_return_detail(
+                                                                        entry, graphics, memory);
+                                                                    if (returned.accepted) {
+                                                                        deuteros_amiga_research_action_return_ = returned;
+                                                                        if (returned.stop_before_address == 0x2239e) {
+                                                                            const auto input = advance_deuteros_amiga_research_input_wait(
+                                                                                returned, std::nullopt, input_device.checkpoint().host_event_count, memory);
+                                                                            if (input.accepted) deuteros_amiga_research_input_wait_ = input;
+                                                                            else result.title_hit_selection_boundary = input.error;
+                                                                        } else if (returned.cache_updated) {
+                                                                            const auto display = advance_deuteros_amiga_research_changed_display(
+                                                                                returned, entry, graphics, input_device.checkpoint().host_event_count, memory);
+                                                                            if (display.accepted) {
+                                                                                deuteros_amiga_research_changed_display_ = display;
+                                                                                deuteros_amiga_research_input_wait_ = display.input;
+                                                                            } else result.title_hit_selection_boundary = display.error;
+                                                                        }
+                                                                    } else result.title_hit_selection_boundary = returned.error;
+                                                                } else result.title_hit_selection_boundary = named.error;
+                                                            } else {
                                                             const auto none = advance_deuteros_research_status_none(
                                                                 zero, deuteros_amiga_graphics_eon_compatibility_->checkpoint(), memory);
                                                             if (none.accepted) {
@@ -24977,6 +25028,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                                     }
                                                                 } else result.title_hit_selection_boundary = after.error;
                                                             } else result.title_hit_selection_boundary = none.error;
+                                                            }
                                                         } else result.title_hit_selection_boundary = zero.error;
                                                     }
                                                 } else result.title_hit_selection_boundary = returned.error;
@@ -30175,7 +30227,8 @@ std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
 ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
     const std::string_view language, const Translator& translator) const {
     if (active_ && session_snapshot_ && session_snapshot_->kind == RuntimeSessionKind::deuteros_amiga_title_stage
-        && (deuteros_amiga_research_marker_first_text_ || deuteros_amiga_research_descriptor_title_)
+        && (deuteros_amiga_research_marker_first_text_ || deuteros_amiga_research_descriptor_title_
+            || deuteros_amiga_research_named_team_status_)
         && deuteros_amiga_graphics_eon_compatibility_
         && deuteros_amiga_ && deuteros_amiga_->title_stage_session() && native_runtime_memory_) {
         const auto& graphics = deuteros_amiga_graphics_eon_compatibility_->checkpoint();
@@ -30213,6 +30266,15 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
         }
         if (deuteros_amiga_research_descriptor_title_)
             add_text(*deuteros_amiga_research_descriptor_title_);
+        if (deuteros_amiga_research_named_team_status_) {
+            const auto& team = *deuteros_amiga_research_named_team_status_;
+            if (team.accepted) {
+                cells.push_back({team.generation, team.name_cursor,
+                    team.name_cursor + static_cast<std::uint32_t>(team.localized[0].source_size), 0x1f964, &team.localized[0]});
+                cells.push_back({team.generation, team.label_cursor,
+                    team.label_cursor + static_cast<std::uint32_t>(team.localized[1].source_size), 0x1f964, &team.localized[1]});
+            }
+        }
         if (deuteros_amiga_research_descriptor_tail_)
             for (const auto& text : deuteros_amiga_research_descriptor_tail_->text) add_text(text);
         if (deuteros_amiga_research_descriptor_service_) {

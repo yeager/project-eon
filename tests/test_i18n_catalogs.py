@@ -191,7 +191,7 @@ class CatalogTests(unittest.TestCase):
     def test_game_text_map_covers_both_original_celestial_tables(self) -> None:
         document = json.loads((ROOT / "docs" / "game-text-map.json").read_text(encoding="utf-8"))
         entries = document["entries"]
-        self.assertEqual(len(entries), 291)
+        self.assertEqual(len(entries), 292)
         self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 215)
         file_errors = [entry for entry in entries if entry["id"] in {
             "millennium.dos.file-panel.save-failed", "millennium.dos.file-panel.load-failed",

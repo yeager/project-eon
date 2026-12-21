@@ -205,7 +205,10 @@ int main() {
                     && definition.original_text == "Wasserstoff-Methan-Treibstoff" && definition.canonical_english == "Hydrogen Methanol Fuel")
                 || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.orbital-factory-section-german"
                     && definition.source_offset == 0x163c0 && definition.source_size == 24
-                    && definition.original_text == "Abschnitt Weltraumfabrik" && definition.canonical_english == "Orbital Factory Section"));
+                    && definition.original_text == "Abschnitt Weltraumfabrik" && definition.canonical_english == "Orbital Factory Section")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.status-technician-german"
+                    && definition.source_offset == 0x16732 && definition.source_size == 9
+                    && definition.original_text == "Techniker" && definition.canonical_english == "Technician"));
         }
         if (definition.id.starts_with("deuteros.amiga.research.marker.")) {
             const eon::AdmittedGameText token{std::string(definition.id), std::string(definition.original_text),

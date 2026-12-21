@@ -19914,6 +19914,22 @@ existing $1f3e0 input wait. A later host release resumes the selector.
 Changed cache values still require the separate drawing path. This route
 does not establish complete Research or campaign playability.
 
+The English Amiga live route can recruit a Training unit and advance
+24 separate Time selections until the first team is assigned. Research
+then displays the packed name at ADF $9bcc5/7, SHA-256
+`ea18dc118bf0a337edf7875eacb0b132366adade87c2daea245d5234698e997e`.
+The bounded $2530a path admits team word $c102, the decoded name
+Jackson, and the zero progress value. The skill label is selected through
+the original language table. The German label at ADF $16732/10 hashes to
+`e3969bfabb97484568b4a16c92db46b43dd361980482645ff8d7ae385829a8c8`.
+The source-bound path stops at $25372 before the shared dispatcher return.
+Other team names, skills, progress values and languages require their own
+evidence.
+Selecting the observed research rows with the assigned team also reaches
+$252c6 with progress and displayed progress both equal to two. The bounded
+named descriptor path renders the team and reaches the $25374 marker.
+The continuous test checks the subsequent dispatcher return.
+
 ### Millennium DOS secondary production assignment
 
 The English 2200AD.EXE $9ff1/0x93 span (file offset $9ef1) hashes to
@@ -19957,6 +19973,13 @@ follow the $ef7 return at $b868, and check the zero callback at $b886.
 The callback frame, EGA screen restore, cursor bounds and $b894 map
 restore are separately checked against owned state. Their source tests
 do not establish the live screen-save or hit-dispatch bridge.
+
+The target-hover test exercises the existing map-input path with the
+original target rectangle. It selects $b886 and reaches $76dc on a
+press. With an owned MCGA cursor and video fixture, the cursor service
+restores the saved pixel and the video request returns to $b886 at
+$76e8. The fixture supplies the initial state, and the live bridge
+remains unverified.
 
 For an unassigned new-game research output, $8a18 subtracts eight from
 zero before adding $dad8 in 16-bit arithmetic. The bounded completion

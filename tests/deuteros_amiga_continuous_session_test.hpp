@@ -2,6 +2,7 @@
 
 #include "engine/runtime_host.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 
@@ -26,20 +27,50 @@ inline void check_deuteros_amiga_continuous_session(RuntimeHost& host) {
     if (!state || !state->native_training_entry)
         throw std::runtime_error("Deuteros continuous Training entry unavailable");
     send(Kind::mouse_button_up, 32, 136);
+    send(Kind::mouse_motion, 310, 128);
+    send(Kind::mouse_button_down, 310, 128);
+    state = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!state || !state->native_training_adjustment || !state->native_training_adjustment->changed)
+        throw std::runtime_error("Deuteros continuous Training recruitment unavailable");
+    send(Kind::mouse_button_up, 310, 128);
     send(Kind::mouse_motion, 32, 24);
     send(Kind::mouse_button_down, 32, 24);
     state = host.deuteros_amiga_title_dependency_chain_checkpoint();
     if (!state || !state->native_callback_action_wait)
         throw std::runtime_error("Deuteros continuous Time wait unavailable");
     const auto generation = state->native_callback_action_wait->generation;
-    bool clock_advanced = false;
-    for (unsigned pulse = 0; pulse < 64; ++pulse) {
-        const auto tick = host.tick_deuteros_amiga_vblank(generation);
-        if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
-            throw std::runtime_error("Deuteros continuous Time VBL: " + tick.error);
-        if (tick.title_clock_status_applied) { clock_advanced = true; break; }
+    const auto live_word = [&host](std::uint32_t address) {
+        const auto snapshot = host.native_runtime_memory_checkpoint();
+        if (!snapshot) throw std::runtime_error("Deuteros continuous memory unavailable");
+        const auto byte = [&](std::uint32_t at) {
+            const NativeRuntimeLocation location{NativeRuntimeAddressSpace::linear, std::nullopt, at};
+            const auto& cells = snapshot->initialized_bytes;
+            const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                [](const auto& cell, const auto& key) { return cell.location < key; });
+            if (found == cells.end() || found->location != location)
+                throw std::runtime_error("Deuteros continuous memory word unowned");
+            return found->value;
+        };
+        return static_cast<unsigned>(byte(address)) * 256U + byte(address + 1U);
+    };
+    bool clock_advanced = false, team_allocated = false;
+    for (unsigned turn = 0; turn < 32; ++turn) {
+        for (unsigned pulse = 0; pulse < 64; ++pulse) {
+            const auto tick = host.tick_deuteros_amiga_vblank(generation);
+            if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                throw std::runtime_error("Deuteros continuous Time VBL: " + tick.error);
+            clock_advanced |= tick.title_clock_status_applied;
+        }
+        if (live_word(0x19dfc)) { team_allocated = true; break; }
+        send(Kind::mouse_button_up, 32, 24);
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
+        send(Kind::mouse_button_up, 32, 24);
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
     }
     if (!clock_advanced) throw std::runtime_error("Deuteros continuous Time clock unavailable");
+    if (!team_allocated) throw std::runtime_error("Deuteros continuous Training team allocation unavailable");
     send(Kind::mouse_button_up, 32, 24);
     send(Kind::mouse_motion, 64, 136);
     send(Kind::mouse_button_down, 64, 136);
@@ -86,6 +117,14 @@ inline void check_deuteros_amiga_continuous_session(RuntimeHost& host) {
     }
     if (!clock_status_applied)
         throw std::runtime_error("Deuteros continuous Research clock status unavailable");
+    state = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!state || !state->native_research_descriptor_tail
+        || state->native_research_descriptor_tail->text[0].localized.id != "deuteros.amiga.research.status-jackson"
+        || state->native_research_descriptor_tail->text[1].localized.id != "deuteros.amiga.research.status-technician-german"
+        || state->native_research_descriptor_tail->comparison.stop_before_address != 0x25374
+        || !state->native_research_action_return
+        || !state->native_research_action_return->accepted)
+        throw std::runtime_error("Deuteros continuous named Research return unavailable");
 }
 
 } // namespace eon::test

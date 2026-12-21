@@ -7918,7 +7918,7 @@ int main(int argc, char** argv) {
             assert(opening_presentation->rgba_frame->size()
                 == static_cast<std::size_t>(eon::DeuterosAmigaFrame::width)
                     * eon::DeuterosAmigaFrame::height * 4U);
-            if (opening_presentation->admitted_game_text.size() != 69)
+            if (opening_presentation->admitted_game_text.size() != 70)
                 throw std::runtime_error("Deuteros opening text count: "
                     + std::to_string(opening_presentation->admitted_game_text.size()));
             for (const auto key : {"deuteros.amiga.title.training-english",
@@ -8019,7 +8019,7 @@ int main(int argc, char** argv) {
                 && title_boundary->local_prefix_executed
                 && title_boundary->graphics_setup_palette.size() == 20
                 && title_boundary->alternate_renderer_trace
-                && title_boundary->admitted_game_text.size() == 69);
+                && title_boundary->admitted_game_text.size() == 70);
             const auto title_prompt=eon::localize_admitted_game_text_by_id(
                 eon::Game::deuteros,eon::Platform::amiga,
                 title_boundary->admitted_game_text,
@@ -21578,11 +21578,11 @@ int main(int argc, char** argv) {
         catch(const std::runtime_error&){refused_invalid_planes=true;}
         assert(refused_invalid_planes);
     }
-    assert(live_opening.admitted_game_text().size() == 69);
+    assert(live_opening.admitted_game_text().size() == 70);
     const auto localized_deuteros_prompts = eon::localize_admitted_game_text_table(
         eon::Game::deuteros, eon::Platform::amiga,
         live_opening.admitted_game_text(), "sv", eon::Translator::from_language("sv"));
-    assert(localized_deuteros_prompts.size() == 69);
+    assert(localized_deuteros_prompts.size() == 70);
     const auto deuteros_prompt = [&](const std::string_view id) -> const eon::LocalizedGameText& {
         const auto found = std::ranges::find(localized_deuteros_prompts, id,
             &eon::LocalizedGameText::id);

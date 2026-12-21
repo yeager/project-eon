@@ -72,6 +72,9 @@ The continuous English Amiga test starts from Earth City, enters Training,
 advances Time with host VBL ticks, then enters Research and selects two grid
 cells. It checks the resulting descriptor services and clock-status delivery.
 It does not establish a completed research project or production cycle.
+The recruitment route advances separate Time selections until the first team
+is assigned. The bounded Research path handles the observed Jackson team
+and zero progress. Later team states remain unverified.
 Research now follows the zero-selection return through the bounded None
 label renderer. For a selected record it prepares the source-bound status
 marker controls. The following input read and marker glyph remain boundaries.

@@ -53,6 +53,7 @@
 #include "engine/deuteros_amiga_research_status_return_eon.hpp"
 #include "engine/deuteros_amiga_research_status_blit_eon.hpp"
 #include "engine/deuteros_amiga_research_status_none_eon.hpp"
+#include "engine/deuteros_amiga_research_named_team_status_eon.hpp"
 #include "engine/deuteros_amiga_research_status_after_none_eon.hpp"
 #include "engine/deuteros_amiga_research_after_none_marker_eon.hpp"
 #include "engine/deuteros_amiga_research_marker_text_eon.hpp"
@@ -386,6 +387,8 @@ struct DeuterosAmigaTitleDependencyChainCheckpoint {
     std::optional<DeuterosAmigaResearchStatusMarkerEon> native_research_status_marker;
     std::optional<DeuterosAmigaResearchStatusZeroReturnEon> native_research_status_zero_return;
     std::optional<DeuterosResearchStatusNoneEon> native_research_status_none;
+    std::optional<DeuterosResearchNamedTeamStatusEon> native_research_named_team_status;
+    std::optional<DeuterosResearchDescriptorStatusTailEon> native_research_descriptor_tail;
     std::optional<DeuterosResearchAfterNoneEon> native_research_after_none;
     std::optional<DeuterosResearchAfterNoneMarkerEon> native_research_after_none_marker;
     std::optional<DeuterosResearchMarkerTextEon> native_research_marker_first_text, native_research_marker_second_text;
@@ -2700,6 +2703,7 @@ private:
     std::optional<DeuterosAmigaResearchStatusMarkerEon> deuteros_amiga_research_status_marker_;
     std::optional<DeuterosAmigaResearchStatusZeroReturnEon> deuteros_amiga_research_status_zero_return_;
     std::optional<DeuterosResearchStatusNoneEon> deuteros_amiga_research_status_none_;
+    std::optional<DeuterosResearchNamedTeamStatusEon> deuteros_amiga_research_named_team_status_;
     std::optional<DeuterosResearchAfterNoneEon> deuteros_amiga_research_after_none_;
     std::optional<DeuterosResearchAfterNoneMarkerEon> deuteros_amiga_research_after_none_marker_;
     std::optional<DeuterosResearchMarkerTextEon> deuteros_amiga_research_marker_first_text_, deuteros_amiga_research_marker_second_text_;
