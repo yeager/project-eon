@@ -99,6 +99,29 @@ bool is_millennium_dos_home_order_text_transition(
     if (target_order && prior.next_instruction == 0xaee7 && !prior.next_target
         && prior.ax == 0x113 && no_stream(prior) && no_stream(next))
         return next.next_instruction == 0xaf0e && !next.next_target && next.ax == (prior.cx & 0x3fU);
+    const auto target_category = [](std::uint16_t cx) {
+        return (cx >> 8U) == 3 && (cx & 0xffU) >= 8 && (cx & 0xffU) < 46;
+    };
+    if (prior.next_instruction == 0xaf0e && !prior.next_target && object(prior.si)
+        && target_category(prior.cx) && prior.ax == (prior.cx & 0x3fU)
+        && no_stream(prior) && no_stream(next) && next.next_instruction == 0xaf28
+        && !next.next_target && next.ax == 0x6c && next.dx
+        && next.si == prior.si + 0x10U && next.cx == prior.cx) return true;
+    if (prior.next_instruction == 0xaf28 && !prior.next_target && prior.si >= 0x10
+        && object(static_cast<std::uint16_t>(prior.si - 0x10U)) && target_category(prior.cx)
+        && prior.ax == 0x6c && prior.dx && no_stream(prior) && no_stream(next)
+        && next.next_instruction == 0xaf2d && !next.next_target && next.ax == prior.ax
+        && next.si == prior.si && next.cx == prior.cx && next.dx == prior.dx) return true;
+    if (prior.next_instruction == 0xaf2d && !prior.next_target && prior.si >= 0x10
+        && object(static_cast<std::uint16_t>(prior.si - 0x10U)) && target_category(prior.cx)
+        && prior.ax == 0x6c && prior.dx && no_stream(prior) && no_stream(next)
+        && next.next_instruction == 0xaf4d && !next.next_target && next.ax <= 255
+        && next.si == prior.si + 4U && !next.cx && !next.dx) return true;
+    if (prior.next_instruction == 0xaf4d && !prior.next_target && prior.si >= 0x14
+        && object(static_cast<std::uint16_t>(prior.si - 0x14U))
+        && prior.ax <= 255 && !prior.cx && !prior.dx && no_stream(prior) && no_stream(next)
+        && next.next_instruction == 0x0712 && !next.next_target
+        && next.dx <= 9 && next.ax == '0' + next.dx && !next.cx && next.si == prior.si) return true;
     // $af10 advances SI to the value fields. The admitted type-six
     // fields are 45 and 0, so $af1f branches to $af28.
     if (prior.next_instruction == 0xaf0e && !prior.next_target && object(prior.si)
@@ -129,9 +152,9 @@ bool is_millennium_dos_home_order_text_transition(
     // $77e draws the final digit. The video handler supplies AX.
     if (prior.next_instruction == 0x0712 && !prior.next_target && prior.si >= 0x14
         && object(static_cast<std::uint16_t>(prior.si - 0x14U))
-        && prior.ax == '5' && prior.dx == 5 && !prior.cx && no_stream(prior) && no_stream(next)
+        && prior.dx <= 9 && prior.ax == '0' + prior.dx && !prior.cx && no_stream(prior) && no_stream(next)
         && next.next_instruction == 0xb26e && !next.next_target && next.si == prior.si
-        && next.dx == 5 && !next.cx && ((next.ax & 0xffU) == 0x0f || next.ax <= 0xff)) return true;
+        && next.dx == prior.dx && !next.cx && ((next.ax & 0xffU) == 0x0f || next.ax <= 0xff)) return true;
     if (!object(prior.si) || !category(prior.cx) || next.si != prior.si || next.cx != prior.cx)
         return false;
     // The host services the complete type-six object stream on a private

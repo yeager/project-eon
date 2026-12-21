@@ -126,11 +126,19 @@ class LauncherKeyboardNavigationTests(unittest.TestCase):
         self.assertIn("absent from this verified outer release", SOURCE)
         self.assertIn("no physical-media fallback or substitution", SOURCE)
 
-    def test_deuteros_atari_bootstrap_panel_uses_only_admitted_static_evidence(self) -> None:
-        """The Atari launch panel must stop at the verified boot boundary."""
-        panel_start = SOURCE.index('tr("VERIFIED DEUTEROS ATARI ST MEDIA - PROTECTED BOOT CHAIN ONLY")')
+    def test_deuteros_atari_panel_uses_admitted_intro_and_boot_evidence(self) -> None:
+        """The Atari panel presents the native snapshot and retains boot evidence."""
+        panel_start = SOURCE.index('} else if (selected == eon::Game::deuteros && active_platform')
         panel_end = SOURCE.index('} else if (selected == eon::Game::deuteros) {', panel_start)
         panel = SOURCE[panel_start:panel_end]
+        self.assertIn("runtime.deuteros_atari_intro_snapshot()", panel)
+        self.assertIn("intro->localized_frame", panel)
+        self.assertIn("frame.rgba.data()", panel)
+        self.assertIn("deuteros_atari_intro_text_overlay.draw(", panel)
+        self.assertIn("SDL_RenderTexture(renderer, deuteros_atari_intro_texture", panel)
+        self.assertIn('tr("ENTER / CLICK: START")', panel)
+        self.assertIn("runtime.begin_deuteros_atari_intro()", SOURCE)
+        self.assertIn("runtime.submit_deuteros_atari_intro(", SOURCE)
         self.assertIn("runtime.deuteros_atari_bootstrap_presentation()", panel)
         self.assertIn("if (atari_bootstrap)", panel)
         self.assertIn("atari_bootstrap->first_stage_disk_offset", panel)
@@ -138,7 +146,6 @@ class LauncherKeyboardNavigationTests(unittest.TestCase):
         self.assertIn("atari_bootstrap->entry_execution", panel)
         self.assertIn("atari_bootstrap->checkpoint.first_stage_sha256", panel)
         self.assertIn("atari_bootstrap->checkpoint.second_stage_sha256", panel)
-        self.assertIn('tr("STATIC BOOT EVIDENCE ONLY — NO XBIOS, RAW READ, STATE SELECTION, TITLE, OR GAMEPLAY.")', panel)
         self.assertNotIn("state_selection_layout()", panel)
         self.assertNotIn("raw_reader_call_layout()", panel)
 

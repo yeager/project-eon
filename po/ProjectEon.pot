@@ -3,7 +3,6 @@
 # messages below localize its presentation in both Original and Modern mode.
 msgid ""
 msgstr ""
-
 msgid "Save failed."
 msgstr ""
 
@@ -1044,6 +1043,9 @@ msgstr ""
 msgid "Press left button to continue…"
 msgstr ""
 
+msgid "Message Ends."
+msgstr ""
+
 msgid "Special bulletin."
 msgstr ""
 
@@ -1410,4 +1412,24 @@ msgid "m"
 msgstr ""
 
 msgid "ETA:"
+msgstr ""
+msgid "REPLICANTS proudly present"
+msgstr ""
+
+msgid "Cracked by CAMEO"
+msgstr ""
+
+msgid "Thanks to CELTIK for the original"
+msgstr ""
+
+msgid "Special thanks to these people"
+msgstr ""
+
+msgid "Greetings to"
+msgstr ""
+
+msgid "If you can sell me a real modem,"
+msgstr ""
+
+msgid "Contact crazylazycamel."
 msgstr ""

@@ -794,6 +794,21 @@ RuntimeHost::deuteros_atari_bootstrap_presentation() const {
     return NativeSessionController::deuteros_atari_bootstrap_presentation();
 }
 
+bool RuntimeHost::begin_deuteros_atari_intro() {
+    return !revoking() && !input_suppressed_ && NativeSessionController::begin_deuteros_atari_intro();
+}
+
+DeuterosAtariIntroHostDisposition RuntimeHost::submit_deuteros_atari_intro(
+    const DeuterosAtariIntroHostEventKind kind, const std::uint16_t key, const bool repeated) {
+    if (revoking() || input_suppressed_) return DeuterosAtariIntroHostDisposition::rejected;
+    return NativeSessionController::submit_deuteros_atari_intro(kind, key, repeated);
+}
+
+std::optional<DeuterosAtariIntroRuntimeSnapshot> RuntimeHost::deuteros_atari_intro_snapshot() const {
+    if (revoking()) return std::nullopt;
+    return NativeSessionController::deuteros_atari_intro_snapshot();
+}
+
 std::optional<MillenniumAmigaBootstrapPresentationSnapshot>
 RuntimeHost::millennium_amiga_bootstrap_presentation() const {
     if (revoking()) return std::nullopt;
@@ -998,6 +1013,13 @@ void RuntimeHost::set_input_suppressed(const bool suppressed) {
         // held value cannot affect a later native opening tick.
         static_cast<void>(NativeSessionController::observe_input(
             RuntimeInputObservation::opening_input_held(false)));
+    }
+    if (!revoking()) {
+        const auto intro = NativeSessionController::deuteros_atari_intro_snapshot();
+        if (intro && intro->waiting)
+            static_cast<void>(NativeSessionController::submit_deuteros_atari_intro(
+                suppressed ? DeuterosAtariIntroHostEventKind::focus_lost
+                           : DeuterosAtariIntroHostEventKind::focus_gained, 0, false));
     }
     input_suppressed_ = suppressed;
 }

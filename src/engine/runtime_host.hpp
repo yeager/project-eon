@@ -448,6 +448,10 @@ public:
     deuteros_atari_bootstrap_checkpoint() const;
     [[nodiscard]] std::optional<DeuterosAtariBootstrapPresentationSnapshot>
     deuteros_atari_bootstrap_presentation() const;
+    [[nodiscard]] bool begin_deuteros_atari_intro();
+    [[nodiscard]] DeuterosAtariIntroHostDisposition submit_deuteros_atari_intro(
+        DeuterosAtariIntroHostEventKind, std::uint16_t key, bool repeated);
+    [[nodiscard]] std::optional<DeuterosAtariIntroRuntimeSnapshot> deuteros_atari_intro_snapshot() const;
     [[nodiscard]] std::optional<MillenniumAmigaBootstrapPresentationSnapshot>
     millennium_amiga_bootstrap_presentation() const;
     [[nodiscard]] MillenniumAmigaBootstrapRelocatorObservationResult observe_millennium_amiga_bootstrap_relocator_overread(MillenniumAmigaBootstrapRelocatorObservation);

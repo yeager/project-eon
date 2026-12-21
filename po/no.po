@@ -753,6 +753,9 @@ msgstr "Bane nådd"
 msgid "Press left button to continue…"
 msgstr "Trykk på venstre knapp for å fortsette…"
 
+msgid "Message Ends."
+msgstr "Melding slutt."
+
 msgid "Special bulletin."
 msgstr "Spesialmelding."
 
@@ -1200,3 +1203,24 @@ msgstr "m"
 
 msgid "ETA:"
 msgstr "Ank:"
+
+msgid "REPLICANTS proudly present"
+msgstr "REPLICANTS presenterer stolt"
+
+msgid "Cracked by CAMEO"
+msgstr "Knekket av CAMEO"
+
+msgid "Thanks to CELTIK for the original"
+msgstr "Takk til CELTIK for originalen"
+
+msgid "Special thanks to these people"
+msgstr "En spesiell takk til disse personene"
+
+msgid "Greetings to"
+msgstr "Hilsener til"
+
+msgid "If you can sell me a real modem,"
+msgstr "Hvis du kan selge meg et ekte modem,"
+
+msgid "Contact crazylazycamel."
+msgstr "Kontakt crazylazycamel."

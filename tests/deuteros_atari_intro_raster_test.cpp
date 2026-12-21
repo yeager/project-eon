@@ -1,4 +1,5 @@
 #include "engine/deuteros_atari_intro_raster.hpp"
+#include "engine/deuteros_atari_intro_text.hpp"
 #include "engine/deuteros_atari_intro_checksum.hpp"
 #include "data/sha256.hpp"
 #include "data/zip_archive.hpp"
@@ -19,6 +20,14 @@ int main(int argc, char** argv) {
     const auto state = std::span<const std::uint8_t>(*disk).subspan(plan.source_offset, plan.byte_count);
     const std::vector<std::uint8_t> blank(32000);
     const auto rendered = eon::raster_deuteros_atari_intro(state, plan, blank);
+    const auto positions = eon::deuteros_atari_intro_text_positions(state);
+    const auto overlay = eon::raster_deuteros_atari_intro(state, plan, blank, true);
+    assert(positions && overlay && overlay->screen != blank);
+    assert(overlay->screen != rendered->screen);
+    auto corrupt = std::vector<std::uint8_t>(state.begin(), state.end());
+    corrupt[0x4800f] ^= 1;
+    assert(!eon::deuteros_atari_intro_text_positions(corrupt));
+    assert(!eon::raster_deuteros_atari_intro(corrupt, plan, blank, true));
     const auto checksum = eon::inspect_deuteros_atari_intro_checksum(state, plan);
     assert(checksum && checksum->matches() && checksum->next_relative_offset == 0x48a42);
     assert(rendered && rendered->records == 18 && rendered->next_relative_offset == 0x48442);

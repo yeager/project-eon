@@ -703,6 +703,9 @@ msgstr "تم الوصول إلى المدار"
 msgid "Press left button to continue…"
 msgstr "اضغط الزر الأيسر للمتابعة…"
 
+msgid "Message Ends."
+msgstr "انتهت الرسالة."
+
 msgid "Special bulletin."
 msgstr "نشرة خاصة."
 
@@ -1150,3 +1153,24 @@ msgstr "د"
 
 msgid "ETA:"
 msgstr "وصول:"
+
+msgid "REPLICANTS proudly present"
+msgstr "يقدم REPLICANTS بفخر"
+
+msgid "Cracked by CAMEO"
+msgstr "نسخ CAMEO"
+
+msgid "Thanks to CELTIK for the original"
+msgstr "شكرًا لـ CELTIK على الأصل"
+
+msgid "Special thanks to these people"
+msgstr "شكر خاص لهؤلاء الأشخاص"
+
+msgid "Greetings to"
+msgstr "تحيات إلى"
+
+msgid "If you can sell me a real modem,"
+msgstr "إذا استطعت بيع مودم حقيقي لي،"
+
+msgid "Contact crazylazycamel."
+msgstr "اتصل بـ crazylazycamel."

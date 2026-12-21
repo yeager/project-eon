@@ -714,6 +714,9 @@ msgstr "Kiertorata saavutettu"
 msgid "Press left button to continue…"
 msgstr "Jatka painamalla vasenta painiketta…"
 
+msgid "Message Ends."
+msgstr "Viesti päättyy."
+
 msgid "Special bulletin."
 msgstr "Erikoistiedote."
 
@@ -1161,3 +1164,24 @@ msgstr "m"
 
 msgid "ETA:"
 msgstr "Tulo"
+
+msgid "REPLICANTS proudly present"
+msgstr "REPLICANTS esittää ylpeänä"
+
+msgid "Cracked by CAMEO"
+msgstr "Murtanut CAMEO"
+
+msgid "Thanks to CELTIK for the original"
+msgstr "Kiitos CELTIKille alkuperäisestä"
+
+msgid "Special thanks to these people"
+msgstr "Erityiskiitokset näille ihmisille"
+
+msgid "Greetings to"
+msgstr "Terveisiä"
+
+msgid "If you can sell me a real modem,"
+msgstr "Jos voit myydä minulle oikean modeemin,"
+
+msgid "Contact crazylazycamel."
+msgstr "Ota yhteyttä: crazylazycamel."

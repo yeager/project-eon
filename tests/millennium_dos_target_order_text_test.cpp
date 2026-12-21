@@ -1,4 +1,8 @@
 #include "engine/millennium_dos_target_order_category.hpp"
+#include "engine/millennium_dos_target_order_value.hpp"
+#include "engine/millennium_dos_target_order_date.hpp"
+#include "engine/millennium_dos_target_order_eta_tail.hpp"
+#include "engine/millennium_dos_target_order_return.hpp"
 #include "data/zip_archive.hpp"
 
 #include <cassert>
@@ -32,11 +36,13 @@ int main(int argc, char** argv) {
         };
         for (const auto& [start, count] : {std::pair{0xb886U, 0x2eU}, {0xb0c0U, 0x41U},
                  {0xb269U, 0x0fU}, {0xae89U, 0x3cU}, {0x0666U, 0x1cU}, {0x05f7U, 27U},
-                 {0xaec5U, 0x13U}, {0xaed8U, 0x0fU}, {0xaee7U, 0x27U},
+                 {0xaec5U, 0x13U}, {0xaed8U, 0x0fU}, {0xaee7U, 0x27U}, {0xaf0eU, 0x42U},
+                 {0x06c3U, 0x79U},
                  {0x05c2U, 6U}, {0x07bdU, 0x19U},
-                 {0x077eU, 0x3fU}, {0x0131U, 13U}, {0x06c3U, 0x18U}, {0x0741U, 0x3dU},
+                 {0x077eU, 0x3fU}, {0x0131U, 13U}, {0x0741U, 0x3dU},
                  {0x04efU, 0x4bU}, {0x0653U, 0x13U}})
-            for (unsigned i = 0; i < count; ++i) put(cs, start + i, (*game)[start - 0x100U + i]);
+            for (unsigned i = 0; i < count; ++i)
+                put(cs, start + i, start + i == 0x06dbU ? 0 : (*game)[start - 0x100U + i]);
         for (unsigned i = 0; i < bank->size(); ++i) put(text, i, (*bank)[i]);
         for (unsigned i = 0; i < driver.size(); ++i) put(video, i, driver[i]);
         word(cs, 0x0112, 4); word(cs, 0x0114, pool); word(cs, 0x0116, text);
@@ -48,6 +54,7 @@ int main(int argc, char** argv) {
                  0x75aeU, 0x75acU, 0x75adU, 0x75a8U}) put(cs, at, 0);
         put(pool, object, 6); put(pool, object + 0x0e, 8); word(pool, object + 2U, 0x0800);
         word(pool, object + 0x1a, 3);
+        word(pool, object + 0x10, 45); word(pool, object + 0x12, 0);
         word(0, 0x024c, 0); word(0, 0x024e, video);
         assert(memory.apply(setup).accepted);
         MillenniumDosVirtualVgaEonCheckpoint vga;
@@ -56,12 +63,21 @@ int main(int argc, char** argv) {
             vga.ega_mode_register_profile = MillenniumDosVirtualVgaEonModeRegisterProfile::ega_mode_0e_reference_defaults;
             vga.ega_mode_graphics_controller_known_mask = 0x13a;
             vga.ega_mode_graphics_controller_registers[8] = 0xff;
+            NativeRuntimeEffectBatch screen{"target-order-date-screen", true, {}};
+            for (unsigned plane = 0; plane < 4; ++plane)
+                for (unsigned offset = 0; offset < 16000; ++offset)
+                    screen.effects.push_back({screen.effects.size() + 1U,
+                        {NativeRuntimeAddressSpace::ega_planar, static_cast<std::uint16_t>(plane), offset},
+                        MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 0});
+            assert(memory.apply(screen).accepted);
         }
         MillenniumDosPostGxSequenceCheckpoint prior;
         prior.generation = 1; prior.game_segment = cs; prior.eon_owned = true;
         prior.map_navigation = true; prior.next_instruction = 0xb8ac;
         const auto confirm = finish_millennium_dos_target_confirmation(*game, memory, prior, pool);
         assert(confirm.accepted && memory.apply(confirm.effects).accepted);
+        const auto frame = MillenniumDosTargetOrderCallerFrame::begin(*game, memory, confirm.checkpoint);
+        assert(frame);
         const auto redraw = begin_millennium_dos_target_order_redraw(*game, memory, confirm.checkpoint);
         assert(redraw.accepted && memory.apply(redraw.effects).accepted);
         auto start = start_millennium_dos_target_order_text(*game, *bank, memory, redraw.checkpoint);
@@ -124,7 +140,9 @@ int main(int argc, char** argv) {
         std::vector<AdmittedGameText> tokens;
         for (const auto& d : game_text_definitions()) {
             if (d.id != "millennium.dos.home-order.base" && d.id != "millennium.dos.target-order.transit"
-                && !d.id.starts_with("millennium.dos.celestial.")) continue;
+                && !d.id.starts_with("millennium.dos.celestial.")
+                && !d.id.starts_with("millennium.dos.home-order.date-")
+                && d.id != "millennium.dos.home-order.eta") continue;
             if (d.source_sha256 != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
                 && d.source_sha256 != "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d") continue;
             tokens.push_back({std::string(d.id), std::string(d.original_text), std::string(d.canonical_english),
@@ -151,6 +169,32 @@ int main(int argc, char** argv) {
         if (!category.accepted) throw std::runtime_error(category.error);
         assert(category.memory && category.label && category.checkpoint.next_instruction == 0xaf0e);
         assert(category.checkpoint.ax == 9);
+        const auto value = advance_millennium_dos_target_order_value(*game, *category.memory, category.checkpoint);
+        if (!value.accepted) throw std::runtime_error(value.error);
+        assert(value.checkpoint.next_instruction == 0xaf28 && value.checkpoint.dx == 0x56be
+            && value.checkpoint.si == object + 0x10 && value.checkpoint.ax == 0x6c);
+        auto invalid_value = category.checkpoint; invalid_value.cx = 0x0e09;
+        assert(!advance_millennium_dos_target_order_value(*game, *category.memory, invalid_value).accepted);
+        const auto date = render_millennium_dos_target_order_date(
+            *game, *bank, driver, *category.memory, vga, video, value.checkpoint, tokens);
+        if (!date.accepted) throw std::runtime_error(date.error);
+        assert(date.checkpoint.next_instruction == 0xaf2d && date.checkpoint.dx == 0x56be);
+        const auto eta = render_millennium_dos_target_order_eta_prefix(
+            *game, *bank, driver, *date.memory, vga, video, date.checkpoint);
+        if (!eta.accepted) throw std::runtime_error(eta.error);
+        assert(eta.checkpoint.next_instruction == 0xaf4d && eta.checkpoint.ax == 0x34);
+        const auto tail = advance_millennium_dos_target_order_eta_tail(
+            *game, *bank, driver, *eta.memory, vga, video, eta.checkpoint);
+        if (!tail.accepted) throw std::runtime_error(tail.error);
+        assert(tail.checkpoint.next_instruction == 0x712 && tail.checkpoint.ax == '2'
+            && tail.checkpoint.dx == 2 && tail.drawn == " 5");
+        const auto returned = finish_millennium_dos_target_order_return(
+            *game, *bank, driver, *tail.memory, vga, video, tail.checkpoint, *frame);
+        if (!returned.accepted) throw std::runtime_error(returned.error);
+        assert(returned.checkpoint.next_instruction == 0xb26e && returned.memory);
+        auto wrong_return = tail.checkpoint; wrong_return.dx = 9;
+        assert(!finish_millennium_dos_target_order_return(
+            *game, *bank, driver, *tail.memory, vga, video, wrong_return, *frame).accepted);
         auto wrong = object_caller; wrong.cx = 0x0e09;
         assert(!render_millennium_dos_target_order_object(
             *game, *bank, driver, memory, vga, video, wrong, tokens).accepted);

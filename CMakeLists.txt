@@ -165,6 +165,10 @@ add_executable(project-eon
     src/engine/millennium_dos_sibm_startup_eon_compatibility_service.cpp
     src/engine/millennium_dos_sibm_voice_load_eon_service.cpp
     src/engine/deuteros_atari_bootstrap_session.cpp
+    src/engine/deuteros_atari_display_return_service.cpp
+    src/engine/deuteros_atari_intro_checksum.cpp
+    src/engine/deuteros_atari_intro_raster.cpp
+    src/platform/atari_st_frame.cpp
     src/engine/millennium_dos_sound_selection_session.cpp
     src/engine/millennium_dos_sound_driver_load_session.cpp
     src/engine/millennium_dos_video_driver_load_session.cpp
@@ -465,6 +469,10 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
         src/launcher.cpp
         src/data/millennium_dos_game_flow.cpp
         src/engine/deuteros_atari_bootstrap_session.cpp
+        src/engine/deuteros_atari_display_return_service.cpp
+        src/engine/deuteros_atari_intro_checksum.cpp
+        src/engine/deuteros_atari_intro_raster.cpp
+        src/platform/atari_st_frame.cpp
         PROPERTIES COMPILE_OPTIONS "-O1")
     # The monolithic preservation corpus test hits a distinct GCC 15 RTL
     # optimiser crash even at -O1. It is test-only code, so disable
@@ -796,6 +804,7 @@ if(BUILD_TESTING)
         tests/native_tests.cpp
         src/data/m68k_executor.cpp
         tests/deuteros_amiga_exec_runtime_test.cpp
+        tests/deuteros_atari_intro_runtime_host_test.cpp
         tests/deuteros_amiga_research_project_completion_test.hpp
         tests/deuteros_amiga_research_project_skill_test.hpp
         tests/deuteros_amiga_research_project_special_test.hpp
@@ -1030,6 +1039,10 @@ if(BUILD_TESTING)
     set_tests_properties(native-data-detection PROPERTIES
         ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}")
     if(EON_DIRECT_DATA_DIR)
+        add_test(NAME deuteros-atari-intro-runtime-host
+            COMMAND eon-native-tests --deuteros-atari-intro-runtime-host "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(deuteros-atari-intro-runtime-host PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}" SKIP_RETURN_CODE 77)
         add_test(NAME deuteros-amiga-title-hit-selection-real-media
             COMMAND eon-native-tests --deuteros-amiga-title-hit-selection
                 "${EON_DIRECT_DATA_DIR}")
@@ -1986,6 +1999,13 @@ if(BUILD_TESTING)
         target_link_libraries(eon-millennium-amiga-palette-return-test PRIVATE ZLIB::ZLIB)
         add_test(NAME millennium-amiga-palette-return-real-media
             COMMAND eon-millennium-amiga-palette-return-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-table-initialization-test
+            tests/millennium_amiga_table_initialization_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-table-initialization-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-table-initialization-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-table-initialization-real-media
+            COMMAND eon-millennium-amiga-table-initialization-test "${EON_REAL_DATA_DIR}")
         add_executable(eon-millennium-amiga-palette-wait-test
             tests/millennium_amiga_palette_wait_prefix_test.cpp
             src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)

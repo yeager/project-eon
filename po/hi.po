@@ -703,6 +703,9 @@ msgstr "कक्षा प्राप्त हुई"
 msgid "Press left button to continue…"
 msgstr "जारी रखने के लिए बायाँ बटन दबाएँ…"
 
+msgid "Message Ends."
+msgstr "संदेश समाप्त।"
+
 msgid "Special bulletin."
 msgstr "विशेष बुलेटिन।"
 
@@ -1150,3 +1153,24 @@ msgstr "म"
 
 msgid "ETA:"
 msgstr "आग:"
+
+msgid "REPLICANTS proudly present"
+msgstr "REPLICANTS गर्व से प्रस्तुत करता है"
+
+msgid "Cracked by CAMEO"
+msgstr "CAMEO द्वारा क्रैक किया गया"
+
+msgid "Thanks to CELTIK for the original"
+msgstr "मूल प्रति के लिए CELTIK का धन्यवाद"
+
+msgid "Special thanks to these people"
+msgstr "इन लोगों का विशेष धन्यवाद"
+
+msgid "Greetings to"
+msgstr "इनको शुभकामनाएँ"
+
+msgid "If you can sell me a real modem,"
+msgstr "यदि आप मुझे असली मॉडेम बेच सकते हैं,"
+
+msgid "Contact crazylazycamel."
+msgstr "crazylazycamel से संपर्क करें।"

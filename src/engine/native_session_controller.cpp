@@ -1001,6 +1001,21 @@ NativeSessionController::deuteros_atari_bootstrap_presentation() const {
     return runtime_.deuteros_atari_bootstrap_presentation();
 }
 
+bool NativeSessionController::begin_deuteros_atari_intro() {
+    return state_ == NativeSessionState::deuteros_atari_bootstrap && runtime_.begin_deuteros_atari_intro();
+}
+
+DeuterosAtariIntroHostDisposition NativeSessionController::submit_deuteros_atari_intro(
+    const DeuterosAtariIntroHostEventKind kind, const std::uint16_t key, const bool repeated) {
+    if (state_ != NativeSessionState::deuteros_atari_bootstrap) return DeuterosAtariIntroHostDisposition::rejected;
+    return runtime_.submit_deuteros_atari_intro(kind, key, repeated);
+}
+
+std::optional<DeuterosAtariIntroRuntimeSnapshot> NativeSessionController::deuteros_atari_intro_snapshot() const {
+    if (state_ != NativeSessionState::deuteros_atari_bootstrap) return std::nullopt;
+    return runtime_.deuteros_atari_intro_snapshot();
+}
+
 std::optional<MillenniumAmigaBootstrapPresentationSnapshot>
 NativeSessionController::millennium_amiga_bootstrap_presentation() const {
     if (state_ != NativeSessionState::millennium_amiga_bootstrap) return std::nullopt;

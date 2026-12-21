@@ -753,6 +753,9 @@ msgstr "Baan bereikt"
 msgid "Press left button to continue…"
 msgstr "Druk op de linkerknop om door te gaan…"
 
+msgid "Message Ends."
+msgstr "Einde bericht."
+
 msgid "Special bulletin."
 msgstr "Speciaal bulletin."
 
@@ -1200,3 +1203,24 @@ msgstr "m"
 
 msgid "ETA:"
 msgstr "Aank"
+
+msgid "REPLICANTS proudly present"
+msgstr "REPLICANTS presenteert met trots"
+
+msgid "Cracked by CAMEO"
+msgstr "Gekraakt door CAMEO"
+
+msgid "Thanks to CELTIK for the original"
+msgstr "Dank aan CELTIK voor het origineel"
+
+msgid "Special thanks to these people"
+msgstr "Bijzondere dank aan deze mensen"
+
+msgid "Greetings to"
+msgstr "Groeten aan"
+
+msgid "If you can sell me a real modem,"
+msgstr "Als je mij een echte modem kunt verkopen,"
+
+msgid "Contact crazylazycamel."
+msgstr "Neem contact op met crazylazycamel."

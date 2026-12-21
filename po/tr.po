@@ -753,6 +753,9 @@ msgstr "Yörüngeye ulaşıldı"
 msgid "Press left button to continue…"
 msgstr "Devam etmek için sol düğmeye basın…"
 
+msgid "Message Ends."
+msgstr "Mesaj sonu."
+
 msgid "Special bulletin."
 msgstr "Özel bülten."
 
@@ -1200,3 +1203,24 @@ msgstr "d"
 
 msgid "ETA:"
 msgstr "Var:"
+
+msgid "REPLICANTS proudly present"
+msgstr "REPLICANTS gururla sunar"
+
+msgid "Cracked by CAMEO"
+msgstr "CAMEO tarafından kırıldı"
+
+msgid "Thanks to CELTIK for the original"
+msgstr "Orijinal için CELTIK’e teşekkürler"
+
+msgid "Special thanks to these people"
+msgstr "Bu kişilere özel teşekkürler"
+
+msgid "Greetings to"
+msgstr "Selamlar"
+
+msgid "If you can sell me a real modem,"
+msgstr "Bana gerçek bir modem satabilirsen,"
+
+msgid "Contact crazylazycamel."
+msgstr "crazylazycamel ile iletişime geç."

@@ -157,7 +157,19 @@ int main() {
             assert(definition.game == eon::Game::deuteros && definition.platform == eon::Platform::amiga
                 && definition.source_leaf == "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf"
                 && definition.source_sha256 == "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38");
-            assert((definition.source_language == "fr" && definition.id == "deuteros.amiga.training.return-to-pool-french"
+            assert((definition.source_language == "fr" && definition.id == "deuteros.amiga.special-report.heading-french"
+                    && definition.source_offset == 86778 && definition.source_size == 17
+                    && definition.original_text == "Bulletin Sp}cial." && definition.canonical_english == "Special bulletin.")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.special-report.heading-german"
+                    && definition.source_offset == 97341 && definition.source_size == 13
+                    && definition.original_text == "Sondermeldung" && definition.canonical_english == "Special bulletin.")
+                || (definition.source_language == "fr" && definition.id == "deuteros.amiga.special-report.end-french"
+                    && definition.source_offset == 86812 && definition.source_size == 12
+                    && definition.original_text == "Fin Message." && definition.canonical_english == "Message Ends.")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.special-report.end-german"
+                    && definition.source_offset == 97371 && definition.source_size == 12
+                    && definition.original_text == "Meldung Ende" && definition.canonical_english == "Message Ends.")
+                || (definition.source_language == "fr" && definition.id == "deuteros.amiga.training.return-to-pool-french"
                     && definition.source_offset == 80201 && definition.source_size == 14)
                 || (definition.source_language == "fr" && definition.id == "deuteros.amiga.training.recruit-french"
                     && definition.source_offset == 80216 && definition.source_size == 8)
@@ -350,7 +362,7 @@ int main() {
         eon::Game::millennium, eon::Platform::dos, "2200AD4.BIN",
         source_leaves.at("2200AD4.BIN"), "sv",
         eon::Translator::from_language("sv"));
-    assert(all_static_text.size() == 177);
+    assert(all_static_text.size() == 178);
     std::vector<eon::LocalizedGameText> all_celestial_text;
     std::copy_if(all_static_text.begin(), all_static_text.end(),
         std::back_inserter(all_celestial_text), [](const auto& text) {
@@ -364,7 +376,7 @@ int main() {
     const auto admitted_static_text = eon::admit_all_game_text_from_source(
         eon::Game::millennium, eon::Platform::dos, "2200AD4.BIN",
         source_leaves.at("2200AD4.BIN"));
-    assert(admitted_static_text.size() == 177);
+    assert(admitted_static_text.size() == 178);
     for (const auto& [id, offset, size] : std::array{
         std::tuple{"millennium.dos.control-log.craft", 0x14deU, 17U},
         std::tuple{"millennium.dos.control-log.colonies", 0x14f7U, 9U},

@@ -21,6 +21,6 @@ struct DeuterosAtariIntroRaster {
 [[nodiscard]] std::optional<DeuterosAtariIntroRaster> raster_deuteros_atari_intro(
     std::span<const std::uint8_t> state1_bytes,
     const DeuterosAtariRawRangeLoadPlan& state1,
-    std::span<const std::uint8_t> initial_screen);
+    std::span<const std::uint8_t> initial_screen, bool localized_overlay = false);
 
 } // namespace eon

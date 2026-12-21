@@ -703,6 +703,9 @@ msgstr "軌道に到達"
 msgid "Press left button to continue…"
 msgstr "左ボタンを押して続行…"
 
+msgid "Message Ends."
+msgstr "メッセージ終了。"
+
 msgid "Special bulletin."
 msgstr "特別速報。"
 
@@ -1150,3 +1153,24 @@ msgstr "分"
 
 msgid "ETA:"
 msgstr "到着:"
+
+msgid "REPLICANTS proudly present"
+msgstr "REPLICANTS が誇りをもってお届けします"
+
+msgid "Cracked by CAMEO"
+msgstr "クラック担当 CAMEO"
+
+msgid "Thanks to CELTIK for the original"
+msgstr "オリジナルを提供した CELTIK に感謝"
+
+msgid "Special thanks to these people"
+msgstr "次の皆さんに特別な感謝"
+
+msgid "Greetings to"
+msgstr "次の皆さんへ挨拶"
+
+msgid "If you can sell me a real modem,"
+msgstr "本物のモデムを売れる方は、"
+
+msgid "Contact crazylazycamel."
+msgstr "crazylazycamel に連絡してください。"

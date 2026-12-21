@@ -1766,6 +1766,7 @@ int test_deuteros_amiga_research_special_descriptor(const std::filesystem::path&
 int test_deuteros_amiga_research_special_copy_loop(const std::filesystem::path& root);
 int test_deuteros_amiga_research_special_post_copy(const std::filesystem::path& root);
 int test_deuteros_amiga_research_special_return(const std::filesystem::path& root);
+int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root);
 int test_millennium_dos_sdl_framebuffer_policy();
 
 int test_deuteros_amiga_title_hit_selection(const std::filesystem::path& root) {
@@ -2185,6 +2186,8 @@ int main(int argc, char** argv) {
         return test_deuteros_amiga_research_special_copy_loop(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-research-special-post-copy")
         return test_deuteros_amiga_research_special_post_copy(argv[2]);
+    if (argc == 3 && std::string_view(argv[1]) == "--deuteros-atari-intro-runtime-host")
+        return test_deuteros_atari_intro_runtime_host(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-research-special-return")
         return test_deuteros_amiga_research_special_return(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-worker-scenario")
@@ -5733,7 +5736,7 @@ int main(int argc, char** argv) {
         && english_dos_runtime->sound_blaster_driver && english_dos_runtime->covox_driver);
     assert(english_dos_runtime->static_game_data->celestial_labels.size() == 41);
     assert(english_dos_runtime->static_game_data->celestial_labels[4].text == "Earth ");
-    assert(english_dos_runtime->admitted_game_text.size() == 171);
+    assert(english_dos_runtime->admitted_game_text.size() == 179);
     for (const std::string_view month : {"jan", "feb", "mar", "apr", "may", "jun",
              "jul", "aug", "sep", "oct", "nov", "dec"}) {
         const auto id = "millennium.dos.file-panel." + std::string(month);
@@ -7951,7 +7954,7 @@ int main(int argc, char** argv) {
             assert(opening_presentation->rgba_frame->size()
                 == static_cast<std::size_t>(eon::DeuterosAmigaFrame::width)
                     * eon::DeuterosAmigaFrame::height * 4U);
-            if (opening_presentation->admitted_game_text.size() != 70)
+            if (opening_presentation->admitted_game_text.size() != 76)
                 throw std::runtime_error("Deuteros opening text count: "
                     + std::to_string(opening_presentation->admitted_game_text.size()));
             for (const auto key : {"deuteros.amiga.title.training-english",
@@ -8052,7 +8055,7 @@ int main(int argc, char** argv) {
                 && title_boundary->local_prefix_executed
                 && title_boundary->graphics_setup_palette.size() == 20
                 && title_boundary->alternate_renderer_trace
-                && title_boundary->admitted_game_text.size() == 70);
+                && title_boundary->admitted_game_text.size() == 76);
             const auto title_prompt=eon::localize_admitted_game_text_by_id(
                 eon::Game::deuteros,eon::Platform::amiga,
                 title_boundary->admitted_game_text,
@@ -21611,11 +21614,11 @@ int main(int argc, char** argv) {
         catch(const std::runtime_error&){refused_invalid_planes=true;}
         assert(refused_invalid_planes);
     }
-    assert(live_opening.admitted_game_text().size() == 70);
+    assert(live_opening.admitted_game_text().size() == 76);
     const auto localized_deuteros_prompts = eon::localize_admitted_game_text_table(
         eon::Game::deuteros, eon::Platform::amiga,
         live_opening.admitted_game_text(), "sv", eon::Translator::from_language("sv"));
-    assert(localized_deuteros_prompts.size() == 70);
+    assert(localized_deuteros_prompts.size() == 76);
     const auto deuteros_prompt = [&](const std::string_view id) -> const eon::LocalizedGameText& {
         const auto found = std::ranges::find(localized_deuteros_prompts, id,
             &eon::LocalizedGameText::id);

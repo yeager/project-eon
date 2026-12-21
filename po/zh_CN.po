@@ -742,6 +742,9 @@ msgstr "已进入轨道"
 msgid "Press left button to continue…"
 msgstr "按左键继续…"
 
+msgid "Message Ends."
+msgstr "消息结束。"
+
 msgid "Special bulletin."
 msgstr "特别公告。"
 
@@ -1189,3 +1192,24 @@ msgstr "分"
 
 msgid "ETA:"
 msgstr "抵达:"
+
+msgid "REPLICANTS proudly present"
+msgstr "REPLICANTS 自豪呈现"
+
+msgid "Cracked by CAMEO"
+msgstr "由 CAMEO 破解"
+
+msgid "Thanks to CELTIK for the original"
+msgstr "感谢 CELTIK 提供原版"
+
+msgid "Special thanks to these people"
+msgstr "特别感谢这些人"
+
+msgid "Greetings to"
+msgstr "向这些人致意"
+
+msgid "If you can sell me a real modem,"
+msgstr "如果你能卖给我真正的调制解调器，"
+
+msgid "Contact crazylazycamel."
+msgstr "请联系 crazylazycamel。"

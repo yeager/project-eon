@@ -715,6 +715,9 @@ msgstr "Orbit erreicht"
 msgid "Press left button to continue…"
 msgstr "Zum Fortfahren linke Taste drücken…"
 
+msgid "Message Ends."
+msgstr "Nachricht Ende."
+
 msgid "Special bulletin."
 msgstr "Sondermeldung."
 
@@ -1162,3 +1165,24 @@ msgstr "m"
 
 msgid "ETA:"
 msgstr "Ank:"
+
+msgid "REPLICANTS proudly present"
+msgstr "REPLICANTS präsentiert stolz"
+
+msgid "Cracked by CAMEO"
+msgstr "Gecrackt von CAMEO"
+
+msgid "Thanks to CELTIK for the original"
+msgstr "Danke an CELTIK für das Original"
+
+msgid "Special thanks to these people"
+msgstr "Besonderer Dank an diese Leute"
+
+msgid "Greetings to"
+msgstr "Grüße an"
+
+msgid "If you can sell me a real modem,"
+msgstr "Wenn du mir ein echtes Modem verkaufen kannst,"
+
+msgid "Contact crazylazycamel."
+msgstr "Kontaktiere crazylazycamel."

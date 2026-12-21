@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/deuteros_amiga_research_disk_load_eon.hpp"
+#include "engine/deuteros_amiga_research_report_localization_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -94,6 +94,46 @@ inline void check_deuteros_research_disk_identity(
             && std::equal(copied->begin(), copied->end(), source->begin(), source->end())
             && std::equal(scratch->begin(), scratch->end(), source->begin() + 0x1600)
             && read(candidate, 0x20610, 4) == offset + 0x1600);
+        for (const unsigned report : {3U, 7U}) {
+            auto indexed = candidate;
+            assert(indexed.apply({"research-report-index", true, {{1,
+                {NativeRuntimeAddressSpace::linear, std::nullopt, 0x19dfc}, Width::word,
+                NativeRuntimeByteOrder::big_endian, report}}}).accepted);
+            const auto resolved = resolve_deuteros_research_report_indices(load, indexed);
+            if (!resolved.accepted) throw std::runtime_error(resolved.error);
+            assert(resolved.heading_index == 0x180 && resolved.report_index == report
+                && resolved.report_pointer >= 0x29540 && resolved.report_pointer < 0x2c140);
+            const auto layout = inspect_deuteros_research_report_layout(load, resolved, indexed);
+            if (!layout.accepted) throw std::runtime_error(layout.error);
+            const auto plan = plan_deuteros_research_report_localization(load, resolved, indexed, *second);
+            if (!plan.accepted) throw std::runtime_error(plan.error);
+            assert(!plan.presentation_ready && plan.project == load.project && plan.report_index == report
+                && plan.parts[0].first_row == 0 && plan.parts[1].first_row == 3
+                && plan.parts[2].first_row == 5 && plan.parts[2].row_count == layout.rows.size() - 5
+                && plan.parts[2].key == (report == 3 ? "deuteros.amiga.special-report.report-3"
+                                                     : "deuteros.amiga.special-report.report-7"));
+            assert(!plan_deuteros_research_report_localization(load, resolved, indexed, *first).accepted);
+            constexpr unsigned row_counts[3][2] = {{19, 13}, {19, 15}, {22, 15}};
+            assert(layout.rows.size() == row_counts[selector - 1U][report == 3 ? 0 : 1]);
+            auto cursor = resolved.report_pointer;
+            unsigned terminators = 0;
+            for (const auto& row : layout.rows) {
+                assert(row.address == cursor && (row.following_control == 0 || row.following_control == 8));
+                const auto bytes = indexed.read_linear_range(row.address, row.size);
+                assert(bytes && to_hex(sha256(*bytes)) == row.source_sha256);
+                terminators += row.following_control == 0;
+                cursor += row.size + 1U;
+            }
+            assert(terminators == 2);
+            auto damaged_report = indexed;
+            assert(damaged_report.apply({"damaged-report", true, {{1,
+                {NativeRuntimeAddressSpace::linear, std::nullopt, resolved.report_pointer}, Width::byte,
+                NativeRuntimeByteOrder::big_endian, 0xff}}}).accepted);
+            assert(!inspect_deuteros_research_report_layout(load, resolved, damaged_report).accepted);
+            auto invalid = load;
+            invalid.accepted = false;
+            assert(!resolve_deuteros_research_report_indices(invalid, indexed).accepted);
+        }
         for (unsigned plane = 0; plane < 4; ++plane) {
             const auto start = graphics.display_base + plane * 0x1f40U + 16U * 0x28U + 6U;
             assert(read(candidate, start, 1) == 0 && read(candidate, start - 1U, 1) == 0xaa);

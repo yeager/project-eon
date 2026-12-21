@@ -88,7 +88,10 @@ Research progress and repeated Time input. A Millennium input probe
 reaches Research completion and the production warning for an
 occupied category. Successful assignment and complete campaigns
 remain unverified.
-Other targets have narrower verified startup coverage. Persistent saves,
+Deuteros Atari ST can show a bounded Replicants boot intro using an explicit
+virtual-display policy and accept a fresh key through palette restoration.
+The subsequent game path remains unverified. Other targets have narrower
+verified startup coverage. Persistent saves,
 complete simulation and full playthroughs remain unverified. See the
 [parity matrix](docs/PARITY.md) and
 [gameplay verification scenarios](docs/GAMEPLAY_VERIFICATION.md) for the

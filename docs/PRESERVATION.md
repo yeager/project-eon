@@ -20147,3 +20147,28 @@ language selector to $26800, $10800 or $13400 on the admitted ADF.
 Two $1600-byte reads populate $29540 and retain the last block at
 $256c0. The path stops before the $37e20 report-text call. Its
 localized report and subsequent interactive input remain unverified.
+
+The Deuteros Atari ST host can explicitly start the partial Replicants
+boot introduction from the admitted Disk 1. These records are the
+crack introduction, not a recovered Deuteros game screen. Its virtual low-resolution screen
+uses an Eon-owned, zero-initialized 32000-byte buffer and palette, with
+logical and physical addresses set to $78000. This is a host policy
+and does not establish a historical TOS Setscreen result. The source
+record window $48006–$48442 hashes to
+`033a23650e837dabbd4d55a851b7ce1c7ca7eda22cb78c5ef2e55949cbd736dc`.
+The 18 bounded text records are presented using the original font.
+A fresh host key restores the saved palette words. The public route
+stops there, before the next unowned call at $48a52.
+
+Seven ranges in the Atari introduction have separate hash-addressed text
+identities and source-font positions. Non-English presentation masks these
+ranges and draws the selected catalog text in their bounds. The remaining
+greeting names retain their source glyphs. English uses the original raster.
+This presentation mapping leaves the disk and virtual source raster unchanged.
+
+The Millennium DOS state-three target-order route now verifies the final
+glyph and the return to $b26e against its owned $b26b call receipt. The
+receipt does not establish an original SS:SP. The Amiga display helper
+validates its owned 56-byte return frame, including the MOVEM registers,
+and the local table initializer validates five source-bound rows. These
+helpers do not establish an original graphics service or interrupt return.

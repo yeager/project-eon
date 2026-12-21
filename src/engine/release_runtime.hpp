@@ -6,6 +6,7 @@
 #include "engine/millennium_dos_home_order_text.hpp"
 #include "engine/millennium_dos_home_order_inline.hpp"
 #include "engine/millennium_dos_home_order_return.hpp"
+#include "engine/millennium_dos_target_order_return.hpp"
 #include "engine/millennium_dos_colony_list_service.hpp"
 
 #include "launcher.hpp"
@@ -160,6 +161,7 @@
 #include "engine/deuteros_amiga_title_planar_patch.hpp"
 #include "engine/runtime_session.hpp"
 #include "engine/deuteros_atari_bootstrap_session.hpp"
+#include "engine/deuteros_atari_intro_runtime.hpp"
 #include "engine/millennium_amiga_bootstrap_session.hpp"
 #include "engine/millennium_amiga_bootstrap_relocator_session.hpp"
 #include "engine/millennium_atari_bootstrap_session.hpp"
@@ -2077,6 +2079,10 @@ public:
     [[nodiscard]] bool observe_deuteros_atari_state1_xbios(DeuterosAtariXbiosObservation observation);
     [[nodiscard]] std::optional<DeuterosAtariBootstrapPresentationSnapshot>
     deuteros_atari_bootstrap_presentation() const;
+    [[nodiscard]] bool begin_deuteros_atari_intro();
+    [[nodiscard]] DeuterosAtariIntroHostDisposition submit_deuteros_atari_intro(
+        DeuterosAtariIntroHostEventKind, std::uint16_t key, bool repeated);
+    [[nodiscard]] std::optional<DeuterosAtariIntroRuntimeSnapshot> deuteros_atari_intro_snapshot() const;
     [[nodiscard]] std::optional<MillenniumAmigaBootstrapPresentationSnapshot>
     millennium_amiga_bootstrap_presentation() const;
     [[nodiscard]] MillenniumAmigaBootstrapRelocatorObservationResult observe_millennium_amiga_bootstrap_relocator_overread(MillenniumAmigaBootstrapRelocatorObservation);
@@ -2449,6 +2455,7 @@ private:
     std::optional<MillenniumDosHomeOrderInlineCursor> millennium_dos_home_order_inline_;
     std::optional<MillenniumDosHomeOrderInlineCursor> millennium_dos_target_order_inline_;
     std::optional<MillenniumDosHomeOrderCallerFrame> millennium_dos_home_order_caller_frame_;
+    std::optional<MillenniumDosTargetOrderCallerFrame> millennium_dos_target_order_caller_frame_;
     std::optional<MillenniumDosF4LabelPresentation> millennium_dos_home_order_object_presentation_;
     std::shared_ptr<MillenniumDosResearchDebitAnimation> millennium_dos_research_debit_animation_;
     struct MillenniumDosResearchSavedScreen {
@@ -2892,6 +2899,7 @@ private:
         deuteros_amiga_title_display_trace_;
     bool deuteros_amiga_opening_input_held_ = false;
     std::unique_ptr<DeuterosAtariBootstrapSession> deuteros_atari_;
+    DeuterosAtariIntroRuntime deuteros_atari_intro_;
     std::optional<RuntimeSessionSnapshot> session_snapshot_;
     ReleaseRuntimeAdmission admission_ = ReleaseRuntimeAdmission::unselected;
     ReleaseRuntimeRejection rejection_ = ReleaseRuntimeRejection::none;

@@ -1,4 +1,5 @@
 #include "engine/deuteros_atari_intro_host_session.hpp"
+#include "engine/deuteros_atari_intro_runtime.hpp"
 #include "data/zip_archive.hpp"
 
 #include <cassert>
@@ -68,4 +69,29 @@ int main(int argc, char** argv) {
     const auto entry = session.enter(destination, cpu);
     assert(entry && entry->next_address == 0x1ec4 && session.entry());
     assert(session.state()->display.sequence == 23 && !session.enter(destination, cpu));
+
+    eon::DeuterosAtariIntroRuntime runtime;
+    auto damaged_disk = *disk;
+    damaged_disk[0] ^= 1;
+    assert(!runtime.begin(damaged_disk, plan, source, 9));
+    assert(!runtime.snapshot());
+    assert(runtime.begin(*disk, plan, source, 9));
+    const auto first = runtime.snapshot();
+    assert(first && first->waiting && !first->restored && first->frame.width == 320
+        && first->frame.height == 200 && first->frame.rgba.size() == 320U * 200U * 4U);
+    assert(first->localized_frame && first->text_positions
+        && first->localized_frame->rgba != first->frame.rgba);
+    for (const auto& position : *first->text_positions)
+        assert(position.width && position.x + position.width <= 320 && position.y + 9 <= 200);
+    assert(!runtime.begin(*disk, plan, source, 9));
+    assert(runtime.submit(Kind::key_down, 4, true, *disk, plan) == Result::ignored);
+    assert(runtime.snapshot()->waiting);
+    assert(runtime.submit(Kind::focus_lost, 0, false, *disk, plan) == Result::ignored);
+    assert(runtime.submit(Kind::key_down, 4, false, *disk, plan) == Result::ignored);
+    assert(runtime.submit(Kind::focus_gained, 0, false, *disk, plan) == Result::ignored);
+    assert(runtime.submit(Kind::key_down, 4, false, *disk, plan) == Result::restored);
+    const auto restored = runtime.snapshot();
+    assert(restored && restored->restored && !restored->waiting
+        && restored->sequence > first->sequence && restored->frame.rgba != first->frame.rgba);
+    assert(!restored->localized_frame && !restored->text_positions);
 }

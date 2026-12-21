@@ -741,6 +741,9 @@ msgstr "Орбита достигнута"
 msgid "Press left button to continue…"
 msgstr "Нажмите левую кнопку для продолжения…"
 
+msgid "Message Ends."
+msgstr "Конец сообщения."
+
 msgid "Special bulletin."
 msgstr "Специальный выпуск."
 
@@ -1188,3 +1191,24 @@ msgstr "м"
 
 msgid "ETA:"
 msgstr "Приб:"
+
+msgid "REPLICANTS proudly present"
+msgstr "REPLICANTS с гордостью представляет"
+
+msgid "Cracked by CAMEO"
+msgstr "Взлом от CAMEO"
+
+msgid "Thanks to CELTIK for the original"
+msgstr "Спасибо CELTIK за оригинал"
+
+msgid "Special thanks to these people"
+msgstr "Особая благодарность этим людям"
+
+msgid "Greetings to"
+msgstr "Приветствия для"
+
+msgid "If you can sell me a real modem,"
+msgstr "Если вы можете продать мне настоящий модем,"
+
+msgid "Contact crazylazycamel."
+msgstr "Свяжитесь с crazylazycamel."

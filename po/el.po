@@ -714,6 +714,9 @@ msgstr "Επιτεύχθηκε τροχιά"
 msgid "Press left button to continue…"
 msgstr "Πατήστε το αριστερό κουμπί για συνέχεια…"
 
+msgid "Message Ends."
+msgstr "Τέλος μηνύματος."
+
 msgid "Special bulletin."
 msgstr "Ειδικό δελτίο."
 
@@ -1161,3 +1164,24 @@ msgstr "λ"
 
 msgid "ETA:"
 msgstr "Άφι:"
+
+msgid "REPLICANTS proudly present"
+msgstr "Οι REPLICANTS παρουσιάζουν με περηφάνια"
+
+msgid "Cracked by CAMEO"
+msgstr "Crack από CAMEO"
+
+msgid "Thanks to CELTIK for the original"
+msgstr "Ευχαριστίες στον CELTIK για το πρωτότυπο"
+
+msgid "Special thanks to these people"
+msgstr "Ιδιαίτερες ευχαριστίες σε αυτούς"
+
+msgid "Greetings to"
+msgstr "Χαιρετισμούς σε"
+
+msgid "If you can sell me a real modem,"
+msgstr "Αν μπορείς να μου πουλήσεις ένα αληθινό μόντεμ,"
+
+msgid "Contact crazylazycamel."
+msgstr "Επικοινώνησε με τον crazylazycamel."

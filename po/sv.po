@@ -754,6 +754,9 @@ msgstr "Omloppsbana nådd"
 msgid "Press left button to continue…"
 msgstr "Tryck på vänster knapp för att fortsätta…"
 
+msgid "Message Ends."
+msgstr "Meddelandet slut."
+
 msgid "Special bulletin."
 msgstr "Särskilt meddelande."
 
@@ -1201,3 +1204,24 @@ msgstr "m"
 
 msgid "ETA:"
 msgstr "Ank:"
+
+msgid "REPLICANTS proudly present"
+msgstr "REPLICANTS presenterar stolt"
+
+msgid "Cracked by CAMEO"
+msgstr "Knäckt av CAMEO"
+
+msgid "Thanks to CELTIK for the original"
+msgstr "Tack till CELTIK för originalet"
+
+msgid "Special thanks to these people"
+msgstr "Särskilt tack till dessa personer"
+
+msgid "Greetings to"
+msgstr "Hälsningar till"
+
+msgid "If you can sell me a real modem,"
+msgstr "Om du kan sälja ett riktigt modem till mig,"
+
+msgid "Contact crazylazycamel."
+msgstr "Kontakta crazylazycamel."
