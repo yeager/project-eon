@@ -1760,6 +1760,8 @@ int test_deuteros_amiga_research_project_skill(const std::filesystem::path& root
 int test_deuteros_amiga_research_project_special(const std::filesystem::path& root);
 int test_deuteros_amiga_research_special_service_prefix(const std::filesystem::path& root);
 int test_deuteros_amiga_research_special_panel(const std::filesystem::path& root);
+int test_deuteros_amiga_research_special_palette(const std::filesystem::path& root);
+int test_deuteros_amiga_research_special_selector(const std::filesystem::path& root);
 int test_millennium_dos_sdl_framebuffer_policy();
 
 int test_deuteros_amiga_title_hit_selection(const std::filesystem::path& root) {
@@ -2169,6 +2171,10 @@ int main(int argc, char** argv) {
         return test_deuteros_amiga_research_special_service_prefix(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-research-special-panel")
         return test_deuteros_amiga_research_special_panel(argv[2]);
+    if (argc == 3 && std::string_view(argv[1]) == "--deuteros-research-special-palette")
+        return test_deuteros_amiga_research_special_palette(argv[2]);
+    if (argc == 3 && std::string_view(argv[1]) == "--deuteros-research-special-selector")
+        return test_deuteros_amiga_research_special_selector(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-worker-scenario")
         return test_deuteros_worker_scenario(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-title-stage-selector-branches")

@@ -58,6 +58,20 @@ bool is_millennium_dos_home_order_text_transition(
         && prior.ax == 0x6c && prior.dx == 45 && no_stream(prior) && no_stream(next)
         && next.next_instruction == 0xaf2d && !next.next_target && next.ax == prior.ax
         && next.si == prior.si && next.cx == prior.cx && next.dx == prior.dx) return true;
+    // The first three decimal groups finish before the $af4d tail jump.
+    // Their final $700 clears the format flag and leaves CX/DX zero.
+    if (prior.next_instruction == 0xaf2d && !prior.next_target && prior.si >= 0x10
+        && object(static_cast<std::uint16_t>(prior.si - 0x10U)) && category(prior.cx)
+        && prior.ax == 0x6c && prior.dx == 45 && no_stream(prior) && no_stream(next)
+        && next.next_instruction == 0xaf4d && !next.next_target && next.ax == 45
+        && next.si == prior.si + 4U && !next.cx && !next.dx) return true;
+    // The tail formatter prepares the final ASCII digit before $712
+    // jumps to $77e. The original caller's return is still pending.
+    if (prior.next_instruction == 0xaf4d && !prior.next_target && prior.si >= 0x14
+        && object(static_cast<std::uint16_t>(prior.si - 0x14U))
+        && prior.ax == 45 && !prior.cx && !prior.dx && no_stream(prior) && no_stream(next)
+        && next.next_instruction == 0x0712 && !next.next_target && next.ax == '5'
+        && next.dx == 5 && !next.cx && next.si == prior.si) return true;
     if (!object(prior.si) || !category(prior.cx) || next.si != prior.si || next.cx != prior.cx)
         return false;
     // The host services the complete type-six object stream on a private

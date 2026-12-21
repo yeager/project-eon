@@ -1308,9 +1308,9 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                 point->buttons = 1;
                                 ega_runtime.set_millennium_dos_mouse_state(*point);
                                 bool opened = false, hovered = false, selected = false, assigned = false;
-                                unsigned row = 0, category = 0, expected_cx = 0, expected_flags = 0;
+                                unsigned row = 0;
                                 unsigned saved_dx = 0, old_db00 = 0, old_db02 = 0, old_flags = 0;
-                                bool busy = false, warning = false, dismissed = false;
+                                bool warning = false, warning_text = false, dismissed = false;
                                 eon::MillenniumDosMouseState production{};
                                 decltype(drive()) last{};
                                 for (unsigned step = 0; step < 16384 && !assigned; ++step) {
@@ -1335,10 +1335,9 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                             const unsigned sub = *subtype ? *subtype : 2U;
                                             const auto mapped = bytes[0x9750U + sub];
                                             if (!mapped || *c != 0x11 || !*bytes[0xdad8U + *c - 8U]) continue;
-                                            row = index + 1U; category = *c;
-                                            expected_cx = (sub << 8U) | (*kind ? *kind : 1U);
-                                            expected_flags = *mapped | (*flags & 3U);
-                                            busy = *bytes[0xdad8U + *c - 8U] != 0;
+                                            // The only completed row in this new-game path
+                                            // is the already occupied Moon category.
+                                            row = index + 1U;
                                             const auto dx = word(0xda2e), db00 = word(0xdb00), db02 = word(0xdb02);
                                             if (!dx || !db00 || !db02) throw std::runtime_error("Production warning state is unowned");
                                             saved_dx = *dx; old_db00 = *db00; old_db02 = *db02; old_flags = *flags;
@@ -1357,7 +1356,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                                     + "/" + std::to_string(c && *c >= 8 && *c < 46
                                                         ? bytes[0xdad8U + *c - 8U].value_or(0xff) : 0xff) + "]";
                                             }
-                                            throw std::runtime_error("No available completed production row" + details);
+                                            throw std::runtime_error("No occupied Moon production row" + details);
                                         }
                                         opened = true;
                                         ega_runtime.set_millennium_dos_mouse_state(production);
@@ -1375,6 +1374,22 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                     }
                                     warning |= selected && s.secondary_assignment_warning_active
                                         && s.next_instruction == 0x4d33;
+                                    if (warning && s.next_instruction == 0x8332) {
+                                        const auto view = ega_runtime.millennium_dos_f4_label_presentation();
+                                        constexpr std::array<std::string_view, 5> ids{
+                                            "millennium.dos.assignment.colony-ship-for",
+                                            "millennium.dos.celestial.11-moon",
+                                            "millennium.dos.assignment.has",
+                                            "millennium.dos.assignment.already-been",
+                                            "millennium.dos.assignment.constructed"};
+                                        warning_text = view && view->generation == s.generation
+                                            && view->selected_text.size() == ids.size();
+                                        if (warning_text) {
+                                            for (std::size_t i = 0; i < ids.size(); ++i)
+                                                warning_text &= view->selected_text[i].complete
+                                                    && view->selected_text[i].text.id == ids[i];
+                                        }
+                                    }
                                     if (warning && s.next_instruction == 0x8332 && s.secondary_special_wait_released
                                         && !dismissed) {
                                         production.buttons = 1; dismissed = true;
@@ -1386,12 +1401,10 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                     }
                                     if (selected && s.next_instruction == 0x7fd0 && s.next_target == 0x0bd7) {
                                         refresh();
-                                        if (busy ? (!warning || !dismissed || word(0xda2e) != saved_dx
+                                        if (!warning || !warning_text || !dismissed || word(0xda2e) != saved_dx
                                                 || word(0xdb00) != old_db00 || word(0xdb02) != old_db02
                                                 || bytes[0x2894] != old_flags || word(0x1302) != 0)
-                                            : (word(0xdb00) != category || word(0xdb02) != expected_cx
-                                                || bytes[0x2894] != expected_flags))
-                                            throw std::runtime_error("Production assignment did not publish its owned effects");
+                                            throw std::runtime_error("Occupied Moon warning did not restore its owned state");
                                         assigned = true;
                                     }
                                 }

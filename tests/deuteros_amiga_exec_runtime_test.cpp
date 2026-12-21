@@ -11,6 +11,8 @@
 #include "deuteros_amiga_research_project_special_test.hpp"
 #include "deuteros_amiga_research_special_service_prefix_test.hpp"
 #include "deuteros_amiga_research_special_panel_test.hpp"
+#include "deuteros_amiga_research_special_palette_test.hpp"
+#include "deuteros_amiga_research_special_selector_test.hpp"
 #include "deuteros_amiga_research_descriptor_hit_test.hpp"
 #include "deuteros_amiga_research_descriptor_action_test.hpp"
 #include "deuteros_amiga_research_department_return_test.hpp"
@@ -4351,7 +4353,9 @@ static int test_deuteros_amiga_research_project_focused(const std::filesystem::p
             eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::big_endian, stage[index]});
     }
     if (!memory.apply(image).accepted) return 1;
-    if (test == 4) eon::test::check_deuteros_research_special_panel(memory);
+    if (test == 6) eon::test::check_deuteros_research_special_selector(memory);
+    else if (test == 5) eon::test::check_deuteros_research_special_palette(memory);
+    else if (test == 4) eon::test::check_deuteros_research_special_panel(memory);
     else if (test == 3) eon::test::check_deuteros_research_special_service_prefix(memory);
     else if (test == 2) eon::test::check_deuteros_research_project_special(memory);
     else if (test == 1) eon::test::check_deuteros_research_project_skill(memory);
@@ -4377,4 +4381,12 @@ int test_deuteros_amiga_research_special_service_prefix(const std::filesystem::p
 
 int test_deuteros_amiga_research_special_panel(const std::filesystem::path& root) {
     return test_deuteros_amiga_research_project_focused(root, 4);
+}
+
+int test_deuteros_amiga_research_special_palette(const std::filesystem::path& root) {
+    return test_deuteros_amiga_research_project_focused(root, 5);
+}
+
+int test_deuteros_amiga_research_special_selector(const std::filesystem::path& root) {
+    return test_deuteros_amiga_research_project_focused(root, 6);
 }

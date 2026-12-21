@@ -20077,3 +20077,28 @@ ordinary completion path. Active branches stop before the $37dee
 display service, with the original project-list and message selection
 preserved. The $2daa4 panel path now verifies its four graphics planes
 and reaches $37dcc. The interactive service remains open.
+
+The DOS home-order ETA prefix follows $af2d through the decimal
+formatters to $af4d. The focused EGA and MCGA tests verify the first three
+numeric groups, the format flag and the pending low byte.
+The $af4d tail jump now formats the low byte through $712. The final
+digit and original caller return remain a boundary. A separate continuous input test
+checks the occupied Moon production warning, its five localized
+text fragments, acknowledgement and unchanged assignment fields.
+It does not establish a successful production assignment.
+
+For the English Amiga special Research path, $37dcc selects palette
+index 18 at $41170. The bounded palette service checks the $37dcc/0x1e
+span against SHA-256
+`6a7f37956447ad7cf41804ea2f4eb47a8311682eee9f1ab471a810136d515501`
+and the $41170/0x46 span against
+`e80ab60d5c0f7022c6f63b16a13b7bd6cf034e9401544d0ceb4038ca0c7c3056`.
+It preserves the first five RGB4 shadow words and updates the last
+three through the owned palette service. Execution stops before
+$37dd4. The interactive continuation remains unverified.
+
+The special selector then follows $37dd4 through $210ac and the
+mode-nine clear path to $20c26. The owned word at $1305c selects
+$b0 or $bd, and the pointer write at $13122 precedes the dereference.
+The focused test covers both special projects and rejects a mismatched
+branch or source. The $41bb4 service remains a boundary.

@@ -801,6 +801,8 @@ if(BUILD_TESTING)
         tests/deuteros_amiga_research_project_special_test.hpp
         tests/deuteros_amiga_research_special_service_prefix_test.hpp
         tests/deuteros_amiga_research_special_panel_test.hpp
+        tests/deuteros_amiga_research_special_palette_test.hpp
+        tests/deuteros_amiga_research_special_selector_test.hpp
         tests/millennium_dos_title_runtime_test.cpp
         tests/millennium_dos_post_gx_mode_check_test.cpp
         tests/millennium_dos_post_gx_video_setup_test.cpp
@@ -1090,6 +1092,20 @@ if(BUILD_TESTING)
     add_test(NAME deuteros-amiga-response-queue-eon-compatibility
         COMMAND eon-deuteros-amiga-response-queue-eon-compatibility-test)
     if(EON_DIRECT_DATA_DIR)
+        add_test(NAME deuteros-research-special-selector
+            COMMAND eon-native-tests --deuteros-research-special-selector
+                "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(deuteros-research-special-selector PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 120)
+        add_test(NAME deuteros-research-special-palette
+            COMMAND eon-native-tests --deuteros-research-special-palette
+                "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(deuteros-research-special-palette PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 120)
         add_test(NAME deuteros-research-special-panel
             COMMAND eon-native-tests --deuteros-research-special-panel
                 "${EON_DIRECT_DATA_DIR}")
@@ -1431,7 +1447,7 @@ if(BUILD_TESTING)
             COMMAND eon-millennium-file-selection-tests
                 "${EON_DIRECT_DATA_DIR}/Millennium-Return-to-Earth_DOS_EN.zip")
         set_tests_properties(millennium-dos-file-selection-real-media PROPERTIES SKIP_RETURN_CODE 77)
-        foreach(eon_map_test IN ITEMS target_hover map_target_screen map_target_return research_screen_save_host research_screen_finish research_object_map_return home_order_text home_order_text_render home_order_text_presentation home_order_text_transition home_order_mcga_presentation home_order_status home_order_category home_order_value home_order_date)
+        foreach(eon_map_test IN ITEMS target_hover map_target_screen map_target_return research_screen_save_host research_screen_finish research_object_map_return home_order_text home_order_text_render home_order_text_presentation home_order_text_transition home_order_mcga_presentation home_order_status home_order_category home_order_value home_order_date home_order_eta home_order_eta_tail)
         string(REPLACE "_" "-" eon_map_test_name "${eon_map_test}")
         add_executable(eon-millennium-${eon_map_test_name}-tests
             tests/millennium_dos_${eon_map_test}_test.cpp
@@ -1447,13 +1463,15 @@ if(BUILD_TESTING)
         if(eon_map_test STREQUAL "research_screen_finish" OR eon_map_test STREQUAL "research_object_map_return"
             OR eon_map_test STREQUAL "home_order_text" OR eon_map_test STREQUAL "home_order_text_render"
             OR eon_map_test STREQUAL "home_order_status" OR eon_map_test STREQUAL "home_order_category"
-            OR eon_map_test STREQUAL "home_order_date")
+            OR eon_map_test STREQUAL "home_order_date" OR eon_map_test STREQUAL "home_order_eta"
+            OR eon_map_test STREQUAL "home_order_eta_tail")
             target_sources(eon-millennium-${eon_map_test_name}-tests PRIVATE
                 src/engine/millennium_dos_int93_text_session.cpp src/data/millennium_dos_text_driver.cpp)
         endif()
         if(eon_map_test STREQUAL "home_order_text_presentation" OR eon_map_test STREQUAL "home_order_text_render"
             OR eon_map_test STREQUAL "home_order_status" OR eon_map_test STREQUAL "home_order_category"
-            OR eon_map_test STREQUAL "home_order_date")
+            OR eon_map_test STREQUAL "home_order_date" OR eon_map_test STREQUAL "home_order_eta"
+            OR eon_map_test STREQUAL "home_order_eta_tail")
             target_sources(eon-millennium-${eon_map_test_name}-tests PRIVATE src/game_text_localization.cpp)
         endif()
         if(eon_map_test STREQUAL "home_order_text_transition")

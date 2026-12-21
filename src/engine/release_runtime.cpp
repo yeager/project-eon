@@ -16,6 +16,8 @@
 #include "engine/millennium_dos_home_order_category.hpp"
 #include "engine/millennium_dos_home_order_value.hpp"
 #include "engine/millennium_dos_home_order_date.hpp"
+#include "engine/millennium_dos_home_order_eta.hpp"
+#include "engine/millennium_dos_home_order_eta_tail.hpp"
 #include "engine/millennium_dos_research_object_list_schedule.hpp"
 #include "engine/millennium_dos_colony_panel_setup.hpp"
 #include "engine/millennium_dos_colony_panel_release.hpp"
@@ -207,6 +209,8 @@
 #include "engine/deuteros_amiga_research_project_special_eon.hpp"
 #include "engine/deuteros_amiga_research_special_service_prefix_eon.hpp"
 #include "engine/deuteros_amiga_research_special_panel_eon.hpp"
+#include "engine/deuteros_amiga_research_special_palette_eon.hpp"
+#include "engine/deuteros_amiga_research_special_selector_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_maintenance_scan_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_maintenance_timer_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_maintenance_resume_eon.hpp"
@@ -5496,7 +5500,8 @@ ReleaseRuntimeCoordinator::millennium_dos_f4_label_presentation() const {
     if (sequence->map_navigation && (sequence->next_instruction == 0xaed8
             || sequence->next_instruction == 0xaede || sequence->next_instruction == 0xaee7
             || sequence->next_instruction == 0xaf0e || sequence->next_instruction == 0xaf28
-            || sequence->next_instruction == 0xaf2d) && !sequence->next_target
+            || sequence->next_instruction == 0xaf2d || sequence->next_instruction == 0xaf4d
+            || sequence->next_instruction == 0x0712) && !sequence->next_target
         && millennium_dos_home_order_object_presentation_
         && millennium_dos_home_order_object_presentation_->generation == sequence->generation)
         return millennium_dos_home_order_object_presentation_;
@@ -13515,6 +13520,56 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }
                             *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->next_instruction == 0xaf4d
+                            && !process->post_gx_sequence->next_target) {
+                            if (!native_runtime_memory_ || !active_media_ || !process->startup_allocations_eon_checkpoint
+                                || !millennium_dos_virtual_vga_eon_compatibility_
+                                || !millennium_dos_home_order_object_presentation_
+                                || millennium_dos_home_order_object_presentation_->generation != process->post_gx_sequence->generation) {
+                                result.error = "Home order ETA tail lacks owned services or presentation"; return result;
+                            }
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto bank = active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !bank || !driver || !text.mode_file_int93_vector_installed_by_eon) {
+                                result.error = "Home order ETA tail lacks admitted media"; return result;
+                            }
+                            auto rendered = advance_millennium_dos_home_order_eta_tail(*game, *bank, *driver,
+                                *native_runtime_memory_, millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),
+                                text.mode_file_int93_handler_segment, *process->post_gx_sequence);
+                            if (!rendered.accepted || !rendered.memory) { result.error = rendered.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(rendered.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(*rendered.memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->next_instruction == 0xaf2d
+                            && !process->post_gx_sequence->next_target) {
+                            if (!native_runtime_memory_ || !active_media_ || !process->startup_allocations_eon_checkpoint
+                                || !millennium_dos_virtual_vga_eon_compatibility_
+                                || !millennium_dos_home_order_object_presentation_
+                                || millennium_dos_home_order_object_presentation_->generation != process->post_gx_sequence->generation) {
+                                result.error = "Home order ETA lacks owned services or presentation"; return result;
+                            }
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto bank = active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !bank || !driver || !text.mode_file_int93_vector_installed_by_eon) {
+                                result.error = "Home order ETA lacks admitted media"; return result;
+                            }
+                            auto rendered = render_millennium_dos_home_order_eta_prefix(*game, *bank, *driver,
+                                *native_runtime_memory_, millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),
+                                text.mode_file_int93_handler_segment, *process->post_gx_sequence);
+                            if (!rendered.accepted || !rendered.memory) { result.error = rendered.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(rendered.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(*rendered.memory);
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
@@ -22988,8 +23043,18 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
                                                             if (display) {
                                                                 const auto panel = advance_deuteros_research_special_panel(
                                                                     prefix, *display, memory);
-                                                                if (panel.accepted)
+                                                                if (panel.accepted) {
                                                                     stop_before_address = panel.stop_before_address;
+                                                                    const auto palette = advance_deuteros_research_special_palette(
+                                                                        panel, *display, memory);
+                                                                    if (palette.accepted) {
+                                                                        stop_before_address = palette.stop_before_address;
+                                                                        const auto selector = advance_deuteros_research_special_selector(
+                                                                            palette, *display, memory);
+                                                                        if (selector.accepted)
+                                                                            stop_before_address = selector.selector.stop_before_address;
+                                                                    }
+                                                                }
                                                             }
                                                         }
                                                         break;

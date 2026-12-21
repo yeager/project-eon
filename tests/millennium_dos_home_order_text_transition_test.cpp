@@ -114,4 +114,14 @@ int main() {
     assert(is_millennium_dos_home_order_text_transition(value_return, date_return));
     invalid = date_return; invalid.ax = 0;
     assert(!is_millennium_dos_home_order_text_transition(value_return, invalid));
+    auto eta_return = date_return; eta_return.next_instruction = 0xaf4d;
+    eta_return.ax = 45; eta_return.si += 4; eta_return.cx = eta_return.dx = 0;
+    assert(is_millennium_dos_home_order_text_transition(date_return, eta_return));
+    invalid = eta_return; invalid.si -= 2;
+    assert(!is_millennium_dos_home_order_text_transition(date_return, invalid));
+    auto tail_return = eta_return; tail_return.next_instruction = 0x0712;
+    tail_return.ax = '5'; tail_return.dx = 5;
+    assert(is_millennium_dos_home_order_text_transition(eta_return, tail_return));
+    invalid = tail_return; invalid.dx = 0;
+    assert(!is_millennium_dos_home_order_text_transition(eta_return, invalid));
 }

@@ -82,9 +82,12 @@ Research, selected panels, command-list and colony-record processing,
 colony bulletins, and file-error recovery. Deuteros Amiga has tested title,
 Earth City, Training, Research, bounded Production and time-button paths
 through the next status scan. Millennium also has bounded EGA target
-selection and Research-screen transitions. A continuous original-media
-test advances Deuteros from Earth City through Training and Time to
-assigned-team Research and two grid selections.
+selection, Research-screen transitions and DOS home-order rendering.
+Continuous original-media tests exercise Deuteros recruitment,
+Research progress and repeated Time input. A Millennium input probe
+reaches Research completion and the production warning for an
+occupied category. Successful assignment and complete campaigns
+remain unverified.
 Other targets have narrower verified startup coverage. Persistent saves,
 complete simulation and full playthroughs remain unverified. See the
 [parity matrix](docs/PARITY.md) and
