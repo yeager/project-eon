@@ -196,6 +196,7 @@
 #include "engine/deuteros_amiga_turn_post_final_status_eon.hpp"
 #include "engine/deuteros_amiga_turn_post_queue_scan_eon.hpp"
 #include "engine/deuteros_amiga_turn_post_queue_resume_eon.hpp"
+#include "engine/deuteros_amiga_turn_post_queue_flags_eon.hpp"
 #include "engine/deuteros_amiga_research_ship_status_scan_eon.hpp"
 #include "engine/deuteros_amiga_research_ship_status_dispatch_eon.hpp"
 #include "engine/deuteros_amiga_idle_first_training_queue_eon.hpp"
@@ -22354,6 +22355,16 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
                                                                                         stop_before_address = returned_queue.stop_before_address;
                                                                                         if (returned_queue.stop_before_address != 0x36186) break;
                                                                                         queue = resume_deuteros_turn_post_queue_scan(returned_queue, memory);
+                                                                                    }
+                                                                                    if (queue.accepted && queue.stop_before_address == 0x23d2e) {
+                                                                                        const auto complete = advance_deuteros_turn_post_queue_complete(queue, memory);
+                                                                                        if (complete.accepted) {
+                                                                                            stop_before_address = complete.stop_before_address;
+                                                                                            if (complete.stop_before_address == 0x23d7e) {
+                                                                                                const auto flags = advance_deuteros_turn_post_queue_flags(complete, memory);
+                                                                                                if (flags.accepted) stop_before_address = flags.stop_before_address;
+                                                                                            }
+                                                                                        }
                                                                                     }
                                                                                 }
                                                                             }

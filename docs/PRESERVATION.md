@@ -19893,6 +19893,19 @@ The resumed scan preserves earlier entries, clears later high-bit
 markers, and stops at the next eligible service or at $23d2e when
 all 160 entries have been visited.
 
+At $23d2e the completed queue resumes the mode and pending-display
+tests. The [$23d2e,$23d7e) span has SHA-256
+`eedf2b390edb6dae49271c7cda0bd9102cfb80ac13c17f23bc134c8be70a9a62`.
+The bounded path stops at $23d40 for the low-mode gate, $23d62 for
+the first pending display, $23d74 for the second, or $23d7e when
+neither is pending. The services beyond these boundaries remain unverified.
+
+The [$23d7e,$23e28) flag handling span hashes to SHA-256
+`3d6616a74f7254e4b819af85685c03a2faff9ffbfc3d67b74524c841ecc55a9c`.
+It updates the local counters and phase up to the first service boundary
+at $23d86, $23d98, $23db2, $23de0, $23dfa, $23e12 or $23e22, or
+continues at $23e28 when none is pending. These services remain open.
+
 ### Millennium DOS secondary production assignment
 
 The English 2200AD.EXE $9ff1/0x93 span (file offset $9ef1) hashes to
