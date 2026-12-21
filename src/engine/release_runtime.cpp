@@ -157,6 +157,7 @@
 #include "engine/millennium_dos_base_status_position.hpp"
 #include "engine/millennium_dos_base_status_graphics.hpp"
 #include "engine/millennium_dos_base_status_fields.hpp"
+#include "engine/millennium_dos_base_status_animation.hpp"
 #include "engine/millennium_dos_base_empty_slot_render.hpp"
 #include "engine/millennium_dos_base_view_return.hpp"
 #include "engine/millennium_dos_empty_base_slot_click.hpp"
@@ -19544,7 +19545,24 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             && process->post_gx_sequence->cx == 0x85d4
                             && process->post_gx_sequence->next_instruction == 0x8603
                             && !process->post_gx_sequence->next_target) {
-                            // The separate $a1a8 drawing call remains unowned.
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Base status animation lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Base status animation lacks admitted game"; return result; }
+                            const auto next = begin_millennium_dos_base_status_animation(
+                                *game, *native_runtime_memory_, *process->post_gx_sequence);
+                            if (!next.accepted) { result.error = next.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->cx == 0x85d4
+                            && process->post_gx_sequence->next_target == 0x5b1f
+                            && (process->post_gx_sequence->next_instruction == 0xa1bf
+                                || process->post_gx_sequence->next_instruction == 0xa1cb)) {
+                            // The first $a1a8 GX operation remains unowned.
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0x76e8

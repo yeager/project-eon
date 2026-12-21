@@ -180,36 +180,24 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(!right.select_deuteros_atari_disk2());
         assert(!right.observe_deuteros_atari_key(0x1c));
         assert(!right.observe_deuteros_atari_mouse_buttons(true, false));
-        const auto projected = tick();
-        assert(projected && projected->stop_before_address == 0x171a2
-            && projected->vbl_projection
-            && projected->vbl_projection->stop_before_address == 0x188f4
-            && projected->vbl_projection->d1_low == 0x0504
-            && projected->vbl_projection->game_clock_200hz == 4
-            && !projected->vbl_projection->palette
-            && projected->presentation_revision == loaded->presentation_revision);
-        const auto still_stopped = tick();
-        assert(still_stopped && still_stopped->stop_before_address == 0x18fd6
-            && still_stopped->vbl_projection
-            && still_stopped->vbl_projection->game_clock_200hz == 4);
-        const auto boundary = tick();
-        assert(boundary && boundary->stop_before_address == 0x29fe2
-            && boundary->startup_palette_pending && !boundary->startup_palette_delivered
-            && boundary->presentation_revision == still_stopped->presentation_revision);
-        const auto palette_vbl = tick();
-        assert(palette_vbl && palette_vbl->stop_before_address == 0x29fe2
-            && !palette_vbl->startup_palette_pending && palette_vbl->startup_palette_delivered
-            && palette_vbl->presentation_revision == boundary->presentation_revision);
-        const auto sound_tables = tick();
-        assert(sound_tables && sound_tables->stop_before_address == 0x18eaa
-            && sound_tables->startup_palette_delivered
-            && sound_tables->presentation_revision == boundary->presentation_revision);
-        const auto repeated_score = tick();
-        assert(repeated_score && repeated_score->stop_before_address == 0x18f58
-            && repeated_score->presentation_revision == boundary->presentation_revision);
-        const auto numeric = tick();
-        assert(numeric && numeric->stop_before_address == 0x171e4
-            && numeric->presentation_revision == boundary->presentation_revision);
+        const auto foreground = tick();
+        assert(foreground && foreground->stop_before_address == 0x18fc6
+            && !foreground->vbl_projection
+            && foreground->presentation_revision == loaded->presentation_revision);
+        const auto interrupted = tick();
+        assert(interrupted && interrupted->stop_before_address == 0x18952
+            && interrupted->vbl_projection
+            && interrupted->vbl_projection->stop_before_address == 0x18952
+            && interrupted->vbl_projection->foreground_resume_address == 0x18fc6
+            && interrupted->vbl_projection->d1_low == 0x0504
+            && interrupted->vbl_projection->game_clock_200hz == 4
+            && !interrupted->vbl_projection->palette
+            && interrupted->presentation_revision == loaded->presentation_revision);
+        const auto pending = tick();
+        assert(pending && pending->stop_before_address == 0x18952
+            && pending->vbl_projection
+            && pending->vbl_projection->game_clock_200hz == 4
+            && pending->presentation_revision == loaded->presentation_revision);
         right.begin_source_revocation();
         assert(!right.observe_deuteros_atari_key(0) && !right.select_deuteros_atari_disk2());
         right.finish_source_revocation();

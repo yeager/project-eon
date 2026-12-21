@@ -21,6 +21,7 @@
 #include "engine/deuteros_atari_psg_control.hpp"
 #include "engine/deuteros_atari_post_wait_menu.hpp"
 #include "engine/deuteros_atari_game_ram_vbl.hpp"
+#include "engine/deuteros_atari_reload_vbl_initial_services.hpp"
 #include "engine/deuteros_atari_startup_first_text.hpp"
 #include "engine/deuteros_atari_startup_second_resource.hpp"
 #include "engine/deuteros_atari_startup_score.hpp"
@@ -291,25 +292,7 @@ bool DeuterosAtariNativeRuntime::advance() {
             return true;
         }
         if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
-            && state_->reload_ram && !snapshot_->vbl_projection) {
-            // Preview the independent interrupt prefix without committing
-            // an unfinished callback to the foreground machine. Source
-            // traces reach the first text before the next VBL callback.
-            auto preview = *state_->reload_ram;
-            const auto receipt = AtariReloadVblPrefix::deliver(preview);
-            if (!receipt) return false;
-            const auto clock = preview.read(0x18850, 4);
-            if (!clock) return false;
-            const auto elapsed = (static_cast<std::uint32_t>((*clock)[0]) << 24U)
-                | (static_cast<std::uint32_t>((*clock)[1]) << 16U)
-                | (static_cast<std::uint32_t>((*clock)[2]) << 8U) | (*clock)[3];
-            snapshot_->vbl_projection = DeuterosAtariVblProjection{
-                receipt->next_pc, elapsed, receipt->d1_low, receipt->palette_ffff825c};
-            state_->next_tick = now + std::chrono::milliseconds(20);
-            return true;
-        }
-        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
-            && state_->reload_ram && state_->menu_machine && snapshot_->vbl_projection
+            && state_->reload_ram && state_->menu_machine
             && snapshot_->stop_before_address == 0x171a2) {
             // These receipts cover the foreground text state and the
             // directly written pixels. Other preamble services and a full
@@ -320,9 +303,33 @@ bool DeuterosAtariNativeRuntime::advance() {
                 || !AtariStartupEntryProjection::project(next, machine.ram)
                 || !AtariStartupFirstResourceProjection::project(next, machine)
                 || !AtariStartupSecondResourceProjection::project(next)
-                || !AtariStartupFirstTextProjection::project(next)) return false;
+                || !AtariStartupCursorEnableProjection::before_vbl(next)) return false;
+            const auto text=AtariStartupFirstTextProjection::project_string_pass(next);
+            if (!text) return false;
             state_->reload_ram = std::move(next);
-            snapshot_->stop_before_address = 0x18fd6;
+            snapshot_->stop_before_address = text->stop_before;
+            // Eon delivers the next host VBL at this foreground checkpoint.
+            // This scheduling policy does not assert original CPU cycle timing.
+            state_->next_tick = now + std::chrono::milliseconds(20);
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && !snapshot_->vbl_projection
+            && snapshot_->stop_before_address == 0x18fc6) {
+            auto next=*state_->reload_ram;
+            const auto receipt=AtariReloadVblInitialServices::deliver(next);
+            const auto clock=next.read(0x18850,4);
+            if(!receipt || !clock) return false;
+            const auto elapsed=(static_cast<std::uint32_t>((*clock)[0])<<24U)
+                | (static_cast<std::uint32_t>((*clock)[1])<<16U)
+                | (static_cast<std::uint32_t>((*clock)[2])<<8U) | (*clock)[3];
+            state_->reload_ram=std::move(next);
+            snapshot_->vbl_projection=DeuterosAtariVblProjection{
+                receipt->stop_before_address,elapsed,receipt->prefix.d1_low,
+                receipt->prefix.palette_ffff825c,0x18fc6};
+            snapshot_->stop_before_address=receipt->stop_before_address;
+            // The callback remains pending. No foreground service may run
+            // until the remaining source services and RTE are modeled.
             return true;
         }
         if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary

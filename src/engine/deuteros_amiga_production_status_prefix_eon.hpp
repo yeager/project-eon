@@ -36,7 +36,13 @@ advance_deuteros_amiga_production_status_prefix(const DeuterosAmigaProductionThi
         || order->stop_before_address != 0x24ca2 || (order->ordered_project != 5 && order->ordered_project != 6)
         || (order->ordered_team != 1 && order->ordered_team != 2)
         || read(memory, 0x19dc6, 2) != order->ordered_team || read(memory, 0x19dc9, 1) != order->ordered_project
-        || read(memory, 0x19dc8, 1) != 1 || read(memory, 0x222be, 1) != 1))
+        || ![&] {
+            const auto progress = read(memory, 0x19dc8, 1);
+            const auto packed = read(memory, 0x19decU + (order->ordered_project - 1U) / 2U, 1);
+            if (!progress || !packed) return false;
+            const auto saved = deuteros_production_saved_progress(order->ordered_project, *packed);
+            return *progress == (saved ? saved : 1U) && (!saved || (order->ordered_project == 6 && saved <= 3));
+        }() || read(memory, 0x222be, 1) != 1))
         return reject("Deuteros Production status lacks its owned order return");
     if (!matches(memory, 0x24ca2, 0x38, "3655ae9c442fe9e18ebee73ce1721ccdd5bb2a4a9d06fce59da9e66d0f3cf773"))
         return reject("Deuteros Production status caller $24ca2 differs or is unowned");

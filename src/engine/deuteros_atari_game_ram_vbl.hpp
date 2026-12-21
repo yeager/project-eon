@@ -80,6 +80,7 @@ private:
     friend class AtariStartupClockSeedProjection;
     friend class AtariStartupMapToCursorProjection;
     friend class AtariStartupCursorEnableProjection;
+    friend class AtariReloadVblInitialServices;
 #ifdef EON_ATARI_RAM_TEST_CLOCK
     friend class AtariStartupTestClock;
 #endif

@@ -2,6 +2,7 @@
 
 #include "engine/runtime_host.hpp"
 #include "engine/deuteros_amiga_production_indexed_layout_graphics_eon.hpp"
+#include "engine/deuteros_amiga_production_order_eon.hpp"
 #include <algorithm>
 #include <map>
 #include <stdexcept>
@@ -11,6 +12,8 @@ namespace eon::test {
 // Start with the live Time wait after allocating both teams and selecting
 // project 6 in Research. No game state is written by this test.
 inline void check_deuteros_amiga_production_order_host(RuntimeHost& host, bool interrupt_active = false) {
+    static_assert(deuteros_production_saved_progress(5, 0x23) == 2);
+    static_assert(deuteros_production_saved_progress(6, 0x23) == 3);
     // Independently step the $41c98–$41cf0 destination pointer.
     for (std::uint32_t row = 0; row < 48; ++row) {
         std::uint32_t destination = 0x6e8U + row * 0x28U;
@@ -155,7 +158,8 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host, bool i
         send(Kind::mouse_motion, 160, 157);
         send(Kind::mouse_button_down, 160, 157);
         if (word(0x19dc6) || (word(0x19dc8) & 0xffU) || word(bays + 2U * bay) != 2
-            || ((word(0x19dee) >> 8U) & 15U) != progress || (word(0x19daa) & 0xffU) != initial_counter)
+            || deuteros_production_saved_progress(6, word(0x19dee) >> 8U) != progress
+            || (word(0x19daa) & 0xffU) != initial_counter)
             throw std::runtime_error("Production interruption did not save progress and return the team");
         send(Kind::mouse_button_up, 160, 157);
         return;

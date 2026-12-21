@@ -3980,6 +3980,12 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             && prior.cx == 0x8528 && !prior.map_navigation && checkpoint.map_navigation
             && checkpoint.next_instruction == 0x852e && checkpoint.next_target == 0x5b1f
             && checkpoint.ax == 0x0f && !checkpoint.remaining;
+        const bool base_status_animation = prior.map_navigation && prior.cx == 0x85d4
+            && prior.next_instruction == 0x8603 && !prior.next_target && prior.ax <= 1
+            && !prior.remaining && !prior.stream_call_depth && checkpoint.cx == prior.cx
+            && checkpoint.next_target == 0x5b1f && !checkpoint.remaining && !checkpoint.stream_call_depth
+            && ((checkpoint.next_instruction == 0xa1cb && checkpoint.ax == 0x8b)
+                || (prior.ax == 1 && checkpoint.next_instruction == 0xa1bf && checkpoint.ax == 0x6c));
         const bool base_status_fields = prior.map_navigation && prior.cx == 0x85d4
             && prior.next_instruction == 0xa265 && !prior.next_target && prior.ax == 0xc8
             && !prior.remaining && !prior.stream_call_depth && checkpoint.cx == prior.cx
@@ -4059,7 +4065,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 || (prior.next_instruction == 0x7a89 && !prior.next_target
                     && ((checkpoint.next_instruction == 0x7a99 && checkpoint.next_target == 0x5b1f)
                         || (checkpoint.next_instruction == 0x7a9c && !checkpoint.next_target))));
-        if (base_probe_click || base_probe_detail || base_empty_slot || base_slot_loop || base_release || base_view_entry || base_status_entry || base_status_position || base_status_heading || base_status_fields || research_panel_entry || research_list_entry || analysis_entry || energy_entry || planet_entry || resource_entry || energy_transition || entered || selected || dispatched || released || returned || panel_return || high_entry || high_return) {
+        if (base_probe_click || base_probe_detail || base_empty_slot || base_slot_loop || base_release || base_view_entry || base_status_entry || base_status_position || base_status_heading || base_status_fields || base_status_animation || research_panel_entry || research_list_entry || analysis_entry || energy_entry || planet_entry || resource_entry || energy_transition || entered || selected || dispatched || released || returned || panel_return || high_entry || high_return) {
             post_gx_sequence_ = checkpoint;
             return;
         }

@@ -2,6 +2,7 @@
 
 #include "engine/millennium_dos_base_status_graphics.hpp"
 #include "engine/millennium_dos_base_status_fields.hpp"
+#include "engine/millennium_dos_base_status_animation.hpp"
 #include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
 #include <cassert>
 #include <stdexcept>
@@ -85,6 +86,27 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
     assert(fields.accepted && fields.memory && fields.vga && fields.checkpoint.next_instruction == 0x8603
         && fields.checkpoint.ax == 1 && fields.memory->read_dos_owned_byte(cs, 0xda30) == 1
         && fields.memory->read_dos_owned_byte(cs, 0x06db) == 0);
+    const auto animation = begin_millennium_dos_base_status_animation(game, *fields.memory, fields.checkpoint);
+    assert(animation.accepted && animation.checkpoint.next_instruction == 0xa1cb
+        && animation.checkpoint.next_target == 0x5b1f && animation.checkpoint.ax == 0x8b);
+    auto guarded = *fields.memory;
+    NativeRuntimeEffectBatch animation_guard{"base-status-animation-guard", true, {{1,
+        {NativeRuntimeAddressSpace::dos_segmented, cs, 0xa19e}, MemoryTransferElementWidth::word,
+        NativeRuntimeByteOrder::little_endian, 1}}};
+    assert(guarded.apply(animation_guard).accepted);
+    const auto animated = begin_millennium_dos_base_status_animation(game, guarded, fields.checkpoint);
+    assert(animated.accepted && animated.checkpoint.next_instruction == 0xa1bf
+        && animated.checkpoint.next_target == 0x5b1f && animated.checkpoint.ax == 0x6c);
+    auto wrong_animation = fields.checkpoint; wrong_animation.ax = 0;
+    assert(!begin_millennium_dos_base_status_animation(game, guarded, wrong_animation).accepted);
+    wrong_animation = fields.checkpoint; ++wrong_animation.cx;
+    assert(!begin_millennium_dos_base_status_animation(game, guarded, wrong_animation).accepted);
+    auto damaged = guarded;
+    NativeRuntimeEffectBatch damaged_code{"base-status-animation-code", true, {{1,
+        {NativeRuntimeAddressSpace::dos_segmented, cs, 0xa1a8}, MemoryTransferElementWidth::byte,
+        NativeRuntimeByteOrder::little_endian, 0}}};
+    assert(damaged.apply(damaged_code).accepted);
+    assert(!begin_millennium_dos_base_status_animation(game, damaged, fields.checkpoint).accepted);
     auto wrong_fields = result.checkpoint; ++wrong_fields.cx;
     assert(!render_millennium_dos_base_status_fields(game, driver, fields_memory, *result.vga, ds, wrong_fields).accepted);
     auto detached = prior; ++detached.cx;

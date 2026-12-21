@@ -16,12 +16,13 @@ struct DeuterosAtariMenuLabel {
     std::string id;
     unsigned x, y, width, height;
 };
-// An independently projected interrupt prefix. The live startup PC remains
-// at $171a2 until its preamble is implemented.
+// A delivered interrupt, stopped within its source callback. Foreground
+// cannot resume until the remaining callback services return.
 struct DeuterosAtariVblProjection {
     std::uint32_t stop_before_address, game_clock_200hz;
     std::uint16_t d1_low;
     std::optional<std::uint16_t> palette;
+    std::uint32_t foreground_resume_address = 0;
 };
 
 struct DeuterosAtariNativeRuntimeSnapshot {

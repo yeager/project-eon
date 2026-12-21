@@ -21024,3 +21024,16 @@ remains outside the owned path. The test supplies explicit field values.
 - 2200AD.EXE [$0700,$073c), file offset 0x0600, SHA-256 c872a4fd67bf625282d7f97b6de6a026a9f1d58c0388248f930d86aec0c439f2.
 - 2200AD.EXE [$077e,$07bd), file offset 0x067e, SHA-256 0f64e888ba5e5fdf122af62c9b02cec0f3bda4dbc30898982ab5be763e431182.
 - 2200AD.EXE [$073c,$077e), file offset 0x063c, SHA-256 8acba2044159334a7b91800bc6e37de6cfeaceacbf1fae8cb98c51e9d51c54e5.
+
+### Millennium DOS base status animation dispatch
+
+The $8603 call enters $a1a8. The byte at $da30 and the word at $a19e
+select the first $5b1f call. The ordinary path requests index $8b
+with return $a1cb. The guarded animation path requests $6c with return
+$a1bf. The GX operation and subsequent writes and drawing remain unowned.
+The test supplies both guard states and rejects a mismatched status or
+modified instruction.
+
+- 2200AD.EXE [$8603,$8606), file offset 0x8503, SHA-256 3209fe650f3489dc09080a1466fdf741a5d2aaaf2ad47adb44f2488840706185.
+- 2200AD.EXE [$a1a2,$a1cb), file offset 0xa0a2, SHA-256 2ad19f9d6f1388d00aff23a8201ae0ca954a233ba3b4d15fad18245445108ef0.
+- 2200AD.EXE [$a19e,$a1a0), file offset 0xa09e, initial word zero, SHA-256 96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7.

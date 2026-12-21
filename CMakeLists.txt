@@ -2664,6 +2664,13 @@ if(BUILD_TESTING)
         set_tests_properties(cli-available-release-starts PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
             TIMEOUT 180)
+        add_test(NAME cli-sdl-available-release-smoke
+            COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_sdl_startup_smoke_test.py"
+                "$<TARGET_FILE:project-eon>" "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(cli-sdl-available-release-smoke PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
+            TIMEOUT 180)
         add_executable(eon-millennium-dos-title-exec-entry-test
             tests/millennium_dos_title_exec_entry_test.cpp
             src/engine/millennium_dos_title_exec_entry_session.cpp

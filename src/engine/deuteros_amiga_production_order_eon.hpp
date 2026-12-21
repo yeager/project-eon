@@ -10,6 +10,13 @@ struct DeuterosAmigaProductionOrderReceiptEon {
     std::uint32_t stop_before_address = 0, ordered_project = 0, ordered_team = 0;
 };
 
+// $24f7a..$24fa0 selects the low nibble for an even project and
+// branches around $25034 when it is nonzero. Only orbital progress 1–3
+// has an admitted graphics path.
+[[nodiscard]] constexpr unsigned deuteros_production_saved_progress(unsigned project, unsigned packed) {
+    return (project & 1U) ? (packed >> 4U) & 15U : packed & 15U;
+}
+
 // $2238e calls $24e62 for the selected Production grid cell. Only
 // the first two completed projects and an unassigned department are admitted.
 [[nodiscard]] inline DeuterosAmigaProductionDeselectEon
@@ -62,9 +69,10 @@ advance_deuteros_amiga_production_order(
     const auto skill = read(next, 0x197c2U + (*team - 1U) * 8U, 1);
     const auto packed = read(next, 0x19dc6U + 0x26U + (*project - 1U) / 2U, 1);
     const auto rate = read(next, record + 0x24U, 2);
+    const auto saved = project && packed ? deuteros_production_saved_progress(*project, *packed) : 0U;
     if (identity != project || !restriction || (*restriction && read(next, 0x19d22, 1) != *restriction)
         || !progress || *progress < 100 || !required || *required > 7 || !skill
-        || (*skill & 7U) < *required || !packed || ((*project & 1U) ? (*packed >> 4U) : (*packed & 15U)) || !rate)
+        || (*skill & 7U) < *required || !packed || (saved && (*project != 6 || saved > 3)) || !rate)
         return fail("Production order requires an owned eligible team");
     NativeRuntimeEffectBatch effects{"deuteros-production-order-" + std::to_string(entry.generation)
         + "-" + std::to_string(input.checkpoint.host_event_count), true, {}};
@@ -76,14 +84,15 @@ advance_deuteros_amiga_production_order(
     };
     add(0x24e60, W::byte, 0);
     add(0x19d85, W::byte, *project);
-    for (std::uint32_t i = 0; i < 16; ++i) {
+    // The resumed $25002 path bypasses the resource check and deduction.
+    for (std::uint32_t i = 0; !saved && i < 16; ++i) {
         const auto available = read(next, 0x19d86U + i * 2U, 2);
         const auto cost = read(next, record + 4U + i * 2U, 2);
         if (!available || !cost || *available < *cost)
             return fail("Production order resources are unowned or insufficient");
         add(0x19d86U + i * 2U, W::word, *available - *cost);
     }
-    add(0x19dc9, W::byte, *identity); add(0x19dca, W::word, *rate); add(0x19dc8, W::byte, 1);
+    add(0x19dc9, W::byte, *identity); add(0x19dca, W::word, *rate); add(0x19dc8, W::byte, saved ? saved : 1U);
     // The dispatch hides the pointer before drawing the returned status,
     // as in the other $22354 Production action path.
     if (read(next, 0x1ffd8, 1) != 1 || read(next, 0x1c396, 1) != 0)

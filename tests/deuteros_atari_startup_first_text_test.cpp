@@ -1,5 +1,6 @@
 #define EON_ATARI_RAM_TEST_CLOCK
 #include "engine/deuteros_atari_startup_first_text.hpp"
+#include "engine/deuteros_atari_reload_vbl_initial_services.hpp"
 #include "engine/deuteros_atari_startup_second_resource.hpp"
 #include "engine/deuteros_atari_startup_score.hpp"
 #include "engine/deuteros_atari_startup_palette.hpp"
@@ -97,6 +98,17 @@ int main(int argc,char** argv) {
         assert(eon::AtariStartupSecondResourceProjection::project(*ram));
         const auto pre_vbl=eon::AtariStartupCursorEnableProjection::before_vbl(*ram);
         assert(pre_vbl && pre_vbl->stop_before_address==0x171d0 && pre_vbl->d0==0);
+        auto live=*ram;
+        assert(!eon::AtariReloadVblInitialServices::deliver(live));
+        const auto live_text=eon::AtariStartupFirstTextProjection::project_string_pass(live);
+        assert(live_text && live_text->stop_before==0x18fc6);
+        const auto interrupt=eon::AtariReloadVblInitialServices::deliver(live);
+        assert(interrupt && interrupt->prefix.next_pc==0x188f4
+            && interrupt->stop_before_address==0x18952 && interrupt->prefix.d1_low==0x0504);
+        const auto live_clock=live.read(0x18850,4), live_counter=live.read(0x18886,1);
+        assert(live_clock && longword(*live_clock)==4 && live_counter && (*live_counter)[0]==1);
+        assert(!eon::AtariReloadVblInitialServices::deliver(live));
+        assert(!eon::AtariStartupFirstTextProjection::project_compressed_pass(live));
         auto split=*ram;
         assert(!eon::AtariStartupFirstTextProjection::project_compressed_pass(split));
         const auto first=eon::AtariStartupFirstTextProjection::project_string_pass(split);

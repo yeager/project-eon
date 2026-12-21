@@ -122,7 +122,8 @@ advance_deuteros_amiga_production_click(
             const auto address = 0x19decU + (*project - 1U) / 2U;
             const auto packed = read(next, address, 1);
             const bool high = (*project & 1U) != 0;
-            if (!packed || (high ? (*packed >> 4U) : (*packed & 15U)))
+            // $24e16 replaces this nibble on a later interruption too.
+            if (!packed || (high ? (*packed >> 4U) : (*packed & 15U)) > 3U)
                 return fail("Production transfer packed progress differs");
             const auto value = high ? ((*packed & 15U) | ((*progress << 4U) & 0xf0U))
                                     : ((*packed & 0xf0U) | *progress);
