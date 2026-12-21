@@ -27,7 +27,7 @@ advance_deuteros_research_descriptor_service(const DeuterosResearchDescriptorTex
         : detail.record == 0x19e54U + 5U * 0x28U ? 6U : 0U;
     const bool german = detail.stream == 0x1ce33;
     const auto progress = read(memory, detail.record + 2U, 1);
-    const bool completed = detail.status_call && progress && *progress >= 100U;
+    const bool completed = progress && *progress >= 100U;
     const auto name_address = completed ? (german ? (item == 5 ? 0x1d912U : 0x1d91fU)
                                                   : (item == 5 ? 0x1d7b2U : 0x1d7bbU))
         : german ? (item == 5 ? 0x1cba4U : 0x1cbc2U) : (item == 5 ? 0x1cb44U : 0x1cb5bU);
@@ -69,10 +69,10 @@ advance_deuteros_research_descriptor_service(const DeuterosResearchDescriptorTex
         return reject("Deuteros Research detail is outside the admitted item or progress");
     const auto skill = *technology ? read(memory, 0x197c2U + (*technology - 1U) * 8U, 1)
                                    : std::optional<std::uint32_t>{0};
-    const auto status = *technology && skill && (*skill & 7U) >= *required ? 2U : 3U;
+    const auto status = completed ? 1U : *technology && skill && (*skill & 7U) >= *required ? 2U : 3U;
     if (!skill)
         return reject("Deuteros Research detail team is unowned");
-    if (*technology && status != 2U)
+    if (!completed && *technology && status != 2U)
         return reject("Deuteros Research detail requires an unqualified-team message");
     const auto name = memory.read_linear_range(name_address, name_size);
     const auto font = memory.read_linear_range(0x1f46e, 0x2f8);

@@ -293,6 +293,37 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host) {
     }
     if (!complete || word(0x1a354) != completed_fuel_projects + 1U)
         throw std::runtime_error("Hydrogen Research did not complete or update its counter");
+
+    send(Kind::mouse_button_up, 32, 24);
+    for (unsigned click = 0; click < 2; ++click) {
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+    }
+    send(Kind::mouse_motion, 64, 136);
+    send(Kind::mouse_button_down, 64, 136);
+    const auto reentry = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!reentry || !reentry->native_research_entry || !reentry->native_research_input_wait)
+        throw std::runtime_error("Research after Hydrogen completion unavailable");
+    send(Kind::mouse_button_up, 64, 136);
+    constexpr unsigned orbital_slot = 5;
+    const auto orbital_record = word(0x19e54U + orbital_slot * 0x28U);
+    if ((orbital_record >> 8U) != 6 || (orbital_record & 0xffU) != 0
+        || (word(0x19e56U + orbital_slot * 0x28U) >> 8U) < 100)
+        throw std::runtime_error("Completed orbital Research record differs");
+    const auto orbital_x = static_cast<std::uint16_t>(266U + (orbital_slot / 16U) * 16U);
+    const auto orbital_y = static_cast<std::uint16_t>(20U + (orbital_slot % 16U) * 8U);
+    send(Kind::mouse_motion, orbital_x, orbital_y);
+    send(Kind::mouse_button_down, orbital_x, orbital_y);
+    const auto detail = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!detail || !detail->native_research_descriptor_service
+        || !detail->native_research_descriptor_service->accepted
+        || detail->native_research_descriptor_service->localized.id
+            != "deuteros.amiga.research.completed-orbital-factory-section-german"
+        || !detail->native_research_named_team_status || !detail->native_research_named_team_status->accepted
+        || word(0x1a354) != completed_fuel_projects + 1U)
+        throw std::runtime_error("Completed orbital Research detail after Hydrogen unavailable");
+    send(Kind::mouse_button_up, orbital_x, orbital_y);
 }
 
 } // namespace eon::test

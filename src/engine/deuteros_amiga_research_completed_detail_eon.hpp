@@ -13,7 +13,7 @@ struct DeuterosResearchCompletedDetailEon : DeuterosResearchCompletedTextProject
 // observed factory branch and bounded chart records only.
 [[nodiscard]] inline DeuterosResearchCompletedDetailEon advance_deuteros_research_completed_detail(
     const DeuterosResearchDescriptorServiceEon& service, const DeuterosAmigaGraphicsEonCheckpoint& graphics,
-    NativeRuntimeMemory& memory, std::string_view language, const Translator& translator) {
+    NativeRuntimeMemory& memory, std::string_view language, const Translator& translator, std::string_view scope = {}) {
     using namespace deuteros_action_button_detail;
     DeuterosResearchCompletedDetailEon out;
     const auto reject = [&out](std::string error) { out.error = std::move(error); return out; };
@@ -145,7 +145,7 @@ struct DeuterosResearchCompletedDetailEon : DeuterosResearchCompletedTextProject
     const auto sprite = decode_deuteros_amiga_descriptor_stream({
         service.generation, *item == 5 ? 0x6cefeU : 0x6cf8aU,
         graphics.display_base + 0xabaU, graphics.display_base + 0x7d00U, 0x7cfeU, 0x28U},
-        graphics, next, "-completed-research-" + std::to_string(service.selection_sequence));
+        graphics, next, "-completed-research-" + std::to_string(service.selection_sequence) + std::string(scope));
     if (!sprite.accepted) return reject(sprite.error);
     out.stop_before_address = 0x252c6;
     out.generation = service.generation;

@@ -20889,6 +20889,12 @@ selector's local sequence can restart after a department return. The Eon
 adapter scopes effects to the host input event and retires stale Earth City
 selection receipts on a new department motion.
 
+The live English Amiga test also reopens Research after Hydrogen completion
+and selects the already-completed orbital project in the German display
+stream. The $25410 completed-detail branch is admitted on a direct selection
+as well as on a status call. Action and status sprite effects have separate
+scopes, and the named-team receipt survives the return to input.
+
 The Millennium DOS occupied base-slot fixture follows $8562 through the
 number and object name, then $5b05/$44a6 through the verified GX decoder.
 The result reaches $5b6c/$47c6. The coordinate conversion and masked EGA copy
@@ -20926,3 +20932,10 @@ after drawing. The live runtime currently owns only a VBL preview, leaving
 the cold clock at zero. At that clock the RNG reads outside owned RAM, so
 the foreground stops at $26466. Full VBL callback completion and its clock
 provenance remain open.
+
+The bounded Atari VBL timer/score service covers $18962..$18a16. Six
+independent M68000 cases check pause, halt, clock wrap, the 200-tick
+threshold and the 25-entry score bank. The source code range has SHA-256
+`0c4400826d80c1a0a0410a56d46c5cea845bcf15298f3097ef44d5b9382a91b8`.
+The service requires an owned entry state. The preceding VBL services
+must complete before the live runtime can call it.
