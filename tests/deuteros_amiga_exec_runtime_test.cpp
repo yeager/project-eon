@@ -1,5 +1,6 @@
 #include "engine/runtime_host.hpp"
 #include "deuteros_amiga_selected_research_none_copy_test.hpp"
+#include "deuteros_amiga_training_pending_audio_test.hpp"
 #include "deuteros_amiga_research_after_none_marker_test.hpp"
 #include "deuteros_amiga_research_action_return_test.hpp"
 #include "deuteros_amiga_research_hover_loop_test.hpp"
@@ -4409,6 +4410,7 @@ static int test_deuteros_amiga_research_project_focused(const std::filesystem::p
             eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::big_endian, stage[index]});
     }
     if (!memory.apply(image).accepted) return 1;
+    if (test == 0) eon::test::check_deuteros_amiga_training_pending_audio(memory);
     if (test == 10) {
         const auto data = media.borrow("99909db1e190be02e049084743af44f00e331be6bf2d97b4831ada5fe4c30b4a");
         if (!data) return 77;

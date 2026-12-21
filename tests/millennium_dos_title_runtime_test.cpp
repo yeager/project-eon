@@ -2861,6 +2861,17 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             throw std::runtime_error("F10 selector-three cursor restoration did not return");
         back_point->buttons = 0;
         ega_runtime.set_millennium_dos_mouse_state(*back_point);
+        bool returned_to_map = false;
+        for (unsigned step = 0; step < 4096 && !returned_to_map; ++step) {
+            const auto sequence = drive_map();
+            returned_to_map = sequence.next_instruction == 0x760f && sequence.next_target == 0x7610;
+        }
+        if (!returned_to_map)
+            throw std::runtime_error("F10 calendar did not return to map input");
+        refresh_map();
+        if (bytes[0xda06] != 1)
+            throw std::runtime_error("F10 did not restore the expected map group");
+        click_context(1, 2, false);
         return;
     }
     bool back_entered = false, back_released = false, back_returned = false;

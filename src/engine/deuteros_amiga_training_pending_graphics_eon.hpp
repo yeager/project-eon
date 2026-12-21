@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/deuteros_amiga_released_training_call_eon.hpp"
+#include "engine/deuteros_amiga_training_pending_audio_eon.hpp"
 #include "engine/deuteros_amiga_turn_mode_dispatch_eon.hpp"
 
 namespace eon {
@@ -167,7 +168,11 @@ namespace eon {
     add(0x410cc, W::word, 3); add(0x410ce, W::word, 78);
     for (unsigned i = 0; i < 3; ++i) if (i == 0 || *gates[i])
         add(0x413b2U + i * 14U, W::word, *gates[i] ? 0x8011 : 0x800c);
-    return memory.apply(effects).accepted;
+    auto next = memory;
+    if (!advance_deuteros_amiga_training_pending_audio(call, next)
+        || !next.apply(effects).accepted) return false;
+    memory = std::move(next);
+    return true;
 }
 
 } // namespace eon

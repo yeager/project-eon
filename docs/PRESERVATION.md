@@ -20358,7 +20358,11 @@ and follows the bounded VBL and disk-read service through the first visible
 sprite at source clock $c1. The source background restoration produces the
 same final raster at the latch. A focused test checks the final RGBA hash
 `03f9c8118ef95f2732b56a041baaca53fc78e1998971d70a650c2bdfaffaaba7`.
-The left-button path, later animation and complete PSG sound remain unadmitted.
+The subsequent animation admits source clocks 1–7000 without scene input.
+The combined slot, raster and palette-event trace has SHA-256
+`b39a5b136ef1566ca3117768a662e268c780db9dea911d1327387b3279e92479`.
+The saved background is restored at the slot's current Y, as in the source.
+The left-button path, subsequent scene input and complete PSG sound remain unadmitted.
 
 The Millennium Research-to-Production adapter chain has an original
 executable test covering two selections, clock completion, list
@@ -20378,9 +20382,10 @@ at $23f7e. The focused ADF test checks both caller forms and rejects a
 detached queue. The subsequent mode dispatch admits the verified Training
 numeric redraw, the bounded pending sprite composition and the named
 Research path. The pending animation publishes its final screen after the
-source's synchronous loop. The audio service's channel effects and the
-intermediate animation frames remain unmodeled. The continuous original-media
-test covers the connected return.
+source's synchronous loop. The pending audio service also copies its
+hash-checked descriptor to both channel rows and updates the channel flags.
+Actual PCM delivery and intermediate animation frames remain unmodeled.
+The continuous original-media test covers the connected return.
 
 The Millennium DOS selector-three status route admits the 24-pass sprite
 animation and 24-unit clock before the bounded status-position and resource

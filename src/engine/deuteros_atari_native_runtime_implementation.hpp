@@ -13,7 +13,9 @@
 #include "engine/deuteros_atari_state0_renderer.hpp"
 #include "engine/deuteros_atari_post_wait_84.hpp"
 #include "engine/deuteros_atari_post_wait_transition.hpp"
-#include "engine/deuteros_atari_post_wait_visible.hpp"
+#include "engine/deuteros_atari_post_wait_general_script.hpp"
+#include "engine/deuteros_atari_post_wait_general_renderer.hpp"
+#include "engine/deuteros_atari_post_wait_first_frame.hpp"
 #include <algorithm>
 #include <chrono>
 
@@ -42,7 +44,10 @@ struct DeuterosAtariNativeRuntime::State {
     std::optional<AtariPostWaitRightTransition> post_wait_pending;
     std::array<std::uint8_t, 6 * 0x18> post_wait_slots{};
     bool post_wait_active = false;
+    bool post_wait_input_blocked = false;
     unsigned post_wait_clock = 0;
+    std::array<std::uint8_t, 32000> post_wait_scratch{};
+    AtariPostWaitSavedBackground post_wait_background;
     DeuterosAtariWaitText english_wait_text;
     AdmittedGameText wait_token;
     std::vector<std::uint8_t> back_screen;
@@ -197,17 +202,25 @@ bool DeuterosAtariNativeRuntime::advance() {
         return true;
     };
     if (state_->post_wait_active) {
-        if (state_->post_wait_clock >= 0xc1) return false;
+        // The next input dispatch has a different selection and sound
+        // service. Keep that boundary explicit until it is projected.
+        if (snapshot_->mouse_buttons.status_1356c) state_->post_wait_input_blocked = true;
+        if (state_->post_wait_input_blocked || state_->post_wait_clock >= 7000) return false;
         const auto counter = static_cast<std::uint16_t>(snapshot_->sequence + 1);
         auto slots = state_->post_wait_slots;
         auto palette = state_->palette_memory;
+        auto scratch = state_->post_wait_scratch;
+        auto cache = state_->sprite_cache;
+        auto background = state_->post_wait_background;
         std::vector<std::uint8_t> screen(32000);
-        const auto frame = advance_atari_post_wait_visible(*state_->initial_payload,
-            state_->post_wait_clock + 1, slots, screen);
-        if (!frame) return false;
-        if (frame->palette_offset) {
+        const auto effects = advance_post_wait_scripts(*state_->initial_payload, slots,
+            static_cast<std::uint16_t>(state_->post_wait_clock + 1));
+        if (!effects) return false;
+        for (std::size_t n = 0; n < effects->count; ++n) {
+            const auto& effect = effects->entries[n];
+            if (effect.kind != AtariPostWaitScriptEffectKind::palette) return false;
             const auto& bytes = state_->initial_payload->payload_read;
-            const auto offset = *frame->palette_offset;
+            const auto offset = 0x1f4cU + static_cast<unsigned>(effect.first) * 32U;
             if (offset > bytes.size() - 32 || palette.sequence == UINT64_MAX) return false;
             for (std::size_t n = 0; n < 16; ++n) {
                 const auto colour = static_cast<std::uint16_t>((bytes[offset + n*2] << 8U) | bytes[offset + n*2+1]);
@@ -216,8 +229,13 @@ bool DeuterosAtariNativeRuntime::advance() {
             }
             ++palette.sequence;
         }
+        if (!render_atari_post_wait_general(*state_->initial_payload, slots, scratch, cache,
+                background, screen)) return false;
         if (!publish_post_frame(counter, std::move(screen), state_->video, palette)) return false;
         state_->post_wait_slots = slots;
+        state_->post_wait_scratch = scratch;
+        state_->sprite_cache = cache;
+        state_->post_wait_background = background;
         ++state_->post_wait_clock;
         return true;
     }

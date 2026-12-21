@@ -2,6 +2,12 @@
 
 #include "data/deuteros_atari_boot.hpp"
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <stdexcept>
+#include <vector>
 
 namespace eon {
 

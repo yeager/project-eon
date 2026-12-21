@@ -31,5 +31,9 @@ int main(int argc, char** argv) {
     // Original 68000 trace, source VBL clock $c1, sprite $15.
     assert(eon::to_hex(eon::sha256(runtime.snapshot()->frame.rgba)) ==
         "03f9c8118ef95f2732b56a041baaca53fc78e1998971d70a650c2bdfaffaaba7");
-    assert(!tick()); // The following script phase is not admitted yet.
+    // The following input dispatch requires the selection-1 service.
+    assert(runtime.observe_mouse_buttons(false, true));
+    assert(!tick() && runtime.snapshot()->sequence == 278);
+    assert(runtime.observe_mouse_buttons(false, false));
+    assert(!tick()); // A pending source input cannot be silently discarded.
 }

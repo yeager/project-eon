@@ -2,9 +2,10 @@
 #include "data/zip_archive.hpp"
 #include <cassert>
 #include <cstring>
+#include <filesystem>
 
 int main(int argc, char** argv) {
-    assert(argc == 4);
+    if (argc != 4 || !std::filesystem::exists(argv[1])) return 77;
     const auto disk = eon::extract_verified_asset_by_sha256(argv[1],
         "a9318feb83ff34b79f5a5ea1e5ffcb45828e4432ac75a859f55c3de97d724c93",
         "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee");
