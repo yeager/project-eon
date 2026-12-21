@@ -5,8 +5,8 @@
 
 namespace eon {
 
-// Only the initial score branch following the two direct text passes.
-// The caller must separately project the intervening $18cfe sprite pass.
+// The initial and startup-tail score branches. The caller separately
+// projects the intervening $18cfe sprite pass and startup tail.
 class AtariStartupScoreProjection {
 public:
     [[nodiscard]] static bool prepare(AtariReloadRam& ram) {
@@ -25,8 +25,20 @@ public:
     }
 
     [[nodiscard]] static bool project(AtariReloadRam& ram) {
+        return project_impl(ram,false);
+    }
+
+    [[nodiscard]] static bool project_repeat(AtariReloadRam& ram) {
+        return project_impl(ram,true);
+    }
+
+private:
+    [[nodiscard]] static bool project_impl(AtariReloadRam& ram,bool repeat) {
         if(!ram.startup_score_dispatch_projected_ || !ram.sprite_draw_projected_
-            || ram.startup_score_projected_ || ram.callback_pending_) return false;
+            || ram.callback_pending_
+            || (repeat ? (!ram.startup_tail_projected_ || !ram.startup_score_projected_
+                           || ram.startup_score_repeat_projected_)
+                       : ram.startup_score_projected_)) return false;
         auto next=ram;
         if(!admit(next,0x18d48,0xc8,"37f2476a4d6da48065e6da91827a2919907c542dfa3a7da178d0a223746f4018")
             || !admit(next,0x18b92,48,"339dc2dc024722830c6e86462a26d7efeca293ca1f9f7ffec9784870fbd9ae38")
@@ -39,16 +51,23 @@ public:
             || !admit(next,0x1967e,4,"199aad5ef7be8b2c4fd92b3a861cdaf5f7cd56622caa991a81c603594b24516e")
             || !admit(next,0xb020,4,"e75407f9270a4a413b0f73b224e70c948491e62d809174047e697f5aa74c72fb")
             || !admit(next,0xb01e,2,"5e5c0068d905404b460383a94fd59017c4628df6432916ffcf3be3ada4be7f5d")
-            || !admit(next,0x11d1e,4,"df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119")
+            || !admit(next,0x11d1e,4,repeat
+                ? "76b565091400c9c19b151ad117101c380fdbc49557064db8e049c694c7e196bc"
+                : "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119")
             || !next.read(0x16e40,4) || next.long_at(0x16e40)!=0x71100
             || next.long_at(0x1a412)!=0x1967e || next.long_at(0x1967e)!=0xb020
             || next.long_at(0xb020)!=0xb01e || next.word(0xb01e)!=0xbc1
-            || next.long_at(0x11d1e) || next.word(0x2c728)!=0xbd
+            || next.long_at(0x11d1e)!=(repeat ? 0x11dc6U : 0U) || next.word(0x2c728)!=0xbd
             || next.word(0x2c72a) || next.word(0x2c72c)!=184
             || next.long_at(0x2c72e) || next.word(0x2c732)!=0x1f3e
             || next.word(0x2c734)!=160 || next.word(0x61df0)!=12
             || next.word(0x61df2)!=0x8010
             || 0x2d2c6U+next.long_at(0x2d26a)!=0x61df0) return false;
+        // The second $18dd6 reads the map flag through $11d1e. Its
+        // value is below eight, so the optional sprite call is skipped.
+        if (repeat && (!admit(next,0x11eb4,1,
+                "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d")
+            || next.bytes_[0x11eb4]>=8)) return false;
         const auto background=AtariStartupPlanarRle::decode<384>(*next.read(0x61df0,8));
         if(!background) return false;
         struct Write { std::uint32_t address; std::uint8_t value; };
@@ -108,12 +127,12 @@ public:
         next.word_at(0x2c046,12); next.word_at(0x2c048,0x8010);
         next.word_at(0x2c04a,3); next.word_at(0x2c04c,16);
         for(const auto w:writes) next.store(w.address,std::span(&w.value,1));
-        next.startup_score_projected_=true;
+        if (repeat) next.startup_score_repeat_projected_=true;
+        else next.startup_score_projected_=true;
         ram=std::move(next);
         return true;
     }
 
-private:
     static bool admit(AtariReloadRam& ram,std::uint32_t a,std::size_t n,const char* hash) {
         if(a>ram.bytes_.size() || n>ram.bytes_.size()-a
             || to_hex(sha256(std::span(ram.bytes_).subspan(a,n)))!=hash) return false;

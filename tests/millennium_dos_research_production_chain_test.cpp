@@ -10,6 +10,7 @@
 #include "engine/millennium_dos_base_probe_selection.hpp"
 #include "engine/millennium_dos_base_probe_recycle.hpp"
 #include "engine/millennium_dos_base_view_entry.hpp"
+#include "engine/millennium_dos_base_probe_sprite_entry.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -183,7 +184,7 @@ void test_millennium_dos_research_production_chain(std::span<const std::uint8_t>
 
         // The base inventory's drawing service is a fixture here. The hover
         // and click use the original map input dispatcher, with the displayed
-        // cursor position supplied by the host. Stop before the detail draw.
+        // cursor position supplied by the host. Graphics returns are fixtures.
         {
             auto inventory = *returned.memory;
             setup = {"research-probe-inventory-display", true, {}};
@@ -217,6 +218,34 @@ void test_millennium_dos_research_production_chain(std::span<const std::uint8_t>
             assert(inventory.read_dos_owned_byte(cs, 0xda24) == 0x54);
             assert(inventory.read_dos_owned_byte(cs, 0xda2a) == 4);
             const auto selected_inventory = inventory;
+
+            // The object and its appearance came from the actual kind-zero
+            // allocation above. Only the code image and graphics-service
+            // receipt below are fixtures; no object fields are supplied here.
+            auto detail = inventory;
+            setup = {"research-probe-detail-code", true, {}};
+            for (const auto& [start, count] : {std::pair{0x8d4fU, 0x2dU}, {0x5a7bU, 0x21U},
+                     {0x5b04U, 0x0bU}, {0x58f8U, 0x0eU}, {0x44a6U, 3U}})
+                for (unsigned i = 0; i < count; ++i) put(cs, start + i, game[start - 0x100U + i]);
+            put(cs, 0xda05, 4); put(cs, 0x55ae, 0);
+            assert(detail.apply(setup).accepted);
+            const auto icon = begin_millennium_dos_base_probe_detail(game, detail, selected_probe.checkpoint);
+            assert(icon.accepted && icon.checkpoint.next_target == 0x5b1f);
+            MillenniumDosPostGxEgaReturnCheckpoint receipt;
+            receipt.generation = icon.checkpoint.generation; receipt.game_segment = cs;
+            receipt.next_instruction = 0x5b94; receipt.ax = receipt.previous_value = 3;
+            auto detached_icon = receipt; ++detached_icon.generation;
+            assert(!finish_millennium_dos_base_probe_icon(game, detail, icon.checkpoint, detached_icon).accepted);
+            const auto appearance = finish_millennium_dos_base_probe_icon(game, detail, icon.checkpoint, receipt);
+            assert(appearance.accepted && appearance.checkpoint.ax == 1);
+            const auto graphic = advance_millennium_dos_base_probe_appearance(game, detail, appearance.checkpoint);
+            assert(graphic.accepted && graphic.checkpoint.next_instruction == 0x5b04
+                && graphic.checkpoint.ax == 0x7c && graphic.checkpoint.si == 0x5902);
+            const auto sprite = enter_millennium_dos_base_probe_sprite(game, detail, graphic.checkpoint);
+            assert(sprite.accepted && sprite.checkpoint.next_instruction == 0x5b05
+                && sprite.checkpoint.next_target == 0x44a6);
+            auto detached_sprite = graphic.checkpoint; detached_sprite.si = 0x5906;
+            assert(!enter_millennium_dos_base_probe_sprite(game, detail, detached_sprite).accepted);
 
             // The base controls and confirmation graphics are rendered by
             // separate services. Their returns are fixtures in this test.

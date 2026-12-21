@@ -2,6 +2,8 @@
 #include "engine/deuteros_atari_startup_second_resource.hpp"
 #include "engine/deuteros_atari_startup_score.hpp"
 #include "engine/deuteros_atari_startup_palette.hpp"
+#include "engine/deuteros_atari_startup_sound_dispatch.hpp"
+#include "engine/deuteros_atari_startup_tail.hpp"
 #include "data/zip_archive.hpp"
 #include <cassert>
 #include <filesystem>
@@ -141,5 +143,29 @@ int main(int argc,char** argv) {
         assert(eon::to_hex(eon::sha256(palette->source_bytes))==
             "2dc8f663059fdafb783e2b2a32514cf1ff973023491311cca3c6d1d4260f24e5");
         assert(!eon::AtariStartupPaletteProjection::project(*ram));
+        eon::AtariStartupSetpaletteService setpalette;
+        assert(setpalette.request(*ram,*palette));
+        assert(eon::AtariStartupResource1eProjection::project(*ram));
+        assert(eon::AtariStartupSoundPrefixProjection::project(*ram));
+        assert(eon::AtariStartupSoundDispatchProjection::project_next(*ram,0));
+        assert(eon::AtariStartupSoundDispatchProjection::project_next(*ram,0x36));
+        assert(eon::AtariStartupSoundDispatchProjection::project_next(*ram,0x37));
+        assert(eon::AtariStartupSoundDispatchProjection::project_counter(*ram));
+        assert(!eon::AtariStartupTailProjection::project(*ram));
+        assert(!eon::AtariStartupScoreProjection::project_repeat(*ram));
+        assert(eon::AtariStartupPostResourcePrefixProjection::project(*ram));
+        assert(eon::AtariStartupTailProjection::project(*ram));
+        assert(!eon::AtariStartupTailProjection::project(*ram));
+        const auto enabled=ram->read(0xb7f6,1), score_ptr=ram->read(0x1a412,4);
+        assert(enabled && (*enabled)[0]==1 && score_ptr && (*score_ptr)[0]==0
+            && (*score_ptr)[1]==1 && (*score_ptr)[2]==0x96 && (*score_ptr)[3]==0x7e);
+        assert(eon::AtariStartupScoreProjection::project_repeat(*ram));
+        assert(!eon::AtariStartupScoreProjection::project_repeat(*ram));
+        for(auto& write:score) {
+            const auto value=ram->read(write.address,1);
+            assert(value);
+            write.value=(*value)[0];
+        }
+        assert(footprint(score)=="22bd950fe45d7d830cf5fb7bdd1034921c0b7f35bf2db737fb3c2bd243c237f7");
     }
 }

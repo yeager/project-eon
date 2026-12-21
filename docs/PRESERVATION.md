@@ -20849,8 +20849,11 @@ $1a40e and flag at $13e86. The $2a484 sound prefix clears $2a49a and $298a6
 before $29fe2. Following the retained palette delivery, the host now projects
 the three bounded dispatches with D0 values 0, $36 and $37, and the counter
 at $18888 advances from 0 to 7. The source-bound table writes are checked
-for all three language selections. The host stops at $18eaa. PSG synthesis,
-VBL sound timing and a complete frame remain unverified.
+for all three language selections. The startup tail through $18f50 sets the
+score pointer and flag, then repeats the bounded score draw. Its 2688-byte
+write footprint matches the same independent CPU oracle. The host stops
+before $1ad3c at $18f58. PSG synthesis, VBL sound timing and a complete
+frame remain unverified.
 
 The Deuteros Amiga Production order path admits completed projects 5 and 6
 for an eligible unassigned team through $2238e and $24e62. The English
@@ -20891,3 +20894,6 @@ $7c and $7d. The original-media fixture checks the index, load, decode,
 coordinate conversion, EGA copy and return to $8d6a/$9462 for both paths.
 Its screen preimage and CPU receipt are explicitly seeded. A live map click
 through this entire route and the subsequent detail text remain unverified.
+The map input dispatcher is also tested with a kind-zero probe allocated by
+the production path. The test follows hover and selection to the sprite call.
+The map hit list and graphics receipts are fixtures in that test.

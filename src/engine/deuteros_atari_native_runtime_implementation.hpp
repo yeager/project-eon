@@ -28,6 +28,8 @@
 #include "engine/deuteros_atari_startup_resource_1e.hpp"
 #include "engine/deuteros_atari_startup_sound_prefix.hpp"
 #include "engine/deuteros_atari_startup_sound_dispatch.hpp"
+#include "engine/deuteros_atari_startup_tail.hpp"
+#include "engine/deuteros_atari_startup_score.hpp"
 #include <algorithm>
 #include <chrono>
 
@@ -361,6 +363,16 @@ bool DeuterosAtariNativeRuntime::advance() {
             if (!AtariStartupSoundDispatchProjection::project_counter(next)) return false;
             state_->reload_ram = std::move(next);
             snapshot_->stop_before_address = 0x18eaa;
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && snapshot_->stop_before_address == 0x18eaa) {
+            auto next = *state_->reload_ram;
+            if (!AtariStartupPostResourcePrefixProjection::project(next)
+                || !AtariStartupTailProjection::project(next)
+                || !AtariStartupScoreProjection::project_repeat(next)) return false;
+            state_->reload_ram = std::move(next);
+            snapshot_->stop_before_address = 0x18f58;
             return true;
         }
         return false;

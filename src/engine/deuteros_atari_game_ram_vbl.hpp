@@ -66,6 +66,7 @@ private:
     friend class AtariStartupSetpaletteService;
     friend class AtariStartupSoundPrefixProjection;
     friend class AtariStartupSoundDispatchProjection;
+    friend class AtariStartupTailProjection;
     friend class AtariStartupResource1eProjection;
     friend class AtariStartupCursorProjection;
     friend class AtariStartupMapPrefixProjection;
@@ -154,6 +155,7 @@ private:
     bool startup_sound_prefix_projected_ = false;
     unsigned startup_sound_dispatches_ = 0;
     bool startup_sound_counter_projected_ = false;
+    bool startup_tail_projected_ = false, startup_score_repeat_projected_ = false;
     bool startup_cursor_projected_ = false;
     bool startup_map_prefix_projected_ = false;
     bool startup_random_seeded_ = false, startup_random_table_prepared_ = false;
