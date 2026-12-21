@@ -1,0 +1,35 @@
+#include "engine/deuteros_atari_native_runtime_implementation.hpp"
+#include "data/zip_archive.hpp"
+#include "data/sha256.hpp"
+#include <cassert>
+#include <chrono>
+#include <filesystem>
+#include <thread>
+
+int main(int argc, char** argv) {
+    if (argc != 2 || !std::filesystem::exists(argv[1])) return 77;
+    const auto disk = eon::extract_verified_asset_by_sha256(argv[1],
+        "a9318feb83ff34b79f5a5ea1e5ffcb45828e4432ac75a859f55c3de97d724c93",
+        "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee");
+    assert(disk);
+    eon::DeuterosAtariNativeRuntime runtime;
+    assert(runtime.begin(*disk, 9));
+    const auto tick = [&] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(21));
+        return runtime.advance();
+    };
+    while (runtime.snapshot()->sequence < 83) assert(tick());
+    // A press on odd source clock 83 is latched until clock 84.
+    assert(runtime.observe_mouse_buttons(false, true));
+    assert(tick() && runtime.snapshot()->sequence == 84);
+    // $13a80 holds the previous screen until the right button is released.
+    assert(!tick() && runtime.snapshot()->sequence == 84);
+    assert(runtime.observe_mouse_buttons(false, false));
+    assert(tick() && runtime.snapshot()->sequence == 85);
+    assert(!runtime.snapshot()->wait_text);
+    while (runtime.snapshot()->sequence < 278) assert(tick());
+    // Original 68000 trace, source VBL clock $c1, sprite $15.
+    assert(eon::to_hex(eon::sha256(runtime.snapshot()->frame.rgba)) ==
+        "03f9c8118ef95f2732b56a041baaca53fc78e1998971d70a650c2bdfaffaaba7");
+    assert(!tick()); // The following script phase is not admitted yet.
+}

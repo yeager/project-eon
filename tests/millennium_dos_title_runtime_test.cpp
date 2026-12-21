@@ -2797,10 +2797,14 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             const auto init = ega_runtime.initialize_millennium_dos_int1c_bios(generation, 0);
             if (!init.accepted) throw std::runtime_error("F10 BIOS initialization: " + init.error);
         }
-        bool delivered = false, dispatched = false, animated = false;
+        bool delivered = false, dispatched = false, animated = false, clocked = false;
+        bool cursor_started = false, cursor_restored = false;
+        bool positioned = false, scanned = false, assigned = false, finished = false, boundary = false;
+        std::optional<std::tuple<unsigned, unsigned, std::optional<std::uint64_t>>> previous_step;
+        unsigned stationary = 0;
         // The high-map entry already delivered interrupts 1 and 2.
         std::uint64_t delivery = 2;
-        for (unsigned step = 0; step < 4096 && !animated; ++step) {
+        for (unsigned step = 0; step < 4096 && !finished && !boundary; ++step) {
             const auto sequence = drive_map();
             if (!delivered && sequence.map_function_ten && sequence.next_instruction == 0x73cc
                 && sequence.next_target == 0x7bcb) {
@@ -2817,9 +2821,44 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                 dispatched = true;
             if (dispatched && sequence.next_instruction == 0x7b89 && sequence.next_target == 0x6bc2)
                 animated = true;
+            if (animated && sequence.next_instruction == 0x6bca && sequence.status_sprite_restore_phase == 1)
+                cursor_started = true;
+            if (cursor_started && sequence.next_instruction == 0x7b8c && sequence.next_target == 0x86c7
+                && sequence.status_sprite_restore_phase == 4)
+                cursor_restored = true;
+            if (animated && sequence.next_instruction == 0x7b8f && sequence.next_target == 0xa144)
+                clocked = true;
+            if (clocked && sequence.next_instruction == 0x7b92 && sequence.next_target == 0xb29f)
+                positioned = true;
+            if (positioned && sequence.next_instruction == 0x7b95 && sequence.next_target == 0xc3f7)
+                scanned = true;
+            if (scanned && sequence.next_instruction == 0x7b98 && sequence.next_target == 0xbf3f)
+                assigned = true;
+            if (assigned && sequence.next_instruction == 0x7be2 && !sequence.next_target)
+                finished = true;
+            if (animated) {
+                const auto progress = std::tuple{static_cast<unsigned>(sequence.next_instruction),
+                    static_cast<unsigned>(sequence.next_target), ega_runtime.native_runtime_memory_revision()};
+                stationary = previous_step == progress ? stationary + 1U : 0U;
+                previous_step = progress;
+                if (stationary >= 3) {
+                    refresh_map();
+                    boundary = (clocked && sequence.next_instruction == 0xa19a && sequence.next_target == 0xd451)
+                        || (positioned && sequence.next_instruction == 0xb2b4)
+                        || (scanned && sequence.next_instruction == 0x7b98 && bytes[0xda42] == 0x80)
+                        || (animated && ((sequence.next_instruction == 0x8823 && sequence.next_target == 0xbcf4)
+                            || sequence.next_instruction == 0x88a5
+                            || (sequence.next_instruction == 0x87d0 && sequence.next_target == 0xbcf4)));
+                    if (!boundary)
+                        throw std::runtime_error("Unexpected F10 selector-three stop at "
+                            + std::to_string(sequence.next_instruction) + "/" + std::to_string(sequence.next_target));
+                }
+            }
         }
-        if (!delivered || !dispatched || !animated)
-            throw std::runtime_error("F10 calendar did not reach selector-three animation");
+        if (!delivered || !dispatched || !animated || !finished)
+            throw std::runtime_error("F10 calendar did not reach a selector-three return or verified boundary");
+        if (cursor_started && !cursor_restored)
+            throw std::runtime_error("F10 selector-three cursor restoration did not return");
         back_point->buttons = 0;
         ega_runtime.set_millennium_dos_mouse_state(*back_point);
         return;

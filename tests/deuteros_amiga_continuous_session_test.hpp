@@ -176,7 +176,7 @@ inline void check_deuteros_amiga_continuous_session(RuntimeHost& host) {
         throw std::runtime_error("Deuteros continuous research effort did not advance");
     // Each completed Time action waits for another click. Continue through
     // the original byte carry and status transition using those input events.
-    bool research_advanced = false;
+    bool research_advanced = false, named_projection_observed = false;
     for (unsigned turn = 1; turn < 60; ++turn) {
         send(Kind::mouse_button_up, 32, 24);
         send(Kind::mouse_motion, 32, 24);
@@ -184,6 +184,21 @@ inline void check_deuteros_amiga_continuous_session(RuntimeHost& host) {
         send(Kind::mouse_button_up, 32, 24);
         send(Kind::mouse_motion, 32, 24);
         send(Kind::mouse_button_down, 32, 24);
+        state = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (state && state->native_research_named_team_status) {
+            const auto& named = *state->native_research_named_team_status;
+            if (!named.accepted || named.localized[0].id != "deuteros.amiga.research.status-jackson"
+                || !state->native_research_marker_first_text || !state->native_research_marker_second_text
+                || !state->native_research_marker_suffix_text
+                || !state->native_research_marker_first_text->accepted
+                || !state->native_research_marker_second_text->accepted
+                || !state->native_research_marker_suffix_text->accepted
+                || state->native_research_marker_first_text->selection_sequence != named.selection_sequence
+                || state->native_research_marker_second_text->selection_sequence != named.selection_sequence
+                || state->native_research_marker_suffix_text->selection_sequence != named.selection_sequence)
+                throw std::runtime_error("Deuteros continuous named Research localization receipts unavailable");
+            named_projection_observed = true;
+        }
         for (unsigned pulse = 0; pulse < 64; ++pulse) {
             const auto tick = host.tick_deuteros_amiga_vblank(generation);
             if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
@@ -196,6 +211,8 @@ inline void check_deuteros_amiga_continuous_session(RuntimeHost& host) {
     }
     if (!research_advanced)
         throw std::runtime_error("Deuteros continuous research progress carry unavailable");
+    if (!named_projection_observed)
+        throw std::runtime_error("Deuteros continuous named Research localization was not observed");
 }
 
 } // namespace eon::test

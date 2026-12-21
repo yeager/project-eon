@@ -1,4 +1,5 @@
 #include "engine/millennium_dos_selector_three_clock.hpp"
+#include "engine/millennium_dos_selector_three_cursor.hpp"
 #include <cassert>
 
 void test_millennium_dos_selector_three_clock(std::span<const std::uint8_t> game) {
@@ -56,4 +57,28 @@ void test_millennium_dos_selector_three_clock(std::span<const std::uint8_t> game
     setup = {"selector-three-cursor-boundary", true, {}}; put(0xda09, 1);
     assert(memory.apply(setup).accepted);
     assert(!advance_millennium_dos_selector_three_clock(game, prior, memory).accepted);
+    {
+        auto cursor_memory = memory;
+        setup = {"selector-three-cursor-return", true, {}};
+        put(0x0eda, 0); put(0x07d8, 0); put(0x07d9, 0);
+        word(0xda07, 0x4560); word(0x12fa, 0); word(0x1302, 0);
+        assert(cursor_memory.apply(setup).accepted);
+        const auto begin = begin_millennium_dos_selector_three_cursor_restore(game, prior, cursor_memory);
+        assert(begin.accepted && begin.checkpoint.si == 0x4560 && begin.checkpoint.status_sprite_restore_phase == 1);
+        auto returned = begin.checkpoint;
+        returned.next_instruction = 0x6bea; returned.next_target = 0x0eea;
+        returned.status_sprite_restore_phase = 3;
+        returned.si = begin.checkpoint.si;
+        returned.status_sprite_restore_si = begin.checkpoint.status_sprite_restore_si;
+        const auto restored = finish_millennium_dos_selector_three_cursor_restore(game, returned, cursor_memory);
+        assert(restored.accepted && restored.checkpoint.next_instruction == 0x7b8c
+            && restored.checkpoint.next_target == 0x86c7 && restored.checkpoint.status_sprite_restore_phase == 4);
+        assert(cursor_memory.apply(restored.effects).accepted);
+        assert(cursor_memory.read_dos_owned_byte(cs, 0xda09) == 1);
+        const auto resumed = advance_millennium_dos_selector_three_clock(game, restored.checkpoint, cursor_memory);
+        assert(resumed.accepted && resumed.checkpoint.next_instruction == 0x7b8f
+            && !resumed.checkpoint.status_sprite_restore_phase);
+        auto detached = restored.checkpoint; detached.status_sprite_restore_phase = 0;
+        assert(!advance_millennium_dos_selector_three_clock(game, detached, cursor_memory).accepted);
+    }
 }

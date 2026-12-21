@@ -93,8 +93,9 @@ kind-one allocation with a supplied empty object pool. Complete campaigns
 remain unverified.
 Deuteros Atari ST reads the physical raw tracks in source order and
 advances state zero through pass 83 with source-bound sprite, descriptor,
-palette and gated wait-text processing. Mouse-button state is available.
-Later interactive transitions remain incomplete. Other targets have narrower
+palette and gated wait-text processing. The right-button path reaches the
+first verified visible sprite after the wait screen. The left-button path
+and later animation remain incomplete. Other targets have narrower
 verified startup coverage. Persistent saves,
 complete simulation and full playthroughs remain unverified. See the
 [parity matrix](docs/PARITY.md) and

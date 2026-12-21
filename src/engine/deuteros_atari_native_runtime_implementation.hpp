@@ -11,6 +11,9 @@
 #include "engine/deuteros_atari_state0_wait_frame.hpp"
 #include "engine/deuteros_atari_state0_script.hpp"
 #include "engine/deuteros_atari_state0_renderer.hpp"
+#include "engine/deuteros_atari_post_wait_84.hpp"
+#include "engine/deuteros_atari_post_wait_transition.hpp"
+#include "engine/deuteros_atari_post_wait_visible.hpp"
 #include <algorithm>
 #include <chrono>
 
@@ -18,6 +21,9 @@ namespace eon {
 
 struct DeuterosAtariNativeRuntime::State {
     std::vector<std::uint8_t> game;
+    // The admitted media session owns this verified, read-only view for
+    // the lifetime of the native runtime.
+    std::span<const std::uint8_t> disk;
     DeuterosAtariVirtualInterruptMemory interrupt_memory{};
     std::array<std::uint8_t, 0x466> sprite_workspace{};
     std::vector<std::uint8_t> front_screen;
@@ -33,6 +39,10 @@ struct DeuterosAtariNativeRuntime::State {
     DeuterosAtariSpriteCache sprite_cache{};
     std::uint8_t input_gate = 0;
     std::uint16_t mouse_latch = 0;
+    std::optional<AtariPostWaitRightTransition> post_wait_pending;
+    std::array<std::uint8_t, 6 * 0x18> post_wait_slots{};
+    bool post_wait_active = false;
+    unsigned post_wait_clock = 0;
     DeuterosAtariWaitText english_wait_text;
     AdmittedGameText wait_token;
     std::vector<std::uint8_t> back_screen;
@@ -137,6 +147,7 @@ bool DeuterosAtariNativeRuntime::begin(std::span<const std::uint8_t> disk, std::
     if (!frame) return false;
     auto state = std::make_unique<State>();
     state->game = *game;
+    state->disk = disk;
     state->interrupt_memory = interrupt_memory;
     state->sprite_workspace = sprite_workspace;
     state->initial_payload = std::move(payload);
@@ -158,10 +169,126 @@ bool DeuterosAtariNativeRuntime::begin(std::span<const std::uint8_t> disk, std::
 }
 
 bool DeuterosAtariNativeRuntime::advance() {
-    if (!state_ || !snapshot_ || !state_->initial_payload || snapshot_->sequence >= 83)
+    if (!state_ || !snapshot_ || !state_->initial_payload)
         return false;
     const auto now = std::chrono::steady_clock::now();
     if (now < state_->next_tick) return false;
+    auto publish_post_frame = [&](std::uint16_t counter, std::vector<std::uint8_t> screen,
+                                  DeuterosAtariState0VirtualVideo video,
+                                  DeuterosAtariVirtualPaletteMemory palette) {
+        if (video.sequence == UINT64_MAX) return false;
+        const auto address = counter & 1U ? 0xb000U : 0x71100U;
+        video.logical_screen = video.physical_screen = address;
+        video.waiting_vsync = true;
+        ++video.sequence;
+        const auto resume = complete_deuteros_atari_state0_vsync(
+            {video.generation, video.sequence, 0x155d0}, true, video);
+        auto frame = decode_atari_st_colour_frame(AtariStColourMode::low, screen, palette.display_palette);
+        if (!resume || !frame) return false;
+        if (counter & 1U) state_->back_screen = std::move(screen);
+        else state_->front_screen = std::move(screen);
+        state_->video = video;
+        state_->palette_memory = palette;
+        snapshot_->frame = std::move(*frame);
+        snapshot_->sequence = counter;
+        snapshot_->stop_before_address = *resume;
+        snapshot_->display_palette = palette.display_palette;
+        state_->next_tick = now + std::chrono::milliseconds(20);
+        return true;
+    };
+    if (state_->post_wait_active) {
+        if (state_->post_wait_clock >= 0xc1) return false;
+        const auto counter = static_cast<std::uint16_t>(snapshot_->sequence + 1);
+        auto slots = state_->post_wait_slots;
+        auto palette = state_->palette_memory;
+        std::vector<std::uint8_t> screen(32000);
+        const auto frame = advance_atari_post_wait_visible(*state_->initial_payload,
+            state_->post_wait_clock + 1, slots, screen);
+        if (!frame) return false;
+        if (frame->palette_offset) {
+            const auto& bytes = state_->initial_payload->payload_read;
+            const auto offset = *frame->palette_offset;
+            if (offset > bytes.size() - 32 || palette.sequence == UINT64_MAX) return false;
+            for (std::size_t n = 0; n < 16; ++n) {
+                const auto colour = static_cast<std::uint16_t>((bytes[offset + n*2] << 8U) | bytes[offset + n*2+1]);
+                if (colour & 0xf888U) return false;
+                palette.display_palette[n] = colour;
+            }
+            ++palette.sequence;
+        }
+        if (!publish_post_frame(counter, std::move(screen), state_->video, palette)) return false;
+        state_->post_wait_slots = slots;
+        ++state_->post_wait_clock;
+        return true;
+    }
+    if (snapshot_->sequence == 83) {
+        const auto dispatch = project_atari_post_wait_dispatch(state_->game, 83,
+            snapshot_->mouse_buttons.status_1356c, state_->mouse_latch, false);
+        if (!dispatch || dispatch->address != 0x1390e) return false;
+        auto slots = state_->slots;
+        auto screen = state_->front_screen;
+        const auto frame = advance_atari_post_wait_84(state_->game, *state_->initial_payload,
+            state_->video, state_->english_wait_text, slots, state_->back_screen, screen);
+        if (!frame || !publish_post_frame(84, std::move(screen), state_->video, state_->palette_memory))
+            return false;
+        state_->slots = slots;
+        state_->mouse_latch = dispatch->latch;
+        snapshot_->wait_text = frame->text_visible ? std::optional(state_->wait_token) : std::nullopt;
+        return true;
+    }
+    if (snapshot_->sequence == 84) {
+        const auto buttons = snapshot_->mouse_buttons.status_1356c;
+        if (!state_->post_wait_pending) {
+            const auto dispatch = project_atari_post_wait_dispatch(state_->game, 84, buttons, state_->mouse_latch, false);
+            if (!dispatch || dispatch->address != 0x139c8 || !(dispatch->latch & 1U)) return false;
+            auto workspace = state_->sprite_workspace;
+            auto slot4 = state_->vbl.slot_4;
+            auto pending = project_atari_post_wait_right(state_->game, state_->disk,
+                *state_->initial_payload, *dispatch, 84, 85, slot4,
+                std::span(workspace).first(0x358), (buttons & 2U) != 0);
+            if (!pending) return false;
+            state_->sprite_workspace = workspace;
+            state_->vbl.slot_4 = slot4;
+            state_->mouse_latch = dispatch->latch;
+            state_->post_wait_pending = std::move(pending);
+        }
+        if (buttons & 2U) return false;
+        // $13a80 has released. $138e8 and $151ae initialize the new payload.
+        // A simultaneous left button requires the source's different D0 path.
+        if (buttons) return false;
+        auto palette = state_->palette_memory;
+        const auto& payload = state_->post_wait_pending->payload;
+        const auto trap = advance_deuteros_atari_state0_palette_header(payload, palette);
+        if (!trap || !complete_deuteros_atari_state0_palette_xbios6(payload, *trap, true, palette)
+            || state_->vbl.sequence == UINT64_MAX || palette.sequence == UINT64_MAX) return false;
+        auto vbl = state_->vbl;
+        // $14ad8 installs the owned VBL callback after the source sound setup.
+        vbl.slot_4 = 0x14a8e;
+        vbl.saved_clock_14a28 = 0;
+        ++vbl.sequence;
+        ++palette.sequence;
+        auto slots = state_->post_wait_slots;
+        std::copy_n(state_->slots.begin(), state_->slots.size(), slots.begin());
+        std::copy_n(palette.objects.begin() + 2 + state_->slots.size(),
+            slots.size() - state_->slots.size(), slots.begin() + state_->slots.size());
+        const auto counter = static_cast<std::uint16_t>(snapshot_->sequence + 1);
+        std::vector<std::uint8_t> screen(32000);
+        const auto first = project_atari_post_wait_first_frame(payload, true,
+            static_cast<std::uint16_t>(snapshot_->sequence), 0xb000, 0x71100,
+            counter & 1U ? 0xb000 : 0x71100, slots, screen);
+        if (!first || !publish_post_frame(counter, std::move(screen), state_->video, palette)) return false;
+        state_->initial_payload = std::move(state_->post_wait_pending->payload);
+        state_->post_wait_pending.reset();
+        state_->post_wait_slots = slots;
+        state_->vbl = vbl;
+        state_->post_wait_active = true;
+        state_->post_wait_clock = 0;
+        state_->mouse_latch = 0;
+        state_->input_gate = 0;
+        snapshot_->wait_text.reset();
+        return true;
+    }
+    if (snapshot_->sequence > 83) return false;
     auto latch = state_->mouse_latch;
     const auto buttons = snapshot_->mouse_buttons.status_1356c;
     if (state_->input_gate) {

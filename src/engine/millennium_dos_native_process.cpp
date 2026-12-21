@@ -2077,13 +2077,18 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             return checkpoint.next_instruction == ip && checkpoint.next_target == target;
         };
         const bool animation = from(0x7be1, 0x7b86) && to(0x7b89, 0x6bc2);
-        const bool clock = from(0x7b89, 0x6bc2) && (to(0x7b8f, 0xa144)
+        const bool cursor_restore = from(0x7b89, 0x6bc2) && !prior.status_sprite_restore_phase
+            && to(0x6bca, 0) && checkpoint.status_sprite_restore_phase == 1
+            && checkpoint.status_sprite_restore_si == prior.si;
+        const bool clock_call = (from(0x7b89, 0x6bc2) && !prior.status_sprite_restore_phase)
+            || (from(0x7b8c, 0x86c7) && prior.status_sprite_restore_phase == 4);
+        const bool clock = clock_call && !checkpoint.status_sprite_restore_phase && (to(0x7b8f, 0xa144)
             || to(0x8823, 0xbcf4) || to(0x88a5, 0) || to(0x87d0, 0xbcf4));
         const bool position = from(0x7b8f, 0xa144) && (to(0x7b92, 0xb29f) || to(0xa19a, 0xd451));
         const bool scan = from(0x7b92, 0xb29f) && (to(0xb2b4, 0) || to(0x7b95, 0xc3f7));
         const bool assign = from(0x7b95, 0xc3f7) && to(0x7b98, 0xbf3f);
         const bool finish = from(0x7b98, 0xbf3f) && to(0x7be2, 0);
-        if (animation || clock || position || scan || assign || finish) {
+        if (animation || cursor_restore || clock || position || scan || assign || finish) {
             post_gx_sequence_ = checkpoint;
             return;
         }
@@ -3903,6 +3908,15 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         if (phase == 3 && prior.next_instruction == 0x6bea
             && prior.status_update_selector_one && checkpoint.status_sprite_restore_phase == 4
             && checkpoint.next_instruction == 0x7b75 && checkpoint.next_target == 0x6bc2) {
+            post_gx_sequence_ = checkpoint;
+            return;
+        }
+        if (phase == 3 && prior.next_instruction == 0x6bea && prior.next_target == 0x0eea
+            && prior.status_update_dispatch && !prior.status_update_selector_one
+            && checkpoint.status_update_dispatch && !checkpoint.status_update_selector_one
+            && checkpoint.si == prior.status_sprite_restore_si && !checkpoint.status_sprite_restore_si
+            && checkpoint.status_sprite_restore_phase == 4
+            && checkpoint.next_instruction == 0x7b8c && checkpoint.next_target == 0x86c7) {
             post_gx_sequence_ = checkpoint;
             return;
         }

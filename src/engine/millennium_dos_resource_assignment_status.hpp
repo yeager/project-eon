@@ -105,8 +105,9 @@ advance_millennium_dos_status_resource_assignment(std::span<const std::uint8_t> 
     out.accepted = true; out.error.clear(); return out;
 }
 
-// Admit the inactive $bf3f service only. Active playback requires its
-// separate driver continuation. $7bc2 returns to the dispatcher's $7be2.
+// $bf3f returns immediately when inactive or all ten bits are set.
+// An empty mask scans ten zero bits and returns without dispatching.
+// Other active masks require their selected service continuation.
 [[nodiscard]] inline MillenniumDosResourceAssignmentStatus
 finish_millennium_dos_status_resource_assignment(std::span<const std::uint8_t> game,
     const MillenniumDosPostGxSequenceCheckpoint& prior, const NativeRuntimeMemory& initial) {
@@ -125,7 +126,11 @@ finish_millennium_dos_status_resource_assignment(std::span<const std::uint8_t> g
     const auto activity = byte(0xda42), lo = byte(0xda43), hi = byte(0xda44);
     const auto a = byte(0xda45), b = byte(0xdb15), counter = byte(0xdb46), reset = byte(0xdb12);
     if (byte(0xda1d) != 3 || !activity || !lo || !hi || !a || !b || !counter || !reset
-        || (*activity == 0x80 && (*lo != 0xff || *hi != 3))) return out;
+        || (*activity == 0x80 && !((*lo == 0xff && *hi == 3) || (*lo == 0 && *hi == 0)))) return out;
+    const bool empty_active = *activity == 0x80 && *lo == 0 && *hi == 0;
+    if (empty_active)
+        for (unsigned i = 0; i < 0x15U; ++i)
+            if (byte(static_cast<std::uint16_t>(0xbf47U + i)) != game[0xbe47U + i]) return out;
     auto memory = initial;
     NativeRuntimeEffectBatch effects{"millennium-resource-status-return-" + std::to_string(memory.revision()),
         true, {}};
@@ -141,6 +146,7 @@ finish_millennium_dos_status_resource_assignment(std::span<const std::uint8_t> g
     put(0xdb46, next);
     if (!memory.apply(effects).accepted) return out;
     out.checkpoint = prior; out.checkpoint.next_instruction = 0x7be2; out.checkpoint.next_target = 0;
+    if (empty_active) out.checkpoint.ax = 0;
     out.memory = std::move(memory); out.accepted = true; out.error.clear(); return out;
 }
 

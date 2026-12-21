@@ -46,7 +46,24 @@ struct DeuterosTurnPostFinalStatusEon {
     const auto counter = read(next, 0x1bf32, 2);
     if (!counter) return reject("Deuteros post-status counter is unowned");
     if ((*counter >> 8U) >= 2) return finish(0x38a64);
-    if (*counter >= 2) return finish(0x38cc8);
+    if (*counter >= 2) {
+        if (!matches(next, 0x38cc8, 0x36, "00abd10f4dba8bf560e55a4fd806caac988cbf5bbc4dcba5127facb784e92bfa")
+            || !matches(next, 0x38d00, 0x18, "d38fd89d2d612eaa047329e24ebf69a4dadbdd66f280b67878a393b280ff0422"))
+            return reject("Deuteros post-status timer source differs");
+        const auto skip = read(next, 0x1c38f, 1);
+        if (!skip || *skip == 9) return reject("Deuteros post-status timer scan is unowned or unbounded");
+        for (unsigned i = 0; i < 9; ++i) {
+            if (i != 0 && i == *skip) continue;
+            const auto timer = read(next, 0x1c282U + i * 2U, 2);
+            if (!timer) return reject("Deuteros post-status timer is unowned");
+            if (*timer & 0x8000U) return reject("Deuteros post-status active timer service remains unproven");
+            if (*timer == 1) return reject("Deuteros post-status expiring timer service remains unproven");
+            if (*timer > 1 && !put(0x1c282U + i * 2U, Width::word, *timer - 1U))
+                return reject("Deuteros post-status timer decrement failed");
+        }
+        if (!put(0x38cb8, Width::word, *skip == 8 ? 7 : 8))
+            return reject("Deuteros post-status timer index failed");
+    }
     if (!matches(next, 0x21140, 0xe, "3dadcc3f054e7d4c8dfa2628a74c72d7e76207d99d2f3f47b64df75ed1a4be7e")
         || !matches(next, 0x21166, 0xc, "2edf3a10ed536c0ebf0bd1e53783bf7a9c214426e149c886455606e8f80ba9da"))
         return reject("Deuteros post-status pointer source differs");
@@ -75,13 +92,22 @@ struct DeuterosTurnPostFinalStatusEon {
                 return reject("Deuteros post-status mode table source differs");
             const auto mode = read(next, 0x1c370, 1), prior = read(next, 0x1c394, 1);
             if (!mode || !prior) return reject("Deuteros post-status mode is unowned");
-            if (*mode == *prior) return finish(0x37848);
-            if (*mode >= 8) return finish(0x37830);
-            if (!matches(next, 0x37800, 8, "ba4355ee3157626758c57f5bf1a5579801e81624568b18781e40d31cead753e5"))
-                return reject("Deuteros post-status mode table source differs");
-            const auto period = read(next, 0x37800U + *mode, 1);
-            if (!period || !put(0x1c394, Width::byte, *mode) || !put(0x1c392, Width::byte, *period))
-                return reject("Deuteros post-status mode update failed");
+            if (*mode == *prior) {
+                if (*mode != 0) return finish(0x37848);
+                if (!matches(next, 0x37848, 0x50, "224f86149bc00343f52d55ef1788aace05bfcedf84c8d478567fd046d7b6f352"))
+                    return reject("Deuteros post-status mode return source differs");
+            } else {
+                if (*mode >= 8) return finish(0x37830);
+                if (!matches(next, 0x37800, 8, "ba4355ee3157626758c57f5bf1a5579801e81624568b18781e40d31cead753e5"))
+                    return reject("Deuteros post-status mode table source differs");
+                const auto period = read(next, 0x37800U + *mode, 1);
+                if (!period || !put(0x1c394, Width::byte, *mode) || !put(0x1c392, Width::byte, *period))
+                    return reject("Deuteros post-status mode update failed");
+                if (*mode == 0) {
+                    if (!matches(next, 0x37848, 0x50, "224f86149bc00343f52d55ef1788aace05bfcedf84c8d478567fd046d7b6f352"))
+                        return reject("Deuteros post-status mode return source differs");
+                } else return finish(0x37848);
+            }
         }
     }
     return finish(0x35e02);

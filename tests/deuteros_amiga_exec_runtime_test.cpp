@@ -2784,6 +2784,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
             if (!release.accepted || release.title_hit_selection_boundary || !released
                 || !released->native_callback_action_wait
                 || released->native_callback_action_wait->phase != eon::DeuterosAmigaActionButtonPhase::waiting_press
+                || released->native_callback_action_wait->stop_before_address != 0x23fb0
                 || !released_memory || clock_word(*released_memory, 0x20291, 1) != 0
                 || (clock_word(*released_memory, 0x1ffd4, 2) & 1U))
                 throw std::runtime_error("Deuteros time-button release: "

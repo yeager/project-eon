@@ -73,4 +73,14 @@ void test_millennium_dos_resource_assignment_status(std::span<const std::uint8_t
     put(cs, 0xda42, 0x80); word(cs, 0xda43, 1);
     assert(busy.apply(setup).accepted);
     assert(!finish_millennium_dos_status_resource_assignment(game, step.checkpoint, busy).accepted);
+    setup = {"resource-status-empty-active-mask", true, {}};
+    word(cs, 0xda43, 0);
+    assert(busy.apply(setup).accepted);
+    const auto empty_mask = finish_millennium_dos_status_resource_assignment(game, step.checkpoint, busy);
+    assert(empty_mask.accepted && empty_mask.memory && empty_mask.checkpoint.next_instruction == 0x7be2
+        && empty_mask.checkpoint.ax == 0 && empty_mask.memory->read_dos_owned_byte(cs, 0xda42) == 0x80);
+    setup = {"resource-status-corrupt-empty-scan", true, {}};
+    put(cs, 0xbf55, static_cast<std::uint8_t>(game[0xbe55] ^ 1U));
+    assert(busy.apply(setup).accepted);
+    assert(!finish_millennium_dos_status_resource_assignment(game, step.checkpoint, busy).accepted);
 }

@@ -20353,7 +20353,12 @@ native runtime admits the gated text slot at pass 82 and the gate-clear
 transition at pass 83. Original pixels remain in the planar frame and
 the SDL overlay supplies differing translations. The source-bound test
 checks both latch paths against independent 68000 slot and screen hashes.
-Later background restoration and ungated input remain unadmitted.
+The right-button path latches at pass 83, waits for release at pass 84,
+and follows the bounded VBL and disk-read service through the first visible
+sprite at source clock $c1. The source background restoration produces the
+same final raster at the latch. A focused test checks the final RGBA hash
+`03f9c8118ef95f2732b56a041baaca53fc78e1998971d70a650c2bdfaffaaba7`.
+The left-button path, later animation and complete PSG sound remain unadmitted.
 
 The Millennium Research-to-Production adapter chain has an original
 executable test covering two selections, clock completion, list
@@ -20370,11 +20375,18 @@ The live Training continuation also retains the originating initial-button
 or VBL-and-held-button receipt through the Research return. The pending
 service validates that caller and its first Training queue before resuming
 at $23f7e. The focused ADF test checks both caller forms and rejects a
-detached queue. Continuation beyond that stop remains separately bounded.
+detached queue. The subsequent mode dispatch admits the verified Training
+numeric redraw, the bounded pending sprite composition and the named
+Research path. The pending animation publishes its final screen after the
+source's synchronous loop. The audio service's channel effects and the
+intermediate animation frames remain unmodeled. The continuous original-media
+test covers the connected return.
 
 The Millennium DOS selector-three status route admits the 24-pass sprite
 animation and 24-unit clock before the bounded status-position and resource
 assignment services. The original executable tests exercise each stage,
 including overlapping sound-queue writes and repeated status dispatch.
-Active cursor restoration, status-panel drawing, populated object scans,
-and sound or production dispatch remain explicit boundaries on this route.
+The live F10 route also restores the active cursor before the clock call.
+An empty $bf3f mask returns without invoking a sound service. The focused
+test follows that path back to $7be2. Status-panel drawing, populated object
+scans, and sound or production dispatch remain explicit boundaries on this route.

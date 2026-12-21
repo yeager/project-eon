@@ -1,0 +1,67 @@
+#pragma once
+
+#include "engine/deuteros_amiga_automatic_research_return_eon.hpp"
+#include "engine/deuteros_amiga_released_training_call_eon.hpp"
+#include "engine/deuteros_amiga_research_named_team_status_eon.hpp"
+#include "engine/deuteros_amiga_research_marker_text_eon.hpp"
+#include "engine/deuteros_amiga_research_marker_progress_eon.hpp"
+
+namespace eon {
+
+struct DeuterosAmigaAutomaticNamedResearchEon : DeuterosAmigaAutomaticResearchReturnEon {
+    DeuterosResearchNamedTeamStatusEon named;
+    DeuterosResearchAfterNoneMarkerEon marker;
+    DeuterosResearchMarkerTextEon first, second;
+    DeuterosResearchMarkerProgressEon progress;
+    DeuterosResearchMarkerSuffixTextEon suffix;
+};
+
+// Follow the nonzero Research descriptor from $252f4 through its named
+// team, progress marker and RTS. The caller remains the live Training turn.
+[[nodiscard]] inline DeuterosAmigaAutomaticNamedResearchEon
+advance_deuteros_amiga_automatic_named_research(
+    const DeuterosResearchTurnModeEntryEon& entry, const DeuterosResearchTurnTextPositionEon& position,
+    const DeuterosResearchTurnColorEon& color, const DeuterosAmigaReleasedTrainingCallEon& call,
+    const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
+    using namespace deuteros_action_button_detail;
+    DeuterosAmigaAutomaticNamedResearchEon out;
+    const auto reject = [&out](std::string error) { out.error = std::move(error); return out; };
+    const auto team = read(memory, 0x19dfc, 2), item = read(memory, 0x19dff, 1);
+    const auto progress = read(memory, 0x19dfe, 1);
+    if (!deuteros_released_training_call_valid(call) || call.generation != graphics.generation
+        || !entry.accepted || entry.original_execution_observed || entry.status_pointer != 0x19dfc
+        || !position.accepted || position.original_execution_observed || position.stop_before_address != 0x252ea
+        || !color.accepted || color.original_execution_observed || color.stop_before_address != 0x252f4
+        || !team || *team != 1 || !item || !progress
+        || !matches(memory, 0x252f4, 0x40, "cb2f39592ba4713063df05a7e96cd1fc9470346f5f3ecda27c97545407e67458"))
+        return reject("Deuteros automatic named Research lacks its owned caller or descriptor");
+    auto next = memory;
+    const Translator translator;
+    const auto named = render_deuteros_research_named_team_status(call.generation, call.host_event_count,
+        *item, *progress, graphics, next, "en", translator);
+    if (!named.accepted) return reject(named.error);
+    if (named.comparison.path != DeuterosResearchAfterNonePath::status_marker)
+        return reject("Deuteros automatic named Research requires an unmodeled status path");
+    const auto marker = advance_deuteros_research_after_none_marker(named.comparison, graphics, next);
+    if (!marker.accepted) return reject(marker.error);
+    const auto first = advance_deuteros_research_marker_text(marker, nullptr, graphics, next, "en", translator);
+    if (!first.accepted) return reject(first.error);
+    const auto second = advance_deuteros_research_marker_text(marker, &first, graphics, next, "en", translator);
+    if (!second.accepted) return reject(second.error);
+    const auto number = advance_deuteros_research_marker_progress(second, graphics, next);
+    if (!number.accepted) return reject(number.error);
+    const auto suffix = advance_deuteros_research_marker_suffix_text(number, graphics, next, "en", translator);
+    if (!suffix.accepted) return reject(suffix.error);
+    if (suffix.stop_before_address != 0x253ac || read(next, 0x1f974, 4) != suffix.cursor_after
+        || read(next, 0x1f98c, 1) != 0 || !matches(next, 0x253ac, 2,
+            "1ceeabf0c6a5a30bad12cdac0e3ab015a7188a42e6aebb556aad00bb9cd693ad")
+        || !matches(next, 0x23e3e, 8, "0dd6d6106d9375a88bb7b81a3522f0213cc4771bc13a5402695dcf9833b4847a"))
+        return reject("Deuteros automatic named Research lacks its owned return");
+    out.accepted = true; out.stop_before_address = 0x23e40;
+    out.named = named; out.marker = marker; out.first = first;
+    out.second = second; out.progress = number; out.suffix = suffix;
+    memory = std::move(next);
+    return out;
+}
+
+} // namespace eon
