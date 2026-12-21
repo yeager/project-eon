@@ -20777,3 +20777,15 @@ SHA-256 8d74a29a60b3d6a954a2f54a679db4589fa527d08e3dd0e6b9012a1c02bd5baa)
 is Lehrling. The original source remains unchanged and both labels map
 to the same canonical translation. Other skill labels and team records
 remain outside this bounded path.
+
+The English Millennium DOS base view now draws its first vacant slot
+after the $76e8 map dispatch. The live EGA test reaches $85a5 through
+the $8562 number stream at index $a8 and the vacant stream at $b9.
+The latter points through table offset $0172 to $0b74 in 2200AD4.BIN.
+Its six source bytes are bound to SHA-256
+`1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d`
+and the presentation key `millennium.dos.base-slot.vacant`.
+The original glyphs are drawn into EGA memory. The localized presentation
+captures the preceding pixels for the same text placement.
+Occupied slots, the remaining slot loop and the return to the map remain
+outside this live test.

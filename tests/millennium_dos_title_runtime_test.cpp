@@ -814,7 +814,25 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                     selected = true;
                 }
                 drawing |= selected && sequence.next_instruction == 0x852e;
-                if (drawing && sequence.next_instruction == 0x8562 && sequence.next_target == 0x068a) {
+                if (drawing && std::getenv("EON_TEST_EGA_BASE_FIRST_SLOT")
+                    && sequence.next_instruction == 0x85a5 && !sequence.next_target) {
+                    assert(sequence.ax == 0xb9 && sequence.dx == 0xa9 && sequence.remaining == 8);
+                    const auto presentation = ega_runtime.millennium_dos_f4_label_presentation();
+                    assert(presentation && presentation->selected_text.size() == 1);
+                    assert(presentation->selected_text.front().text.id == "millennium.dos.base-slot.vacant");
+                    assert(!presentation->selected_text.front().background_pixels.empty());
+                    const auto memory = ega_runtime.native_runtime_memory_checkpoint();
+                    assert(memory);
+                    bool returned_stream = false;
+                    for (const auto& cell : memory->initialized_bytes)
+                        if (cell.location.address_space == eon::NativeRuntimeAddressSpace::dos_segmented
+                            && cell.location.segment == cs && cell.location.offset == 0x05ca && cell.value == 0x7b)
+                            returned_stream = true;
+                    assert(returned_stream);
+                    return;
+                }
+                if (drawing && !std::getenv("EON_TEST_EGA_BASE_FIRST_SLOT")
+                    && sequence.next_instruction == 0x8562 && sequence.next_target == 0x068a) {
                     return;
                 }
             }

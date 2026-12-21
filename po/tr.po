@@ -1269,3 +1269,6 @@ msgstr "personel...."
 
 msgid "left button / space"
 msgstr "sol düğme / boşluk"
+
+msgid "Vacant"
+msgstr "Boş"

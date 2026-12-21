@@ -1,4 +1,5 @@
 #include "engine/millennium_dos_post_gx_ega_return_eon.hpp"
+#include "millennium_dos_base_empty_slot_render_test.hpp"
 #include "data/zip_archive.hpp"
 #include "data/millennium_dos_video_driver.hpp"
 #include "millennium_dos_calendar_callback_test.hpp"
@@ -272,6 +273,7 @@ int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::pat
     test_millennium_dos_research_projects(*game);
     test_millennium_dos_research_completion(*game);
     test_millennium_dos_research_production_chain(*game);
+    test_millennium_dos_base_empty_slot_render(*game, *static_data, *text_driver);
     test_millennium_dos_resource_assignment_status(*game);
     test_millennium_dos_resource_status_prefix(*game);
     test_millennium_dos_selector_three_animation(*game);

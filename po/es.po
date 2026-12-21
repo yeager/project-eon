@@ -1231,3 +1231,6 @@ msgstr "personas...."
 
 msgid "left button / space"
 msgstr "botón izquierdo / espacio"
+
+msgid "Vacant"
+msgstr "Vacante"

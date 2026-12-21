@@ -1268,3 +1268,6 @@ msgstr "pracowników...."
 
 msgid "left button / space"
 msgstr "lewy przycisk / spacja"
+
+msgid "Vacant"
+msgstr "Wolne"

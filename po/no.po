@@ -1269,3 +1269,6 @@ msgstr "personell...."
 
 msgid "left button / space"
 msgstr "venstre knapp / mellomrom"
+
+msgid "Vacant"
+msgstr "Ledig"

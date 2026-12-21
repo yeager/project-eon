@@ -152,6 +152,7 @@
 #include "engine/millennium_dos_research_panel_outline.hpp"
 #include "engine/millennium_dos_research_panel_host.hpp"
 #include "engine/millennium_dos_base_view_entry.hpp"
+#include "engine/millennium_dos_base_empty_slot_render.hpp"
 #include "engine/millennium_dos_research_object_map_select.hpp"
 #include "engine/millennium_dos_command_list_hit.hpp"
 #include "engine/millennium_dos_command_icon_conversion.hpp"
@@ -5640,6 +5641,10 @@ ReleaseRuntimeCoordinator::millennium_dos_f4_label_presentation() const {
         && millennium_dos_research_presentation_->generation == sequence->generation)
         return millennium_dos_research_presentation_;
     if (sequence->cx == 0x7521 && sequence->map_navigation && millennium_dos_research_presentation_
+        && millennium_dos_research_presentation_->generation == sequence->generation)
+        return millennium_dos_research_presentation_;
+    if (sequence->map_navigation && sequence->cx == 0x8528 && sequence->next_instruction == 0x85a5
+        && millennium_dos_research_presentation_
         && millennium_dos_research_presentation_->generation == sequence->generation)
         return millennium_dos_research_presentation_;
     if (sequence->map_research_panel && millennium_dos_research_presentation_
@@ -15157,6 +15162,50 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
                             millennium_dos_research_saved_screen_ = MillenniumDosResearchSavedScreen{
                                 sequence.generation, saved.saved.segment, saved.saved.offset, saved.sha256, true};
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0x8562
+                            && process->post_gx_sequence->next_target == 0x068a) {
+                            if (!native_runtime_memory_ || !active_media_ || !process->startup_allocations_eon_checkpoint
+                                || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                result.error = "Base slot lacks owned services"; return result;
+                            }
+                            const auto& sequence = *process->post_gx_sequence;
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto bank = active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !bank || !driver || !text.mode_file_int93_vector_installed_by_eon) {
+                                result.error = "Base slot lacks admitted media"; return result;
+                            }
+                            auto memory = *native_runtime_memory_;
+                            auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
+                            if (!millennium_dos_) { result.error = "Base slot lacks localization"; return result; }
+                            const auto& admitted = millennium_dos_->admitted_game_text;
+                            const auto vacant = std::ranges::find_if(admitted, [](const AdmittedGameText& t) {
+                                return t.id == "millennium.dos.base-slot.vacant" && t.source_offset == 0xb74
+                                    && t.source_leaf == "2200AD4.BIN" && t.source_language == "en"
+                                    && t.source_sha256 == "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d";
+                            });
+                            if (vacant == admitted.end()) { result.error = "Base slot lacks admitted label"; return result; }
+                            const auto rendered = render_millennium_dos_base_first_empty_slot(*game, *bank, *driver,
+                                memory, vga.checkpoint(), text.mode_file_int93_handler_segment, sequence, &*vacant);
+                            if (!rendered.sequence.accepted) { result.error = rendered.sequence.error; return result; }
+                            if (!rendered.vacant) { result.error = "Base slot lacks text placement"; return result; }
+                            const auto presentation = millennium_dos_research_presentation(sequence.generation,
+                                std::span<const MillenniumDosResearchTextPlacement>(&*rendered.vacant, 1));
+                            if (!presentation) { result.error = "Base slot label presentation is detached"; return result; }
+                            for (const auto& writes : rendered.ports) {
+                                const auto ports = vga.execute_ega_f4_selected_text_ports(*driver, writes, sequence.generation);
+                                if (!ports.accepted) { result.error = ports.error; return result; }
+                            }
+                            const auto applied = memory.apply(rendered.sequence.effects);
+                            if (!applied.accepted) { result.error = applied.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(rendered.sequence.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
+                            millennium_dos_research_presentation_ = *presentation;
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0x76e8

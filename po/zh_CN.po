@@ -1258,3 +1258,6 @@ msgstr "人员...."
 
 msgid "left button / space"
 msgstr "左键 / 空格"
+
+msgid "Vacant"
+msgstr "空闲"

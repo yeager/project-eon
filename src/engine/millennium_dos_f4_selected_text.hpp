@@ -192,7 +192,8 @@ struct MillenniumDosF4SelectedTextStep {
     std::uint16_t bank_segment, std::uint16_t driver_segment, std::uint16_t index,
     std::uint16_t offset, bool analysis = false, bool energy = false, std::uint8_t repeat_index = 0,
     bool planet = false, bool resource = false, bool resource_status = false, bool research = false,
-    bool secondary_special = false, std::optional<std::uint16_t> industry_stream_start = std::nullopt) {
+    bool secondary_special = false, std::optional<std::uint16_t> industry_stream_start = std::nullopt,
+    bool base_slot = false) {
     MillenniumDosF4SelectedTextStep out;
     out.error = "F4 selected text requires owned bank, driver and EGA state";
     out.error = "F4 selected text media identity or mode differs";
@@ -205,7 +206,8 @@ struct MillenniumDosF4SelectedTextStep {
             && index != 0x5d && index != 0x5f && index != 0x5e && index != 0x10f
             && index != 0x16c && index != 0x16d && index != 0x108 && index != 0x109
             && index != 0x182 && index != 0x183 && (index < 8 || index > 45))
-        || (!secondary_special && !research && index != 0x130 && index != 0x13d && index != 0x13e && index != 0xbf && index != 0xd5
+        || (base_slot && index != 0xa8 && index != 0xb9)
+        || (!secondary_special && !research && !base_slot && index != 0x130 && index != 0x13d && index != 0x13e && index != 0xbf && index != 0xd5
             && !(energy && (index == 0xd1 || index == 0xd2)) && !(planet && index == 0xf1)
             && !(resource && index >= 0xe1 && index <= 0xef)
             && !(resource_status && (index == 0xc4 || index == 0xc5))
@@ -261,7 +263,7 @@ struct MillenniumDosF4SelectedTextStep {
         const auto op = bank[cursor];
         if (!op) return out;
         cursor += (op == 0x10 || op == 0x11) ? 2U
-            : ((energy && (op == 0x16 || op == 0x12)) || ((planet || resource_status || research || secondary_special) && op == 0x16)
+            : ((energy && (op == 0x16 || op == 0x12)) || ((planet || resource_status || research || secondary_special || base_slot) && op == 0x16)
                 || (research && (op == 0x1a || op == 0x12))) ? 3U : 1U;
     }
     if (cursor != offset || byte(bank_segment, offset) != bank[offset]) return out;
@@ -288,12 +290,12 @@ struct MillenniumDosF4SelectedTextStep {
         const auto cursor_word = word(driver_segment, 0x20), page = word(driver_segment, 0x22);
         const auto fg = word(driver_segment, 0x688), bg = word(driver_segment, 0x68a);
         if (!cursor_word || !page || !fg || !bg) return out;
-        if ((planet || resource_status || research || secondary_special) && op == 0x16) {
+        if ((planet || resource_status || research || secondary_special || base_slot) && op == 0x16) {
             if (offset + 2U >= bank.size() || byte(bank_segment, offset + 1U) != bank[offset + 1U]
                 || byte(bank_segment, offset + 2U) != bank[offset + 2U]) return out;
             const auto position = static_cast<std::uint16_t>(bank[offset + 1U]
                 | (static_cast<unsigned>(bank[offset + 2U]) << 8U));
-            if (research || secondary_special ? ((position >> 8U) >= 25U || (position >> 8U) * 640U + (position & 255U) * 2U > 15438U)
+            if (research || secondary_special || base_slot ? ((position >> 8U) >= 25U || (position >> 8U) * 640U + (position & 255U) * 2U > 15438U)
                 : resource_status ? (position != 0x0504 && position != 0x0804)
                 : (position != 0x091e && position != 0x0a1e)) return out;
             const auto handler = session.profile().handler_offsets[3];

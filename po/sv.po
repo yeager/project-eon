@@ -1270,3 +1270,6 @@ msgstr "personal...."
 
 msgid "left button / space"
 msgstr "vänsterknapp / mellanslag"
+
+msgid "Vacant"
+msgstr "Ledig"

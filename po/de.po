@@ -1231,3 +1231,6 @@ msgstr "Mitarbeiter...."
 
 msgid "left button / space"
 msgstr "linke Taste / Leertaste"
+
+msgid "Vacant"
+msgstr "Frei"

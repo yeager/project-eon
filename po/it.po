@@ -1231,3 +1231,6 @@ msgstr "persone...."
 
 msgid "left button / space"
 msgstr "tasto sinistro / spazio"
+
+msgid "Vacant"
+msgstr "Libero"

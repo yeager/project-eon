@@ -1258,3 +1258,6 @@ msgstr "인원...."
 
 msgid "left button / space"
 msgstr "왼쪽 버튼 / 스페이스"
+
+msgid "Vacant"
+msgstr "비어 있음"

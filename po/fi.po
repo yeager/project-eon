@@ -1230,3 +1230,6 @@ msgstr "henkilöä...."
 
 msgid "left button / space"
 msgstr "vasen painike / välilyönti"
+
+msgid "Vacant"
+msgstr "Vapaa"

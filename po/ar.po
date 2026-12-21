@@ -1219,3 +1219,6 @@ msgstr "موظفًا...."
 
 msgid "left button / space"
 msgstr "الزر الأيسر / المسافة"
+
+msgid "Vacant"
+msgstr "شاغر"

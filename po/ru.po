@@ -1257,3 +1257,6 @@ msgstr "сотрудников...."
 
 msgid "left button / space"
 msgstr "левая кнопка / пробел"
+
+msgid "Vacant"
+msgstr "Свободно"

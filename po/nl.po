@@ -1269,3 +1269,6 @@ msgstr "medewerkers...."
 
 msgid "left button / space"
 msgstr "linkerknop / spatie"
+
+msgid "Vacant"
+msgstr "Vrij"

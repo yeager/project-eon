@@ -449,7 +449,7 @@ int main() {
         eon::Game::millennium, eon::Platform::dos, "2200AD4.BIN",
         source_leaves.at("2200AD4.BIN"), "sv",
         eon::Translator::from_language("sv"));
-    assert(all_static_text.size() == 188);
+    assert(all_static_text.size() == 189);
     std::vector<eon::LocalizedGameText> all_celestial_text;
     std::copy_if(all_static_text.begin(), all_static_text.end(),
         std::back_inserter(all_celestial_text), [](const auto& text) {
@@ -463,7 +463,7 @@ int main() {
     const auto admitted_static_text = eon::admit_all_game_text_from_source(
         eon::Game::millennium, eon::Platform::dos, "2200AD4.BIN",
         source_leaves.at("2200AD4.BIN"));
-    assert(admitted_static_text.size() == 188);
+    assert(admitted_static_text.size() == 189);
     for (const auto& [id, offset, size] : std::array{
         std::tuple{"millennium.dos.control-log.craft", 0x14deU, 17U},
         std::tuple{"millennium.dos.control-log.colonies", 0x14f7U, 9U},

@@ -1219,3 +1219,6 @@ msgstr "人員...."
 
 msgid "left button / space"
 msgstr "左ボタン / スペース"
+
+msgid "Vacant"
+msgstr "空き"

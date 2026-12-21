@@ -3837,6 +3837,10 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         && checkpoint.game_segment == post_gx_sequence_->game_segment
         && checkpoint.eon_owned && !checkpoint.original_execution_observed && checkpoint.map_navigation) {
         const auto& prior = *post_gx_sequence_;
+        const bool base_empty_slot = prior.map_navigation && prior.cx == 0x8528
+            && prior.next_instruction == 0x8562 && prior.next_target == 0x068a && prior.ax == 0xa8
+            && checkpoint.next_instruction == 0x85a5 && !checkpoint.next_target
+            && checkpoint.ax == 0xb9 && checkpoint.dx == 0xa9 && checkpoint.remaining == 8;
         const bool base_view_entry = prior.next_instruction == 0x76e8 && prior.next_target == 0x8528
             && prior.cx == 0x8528 && !prior.map_navigation && checkpoint.map_navigation
             && checkpoint.next_instruction == 0x852e && checkpoint.next_target == 0x5b1f
@@ -3901,7 +3905,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 || (prior.next_instruction == 0x7a89 && !prior.next_target
                     && ((checkpoint.next_instruction == 0x7a99 && checkpoint.next_target == 0x5b1f)
                         || (checkpoint.next_instruction == 0x7a9c && !checkpoint.next_target))));
-        if (base_view_entry || research_panel_entry || research_list_entry || analysis_entry || energy_entry || planet_entry || resource_entry || energy_transition || entered || selected || dispatched || released || returned || panel_return || high_entry || high_return) {
+        if (base_empty_slot || base_view_entry || research_panel_entry || research_list_entry || analysis_entry || energy_entry || planet_entry || resource_entry || energy_transition || entered || selected || dispatched || released || returned || panel_return || high_entry || high_return) {
             post_gx_sequence_ = checkpoint;
             return;
         }

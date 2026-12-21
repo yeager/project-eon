@@ -1230,3 +1230,6 @@ msgstr "άτομα...."
 
 msgid "left button / space"
 msgstr "αριστερό πλήκτρο / διάστημα"
+
+msgid "Vacant"
+msgstr "Κενό"

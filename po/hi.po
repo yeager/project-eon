@@ -1219,3 +1219,6 @@ msgstr "कर्मचारी...."
 
 msgid "left button / space"
 msgstr "बायाँ बटन / स्पेस"
+
+msgid "Vacant"
+msgstr "खाली"

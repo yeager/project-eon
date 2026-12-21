@@ -1270,3 +1270,6 @@ msgstr "pessoas...."
 
 msgid "left button / space"
 msgstr "botão esquerdo / espaço"
+
+msgid "Vacant"
+msgstr "Vago"
