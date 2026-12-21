@@ -46,6 +46,47 @@ bool is_millennium_dos_home_order_text_transition(
     if (prior.next_instruction == 0x76e8 && prior.next_target == 0xb145 && prior.cx == 0xb145)
         return no_stream(prior) && no_stream(next) && next.next_instruction == 0xaebd
             && next.next_target == 0x0666 && next.ax == 0x3b && object(next.si) && category(next.cx);
+    // $b0fe jumps through $b269 to $ae89 with state three.
+    // The target byte, rather than the destination category, is in CL.
+    if (prior.next_instruction == 0xb0fe && !prior.next_target && no_stream(prior) && no_stream(next)
+        && next.next_instruction == 0xaebd && next.next_target == 0x0666 && next.ax == 0x3b
+        && object(next.si) && (next.cx >> 8U) == 3 && (next.cx & 0xffU) >= 8
+        && (next.cx & 0xffU) < 46) return true;
+    // Target orders retain state 3 and the destination in CL throughout
+    // the two indexed calls. They never enter the home-order inline path.
+    const bool target_order = object(prior.si) && (prior.cx >> 8U) == 3
+        && (prior.cx & 0xffU) >= 8 && (prior.cx & 0xffU) < 46
+        && next.si == prior.si && next.cx == prior.cx;
+    if (target_order && (prior.next_instruction == 0xaebd || prior.next_instruction == 0xaec5)
+        && prior.next_target == 0x0666 && no_stream(prior)) {
+        const unsigned start = prior.next_instruction == 0xaebd && prior.ax == 0x3b ? 0x5a5U
+            : prior.next_instruction == 0xaec5 && prior.ax == 0x47 ? 0x5fbU : 0U;
+        return start && next.next_instruction == 0x067b && next.next_target == 0x05f7
+            && next.helper_segment && next.helper_offset == start && next.remaining == 1
+            && next.ax == prior.ax;
+    }
+    if (target_order && prior.next_instruction == 0xaebd && !prior.next_target
+        && prior.ax == 0x3b && no_stream(prior) && no_stream(next))
+        return next.next_instruction == 0xaec5 && next.next_target == 0x0666 && next.ax == 0x47;
+    if (target_order && prior.next_instruction == 0x067b && prior.next_target == 0x05f7
+        && prior.helper_segment && prior.remaining == 1 && no_stream(next)
+        && !next.next_target && next.ax == prior.ax) {
+        if (prior.ax == 0x3b && prior.helper_offset == 0x5b2)
+            return next.next_instruction == 0xaebd;
+        if (prior.ax == 0x47 && prior.helper_offset == 0x604)
+            return next.next_instruction == 0xaec5;
+    }
+    // The target order's $aec5 inline call uses the same executable bytes
+    // as the home order, with state 3 retained in CX.
+    if (target_order && prior.next_instruction == 0xaec5 && !prior.next_target
+        && prior.ax == 0x47 && no_stream(prior))
+        return next.next_instruction == 0x067b && next.next_target == 0x05f7
+            && next.helper_segment == prior.game_segment && next.helper_offset == 0xaecb
+            && next.remaining == 1 && next.ax == prior.ax;
+    if (target_order && prior.next_instruction == 0x067b && prior.next_target == 0x05f7
+        && prior.ax == 0x47 && prior.helper_segment == prior.game_segment && prior.remaining == 1
+        && prior.helper_offset == 0xaece && no_stream(next) && next.ax == prior.ax)
+        return next.next_instruction == 0xaecf && !next.next_target;
     // $af10 advances SI to the value fields. The admitted type-six
     // fields are 45 and 0, so $af1f branches to $af28.
     if (prior.next_instruction == 0xaf0e && !prior.next_target && object(prior.si)
@@ -72,6 +113,13 @@ bool is_millennium_dos_home_order_text_transition(
         && prior.ax == 45 && !prior.cx && !prior.dx && no_stream(prior) && no_stream(next)
         && next.next_instruction == 0x0712 && !next.next_target && next.ax == '5'
         && next.dx == 5 && !next.cx && next.si == prior.si) return true;
+    // The host consumes the separately owned $b26b CALL receipt after
+    // $77e draws the final digit. The video handler supplies AX.
+    if (prior.next_instruction == 0x0712 && !prior.next_target && prior.si >= 0x14
+        && object(static_cast<std::uint16_t>(prior.si - 0x14U))
+        && prior.ax == '5' && prior.dx == 5 && !prior.cx && no_stream(prior) && no_stream(next)
+        && next.next_instruction == 0xb26e && !next.next_target && next.si == prior.si
+        && next.dx == 5 && !next.cx && ((next.ax & 0xffU) == 0x0f || next.ax <= 0xff)) return true;
     if (!object(prior.si) || !category(prior.cx) || next.si != prior.si || next.cx != prior.cx)
         return false;
     // The host services the complete type-six object stream on a private

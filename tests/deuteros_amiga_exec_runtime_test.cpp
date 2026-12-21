@@ -13,6 +13,7 @@
 #include "deuteros_amiga_research_special_panel_test.hpp"
 #include "deuteros_amiga_research_special_palette_test.hpp"
 #include "deuteros_amiga_research_special_selector_test.hpp"
+#include "deuteros_amiga_research_special_descriptor_test.hpp"
 #include "deuteros_amiga_research_descriptor_hit_test.hpp"
 #include "deuteros_amiga_research_descriptor_action_test.hpp"
 #include "deuteros_amiga_research_department_return_test.hpp"
@@ -4353,7 +4354,11 @@ static int test_deuteros_amiga_research_project_focused(const std::filesystem::p
             eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::big_endian, stage[index]});
     }
     if (!memory.apply(image).accepted) return 1;
-    if (test == 6) eon::test::check_deuteros_research_special_selector(memory);
+    if (test == 10) eon::test::check_deuteros_research_special_descriptor(memory, true, true, true);
+    else if (test == 9) eon::test::check_deuteros_research_special_descriptor(memory, true, true);
+    else if (test == 8) eon::test::check_deuteros_research_special_descriptor(memory, true);
+    else if (test == 7) eon::test::check_deuteros_research_special_descriptor(memory);
+    else if (test == 6) eon::test::check_deuteros_research_special_selector(memory);
     else if (test == 5) eon::test::check_deuteros_research_special_palette(memory);
     else if (test == 4) eon::test::check_deuteros_research_special_panel(memory);
     else if (test == 3) eon::test::check_deuteros_research_special_service_prefix(memory);
@@ -4389,4 +4394,20 @@ int test_deuteros_amiga_research_special_palette(const std::filesystem::path& ro
 
 int test_deuteros_amiga_research_special_selector(const std::filesystem::path& root) {
     return test_deuteros_amiga_research_project_focused(root, 6);
+}
+
+int test_deuteros_amiga_research_special_descriptor(const std::filesystem::path& root) {
+    return test_deuteros_amiga_research_project_focused(root, 7);
+}
+
+int test_deuteros_amiga_research_special_copy_loop(const std::filesystem::path& root) {
+    return test_deuteros_amiga_research_project_focused(root, 8);
+}
+
+int test_deuteros_amiga_research_special_post_copy(const std::filesystem::path& root) {
+    return test_deuteros_amiga_research_project_focused(root, 9);
+}
+
+int test_deuteros_amiga_research_special_return(const std::filesystem::path& root) {
+    return test_deuteros_amiga_research_project_focused(root, 10);
 }

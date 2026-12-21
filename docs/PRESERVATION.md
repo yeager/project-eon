@@ -20081,8 +20081,7 @@ and reaches $37dcc. The interactive service remains open.
 The DOS home-order ETA prefix follows $af2d through the decimal
 formatters to $af4d. The focused EGA and MCGA tests verify the first three
 numeric groups, the format flag and the pending low byte.
-The $af4d tail jump now formats the low byte through $712. The final
-digit and original caller return remain a boundary. A separate continuous input test
+The $af4d tail jump formats the low byte through $712. A separate continuous input test
 checks the occupied Moon production warning, its five localized
 text fragments, acknowledgement and unchanged assignment fields.
 It does not establish a successful production assignment.
@@ -20101,4 +20100,23 @@ The special selector then follows $37dd4 through $210ac and the
 mode-nine clear path to $20c26. The owned word at $1305c selects
 $b0 or $bd, and the pointer write at $13122 precedes the dereference.
 The focused test covers both special projects and rejects a mismatched
-branch or source. The $41bb4 service remains a boundary.
+branch or source.
+
+The $41bb4 special descriptor now admits the $bd branch with a zero
+saved clear word. Its bounded $76e24 path writes 384 bytes to the
+four-plane display and reaches $20c2c. Other descriptor branches
+remain separate boundaries.
+
+The DOS $712 glyph consumes the symbolic $b26b near-call receipt on
+the new-order path and returns to $b26e. A separate $b0fe target-order
+bridge verifies state three and its selected coordinates before $aebd.
+The target-order text and inline paths verify their own state-three
+conditions through $aecf. The nested object stream remains a boundary.
+
+The Amiga special Research copy loop follows $20c2c through ten
+source-checked calls, copying 1,920 bytes to owned display memory.
+The zero-adjustment post-copy path prepares the second $bd descriptor
+at $416b4 and reaches $20c80. Other adjustments remain unverified.
+The bounded return follows $20e02 and $22bca, handles the supported
+numeric and prior-panel branches, and clears the 40-byte workspace.
+It stops before the interactive dispatcher at $23ef8.

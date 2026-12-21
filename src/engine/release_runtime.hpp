@@ -5,6 +5,7 @@
 #include "engine/millennium_dos_f4_label_presentation.hpp"
 #include "engine/millennium_dos_home_order_text.hpp"
 #include "engine/millennium_dos_home_order_inline.hpp"
+#include "engine/millennium_dos_home_order_return.hpp"
 #include "engine/millennium_dos_colony_list_service.hpp"
 
 #include "launcher.hpp"
@@ -2441,7 +2442,10 @@ private:
     std::optional<MillenniumDosF4LabelPresentation> millennium_dos_research_presentation_;
     std::optional<MillenniumDosColonyListCursor> millennium_dos_colony_list_;
     std::optional<MillenniumDosHomeOrderTextCursor> millennium_dos_home_order_text_;
+    std::optional<MillenniumDosHomeOrderTextCursor> millennium_dos_target_order_text_;
     std::optional<MillenniumDosHomeOrderInlineCursor> millennium_dos_home_order_inline_;
+    std::optional<MillenniumDosHomeOrderInlineCursor> millennium_dos_target_order_inline_;
+    std::optional<MillenniumDosHomeOrderCallerFrame> millennium_dos_home_order_caller_frame_;
     std::optional<MillenniumDosF4LabelPresentation> millennium_dos_home_order_object_presentation_;
     std::shared_ptr<MillenniumDosResearchDebitAnimation> millennium_dos_research_debit_animation_;
     struct MillenniumDosResearchSavedScreen {
