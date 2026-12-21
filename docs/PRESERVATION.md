@@ -19951,3 +19951,14 @@ Time, advances the visible clock with VBL ticks, then releases the input
 wait and selects Research on a separate press. It verifies entry into
 Research using the original media. Later Research interactions and a
 complete campaign remain unverified.
+
+In the English Amiga continuous route, the pending Time turn can leave
+$20291 and $137f6 set when Research returns from selection. At $22bbc
+the original calls $22bca, then clears $20291 at $22bc0. The $22bb4
+22-byte span maps to ADF $7dbb4 and hashes to
+`ba78a4c7a736442cecfdc2d386f78f739f534681ab1dd51fadb4d7bbfffd17c9`.
+The $22bca/0x94 span hashes to
+`3730263aded19d98692a1ad78226ef4fb6d2b740c8a226591ed0854542c84cdd`.
+With $137f6 nonzero the bounded numeric formatter reads $1378e and
+the position at $22bae. The continuous test selects two Research grid
+cells and delivers 52 VBL ticks after advancing Time.

@@ -23083,7 +23083,9 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             auto returned = advance_deuteros_amiga_research_selector_return(selected, memory);
             if (!returned.accepted) { result.title_hit_selection_boundary = returned.error; return; }
             if (returned.checkpoint.stop_before_address == 0x22bbc) {
-                const auto pause = advance_deuteros_amiga_research_pause_return(selected, returned.checkpoint, memory);
+                const auto pause = advance_deuteros_amiga_research_pause_return(selected, returned.checkpoint, memory,
+                    deuteros_amiga_graphics_eon_compatibility_
+                        ? &deuteros_amiga_graphics_eon_compatibility_->checkpoint() : nullptr);
                 if (!pause.accepted) { result.title_hit_selection_boundary = pause.error; return; }
                 // $4057a follows the cleared pause flag. Reuse the bounded
                 // caller-state checks for the graphics/timer/queue suffix.
