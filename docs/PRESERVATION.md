@@ -19979,7 +19979,20 @@ original target rectangle. It selects $b886 and reaches $76dc on a
 press. With an owned MCGA cursor and video fixture, the cursor service
 restores the saved pixel and the video request returns to $b886 at
 $76e8. The fixture supplies the initial state, and the live bridge
-remains unverified.
+now tracks the relative $d3d8, $76e9 and zero words from the verified
+$d3d5 dispatch. EGA screen restoration requires the saved buffer from
+the $b05d Research-object path and its unchanged SHA-256. The bounded
+return follows $b891 through $b8ac and the confirmation service.
+The tests supply initial state for these transitions. Full live
+reachability and the remaining command loop remain unverified.
+
+The $b01b Research-object path saves the EGA planes at $b05d. Its
+mode-five rectangle returns through $b060 to $9dd5. The saved-screen
+receipt includes the generation, far pointer and buffer hash. The
+command-home path at $b145 checks the selected object and destination
+before updating the order. The new-destination redraw stops at the
+first $0666 call at $aebd. Existing colonies stop at the separate $894a
+allocation service.
 
 For an unassigned new-game research output, $8a18 subtracts eight from
 zero before adding $dad8 in 16-bit arithmetic. The bounded completion

@@ -189,6 +189,7 @@
 #include "engine/millennium_dos_gx_startup_trace_admission.hpp"
 #include "engine/millennium_dos_title_handoff_trace_admission.hpp"
 #include "engine/millennium_dos_native_process_admission.hpp"
+#include "engine/millennium_dos_map_target_stack.hpp"
 #include "engine/millennium_dos_owned_function_diagnostics.hpp"
 #include "engine/millennium_dos_external_transfer_admission.hpp"
 #include "engine/millennium_dos_title_session.hpp"
@@ -2442,6 +2443,7 @@ private:
         std::uint64_t generation = 0;
         std::uint16_t segment = 0, offset = 0;
         std::string sha256;
+        bool research_object = false;
     };
     std::optional<MillenniumDosResearchSavedScreen> millennium_dos_research_saved_screen_;
     std::optional<std::uint64_t> millennium_dos_industry_input_released_generation_;
@@ -2473,6 +2475,7 @@ private:
     std::uint64_t millennium_dos_title_to_game_last_sequence_ = 0;
     std::optional<MillenniumDosGxStartupTraceAdmission> millennium_dos_gx_startup_;
     std::optional<MillenniumDosNativeProcessAdmission> millennium_dos_native_process_;
+    std::optional<MillenniumDosMapTargetStack> millennium_dos_map_target_stack_;
     // This span-based session is destroyed before its preceding admission,
     // whose exact verified game buffer is its sole backing owner.
     std::optional<MillenniumDosPostOverlayLoopSession> millennium_dos_post_overlay_loop_;

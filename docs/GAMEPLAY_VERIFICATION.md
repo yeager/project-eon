@@ -83,6 +83,11 @@ The Atari bootstrap has partial native coverage. Recruit transfers, time
 advancement, research selection, production and resource changes still require
 verified state, input and rendering.
 
+Millennium DOS has bounded target selection, EGA screen save and restore,
+and command-home order transitions. The tests exercise these with
+original media and owned state fixtures. A complete live colonization
+and return to the map remain unverified.
+
 On Amiga, the owned clock and time-button paths have separate evidence.
 The first button call can process an already pending turn. A held button
 can process subsequent pending turns through the verified Training and

@@ -1,4 +1,5 @@
 #include "engine/millennium_dos_command_home_order.hpp"
+#include "engine/millennium_dos_home_order_redraw.hpp"
 #include "data/zip_archive.hpp"
 
 #include <cassert>
@@ -24,11 +25,12 @@ int main(int argc, char** argv) {
         put(seg, at + 1U, static_cast<std::uint8_t>(value >> 8U));
     };
     for (const auto& [start, count] : {std::pair{0xb145U, 0x124U}, {0x5f9aU, 76U},
-             {0x76cfU, 0x1aU}, {0xade5U, 16U}, {0xadacU, 9U}})
+             {0x76cfU, 0x1aU}, {0xade5U, 16U}, {0xadacU, 9U},
+             {0xb269U, 0x0fU}, {0xae89U, 0x37U}, {0x0666U, 0x1cU}})
         for (unsigned i = 0; i < count; ++i) put(cs, start + i, (*game)[start - 0x100U + i]);
     word(cs, 0x0112, 4); word(cs, 0x0114, pool); word(cs, 0xda2a, 4);
     word(cs, 0x75a6, 0xadb5); put(cs, 0x75a8, 2); word(cs, 0x75aa, 0xb145);
-    put(cs, 0xda1e, 7); word(cs, 0xadbb, 0xb145);
+    put(cs, 0xda1e, 7); put(cs, 0xda39, 0); word(cs, 0xadbb, 0xb145);
     put(pool, 4, 6); word(pool, 6, 0x1100); put(pool, 0x12, 0x11); word(pool, 0x1e, 6);
     put(pool, 0x50, 0); put(cs, 0x5e46, 0); put(cs, 0x5e47, (*game)[0x5d47]);
     assert(memory.apply(setup).accepted);
@@ -43,6 +45,13 @@ int main(int argc, char** argv) {
     assert(applied.read_dos_owned_byte(pool, 0x14) == 45);
     assert(applied.read_dos_owned_byte(pool, 0x20) == 0x72);
     assert(applied.read_dos_owned_byte(pool, 0x21) == 0x4b);
+    const auto redraw = begin_millennium_dos_home_order_redraw(*game, applied, order);
+    assert(redraw.accepted && redraw.checkpoint.next_instruction == 0xaebd
+        && redraw.checkpoint.next_target == 0x0666 && redraw.checkpoint.ax == 0x3b);
+    assert(applied.apply(redraw.effects).accepted);
+    assert(applied.read_dos_owned_byte(cs, 0xda39) == 0x11);
+    auto detached = order; detached.checkpoint.next_target = 0x0666;
+    assert(!begin_millennium_dos_home_order_redraw(*game, applied, detached).accepted);
     setup = {"command-home-existing", true, {}};
     put(cs, 0x5e46, 1); word(cs, 0x27c4, 0x1384); put(cs, 0x1392, 17);
     assert(memory.apply(setup).accepted);

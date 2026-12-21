@@ -22,17 +22,21 @@ public:
 
     [[nodiscard]] const MillenniumDosPostGxSequenceCheckpoint& checkpoint() const { return checkpoint_; }
     [[nodiscard]] std::span<const std::uint16_t> words() const { return words_; }
+    [[nodiscard]] bool cursor_ports_required() const { return cursor_ports_required_; }
 
     // The map routine balances DS/SI before $76cf. The callback's zero
     // argument remains above the original caller return at $b88e.
     [[nodiscard]] bool dispatch_target(std::span<const std::uint8_t> game,
         NativeRuntimeMemory& memory, const MillenniumDosVirtualVgaEonCheckpoint& vga,
-        MillenniumDosMouseState mouse) {
+        MillenniumDosMouseState mouse, const MillenniumDosPostGxSequenceCheckpoint* current = nullptr) {
+        const auto& input = current ? *current : checkpoint_;
         if (words_.size() != 1 || words_.back() != 0xd3d8
-            || checkpoint_.next_instruction != 0x760f || checkpoint_.next_target != 0x7610)
+            || input.generation != checkpoint_.generation || input.game_segment != checkpoint_.game_segment
+            || !input.eon_owned || input.original_execution_observed
+            || input.next_instruction != 0x760f || input.next_target != 0x7610)
             return false;
         auto scratch = memory;
-        const auto click = advance_millennium_dos_map_input_idle(game, checkpoint_, scratch, mouse);
+        const auto click = advance_millennium_dos_map_input_idle(game, input, scratch, mouse);
         if (!click.accepted || click.checkpoint.next_instruction != 0x76dc
             || click.checkpoint.next_target != 0x0bd7 || click.checkpoint.cx != 0xb886) return false;
         if (!click.effects.effects.empty() && !scratch.apply(click.effects).accepted) return false;
@@ -58,6 +62,7 @@ public:
         memory = std::move(scratch);
         words_ = std::move(words);
         checkpoint_ = next;
+        cursor_ports_required_ = !hide.effects.effects.empty() && vga.current_mode == 0x0e;
         return true;
     }
 
@@ -65,6 +70,7 @@ private:
     MillenniumDosMapTargetStack() = default;
     MillenniumDosPostGxSequenceCheckpoint checkpoint_;
     std::vector<std::uint16_t> words_;
+    bool cursor_ports_required_ = false;
 };
 
 } // namespace eon
