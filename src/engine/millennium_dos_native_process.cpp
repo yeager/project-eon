@@ -99,6 +99,60 @@ bool is_millennium_dos_home_order_text_transition(
     if (target_order && prior.next_instruction == 0xaee7 && !prior.next_target
         && prior.ax == 0x113 && no_stream(prior) && no_stream(next))
         return next.next_instruction == 0xaf0e && !next.next_target && next.ax == (prior.cx & 0x3fU);
+    if (prior.next_instruction == 0xb277 && !prior.next_target && !prior.target_order_map_resume
+        && !prior.target_order_cursor_destination && !prior.target_order_cursor_saved_si
+        && no_stream(prior) && no_stream(next))
+        return next.next_instruction == 0x76e9 && next.next_target == 0x0b76
+            && next.target_order_map_resume && next.si == prior.si && next.ax == prior.ax
+            && next.cx == prior.cx && next.dx == prior.dx;
+    if (prior.next_instruction == 0xc86 && !prior.next_target && prior.target_order_cursor_destination
+        && prior.target_order_cursor_saved_si && no_stream(prior) && no_stream(next))
+        return next.next_instruction == 0xb277 && !next.next_target
+            && next.si == *prior.target_order_cursor_saved_si && next.ax == prior.ax
+            && next.cx == prior.cx && next.dx == prior.dx
+            && !next.target_order_cursor_destination && !next.target_order_cursor_saved_si;
+    if (prior.next_instruction == 0xc3c && !prior.next_target && prior.target_order_cursor_destination
+        && prior.ax == *prior.target_order_cursor_destination && prior.cx == 16 && prior.dx == 1
+        && no_stream(prior) && no_stream(next))
+        return next.next_instruction == 0xc86 && !next.next_target && !next.cx && !next.dx
+            && next.si == 0x96a && next.target_order_cursor_destination == prior.target_order_cursor_destination
+            && next.target_order_cursor_saved_si == prior.target_order_cursor_saved_si;
+    if (prior.next_instruction == 0xc34 && prior.next_target == 0x4ef
+        && !prior.target_order_cursor_destination && no_stream(prior) && no_stream(next)) {
+        const auto mode = static_cast<std::uint8_t>(prior.cx);
+        const auto y = prior.dx;
+        if (mode < 1 || mode > 4 || y < 0x88 || y > 0xbc) return false;
+        const auto offset = static_cast<std::uint16_t>(mode == 2
+            ? (y / 4U) * 160U + ((y & 3U) << 13U) + prior.ax / 2U
+            : y * (mode == 1 ? 320U : mode == 4 ? 80U : 40U) + prior.ax);
+        const auto dx = mode == 2 ? static_cast<std::uint16_t>((y & 3U) << 13U)
+            : static_cast<std::uint16_t>((y & 0xff00U) | mode);
+        return next.next_instruction == 0xc3c && !next.next_target && next.ax == offset
+            && next.target_order_cursor_destination == offset && next.cx == 0x10
+            && next.dx == dx && next.si == prior.si;
+    }
+    if (prior.next_instruction == 0xc17 && !prior.next_target && no_stream(prior) && no_stream(next)) {
+        const auto mode = static_cast<std::uint8_t>(next.cx);
+        const auto shift = mode == 3 ? 3 : mode == 4 ? 2 : 0;
+        return mode >= 1 && mode <= 4 && next.next_instruction == 0xc34 && next.next_target == 0x4ef
+            && next.ax == (prior.cx >> shift) && next.cx == ((prior.cx & 0xff00U) | mode)
+            && next.dx == prior.dx && next.si == prior.si;
+    }
+    if (prior.next_instruction == 0xc0a && prior.next_target == 0x09fa && prior.ax == 0xa001
+        && next.next_instruction == 0xc17 && !next.next_target && !next.ax
+        && no_stream(prior) && no_stream(next) && next.si == prior.si) return true;
+    if (prior.next_instruction == 0xb274 && !prior.next_target && no_stream(prior) && no_stream(next)
+        && next.next_instruction == 0xc0a && next.next_target == 0x09fa
+        && next.ax == 0xa001 && next.cx == prior.cx && next.dx == prior.dx
+        && !prior.target_order_cursor_saved_si && next.target_order_cursor_saved_si == prior.si) return true;
+    if (prior.next_instruction == 0xb271 && !prior.next_target
+        && next.next_instruction == 0xb274 && !next.next_target && no_stream(prior) && no_stream(next)
+        && next.si == prior.si && next.cx == prior.cx && next.dx == prior.dx && next.ax == prior.ax) return true;
+    if (prior.next_instruction == 0xb26e && (!prior.next_target || prior.next_target == 0x0b76)
+        && no_stream(prior) && no_stream(next) && next.si == prior.si && next.cx == prior.cx
+        && next.ax == prior.ax && next.dx == prior.dx
+        && ((next.next_instruction == 0xb26e && next.next_target == 0x0b76)
+            || (next.next_instruction == 0xb271 && !next.next_target))) return true;
     const auto target_category = [](std::uint16_t cx) {
         return (cx >> 8U) == 3 && (cx & 0xffU) >= 8 && (cx & 0xffU) < 46;
     };

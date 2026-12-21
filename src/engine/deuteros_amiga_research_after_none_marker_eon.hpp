@@ -77,7 +77,7 @@ struct DeuterosResearchAfterNoneMarkerEon {
             ? "ff77f3bab6c35877244ae7b754ccdff6817201da7457b825e94dad103b9d68c4"
             : "5c053a837e6047ea4ff0d364360993e0c837f156f8252514c9819e9fa32a4378"))
         return result;
-    const auto stream = memory.read_linear_range(target, 6);
+    const auto stream = memory.read_linear_range(static_cast<std::uint32_t>(target), 6);
     if (!stream || (*stream)[0] != 0x16 || (*stream)[3] != 0x10 || (*stream)[5] < 0x20) return result;
     const auto offset = std::min<std::uint32_t>((*stream)[2], 0x30U) * 0xa0U + (*stream)[1];
     const auto cursor = (graphics.display_base & 0xffff0000U) | ((graphics.display_base + offset) & 0xffffU);

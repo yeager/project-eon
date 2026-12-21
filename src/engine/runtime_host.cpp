@@ -500,6 +500,11 @@ RuntimeHost::drive_active_native_session(const std::uint32_t step_limit,
         result.error = "Active native session drive rejected during revocation";
         return result;
     }
+    if (input_suppressed_ && state() == NativeSessionState::deuteros_atari_bootstrap) {
+        result.driver = ActiveNativeSessionDriver::deuteros_atari;
+        result.boundary_reached = true;
+        return result;
+    }
     return NativeSessionController::drive_active_native_session(step_limit, deuteros_fire_held, deuteros_right_held);
 }
 std::optional<DeuterosAmigaNativeAudioCheckpoint>
@@ -794,19 +799,18 @@ RuntimeHost::deuteros_atari_bootstrap_presentation() const {
     return NativeSessionController::deuteros_atari_bootstrap_presentation();
 }
 
-bool RuntimeHost::begin_deuteros_atari_intro() {
-    return !revoking() && !input_suppressed_ && NativeSessionController::begin_deuteros_atari_intro();
+bool RuntimeHost::begin_deuteros_atari_native() {
+    return !revoking() && !input_suppressed_ && NativeSessionController::begin_deuteros_atari_native();
 }
 
-DeuterosAtariIntroHostDisposition RuntimeHost::submit_deuteros_atari_intro(
-    const DeuterosAtariIntroHostEventKind kind, const std::uint16_t key, const bool repeated) {
-    if (revoking() || input_suppressed_) return DeuterosAtariIntroHostDisposition::rejected;
-    return NativeSessionController::submit_deuteros_atari_intro(kind, key, repeated);
+bool RuntimeHost::observe_deuteros_atari_mouse_buttons(const bool left, const bool right) {
+    return !revoking() && !input_suppressed_
+        && NativeSessionController::observe_deuteros_atari_mouse_buttons(left, right);
 }
 
-std::optional<DeuterosAtariIntroRuntimeSnapshot> RuntimeHost::deuteros_atari_intro_snapshot() const {
+std::optional<DeuterosAtariNativeRuntimeSnapshot> RuntimeHost::deuteros_atari_native_snapshot() const {
     if (revoking()) return std::nullopt;
-    return NativeSessionController::deuteros_atari_intro_snapshot();
+    return NativeSessionController::deuteros_atari_native_snapshot();
 }
 
 std::optional<MillenniumAmigaBootstrapPresentationSnapshot>
@@ -1008,18 +1012,12 @@ RuntimeHostSnapshot RuntimeHost::snapshot() const {
 void RuntimeHost::set_input_suppressed(const bool suppressed) {
     if (suppressed == input_suppressed_) return;
     if (suppressed) {
+        static_cast<void>(NativeSessionController::observe_deuteros_atari_mouse_buttons(false, false));
         // This is a host lifecycle cancellation, not a recovered input poll.
         // It must reach the coordinator before the gate closes so a prior
         // held value cannot affect a later native opening tick.
         static_cast<void>(NativeSessionController::observe_input(
             RuntimeInputObservation::opening_input_held(false)));
-    }
-    if (!revoking()) {
-        const auto intro = NativeSessionController::deuteros_atari_intro_snapshot();
-        if (intro && intro->waiting)
-            static_cast<void>(NativeSessionController::submit_deuteros_atari_intro(
-                suppressed ? DeuterosAtariIntroHostEventKind::focus_lost
-                           : DeuterosAtariIntroHostEventKind::focus_gained, 0, false));
     }
     input_suppressed_ = suppressed;
 }

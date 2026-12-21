@@ -3,6 +3,14 @@
 #include "engine/millennium_dos_target_order_date.hpp"
 #include "engine/millennium_dos_target_order_eta_tail.hpp"
 #include "engine/millennium_dos_target_order_return.hpp"
+#include "engine/millennium_dos_target_order_release_wait.hpp"
+#include "engine/millennium_dos_target_order_cursor_bounds.hpp"
+#include "engine/millennium_dos_target_order_cursor_show.hpp"
+#include "engine/millennium_dos_target_order_cursor_position.hpp"
+#include "engine/millennium_dos_target_order_cursor_video_mode.hpp"
+#include "engine/millennium_dos_target_order_cursor_destination.hpp"
+#include "engine/millennium_dos_target_order_cursor_mcga.hpp"
+#include "engine/millennium_dos_target_order_cursor_return.hpp"
 #include "data/zip_archive.hpp"
 
 #include <cassert>
@@ -37,10 +45,12 @@ int main(int argc, char** argv) {
         for (const auto& [start, count] : {std::pair{0xb886U, 0x2eU}, {0xb0c0U, 0x41U},
                  {0xb269U, 0x0fU}, {0xae89U, 0x3cU}, {0x0666U, 0x1cU}, {0x05f7U, 27U},
                  {0xaec5U, 0x13U}, {0xaed8U, 0x0fU}, {0xaee7U, 0x27U}, {0xaf0eU, 0x42U},
-                 {0x06c3U, 0x79U},
+                 {0x06c3U, 0x79U}, {0x0b76U, 0x27U}, {0x0b1bU, 0x1fU}, {0x0bdfU, 0x38U},
+                 {0x09faU, 0x2aU}, {0xae28U, 0x12U},
                  {0x05c2U, 6U}, {0x07bdU, 0x19U},
                  {0x077eU, 0x3fU}, {0x0131U, 13U}, {0x0741U, 0x3dU},
-                 {0x04efU, 0x4bU}, {0x0653U, 0x13U}})
+                 {0x04efU, 0x4bU}, {0x0c17U, 0x25U}, {0x0c3cU, 0x6eU},
+                 {0x08eaU, 0x80U}, {0x0653U, 0x13U}})
             for (unsigned i = 0; i < count; ++i)
                 put(cs, start + i, start + i == 0x06dbU ? 0 : (*game)[start - 0x100U + i]);
         for (unsigned i = 0; i < bank->size(); ++i) put(text, i, (*bank)[i]);
@@ -192,6 +202,108 @@ int main(int argc, char** argv) {
             *game, *bank, driver, *tail.memory, vga, video, tail.checkpoint, *frame);
         if (!returned.accepted) throw std::runtime_error(returned.error);
         assert(returned.checkpoint.next_instruction == 0xb26e && returned.memory);
+        auto wait_memory = *returned.memory;
+        NativeRuntimeEffectBatch input{"target-order-release-input", true, {
+            {1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x07f9}, MemoryTransferElementWidth::byte,
+                NativeRuntimeByteOrder::little_endian, 0},
+            {2, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x07d9}, MemoryTransferElementWidth::byte,
+                NativeRuntimeByteOrder::little_endian, 1}}};
+        assert(wait_memory.apply(input).accepted);
+        const auto held = advance_millennium_dos_target_order_release_wait(
+            *game, wait_memory, returned.checkpoint, MillenniumDosMouseState{0, 0, 1});
+        assert(held.accepted && held.checkpoint.next_target == 0x0b76);
+        const auto released = advance_millennium_dos_target_order_release_wait(
+            *game, wait_memory, held.checkpoint, MillenniumDosMouseState{0, 0, 0});
+        assert(released.accepted && released.checkpoint.next_instruction == 0xb271
+            && !released.checkpoint.next_target);
+        const auto bounds = advance_millennium_dos_target_order_cursor_bounds(
+            *game, released.checkpoint, wait_memory);
+        assert(bounds.accepted && bounds.checkpoint.next_instruction == 0xb274);
+        assert(wait_memory.apply(bounds.effects).accepted);
+        assert(wait_memory.read_dos_owned_byte(cs, 0x07e4) == 0x6e);
+        assert(wait_memory.read_dos_owned_byte(cs, 0x07e9) == 0);
+        NativeRuntimeEffectBatch cursor_state{"target-order-cursor-state", true, {
+            {1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x0107}, MemoryTransferElementWidth::word,
+                NativeRuntimeByteOrder::little_endian, 0xa000},
+            {2, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x07d6}, MemoryTransferElementWidth::word,
+                NativeRuntimeByteOrder::little_endian, 0x1234},
+            {3, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x07d8}, MemoryTransferElementWidth::byte,
+                NativeRuntimeByteOrder::little_endian, 0}}};
+        assert(wait_memory.apply(cursor_state).accepted);
+        const auto show = advance_millennium_dos_target_order_cursor_show(*game, bounds.checkpoint, wait_memory);
+        assert(show.accepted && show.checkpoint.next_instruction == 0xc0a && show.checkpoint.next_target == 0x9fa
+            && show.checkpoint.si == 0x1234 && wait_memory.apply(show.effects).accepted);
+        assert(wait_memory.read_dos_owned_byte(cs, 0x07d8) == 1);
+        assert(!advance_millennium_dos_target_order_cursor_show(*game, bounds.checkpoint, wait_memory).accepted);
+        NativeRuntimeEffectBatch mouse_state{"target-order-mouse-state", true, {
+            {1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x07d9}, MemoryTransferElementWidth::byte,
+                NativeRuntimeByteOrder::little_endian, 1},
+            {2, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x07f9}, MemoryTransferElementWidth::byte,
+                NativeRuntimeByteOrder::little_endian, 0}}};
+        assert(wait_memory.apply(mouse_state).accepted);
+        const auto position = advance_millennium_dos_target_order_cursor_position(
+            *game, show.checkpoint, wait_memory, MillenniumDosMouseState{321, 150, 0});
+        if (!position.accepted) throw std::runtime_error(position.error);
+        assert(position.accepted && position.checkpoint.next_instruction == 0xc17
+            && position.checkpoint.cx == 160 && position.checkpoint.dx == 150
+            && wait_memory.apply(position.effects).accepted);
+        for (const auto& [mode, expected] : {std::pair{1U, 160U}, {2U, 160U}, {3U, 20U}, {4U, 40U}}) {
+            auto mode_memory = wait_memory;
+            NativeRuntimeEffectBatch video_mode{"target-order-video-mode-" + std::to_string(mode), true, {{
+                1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0xda05}, MemoryTransferElementWidth::byte,
+                NativeRuntimeByteOrder::little_endian, mode}}};
+            assert(mode_memory.apply(video_mode).accepted);
+            const auto mapped = advance_millennium_dos_target_order_cursor_video_mode(
+                *game, position.checkpoint, mode_memory);
+            assert(mapped.accepted && mapped.checkpoint.next_instruction == 0xc34
+                && mapped.checkpoint.next_target == 0x4ef && mapped.checkpoint.ax == expected
+                && mapped.checkpoint.cx == mode && mapped.checkpoint.dx == 150);
+            const auto destination = advance_millennium_dos_target_order_cursor_destination(
+                *game, mapped.checkpoint, mode_memory);
+            const auto expected_destination = mode == 1 ? 48160U : mode == 2 ? 22384U
+                : mode == 3 ? 6020U : 12040U;
+            if (!destination.accepted || destination.destination != expected_destination)
+                throw std::runtime_error("Destination mode " + std::to_string(mode) + ": "
+                    + destination.error + " value " + std::to_string(destination.destination));
+            assert(destination.accepted && destination.destination == expected_destination
+                && destination.checkpoint.next_instruction == 0xc3c
+                && destination.checkpoint.ax == expected_destination && destination.checkpoint.cx == 16
+                && destination.checkpoint.target_order_cursor_destination == expected_destination);
+            if (mode == 1 && !is_ega) {
+                NativeRuntimeEffectBatch screen{"target-order-cursor-background", true, {}};
+                for (unsigned row = 0; row < 16; ++row) for (unsigned col = 0; col < 8; ++col)
+                    screen.effects.push_back({screen.effects.size() + 1U,
+                        {NativeRuntimeAddressSpace::dos_segmented, 0xa000, expected_destination + row * 320U + col},
+                        MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 0x35});
+                assert(mode_memory.apply(screen).accepted);
+                const auto drawn = advance_millennium_dos_target_order_cursor_mcga(
+                    *game, destination.checkpoint, mode_memory, vga);
+                if (!drawn.accepted) throw std::runtime_error(drawn.error);
+                assert(drawn.checkpoint.next_instruction == 0xc86 && mode_memory.apply(drawn.effects).accepted);
+                const auto returned_cursor = finish_millennium_dos_target_order_cursor_mcga(
+                    *game, drawn.checkpoint, mode_memory);
+                assert(returned_cursor.accepted && returned_cursor.checkpoint.next_instruction == 0xb277
+                    && returned_cursor.checkpoint.si == bounds.checkpoint.si
+                    && !returned_cursor.checkpoint.target_order_cursor_destination
+                    && !returned_cursor.checkpoint.target_order_cursor_saved_si);
+                auto detached_cursor = drawn.checkpoint;
+                detached_cursor.target_order_cursor_saved_si.reset();
+                assert(!finish_millennium_dos_target_order_cursor_mcga(*game, detached_cursor, mode_memory).accepted);
+                for (unsigned row = 0; row < 16; ++row) for (unsigned col = 0; col < 8; ++col) {
+                    const auto ink = (*game)[0x7eaU + row * 8U + col];
+                    assert(mode_memory.read_dos_owned_byte(cs, 0x7faU + row * 8U + col) == 0x35);
+                    assert(mode_memory.read_dos_owned_byte(0xa000, expected_destination + row * 320U + col)
+                        == (ink ? ink : 0x35));
+                }
+            }
+            auto detached_destination = mapped.checkpoint;
+            detached_destination.target_order_cursor_destination = 0;
+            assert(!advance_millennium_dos_target_order_cursor_destination(
+                *game, detached_destination, mode_memory).accepted);
+            auto detached = position.checkpoint;
+            ++detached.cx;
+            assert(!advance_millennium_dos_target_order_cursor_video_mode(*game, detached, mode_memory).accepted);
+        }
         auto wrong_return = tail.checkpoint; wrong_return.dx = 9;
         assert(!finish_millennium_dos_target_order_return(
             *game, *bank, driver, *tail.memory, vga, video, wrong_return, *frame).accepted);

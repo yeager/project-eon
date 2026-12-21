@@ -126,19 +126,17 @@ class LauncherKeyboardNavigationTests(unittest.TestCase):
         self.assertIn("absent from this verified outer release", SOURCE)
         self.assertIn("no physical-media fallback or substitution", SOURCE)
 
-    def test_deuteros_atari_panel_uses_admitted_intro_and_boot_evidence(self) -> None:
+    def test_deuteros_atari_panel_uses_native_screen_and_boot_evidence(self) -> None:
         """The Atari panel presents the native snapshot and retains boot evidence."""
         panel_start = SOURCE.index('} else if (selected == eon::Game::deuteros && active_platform')
         panel_end = SOURCE.index('} else if (selected == eon::Game::deuteros) {', panel_start)
         panel = SOURCE[panel_start:panel_end]
-        self.assertIn("runtime.deuteros_atari_intro_snapshot()", panel)
-        self.assertIn("intro->localized_frame", panel)
+        self.assertIn("runtime.deuteros_atari_native_snapshot()", panel)
+        self.assertIn("deuteros_atari_attempt_generation", SOURCE)
         self.assertIn("frame.rgba.data()", panel)
-        self.assertIn("deuteros_atari_intro_text_overlay.draw(", panel)
-        self.assertIn("SDL_RenderTexture(renderer, deuteros_atari_intro_texture", panel)
+        self.assertIn("SDL_RenderTexture(renderer, deuteros_atari_native_texture", panel)
         self.assertIn('tr("ENTER / CLICK: START")', panel)
-        self.assertIn("runtime.begin_deuteros_atari_intro()", SOURCE)
-        self.assertIn("runtime.submit_deuteros_atari_intro(", SOURCE)
+        self.assertIn("runtime.begin_deuteros_atari_native()", SOURCE)
         self.assertIn("runtime.deuteros_atari_bootstrap_presentation()", panel)
         self.assertIn("if (atari_bootstrap)", panel)
         self.assertIn("atari_bootstrap->first_stage_disk_offset", panel)

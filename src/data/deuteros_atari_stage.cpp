@@ -60,6 +60,9 @@ std::size_t relative_target(const std::size_t base, const std::int64_t displacem
     return base - static_cast<std::size_t>(backward);
 }
 
+// Legacy contiguous-image analysis. These offsets describe file layout
+// and do not implement the source reader's side-major track order.
+// Live native loading uses deuteros_atari_physical_raw_reader.hpp.
 DeuterosAtariRawRangeLoadPlan build_raw_range_load_plan(
     const std::uint32_t destination, const std::uint32_t byte_count,
     const std::uint32_t source_offset, const DeuterosAtariSecondStageProfile& stage) {

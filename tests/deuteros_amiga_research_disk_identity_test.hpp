@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/deuteros_amiga_research_report_localization_eon.hpp"
+#include "engine/deuteros_amiga_research_report_return_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -8,6 +9,18 @@ inline void check_deuteros_research_disk_identity(
     const NativeRuntimeMemory& original, std::span<const std::uint8_t> system,
     std::span<const std::uint8_t> data) {
     using namespace deuteros_action_button_detail;
+    for (const unsigned flag : {0U, 1U}) {
+        auto gate = original;
+        assert(gate.apply({"research-report-reentry-flag", true, {{1,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1ee16}, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::big_endian, flag}}}).accepted);
+        const auto result = advance_deuteros_research_report_reentry(1, gate);
+        if (!result.accepted) throw std::runtime_error(result.error);
+        assert(result.bypassed == (flag != 0)
+            && result.stop_before_address == (flag ? 0x23e18U : 0x37e7aU)
+            && !result.original_execution_observed);
+        assert(!advance_deuteros_research_report_reentry(0, gate).accepted);
+    }
     using Width = MemoryTransferElementWidth;
     const auto first = DeuterosResearchMountedDiskEon::admit(system);
     const auto second = DeuterosResearchMountedDiskEon::admit(data);

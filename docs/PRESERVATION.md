@@ -14989,6 +14989,12 @@ It restores the modeled local call frame and reaches `$d3a6` with AX=`$34`,
 before the call to `$6178`. Original stack depth and hardware
 execution remain unobserved.
 
+The normal $1faee/$1fb00 text-position branch stores $0d27 at $1faec.
+With $1f98e zero and the owned display base at $1f168, the row and
+column calculation writes the cursor at $1f974 and returns to $252ea.
+The offset is $186d. The alternate text branch and glyph drawing remain
+separate boundaries.
+
 The `$6178` wrapper now prepares its source-bound registers and stops before
 the call at `$6184` to `$613c`. The checkpoint records the saved segment
 value without assigning an original stack address.
@@ -19906,6 +19912,23 @@ It updates the local counters and phase up to the first service boundary
 at $23d86, $23d98, $23db2, $23de0, $23dfa, $23e12 or $23e22, or
 continues at $23e28 when none is pending. These services remain open.
 
+The $23e28 mode dispatch has SHA-256
+`e81b50ba1a3882427e4aa58d660e351cc750e6a9d7ad434228aaafb9e00ba526`
+over $26 bytes. The 20 longwords at $22d36 hash to
+`dfa2550d47990658c87614507f3b2f7c6835c15e42d8428e54bc256f19de3311`.
+Mode zero reaches the separate $23e40 pause call. Modes 1–19 select
+the corresponding table entry and stop before the indirect JSR at $23e3e.
+The source table's mode five entry is $252d0. Other indices and changed
+tables are unadmitted. This dispatch does not establish execution of a
+handler or of the unresolved $22bb4 service.
+
+The mode-five entry at $252d0 hashes to
+`792110e8b70393f1ae8b721081d624dd0b9be5213c1c6c25854a5cc6c469d530`
+over $1a bytes. With the owned $19d24 pointer equal to $19dfc, Eon
+records the saved A0 value, clears $1f98c and reaches the first text
+service at $252e4 with D0=$d27. The text service and original stack
+execution remain unobserved.
+
 The continuous Earth City, Training, Time and Research input route exposed
 an unchanged action-mode cache. At $22390 the dispatcher can return to
 $2239e without drawing another stream. The bounded adapter checks the live
@@ -20148,7 +20171,7 @@ Two $1600-byte reads populate $29540 and retain the last block at
 $256c0. The path stops before the $37e20 report-text call. Its
 localized report and subsequent interactive input remain unverified.
 
-The Deuteros Atari ST host can explicitly start the partial Replicants
+The earlier Deuteros Atari ST host could explicitly start the partial Replicants
 boot introduction from the admitted Disk 1. These records are the
 crack introduction, not a recovered Deuteros game screen. Its virtual low-resolution screen
 uses an Eon-owned, zero-initialized 32000-byte buffer and palette, with
@@ -20172,3 +20195,66 @@ receipt does not establish an original SS:SP. The Amiga display helper
 validates its owned 56-byte return frame, including the MOVEM registers,
 and the local table initializer validates five source-bound rows. These
 helpers do not establish an original graphics service or interrupt return.
+
+### Deuteros Atari physical raw-track correction
+
+The raw reader at copied address $1e30 divides its byte argument by $1200.
+At $1e76 it switches sides only when the quotient reaches $50. Logical
+track indices 0–79 therefore refer to side 0 and 80–159 to side 1.
+The ST image stores both sides of each cylinder together. The earlier
+contiguous-image analysis used interleaved file offsets as logical track
+indices. Its crack-introduction projections remain exploratory and are no
+longer used by the live startup route.
+
+The source-selected screen reads logical $9000/$7e00 from tracks 8–14,
+side 0. Its assembled SHA-256 is
+`2be144afa368c55c33b34a4dd11acdbf19404880a2b6c669c0b4bf1503177dcc`.
+The first 32 bytes supply the palette and the following 32000 bytes
+supply the low-resolution planar screen. State zero reads tracks 4–7,
+side 0, to $13200. The assembled SHA-256 is
+`59c2ccb158f6382273ba903377eaf1ab130c91ea1fb135fb1e194270d14fb3b2`.
+The entry jumps to $1387e and reaches the XBIOS selector $26 trap at
+$1346a. The host uses an explicit virtual Supexec, Line-A, clock and
+interrupt policy. The source-selected header read at $13a42 transfers
+$400 bytes. Its first longword supplies the second read length.
+For selection zero the length is $1faee and the rounded transfer is
+$1fc00, with SHA-256
+`9b3f0f7df943d89b909cf65216fa12a7753d7db0f88b8eb4634d27fcd5fcdbc9`.
+The sprite descriptor construction at $1744a and palette header writes
+at $151ae lead to the XBIOS 6 boundary at $15236. The virtual palette
+service and VBL queue installation precede the first script pass.
+The cold loader writes $b000 to $25f0 and $71100 to $25f4. The first
+pass copies four object slots, decrements their waits and clears the
+owned 32000-byte back buffer at $b000. Virtual Setscreen and Vsync
+return to $1390e. The second pass updates the sprite descriptors and
+palette. The third executes the verified object commands and projects
+the first sprite at (128,183). Its 32000-byte planar buffer hashes to
+`b52e7fd5bf4024d2ef964bf789c6c6624bee9d52ccc05a12bda1c993536648a9`.
+The RLE projection follows $14d74 and $14ddc. It has not been compared
+with an original reference framebuffer.
+These virtual services do not establish historical TOS execution
+or a playable game loop.
+
+The fourth state-zero pass follows the type-6 command at payload
+offset $3a6 and the object command at $52. The first object moves
+up two scanlines. The second selects the special $8000 draw at
+$14bfa. Its $14c34 path expands the source at payload+$2c58 into
+the four-plane scratch buffer at $1f6a2. The $14f08 compositor
+clips the 77-row sprite to the one visible row at Y=199.
+The projected 32000-byte screen hashes to
+`e0f789c21473a6fa41c84c2afc8c214dd4531e26326ddaea97a6f37c36d4cb63`.
+The hash pins this native projection, not an original framebuffer.
+The type-6 path at $152ec applies the signed Y increment -2 and
+decrements the wait word at $152be. Both objects use this path on
+passes 5–42. The first object reaches a zero wait at pass 42; the
+next script at payload+$3b0 is pending. The second object's type-6
+command begins at payload+$60. The projection validates the cached
+four-plane sprite and the unchanged first-sprite rectangle before
+moving them. It stops before the next script transition. The
+interactive screen remains unverified.
+
+The source mouse handler at $136ce maps relative packet button bits
+to the word at $1356c and updates bit 7 at $13574. The SDL host supplies
+left and right button state and clears it on focus loss or input
+suppression. The packet format is described in the
+[IKBD protocol reference](https://docs.kernel.org/6.4/input/devices/atarikbd.html).

@@ -7,6 +7,7 @@
 #include "engine/millennium_dos_f4_list_drawing.hpp"
 #include <array>
 #include <limits>
+#include <optional>
 
 namespace eon {
 
@@ -126,6 +127,9 @@ struct MillenniumDosPostGxSequenceCheckpoint {
     std::uint16_t helper_segment = 0, helper_offset = 0;
     std::uint16_t industry_panel_saved_bx = 0, industry_panel_saved_word = 0;
     std::uint16_t cx = 0, dx = 0;
+    std::optional<std::uint16_t> target_order_cursor_destination;
+    std::optional<std::uint16_t> target_order_cursor_saved_si;
+    bool target_order_map_resume = false;
     std::uint16_t special_cursor = 0;
     std::uint16_t special_text_index = 0, special_text_remaining = 0;
     std::uint16_t special_text_segment = 0, special_text_offset = 0;

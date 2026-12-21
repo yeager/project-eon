@@ -1,5 +1,6 @@
 #include "engine/deuteros_atari_intro_host_session.hpp"
-#include "engine/deuteros_atari_intro_runtime.hpp"
+#include "engine/deuteros_atari_intro_host_session.hpp"
+#include "engine/deuteros_atari_physical_raw_reader.hpp"
 #include "data/zip_archive.hpp"
 
 #include <cassert>
@@ -11,6 +12,17 @@ int main(int argc, char** argv) {
         "a9318feb83ff34b79f5a5ea1e5ffcb45828e4432ac75a859f55c3de97d724c93",
         "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee");
     assert(disk);
+    const auto physical_state0 = eon::read_deuteros_atari_physical_raw_range(*disk, 0x4800, 0x4800);
+    assert(physical_state0 && eon::to_hex(eon::sha256(*physical_state0)) ==
+        "59c2ccb158f6382273ba903377eaf1ab130c91ea1fb135fb1e194270d14fb3b2");
+    const auto side_switch = eon::read_deuteros_atari_physical_raw_range(*disk, 79 * 0x1200, 0x2400);
+    const eon::DeuterosAtariDisk physical_disk(*disk);
+    const auto last_side0 = physical_disk.read_sectors(79, 0, 1, 9);
+    const auto first_side1 = physical_disk.read_sectors(0, 1, 1, 9);
+    assert(side_switch && std::equal(last_side0.begin(), last_side0.end(), side_switch->begin())
+        && std::equal(first_side1.begin(), first_side1.end(), side_switch->begin() + 0x1200));
+    assert(!eon::read_deuteros_atari_physical_raw_range(*disk, 1, 512));
+    assert(!eon::read_deuteros_atari_physical_raw_range(*disk, 159 * 0x1200, 0x1400));
     eon::DeuterosAtariRawRangeLoadPlan plan;
     plan.source_offset = 0x55800;
     plan.destination = 0xb000;
@@ -70,28 +82,4 @@ int main(int argc, char** argv) {
     assert(entry && entry->next_address == 0x1ec4 && session.entry());
     assert(session.state()->display.sequence == 23 && !session.enter(destination, cpu));
 
-    eon::DeuterosAtariIntroRuntime runtime;
-    auto damaged_disk = *disk;
-    damaged_disk[0] ^= 1;
-    assert(!runtime.begin(damaged_disk, plan, source, 9));
-    assert(!runtime.snapshot());
-    assert(runtime.begin(*disk, plan, source, 9));
-    const auto first = runtime.snapshot();
-    assert(first && first->waiting && !first->restored && first->frame.width == 320
-        && first->frame.height == 200 && first->frame.rgba.size() == 320U * 200U * 4U);
-    assert(first->localized_frame && first->text_positions
-        && first->localized_frame->rgba != first->frame.rgba);
-    for (const auto& position : *first->text_positions)
-        assert(position.width && position.x + position.width <= 320 && position.y + 9 <= 200);
-    assert(!runtime.begin(*disk, plan, source, 9));
-    assert(runtime.submit(Kind::key_down, 4, true, *disk, plan) == Result::ignored);
-    assert(runtime.snapshot()->waiting);
-    assert(runtime.submit(Kind::focus_lost, 0, false, *disk, plan) == Result::ignored);
-    assert(runtime.submit(Kind::key_down, 4, false, *disk, plan) == Result::ignored);
-    assert(runtime.submit(Kind::focus_gained, 0, false, *disk, plan) == Result::ignored);
-    assert(runtime.submit(Kind::key_down, 4, false, *disk, plan) == Result::restored);
-    const auto restored = runtime.snapshot();
-    assert(restored && restored->restored && !restored->waiting
-        && restored->sequence > first->sequence && restored->frame.rgba != first->frame.rgba);
-    assert(!restored->localized_frame && !restored->text_positions);
 }

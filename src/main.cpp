@@ -1609,7 +1609,9 @@ void report_native_step_diagnostics_json(const eon::ResolvedLaunchRequest& launc
     std::cout << ",\"sha256\":"; write_json_string(std::cout, launch.release.sha256);
     std::cout << "},\"driver\":";
     const char* driver = result.driver == eon::ActiveNativeSessionDriver::millennium_dos ? "millennium-dos"
-        : result.driver == eon::ActiveNativeSessionDriver::deuteros_amiga ? "deuteros-amiga" : "unavailable";
+        : result.driver == eon::ActiveNativeSessionDriver::millennium_amiga ? "millennium-amiga"
+        : result.driver == eon::ActiveNativeSessionDriver::deuteros_amiga ? "deuteros-amiga"
+        : result.driver == eon::ActiveNativeSessionDriver::deuteros_atari ? "deuteros-atari" : "unavailable";
     write_json_string(std::cout, driver);
     std::cout << ",\"result\":";
     if (result.millennium_dos) {
@@ -5340,10 +5342,11 @@ int main(int argc, char** argv) {
     bool millennium_sample_silent_clock_active = false;
     bool millennium_sample_stream_owned = false;
     SDL_Texture* preview_texture = nullptr;
-    SDL_Texture* deuteros_atari_intro_texture = nullptr;
-    std::optional<std::uint64_t> deuteros_atari_intro_sequence;
-    std::optional<bool> deuteros_atari_intro_localized;
-    eon::SdlLocalizedTextOverlay deuteros_atari_intro_text_overlay;
+    SDL_Texture* deuteros_atari_native_texture = nullptr;
+    std::optional<std::uint64_t> deuteros_atari_native_sequence;
+    std::optional<std::uint64_t> deuteros_atari_attempt_generation;
+    bool deuteros_atari_left_held = false;
+    bool deuteros_atari_right_held = false;
     // These transient textures are derived from decoded original pixels only.
     // They have no on-disk representation and are selected exclusively by
     // Modern at render time.
@@ -5913,11 +5916,9 @@ int main(int argc, char** argv) {
         deuteros_preview_source_tick.reset();
         deuteros_modern_pipeline.reset();
         if (preview_texture) SDL_DestroyTexture(preview_texture);
-        SDL_DestroyTexture(deuteros_atari_intro_texture);
-        deuteros_atari_intro_texture = nullptr;
-        deuteros_atari_intro_sequence.reset();
-        deuteros_atari_intro_localized.reset();
-        deuteros_atari_intro_text_overlay.clear();
+        SDL_DestroyTexture(deuteros_atari_native_texture);
+        deuteros_atari_native_texture = nullptr;
+        deuteros_atari_native_sequence.reset();
         if (modern_preview_texture) SDL_DestroyTexture(modern_preview_texture);
         if (deuteros_title_planar_texture) SDL_DestroyTexture(deuteros_title_planar_texture);
         SDL_DestroyTexture(deuteros_localized_title_texture);
@@ -6856,34 +6857,47 @@ int main(int argc, char** argv) {
         if (screen == Screen::launching && selected == eon::Game::deuteros
             && !show_modern_graphics_settings)
             deuteros_gameplay_input.begin_frame();
+        if (screen == Screen::launching && selected == eon::Game::deuteros
+            && active_platform == eon::Platform::atari_st
+            && runtime.state() == eon::NativeSessionState::deuteros_atari_bootstrap
+            && !show_modern_graphics_settings) {
+            if (deuteros_atari_attempt_generation != runtime.generation()) {
+                deuteros_atari_attempt_generation = runtime.generation();
+                static_cast<void>(runtime.begin_deuteros_atari_native());
+            }
+        } else if (screen != Screen::launching) {
+            deuteros_atari_attempt_generation.reset();
+        }
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) running = false;
             if (screen == Screen::launching && selected == eon::Game::deuteros
                 && active_platform == eon::Platform::atari_st
                 && !show_modern_graphics_settings
-                && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP
-                    || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN
-                    || event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_FOCUS_GAINED)) {
-                using AtariEvent = eon::DeuterosAtariIntroHostEventKind;
-                const auto intro = runtime.deuteros_atari_intro_snapshot();
-                if (!intro && ((event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat
+                && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)) {
+                const auto native = runtime.deuteros_atari_native_snapshot();
+                if (!native && ((event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat
                         && (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER))
                     || (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT))) {
-                    if (runtime.begin_deuteros_atari_intro()) continue;
+                    if (runtime.begin_deuteros_atari_native()) continue;
                 }
-                if (intro && intro->waiting) {
-                    if ((event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)
-                        && event.key.key != SDLK_ESCAPE && event.key.key != SDLK_F10) {
-                        static_cast<void>(runtime.submit_deuteros_atari_intro(
-                            event.type == SDL_EVENT_KEY_DOWN ? AtariEvent::key_down : AtariEvent::key_up,
-                            static_cast<std::uint16_t>(event.key.scancode), event.key.repeat));
-                        continue;
-                    }
-                    if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_FOCUS_GAINED)
-                        static_cast<void>(runtime.submit_deuteros_atari_intro(
-                            event.type == SDL_EVENT_WINDOW_FOCUS_LOST ? AtariEvent::focus_lost : AtariEvent::focus_gained,
-                            0, false));
+            }
+            if (screen == Screen::launching && selected == eon::Game::deuteros
+                && active_platform == eon::Platform::atari_st && !show_modern_graphics_settings) {
+                if ((event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP)
+                    && event.button.which != SDL_TOUCH_MOUSEID
+                    && (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT)) {
+                    const bool down = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+                    if (event.button.button == SDL_BUTTON_LEFT) deuteros_atari_left_held = down;
+                    else deuteros_atari_right_held = down;
+                    static_cast<void>(runtime.observe_deuteros_atari_mouse_buttons(
+                        deuteros_atari_left_held, deuteros_atari_right_held));
+                }
+                if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST
+                    && event.window.windowID == SDL_GetWindowID(window)) {
+                    deuteros_atari_left_held = false;
+                    deuteros_atari_right_held = false;
+                    static_cast<void>(runtime.observe_deuteros_atari_mouse_buttons(false, false));
                 }
             }
             if (event.type == SDL_EVENT_RENDER_DEVICE_RESET) {
@@ -8820,48 +8834,24 @@ int main(int argc, char** argv) {
                 draw_text(renderer, 64, 680, request.game ? tr("ESC: QUIT") : tr("ESC: BACK TO MENU"));
             } else if (selected == eon::Game::deuteros && active_platform
                 && *active_platform == eon::Platform::atari_st) {
-                const auto intro = runtime.deuteros_atari_intro_snapshot();
-                if (intro) {
-                    const auto language = eon::canonical_launcher_language(request.language);
-                    const bool translate_intro = intro->waiting && language != "en" && language != "en_GB";
-                    const bool translations_ready = !translate_intro || (intro->localized_frame
-                        && intro->text_positions && std::ranges::all_of(eon::deuteros_atari_intro_text_ranges,
-                            [&](const auto& range) { return translator.has_translation(range.message); }));
-                    if (!deuteros_atari_intro_texture)
-                        deuteros_atari_intro_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
-                            SDL_TEXTUREACCESS_STREAMING, static_cast<int>(intro->frame.width),
-                            static_cast<int>(intro->frame.height));
-                    if (translations_ready && deuteros_atari_intro_texture
-                        && (deuteros_atari_intro_sequence != intro->sequence
-                            || deuteros_atari_intro_localized != translate_intro)) {
-                        const auto& frame = translate_intro ? *intro->localized_frame : intro->frame;
-                        SDL_SetTextureScaleMode(deuteros_atari_intro_texture, SDL_SCALEMODE_NEAREST);
-                        if (SDL_UpdateTexture(deuteros_atari_intro_texture, nullptr, frame.rgba.data(),
+                const auto native = runtime.deuteros_atari_native_snapshot();
+                if (native) {
+                    if (!deuteros_atari_native_texture)
+                        deuteros_atari_native_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                            SDL_TEXTUREACCESS_STREAMING, static_cast<int>(native->frame.width),
+                            static_cast<int>(native->frame.height));
+                    if (deuteros_atari_native_texture && deuteros_atari_native_sequence != native->sequence) {
+                        const auto& frame = native->frame;
+                        SDL_SetTextureScaleMode(deuteros_atari_native_texture, SDL_SCALEMODE_NEAREST);
+                        if (SDL_UpdateTexture(deuteros_atari_native_texture, nullptr, frame.rgba.data(),
                                 static_cast<int>(frame.width * 4U))) {
-                            deuteros_atari_intro_sequence = intro->sequence;
-                            deuteros_atari_intro_localized = translate_intro;
+                            deuteros_atari_native_sequence = native->sequence;
                         }
                     }
-                    if (translations_ready && deuteros_atari_intro_texture && deuteros_atari_intro_sequence
-                        && deuteros_atari_intro_localized == translate_intro) {
-                        const SDL_FRect bounds{64.0F, 120.0F, 800.0F, 600.0F};
-                        SDL_RenderTexture(renderer, deuteros_atari_intro_texture, nullptr, &bounds);
-                        if (translate_intro) {
-                            std::vector<eon::SdlLocalizedTextLabel> labels;
-                            for (std::size_t i = 0; i < intro->text_positions->size(); ++i) {
-                                const auto& position = (*intro->text_positions)[i];
-                                const auto& range = eon::deuteros_atari_intro_text_ranges[i];
-                                labels.push_back({std::string(translator.translate(range.message)),
-                                    position.x, position.y, position.width, 9, 0x000000ffU, 0xffffffffU});
-                            }
-                            static_cast<void>(deuteros_atari_intro_text_overlay.draw(renderer, bounds,
-                                320, 200, millennium_f4_fonts, labels));
-                        }
+                    if (deuteros_atari_native_texture && deuteros_atari_native_sequence) {
+                        const SDL_FRect bounds{160.0F, 0.0F, 960.0F, 720.0F};
+                        SDL_RenderTexture(renderer, deuteros_atari_native_texture, nullptr, &bounds);
                     }
-                    draw_text(renderer, 890, 132, tr("STARTUP BOUNDARY"));
-                    draw_text(renderer, 890, 160, intro->waiting
-                        ? tr("Press any key when ready.") : tr("STARTUP BOUNDARY"));
-                    draw_text(renderer, 890, 200, request.game ? tr("ESC: QUIT") : tr("ESC: BACK TO MENU"));
                 } else {
                 draw_text(renderer, 64, 220, tr("VERIFIED ORIGINAL DATA"));
                 draw_text(renderer, 64, 244, tr("STARTUP BOUNDARY"));
@@ -9521,10 +9511,9 @@ int main(int argc, char** argv) {
     SDL_DestroyTexture(millennium_gx_canvas_texture);
     SDL_DestroyTexture(millennium_ega_planar_overlay_texture);
     millennium_f4_text_overlay.clear();
-    deuteros_atari_intro_text_overlay.clear();
     SDL_DestroyTexture(millennium_mcga_overlay_texture);
     SDL_DestroyTexture(preview_texture);
-    SDL_DestroyTexture(deuteros_atari_intro_texture);
+    SDL_DestroyTexture(deuteros_atari_native_texture);
     SDL_DestroyTexture(modern_preview_texture);
     SDL_DestroyTexture(deuteros_title_planar_texture);
     SDL_DestroyTexture(deuteros_localized_title_texture);

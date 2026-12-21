@@ -1,0 +1,38 @@
+#pragma once
+
+#include "engine/deuteros_atari_state0_game_entry.hpp"
+#include "engine/deuteros_atari_mouse_buttons.hpp"
+#include "platform/atari_st_frame.hpp"
+
+#include <memory>
+#include <optional>
+#include <span>
+
+namespace eon {
+
+struct DeuterosAtariNativeRuntimeSnapshot {
+    AtariStRgbaFrame frame;
+    std::uint64_t sequence = 0;
+    DeuterosAtariState0GameEntry entry;
+    std::uint32_t stop_before_address = 0;
+    DeuterosAtariMouseButtons mouse_buttons;
+};
+
+// Owns the virtual state reached through the physical raw-track loader.
+class DeuterosAtariNativeRuntime {
+public:
+    DeuterosAtariNativeRuntime();
+    ~DeuterosAtariNativeRuntime();
+    DeuterosAtariNativeRuntime(DeuterosAtariNativeRuntime&&) noexcept;
+    DeuterosAtariNativeRuntime& operator=(DeuterosAtariNativeRuntime&&) noexcept;
+    [[nodiscard]] bool begin(std::span<const std::uint8_t> disk, std::uint64_t generation);
+    [[nodiscard]] bool advance();
+    [[nodiscard]] bool observe_mouse_buttons(bool left, bool right);
+    [[nodiscard]] const std::optional<DeuterosAtariNativeRuntimeSnapshot>& snapshot() const;
+private:
+    struct State;
+    std::unique_ptr<State> state_;
+    std::optional<DeuterosAtariNativeRuntimeSnapshot> snapshot_;
+};
+
+} // namespace eon

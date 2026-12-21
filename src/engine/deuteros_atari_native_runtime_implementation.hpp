@@ -1,0 +1,212 @@
+#pragma once
+
+#include "engine/deuteros_atari_native_runtime.hpp"
+#include "engine/deuteros_atari_physical_raw_reader.hpp"
+#include "engine/deuteros_atari_state0_interrupt_service.hpp"
+#include "engine/deuteros_atari_state0_initial_sprites.hpp"
+#include "engine/deuteros_atari_state0_setscreen.hpp"
+#include "engine/deuteros_atari_state0_movement.hpp"
+#include <chrono>
+
+namespace eon {
+
+struct DeuterosAtariNativeRuntime::State {
+    std::vector<std::uint8_t> game;
+    DeuterosAtariVirtualInterruptMemory interrupt_memory{};
+    std::array<std::uint8_t, 0x3e6> sprite_workspace{};
+    std::vector<std::uint8_t> front_screen;
+    std::optional<DeuterosAtariState0InitialPayload> initial_payload;
+    DeuterosAtariVirtualPaletteMemory palette_memory{};
+    std::optional<DeuterosAtariPaletteTrap> palette_trap;
+    DeuterosAtariVirtualVbl vbl{};
+    DeuterosAtariState0VirtualVideo video{};
+    DeuterosAtariFirstFrame first_frame{};
+    std::array<std::uint8_t, 4 * 0x18> slots{};
+    std::array<std::uint8_t, 0x3020> sprite_scratch{};
+    DeuterosAtariSpriteCache sprite_cache{};
+    std::vector<std::uint8_t> back_screen;
+    std::chrono::steady_clock::time_point next_tick;
+};
+
+DeuterosAtariNativeRuntime::DeuterosAtariNativeRuntime() = default;
+DeuterosAtariNativeRuntime::~DeuterosAtariNativeRuntime() = default;
+DeuterosAtariNativeRuntime::DeuterosAtariNativeRuntime(DeuterosAtariNativeRuntime&&) noexcept = default;
+DeuterosAtariNativeRuntime& DeuterosAtariNativeRuntime::operator=(DeuterosAtariNativeRuntime&&) noexcept = default;
+
+bool DeuterosAtariNativeRuntime::begin(std::span<const std::uint8_t> disk, std::uint64_t generation) {
+    if (snapshot_ || !generation || disk.size() != DeuterosAtariDisk::standard_size
+        || to_hex(sha256(disk)) != "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee")
+        return false;
+    const DeuterosAtariDisk source(disk);
+    const auto loader = source.read_sectors(2, 0, 1, 9);
+    if (to_hex(sha256(loader)) != "2489256511e857a4a1b20d413b4f869edaae1f4df7f62ce869e324cad40e81d7"
+        || loader[0x7f4] || loader[0x7f5] || loader[0x7f6] || loader[0x7f7]
+        || loader[0x7fc] || loader[0x7fd] || loader[0x7fe] || loader[0x7ff]
+        || to_hex(sha256(std::span(loader).subspan(0xc4, 0x5a))) !=
+            "d62d3c7cd2c46da645ec9977a051a2fb53dcaa830d4b4637f05dfa6d9ea5bdb1"
+        || to_hex(sha256(std::span(loader).subspan(0x60, 0x4a))) !=
+            "a5bec9d04daa8ce600add594f6325030acd2ad8535910dee62497da90d572c90")
+        return false;
+    const auto screen = read_deuteros_atari_physical_raw_range(disk, 0x9000, 0x7e00);
+    const auto game = read_deuteros_atari_physical_raw_range(disk, 0x4800, 0x4800);
+    if (!screen || !game || to_hex(sha256(*screen)) !=
+        "2be144afa368c55c33b34a4dd11acdbf19404880a2b6c669c0b4bf1503177dcc")
+        return false;
+    // The source sets A7 to $2478 and forwards the zero state word in D0.
+    const auto entry = project_deuteros_atari_state0_game_entry(*game, generation, 0, 0x2478);
+    if (!entry) return false;
+    // The virtual OS owns these buffers and never installs host vectors.
+    std::array<std::uint8_t, 16> vectors{};
+    const auto line_a = advance_deuteros_atari_state0_supexec(*game, *entry,
+        {generation, true, 0, 0x71100}, vectors);
+    if (!line_a) return false;
+    std::array<std::uint8_t, 16> line_a_memory{};
+    line_a_memory[9] = 0x07;
+    line_a_memory[10] = 0xd0;
+    line_a_memory[13] = 0x07;
+    line_a_memory[14] = 0xd1;
+    const auto clock = advance_deuteros_atari_state0_line_a(*game, *line_a,
+        {generation, true, line_a_memory});
+    if (!clock) return false;
+    // The virtual 200 Hz clock starts at zero when this runtime starts.
+    const auto interrupt = advance_deuteros_atari_state0_clock(*game, *clock, generation, true, 0);
+    if (!interrupt) return false;
+    DeuterosAtariVirtualInterruptMemory interrupt_memory{};
+    interrupt_memory.generation = generation;
+    const auto receipt = advance_deuteros_atari_state0_interrupt_service(*game, *interrupt,
+        interrupt_memory, true, {true, true});
+    if (!receipt) return false;
+    auto dispatch = advance_deuteros_atari_state0_initial_dispatch(*game, disk, *entry,
+        *interrupt, *receipt, 0);
+    if (!dispatch) return false;
+    auto payload = read_deuteros_atari_state0_initial_payload(*game, disk, *dispatch);
+    if (!payload) return false;
+    std::array<std::uint8_t, 0x3e6> sprite_workspace{};
+    std::copy_n(game->begin() + (0x16ee4 - 0x13200), sprite_workspace.size(), sprite_workspace.begin());
+    const auto sprites = advance_deuteros_atari_state0_initial_sprites(*game, *dispatch,
+        std::span(sprite_workspace).first(0x358));
+    if (!sprites) return false;
+    DeuterosAtariVirtualPaletteMemory palette_memory{};
+    palette_memory.generation = generation;
+    std::copy_n(game->begin() + 0x1e2e, palette_memory.objects.size(), palette_memory.objects.begin());
+    palette_memory.byte_14a8c = (*game)[0x188c];
+    palette_memory.flag_14a8d = (*game)[0x188d];
+    const auto palette_trap = advance_deuteros_atari_state0_palette_header(*payload, palette_memory);
+    if (!palette_trap) return false;
+    if (!complete_deuteros_atari_state0_palette_xbios6(*payload, *palette_trap, true, palette_memory))
+        return false;
+    // The queue and both screen buffers belong to the virtual display.
+    // Installing the callback does not deliver a VBL.
+    DeuterosAtariVirtualVbl vbl{generation, 0, 0x7d200, 0, 0};
+    const auto vbl_receipt = advance_deuteros_atari_state0_vbl(*game, *payload,
+        *palette_trap, true, 0, palette_memory, vbl);
+    if (!vbl_receipt) return false;
+    std::array<std::uint8_t, 4 * 0x18> slots{};
+    std::copy_n(palette_memory.objects.begin() + 2, slots.size(), slots.begin());
+    std::vector<std::uint8_t> back_screen(32000);
+    const auto counter = static_cast<std::uint16_t>(((*game)[0x2368] << 8U) | (*game)[0x2369]);
+    // The cold loader writes $b000 to $25f0 and $71100 to $25f4.
+    const auto first_frame = advance_deuteros_atari_state0_first_frame(*game, *payload,
+        *vbl_receipt, vbl, palette_memory, counter, 0xb000, 0x71100, 0xb000, slots, back_screen);
+    if (!first_frame) return false;
+    DeuterosAtariState0VirtualVideo video{};
+    video.generation = generation;
+    const auto vsync = advance_deuteros_atari_state0_setscreen(*game, *first_frame,
+        back_screen, true, video);
+    if (!vsync) return false;
+    const auto resume = complete_deuteros_atari_state0_vsync(*vsync, true, video);
+    if (!resume) return false;
+    auto frame = decode_atari_st_colour_frame(AtariStColourMode::low,
+        back_screen, palette_memory.display_palette);
+    if (!frame) return false;
+    auto state = std::make_unique<State>();
+    state->game = *game;
+    state->interrupt_memory = interrupt_memory;
+    state->sprite_workspace = sprite_workspace;
+    state->initial_payload = std::move(payload);
+    state->palette_memory = palette_memory;
+    state->palette_trap = *palette_trap;
+    state->vbl = vbl;
+    state->video = video;
+    state->first_frame = *first_frame;
+    state->slots = slots;
+    state->back_screen = std::move(back_screen);
+    state->front_screen.assign(screen->begin() + 32, screen->begin() + 32 + 32000);
+    state->next_tick = std::chrono::steady_clock::now() + std::chrono::milliseconds(20);
+    state_ = std::move(state);
+    snapshot_ = DeuterosAtariNativeRuntimeSnapshot{std::move(*frame), 1, *entry,
+        *resume, {0, (*game)[0x374]}};
+    return true;
+}
+
+bool DeuterosAtariNativeRuntime::advance() {
+    if (!state_ || !snapshot_ || !state_->initial_payload || snapshot_->sequence >= 42)
+        return false;
+    const auto now = std::chrono::steady_clock::now();
+    if (now < state_->next_tick) return false;
+    auto video = state_->video;
+    auto palette = state_->palette_memory;
+    auto slots = state_->slots;
+    auto sprites = state_->sprite_workspace;
+    const bool second = snapshot_->sequence == 1;
+    const bool fourth = snapshot_->sequence == 3;
+    const bool movement = snapshot_->sequence >= 4;
+    const bool front = second || fourth || (movement && (snapshot_->sequence & 1U));
+    auto scratch = state_->sprite_scratch;
+    auto cache = state_->sprite_cache;
+    auto screen = front ? state_->front_screen : state_->back_screen;
+    const auto tick = second
+        ? advance_deuteros_atari_state0_second_tick(state_->game, *state_->initial_payload,
+            video, palette, true, 1, 0xb000, 0x71100, 0x71100, slots, sprites, screen)
+        : movement
+            ? advance_deuteros_atari_state0_movement(state_->game, *state_->initial_payload,
+                video, static_cast<std::uint16_t>(snapshot_->sequence), 0xb000, 0x71100,
+                front ? 0x71100 : 0xb000, slots,
+                front ? state_->back_screen : state_->front_screen, screen, scratch, cache)
+        : fourth
+            ? advance_deuteros_atari_state0_fourth_tick(state_->game, *state_->initial_payload,
+                video, 0xb000, 0x71100, 0x71100, slots, state_->back_screen, screen, scratch, cache)
+            : advance_deuteros_atari_state0_third_tick(state_->game, *state_->initial_payload,
+                video, 2, 0xb000, 0x71100, 0xb000, slots, screen);
+    if (!tick) return false;
+    const auto vsync = movement
+        ? advance_deuteros_atari_state0_movement_setscreen(*tick, true, video)
+        : fourth ? advance_deuteros_atari_state0_fourth_setscreen(*tick, true, video)
+                 : advance_deuteros_atari_state0_tick_setscreen(*tick, true, video);
+    if (!vsync) return false;
+    const auto resume = complete_deuteros_atari_state0_vsync(*vsync, true, video);
+    if (!resume) return false;
+    auto frame = decode_atari_st_colour_frame(AtariStColourMode::low, screen, palette.display_palette);
+    if (!frame) return false;
+    if (front) state_->front_screen = std::move(screen);
+    else state_->back_screen = std::move(screen);
+    state_->video = video;
+    state_->palette_memory = palette;
+    state_->slots = slots;
+    state_->sprite_workspace = sprites;
+    state_->sprite_scratch = scratch;
+    state_->sprite_cache = cache;
+    snapshot_->frame = std::move(*frame);
+    snapshot_->sequence = tick->frame_counter;
+    snapshot_->stop_before_address = *resume;
+    // Virtual Vsync runs at 50 Hz. Drop backlog after a long host pause.
+    state_->next_tick += std::chrono::milliseconds(20);
+    if (state_->next_tick <= now) state_->next_tick = now + std::chrono::milliseconds(20);
+    return true;
+}
+
+bool DeuterosAtariNativeRuntime::observe_mouse_buttons(const bool left, const bool right) {
+    if (!snapshot_) return false;
+    const auto header = static_cast<std::uint8_t>(0xf8U | (left ? 2U : 0U) | (right ? 1U : 0U));
+    const auto buttons = project_deuteros_atari_mouse_buttons(header, snapshot_->mouse_buttons.flags_13574);
+    if (!buttons) return false;
+    snapshot_->mouse_buttons = *buttons;
+    return true;
+}
+
+const std::optional<DeuterosAtariNativeRuntimeSnapshot>&
+DeuterosAtariNativeRuntime::snapshot() const {
+    return snapshot_;
+}
+
+} // namespace eon

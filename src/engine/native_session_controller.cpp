@@ -643,6 +643,7 @@ NativeSessionController::drive_active_native_session(const std::uint32_t step_li
     case NativeSessionState::millennium_dos_title_handoff_boundary:
     case NativeSessionState::deuteros_amiga_title_stage_boundary:
     case NativeSessionState::deuteros_amiga_title_program_entry:
+    case NativeSessionState::deuteros_atari_bootstrap:
         break;
     default: {
         ActiveNativeSessionDriveResult result;
@@ -1001,19 +1002,18 @@ NativeSessionController::deuteros_atari_bootstrap_presentation() const {
     return runtime_.deuteros_atari_bootstrap_presentation();
 }
 
-bool NativeSessionController::begin_deuteros_atari_intro() {
-    return state_ == NativeSessionState::deuteros_atari_bootstrap && runtime_.begin_deuteros_atari_intro();
+bool NativeSessionController::begin_deuteros_atari_native() {
+    return state_ == NativeSessionState::deuteros_atari_bootstrap && runtime_.begin_deuteros_atari_native();
 }
 
-DeuterosAtariIntroHostDisposition NativeSessionController::submit_deuteros_atari_intro(
-    const DeuterosAtariIntroHostEventKind kind, const std::uint16_t key, const bool repeated) {
-    if (state_ != NativeSessionState::deuteros_atari_bootstrap) return DeuterosAtariIntroHostDisposition::rejected;
-    return runtime_.submit_deuteros_atari_intro(kind, key, repeated);
+bool NativeSessionController::observe_deuteros_atari_mouse_buttons(const bool left, const bool right) {
+    return state_ == NativeSessionState::deuteros_atari_bootstrap
+        && runtime_.observe_deuteros_atari_mouse_buttons(left, right);
 }
 
-std::optional<DeuterosAtariIntroRuntimeSnapshot> NativeSessionController::deuteros_atari_intro_snapshot() const {
+std::optional<DeuterosAtariNativeRuntimeSnapshot> NativeSessionController::deuteros_atari_native_snapshot() const {
     if (state_ != NativeSessionState::deuteros_atari_bootstrap) return std::nullopt;
-    return runtime_.deuteros_atari_intro_snapshot();
+    return runtime_.deuteros_atari_native_snapshot();
 }
 
 std::optional<MillenniumAmigaBootstrapPresentationSnapshot>

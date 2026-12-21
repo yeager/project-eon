@@ -651,17 +651,16 @@ LauncherRuntimeController::deuteros_atari_bootstrap_presentation() const {
     return coordinator_.deuteros_atari_bootstrap_presentation();
 }
 
-bool LauncherRuntimeController::begin_deuteros_atari_intro() {
-    return coordinator_.begin_deuteros_atari_intro();
+bool LauncherRuntimeController::begin_deuteros_atari_native() {
+    return coordinator_.begin_deuteros_atari_native();
 }
 
-DeuterosAtariIntroHostDisposition LauncherRuntimeController::submit_deuteros_atari_intro(
-    const DeuterosAtariIntroHostEventKind kind, const std::uint16_t key, const bool repeated) {
-    return coordinator_.submit_deuteros_atari_intro(kind, key, repeated);
+bool LauncherRuntimeController::observe_deuteros_atari_mouse_buttons(const bool left, const bool right) {
+    return coordinator_.observe_deuteros_atari_mouse_buttons(left, right);
 }
 
-std::optional<DeuterosAtariIntroRuntimeSnapshot> LauncherRuntimeController::deuteros_atari_intro_snapshot() const {
-    return coordinator_.deuteros_atari_intro_snapshot();
+std::optional<DeuterosAtariNativeRuntimeSnapshot> LauncherRuntimeController::deuteros_atari_native_snapshot() const {
+    return coordinator_.deuteros_atari_native_snapshot();
 }
 
 std::optional<MillenniumAmigaBootstrapPresentationSnapshot>
