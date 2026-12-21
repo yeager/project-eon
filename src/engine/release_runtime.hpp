@@ -3,6 +3,8 @@
 #include "engine/millennium_dos_post_gx_mcga_caller_return_eon.hpp"
 #include "engine/millennium_dos_eon_slot_store.hpp"
 #include "engine/millennium_dos_f4_label_presentation.hpp"
+#include "engine/millennium_dos_home_order_text.hpp"
+#include "engine/millennium_dos_home_order_inline.hpp"
 #include "engine/millennium_dos_colony_list_service.hpp"
 
 #include "launcher.hpp"
@@ -2438,6 +2440,8 @@ private:
         millennium_dos_virtual_vga_eon_compatibility_;
     std::optional<MillenniumDosF4LabelPresentation> millennium_dos_research_presentation_;
     std::optional<MillenniumDosColonyListCursor> millennium_dos_colony_list_;
+    std::optional<MillenniumDosHomeOrderTextCursor> millennium_dos_home_order_text_;
+    std::optional<MillenniumDosHomeOrderInlineCursor> millennium_dos_home_order_inline_;
     std::shared_ptr<MillenniumDosResearchDebitAnimation> millennium_dos_research_debit_animation_;
     struct MillenniumDosResearchSavedScreen {
         std::uint64_t generation = 0;

@@ -4,10 +4,13 @@
 #include "engine/millennium_dos_research_object_entry.hpp"
 #include "engine/millennium_dos_research_screen_save_host.hpp"
 #include "engine/millennium_dos_research_screen_finish.hpp"
+#include "engine/millennium_dos_research_object_map_return.hpp"
 #include "engine/millennium_dos_map_target_screen.hpp"
 #include "engine/millennium_dos_map_target_return.hpp"
 #include "engine/millennium_dos_target_confirmation.hpp"
 #include "engine/millennium_dos_home_order_redraw.hpp"
+#include "engine/millennium_dos_home_order_text_presentation.hpp"
+#include "engine/millennium_dos_research_object_list_schedule.hpp"
 #include "engine/millennium_dos_colony_panel_setup.hpp"
 #include "engine/millennium_dos_colony_panel_release.hpp"
 #include "engine/millennium_dos_colony_panel_rectangle.hpp"
@@ -1040,6 +1043,8 @@ void ReleaseRuntimeCoordinator::reset() {
     millennium_dos_title_int15_eon_no_cassette_.reset();
     millennium_dos_virtual_vga_eon_compatibility_.reset();
     millennium_dos_research_presentation_.reset();
+    millennium_dos_home_order_text_.reset();
+    millennium_dos_home_order_inline_.reset();
     millennium_dos_research_debit_animation_.reset();
     millennium_dos_research_saved_screen_.reset();
     millennium_dos_industry_input_released_generation_.reset();
@@ -5475,6 +5480,13 @@ ReleaseRuntimeCoordinator::millennium_dos_f4_label_presentation() const {
     const auto& sequence = millennium_dos_native_process_->post_gx_sequence();
     if (!sequence || sequence->generation != active_runtime_generation_ || !sequence->eon_owned
         || sequence->original_execution_observed) return std::nullopt;
+    if (millennium_dos_home_order_text_
+        && millennium_dos_home_order_text_->stream.generation == sequence->generation
+        && sequence->next_instruction == 0x067b
+        && sequence->helper_segment == millennium_dos_home_order_text_->stream.helper_segment
+        && sequence->helper_offset == millennium_dos_home_order_text_->stream.helper_offset)
+        return millennium_dos_home_order_text_presentation(
+            *millennium_dos_home_order_text_, millennium_dos_->admitted_game_text);
     if (sequence->secondary_assignment_warning_active
         && (sequence->next_instruction == 0x832c || sequence->next_instruction == 0x8332
             || sequence->next_instruction == 0x8335)) {
@@ -13908,6 +13920,119 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && ((process->post_gx_sequence->next_instruction == 0xaec5
+                                    && !process->post_gx_sequence->next_target)
+                                || (millennium_dos_home_order_inline_
+                                    && process->post_gx_sequence->next_instruction == 0x067b))) {
+                            if (!native_runtime_memory_ || !active_media_
+                                || !process->startup_allocations_eon_checkpoint
+                                || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                result.error = "Home order inline lacks owned services"; return result;
+                            }
+                            const auto& sequence = *process->post_gx_sequence;
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !driver || !text.mode_file_int93_vector_installed_by_eon) {
+                                result.error = "Home order inline lacks admitted media"; return result;
+                            }
+                            auto memory = *native_runtime_memory_;
+                            auto cursor = millennium_dos_home_order_inline_;
+                            auto next = sequence;
+                            if (sequence.next_instruction == 0xaec5) {
+                                if (cursor) { result.error = "Home order inline is already active"; return result; }
+                                cursor = begin_millennium_dos_home_order_inline(*game, memory, sequence);
+                                if (!cursor) { result.error = "Home order inline entry is detached"; return result; }
+                                next = cursor->stream;
+                            } else {
+                                if (!cursor || cursor->stream.generation != sequence.generation
+                                    || cursor->stream.game_segment != sequence.game_segment
+                                    || cursor->stream.helper_segment != sequence.helper_segment
+                                    || cursor->stream.helper_offset != sequence.helper_offset) {
+                                    result.error = "Home order inline stream is detached"; return result;
+                                }
+                                const auto step = advance_millennium_dos_home_order_inline(*game, *driver, memory,
+                                    millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),
+                                    text.mode_file_int93_handler_segment, *cursor);
+                                if (!step.result.accepted) { result.error = step.result.error; return result; }
+                                if (!step.result.effects.effects.empty()) {
+                                    const auto applied = memory.apply(step.result.effects);
+                                    if (!applied.accepted) { result.error = applied.error; return result; }
+                                }
+                                next = step.result.checkpoint;
+                                if (step.complete) cursor.reset();
+                                else cursor = step.cursor;
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            millennium_dos_home_order_inline_ = std::move(cursor);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && ((process->post_gx_sequence->next_instruction == 0xaebd
+                                && (process->post_gx_sequence->next_target == 0x0666
+                                    || !process->post_gx_sequence->next_target))
+                                || (millennium_dos_home_order_text_
+                                    && process->post_gx_sequence->next_instruction == 0x067b))) {
+                            if (!native_runtime_memory_ || !active_media_
+                                || !process->startup_allocations_eon_checkpoint
+                                || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                result.error = "Home order text lacks owned services"; return result;
+                            }
+                            const auto& sequence = *process->post_gx_sequence;
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto bank = active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !bank || !driver || !text.mode_file_int93_vector_installed_by_eon) {
+                                result.error = "Home order text lacks admitted media"; return result;
+                            }
+                            auto memory = *native_runtime_memory_;
+                            auto cursor = millennium_dos_home_order_text_;
+                            auto next = sequence;
+                            if (sequence.next_instruction == 0xaebd && !sequence.next_target) {
+                                if (cursor) { result.error = "Home order name has an active stream"; return result; }
+                                const auto name = begin_millennium_dos_home_order_name(*game, *bank, memory, sequence);
+                                if (!name.accepted) { result.error = name.error; return result; }
+                                const auto applied = memory.apply(name.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                const auto started = begin_millennium_dos_home_order_text(*game, *bank, memory, name.checkpoint);
+                                if (!started) { result.error = "Home order name stream is detached"; return result; }
+                                cursor = *started; next = cursor->stream;
+                            } else if (sequence.next_instruction == 0xaebd) {
+                                if (cursor) { result.error = "Home order text is already active"; return result; }
+                                const auto start = start_millennium_dos_home_order_text(*game, *bank, memory, sequence);
+                                if (!start.result.accepted) { result.error = start.result.error; return result; }
+                                const auto applied = memory.apply(start.result.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                cursor = start.cursor; next = start.result.checkpoint;
+                            } else {
+                                if (!cursor || cursor->stream.generation != sequence.generation
+                                    || cursor->stream.game_segment != sequence.game_segment
+                                    || cursor->stream.helper_segment != sequence.helper_segment
+                                    || cursor->stream.helper_offset != sequence.helper_offset) {
+                                    result.error = "Home order text stream is detached"; return result;
+                                }
+                                const auto step = advance_millennium_dos_home_order_text(*game, *bank, *driver,
+                                    memory, millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),
+                                    text.mode_file_int93_handler_segment, *cursor);
+                                if (!step.result.accepted) { result.error = step.result.error; return result; }
+                                if (!step.result.effects.effects.empty()) {
+                                    const auto applied = memory.apply(step.result.effects);
+                                    if (!applied.accepted) { result.error = applied.error; return result; }
+                                }
+                                next = step.result.checkpoint;
+                                if (step.complete) cursor.reset();
+                                else cursor = step.cursor;
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            millennium_dos_home_order_text_ = std::move(cursor);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
                             && process->post_gx_sequence->next_instruction == 0x76e8
                             && process->post_gx_sequence->next_target == 0xb145) {
                             if (!native_runtime_memory_ || !active_media_) {
@@ -13987,6 +14112,134 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto applied = memory.apply(next.effects);
                             if (!applied.accepted) { result.error = applied.error; return result; }
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->cx == 0xb01b
+                            && process->post_gx_sequence->f4_draw.call == MillenniumDosF4DrawCall::complete
+                            && process->post_gx_sequence->f4_draw.index == 39
+                            && (process->post_gx_sequence->next_instruction == 0x75f3
+                                || process->post_gx_sequence->next_instruction == 0x067b
+                                || process->post_gx_sequence->next_instruction == 0x76e9
+                                || process->post_gx_sequence->next_instruction == 0x76ef)) {
+                            if (!native_runtime_memory_ || !active_media_
+                                || !process->startup_allocations_eon_checkpoint
+                                || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                result.error = "Research map return lacks owned services"; return result;
+                            }
+                            const auto& sequence = *process->post_gx_sequence;
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !driver || !text.mode_file_int93_vector_installed_by_eon) {
+                                result.error = "Research map return lacks admitted media"; return result;
+                            }
+                            auto memory = *native_runtime_memory_;
+                            auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
+                            auto next = sequence;
+                            if (sequence.next_instruction == 0x76e9) {
+                                const auto wait = wait_millennium_dos_research_object_map_return(
+                                    *game, sequence, memory, millennium_dos_mouse_state_);
+                                if (!wait) { result.error = "Research map wait is detached"; return result; }
+                                next = *wait;
+                            } else if (sequence.next_instruction == 0x76ef) {
+                                const auto finish = finish_millennium_dos_research_object_map_return(*game, sequence, memory);
+                                if (!finish) { result.error = "Research map cursor return is detached"; return result; }
+                                next = *finish;
+                            } else {
+                                const auto step = sequence.next_instruction == 0x75f3
+                                    ? begin_millennium_dos_research_object_map_return(*game, sequence, memory)
+                                    : advance_millennium_dos_research_object_map_stream(*game, sequence, memory,
+                                        *driver, text.mode_file_int93_handler_segment, &vga.checkpoint());
+                                if (!step.accepted) { result.error = step.error; return result; }
+                                if (!step.effects.effects.empty()) {
+                                    const auto applied = memory.apply(step.effects);
+                                    if (!applied.accepted) { result.error = applied.error; return result; }
+                                }
+                                next = step.checkpoint;
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->next_instruction == 0xb060
+                            && process->post_gx_sequence->next_target == 0x9dd5) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Research object list lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Research object list lacks admitted game"; return result; }
+                            const auto& sequence = *process->post_gx_sequence;
+                            const auto begin = begin_millennium_dos_research_object_list(*game, sequence, *native_runtime_memory_);
+                            if (!begin.accepted) { result.error = "Research object list prefix is detached"; return result; }
+                            auto next = sequence;
+                            auto effects = begin.effects;
+                            if (!schedule_millennium_dos_research_object_list(next, begin.cursor, *native_runtime_memory_, effects)) {
+                                result.error = "Research object list stream is detached"; return result;
+                            }
+                            auto memory = *native_runtime_memory_;
+                            const auto applied = memory.apply(effects);
+                            if (!applied.accepted) { result.error = applied.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->next_instruction == 0x9ea6
+                            && process->post_gx_sequence->next_target == 0x0b76
+                            && native_runtime_memory_
+                            && native_runtime_memory_->read_dos_owned_byte(process->post_gx_sequence->game_segment, 0xda13) == 5) {
+                            if (!active_media_ || !millennium_dos_mouse_state_ || millennium_dos_mouse_state_->buttons) {
+                                result.boundary_reached = true; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Research object wait lacks admitted game"; return result; }
+                            const auto& sequence = *process->post_gx_sequence;
+                            const auto draw = advance_millennium_dos_research_object_list_rows(
+                                *game, *native_runtime_memory_, sequence.f4_draw, 0x0b76, 0x9ea6);
+                            if (!draw.accepted) { result.error = "Research object wait is detached"; return result; }
+                            auto next = sequence;
+                            auto effects = draw.effects;
+                            if (!schedule_millennium_dos_research_object_list(next, draw.cursor, *native_runtime_memory_, effects)) {
+                                result.error = "Research object return is detached"; return result;
+                            }
+                            auto memory = *native_runtime_memory_;
+                            const auto applied = memory.apply(effects);
+                            if (!applied.accepted) { result.error = applied.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->next_instruction == 0x067b
+                            && process->post_gx_sequence->next_target == 0x05f7
+                            && !process->post_gx_sequence->stream_call_depth && native_runtime_memory_
+                            && process->post_gx_sequence->helper_segment
+                            && process->post_gx_sequence->f4_draw.segment == process->post_gx_sequence->game_segment
+                            && process->post_gx_sequence->ax == process->post_gx_sequence->f4_draw.argument
+                            && (process->post_gx_sequence->f4_draw.return_instruction == 0x9e30
+                                || process->post_gx_sequence->f4_draw.return_instruction == 0x9e3f
+                                || process->post_gx_sequence->f4_draw.return_instruction == 0x9e7b
+                                || process->post_gx_sequence->f4_draw.return_instruction == 0x9e7f)
+                            && native_runtime_memory_->read_dos_owned_byte(process->post_gx_sequence->game_segment, 0xda13) == 5
+                            && native_runtime_memory_->read_dos_owned_byte(process->post_gx_sequence->helper_segment,
+                                process->post_gx_sequence->helper_offset) == 0) {
+                            if (!active_media_) { result.error = "Research object stream lacks media"; return result; }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Research object stream lacks admitted game"; return result; }
+                            const auto resumed = resume_millennium_dos_research_object_list_stream(
+                                *game, *process->post_gx_sequence, *native_runtime_memory_);
+                            if (!resumed.accepted) { result.error = resumed.error; return result; }
+                            auto memory = *native_runtime_memory_;
+                            const auto applied = memory.apply(resumed.effects);
+                            if (!applied.accepted) { result.error = applied.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(resumed.checkpoint); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }
                             *native_runtime_memory_ = std::move(memory);
                             result.boundary_reached = true; return result;

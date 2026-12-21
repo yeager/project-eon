@@ -20019,3 +20019,11 @@ The $22bca/0x94 span hashes to
 With $137f6 nonzero the bounded numeric formatter reads $1378e and
 the position at $22bae. The continuous test selects two Research grid
 cells and delivers 52 VBL ticks after advancing Time.
+
+The English DOS Research-object list enters at $b060 and draws its
+mode-five records through $9dd5. The bounded row test checks the original
+bank and the $9ea6 input wait. The $b063 return clears the hit list
+through $75f3 and $0666 before waiting at $76e9. Cursor restoration
+returns through $76ef to $d3d8. The source tests cover these boundaries
+with supplied owned state. A complete interactive Research-object
+session remains unverified.

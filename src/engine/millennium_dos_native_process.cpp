@@ -19,6 +19,75 @@ constexpr std::uint16_t gx_post_mode_read_site = 0xd388;
 constexpr std::uint16_t gx_mode_byte_address = 0xda05;
 }
 
+namespace detail {
+// The home-order host commits the order and $ae89 prefix together. The
+// two $0666 calls retain their caller's registers and return at different
+// addresses. Keep these returns separate from the generic map text loop.
+bool is_millennium_dos_home_order_text_transition(
+    const MillenniumDosPostGxSequenceCheckpoint& prior,
+    const MillenniumDosPostGxSequenceCheckpoint& next) {
+    if (!prior.generation || !prior.game_segment || next.generation != prior.generation
+        || next.game_segment != prior.game_segment || !prior.eon_owned || !next.eon_owned
+        || prior.original_execution_observed || next.original_execution_observed
+        || !prior.map_navigation || !next.map_navigation || prior.stream_call_depth
+        || next.stream_call_depth || prior.stream_return_frames != next.stream_return_frames)
+        return false;
+    const auto object = [](std::uint16_t si) {
+        return si >= 4 && (si - 4U) % 0x50U == 0 && (si - 4U) / 0x50U < 32;
+    };
+    const auto category = [](std::uint16_t cx) {
+        return (cx >> 8U) == 0x0e && (cx & 0xffU) >= 8 && (cx & 0xffU) < 46;
+    };
+    const auto no_stream = [](const auto& s) {
+        return !s.helper_segment && !s.helper_offset && !s.remaining;
+    };
+    if (prior.next_instruction == 0x76e8 && prior.next_target == 0xb145 && prior.cx == 0xb145)
+        return no_stream(prior) && no_stream(next) && next.next_instruction == 0xaebd
+            && next.next_target == 0x0666 && next.ax == 0x3b && object(next.si) && category(next.cx);
+    if (!object(prior.si) || !category(prior.cx) || next.si != prior.si || next.cx != prior.cx)
+        return false;
+    if ((prior.next_instruction == 0xaebd || prior.next_instruction == 0xaec5)
+        && prior.next_target == 0x0666 && no_stream(prior)) {
+        const unsigned start = prior.next_instruction == 0xaebd && prior.ax == 0x3b ? 0x5a5U
+            : prior.next_instruction == 0xaec5 && prior.ax == 0x42 ? 0x5cfU
+            : prior.next_instruction == 0xaec5 && prior.ax == 0x47 ? 0x5fbU : 0U;
+        return start && next.next_instruction == 0x067b && next.next_target == 0x05f7
+            && next.helper_segment && next.helper_offset == start && next.remaining == 1
+            && next.ax == prior.ax;
+    }
+    if (prior.next_instruction == 0x067b && prior.next_target == 0x05f7
+        && prior.helper_segment && prior.remaining == 1 && no_stream(next) && next.ax == prior.ax
+        && !next.next_target) {
+        if (prior.ax == 0x3b && prior.helper_offset == 0x5b2)
+            return next.next_instruction == 0xaebd;
+        if ((prior.ax == 0x42 && prior.helper_offset == 0x5d5)
+            || (prior.ax == 0x47 && prior.helper_offset == 0x604))
+            return next.next_instruction == 0xaec5;
+    }
+    // $05c2 takes the return address as the inline stream pointer. Its
+    // terminator advances that address to $aecf before the caller resumes.
+    const bool name_return = prior.ax == 0x42 || prior.ax == 0x47;
+    if (prior.next_instruction == 0xaec5 && !prior.next_target && name_return
+        && no_stream(prior) && next.next_instruction == 0x067b && next.next_target == 0x05f7
+        && next.helper_segment == prior.game_segment && next.helper_offset == 0xaecb
+        && next.remaining == 1 && next.ax == prior.ax) return true;
+    if (prior.next_instruction == 0x067b && prior.next_target == 0x05f7 && name_return
+        && prior.helper_segment == prior.game_segment && prior.remaining == 1 && next.ax == prior.ax) {
+        if (prior.helper_offset == 0xaece && no_stream(next))
+            return next.next_instruction == 0xaecf && !next.next_target;
+        if (prior.helper_offset == 0xaecb || prior.helper_offset == 0xaecc) {
+            const auto offset = static_cast<std::uint16_t>(prior.helper_offset == 0xaecb ? 0xaecc : 0xaece);
+            return next.next_instruction == 0x067b && next.next_target == 0x05f7
+                && next.helper_segment == prior.helper_segment && next.helper_offset == offset
+                && next.remaining == 1;
+        }
+    }
+    return prior.next_instruction == 0xaebd && !prior.next_target && prior.ax == 0x3b
+        && no_stream(prior) && no_stream(next) && next.next_instruction == 0xaec5
+        && next.next_target == 0x0666 && (next.ax == 0x42 || next.ax == 0x47);
+}
+} // namespace detail
+
 MillenniumDosNativeProcess::MillenniumDosNativeProcess(
     const std::span<const std::uint8_t> game_executable)
     : game_executable_(game_executable) {
@@ -1837,10 +1906,19 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         && (is_millennium_dos_file_error_transition(*post_gx_sequence_, checkpoint)
             || is_millennium_dos_colony_panel_transition(*post_gx_sequence_, checkpoint)
             || is_millennium_dos_industry_panel_prefix_transition(*post_gx_sequence_, checkpoint)
-            || is_millennium_dos_industry_panel_detail_transition(*post_gx_sequence_, checkpoint))) {
+            || is_millennium_dos_industry_panel_detail_transition(*post_gx_sequence_, checkpoint)
+            || detail::is_millennium_dos_home_order_text_transition(*post_gx_sequence_, checkpoint))) {
         post_gx_sequence_ = checkpoint;
         return;
     }
+    // Do not admit detached steps in the inline home-order stream through
+    // the more general $05f7 progression below.
+    if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_
+        && post_gx_sequence_->next_instruction == 0x067b && post_gx_sequence_->next_target == 0x05f7
+        && post_gx_sequence_->map_navigation && (post_gx_sequence_->ax == 0x42 || post_gx_sequence_->ax == 0x47)
+        && post_gx_sequence_->helper_segment == post_gx_sequence_->game_segment
+        && post_gx_sequence_->helper_offset >= 0xaecb && post_gx_sequence_->helper_offset <= 0xaece)
+        throw std::runtime_error("Rejected detached home-order inline stream");
     if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_
         && checkpoint.generation == post_gx_sequence_->generation
         && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned
