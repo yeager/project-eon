@@ -1,0 +1,70 @@
+#pragma once
+
+#include "engine/millennium_dos_target_preview.hpp"
+
+namespace eon {
+
+// Relative near-call stack rooted in the executed $d3d5 CALL. No absolute
+// SS:SP or historical stack bytes are asserted by this Eon-owned frame.
+class MillenniumDosMapTargetStack final {
+public:
+    [[nodiscard]] static std::optional<MillenniumDosMapTargetStack> begin(
+        std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& caller,
+        const NativeRuntimeMemory& memory) {
+        const auto entered = dispatch_millennium_dos_game_state(game, caller, memory);
+        if (!entered.accepted || entered.checkpoint.next_instruction != 0x760f
+            || entered.checkpoint.next_target != 0x7610) return std::nullopt;
+        MillenniumDosMapTargetStack frame;
+        frame.checkpoint_ = entered.checkpoint;
+        frame.words_.push_back(0xd3d8);
+        return frame;
+    }
+
+    [[nodiscard]] const MillenniumDosPostGxSequenceCheckpoint& checkpoint() const { return checkpoint_; }
+    [[nodiscard]] std::span<const std::uint16_t> words() const { return words_; }
+
+    // The map routine balances DS/SI before $76cf. The callback's zero
+    // argument remains above the original caller return at $b88e.
+    [[nodiscard]] bool dispatch_target(std::span<const std::uint8_t> game,
+        NativeRuntimeMemory& memory, const MillenniumDosVirtualVgaEonCheckpoint& vga,
+        MillenniumDosMouseState mouse) {
+        if (words_.size() != 1 || words_.back() != 0xd3d8
+            || checkpoint_.next_instruction != 0x760f || checkpoint_.next_target != 0x7610)
+            return false;
+        auto scratch = memory;
+        const auto click = advance_millennium_dos_map_input_idle(game, checkpoint_, scratch, mouse);
+        if (!click.accepted || click.checkpoint.next_instruction != 0x76dc
+            || click.checkpoint.next_target != 0x0bd7 || click.checkpoint.cx != 0xb886) return false;
+        if (!click.effects.effects.empty() && !scratch.apply(click.effects).accepted) return false;
+        const auto hide = draw_millennium_dos_status_cursor(game, click.checkpoint, scratch, vga);
+        if (!hide.accepted || hide.checkpoint.next_instruction != 0x76e5
+            || hide.checkpoint.next_target != 0xd104) return false;
+        if (!hide.effects.effects.empty() && !scratch.apply(hide.effects).accepted) return false;
+        const auto video = prepare_millennium_dos_status_video_request(game, hide.checkpoint, scratch);
+        if (!video.accepted || !validate_millennium_dos_target_callback(game, video.checkpoint, scratch))
+            return false;
+        if (!video.effects.effects.empty() && !scratch.apply(video.effects).accepted) return false;
+        auto words = words_;
+        words.push_back(0x76e9); // $76da
+        words.push_back(0xb886); // $76db
+        words.push_back(0x76df); // CALL $0bd7
+        words.pop_back();       // cursor return
+        words.push_back(0x76e8); // CALL $d104
+        words.pop_back();       // video return
+        words.pop_back();       // $76e8 RET to $b886
+        words.push_back(0);     // $b886 XOR AX; $b88d PUSH AX
+        auto next = video.checkpoint;
+        next.ax = 0; next.next_instruction = 0xb88e; next.next_target = 0x4bf7;
+        memory = std::move(scratch);
+        words_ = std::move(words);
+        checkpoint_ = next;
+        return true;
+    }
+
+private:
+    MillenniumDosMapTargetStack() = default;
+    MillenniumDosPostGxSequenceCheckpoint checkpoint_;
+    std::vector<std::uint16_t> words_;
+};
+
+} // namespace eon

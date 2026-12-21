@@ -1,6 +1,7 @@
 #include "engine/millennium_dos_post_gx_table_call_eon.hpp"
 #include "engine/millennium_dos_virtual_vga_eon_compatibility.hpp"
 #include "engine/millennium_dos_target_dispatch.hpp"
+#include "engine/millennium_dos_map_target_stack.hpp"
 #include "data/zip_archive.hpp"
 #include <cassert>
 #include <filesystem>
@@ -98,6 +99,40 @@ int main(int argc, char** argv) {
     assert(transaction_memory.read_dos_owned_byte(0x6000, 0x103) == 0);
     assert(transaction_memory.read_dos_owned_byte(0x6000, 0x104) == 0xe9);
     assert(transaction_memory.read_dos_owned_byte(cs, 0x07d8) == 0);
+    auto frame_memory = memory;
+    NativeRuntimeEffectBatch frame_setup{"target-map-frame-fixture", true, {}};
+    const auto frame_put = [&](std::uint16_t segment, unsigned at, std::uint8_t value) {
+        frame_setup.effects.push_back({frame_setup.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, segment, at}, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian, value});
+    };
+    for (const auto& [start, count] : {std::pair{0xd3d5U, 3U}, {0x7601U, 0x0fU}})
+        for (unsigned i = 0; i < count; ++i) frame_put(cs, start + i, (*game)[start - 0x100U + i]);
+    frame_put(cs, 0xda1e, 0); frame_put(cs, 0x75af, 0x10); frame_put(cs, 0x75b0, 0x76);
+    for (unsigned i = 0; i < 10; ++i) frame_put(0x6000, 0x1f6U + i, 0);
+    assert(frame_memory.apply(frame_setup).accepted);
+    auto caller = transaction_prior;
+    caller.next_instruction = 0xd3d5; caller.next_target = 0x7601;
+    auto symbolic_memory = frame_memory;
+    auto symbolic = MillenniumDosMapTargetStack::begin(*game, caller, symbolic_memory);
+    assert(symbolic && symbolic->words().size() == 1 && symbolic->words()[0] == 0xd3d8);
+    const auto symbolic_revision = symbolic_memory.revision();
+    assert(!symbolic->dispatch_target(*game, symbolic_memory, bad_vga, {0x80, 0x7e, 1}));
+    assert(symbolic_memory.revision() == symbolic_revision && symbolic->words().size() == 1);
+    assert(symbolic->dispatch_target(*game, symbolic_memory, vga, {0x80, 0x7e, 1}));
+    assert(symbolic->checkpoint().next_instruction == 0xb88e && symbolic->checkpoint().next_target == 0x4bf7);
+    assert(symbolic->words().size() == 3 && symbolic->words()[0] == 0xd3d8
+        && symbolic->words()[1] == 0x76e9 && symbolic->words()[2] == 0);
+    assert(!symbolic->dispatch_target(*game, symbolic_memory, vga, {0x80, 0x7e, 1}));
+    assert(!MillenniumDosMapTargetStack::begin(*game, transaction_prior, symbolic_memory));
+    const auto map_sp = begin_millennium_dos_map_input_stack(*game, caller, frame_memory, 0x6000, 0x200);
+    assert(map_sp && *map_sp == 0x1fe);
+    const auto framed = dispatch_millennium_dos_target_map_frame(*game, transaction_prior, frame_memory,
+        vga, {0x80, 0x7e, 1}, 0x6000, *map_sp);
+    assert(framed.accepted && framed.stack_pointer == 0x1fa);
+    assert(frame_memory.read_dos_owned_byte(0x6000, 0x1fa) == 0);
+    assert(frame_memory.read_dos_owned_byte(0x6000, 0x1fe) == 0xd8);
+    assert(frame_memory.read_dos_owned_byte(0x6000, 0x1ff) == 0xd3);
     const auto hidden_result = draw_millennium_dos_status_cursor(*game, clicked, memory, vga);
     assert(hidden_result.accepted && hidden_result.checkpoint.next_instruction == 0x76e5
         && hidden_result.checkpoint.next_target == 0xd104 && hidden_result.effects.effects.size() == 129);

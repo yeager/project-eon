@@ -67,6 +67,22 @@ namespace eon {
     out.accepted = true; out.error.clear(); return out;
 }
 
+// Validate the selected callback before its source-defined PUSH AX.
+[[nodiscard]] inline bool validate_millennium_dos_target_callback(
+    std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& prior,
+    const NativeRuntimeMemory& memory) {
+    if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
+        || !prior.map_navigation || prior.next_instruction != 0x76e8 || prior.next_target != 0xb886
+        || game.size() != 54391 || to_hex(sha256(game))
+            != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return false;
+    const auto byte = [&](unsigned at) { return memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(at)); };
+    for (const auto& [start, count] : {std::pair{0xb86eU, 0x20U}, {0x76d7U, 0x12U}})
+        for (unsigned i = 0; i < count; ++i)
+            if (byte(start + i) != game[start - 0x100U + i]) return false;
+    return byte(0x75ac) == 0x6e && byte(0x75ad) == 0xb8 && byte(0x75ae) == 3
+        && byte(0xda13) == 1 && byte(0xda1e) == 0;
+}
+
 // $76e5 dispatches the selected callback. The caller must own the real
 // stack and hit-dispatch receipt. $b886 pushes zero at $b88d.
 [[nodiscard]] inline MillenniumDosPostGxSequenceResult enter_millennium_dos_target_callback(
@@ -74,17 +90,9 @@ namespace eon {
     const NativeRuntimeMemory& memory, std::uint16_t ss, std::uint16_t sp) {
     MillenniumDosPostGxSequenceResult out;
     out.error = "Target callback requires its owned dispatch and stack";
-    if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
-        || !prior.map_navigation || prior.next_instruction != 0x76e8 || prior.next_target != 0xb886
-        || !ss || sp < 2 || game.size() != 54391 || to_hex(sha256(game))
-            != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return out;
-    const auto byte = [&](unsigned at) { return memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(at)); };
-    for (const auto& [start, count] : {std::pair{0xb86eU, 0x20U}, {0x76d7U, 0x12U}})
-        for (unsigned i = 0; i < count; ++i)
-            if (byte(start + i) != game[start - 0x100U + i]) return out;
-    if (byte(0x75ac) != 0x6e || byte(0x75ad) != 0xb8 || byte(0x75ae) != 3
-        || byte(0xda13) != 1 || byte(0xda1e) != 0 || !memory.read_dos_owned_byte(ss, sp - 2U)
-        || !memory.read_dos_owned_byte(ss, sp - 1U)) return out;
+    if (!validate_millennium_dos_target_callback(game, prior, memory) || !ss || sp < 2
+        || !memory.read_dos_owned_byte(ss, sp - 2U) || !memory.read_dos_owned_byte(ss, sp - 1U))
+        return out;
     out.effects = {"millennium-target-callback-frame-" + std::to_string(memory.revision()), true, {{1,
         {NativeRuntimeAddressSpace::dos_segmented, ss, static_cast<std::uint16_t>(sp - 2U)},
         MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, 0}}};
