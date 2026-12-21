@@ -1071,6 +1071,20 @@ if(BUILD_TESTING)
         "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip"
         "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 2 of 2).zip")
     set_tests_properties(deuteros-atari-game-ram-vbl PROPERTIES SKIP_RETURN_CODE 77)
+    foreach(text_kind IN ITEMS glyph commands)
+        set(text_target "eon-deuteros-atari-startup-text-${text_kind}-test")
+        add_executable("${text_target}"
+            "tests/deuteros_atari_startup_text_${text_kind}_test.cpp"
+            src/data/sha256.cpp)
+        target_include_directories("${text_target}" PRIVATE src)
+        add_test(NAME "deuteros-atari-startup-text-${text_kind}"
+            COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_deuteros_atari_startup_text.py"
+                "$<TARGET_FILE:${text_target}>"
+                "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip"
+                "${text_kind}")
+        set_tests_properties("deuteros-atari-startup-text-${text_kind}" PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
     add_executable(eon-deuteros-atari-startup-ikbd-poll-test
         tests/deuteros_atari_startup_ikbd_poll_test.cpp
         src/data/deuteros_atari_boot.cpp src/data/zip_archive.cpp src/data/sha256.cpp)

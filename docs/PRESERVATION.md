@@ -20798,3 +20798,16 @@ nibble-encoded source for Straker. Its source SHA-256 is
 The shared character tables at $7aede and $7aeee are verified with the
 same bounds as the Jackson entry. The presentation key is
 `deuteros.amiga.research.status-straker`.
+
+The Deuteros Atari ST intro text projection covers the opaque, single-height
+glyph service at $17ba0, the indexed command service at $17b18, and the
+compressed string service at $17ebe. The intro at $b000 has SHA-256
+`9e46e07edcfd2c2058fc44bfc949a1e98f584919ebad29942f3f28d1bd1f542b`.
+The original disk image SHA-256 is
+`aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee`.
+The independent 68000 checks match 768 glyph cases with transcript SHA-256
+`726ef112c90a7f18eeec6cd28cf487f28c09a09001219101ae179c52c47deefd`
+and the first indexed string plus six compressed strings with transcript
+SHA-256 `e18f8b59d69664491966920f437cd901bb3b7ce8fd20c91c22615bdf5a355b30`.
+These bounded projections return staged writes. Their live startup invocation
+and other text modes remain unverified.
