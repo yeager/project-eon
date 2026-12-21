@@ -126,8 +126,10 @@ source-bound English, French and German labels with localized presentation.
 The bounded indexed path also renders the verified one-team status. Other
 indexed status labels remain separate boundaries.
 The live empty-status Production return reaches Earth City navigation and
-reopens Time after host VBL delivery. A complete production cycle remains
-unverified. The live Research test reaches progress 100, updates bounded
+reopens Time after host VBL delivery. The live Production order test also
+selects project 6 for team 2, checks its indexed status graphic and returns
+the team to its bay. A complete production cycle remains unverified.
+The live Research test reaches progress 100, updates bounded
 resource stocks, and returns to Production navigation.
 The live title VBL path admits a source-bound clock prefix and its mode
 dispatch when its prerequisites hold. The mode-15 countdown can advance
