@@ -12,16 +12,17 @@ MillenniumDosSibmSamplePlaybackAdmission prepare_millennium_dos_sibm_sample_play
     const NativeRuntimeMemory& memory, const std::uint8_t prior_port_61, const std::uint8_t voice_index) {
     MillenniumDosSibmSamplePlaybackAdmission result;
     result.error = "SIBM playback requires an admitted driver and voice";
-    if (!generation || !driver_segment || (voice_index != 1 && voice_index != 2)
-        || driver.size() != 2871 || voc.size() != (voice_index == 1 ? 771U : 514U)
+    if (!generation || !driver_segment || (voice_index != 1 && voice_index != 2 && voice_index != 10)
+        || driver.size() != 2871 || voc.size() != (voice_index == 1 ? 771U : voice_index == 2 ? 514U : 2146U)
         || to_hex(sha256(driver)) != "f3224caa43c1149907f852fa98816ed68c489b70f1ba795592d684d4e51f31b1"
         || to_hex(sha256(voc)) != (voice_index == 1
             ? "5f796a7fe8bcf5113a65087f76853061f8d96065f9a3cbe66b6c61303b677a88"
-            : "7da8ec44f635e5968a7d909a63c2539991a720718ef325a65231ebbe52d3aed3")
+            : voice_index == 2 ? "7da8ec44f635e5968a7d909a63c2539991a720718ef325a65231ebbe52d3aed3"
+            : "5e3aab196c2199de9e045610cf1e5094e04619e78e2f27166d0b10a28a2b65c3")
         || driver[0x3c] != 0xcf || driver[0x3d] != 0x0a
-        || voc[26] != 1 || voc[27] != (voice_index == 1 ? 0xe4 : 0xe3)
-        || voc[28] != (voice_index == 1 ? 2 : 1) || voc[29]
-        || voc[30] != 156 || voc[31]) return result;
+        || voc[26] != 1 || voc[27] != (voice_index == 1 ? 0xe4 : voice_index == 2 ? 0xe3 : 0x43)
+        || voc[28] != (voice_index == 1 ? 2 : voice_index == 2 ? 1 : 8) || voc[29]
+        || voc[30] != (voice_index == 10 ? 90 : 156) || voc[31]) return result;
     const auto read = [&](std::uint16_t segment, std::uint16_t offset) {
         return memory.read_dos_owned_byte(segment, offset);
     };

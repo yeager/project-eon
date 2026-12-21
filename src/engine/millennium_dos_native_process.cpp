@@ -3182,12 +3182,14 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             const bool valid = (prior.cx == 0x834e || prior.cx == 0x9d19 || prior.cx == 0x7f75
                 || prior.cx == 0x7fb0 || prior.cx == 0x7339) && checkpoint.cx == prior.cx
                 && prior.status_video_segment == 0xa000 && checkpoint.status_video_segment == 0xa000
-                && ((a == 0 && b == 1 && prior.next_instruction == 0x76e5 && prior.next_target == 0xd104
+                && ((a == 0 && (b == 1 || (b == 3 && prior.cx == 0x7f75))
+                        && prior.next_instruction == 0x76e5 && prior.next_target == 0xd104
                         && checkpoint.next_instruction == 0x0129 && checkpoint.next_target == 0x91 && checkpoint.ax == 0x13)
-                    || ((a == 1 || a == 2) && b == a && prior.next_instruction == 0x0129
+                    || ((a == 1 || a == 2 || a == 3) && b == a && prior.next_instruction == 0x0129
                         && prior.next_target == 0x91 && prior.ax == 0x13 && checkpoint.next_instruction == 0xcf98
                         && checkpoint.next_target == 0x95 && checkpoint.ax == 0x0e)
-                    || (a == 1 && b == 2 && prior.next_instruction == 0xcf98 && prior.next_target == 0x95
+                    || ((a == 1 || (a == 3 && prior.cx == 0x7f75))
+                        && b == 2 && prior.next_instruction == 0xcf98 && prior.next_target == 0x95
                         && prior.ax == 0x0e && checkpoint.next_instruction == 0x0129
                         && checkpoint.next_target == 0x91 && checkpoint.ax == 0x13)
                     || (a == 2 && b == 0 && prior.next_instruction == 0xcf98 && prior.next_target == 0x95

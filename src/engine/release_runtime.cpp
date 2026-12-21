@@ -19631,7 +19631,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             if (!returned.accepted) {
                                 if (!playback && (returned.error == "Status sound request requires active playback"
                                         || (returned.error == "Energy status selector requires active playback"
-                                            && process->post_gx_sequence->energy_status_selector_phase == 2))
+                                            && (process->post_gx_sequence->energy_status_selector_phase == 2
+                                            || process->post_gx_sequence->energy_status_selector_phase == 3)))
                                     && (process->post_gx_sequence->f4_cancel_phase == 1
                                         || process->post_gx_sequence->cx == 0x7f75
                                         || process->post_gx_sequence->cx == 0x7fb0
@@ -19663,13 +19664,17 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         || process->post_gx_sequence->cx == 0x7384)
                                     && !process->post_gx_sequence->status_action_video) {
                                     const bool cancel = process->post_gx_sequence->f4_cancel_phase == 1;
+                                    const bool research_a = process->post_gx_sequence->energy_status_selector_phase == 2
+                                        && native_runtime_memory_->read_dos_owned_byte(
+                                            process->post_gx_sequence->game_segment, 0xd0c7) == 10;
                                     const auto voc = active_media_->borrow(cancel
                                         ? "7da8ec44f635e5968a7d909a63c2539991a720718ef325a65231ebbe52d3aed3"
+                                        : research_a ? "5e3aab196c2199de9e045610cf1e5094e04619e78e2f27166d0b10a28a2b65c3"
                                         : "5f796a7fe8bcf5113a65087f76853061f8d96065f9a3cbe66b6c61303b677a88");
                                     if (!voc) { result.error = "SIBM slot-one voice lacks admitted media"; return result; }
                                     auto admitted = prepare_millennium_dos_sibm_sample_playback(
                                         *driver, sound.driver_segment, *voc, sound.generation,
-                                        *native_runtime_memory_, millennium_dos_pc_speaker_.port_61(), cancel ? 2 : 1);
+                                        *native_runtime_memory_, millennium_dos_pc_speaker_.port_61(), cancel ? 2 : research_a ? 10 : 1);
                                     if (!admitted.playback) { result.error = admitted.error; return result; }
                                     millennium_dos_sibm_sample_playback_ = std::move(admitted.playback);
                                 } else {
@@ -19739,8 +19744,10 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const bool energy_selector = (sequence.cx == 0x834e || sequence.cx == 0x9d19
                                 || sequence.cx == 0x7f75 || sequence.cx == 0x7fb0 || sequence.cx == 0x7339)
                                 && policy && *policy >= 3
-                                && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xd0c7)
+                                && (native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xd0c7)
                                     == (sequence.cx == 0x834e ? 4 : 6)
+                                    || (sequence.cx == 0x7f75
+                                        && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xd0c7) == 10))
                                 && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xd0c8) == 1;
                             const auto request = energy_selector
                                 ? resume_millennium_dos_energy_status_selector(*game, sequence, *native_runtime_memory_)
@@ -27210,6 +27217,9 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                     }
                 }
             } else if (department_motion) {
+                const NativeRuntimeEffectScope scope("deuteros-department-return-"
+                    + std::to_string(active_runtime_generation_) + "-"
+                    + std::to_string(input_device.checkpoint().host_event_count));
                 const auto returned = advance_deuteros_research_department_return(event, result, hit_selection,
                     *deuteros_amiga_title_action_dispatch_profile_, original_stage, title.stage().destination, memory);
                 selected = returned.accepted
@@ -27219,12 +27229,33 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 const auto input_word = memory.read_linear_range(0x1ffd4, 2);
                 if (!input_word || ((*input_word)[1] & 3U))
                     selected.error = "Deuteros hover is deferred while a title button is held";
-                else selected = hit_selection.advance(hit_selection.last_sequence() + 1U, 0x223f0,
-                    *deuteros_amiga_title_action_dispatch_profile_, original_stage,
-                    title.stage().destination, memory);
+                else {
+                    // The title selector may be recreated on a department
+                    // return. Its local sequence then repeats while the
+                    // memory history still owns the earlier selection.
+                    const NativeRuntimeEffectScope scope("deuteros-title-hover-"
+                        + std::to_string(active_runtime_generation_) + "-"
+                        + std::to_string(input_device.checkpoint().host_event_count));
+                    selected = hit_selection.advance(hit_selection.last_sequence() + 1U, 0x223f0,
+                        *deuteros_amiga_title_action_dispatch_profile_, original_stage,
+                        title.stage().destination, memory);
+                }
             }
             if (selected.accepted && selected.outcome) {
                 auto selection_outcome = *selected.outcome;
+                if (department_motion) {
+                    // The newly selected department owns this motion. An old
+                    // Earth City selector must not consume the next press.
+                    deuteros_amiga_earth_city_released_selector_.reset();
+                    deuteros_amiga_earth_city_hover_.reset();
+                    deuteros_amiga_earth_city_dispatch_.reset();
+                    deuteros_amiga_earth_city_input_gate_.reset();
+                    deuteros_amiga_earth_city_callback_return_.reset();
+                    earth_released.reset();
+                    earth_hover.reset();
+                    earth_dispatch.reset();
+                    earth_hit.reset();
+                }
                 const bool training_resumed = deuteros_amiga_training_input_wait_
                     && deuteros_amiga_training_input_wait_->selector_resumed && deuteros_amiga_training_entry_
                     && deuteros_amiga_training_input_wait_->generation == active_runtime_generation_;

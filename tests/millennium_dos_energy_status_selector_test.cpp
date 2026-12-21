@@ -2,7 +2,8 @@
 
 #include <cassert>
 
-void test_millennium_dos_energy_status_selector(std::span<const std::uint8_t> game) {
+void test_millennium_dos_energy_status_selector(std::span<const std::uint8_t> game,
+    std::span<const std::uint8_t> sound, std::span<const std::uint8_t> voc_a) {
     using namespace eon;
     constexpr std::uint16_t cs = 0x4000;
     NativeRuntimeMemory memory;
@@ -64,7 +65,80 @@ void test_millennium_dos_energy_status_selector(std::span<const std::uint8_t> ga
     const auto reset_video = resume_millennium_dos_energy_status_selector(game, reset, memory);
     assert(reset_video.accepted && reset_video.checkpoint.energy_status_selector_phase == 1
         && reset_video.checkpoint.next_instruction == 0x0129);
+    // A right click after ordinary Research analysis can leave $010a
+    // and a different hovered action. $76dc chooses $7f75 independently.
+    setup = {"test-research-analysis-right-button", true, {}};
+    put(0xd0c7, 10); put(0xd0c8, 1); put(0x75aa, 0xcb); put(0x75ab, 0x9d);
+    assert(memory.apply(setup).accepted);
+    reset.map_navigation = false; // $76ef clears this before the next map poll.
+    setup = {"test-research-analysis-map-state", true, {}};
+    put(0xda3a, 0); put(0xda30, 0); put(0xda1f, 0); put(0xda20, 0xcc); put(0xda21, 0x12);
+    assert(memory.apply(setup).accepted);
+    const auto analysis_reset = resume_millennium_dos_energy_status_selector(game, reset, memory);
+    assert(analysis_reset.accepted && analysis_reset.checkpoint.energy_status_selector_phase == 3
+        && analysis_reset.checkpoint.next_instruction == 0x0129);
+    auto detached_memory = memory;
+    setup = {"test-research-analysis-detached", true, {}};
+    put(0xda3a, 1);
+    assert(detached_memory.apply(setup).accepted);
+    assert(!resume_millennium_dos_energy_status_selector(game, reset, detached_memory).accepted);
+    auto detached_reset = reset; detached_reset.cx = 0x9d19;
+    assert(!resume_millennium_dos_energy_status_selector(game, detached_reset, memory).accepted);
+    assert(!resume_millennium_dos_energy_status_selector(game, analysis_reset.checkpoint, memory).accepted);
+    // The first $d0c9 call receives AX=$0001. The second receives
+    // AX=$010a and submits AL=$0a to SIBM. Slot zero is unrelated.
+    constexpr std::uint16_t driver_segment = 0x9000, flags = 0x8000;
+    setup = {"test-research-reset-sound-driver", true, {}};
+    const auto put_segment = [&](std::uint16_t seg, unsigned at, std::uint8_t value) {
+        setup.effects.push_back({setup.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, seg, at},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, value});
+    };
+    const auto word_segment = [&](std::uint16_t seg, unsigned at, std::uint16_t value) {
+        put_segment(seg, at, static_cast<std::uint8_t>(value));
+        put_segment(seg, at + 1U, static_cast<std::uint8_t>(value >> 8U));
+    };
+    for (const auto& [start, count] : {std::pair{0xcfc7U, 0x16U}, {0xcf8fU, 0x10U}})
+        for (unsigned i = 0; i < count; ++i) put(start + i, game[start - 0x100U + i]);
+    for (const auto& [start, count] : {std::pair{0U, 0x13U}, {0x3cU, 2U}, {0xacfU, 0x35U}})
+        for (unsigned i = 0; i < count; ++i) put_segment(driver_segment, start + i, sound[start + i]);
+    put_segment(driver_segment, 0xcd, 1); put_segment(driver_segment, 0x71, 1);
+    word_segment(driver_segment, 0x72, 0); word_segment(driver_segment, 0x74, flags);
+    put_segment(flags, 0, 1); put_segment(flags, 1, 0); put_segment(flags, 10, 0);
+    put(0xd0c7, 1); put(0xd0c8, 0);
+    assert(memory.apply(setup).accepted);
+    auto sound_call = analysis_reset.checkpoint;
+    sound_call.next_instruction = 0xcf98; sound_call.next_target = 0x95; sound_call.ax = 0x0e;
+    assert(finish_millennium_dos_energy_status_selector_sound(game, sound_call, memory, sound, driver_segment).accepted);
+    setup = {"test-research-reset-active-first", true, {}};
+    put_segment(flags, 1, 1);
+    assert(memory.apply(setup).accepted);
+    assert(!finish_millennium_dos_energy_status_selector_sound(game, sound_call, memory, sound, driver_segment).accepted);
+    setup = {"test-research-reset-active-second", true, {}};
+    put_segment(flags, 1, 0); put_segment(flags, 10, 1); put(0xd0c7, 10); put(0xd0c8, 1);
+    assert(memory.apply(setup).accepted);
+    sound_call.energy_status_selector_phase = 2;
+    assert(!finish_millennium_dos_energy_status_selector_sound(game, sound_call, memory, sound, driver_segment).accepted);
+    setup = {"test-sfxa-owned-pointers", true, {}};
+    for (const auto& [start, count] : {std::pair{0x6fbU, 0x1b8U}, {0x973U, 0x3bU}})
+        for (unsigned i = 0; i < count; ++i) put_segment(driver_segment, start + i, sound[start + i]);
+    word_segment(driver_segment, 0x76, 0); word_segment(driver_segment, 0x78, 0x8100);
+    word_segment(driver_segment, 0x7e, 0); word_segment(driver_segment, 0x80, 0x8200);
+    word_segment(0x8100, 40, 0); word_segment(0x8100, 42, 0x8400);
+    word_segment(0x8200, 40, 0); word_segment(0x8200, 42, 0x8300);
+    for (unsigned i = 0; i < 6; ++i) put_segment(0x8300, i, voc_a[26U + i]);
+    for (unsigned i = 0; i < voc_a.size() - 33U; ++i) put_segment(0x8400, i, voc_a[32U + i]);
+    assert(memory.apply(setup).accepted);
+    auto sfxa = prepare_millennium_dos_sibm_sample_playback(sound, driver_segment, voc_a, 1, memory, 3, 10);
+    assert(sfxa.playback && sfxa.playback->sample_rate() == 1'000'000U / 166U);
+    assert(!finish_millennium_dos_energy_status_selector_sound(
+        game, sound_call, memory, sound, driver_segment, &*sfxa.playback).accepted);
+    (void)sfxa.playback->render(sfxa.playback->duration_frames());
+    assert(finish_millennium_dos_energy_status_selector_sound(
+        game, sound_call, memory, sound, driver_segment, &*sfxa.playback).accepted);
+    assert(!prepare_millennium_dos_sibm_sample_playback(sound, driver_segment, voc_a, 1, memory, 3, 1).playback);
     setup = {"test-research-reentry-selector", true, {}};
+    put(0xd0c7, 6); put(0xd0c8, 1);
     put(0x75aa, 0xb0); put(0x75ab, 0x7f);
     for (unsigned i = 0; i < 0x11U; ++i) put(0x7fb0U + i, game[0x7eb0U + i]);
     assert(enabled_video.apply(setup).accepted);

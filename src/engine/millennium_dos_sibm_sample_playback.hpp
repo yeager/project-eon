@@ -49,7 +49,7 @@ struct MillenniumDosSibmSamplePlaybackAdmission {
     std::string error;
 };
 
-// The English DOS SFX1 and SFX2 slots are admitted. All pointers and PCM bytes
+// The English DOS SFX1, SFX2 and SFXA slots are admitted. All pointers and PCM bytes
 // must resolve to the already loaded, owned driver allocations.
 [[nodiscard]] MillenniumDosSibmSamplePlaybackAdmission prepare_millennium_dos_sibm_sample_playback(
     std::span<const std::uint8_t> driver, std::uint16_t driver_segment,

@@ -444,10 +444,15 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
     // $7f85 calls $d0c9 with AX=0. That call leaves the previous
     // $0106 selector intact. The retrace's function $10 returns at $0b33
     // without consulting the selector or playing a voice.
+    const bool reset_research_analysis = read(sequence.game_segment, 0xd0c7) == 10
+        && read(sequence.game_segment, 0xda3a) == 0 && read(sequence.game_segment, 0xda30) == 0
+        && read(sequence.game_segment, 0xda1f) == 0 && read(sequence.game_segment, 0xda20) == 0xcc
+        && read(sequence.game_segment, 0xda21) == 0x12;
     const bool reset_video_selector = sequence.status_action_video && sequence.cx == 0x7f75
         && read(sequence.game_segment, 0x0121) == 0 && policy && *policy >= 3
-        && read(sequence.game_segment, 0xd0c7) == 6 && read(sequence.game_segment, 0xd0c8) == 1
-        && read(sequence.game_segment, 0x75aa) == 0x19 && read(sequence.game_segment, 0x75ab) == 0x9d;
+        && read(sequence.game_segment, 0xd0c8) == 1
+        && ((read(sequence.game_segment, 0xd0c7) == 6 && read(sequence.game_segment, 0x75aa) == 0x19
+                && read(sequence.game_segment, 0x75ab) == 0x9d) || reset_research_analysis);
     if (driver[0x3c] != 0xcf || driver[0x3d] != 0x0a
         || (!(read(sequence.game_segment, 0xd0c7) == 0 && read(sequence.game_segment, 0xd0c8) == 0)
             && !completed_selector && !reset_video_selector && !resource_selector && !base_selector) || (completed_selector && sequence.status_action_video))

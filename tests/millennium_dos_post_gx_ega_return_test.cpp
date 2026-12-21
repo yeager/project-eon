@@ -197,7 +197,8 @@ void test_millennium_dos_energy_return(std::span<const std::uint8_t> game);
 void test_millennium_dos_energy_cursor_return(std::span<const std::uint8_t> game);
 void test_millennium_dos_energy_map_resume(std::span<const std::uint8_t> game);
 void test_millennium_dos_energy_map_wait(std::span<const std::uint8_t> game);
-void test_millennium_dos_energy_status_selector(std::span<const std::uint8_t> game);
+void test_millennium_dos_energy_status_selector(std::span<const std::uint8_t> game,
+    std::span<const std::uint8_t> sound, std::span<const std::uint8_t> voc_a);
 void test_millennium_dos_planet_first_number(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> bank, std::span<const std::uint8_t> driver);
 void test_millennium_dos_planet_indexed_text(std::span<const std::uint8_t> game,
@@ -334,7 +335,10 @@ int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::pat
     test_millennium_dos_energy_cursor_return(*game);
     test_millennium_dos_energy_map_resume(*game);
     test_millennium_dos_energy_map_wait(*game);
-    test_millennium_dos_energy_status_selector(*game);
+    const auto voc_a = archive.extract_asset_by_sha256(
+        "5e3aab196c2199de9e045610cf1e5094e04619e78e2f27166d0b10a28a2b65c3");
+    if (!voc_a) throw std::runtime_error("Missing admitted SFXA");
+    test_millennium_dos_energy_status_selector(*game, *sound, *voc_a);
     test_millennium_dos_calendar_callback(*game);
     test_millennium_dos_planet_sound_return(*game);
     test_millennium_dos_int1c_prefix(*game);

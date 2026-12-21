@@ -77,6 +77,8 @@ private:
     friend class AtariStartupFirstTextProjection;
     friend class AtariStartupScoreProjection;
     friend class AtariStartupNumericProjection;
+    friend class AtariStartupClockSeedProjection;
+    friend class AtariStartupMapToCursorProjection;
 #ifdef EON_ATARI_RAM_TEST_CLOCK
     friend class AtariStartupTestClock;
 #endif

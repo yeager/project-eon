@@ -30,6 +30,7 @@
 #include "engine/deuteros_atari_startup_sound_dispatch.hpp"
 #include "engine/deuteros_atari_startup_tail.hpp"
 #include "engine/deuteros_atari_startup_numeric.hpp"
+#include "engine/deuteros_atari_startup_clock_map.hpp"
 #include "engine/deuteros_atari_startup_score.hpp"
 #include <algorithm>
 #include <chrono>
@@ -76,6 +77,7 @@ struct DeuterosAtariNativeRuntime::State {
     std::optional<AtariReloadMenuLoad> menu_load;
     std::span<const std::uint8_t> selected_disk2;
     std::optional<AtariReloadRam> reload_ram;
+    bool startup_map_blocked = false;
     AtariStartupSetpaletteService startup_setpalette;
     std::array<std::uint16_t, 16> startup_display_palette{};
     std::vector<AdmittedGameText> menu_tokens;
@@ -383,6 +385,30 @@ bool DeuterosAtariNativeRuntime::advance() {
             if (!numeric) return false;
             state_->reload_ram = std::move(next);
             snapshot_->stop_before_address = numeric->stop_before_address;
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && snapshot_->stop_before_address == 0x171e4) {
+            auto next = *state_->reload_ram;
+            const auto clock = AtariStartupClockSeedProjection::project(next);
+            if (!clock) return false;
+            state_->reload_ram = std::move(next);
+            snapshot_->stop_before_address = clock->stop_before_address;
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && snapshot_->stop_before_address == 0x26466
+            && !state_->startup_map_blocked) {
+            auto next = *state_->reload_ram;
+            const auto cursor = AtariStartupClockMapProjection::project_map(next);
+            if (!cursor) {
+                // Retrying unchanged foreground state cannot establish
+                // missing RNG ownership or complete the pending VBL service.
+                state_->startup_map_blocked = true;
+                return false;
+            }
+            state_->reload_ram = std::move(next);
+            snapshot_->stop_before_address = cursor->stop_before_address;
             return true;
         }
         return false;

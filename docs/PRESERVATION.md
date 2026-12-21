@@ -20883,6 +20883,12 @@ Research. Project 6 uses the completed-detail path with its German status
 stream, and the test checks a subsequent grid hover. Other team records and
 a complete campaign remain unverified.
 
+The same live test selects Hydrogen Methanol Fuel and advances Time until
+the project completes and the completed-fuel counter increments. The title
+selector's local sequence can restart after a department return. The Eon
+adapter scopes effects to the host input event and retires stale Earth City
+selection receipts on a new department motion.
+
 The Millennium DOS occupied base-slot fixture follows $8562 through the
 number and object name, then $5b05/$44a6 through the verified GX decoder.
 The result reaches $5b6c/$47c6. The coordinate conversion and masked EGA copy
@@ -20900,3 +20906,23 @@ through this entire route and the subsequent detail text remain unverified.
 The map input dispatcher is also tested with a kind-zero probe allocated by
 the production path. The test follows hover and selection to the sprite call.
 The map hit list and graphics receipts are fixtures in that test.
+
+The DOS Research list contains one kind-zero record, $281c, already at
+completion 100 in the new-game image. Selecting it from the completed list
+and advancing Time in the live EGA test leaves the second event suspended
+at $1300=$0201, with progress $1306 still zero and no new allocation.
+The right-button return retains selector $010a and the SFXA voice
+`5e3aab196c2199de9e045610cf1e5094e04619e78e2f27166d0b10a28a2b65c3`.
+The live route to a newly allocated kind-zero probe remains unverified.
+
+The Atari startup clock seed at $171e4 uses the resident $25e4 word pair.
+The map generator and cursor path reach $17224 in original-media tests for
+all three languages with a test VBL clock of 12. The cursor background and
+saved-under bytes have SHA-256
+`190d9841fafede2748cac5bc4dd499595507ec76626d8ba21db4fdb73e5e4b1c`
+before drawing and
+`118281c4677c242d39afed79567430270ade7cd8b1f25b09a98306bba8da5459`
+after drawing. The live runtime currently owns only a VBL preview, leaving
+the cold clock at zero. At that clock the RNG reads outside owned RAM, so
+the foreground stops at $26466. Full VBL callback completion and its clock
+provenance remain open.

@@ -251,6 +251,48 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host) {
     const auto grid = host.deuteros_amiga_title_dependency_chain_checkpoint();
     if (!grid || !grid->native_research_descriptor_motion || grid->native_research_descriptor_motion->hit.cell != 6)
         throw std::runtime_error("Research grid after Production team transfer unavailable");
+
+    // Project 5 remains the admitted Hydrogen Methanol Fuel descriptor.
+    // Select it using the live grid, then advance the original clock.
+    send(Kind::mouse_motion, 266, 52);
+    const auto target = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!target || !target->native_research_descriptor_motion || target->native_research_descriptor_motion->hit.cell != 4)
+        throw std::runtime_error("Hydrogen Research grid target unavailable");
+    const auto before_research = word(0x19ef6) >> 8U;
+    if (!before_research || before_research >= 100U)
+        throw std::runtime_error("Hydrogen Research is not an incomplete project");
+    send(Kind::mouse_button_down, 266, 52);
+    const auto selected = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!selected || !selected->native_research_descriptor_service
+        || !selected->native_research_descriptor_service->accepted
+        || (word(0x19dfe) & 0xffU) != 5)
+        throw std::runtime_error("Hydrogen Research selection unavailable");
+    send(Kind::mouse_button_up, 266, 52);
+    send(Kind::mouse_motion, 8, 64);
+    send(Kind::mouse_button_down, 8, 64);
+    send(Kind::mouse_button_up, 8, 64);
+    send(Kind::mouse_motion, 32, 24);
+    send(Kind::mouse_button_down, 32, 24);
+    const auto completed_fuel_projects = word(0x1a354);
+    bool complete = false;
+    for (unsigned turn = 0; turn < 700 && !complete; ++turn) {
+        for (unsigned pulse = 0; pulse < 64; ++pulse) {
+            const auto tick = host.tick_deuteros_amiga_vblank(generation);
+            if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                throw std::runtime_error("Hydrogen Research VBL: " + tick.error);
+        }
+        complete = (word(0x19ef6) >> 8U) >= 100U;
+        if (!complete) {
+            send(Kind::mouse_button_up, 32, 24);
+            send(Kind::mouse_motion, 32, 24);
+            send(Kind::mouse_button_down, 32, 24);
+            send(Kind::mouse_button_up, 32, 24);
+            send(Kind::mouse_motion, 32, 24);
+            send(Kind::mouse_button_down, 32, 24);
+        }
+    }
+    if (!complete || word(0x1a354) != completed_fuel_projects + 1U)
+        throw std::runtime_error("Hydrogen Research did not complete or update its counter");
 }
 
 } // namespace eon::test

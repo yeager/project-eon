@@ -1,3 +1,4 @@
+#define EON_ATARI_RAM_TEST_CLOCK
 #include "engine/deuteros_atari_startup_first_text.hpp"
 #include "engine/deuteros_atari_startup_second_resource.hpp"
 #include "engine/deuteros_atari_startup_score.hpp"
@@ -5,9 +6,30 @@
 #include "engine/deuteros_atari_startup_sound_dispatch.hpp"
 #include "engine/deuteros_atari_startup_tail.hpp"
 #include "engine/deuteros_atari_startup_numeric.hpp"
+#include "engine/deuteros_atari_startup_clock_seed.hpp"
+#include "engine/deuteros_atari_startup_clock_map.hpp"
+#include "engine/deuteros_atari_startup_map_to_cursor.hpp"
+#include "engine/deuteros_atari_startup_map_continuation.hpp"
+#include "engine/deuteros_atari_startup_post_resource_prefix.hpp"
 #include "data/zip_archive.hpp"
 #include <cassert>
 #include <filesystem>
+
+namespace eon {
+class AtariStartupTestClock {
+public:
+    static void set(AtariReloadRam& ram,std::uint32_t clock) { ram.longword(0x18850,clock); }
+    static std::string hash(const AtariReloadRam& ram,unsigned start,unsigned end) {
+        return to_hex(sha256(std::span(ram.bytes_).subspan(start,end-start)));
+    }
+    static std::string cursor_background(const AtariReloadRam& ram) {
+        std::array<std::uint8_t,256> bytes{};
+        for(unsigned row=0;row<16;++row)
+            std::copy_n(ram.bytes_.begin()+0x748f0+row*160,16,bytes.begin()+row*16);
+        return to_hex(sha256(bytes));
+    }
+};
+}
 
 namespace {
 std::string footprint(std::vector<eon::AtariStartupTextByteWrite> writes) {
@@ -155,6 +177,7 @@ int main(int argc,char** argv) {
         assert(!eon::AtariStartupTailProjection::project(*ram));
         assert(!eon::AtariStartupScoreProjection::project_repeat(*ram));
         assert(!eon::AtariStartupNumericProjection::project(*ram));
+        assert(!eon::AtariStartupClockSeedProjection::project(*ram));
         assert(eon::AtariStartupPostResourcePrefixProjection::project(*ram));
         assert(eon::AtariStartupTailProjection::project(*ram));
         assert(!eon::AtariStartupTailProjection::project(*ram));
@@ -174,6 +197,61 @@ int main(int argc,char** argv) {
         assert(foreground && longword(foreground->first(4))==0x178cc
             && longword(foreground->subspan(4))==0x17854);
         assert(!eon::AtariStartupNumericProjection::project(*ram));
+        for(const auto clock:{0U,4U,12U,0xfffffffcU}) {
+            auto candidate=*ram;
+            eon::AtariStartupTestClock::set(candidate,clock);
+            const auto seeded=eon::AtariStartupClockSeedProjection::project(candidate);
+            assert(seeded && seeded->stop_before_address==0x26466 && seeded->lowmem_25e4==0
+                && seeded->game_clock_18850==clock && seeded->seed==0);
+            const auto seed=candidate.read(0x17064,2), clock_bytes=candidate.read(0x18850,4);
+            assert(seed && (*seed)[0]==0 && (*seed)[1]==0 && clock_bytes && longword(*clock_bytes)==clock);
+            assert(!eon::AtariStartupClockSeedProjection::project(candidate));
+            auto wired=candidate;
+            const auto mapped=eon::AtariStartupClockMapProjection::project_map(wired);
+            if(clock==12) {
+                assert(mapped && mapped->stop_before_address==0x17224);
+                assert(!eon::AtariStartupClockMapProjection::project_map(wired));
+            } else if(clock==0 || clock==0xfffffffcU) {
+                // No fabricated clock or unowned RNG bytes on failure.
+                assert(!mapped);
+                assert(eon::AtariStartupPostResourcePrefixProjection::admit_map_rng_page(wired));
+            }
+            if(clock==12) {
+                assert(!eon::AtariStartupMapToCursorProjection::project(candidate));
+                assert(eon::AtariStartupPostResourcePrefixProjection::admit_map_rng_page(candidate));
+                assert(eon::AtariStartupPostResourcePrefixProjection::admit_map_rng_ranges(candidate));
+                const auto block=eon::AtariStartupFirstMapBlockProjection::project(candidate);
+                assert(block);
+                for(unsigned i=1;i<8;++i) {
+                    const auto next=eon::AtariStartupMapContinuationProjection::project_next(candidate);
+                    assert(next);
+                }
+                constexpr const char* boards[]={
+                    "34e102680f2f7f9f922023705a20c624504ff869cbf234cd688c81a287b37893",
+                    "662b5f8d6cb4411d3b6da0d6c67b962d16f5a0be9079391e0175255dbc3a748f",
+                    "aab7dfc83ae4fd0e8287c694415ca0efb8885c7315ab6b6a3c7993aff170d130"};
+                constexpr const char* tiles[]={
+                    "ef3a615fd1c8deec46332c5959f109a7f2759b5c4f7c34b17ae65d05427b5f64",
+                    "b37cdd32e916ebfeea1c2d75cecb6e67f6db8023d0cb2d4972a3d2fcb2bdc52b",
+                    "58b350c1b914041cdb929a3ed20a3ea4d6bda75af6a5551f0231824c57c9b784"};
+                assert(eon::AtariStartupTestClock::hash(candidate,0x13f8c,0x14078)==boards[selection-1]);
+                assert(eon::AtariStartupTestClock::hash(candidate,0x140a2,0x14142)==tiles[selection-1]);
+                assert(eon::AtariStartupTestClock::cursor_background(candidate)==
+                    "190d9841fafede2748cac5bc4dd499595507ec76626d8ba21db4fdb73e5e4b1c");
+                const auto cursor=eon::AtariStartupMapToCursorProjection::project(candidate);
+                assert(cursor && cursor->stop_before_address==0x17224
+                    && cursor->cursor.destination==0x748f0 && cursor->score==0x127a3980);
+                assert(eon::AtariStartupTestClock::cursor_background(candidate)==
+                    "118281c4677c242d39afed79567430270ade7cd8b1f25b09a98306bba8da5459");
+                const auto saved=candidate.read(0x183f8,256), flags=candidate.read(0x17fd3,2);
+                const auto score_copy=candidate.read(0x1426c,4);
+                assert(saved && eon::to_hex(eon::sha256(*saved))==
+                    "190d9841fafede2748cac5bc4dd499595507ec76626d8ba21db4fdb73e5e4b1c");
+                assert(flags && (*flags)[0]==1 && (*flags)[1]==0 && score_copy
+                    && longword(*score_copy)==0x127a3980);
+                assert(!eon::AtariStartupMapToCursorProjection::project(candidate));
+            }
+        }
         for(auto& write:score) {
             const auto value=ram->read(write.address,1);
             assert(value);

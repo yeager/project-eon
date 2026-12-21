@@ -687,19 +687,19 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                 };
                 const unsigned record = 0x281bU + sequence.research_timer_project;
                 const bool valid_phase = sequence.research_timer_phase == 4
-                    ? sequence.si == 0x8c02 && (sequence.research_timer_slot
+                    ? sequence.si == (byte(record) == 0 ? 0x8be6 : 0x8c02) && (sequence.research_timer_slot
                         ? (sequence.next_instruction == 0x89a4 && sequence.next_target == 0x8b09
                             && byte(sequence.research_timer_slot) == 0 && byte(sequence.research_timer_slot + 1U) == 0)
                         : (sequence.next_instruction == 0x89a0 && !sequence.next_target))
                     : sequence.next_instruction == 0x890b && sequence.next_target == 0xbcf4
                         && sequence.si == record && byte(0xdb19)
-                        && ((byte(record) == 1 && sequence.research_timer_slot
+                        && (((byte(record) == 1 || byte(record) == 0) && sequence.research_timer_slot
                                 && byte(sequence.research_timer_slot + 2U) == 2
                                 && byte(sequence.research_timer_slot + 3U) == 0 && (*byte(0xdb19) & 2U))
                             || (byte(record) == 2 && !sequence.research_timer_slot
                                 && byte(0x12ee) && *byte(0x12ee) > 0 && *byte(0x12ee) <= 100
                                 && byte(0x12ef) == 0 && (*byte(0xdb19) & 4U)));
-                if ((byte(record) != 1 && byte(record) != 2) || byte(record + 6U) != 100
+                if ((byte(record) != 0 && byte(record) != 1 && byte(record) != 2) || byte(record + 6U) != 100
                     || byte(0x1306) != 100 || !valid_phase)
                     throw std::runtime_error("Research production did not preserve its completion boundary");
             }
@@ -1083,16 +1083,20 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             const bool debit_test = object_test || std::getenv("EON_TEST_EGA_RESEARCH_DEBIT") != nullptr;
             const bool kind_one_return = std::getenv("EON_TEST_EGA_KIND_ONE_RETURN") != nullptr;
             const bool kind_three_return = std::getenv("EON_TEST_EGA_KIND_THREE_RETURN") != nullptr;
-            const bool secondary_test = debit_test || kind_one_return || kind_three_return
+            const bool kind_zero_return = std::getenv("EON_TEST_EGA_KIND_ZERO_SUSPENDED") != nullptr;
+            const bool secondary_test = debit_test || kind_one_return || kind_three_return || kind_zero_return
                 || std::getenv("EON_TEST_EGA_RESEARCH_SECONDARY") != nullptr;
             const bool completion_test = secondary_test || std::getenv("EON_TEST_EGA_RESEARCH_COMPLETION") != nullptr;
             const bool progress_test = completion_test || std::getenv("EON_TEST_EGA_RESEARCH_PROGRESS") != nullptr;
             // Select the source-specific project for completion or a
             // subsequent selection in the completed list.
-            const unsigned selected_record = kind_three_return ? 0x2854U : kind_one_return ? 0x2838U
+            // Kind zero is already complete in the original new game
+            // ($281c+7 = 100). Complete the first available kind-one
+            // project before selecting kind zero from the completed list.
+            const unsigned selected_record = kind_zero_return ? 0x2838U : kind_three_return ? 0x2854U : kind_one_return ? 0x2838U
                 : debit_test ? 0x288cU : progress_test ? 0x2838U : 0x281cU;
             const unsigned selected_project = selected_record - 0x281cU + 1U;
-            mouse = {112, static_cast<std::uint16_t>(kind_three_return ? 72 : debit_test && !kind_one_return
+            mouse = {112, static_cast<std::uint16_t>(kind_zero_return ? 64 : kind_three_return ? 72 : debit_test && !kind_one_return
                 ? 88 : progress_test ? 64 : 56), 0};
             ega_runtime.set_millennium_dos_mouse_state(mouse);
             bool selected_hover = false;
@@ -1176,12 +1180,17 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                 const auto rate = bytes[selected_record + 0x18U];
                 if (!initial_progress || *initial_progress >= 99 || !rate || !*rate
                     || word(0x12fa) != selected_project || bytes[0x12ff] != initial_progress)
-                    throw std::runtime_error("Selected Research project is not advancing");
+                    throw std::runtime_error("Selected Research project is not advancing: project="
+                        + std::to_string(selected_project) + " active=" + std::to_string(word(0x12fa).value_or(0xffff))
+                        + " progress=" + std::to_string(initial_progress.value_or(0xff))
+                        + " active_progress=" + std::to_string(bytes[0x12ff].value_or(0xff))
+                        + " rate=" + std::to_string(rate.value_or(0xff)));
                 const auto initial_item_count = word(0xdb08), initial_group_count = word(0x280a);
                 const auto initial_allocations = word(0xda27);
-                if (completion_test && (bytes[selected_record] != (kind_three_return ? 3 : debit_test && !kind_one_return ? 5 : 1)
+                if (completion_test && (bytes[selected_record] != (kind_three_return ? 3 : debit_test && !kind_one_return && !kind_zero_return ? 5 : 1)
                     || (kind_three_return && word(selected_record + 2U) != 69)
-                    || ((!debit_test || kind_one_return) && !kind_three_return && word(selected_record + 2U) != 67)
+                    || ((!debit_test || kind_one_return || kind_zero_return) && !kind_three_return
+                        && word(selected_record + 2U) != 67)
                     || word(0x1302) != 0 || !initial_item_count || !initial_group_count || !initial_allocations))
                     throw std::runtime_error("Research completion fixture is not the expected first event");
                 rectangles.clear();
@@ -1455,7 +1464,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                 + " cursor=" + std::to_string(bytes[0x7d8].value_or(0xff))
                                 + " entered=" + std::to_string(list_entered));
                         }
-                        if (debit_test || kind_one_return || kind_three_return || std::getenv("EON_TEST_EGA_RESEARCH_SECONDARY_SELECT")) {
+                        if (debit_test || kind_one_return || kind_three_return || kind_zero_return || std::getenv("EON_TEST_EGA_RESEARCH_SECONDARY_SELECT")) {
                             // $a0d6 uses the completed-list coordinates and $9f17
                             // translates the hovered record through $9cb8. A
                             // completed kind-one record resets its progress at
@@ -1483,11 +1492,11 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                     + ",progress=" + std::to_string(bytes[record + 6U].value_or(0xff))
                                     + ",complete=" + std::to_string(bytes[record + 7U].value_or(0xff))
                                     + ",capacity=" + std::to_string(word(record + 0x1aU).value_or(0xffff)) + "]";
-                                const unsigned expected_kind = kind_three_return ? 3U : debit_test && !kind_one_return ? 5U : 1U;
+                                const unsigned expected_kind = kind_zero_return ? 0U : kind_three_return ? 3U : debit_test && !kind_one_return ? 5U : 1U;
                                 if (bytes[record] != expected_kind || bytes[record + 6U] != 0
                                     || bytes[record + 7U] != 100
                                     || !word(record + 0x1aU)) continue;
-                                if (!debit_test && *kind != 1) continue;
+                                if (!debit_test && *kind != (kind_zero_return ? 0 : 1)) continue;
                                 const unsigned x = (6U + 32U * (index / 13U)) * 4U + 1U;
                                 const unsigned y = (9U + index % 13U) * 8U + 1U;
                                 // Cursor bounds apply to host X before $0bdf
@@ -1511,7 +1520,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                     && word(0x972c) == 0x9a22U + (ordinal - 1U) * 0x1cU;
                             }
                             if (!hovered_record) throw std::runtime_error("Completed record did not hover");
-                            if (kind_one_return || kind_three_return) {
+                            if (kind_one_return || kind_three_return || kind_zero_return) {
                                 [&] {
                                 point->buttons = 1; ega_runtime.set_millennium_dos_mouse_state(*point);
                                 bool selected = false, returned = false;
@@ -1554,8 +1563,43 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                 }
                                 if (!hover) throw std::runtime_error("Kind-one hour not hovered");
                                 hour->buttons = 1; ega_runtime.set_millennium_dos_mouse_state(*hour);
+                                if (kind_zero_return) {
+                                    refresh();
+                                    const auto allocations = word(0xda27);
+                                    bool suspended = false, released = false, returned = false;
+                                    for (unsigned step = 0; step < 32768 && !returned; ++step) {
+                                        const auto s = drive();
+                                        if (s.next_instruction == 0x73cc && s.next_target == 0x7bcb
+                                            && s.map_function_nine) {
+                                            const auto tick = ega_runtime.deliver_millennium_dos_int1c(generation, ++total_delivery);
+                                            if (!tick.accepted) throw std::runtime_error(tick.error);
+                                        }
+                                        if (s.research_timer_phase == 2) {
+                                            refresh();
+                                            suspended |= word(0x1300) == 0x0201;
+                                        }
+                                        if (suspended && s.next_instruction == 0x73d2 && (hour->buttons & 1U)) {
+                                            hour->buttons = 0;
+                                            ega_runtime.set_millennium_dos_mouse_state(*hour);
+                                        }
+                                        released |= suspended && s.next_instruction == 0x76e9 && s.next_target == 0x0b76;
+                                        returned = released && !s.map_function_nine && s.next_instruction == 0x760f;
+                                    }
+                                    refresh();
+                                    if (!returned || !suspended || word(0x1302) != project
+                                        || bytes[0x1306] != 0 || word(0xda27) != allocations)
+                                        throw std::runtime_error("Kind-zero suspension: returned=" + std::to_string(returned)
+                                            + " suspended=" + std::to_string(suspended)
+                                            + " mode=" + std::to_string(word(0x1300).value_or(0xffff))
+                                            + " project=" + std::to_string(word(0x1302).value_or(0xffff))
+                                            + " expected=" + std::to_string(project)
+                                            + " progress=" + std::to_string(bytes[0x1306].value_or(0xff))
+                                            + " allocations=" + std::to_string(word(0xda27).value_or(0xffff)));
+                                    return;
+                                }
                                 bool ticked = false, released = false, map_return = false;
-                                for (unsigned step = 0; step < 32768 && !map_return; ++step) {
+                                const unsigned limit = 32768U;
+                                for (unsigned step = 0; step < limit && !map_return; ++step) {
                                     const auto s = drive();
                                     if (s.next_instruction == 0x73cc && s.next_target == 0x7bcb
                                         && s.map_function_nine) {

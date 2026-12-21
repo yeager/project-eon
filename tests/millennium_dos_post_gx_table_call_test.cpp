@@ -566,6 +566,25 @@ void test_millennium_dos_post_gx_table_call(const std::span<const std::uint8_t> 
         assert(reset_video_return.accepted && !reset_video_return.checkpoint.status_action_video
             && reset_video_return.checkpoint.next_instruction == 0x7f85);
         assert(reset_memory.read_dos_owned_byte(game_segment, 0xd0c7) == 6);
+        // After the ordinary Research analysis, $7f64 leaves $010a.
+        // The right button selects $7f75 regardless of the hovered action.
+        auto analysis_reset = reset_memory;
+        setup = {"test-sibm-analysis-reset-video-selector", true, {}};
+        word(game_segment, 0xd0c7, 0x010a); word(game_segment, 0x75aa, 0x9dcb);
+        put(game_segment, 0xda3a, 0); put(game_segment, 0xda30, 0);
+        put(game_segment, 0xda1f, 0); word(game_segment, 0xda20, 0x12cc);
+        assert(analysis_reset.apply(setup).accepted);
+        const auto analysis_video = return_millennium_dos_status_sound_request(
+            game, reset_video, analysis_reset, sound, driver_segment);
+        assert(analysis_video.accepted && analysis_video.checkpoint.next_instruction == 0x7f85
+            && analysis_video.checkpoint.next_target == 0x0bd7 && !analysis_video.checkpoint.status_action_video);
+        assert(analysis_reset.read_dos_owned_byte(game_segment, 0xd0c7) == 10);
+        auto detached_analysis = analysis_reset;
+        setup = {"test-sibm-analysis-reset-detached", true, {}};
+        put(game_segment, 0xda3a, 1);
+        assert(detached_analysis.apply(setup).accepted);
+        assert(!return_millennium_dos_status_sound_request(
+            game, reset_video, detached_analysis, sound, driver_segment).accepted);
         assert(!return_millennium_dos_status_sound_request(
             game, function_ten, reset_memory, sound, driver_segment).accepted);
         assert(!return_millennium_dos_status_sound_request(
