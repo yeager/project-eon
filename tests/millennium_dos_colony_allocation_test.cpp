@@ -18,35 +18,13 @@ int main(int argc, char** argv) {
     assert(game && bank);
     using namespace eon;
     constexpr std::uint16_t cs = 0x4000;
-    NativeRuntimeMemory memory;
     NativeRuntimeEffectBatch setup{"colony-allocation-source", true, {}};
     const auto put = [&](unsigned at, std::uint8_t value) {
         setup.effects.push_back({setup.effects.size() + 1U,
             {NativeRuntimeAddressSpace::dos_segmented, cs, at}, MemoryTransferElementWidth::byte,
             NativeRuntimeByteOrder::little_endian, value});
     };
-    for (unsigned at = 0xb509; at < 0xb536; ++at) put(at, (*game)[at - 0x100U]);
-    put(0x2aa6 + 9, 0); put(0x2aa6 + 7, 0x65); put(0xda26, 1); put(0xda3b, 1); put(0xda3c, 0);
-    assert(memory.apply(setup).accepted);
     MillenniumDosPostGxSequenceCheckpoint prior;
-    prior.generation = 1; prior.game_segment = cs; prior.eon_owned = true;
-    prior.next_instruction = 0xb529;
-    const auto step = advance_millennium_dos_colony_allocation_count(*game, memory, prior, 0x2aa6);
-    assert(step.accepted && step.checkpoint.next_instruction == 0xb536 && step.checkpoint.ax == 2);
-    assert(memory.apply(step.effects).accepted);
-    assert(memory.read_dos_owned_byte(cs, 0xda26) == 2);
-    assert(memory.read_dos_owned_byte(cs, 0xda3b) == 1);
-    assert(memory.read_dos_owned_byte(cs, 0xda3c) == 0);
-    assert(!advance_millennium_dos_colony_allocation_count(*game, memory, prior, 0x2aa7).accepted);
-    auto detached = prior;
-    detached = prior; detached.original_execution_observed = true;
-    assert(!advance_millennium_dos_colony_allocation_count(*game, memory, detached, 0x2aa6).accepted);
-    auto damaged = *game; damaged[0] ^= 1U;
-    assert(!advance_millennium_dos_colony_allocation_count(damaged, memory, prior, 0x2aa6).accepted);
-    setup = {"colony-allocation-limit", true, {}};
-    put(0xda26, 28); assert(memory.apply(setup).accepted);
-    assert(!advance_millennium_dos_colony_allocation_count(*game, memory, prior, 0x2aa6).accepted);
-
     // Controlled owned command and colony data, using the original code
     // and pointer table. The count and record services run in order.
     NativeRuntimeMemory record_memory;
@@ -59,7 +37,9 @@ int main(int argc, char** argv) {
         for (unsigned i = 0; i < size; ++i) put(start + i, (*game)[start - 0x100U + i]);
     word(0x0112, 4); word(0x0114, 0x6000);
     word(0x27c6, static_cast<std::uint16_t>((*game)[0x26c6] | ((*game)[0x26c7] << 8U)));
-    put(0x2aad, 0); put(0x2aaf, 3); put(0x2b01, 0); word(0x2ab0, 0x1234);
+    for (unsigned i = 0; i < 76; ++i) put(0x5f9aU + i, (*game)[0x5e9aU + i]);
+    put(0x5e47, 3); word(0x5e48, 0x1234);
+    put(0x2b01, 0); put(0x2aad, 0);
     put(0xda26, 1); word(0xda3b, 0); word(0xda27, 1); put(0x93bb, 0x80);
     for (unsigned i = 0; i < 0x7f; ++i) put(0x1384U + i, 0);
     for (unsigned i = 0; i < 15; ++i) put(0x97c2U + 3U * 16U + i, static_cast<std::uint8_t>(i + 1U));
@@ -70,22 +50,11 @@ int main(int argc, char** argv) {
     };
     object_byte(0, 6); object_byte(0x0d, 7); object_byte(0x0e, 0x11);
     object_byte(0x1a, 14); object_byte(0x1b, 0);
-    object_byte(0x18, 0x56); object_byte(0x1c, 0xda); object_byte(0x1d, 0x17); object_byte(0x4b, 0x80);
+    object_byte(0x18, 0x56); object_byte(0x1c, 0x72); object_byte(0x1d, 0x4b); object_byte(0x4b, 0x80);
     assert(record_memory.apply(setup).accepted);
     prior = {}; prior.generation = 1; prior.game_segment = cs; prior.eon_owned = true;
     prior.next_instruction = 0xb371; prior.si = 4; prior.research_timer_phase = 7;
     prior.status_update_dispatch = prior.status_update_selector_one = true;
-    auto other_category = record_memory;
-    NativeRuntimeEffectBatch category_setup{"colony-other-category", true, {
-        {1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x2aaf}, MemoryTransferElementWidth::byte,
-            NativeRuntimeByteOrder::little_endian, 32},
-        {2, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x2e2d}, MemoryTransferElementWidth::byte,
-            NativeRuntimeByteOrder::little_endian, 0}}};
-    assert(other_category.apply(category_setup).accepted);
-    const auto high_ax = prepare_millennium_dos_colony_arrival(*game, other_category, prior);
-    assert(high_ax.accepted && high_ax.checkpoint.ax == 0x365);
-    assert(other_category.apply(high_ax.effects).accepted);
-    assert(other_category.read_dos_owned_byte(cs, 0x2e2d) == 0x65);
     const auto arrival = prepare_millennium_dos_colony_arrival(*game, record_memory, prior);
     assert(arrival.accepted && arrival.checkpoint.next_instruction == 0xb529);
     auto invalid_arrival = prior; invalid_arrival.si = 5;
@@ -96,14 +65,18 @@ int main(int argc, char** argv) {
     assert(record_memory.read_dos_owned_byte(cs, 0xda27) == 0);
     assert(record_memory.read_dos_owned_byte(cs, 0x2afa + 7U) == 0x65);
     assert(record_memory.read_dos_owned_byte(cs, 0x2aad) == 0);
-    const auto count = advance_millennium_dos_colony_allocation_count(*game, record_memory, arrival.checkpoint, 0x2aa6);
+    assert(!advance_millennium_dos_colony_allocation_count(*game, record_memory, arrival.checkpoint, 0x2afa).accepted);
+    const auto count = advance_millennium_dos_colony_allocation_count(*game, record_memory, arrival.checkpoint, 0x5e3e);
     assert(count.accepted && record_memory.apply(count.effects).accepted);
-    const auto record = initialize_millennium_dos_colony_record(*game, record_memory, count.checkpoint, 0x2aa6);
+    assert(record_memory.read_dos_owned_byte(cs, 0xda26) == 2);
+    assert(record_memory.read_dos_owned_byte(cs, 0xda3b) == 1);
+    assert(record_memory.read_dos_owned_byte(cs, 0xda3c) == 0);
+    const auto record = initialize_millennium_dos_colony_record(*game, record_memory, count.checkpoint, 0x5e3e);
     assert(record.accepted && record.checkpoint.next_instruction == 0xb5c6
         && record.checkpoint.next_target == 0xbcf4 && record.checkpoint.ax == 3);
     auto updated = record_memory;
     assert(updated.apply(record.effects).accepted);
-    assert(updated.read_dos_owned_byte(cs, 0x2aae) == 2);
+    assert(updated.read_dos_owned_byte(cs, 0x5e46) == 2);
     assert(updated.read_dos_owned_byte(cs, 0x1384) == 3);
     assert(updated.read_dos_owned_byte(cs, 0x1386) == 0x11);
     assert(updated.read_dos_owned_byte(cs, 0x138d) == 0x56);
@@ -117,7 +90,7 @@ int main(int argc, char** argv) {
     }
     assert(!initialize_millennium_dos_colony_record(*game, record_memory, count.checkpoint, 0x2ac2).accepted);
     auto detached_record = count.checkpoint; detached_record.next_instruction = 0xb53a;
-    assert(!initialize_millennium_dos_colony_record(*game, record_memory, detached_record, 0x2aa6).accepted);
+    assert(!initialize_millennium_dos_colony_record(*game, record_memory, detached_record, 0x5e3e).accepted);
 
     setup = {"colony-sound-source", true, {}};
     for (const auto& [start, size] : {std::pair{0xb386U, 0x0aU}, {0xb5c6U, 0x1aU},

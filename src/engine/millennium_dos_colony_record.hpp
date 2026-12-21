@@ -35,9 +35,11 @@ initialize_millennium_dos_colony_record(std::span<const std::uint8_t> game,
     if (!count || *count < 2 || *count > 28 || prior.ax != *count || previous != *count - 1U
         || !base || !pool || !*pool || prior.si < *base || (prior.si - *base) % 0x50U
         || (prior.si - *base) / 0x50U >= 32 || byte(*pool, prior.si) != 0
-        || owned_bx < 0x2aa6 || (owned_bx - 0x2aa6U) % 0x1cU
-        || (owned_bx - 0x2aa6U) / 0x1cU >= 38
-        || word(*pool, prior.si + 0x1cU) != owned_bx - 0x12ccU) return out;
+        || !byte(*pool, prior.si + 0x0eU)) return out;
+    const auto resolved = resolve_millennium_dos_colony_destination(game, memory, cs,
+        *byte(*pool, prior.si + 0x0eU),
+        word(*pool, prior.si + 0x1cU).value_or(0xffffU));
+    if (!resolved.accepted || resolved.row != owned_bx) return out;
     const auto index = byte(cs, owned_bx + 9U);
     const auto dest = word(cs, 0x27c4U + 2U * (*count - 1U));
     const unsigned table_at = 0x27c4U - 0x100U + 2U * (*count - 1U);
@@ -53,7 +55,7 @@ initialize_millennium_dos_colony_record(std::span<const std::uint8_t> game,
     if (destination + 0x7fU > 0x100000U || object + 0x50U > 0x100000U
         || (destination < object + 0x50U && object < destination + 0x7fU)) return out;
     for (const auto& [start, size] : {std::pair{0xb509U, 0xbdU}, {0x27c4U, 56U},
-             {static_cast<unsigned>(owned_bx), 0x1cU}, {0x97c2U + 16U * *index, 15U},
+             {static_cast<unsigned>(owned_bx), 0x0cU}, {0x97c2U + 16U * *index, 15U},
              {0xda26U, 0x16U}}) {
         const unsigned p = static_cast<unsigned>(cs) * 16U + start;
         if (p + size > 0x100000U || (destination < p + size && p < destination + 0x7fU)) return out;

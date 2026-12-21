@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/millennium_dos_post_gx_table_call_eon.hpp"
+#include "engine/millennium_dos_colony_destination.hpp"
 
 namespace eon {
 
@@ -23,10 +24,18 @@ advance_millennium_dos_colony_allocation_count(std::span<const std::uint8_t> gam
     };
     for (unsigned at = 0xb509; at < 0xb536; ++at)
         if (byte(at) != game[at - 0x100U]) return out;
-    if (owned_bx < 0x2aa6 || (owned_bx - 0x2aa6U) % 0x1cU
-        || (owned_bx - 0x2aa6U) / 0x1cU >= 38U) return out;
-    const auto category = byte(owned_bx + 9U);
-    if (!category || *category >= 38 || byte(0x2aa6U + 0x1cU * *category + 7U) != 0x65) return out;
+    const auto seg_lo = byte(0x0114), seg_hi = byte(0x0115);
+    if (!seg_lo || !seg_hi || !(*seg_lo | *seg_hi) || prior.si < 4
+        || (prior.si - 4U) % 0x50U || (prior.si - 4U) / 0x50U >= 32) return out;
+    const auto pool = static_cast<std::uint16_t>(*seg_lo | (static_cast<unsigned>(*seg_hi) << 8U));
+    const auto kind = memory.read_dos_owned_byte(pool, static_cast<std::uint16_t>(prior.si + 0x0eU));
+    const auto lo = memory.read_dos_owned_byte(pool, static_cast<std::uint16_t>(prior.si + 0x1cU));
+    const auto hi = memory.read_dos_owned_byte(pool, static_cast<std::uint16_t>(prior.si + 0x1dU));
+    if (!kind || !lo || !hi || memory.read_dos_owned_byte(pool, prior.si) != 0) return out;
+    const auto destination = resolve_millennium_dos_colony_destination(game, memory, prior.game_segment,
+        *kind, static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U)));
+    if (!destination.accepted || destination.row != owned_bx || byte(destination.flag_row + 7U) != 0x65)
+        return out;
     const auto count = byte(0xda26);
     if (!count || !*count || *count >= 28 || !byte(0xda3b) || !byte(0xda3c)) return out;
     out.effects = {"colony-allocation-count-" + std::to_string(memory.revision()), true, {

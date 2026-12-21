@@ -19943,6 +19943,15 @@ The renderer requires the admitted name and the localized
 and bounded drawing tests cover this path. A complete colonization
 playthrough remains unverified.
 
+The DOS command stores the destination pointer minus $12cc at object
+offset $1c. The $b19c table at $5f9a contains pointers to 12-byte
+destination records. Their byte at +9 indexes the separate 28-byte
+production table at $2aa6. For Moon, category 17 resolves to $5e3e,
+index 3 and production row $2afa. Arrival, allocation and record return
+now check this distinction against the original executable and owned
+memory. The chain test covers the bounded transitions with a supplied
+command; the target-preview input bridge remains open.
+
 The Research selector is index 16, immediately after the generic
 16-entry table. Its owned callback click reuses the already applied button
 prefix and checks the Research table entry and target before dispatch.

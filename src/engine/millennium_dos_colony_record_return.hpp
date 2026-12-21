@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/millennium_dos_colony_record.hpp"
+#include "engine/millennium_dos_colony_destination.hpp"
 
 namespace eon {
 
@@ -46,12 +47,13 @@ return_millennium_dos_colony_record_sound(std::span<const std::uint8_t> game,
     const auto dest = word(cs, 0x27c4U + 2U * *old_count);
     const unsigned table_at = 0x27c4U - 0x100U + 2U * *old_count;
     const auto expected = static_cast<std::uint16_t>(game[table_at] | (game[table_at + 1U] << 8U));
-    if (!category || *category < 8 || *category >= 46 || !project || (*project + 0x12ccU) > 0xffffU
-        || (*project + 0x12ccU) < 0x2aa6U || (*project + 0x12ccU - 0x2aa6U) % 0x1cU
-        || (*project + 0x12ccU - 0x2aa6U) / 0x1cU >= 38
+    if (!category || !project) return out;
+    const auto destination = resolve_millennium_dos_colony_destination(game, memory, cs, *category, *project);
+    if (!destination.accepted
         || !dest || *dest != expected || *dest > 0xff80U || word(cs, *dest + 2U) != *category
         || byte(cs, *dest + 0x7eU) != 1 || word(cs, *dest + 0x1aU) != 3
-        || byte(cs, 0x12ccU + *project + 8U) != *count) return out;
+        || byte(cs, *dest) != destination.index
+        || byte(cs, destination.row + 8U) != *count) return out;
     const unsigned counter_at = 0xdb1cU + *category - 8U;
     const auto counter = byte(cs, counter_at);
     const unsigned pointer_at = 2U * *category;
