@@ -53,7 +53,7 @@ struct MillenniumDosAnalysisShortPlan {
     if (!index) { out.error = "Analysis record field is not owned"; return out; }
     const auto add_bank = [&](std::uint16_t id) {
         // Only these visible streams have admitted localization keys.
-        if (id != 0xbf && id != 0xd5 && id != 0x43 && id != 0x47) return false;
+        if (id != 0xbf && id != 0xd5 && id != 0x43 && id != 0x45 && id != 0x47) return false;
         if (static_cast<unsigned>(id) * 2U + 1U >= bank.size()) return false;
         const auto offset = static_cast<std::uint16_t>(bank[id * 2U] | (static_cast<unsigned>(bank[id * 2U + 1U]) << 8U));
         if (word(*bank_segment, id * 2U) != offset || offset >= bank.size()) return false;
@@ -336,6 +336,7 @@ struct MillenniumDosAnalysisStep {
                 // changing the native drawing contract.
                 const unsigned width = prior.analysis_indices[n] == 0xbf ? 64U
                     : prior.analysis_indices[n] == 0x43 ? 112U
+                    : prior.analysis_indices[n] == 0x45 ? 160U
                     : prior.analysis_indices[n] == 0x47 ? 144U : 208U;
                 const unsigned y = prior.analysis_indices[n] == 0xd5 ? 104U : 96U;
                 std::vector<std::uint8_t> pixels;
@@ -406,10 +407,13 @@ struct MillenniumDosAnalysisStep {
         const char* key = id == 0xbf ? "millennium.dos.analysis.none"
             : id == 0xd5 ? "millennium.dos.analysis.progress"
             : id == 0x43 ? "millennium.dos.research-project.grazer"
+            : id == 0x45 ? "millennium.dos.research-project.waverider"
             : id == 0x47 ? "millennium.dos.research-project.sios" : "";
         const unsigned offset = id == 0xbf ? 0x0c1cU : id == 0x43 ? 0x05d6U
+            : id == 0x45 ? 0x05e7U
             : id == 0x47 ? 0x05fbU : 0x0e55U;
-        const unsigned size = id == 0xbf ? 4U : id == 0x43 ? 7U : id == 0x47 ? 9U : 13U;
+        const unsigned size = id == 0xbf ? 4U : id == 0x43 ? 7U : id == 0x45 ? 10U
+            : id == 0x47 ? 9U : 13U;
         const auto token = std::ranges::find_if(admitted, [&](const AdmittedGameText& t) {
             return t.id == key && t.source_language == "en" && t.source_leaf == "2200AD4.BIN"
                 && t.source_sha256 == "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d"

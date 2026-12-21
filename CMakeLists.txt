@@ -989,6 +989,20 @@ if(BUILD_TESTING)
         "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip"
         "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 2 of 2).zip")
     set_tests_properties(deuteros-atari-intro-selector2 PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-intro-selector2-loader-test
+        tests/deuteros_atari_intro_selector2_loader_test.cpp
+        src/data/deuteros_atari_boot.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-intro-selector2-loader-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-intro-selector2-loader-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-intro-selector2-loader-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-intro-selector2-loader-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-intro-selector2-loader COMMAND eon-deuteros-atari-intro-selector2-loader-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip"
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 2 of 2).zip")
+    set_tests_properties(deuteros-atari-intro-selector2-loader PROPERTIES SKIP_RETURN_CODE 77)
     add_executable(eon-deuteros-atari-psg-control-test
         tests/deuteros_atari_psg_control_test.cpp
         src/data/deuteros_atari_boot.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
@@ -1882,6 +1896,11 @@ if(BUILD_TESTING)
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
         set_tests_properties(millennium-dos-kind-one-return-real-media PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_CALENDAR_RESEARCH=1;EON_TEST_EGA_KIND_ONE_RETURN=1"
+            TIMEOUT 1200)
+        add_test(NAME millennium-dos-kind-three-return-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-kind-three-return-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_CALENDAR_RESEARCH=1;EON_TEST_EGA_KIND_THREE_RETURN=1"
             TIMEOUT 1200)
         add_test(NAME millennium-dos-native-bios-return-real-media
             COMMAND eon-native-tests --millennium-dos-native-bios-return

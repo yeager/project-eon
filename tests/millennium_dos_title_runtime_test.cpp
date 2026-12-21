@@ -884,15 +884,18 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             // $a0d6 uses the game mouse coordinates, half the host X.
             const bool debit_test = object_test || std::getenv("EON_TEST_EGA_RESEARCH_DEBIT") != nullptr;
             const bool kind_one_return = std::getenv("EON_TEST_EGA_KIND_ONE_RETURN") != nullptr;
-            const bool secondary_test = debit_test || kind_one_return
+            const bool kind_three_return = std::getenv("EON_TEST_EGA_KIND_THREE_RETURN") != nullptr;
+            const bool secondary_test = debit_test || kind_one_return || kind_three_return
                 || std::getenv("EON_TEST_EGA_RESEARCH_SECONDARY") != nullptr;
             const bool completion_test = secondary_test || std::getenv("EON_TEST_EGA_RESEARCH_COMPLETION") != nullptr;
             const bool progress_test = completion_test || std::getenv("EON_TEST_EGA_RESEARCH_PROGRESS") != nullptr;
             // Select the source-specific project for completion or a
             // subsequent selection in the completed list.
-            const unsigned selected_record = kind_one_return ? 0x2838U : debit_test ? 0x288cU : progress_test ? 0x2838U : 0x281cU;
+            const unsigned selected_record = kind_three_return ? 0x2854U : kind_one_return ? 0x2838U
+                : debit_test ? 0x288cU : progress_test ? 0x2838U : 0x281cU;
             const unsigned selected_project = selected_record - 0x281cU + 1U;
-            mouse = {112, static_cast<std::uint16_t>(debit_test && !kind_one_return ? 88 : progress_test ? 64 : 56), 0};
+            mouse = {112, static_cast<std::uint16_t>(kind_three_return ? 72 : debit_test && !kind_one_return
+                ? 88 : progress_test ? 64 : 56), 0};
             ega_runtime.set_millennium_dos_mouse_state(mouse);
             bool selected_hover = false;
             for (unsigned step = 0; step < 4096 && !selected_hover; ++step) {
@@ -905,7 +908,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             if (!selected_hover) throw std::runtime_error("Research project did not hover");
             mouse.buttons = 1;
             ega_runtime.set_millennium_dos_mouse_state(mouse);
-            bool picked = false, analysis = false, returned = false;
+            bool picked = false, analysis = false, returned = false, waverider_label = false;
             for (unsigned step = 0; step < 4096 && !returned; ++step) {
                 const auto sequence = drive();
                 if (sequence.next_instruction == 0x9edb) {
@@ -921,9 +924,14 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                 }
                 analysis |= sequence.map_analysis_panel && sequence.analysis_phase == 8
                     && sequence.next_instruction == 0x7f6a;
+                if (kind_three_return && sequence.map_analysis_panel && sequence.analysis_phase == 8) {
+                    const auto view = ega_runtime.millennium_dos_f4_label_presentation();
+                    if (view) for (const auto& cell : view->selected_text)
+                        waverider_label |= cell.complete && cell.text.id == "millennium.dos.research-project.waverider";
+                }
                 returned = analysis && sequence.next_instruction == 0x760f;
             }
-            if (!picked || !analysis || !returned)
+            if (!picked || !analysis || !returned || (kind_three_return && !waverider_label))
                 throw std::runtime_error("Research selection did not display and return from analysis");
             if (progress_test) {
                 refresh();
@@ -973,8 +981,9 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                     throw std::runtime_error("Selected Research project is not advancing");
                 const auto initial_item_count = word(0xdb08), initial_group_count = word(0x280a);
                 const auto initial_allocations = word(0xda27);
-                if (completion_test && (bytes[selected_record] != (debit_test && !kind_one_return ? 5 : 1)
-                    || ((!debit_test || kind_one_return) && word(selected_record + 2U) != 67)
+                if (completion_test && (bytes[selected_record] != (kind_three_return ? 3 : debit_test && !kind_one_return ? 5 : 1)
+                    || (kind_three_return && word(selected_record + 2U) != 69)
+                    || ((!debit_test || kind_one_return) && !kind_three_return && word(selected_record + 2U) != 67)
                     || word(0x1302) != 0 || !initial_item_count || !initial_group_count || !initial_allocations))
                     throw std::runtime_error("Research completion fixture is not the expected first event");
                 rectangles.clear();
@@ -1248,7 +1257,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                 + " cursor=" + std::to_string(bytes[0x7d8].value_or(0xff))
                                 + " entered=" + std::to_string(list_entered));
                         }
-                        if (debit_test || kind_one_return || std::getenv("EON_TEST_EGA_RESEARCH_SECONDARY_SELECT")) {
+                        if (debit_test || kind_one_return || kind_three_return || std::getenv("EON_TEST_EGA_RESEARCH_SECONDARY_SELECT")) {
                             // $a0d6 uses the completed-list coordinates and $9f17
                             // translates the hovered record through $9cb8. A
                             // completed kind-one record resets its progress at
@@ -1276,7 +1285,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                     + ",progress=" + std::to_string(bytes[record + 6U].value_or(0xff))
                                     + ",complete=" + std::to_string(bytes[record + 7U].value_or(0xff))
                                     + ",capacity=" + std::to_string(word(record + 0x1aU).value_or(0xffff)) + "]";
-                                const unsigned expected_kind = debit_test && !kind_one_return ? 5U : 1U;
+                                const unsigned expected_kind = kind_three_return ? 3U : debit_test && !kind_one_return ? 5U : 1U;
                                 if (bytes[record] != expected_kind || bytes[record + 6U] != 0
                                     || bytes[record + 7U] != 100
                                     || !word(record + 0x1aU)) continue;
@@ -1304,7 +1313,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                     && word(0x972c) == 0x9a22U + (ordinal - 1U) * 0x1cU;
                             }
                             if (!hovered_record) throw std::runtime_error("Completed record did not hover");
-                            if (kind_one_return) {
+                            if (kind_one_return || kind_three_return) {
                                 [&] {
                                 point->buttons = 1; ega_runtime.set_millennium_dos_mouse_state(*point);
                                 bool selected = false, returned = false;

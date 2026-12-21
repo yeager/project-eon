@@ -20453,3 +20453,26 @@ signature before admitting the $271f8 selector write. The $271e0 copy
 retains the caller's $b006 workspace for the $57a00 destination. The
 intro's route to this callback and its host input integration remain
 unverified. The test exercises the exchange with explicit callback state.
+
+The bounded selector-2 loader requires the callback receipt, the
+screen pointer $25f4=$71100 and an explicit $1edc Supexec return.
+The loader copy at physical Disk 1 offset $4800, length $1200, hashes to
+`2489256511e857a4a1b20d413b4f869edaae1f4df7f62ce869e324cad40e81d7`.
+The $1eac table hashes to
+`9c9dc2b762a542d3ba8f1a2be1e7abdbd6ae91ef4e5d9ff58c77893afe4d2b4f`.
+Index 2 reaches $1f50 and $1f1a, loading $4800 bytes from Disk 2
+logical $4800 to $13200 with D0=2. The loaded game hashes to
+`78b1755e6bdd25de58c969a1a471d6247f55181565ef111d496bb8bb1bf9714c`.
+An independent 68000 trace reaches $1387e, stores 2 at $137ac,
+then reads the header and payload at $13a42/$13a60 and reaches
+$151ae. The trace models TOS Supexec and Floprd, Line-A initialization
+and text/display services. It starts at the source callback and does
+not establish the entire host UI path. The alternate $1eea/$1eee
+screen branch remains outside this projection.
+
+The Millennium DOS secondary Research selection at $9f17 also admits
+completed kind 3 through $9fba to $7fcd. The live English EGA test
+completes Waverider, selects the completed entry, displays its analysis
+label and returns to the map through F9. The label is the hash-addressed
+bank entry $45 at offset $05e7 in 2200AD4.BIN. This establishes the
+tested kind-3 return path, including its initial allocation state.

@@ -13,8 +13,8 @@ struct MillenniumDosSecondarySelection {
 
 // $9f17 resumes after cursor hide and screen restore. The selected list
 // record's kind is translated through $9cb8 before the second base slot
-// is written. Admit only the completed kind-five record and a bounded
-// progress value. The zero-progress branch continues at $9fc2.
+// is written. Ordinary kinds return through $9fba; kind five's
+// zero-progress branch continues at $9fc2.
 [[nodiscard]] inline MillenniumDosSecondarySelection select_millennium_dos_secondary_event(
     std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
     std::uint64_t generation, std::uint16_t cs, std::uint16_t returned_target,
@@ -57,11 +57,11 @@ struct MillenniumDosSecondarySelection {
     const auto progress = byte(record + 6U), completed = byte(record + 7U);
     const auto capacity = word(record + 0x1aU);
     // $9f4d compares the progress byte to 100 and resets it in the
-    // canonical record. Kind one then falls through $9fba to $7fcd.
-    const bool completed_kind_one = byte(record) == 1 && *kind == 1 && completed == 100
-        && progress && *progress <= 100;
+    // canonical record. Kinds one and three fall through $9fba to $7fcd.
+    const bool completed_plain = (byte(record) == 1 || byte(record) == 3)
+        && byte(record) == *kind && completed == 100 && progress && *progress <= 100;
     const bool kind_five = byte(record) == 5 && progress && *progress < 100 && completed == 100;
-    if ((!completed_kind_one && !kind_five) || !capacity) {
+    if ((!completed_plain && !kind_five) || !capacity) {
         out.error = "Secondary selection record differs: kind=" + std::to_string(*kind)
             + " translated=" + std::to_string(*translated) + " type=" + std::to_string(byte(record).value_or(0xff))
             + " progress=" + std::to_string(progress.value_or(0xff)) + " completed=" + std::to_string(completed.value_or(0xff));
@@ -82,7 +82,7 @@ struct MillenniumDosSecondarySelection {
     const std::uint16_t selected_progress = *progress == 100 ? 0 : *progress;
     put(0x1306, W::byte, selected_progress); put(0x1308, W::word, *capacity);
     out.project = project;
-    out.next_instruction = completed_kind_one || selected_progress ? 0x7fcd : 0x9fc2;
+    out.next_instruction = completed_plain || selected_progress ? 0x7fcd : 0x9fc2;
     out.accepted = true; out.error.clear(); return out;
 }
 

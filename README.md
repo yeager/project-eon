@@ -95,8 +95,9 @@ return to Earth City and reopen Time. The Amiga runtime also checks
 the pending Research return for owned Training callers. A Millennium input
 probe reaches Research completion and the production warning for an
 occupied category. A live calendar-to-map test also reaches Moon Base and
-Research completion. A separate original-executable test covers successful
-kind-one allocation with a supplied empty object pool. Live allocation and
+Research completion. A Waverider test selects the completed project and
+returns to the map. A separate original-executable test covers successful
+kind-one allocation with a supplied empty object pool. Live kind-one allocation and
 complete campaigns remain unverified.
 Deuteros Atari ST reads the physical raw tracks in source order and
 advances state zero through pass 83 with source-bound sprite, descriptor,

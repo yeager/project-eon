@@ -59,7 +59,9 @@ slot has source-bound selection and completion helpers with controlled tests.
 The original-media test opens the completed Research list from the Moon Base
 map and verifies the right-button screen restore. The completed-project
 selection and return have a separate live test. The kind-one production path
-has bounded slot-search, allocation and copy projections. A live test follows
+has bounded slot-search, allocation and copy projections. The completed
+Waverider selection displays its analysis label and returns to the map in a
+live EGA test. A live test follows
 calendar input through Research and the occupied Production warning. Live
 allocation, full colony establishment and the complete simulation remain
 unverified. The SDL host delivers standard-PC timer ticks in both presentation
@@ -121,10 +123,12 @@ zero-status branch decodes and copies the verified production graphic to
 owned display memory. A subsequent layout descriptor, wide graphic and
 status-word branch have bounded continuations. The empty branch renders
 source-bound English, French and German labels with localized presentation.
-Other indexed status labels remain separate boundaries.
+The bounded indexed path also renders the verified one-team status. Other
+indexed status labels remain separate boundaries.
 The live empty-status Production return reaches Earth City navigation and
 reopens Time after host VBL delivery. A complete production cycle remains
-unverified.
+unverified. The live Research test reaches progress 100, updates bounded
+resource stocks, and returns to Production navigation.
 The live title VBL path admits a source-bound clock prefix and its mode
 dispatch when its prerequisites hold. The mode-15 countdown can advance
 to the next service boundary. Full time advancement and subsequent
