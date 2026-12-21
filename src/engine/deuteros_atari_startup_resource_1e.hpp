@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/deuteros_atari_startup_palette.hpp"
+#include "engine/deuteros_atari_startup_setpalette.hpp"
 
 namespace eon {
 
@@ -15,7 +15,7 @@ struct AtariStartupResource1eReceipt {
 class AtariStartupResource1eProjection {
 public:
     [[nodiscard]] static std::optional<AtariStartupResource1eReceipt> project(AtariReloadRam& ram) {
-        if (!ram.startup_palette_projected_ || ram.startup_resource_1e_projected_
+        if (!ram.startup_setpalette_serviced_ || ram.startup_resource_1e_projected_
             || ram.callback_pending_
             || !matches(ram,0x2c3c4,0xe,"b36583aef08766c234c18db4ef90f44639a4782d2d14e7a1fa29bf85c5c15da7")
             || !matches(ram,0x2cfd6,4,"36a68288dabc1e78cfd000054f1e9875113ed395ef726ca902a94781751a47d0")

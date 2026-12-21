@@ -42,6 +42,8 @@ struct DeuterosAtariNativeRuntimeSnapshot {
     std::vector<DeuterosAtariMenuLabel> menu_labels;
     std::vector<AdmittedGameText> menu_text;
     std::optional<DeuterosAtariVblProjection> vbl_projection;
+    bool startup_palette_pending = false;
+    bool startup_palette_delivered = false;
 };
 
 // Owns the virtual state reached through the physical raw-track loader.

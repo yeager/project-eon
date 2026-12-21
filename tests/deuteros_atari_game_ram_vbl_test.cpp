@@ -176,6 +176,17 @@ int main(int argc, char** argv) {
             palette->source_bytes.begin()));
         assert((*ram->read(0x18884,1))[0]==0);
         assert(!eon::AtariStartupPaletteProjection::project(*ram));
+        eon::AtariStartupSetpaletteService setpalette;
+        std::array<std::uint16_t,16> displayed{};
+        displayed.fill(0x123);
+        const auto old_display=displayed;
+        assert(!eon::AtariStartupResource1eProjection::project(*ram));
+        auto wrong_palette=*palette;
+        wrong_palette.source_pointer+=2;
+        assert(!setpalette.request(*ram,wrong_palette) && !setpalette.pending());
+        assert(setpalette.request(*ram,*palette) && setpalette.pending());
+        assert(!setpalette.request(*ram,*palette));
+        assert(displayed==old_display);
         const auto resource_1e=eon::AtariStartupResource1eProjection::project(*ram);
         assert(resource_1e && resource_1e->return_pc==0x18e6e
             && resource_1e->source_address==0x422bc && resource_1e->destination_address==0x71b18
@@ -191,6 +202,11 @@ int main(int argc, char** argv) {
                 }
         assert(eon::to_hex(eon::sha256(footprint)) ==
             "91ebc62bf26a7cf2e5fe86053db442963ffe972e95532d95bb08c2b0155265c9");
+        assert(displayed==old_display);
+        assert(setpalette.on_vbl(*ram,displayed) && !setpalette.pending());
+        assert(!setpalette.on_vbl(*ram,displayed));
+        for(unsigned i=0;i<16;++i)
+            assert(displayed[i]==((palette->source_bytes[i*2]<<8U)|palette->source_bytes[i*2+1]));
         auto first_block=*ram;
         // $171f6 calls the cursor only after $26466 returns. The separate
         // cursor test below does not establish that full startup sequence.

@@ -193,8 +193,13 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
             && still_stopped->vbl_projection
             && still_stopped->vbl_projection->game_clock_200hz == 4);
         const auto boundary = tick();
-        assert(boundary && boundary->stop_before_address == 0x18fd6
+        assert(boundary && boundary->stop_before_address == 0x18e6e
+            && boundary->startup_palette_pending && !boundary->startup_palette_delivered
             && boundary->presentation_revision == still_stopped->presentation_revision);
+        const auto palette_vbl = tick();
+        assert(palette_vbl && palette_vbl->stop_before_address == 0x18e6e
+            && !palette_vbl->startup_palette_pending && palette_vbl->startup_palette_delivered
+            && palette_vbl->presentation_revision == boundary->presentation_revision);
         right.begin_source_revocation();
         assert(!right.observe_deuteros_atari_key(0) && !right.select_deuteros_atari_disk2());
         right.finish_source_revocation();

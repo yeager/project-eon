@@ -63,6 +63,7 @@ private:
     friend class AtariStartupSecondResourceProjection;
     friend class AtariStartupSpriteDrawProjection;
     friend class AtariStartupPaletteProjection;
+    friend class AtariStartupSetpaletteService;
     friend class AtariStartupResource1eProjection;
     friend class AtariStartupCursorProjection;
     friend class AtariStartupMapPrefixProjection;
@@ -143,6 +144,7 @@ private:
     bool sprite_draw_projected_ = false;
     bool startup_sprite_repeat_projected_ = false;
     bool startup_palette_projected_ = false;
+    bool startup_setpalette_serviced_ = false;
     bool startup_resource_1e_projected_ = false;
     bool startup_cursor_projected_ = false;
     bool startup_map_prefix_projected_ = false;

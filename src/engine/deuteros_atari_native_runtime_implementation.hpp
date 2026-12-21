@@ -23,6 +23,9 @@
 #include "engine/deuteros_atari_game_ram_vbl.hpp"
 #include "engine/deuteros_atari_startup_first_text.hpp"
 #include "engine/deuteros_atari_startup_second_resource.hpp"
+#include "engine/deuteros_atari_startup_score.hpp"
+#include "engine/deuteros_atari_startup_setpalette.hpp"
+#include "engine/deuteros_atari_startup_resource_1e.hpp"
 #include <algorithm>
 #include <chrono>
 
@@ -68,6 +71,8 @@ struct DeuterosAtariNativeRuntime::State {
     std::optional<AtariReloadMenuLoad> menu_load;
     std::span<const std::uint8_t> selected_disk2;
     std::optional<AtariReloadRam> reload_ram;
+    AtariStartupSetpaletteService startup_setpalette;
+    std::array<std::uint16_t, 16> startup_display_palette{};
     std::vector<AdmittedGameText> menu_tokens;
     std::optional<DeuterosAtariPsgControl> psg_control;
     // $14a34 advances by four 200 Hz units for each installed VBL.
@@ -311,6 +316,34 @@ bool DeuterosAtariNativeRuntime::advance() {
                 || !AtariStartupFirstTextProjection::project(next)) return false;
             state_->reload_ram = std::move(next);
             snapshot_->stop_before_address = 0x18fd6;
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && snapshot_->stop_before_address == 0x18fd6) {
+            auto next = *state_->reload_ram;
+            auto service = state_->startup_setpalette;
+            if (!AtariStartupScoreProjection::prepare(next)
+                || !AtariStartupSpriteDrawProjection::project(next)
+                || !AtariStartupScoreProjection::project(next)
+                || !AtariStartupSpriteDrawProjection::project_repeat(next)) return false;
+            const auto palette = AtariStartupPaletteProjection::project(next);
+            if (!palette || !service.request(next, *palette)
+                || !AtariStartupResource1eProjection::project(next)) return false;
+            state_->reload_ram = std::move(next);
+            state_->startup_setpalette = std::move(service);
+            snapshot_->stop_before_address = 0x18e6e;
+            snapshot_->startup_palette_pending = true;
+            state_->next_tick = now + std::chrono::milliseconds(20);
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && state_->startup_setpalette.pending()) {
+            // Deliver the retained XBIOS 6 table on the next host VBL.
+            // The displayed menu remains unchanged until a complete frame is owned.
+            if (!state_->startup_setpalette.on_vbl(*state_->reload_ram, state_->startup_display_palette))
+                return false;
+            snapshot_->startup_palette_pending = false;
+            snapshot_->startup_palette_delivered = true;
             return true;
         }
         return false;

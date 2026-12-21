@@ -20838,8 +20838,12 @@ and both 1536-byte sprite write streams with SHA-256
 `45ba187fe0c6fc7239b7994aad486a1e667167ad44a94d40c6e36a64504037bf`.
 The $18e54 palette source at $1447a has SHA-256
 `2dc8f663059fdafb783e2b2a32514cf1ff973023491311cca3c6d1d4260f24e5`.
-The projection stops at XBIOS 6. Palette service timing and a complete
-visible frame remain unverified.
+The host now admits XBIOS 6 at $2c120 and the $18e64 resource call through
+$18e6e. Its retained palette pointer is delivered on the following host VBL.
+The resource write footprint matches the independent CPU oracle
+`91ebc62bf26a7cf2e5fe86053db442963ffe972e95532d95bb08c2b0155265c9`.
+The original palette service timing and a complete visible frame remain
+unverified. The host keeps the previous frame until a complete frame is owned.
 
 The Deuteros Amiga Production order path admits completed projects 5 and 6
 for an eligible unassigned team through $2238e and $24e62. The English
