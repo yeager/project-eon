@@ -73,7 +73,8 @@ advance_deuteros_amiga_research_selected_click_detail(
     const DeuterosAmigaInputDeviceEonResult& input,
     const DeuterosAmigaTitleHitSelectionEonCompatibilityService& hit,
     std::span<const std::uint8_t> stage, NativeRuntimeMemory& memory,
-    DeuterosAmigaGraphicsEonCompatibilityService* graphics = nullptr) {
+    DeuterosAmigaGraphicsEonCompatibilityService* graphics = nullptr,
+    const DeuterosAmigaCallbackButtonPrefixEonCheckpoint* existing_button = nullptr) {
     DeuterosAmigaResearchClickEon result;
     const auto reject = [&result](std::string error) { result.error = std::move(error); return result; };
     using Kind = DeuterosAmigaInputDeviceEonHostEventKind;
@@ -126,8 +127,19 @@ advance_deuteros_amiga_research_selected_click_detail(
     auto next = memory;
     std::optional<DeuterosAmigaGraphicsEonCompatibilityService> next_graphics;
     if (graphics) next_graphics = *graphics;
-    const auto button = advance_deuteros_amiga_callback_button_prefix_owned(
-        generation, 0x222cc, input.checkpoint.host_event_count, next);
+    DeuterosAmigaCallbackButtonPrefixEonResult button;
+    if (existing_button) {
+        if (!existing_button->eon_applied || existing_button->original_execution_observed
+            || !existing_button->cleared_descriptor || existing_button->generation != generation
+            || existing_button->host_event_count != input.checkpoint.host_event_count
+            || existing_button->stop_before_address != 0x22354 || !(existing_button->input_word & 1U))
+            return reject("Deuteros Research lacks its owned button prefix");
+        button.accepted = true;
+        button.checkpoint = *existing_button;
+    } else {
+        button = advance_deuteros_amiga_callback_button_prefix_owned(
+            generation, 0x222cc, input.checkpoint.host_event_count, next);
+    }
     if (!button.accepted || button.checkpoint.stop_before_address != 0x22354
         || button.checkpoint.pointer_x != selection.mouse_x || button.checkpoint.pointer_y != selection.mouse_y)
         return reject(button.accepted ? "Deuteros Research button stopped at another branch" : button.error);

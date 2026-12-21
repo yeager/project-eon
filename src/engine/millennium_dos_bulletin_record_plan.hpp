@@ -58,9 +58,10 @@ struct MillenniumDosBulletinRecordPlan {
     const auto name = word(cs, 0xda48U + row * 6U);
     const auto style = word(cs, 0xda4aU + row * 6U);
     const auto bank = word(cs, 0x0116);
-    if (!name || !style || (*style != 0x150 && *style != 0x151) || !bank || !*bank) return out;
+    if (!name || !style || (*style != 0x150 && *style != 0x151
+            && !(*style == 0x153 && sequence.map_function_five)) || !bank || !*bank) return out;
     const auto suffix = word(*bank, *style * 2U);
-    if (!suffix || *suffix != (*style == 0x150 ? 0x1c0f : 0x1c22)) return out;
+    if (!suffix || *suffix != (*style == 0x150 ? 0x1c0f : *style == 0x151 ? 0x1c22 : 0x1c4f)) return out;
     const auto token = [&](std::uint16_t offset, std::string_view required_id)
         -> std::optional<AdmittedGameText> {
         const auto it = std::ranges::find_if(admitted, [&](const AdmittedGameText& t) {
@@ -78,8 +79,8 @@ struct MillenniumDosBulletinRecordPlan {
         return *it;
     };
     out.name = token(*name, {});
-    out.suffix = token(*suffix, *style == 0x150
-        ? "millennium.dos.f5.research-complete" : "millennium.dos.f5.production-complete");
+    out.suffix = token(*suffix, *style == 0x150 ? "millennium.dos.f5.research-complete"
+        : *style == 0x151 ? "millennium.dos.f5.production-complete" : "millennium.dos.f5.colony-established");
     if (!out.name || !out.suffix) return out;
     out.bank = *bank; out.name_offset = *name; out.suffix_offset = *suffix; out.style = *style;
     out.accepted = true; out.error.clear(); return out;

@@ -19906,6 +19906,14 @@ It updates the local counters and phase up to the first service boundary
 at $23d86, $23d98, $23db2, $23de0, $23dfa, $23e12 or $23e22, or
 continues at $23e28 when none is pending. These services remain open.
 
+The continuous Earth City, Training, Time and Research input route exposed
+an unchanged action-mode cache. At $22390 the dispatcher can return to
+$2239e without drawing another stream. The bounded adapter checks the live
+mode and detail cache, generation and dispatcher code before entering the
+existing $1f3e0 input wait. A later host release resumes the selector.
+Changed cache values still require the separate drawing path. This route
+does not establish complete Research or campaign playability.
+
 ### Millennium DOS secondary production assignment
 
 The English 2200AD.EXE $9ff1/0x93 span (file offset $9ef1) hashes to
@@ -19925,3 +19933,21 @@ $a06c clears the second slot and joins $7fcd. The fresh English DOS
 live route reaches this warning for the S.I.O.S. row, whose category
 $11 is already marked at $dae1 during startup. The test does not
 clear that marker to manufacture a successful assignment.
+
+The F5 type-two colony bulletin uses style $153. The English bank pointer
+at $2a6 selects $1c4f, a 19-byte suffix with SHA-256
+`d89261ca1bb8e688a84296f2ddba2f9960bf01b946205e365b94d0ddde2bedbc`.
+The source plan checks the live record, bank pointer and original strings.
+The renderer requires the admitted name and the localized
+`millennium.dos.f5.colony-established` suffix. The original source test
+and bounded drawing tests cover this path. A complete colonization
+playthrough remains unverified.
+
+The Research selector is index 16, immediately after the generic
+16-entry table. Its owned callback click reuses the already applied button
+prefix and checks the Research table entry and target before dispatch.
+The continuous English Amiga test follows Earth City through Training and
+Time, advances the visible clock with VBL ticks, then releases the input
+wait and selects Research on a separate press. It verifies entry into
+Research using the original media. Later Research interactions and a
+complete campaign remain unverified.

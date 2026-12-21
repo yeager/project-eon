@@ -5700,7 +5700,7 @@ int main(int argc, char** argv) {
         && english_dos_runtime->sound_blaster_driver && english_dos_runtime->covox_driver);
     assert(english_dos_runtime->static_game_data->celestial_labels.size() == 41);
     assert(english_dos_runtime->static_game_data->celestial_labels[4].text == "Earth ");
-    assert(english_dos_runtime->admitted_game_text.size() == 170);
+    assert(english_dos_runtime->admitted_game_text.size() == 171);
     for (const std::string_view month : {"jan", "feb", "mar", "apr", "may", "jun",
              "jul", "aug", "sep", "oct", "nov", "dec"}) {
         const auto id = "millennium.dos.file-panel." + std::string(month);
@@ -5710,6 +5710,7 @@ int main(int argc, char** argv) {
     for (const std::string_view id : {
              "millennium.dos.assignment.colony-ship-for", "millennium.dos.assignment.has",
              "millennium.dos.assignment.already-been", "millennium.dos.assignment.constructed",
+             "millennium.dos.f5.colony-established",
              "millennium.dos.research-panel.insufficient", "millennium.dos.research-panel.staff",
              "millennium.dos.research-panel.project", "millennium.dos.research-panel.progress",
              "millennium.dos.research-panel.demand", "millennium.dos.file-panel.access",

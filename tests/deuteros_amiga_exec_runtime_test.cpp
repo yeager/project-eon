@@ -125,6 +125,8 @@
 #include "deuteros_amiga_turn_post_queue_resume_test.hpp"
 #include "deuteros_amiga_turn_post_queue_complete_test.hpp"
 #include "deuteros_amiga_turn_post_queue_flags_test.hpp"
+#include "deuteros_amiga_callback_action_no_change_test.hpp"
+#include "deuteros_amiga_continuous_session_test.hpp"
 #include "deuteros_amiga_title_clock_status_test.hpp"
 #include "deuteros_amiga_action_label_test.hpp"
 #include "deuteros_amiga_earth_city_entry_test.hpp"
@@ -160,7 +162,7 @@
 
 static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& root, const bool english_only,
     const bool training_only = false, const bool research_only = false, const bool production_only = false,
-    const bool slot_six_only = false, const bool time_button_only = false) {
+    const bool slot_six_only = false, const bool time_button_only = false, const bool continuous_only = false) {
     const auto releases = eon::find_release_archives(root);
     const auto release = std::ranges::find_if(releases, [](const auto& item) {
         return item.game == eon::Game::deuteros
@@ -972,6 +974,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
     eon::test::check_deuteros_turn_post_queue_resume(click_branch);
     eon::test::check_deuteros_turn_post_queue_complete(click_branch);
     eon::test::check_deuteros_turn_post_queue_flags(click_branch);
+    eon::test::check_deuteros_amiga_action_no_change_fixture(click_branch);
     eon::test::check_deuteros_amiga_title_clock_status(click_branch);
     const auto boot_bridge = eon::prepare_deuteros_amiga_boot_bitmap_bridge_eon(
         boot_image, *dependency->native_graphics_compatibility, click_branch);
@@ -2895,6 +2898,10 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
             0, 1, 0, 32, 72, false});
         if (!third_release.accepted)
             throw std::runtime_error("Deuteros Earth City third release: " + third_release.error);
+        if (continuous_only) {
+            eon::test::check_deuteros_amiga_continuous_session(host);
+            return 0;
+        }
         if (production_only) {
             const auto hover = host.observe_deuteros_amiga_sdl_input_event({
                 eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion,
@@ -4312,5 +4319,7 @@ int test_deuteros_amiga_exec_runtime(const std::filesystem::path& root) {
     if (slot_six) return slot_six;
     const auto time_button = test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, true);
     if (time_button) return time_button;
+    const auto continuous = test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, false, true);
+    if (continuous) return continuous;
     return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, true);
 }

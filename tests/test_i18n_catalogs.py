@@ -190,7 +190,7 @@ class CatalogTests(unittest.TestCase):
     def test_game_text_map_covers_both_original_celestial_tables(self) -> None:
         document = json.loads((ROOT / "docs" / "game-text-map.json").read_text(encoding="utf-8"))
         entries = document["entries"]
-        self.assertEqual(len(entries), 289)
+        self.assertEqual(len(entries), 290)
         self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 214)
         file_errors = [entry for entry in entries if entry["id"] in {
             "millennium.dos.file-panel.save-failed", "millennium.dos.file-panel.load-failed",
@@ -227,10 +227,12 @@ class CatalogTests(unittest.TestCase):
                          [(0xe6d, 9, "PROJECT :", "Project"), (0xe79, 13, "Progress:   %", "Progress"),
                           (0xe89, 16, "Demand  :     Kw", "Demand")])
         suffixes = [entry for entry in entries if entry["id"] in {
-            "millennium.dos.f5.research-complete", "millennium.dos.f5.production-complete"}]
+            "millennium.dos.f5.research-complete", "millennium.dos.f5.production-complete",
+            "millennium.dos.f5.colony-established"}]
         self.assertEqual([(entry["source_offset"], entry["source_size"], entry["original_text"])
                           for entry in suffixes],
-                         [(0x1c0f, 18, "-research complete"), (0x1c22, 20, "-production complete")])
+                         [(0x1c0f, 18, "-research complete"), (0x1c22, 20, "-production complete"),
+                          (0x1c4f, 19, "Colony Established.")])
         research_marker = next(entry for entry in entries if entry["id"] == "deuteros.amiga.research.item-analysis")
         self.assertEqual((research_marker["source_offset"], research_marker["source_size"],
                           research_marker["catalog_msgid"]), (0x77d8f, 13, "Item Analysis"))
