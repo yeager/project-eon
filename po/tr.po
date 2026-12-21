@@ -1182,3 +1182,18 @@ msgstr "Üs"
 
 msgid "Landing on"
 msgstr "İniş hedefi"
+
+msgid "y"
+msgstr "y"
+
+msgid "d"
+msgstr "g"
+
+msgid "h"
+msgstr "s"
+
+msgid "m"
+msgstr "d"
+
+msgid "ETA:"
+msgstr "Var:"

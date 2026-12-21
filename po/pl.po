@@ -1181,3 +1181,18 @@ msgstr "Baza"
 
 msgid "Landing on"
 msgstr "Lądowanie na"
+
+msgid "y"
+msgstr "r"
+
+msgid "d"
+msgstr "d"
+
+msgid "h"
+msgstr "g"
+
+msgid "m"
+msgstr "m"
+
+msgid "ETA:"
+msgstr "Prz:"

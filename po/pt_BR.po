@@ -1183,3 +1183,18 @@ msgstr "Base"
 
 msgid "Landing on"
 msgstr "Pousando em"
+
+msgid "y"
+msgstr "a"
+
+msgid "d"
+msgstr "d"
+
+msgid "h"
+msgstr "h"
+
+msgid "m"
+msgstr "m"
+
+msgid "ETA:"
+msgstr "Cheg:"

@@ -1132,3 +1132,18 @@ msgstr "अड्डा"
 
 msgid "Landing on"
 msgstr "पर उतर रहा है"
+
+msgid "y"
+msgstr "व"
+
+msgid "d"
+msgstr "द"
+
+msgid "h"
+msgstr "घ"
+
+msgid "m"
+msgstr "म"
+
+msgid "ETA:"
+msgstr "आग:"

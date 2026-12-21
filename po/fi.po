@@ -1143,3 +1143,18 @@ msgstr "Tukikohta"
 
 msgid "Landing on"
 msgstr "Laskeutuu kohteeseen"
+
+msgid "y"
+msgstr "v"
+
+msgid "d"
+msgstr "p"
+
+msgid "h"
+msgstr "t"
+
+msgid "m"
+msgstr "m"
+
+msgid "ETA:"
+msgstr "Tulo"

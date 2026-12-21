@@ -1170,3 +1170,18 @@ msgstr "База"
 
 msgid "Landing on"
 msgstr "Посадка на"
+
+msgid "y"
+msgstr "г"
+
+msgid "d"
+msgstr "д"
+
+msgid "h"
+msgstr "ч"
+
+msgid "m"
+msgstr "м"
+
+msgid "ETA:"
+msgstr "Приб:"

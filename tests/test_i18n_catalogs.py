@@ -113,6 +113,17 @@ for _language, _names in {
 for _language in {"de", "nl", "no", "pt_BR", "sv"}:
     INTENTIONALLY_IDENTICAL_TRANSLATIONS[_language].add("Professor")
 
+# These date units use the same one-letter abbreviations in the indicated
+# languages. Review them individually because a single letter can also be
+# an untranslated English fallback.
+for _language, _units in {
+    "de": {"h", "m"}, "es": {"d", "h", "m"}, "fi": {"m"},
+    "fr": {"h", "m"}, "it": {"m"}, "nl": {"d", "m"},
+    "no": {"d", "m"}, "pl": {"d", "m"}, "pt_BR": {"d", "h", "m"},
+    "sv": {"d", "m"}, "tr": {"y"},
+}.items():
+    INTENTIONALLY_IDENTICAL_TRANSLATIONS[_language] |= _units
+
 
 def po_messages(path: Path) -> dict[str, str]:
     """Parse the singular, UTF-8 PO subset accepted by src/i18n.cpp."""
@@ -194,8 +205,14 @@ class CatalogTests(unittest.TestCase):
     def test_game_text_map_covers_both_original_celestial_tables(self) -> None:
         document = json.loads((ROOT / "docs" / "game-text-map.json").read_text(encoding="utf-8"))
         entries = document["entries"]
-        self.assertEqual(len(entries), 294)
-        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 217)
+        self.assertEqual(len(entries), 299)
+        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 222)
+        date_labels = [entry for entry in entries if entry["id"].startswith("millennium.dos.home-order.date-")
+                       or entry["id"] == "millennium.dos.home-order.eta"]
+        self.assertEqual([(entry["source_offset"], entry["source_size"], entry["original_text"])
+                          for entry in date_labels],
+                         [(0x794, 1, "y"), (0x798, 1, "d"), (0x79b, 1, "h"), (0x79e, 1, "m"),
+                          (0x7ac, 4, "ETA:")])
         landing = next(entry for entry in entries if entry["id"] == "millennium.dos.home-order.landing")
         self.assertEqual((landing["source_leaf"], landing["source_offset"], landing["source_size"],
                           landing["original_text"], landing["catalog_msgid"]),

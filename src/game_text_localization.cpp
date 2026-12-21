@@ -10,6 +10,16 @@ namespace {
 
 constexpr std::array definitions{
     GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.home-order.date-year", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x794, 1, "y", "y"},
+    GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.home-order.date-day", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x798, 1, "d", "d"},
+    GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.home-order.date-hour", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x79b, 1, "h", "h"},
+    GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.home-order.date-minute", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x79e, 1, "m", "m"},
+    GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.home-order.eta", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x7ac, 4, "ETA:", "ETA:"},
+    GameTextDefinition{Game::millennium, Platform::dos,
         "millennium.dos.home-order.landing", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x131c, 11,
         "Landing on ", "Landing on"},
     GameTextDefinition{Game::millennium, Platform::dos,

@@ -1132,3 +1132,18 @@ msgstr "قاعدة"
 
 msgid "Landing on"
 msgstr "الهبوط على"
+
+msgid "y"
+msgstr "س"
+
+msgid "d"
+msgstr "ي"
+
+msgid "h"
+msgstr "س"
+
+msgid "m"
+msgstr "د"
+
+msgid "ETA:"
+msgstr "وصول:"

@@ -1132,3 +1132,18 @@ msgstr "基地"
 
 msgid "Landing on"
 msgstr "着陸先"
+
+msgid "y"
+msgstr "年"
+
+msgid "d"
+msgstr "日"
+
+msgid "h"
+msgstr "時"
+
+msgid "m"
+msgstr "分"
+
+msgid "ETA:"
+msgstr "到着:"

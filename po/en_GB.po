@@ -1144,3 +1144,18 @@ msgstr "Base"
 
 msgid "Landing on"
 msgstr "Landing on"
+
+msgid "y"
+msgstr "y"
+
+msgid "d"
+msgstr "d"
+
+msgid "h"
+msgstr "h"
+
+msgid "m"
+msgstr "m"
+
+msgid "ETA:"
+msgstr "ETA:"

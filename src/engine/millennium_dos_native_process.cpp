@@ -53,6 +53,11 @@ bool is_millennium_dos_home_order_text_transition(
         && no_stream(prior) && no_stream(next) && next.next_instruction == 0xaf28
         && !next.next_target && next.ax == 0x6c && next.dx == 45
         && next.si == prior.si + 0x10U && next.cx == prior.cx) return true;
+    if (prior.next_instruction == 0xaf28 && !prior.next_target && prior.si >= 0x10
+        && object(static_cast<std::uint16_t>(prior.si - 0x10U)) && category(prior.cx)
+        && prior.ax == 0x6c && prior.dx == 45 && no_stream(prior) && no_stream(next)
+        && next.next_instruction == 0xaf2d && !next.next_target && next.ax == prior.ax
+        && next.si == prior.si && next.cx == prior.cx && next.dx == prior.dx) return true;
     if (!object(prior.si) || !category(prior.cx) || next.si != prior.si || next.cx != prior.cx)
         return false;
     // The host services the complete type-six object stream on a private

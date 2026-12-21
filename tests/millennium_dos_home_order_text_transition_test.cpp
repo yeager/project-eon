@@ -110,4 +110,8 @@ int main() {
     assert(!is_millennium_dos_home_order_text_transition(category_return, invalid));
     invalid = value_return; invalid.si -= 0x10;
     assert(!is_millennium_dos_home_order_text_transition(category_return, invalid));
+    auto date_return = value_return; date_return.next_instruction = 0xaf2d;
+    assert(is_millennium_dos_home_order_text_transition(value_return, date_return));
+    invalid = date_return; invalid.ax = 0;
+    assert(!is_millennium_dos_home_order_text_transition(value_return, invalid));
 }

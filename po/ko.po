@@ -1171,3 +1171,18 @@ msgstr "기지"
 
 msgid "Landing on"
 msgstr "착륙 중"
+
+msgid "y"
+msgstr "년"
+
+msgid "d"
+msgstr "일"
+
+msgid "h"
+msgstr "시"
+
+msgid "m"
+msgstr "분"
+
+msgid "ETA:"
+msgstr "도착:"

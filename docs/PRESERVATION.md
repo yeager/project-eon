@@ -20038,8 +20038,10 @@ category call selects the low six bits of the saved CX and returns
 at $af0e. Tests cover all 38 categories in EGA and MCGA. Other object
 templates remain open. At $af0e the type-six value path restores AX
 from BX, advances SI by $10, and calculates DX with byte wrap.
-The bounded test reaches $af28 for all 38 categories. Its date stream
-remains open. The SDL overlay has automated
+The bounded test reaches $af28 for all 38 categories. The $6c date
+stream follows the original nested $69 call and admits the year, day,
+hour, minute and ETA labels. It returns at $af2d before numeric
+formatting. The SDL overlay has automated
 coverage of its coordinate and palette inputs, with visual verification
 still pending.
 
@@ -20073,4 +20075,5 @@ The project 13 and 25 completion prefixes now check their original
 special-service conditions. Inactive service branches return to the
 ordinary completion path. Active branches stop before the $37dee
 display service, with the original project-list and message selection
-preserved. The interactive service remains open.
+preserved. The $2daa4 panel path now verifies its four graphics planes
+and reaches $37dcc. The interactive service remains open.

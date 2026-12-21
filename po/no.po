@@ -1182,3 +1182,18 @@ msgstr "Base"
 
 msgid "Landing on"
 msgstr "Lander på"
+
+msgid "y"
+msgstr "å"
+
+msgid "d"
+msgstr "d"
+
+msgid "h"
+msgstr "t"
+
+msgid "m"
+msgstr "m"
+
+msgid "ETA:"
+msgstr "Ank:"

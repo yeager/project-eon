@@ -1143,3 +1143,18 @@ msgstr "Βάση"
 
 msgid "Landing on"
 msgstr "Προσγείωση σε"
+
+msgid "y"
+msgstr "έ"
+
+msgid "d"
+msgstr "η"
+
+msgid "h"
+msgstr "ώ"
+
+msgid "m"
+msgstr "λ"
+
+msgid "ETA:"
+msgstr "Άφι:"
