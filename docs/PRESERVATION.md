@@ -20684,6 +20684,29 @@ The original-media test and optional independent
 The preceding $17066 random service and subsequent map placement
 are unprojected. This conversion does not establish a generated map.
 
+The bounded $17066 random service reads a word at $196b4 plus the
+signed even index from $17064, adds the 32-bit $18850 clock to D0
+and adds D0.w to the seed. The source $171e4 seed comes from the
+owned $25e4 longword shifted right three bits. The $18e6e prefix
+writes $18eb8 at $1a40e and sets $13e86 before the unprojected
+$2a484 call. The positive-index table after these and the $171b4
+write has SHA-256 `0013d516a62ea5e74439085831a3dbb1939d3c7653c77365cb0d9994124bc916`.
+The original-media test and optional independent
+`tools/verify_deuteros_atari_startup_random.py` compare four source
+calls using explicit synthetic clock and low-memory inputs.
+Negative indices remain an explicit ownership boundary. The random
+service does not execute the surrounding map-placement code.
+
+The Millennium DOS map's $302f/$3067 records dispatch action $a7 to
+$8528 in 2200AD.EXE, SHA-256
+`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`.
+The bounded base-view prefix installs eight $8cf9 slot callbacks at
+$317f after an explicit icon-draw receipt. It stops before the first
+$068a text service. Separate tests follow a slot selection to $8d4f and
+the $9252/$92c8 recycle confirmation to $9549/$9391, including slot
+and bitmap clearing and resource refunds. Text and dialog drawing
+receipts are supplied by the test. The complete live view is unverified.
+
 The Amiga second Training pair writes the queue word at $19d5c.
 The live host test checks increment, decrement and release, then
 follows Time/VBL until the selected team is allocated at $19dc6.
@@ -20704,6 +20727,14 @@ calls the existing $24c60 view services. The $24e14 RTS returns to
 $22390, bypassing $25134. Only the first generated team, an available
 bay, and the empty status redraw are admitted. Other assignments and
 full-bay messages remain unverified.
+
+The Amiga Research cost labels Iron, Titanium, Aluminium, Carbon and
+Copper are bound to ADF offsets $779dd, $779e2, $779eb, $779f5 and
+$779fc. The German labels at $1620f, $16215, $1621b, $16225 and
+$1622f use the same presentation keys with a German source suffix.
+The source ADF SHA-256 is
+`6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38`.
+The original strings are read without changing their bytes.
 
 The indexed Production name uses the packed Jackson source at $40cc5
 (disk offset 0x9bcc5, 7 bytes, SHA-256

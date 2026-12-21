@@ -850,6 +850,9 @@ msgstr "容量:"
 msgid "Population:"
 msgstr "人口:"
 
+msgid "Carbon"
+msgstr "碳"
+
 msgid "Iron"
 msgstr "铁"
 

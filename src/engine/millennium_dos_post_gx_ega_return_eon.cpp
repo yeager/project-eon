@@ -16,7 +16,7 @@ MillenniumDosPostGxEgaReturnResult MillenniumDosPostGxEgaReturnEon::execute(
     if (!copy.generation || !copy.game_segment || !copy.driver_segment || !copy.eon_owned
         || copy.original_execution_observed || copy.next_instruction != 0x09fd
         || !((copy.index == 0 && copy.height == 33 && copy.planar_write_count == 7920)
-            || (((copy.index >= 1 && copy.index <= 14) || copy.index == 0x6e) && copy.height == 167
+            || (((copy.index >= 1 && copy.index <= 15) || copy.index == 0x6e) && copy.height == 167
                 && copy.planar_write_count == 53440)
             || ((copy.index >= 40 && copy.index <= 55) && copy.height == 7
                 && copy.width_bytes && copy.width_bytes <= 23 && copy.planar_write_count

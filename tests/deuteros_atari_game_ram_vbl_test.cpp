@@ -7,6 +7,7 @@
 #include "engine/deuteros_atari_startup_resource_1e.hpp"
 #include "engine/deuteros_atari_startup_cursor.hpp"
 #include "engine/deuteros_atari_startup_map_prefix.hpp"
+#include "engine/deuteros_atari_startup_random.hpp"
 #include "data/zip_archive.hpp"
 #include <cassert>
 #include <filesystem>
@@ -90,6 +91,8 @@ int main(int argc, char** argv) {
         assert(!eon::AtariStartupPaletteProjection::project(*ram));
         assert(!eon::AtariStartupResource1eProjection::project(*ram));
         assert(!eon::AtariStartupMapPrefixProjection::project(*ram));
+        assert(!eon::AtariStartupRandomProjection::seed_from_source(*ram,0));
+        assert(!eon::AtariStartupRandomProjection::prepare_table(*ram));
         eon::AtariStartupCursorState cursor{0x140,0x60,0x18502,0,1};
         assert(!eon::AtariStartupCursorProjection::project(*ram,cursor));
         assert(!eon::AtariStartupSpriteDrawProjection::project(*ram));
@@ -177,6 +180,26 @@ int main(int argc, char** argv) {
                 }
         assert(eon::to_hex(eon::sha256(footprint)) ==
             "91ebc62bf26a7cf2e5fe86053db442963ffe972e95532d95bb08c2b0155265c9");
+        auto negative_index=*ram;
+        assert(eon::AtariStartupRandomProjection::seed_from_source(negative_index,0x40000));
+        assert(eon::AtariStartupRandomProjection::prepare_table(negative_index));
+        assert(!eon::AtariStartupRandomProjection::step(negative_index,0));
+        assert((*negative_index.read(0x17064,2))[0]==0x80);
+        assert(eon::AtariStartupRandomProjection::seed_from_source(*ram,0));
+        assert(!eon::AtariStartupRandomProjection::seed_from_source(*ram,0));
+        assert(eon::AtariStartupRandomProjection::prepare_table(*ram));
+        assert(!eon::AtariStartupRandomProjection::prepare_table(*ram));
+        std::vector<std::uint8_t> random_trace;
+        const auto append=[&](std::uint32_t value,unsigned bytes) {
+            for(unsigned i=bytes;i>0;--i) random_trace.push_back(static_cast<std::uint8_t>(value>>((i-1)*8)));
+        };
+        for(const auto incoming:{0U,0xabcdef01U,0x12340000U,0xffffffffU}) {
+            const auto random=eon::AtariStartupRandomProjection::step(*ram,incoming);
+            assert(random);
+            append(random->d0,4); append(random->table_address,4); append(random->seed,2);
+        }
+        assert(eon::to_hex(eon::sha256(random_trace))==
+            "81bba23ec274fb745565930f1013183d5748e0f17afe442c6e37812018840cc4");
         assert(eon::AtariStartupMapPrefixProjection::project(*ram));
         assert(eon::to_hex(eon::sha256(*ram->read(0x14078,42))) ==
             "00a93ad6879b0fcaff1746ccd2c945e9a6f2e9791a7ca2b33e68e7b15c9c3510");

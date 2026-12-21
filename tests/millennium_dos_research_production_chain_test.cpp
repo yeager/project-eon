@@ -7,7 +7,10 @@
 #include "engine/millennium_dos_research_kind_zero_production.hpp"
 #include "engine/millennium_dos_research_kind_one_return.hpp"
 #include "engine/millennium_dos_base_probe_selection.hpp"
+#include "engine/millennium_dos_base_probe_recycle.hpp"
+#include "engine/millennium_dos_base_view_entry.hpp"
 
+#include <algorithm>
 #include <cassert>
 
 // The caller supplies the hash-admitted English executable. Project records,
@@ -134,6 +137,48 @@ void test_millennium_dos_research_production_chain(std::span<const std::uint8_t>
         auto detached_return = prior; ++detached_return.si;
         assert(!finish_millennium_dos_research_object_return(game, first, detached_return).accepted);
 
+        // The map's $a7 button enters the base view. Mouse input is supplied
+        // through the same logical state as the SDL host. Screen/cursor
+        // service returns remain explicit fixtures.
+        {
+            auto view = *returned.memory;
+            setup = {"research-base-view-map", true, {}};
+            word(cs, 0xda20, 0x12cc); put(cs, 0xda3a, 0);
+            put(cs, 0x75a8, 7); word(cs, 0x75a6, 0x300f); put(cs, 0x75ae, 0);
+            put(cs, 0x75a9, 0); word(cs, 0x75aa, 0); put(cs, 0x07d8, 0);
+            put(cs, 0x07d9, 1); put(cs, 0x07f9, 0);
+            word(cs, 0x07da, 116); put(cs, 0x07dc, 90);
+            word(cs, 0x07e2, 0); word(cs, 0x07e4, 638);
+            word(cs, 0x07e6, 0); word(cs, 0x07e8, 188);
+            assert(view.apply(setup).accepted);
+            auto input = prior;
+            input.map_navigation = true; input.next_instruction = 0x760f; input.next_target = 0x7610;
+            const auto hover = advance_millennium_dos_map_input_idle(game, input, view,
+                MillenniumDosMouseState{116, 90, 0});
+            assert(hover.accepted && view.apply(hover.effects).accepted);
+            assert(view.read_dos_owned_byte(cs, 0x75a9) == 0xa7);
+            input = hover.checkpoint; input.next_instruction = 0x760f; input.next_target = 0x7610;
+            const auto click = advance_millennium_dos_map_input_idle(game, input, view,
+                MillenniumDosMouseState{116, 90, 1});
+            assert(click.accepted && click.checkpoint.cx == 0x8528 && view.apply(click.effects).accepted);
+            auto callback = click.checkpoint;
+            callback.next_instruction = 0x76e8; callback.next_target = 0x8528;
+            callback.map_navigation = false; // The original map caller has not entered the base view.
+            const auto begun = begin_millennium_dos_base_view(game, view, callback);
+            assert(begun.accepted && begun.checkpoint.next_instruction == 0x852e);
+            MillenniumDosPostGxEgaReturnCheckpoint receipt;
+            receipt.generation = callback.generation; receipt.game_segment = cs;
+            receipt.next_instruction = 0x5b94; receipt.ax = receipt.previous_value = 3;
+            auto detached = receipt; ++detached.generation;
+            assert(!finish_millennium_dos_base_view_icon(game, view, begun, detached).accepted);
+            const auto icon = finish_millennium_dos_base_view_icon(game, view, begun, receipt);
+            assert(icon.accepted && icon.checkpoint.next_instruction == 0x8562
+                && icon.checkpoint.next_target == 0x068a && view.apply(icon.effects).accepted);
+            assert(view.read_dos_owned_byte(cs, 0x75a6) == 0x7f);
+            assert(view.read_dos_owned_byte(cs, 0x75a7) == 0x31);
+            assert(view.read_dos_owned_byte(cs, 0x75a8) == 9);
+        }
+
         // The base inventory's drawing service is a fixture here. The hover
         // and click use the original map input dispatcher, with the displayed
         // cursor position supplied by the host. Stop before the detail draw.
@@ -169,7 +214,70 @@ void test_millennium_dos_research_production_chain(std::span<const std::uint8_t>
             assert(inventory.apply(selected_probe.effects).accepted);
             assert(inventory.read_dos_owned_byte(cs, 0xda24) == 0x54);
             assert(inventory.read_dos_owned_byte(cs, 0xda2a) == 4);
-            auto invalid = inventory;
+            const auto selected_inventory = inventory;
+
+            // The base controls and confirmation graphics are rendered by
+            // separate services. Their returns are fixtures in this test.
+            setup = {"research-probe-controls", true, {}};
+            put(cs, 0x75a8, 7); word(cs, 0x75a6, 0x313f); put(cs, 0x75a9, 0);
+            word(cs, 0x75aa, 0); word(cs, 0x07da, 140); put(cs, 0x07dc, 185);
+            assert(inventory.apply(setup).accepted);
+            input = selected_probe.checkpoint;
+            input.next_instruction = 0x760f; input.next_target = 0x7610;
+            const auto recycle_hover = advance_millennium_dos_map_input_idle(game, input, inventory,
+                MillenniumDosMouseState{140, 185, 0});
+            assert(recycle_hover.accepted && inventory.apply(recycle_hover.effects).accepted);
+            assert(inventory.read_dos_owned_byte(cs, 0x75a9) == 0x96);
+            input = recycle_hover.checkpoint;
+            input.next_instruction = 0x760f; input.next_target = 0x7610;
+            const auto recycle_click = advance_millennium_dos_map_input_idle(game, input, inventory,
+                MillenniumDosMouseState{140, 185, 1});
+            assert(recycle_click.accepted && recycle_click.checkpoint.cx == 0x9252
+                && inventory.apply(recycle_click.effects).accepted);
+            callback = recycle_click.checkpoint;
+            callback.next_instruction = 0x76e8; callback.next_target = 0x9252;
+            const auto recycle = begin_millennium_dos_base_probe_recycle(game, inventory, callback);
+            assert(recycle.accepted && recycle.checkpoint.next_instruction == 0x929b);
+            auto dialog_return = recycle.checkpoint;
+            dialog_return.next_instruction = 0x92a1;
+            const auto prompt = install_millennium_dos_base_probe_recycle_prompt(game, inventory, dialog_return);
+            assert(prompt.accepted && inventory.apply(prompt.effects).accepted);
+            setup = {"research-probe-confirmation-cursor", true, {}};
+            word(cs, 0x07da, 184); put(cs, 0x07dc, 130);
+            assert(inventory.apply(setup).accepted);
+            input = prompt.checkpoint; input.next_instruction = 0x760f; input.next_target = 0x7610;
+            const auto yes_hover = advance_millennium_dos_map_input_idle(game, input, inventory,
+                MillenniumDosMouseState{184, 130, 0});
+            assert(yes_hover.accepted && inventory.apply(yes_hover.effects).accepted);
+            input = yes_hover.checkpoint; input.next_instruction = 0x760f; input.next_target = 0x7610;
+            const auto yes_click = advance_millennium_dos_map_input_idle(game, input, inventory,
+                MillenniumDosMouseState{184, 130, 1});
+            assert(yes_click.accepted && yes_click.checkpoint.cx == 0x92e0
+                && inventory.apply(yes_click.effects).accepted);
+            callback = yes_click.checkpoint;
+            callback.next_instruction = 0x76e8; callback.next_target = 0x92e0;
+            auto cancelled = callback; cancelled.cx = 0x92e4; cancelled.next_target = 0x92e4;
+            assert(!confirm_millennium_dos_base_probe_recycle(game, inventory, cancelled).accepted);
+            const auto confirmation = confirm_millennium_dos_base_probe_recycle(game, inventory, callback);
+            assert(confirmation.accepted && inventory.apply(confirmation.effects).accepted);
+            auto restored = confirmation.checkpoint;
+            restored.next_instruction = 0x9304; restored.next_target = 0;
+            const auto read_word = [&](unsigned at) {
+                return static_cast<unsigned>(inventory.read_dos_owned_byte(cs, at).value())
+                    | (static_cast<unsigned>(inventory.read_dos_owned_byte(cs, at + 1).value()) << 8);
+            };
+            const auto stock6 = read_word(0x1316), refund6 = read_word(0x2826);
+            const auto energy = read_word(0x12dc);
+            const auto probe_energy = inventory.read_dos_owned_byte(pool, 4 + 0x0d).value();
+            const auto recycled = finish_millennium_dos_base_probe_recycle(game, inventory, confirmation, restored);
+            assert(recycled.accepted && inventory.apply(recycled.effects).accepted);
+            assert(read_word(0x1316) == std::min((stock6 + refund6) & 0xffffU, 50000U));
+            assert(read_word(0x12dc) == std::min((energy + probe_energy) & 0xffffU, 50000U));
+            assert(inventory.read_dos_owned_byte(pool, 4) == 0);
+            assert(inventory.read_dos_owned_byte(cs, 0x93bb) == 0);
+            assert(inventory.read_dos_owned_byte(cs, 0xda27) == 0);
+            assert(inventory.read_dos_owned_byte(cs, 0x1354) == 0);
+            auto invalid = selected_inventory;
             setup = {"research-probe-invalid-state", true, {}};
             put(pool, 4 + 0x1a, 3);
             assert(invalid.apply(setup).accepted);

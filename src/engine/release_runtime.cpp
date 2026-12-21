@@ -151,6 +151,7 @@
 #include "engine/millennium_dos_research_panel_map_wait.hpp"
 #include "engine/millennium_dos_research_panel_outline.hpp"
 #include "engine/millennium_dos_research_panel_host.hpp"
+#include "engine/millennium_dos_base_view_entry.hpp"
 #include "engine/millennium_dos_research_object_map_select.hpp"
 #include "engine/millennium_dos_command_list_hit.hpp"
 #include "engine/millennium_dos_command_icon_conversion.hpp"
@@ -12121,6 +12122,24 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                     }
                     if (process->state == MillenniumDosNativeProcessState::startup_post_gx_ega_returned) {
                         if (process->post_gx_sequence && process->post_gx_ega_return && native_runtime_memory_
+                            && active_media_ && process->post_gx_sequence->next_instruction == 0x852e
+                            && !process->post_gx_ega_return->value_changed) {
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Base icon lacks admitted game"; return result; }
+                            MillenniumDosPostGxSequenceResult begun;
+                            begun.accepted = true; begun.checkpoint = *process->post_gx_sequence;
+                            const auto next = finish_millennium_dos_base_view_icon(
+                                *game, *native_runtime_memory_, begun, *process->post_gx_ega_return);
+                            if (!next.accepted) { result.error = next.error; return result; }
+                            auto memory = *native_runtime_memory_;
+                            const auto applied = memory.apply(next.effects);
+                            if (!applied.accepted) { result.error = applied.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_ega_return && native_runtime_memory_
                             && active_media_ && (process->post_gx_sequence->command_icon_phase == 1
                                 || (process->post_gx_sequence->next_instruction == 0xae40
                                     && process->post_gx_sequence->cx == 0xaf50
@@ -12495,6 +12514,21 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         if (!game) {
                             result.error = "Post-GX local return lacks admitted game";
                             return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_ega_return
+                            && process->post_gx_sequence->next_instruction == 0x852e) {
+                            MillenniumDosPostGxSequenceResult begun;
+                            begun.accepted = true; begun.checkpoint = *process->post_gx_sequence;
+                            const auto next = finish_millennium_dos_base_view_icon(*game, *native_runtime_memory_,
+                                begun, *process->post_gx_ega_return, &*process->post_gx_final_video_return);
+                            if (!next.accepted) { result.error = next.error; return result; }
+                            auto memory = *native_runtime_memory_;
+                            const auto applied = memory.apply(next.effects);
+                            if (!applied.accepted) { result.error = applied.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_research_panel
                             && process->post_gx_sequence->next_instruction == 0x7fb6 && process->post_gx_ega_return) {
@@ -19091,6 +19125,20 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0x76e8
+                            && process->post_gx_sequence->next_target == 0x8528) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Base view lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Base view lacks admitted game"; return result; }
+                            const auto next = begin_millennium_dos_base_view(
+                                *game, *native_runtime_memory_, *process->post_gx_sequence);
+                            if (!next.accepted) { result.error = next.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0x76e8
                             && process->post_gx_sequence->next_target == 0x7415) {
                             if (!native_runtime_memory_ || !active_media_
                                 || process->post_gx_sequence->cx != 0x7415) {
@@ -19272,6 +19320,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         || process->post_gx_sequence->cx == 0x6f9a
                                         || process->post_gx_sequence->cx == 0x7e42
                                         || process->post_gx_sequence->cx == 0x834e
+                                        || process->post_gx_sequence->cx == 0x8528
                                         || (process->post_gx_sequence->cx == 0x9d19
                                             && process->post_gx_sequence->energy_status_selector_phase == 2)
                                         || process->post_gx_sequence->cx == 0x843c

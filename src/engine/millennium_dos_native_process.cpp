@@ -1772,7 +1772,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_ega_copy(
         || checkpoint.destination_segment != 0xa000
         || !((checkpoint.index == 0 && checkpoint.destination_offset == 0
                 && checkpoint.width_bytes == 60 && checkpoint.height == 33)
-            || (((checkpoint.index >= 1 && checkpoint.index <= 14) || checkpoint.index == 0x6e)
+            || (((checkpoint.index >= 1 && checkpoint.index <= 15) || checkpoint.index == 0x6e)
                 && checkpoint.destination_offset == 2640
                 && checkpoint.width_bytes == 80 && checkpoint.height == 167)
             || (high && high->aligned() && checkpoint.destination_offset == high->destination()
@@ -2096,6 +2096,25 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
     if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_
         && is_millennium_dos_map_target_commit(*post_gx_sequence_, checkpoint)) {
         post_gx_sequence_ = checkpoint;
+        return;
+    }
+    if (((state_ == MillenniumDosNativeProcessState::startup_post_gx_ega_returned
+                && post_gx_ega_return_ && !post_gx_ega_return_->value_changed
+                && post_gx_ega_return_->next_instruction == 0x5b94 && post_gx_ega_return_->ax == 3)
+            || (state_ == MillenniumDosNativeProcessState::startup_post_gx_final_video_returned
+                && post_gx_ega_return_ && post_gx_ega_return_->value_changed
+                && post_gx_ega_return_->next_instruction == 0xd52c && post_gx_ega_return_->ax == 1
+                && post_gx_final_video_return_ && post_gx_final_video_return_->returned_ax == 0x34
+                && post_gx_final_video_return_->next_address == 0xd52b))
+        && post_gx_sequence_
+        && post_gx_sequence_->map_navigation && post_gx_sequence_->cx == 0x8528
+        && post_gx_sequence_->next_instruction == 0x852e && post_gx_sequence_->next_target == 0x5b1f
+        && post_gx_sequence_->ax == 0x0f && checkpoint.generation == post_gx_sequence_->generation
+        && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned
+        && !checkpoint.original_execution_observed && checkpoint.map_navigation && checkpoint.cx == 0x8528
+        && checkpoint.next_instruction == 0x8562 && checkpoint.next_target == 0x068a && checkpoint.ax == 0xa8) {
+        post_gx_sequence_ = checkpoint;
+        state_ = MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared;
         return;
     }
     if (post_gx_sequence_ && checkpoint.generation == post_gx_sequence_->generation
@@ -3818,6 +3837,10 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         && checkpoint.game_segment == post_gx_sequence_->game_segment
         && checkpoint.eon_owned && !checkpoint.original_execution_observed && checkpoint.map_navigation) {
         const auto& prior = *post_gx_sequence_;
+        const bool base_view_entry = prior.next_instruction == 0x76e8 && prior.next_target == 0x8528
+            && prior.cx == 0x8528 && !prior.map_navigation && checkpoint.map_navigation
+            && checkpoint.next_instruction == 0x852e && checkpoint.next_target == 0x5b1f
+            && checkpoint.ax == 0x0f && !checkpoint.remaining;
         const bool research_panel_entry = prior.next_instruction == 0x76e8 && prior.next_target == 0x7fb0
             && prior.cx == 0x7fb0 && !prior.map_navigation && checkpoint.map_research_panel
             && checkpoint.next_instruction == 0x7fb6 && checkpoint.next_target == 0x5b1f
@@ -3878,7 +3901,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 || (prior.next_instruction == 0x7a89 && !prior.next_target
                     && ((checkpoint.next_instruction == 0x7a99 && checkpoint.next_target == 0x5b1f)
                         || (checkpoint.next_instruction == 0x7a9c && !checkpoint.next_target))));
-        if (research_panel_entry || research_list_entry || analysis_entry || energy_entry || planet_entry || resource_entry || energy_transition || entered || selected || dispatched || released || returned || panel_return || high_entry || high_return) {
+        if (base_view_entry || research_panel_entry || research_list_entry || analysis_entry || energy_entry || planet_entry || resource_entry || energy_transition || entered || selected || dispatched || released || returned || panel_return || high_entry || high_return) {
             post_gx_sequence_ = checkpoint;
             return;
         }

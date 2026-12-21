@@ -316,6 +316,21 @@ int main() {
                     && definition.source_offset == 0x16236 && definition.source_size == 9 && definition.original_text == "Wasserstf")
                 || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.chart.methane-german"
                     && definition.source_offset == 0x1624a && definition.source_size == 6 && definition.original_text == "Methan")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.cost.iron-german"
+                    && definition.source_offset == 0x1620f && definition.source_size == 5
+                    && definition.original_text == "Eisen" && definition.canonical_english == "Iron")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.cost.titanium-german"
+                    && definition.source_offset == 0x16215 && definition.source_size == 5
+                    && definition.original_text == "Titan" && definition.canonical_english == "Titanium")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.cost.aluminium-german"
+                    && definition.source_offset == 0x1621b && definition.source_size == 9
+                    && definition.original_text == "Aluminium" && definition.canonical_english == "Aluminium")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.cost.carbon-german"
+                    && definition.source_offset == 0x16225 && definition.source_size == 9
+                    && definition.original_text == "Kohlenstf" && definition.canonical_english == "Carbon")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.cost.copper-german"
+                    && definition.source_offset == 0x1622f && definition.source_size == 6
+                    && definition.original_text == "Kupfer" && definition.canonical_english == "Copper")
                 || (definition.source_language == "de" && definition.id == "deuteros.amiga.production.status-apprentice-german"
                     && definition.source_offset == 0x1632c && definition.source_size == 8
                     && definition.original_text == "Lehrling" && definition.canonical_english == "Apprentice")

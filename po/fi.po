@@ -822,6 +822,9 @@ msgstr "Kapasiteetti:"
 msgid "Population:"
 msgstr "Väestö:"
 
+msgid "Carbon"
+msgstr "Hiili"
+
 msgid "Iron"
 msgstr "Rauta"
 

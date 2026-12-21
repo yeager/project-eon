@@ -861,6 +861,9 @@ msgstr "Capaciteit:"
 msgid "Population:"
 msgstr "Bevolking:"
 
+msgid "Carbon"
+msgstr "Koolstof"
+
 msgid "Iron"
 msgstr "IJzer"
 

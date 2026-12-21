@@ -652,7 +652,8 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
         const bool research_panel = std::getenv("EON_TEST_EGA_MAP_RESEARCH_PANEL") != nullptr;
         // $7e42 installs the $30ff project-list rectangles. The $9dcb
         // action is absent from the initial $300f Moon Base table.
-        const unsigned action = research_panel ? 0x7fb0U : 0x7e42U;
+        const unsigned action = std::getenv("EON_TEST_EGA_BASE_VIEW_ENTRY") ? 0x8528U
+            : research_panel ? 0x7fb0U : 0x7e42U;
         // The global Moon Base action installs the static $300f table. The
         // startup local-system map instead owns the generated $5b95 table.
         const auto drive = [&]() {
@@ -802,6 +803,23 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
         const auto before = frame();
         mouse.buttons = 1;
         ega_runtime.set_millennium_dos_mouse_state(mouse);
+        if (std::getenv("EON_TEST_EGA_BASE_VIEW_ENTRY")) {
+            bool selected = false, drawing = false;
+            for (unsigned step = 0; step < 4096; ++step) {
+                const auto sequence = drive();
+                if (!selected && sequence.next_instruction == 0x76e8 && sequence.next_target == 0x8528
+                    && sequence.cx == 0x8528) {
+                    mouse.buttons = 0;
+                    ega_runtime.set_millennium_dos_mouse_state(mouse);
+                    selected = true;
+                }
+                drawing |= selected && sequence.next_instruction == 0x852e;
+                if (drawing && sequence.next_instruction == 0x8562 && sequence.next_target == 0x068a) {
+                    return;
+                }
+            }
+            throw std::runtime_error("Base view map click did not reach $8528");
+        }
         if (research_panel) {
             bool selected = false, released = false, gx_returned = false, text_call = false;
             bool sound_call = false, playback_seen = false, sound_returned = false, cursor_returned = false;
@@ -1975,7 +1993,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
         }
         throw std::runtime_error("Analysis did not return to map input");
     };
-    if (std::getenv("EON_TEST_EGA_MAP_ANALYSIS") || std::getenv("EON_TEST_EGA_MAP_RESEARCH_OBJECT")
+    if (std::getenv("EON_TEST_EGA_BASE_VIEW_ENTRY") || std::getenv("EON_TEST_EGA_MAP_ANALYSIS") || std::getenv("EON_TEST_EGA_MAP_RESEARCH_OBJECT")
         || std::getenv("EON_TEST_EGA_MAP_RESEARCH_LIST")
         || std::getenv("EON_TEST_EGA_MAP_RESEARCH_PANEL")) {
         run_research(false);

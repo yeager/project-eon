@@ -66,6 +66,7 @@ private:
     friend class AtariStartupResource1eProjection;
     friend class AtariStartupCursorProjection;
     friend class AtariStartupMapPrefixProjection;
+    friend class AtariStartupRandomProjection;
     AtariReloadRam(std::uint64_t generation, std::uint32_t queue)
         : generation_(generation), queue_(queue), bytes_(0x100000), owned_(0x100000) {}
     void store(std::uint32_t address, std::span<const std::uint8_t> value) {
@@ -96,6 +97,9 @@ private:
         retain(0x18502,0x3e); retain(0x1858e,0xe); retain(0x185a6,0x34);
         retain(0x18608,0x122);
         retain(0x13f38,84); retain(0x2648a,0x1c);
+        retain(0x196b4,0x8000); retain(0x17066,0x26); retain(0x171e4,0xc);
+        retain(0x18e6e,0x14);
+        std::fill_n(owned_.begin()+0x1e89a,4,0); // Written by $171b4.
     }
     [[nodiscard]] std::uint16_t word(std::uint32_t a) const {
         return static_cast<std::uint16_t>((bytes_[a] << 8U) | bytes_[a+1]);
@@ -126,6 +130,7 @@ private:
     bool startup_resource_1e_projected_ = false;
     bool startup_cursor_projected_ = false;
     bool startup_map_prefix_projected_ = false;
+    bool startup_random_seeded_ = false, startup_random_table_prepared_ = false;
 };
 
 // Only the source-proven media writes at $27b62/$27ba6/$27bd6/$27bfa

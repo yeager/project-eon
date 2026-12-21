@@ -144,8 +144,12 @@ to $b2b4. The complete live input route and subsequent simulation
 remain unverified.
 The inventory fixture follows a second completed-project selection
 and a map click on the first newly produced probe. The click selects
-the probe for inspection. Order activation and the inventory
-dialog rendering remain separate boundaries.
+the probe for inspection. The base-view prefix and recycle confirmation
+also have source-bound tests, including cancellation and resource
+refunds. The icon and slot drawing services use explicit test receipts.
+The live SDL map test reaches the first slot's $068a text service
+through the base icon, sound and changed EGA return. The complete
+inventory view and live recycle route remain unverified.
 
 On Amiga, the owned clock and time-button paths have separate evidence.
 The first button call can process an already pending turn. A held button

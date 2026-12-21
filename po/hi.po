@@ -811,6 +811,9 @@ msgstr "क्षमता:"
 msgid "Population:"
 msgstr "जनसंख्या:"
 
+msgid "Carbon"
+msgstr "कार्बन"
+
 msgid "Iron"
 msgstr "लोहा"
 

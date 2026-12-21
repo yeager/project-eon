@@ -1128,6 +1128,9 @@ msgstr ""
 msgid "Colony"
 msgstr ""
 
+msgid "Carbon"
+msgstr ""
+
 msgid "Iron"
 msgstr ""
 

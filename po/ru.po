@@ -849,6 +849,9 @@ msgstr "Вместимость:"
 msgid "Population:"
 msgstr "Население:"
 
+msgid "Carbon"
+msgstr "Углерод"
+
 msgid "Iron"
 msgstr "Железо"
 

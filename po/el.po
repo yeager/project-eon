@@ -822,6 +822,9 @@ msgstr "Χωρητικότητα:"
 msgid "Population:"
 msgstr "Πληθυσμός:"
 
+msgid "Carbon"
+msgstr "Άνθρακας"
+
 msgid "Iron"
 msgstr "Σίδηρος"
 

@@ -811,6 +811,9 @@ msgstr "السعة:"
 msgid "Population:"
 msgstr "السكان:"
 
+msgid "Carbon"
+msgstr "الكربون"
+
 msgid "Iron"
 msgstr "حديد"
 

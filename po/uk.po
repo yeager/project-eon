@@ -849,6 +849,9 @@ msgstr "Місткість:"
 msgid "Population:"
 msgstr "Населення:"
 
+msgid "Carbon"
+msgstr "Вуглець"
+
 msgid "Iron"
 msgstr "Залізо"
 

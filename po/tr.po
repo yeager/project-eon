@@ -861,6 +861,9 @@ msgstr "Kapasite:"
 msgid "Population:"
 msgstr "Nüfus:"
 
+msgid "Carbon"
+msgstr "Karbon"
+
 msgid "Iron"
 msgstr "Demir"
 

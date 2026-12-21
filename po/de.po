@@ -823,6 +823,9 @@ msgstr "Kapazität:"
 msgid "Population:"
 msgstr "Bevölkerung:"
 
+msgid "Carbon"
+msgstr "Kohlenstoff"
+
 msgid "Iron"
 msgstr "Eisen"
 

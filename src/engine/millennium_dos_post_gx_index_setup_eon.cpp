@@ -108,6 +108,9 @@ MillenniumDosPostGxIndexSetupResult MillenniumDosPostGxIndexSetupEon::execute_se
             || (previous.next_instruction == 0x81a7 && previous.ax == 0x70));
     const bool object_icon = previous.map_navigation && previous.next_instruction == 0xae40
         && previous.next_target == 0x5b1f && previous.ax == 0x71 && !previous.remaining;
+    const bool base_view = previous.map_navigation && previous.cx == 0x8528
+        && previous.next_instruction == 0x852e && previous.next_target == 0x5b1f
+        && previous.ax == 0x0f && !previous.remaining;
     const bool command_icon = previous.map_navigation && previous.cx == 0xaf50
         && !previous.remaining && ((previous.command_icon_phase == 1
             && previous.next_instruction == 0xae75 && previous.next_target == 0x5b1f && previous.ax == 0x65)
@@ -117,8 +120,8 @@ MillenniumDosPostGxIndexSetupResult MillenniumDosPostGxIndexSetupEon::execute_se
         || previous.original_execution_observed
         || (previous.next_instruction != 0x7943
             && !first_panel && !map_high_tail && !analysis_background
-            && !research_list_background && !energy_background && !planet_life && !resource && !panel_geometry && !object_icon && !command_icon)
-        || (!panel_geometry && !first_panel && !map_high_tail && !analysis_background && !research_list_background && !energy_background && !planet_life && !resource && !object_icon && !command_icon
+            && !research_list_background && !energy_background && !planet_life && !resource && !panel_geometry && !object_icon && !command_icon && !base_view)
+        || (!panel_geometry && !first_panel && !map_high_tail && !analysis_background && !research_list_background && !energy_background && !planet_life && !resource && !object_icon && !command_icon && !base_view
             && (previous.next_target != 0x5b1f || !previous.remaining || previous.ax >= 180))
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") {
@@ -187,6 +190,12 @@ MillenniumDosPostGxIndexSetupResult MillenniumDosPostGxIndexSetupEon::execute_se
                 if (read(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) {
                     result.error = "Research object icon descriptor or caller is not owned"; return result;
                 }
+    }
+    if (base_view) {
+        for (unsigned i = 0; i < 0x86; ++i)
+            if (read(static_cast<std::uint16_t>(0x8528U + i)) != game[0x8428U + i]) {
+                result.error = "Base view icon caller is not owned"; return result;
+            }
     }
     if (command_icon && (read(0x55ae) != (previous.command_icon_phase == 3 ? 1 : 0)
         || !previous.command_icon_object || previous.command_icon_selector > 0x37)) {

@@ -30,7 +30,7 @@ MillenniumDosPostGxEgaBridgeResult MillenniumDosPostGxEgaBridgeEon::execute(
     if (!caller.generation || !caller.game_segment || !caller.eon_owned
         || caller.original_execution_observed || caller.index != render.index || caller.energy_direct != render.energy_direct
         || (caller.energy_direct && !energy)
-        || (caller.index > 11 && caller.index != 12 && caller.index != 13 && caller.index != 14
+        || (caller.index > 11 && caller.index != 12 && caller.index != 13 && caller.index != 14 && caller.index != 15
             && caller.index != 0x6e && caller.index != 0x65 && caller.index != 0x71
             && (caller.index < 40 || caller.index > 55) && !high && !energy) || caller.ax != 6
         || caller.next_call != 0x5b82 || caller.next_target != 0x0124
@@ -38,7 +38,7 @@ MillenniumDosPostGxEgaBridgeResult MillenniumDosPostGxEgaBridgeEon::execute(
         || !render.eon_owned || render.original_execution_observed
         || render.next_address != (energy ? 0x5b08 : 0x5b3a)
         || !((caller.index == 0 && render.width == 33 && render.height == 240 && render.plane_stride == 1980)
-            || (((caller.index >= 1 && caller.index <= 14) || caller.index == 0x6e) && render.width == 167
+            || (((caller.index >= 1 && caller.index <= 15) || caller.index == 0x6e) && render.width == 167
                 && render.height == 320 && render.plane_stride == 13360)
             || (caller.index == 0x71 && render.width == 167 && render.height == 320 && render.plane_stride == 13360)
             || (caller.index == 0x65 && render.width == 97 && render.height == 288 && render.plane_stride == 6984)

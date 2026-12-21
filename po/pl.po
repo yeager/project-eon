@@ -860,6 +860,9 @@ msgstr "Pojemność:"
 msgid "Population:"
 msgstr "Ludność:"
 
+msgid "Carbon"
+msgstr "Węgiel"
+
 msgid "Iron"
 msgstr "Żelazo"
 

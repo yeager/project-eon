@@ -850,6 +850,9 @@ msgstr "수용량:"
 msgid "Population:"
 msgstr "인구:"
 
+msgid "Carbon"
+msgstr "탄소"
+
 msgid "Iron"
 msgstr "철"
 

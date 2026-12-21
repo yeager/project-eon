@@ -656,6 +656,16 @@ void test_millennium_dos_post_gx_table_call(const std::span<const std::uint8_t> 
             game, energy_sound, memory, sound, driver_segment, &playback);
         assert(energy_return.accepted && energy_return.checkpoint.next_instruction == 0x76e8
             && energy_return.checkpoint.next_target == 0x834e);
+        setup = {"test-sibm-base-view-action-pointer", true, {}};
+        word(game_segment, 0x75aa, 0x8528);
+        assert(memory.apply(setup).accepted);
+        auto base_sound = f4_sound; base_sound.cx = 0x8528;
+        assert(!return_millennium_dos_status_sound_request(
+            game, base_sound, memory, sound, driver_segment).accepted);
+        const auto base_return = return_millennium_dos_status_sound_request(
+            game, base_sound, memory, sound, driver_segment, &playback);
+        assert(base_return.accepted && base_return.checkpoint.next_instruction == 0x76e8
+            && base_return.checkpoint.next_target == 0x8528);
         setup = {"test-sibm-planet-action-pointer", true, {}};
         word(game_segment, 0x75aa, 0x843c);
         assert(memory.apply(setup).accepted);
