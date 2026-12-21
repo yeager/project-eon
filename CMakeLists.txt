@@ -864,6 +864,21 @@ if(BUILD_TESTING)
         "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip"
         "${CMAKE_CURRENT_SOURCE_DIR}/po")
     set_tests_properties(deuteros-atari-wait-text PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-wait-overlay-test
+        tests/deuteros_atari_wait_overlay_test.cpp
+        src/game_text_localization.cpp src/i18n.cpp src/launcher_text.cpp
+        src/platform/resource_paths.cpp src/data/sha256.cpp src/data/zip_archive.cpp)
+    target_include_directories(eon-deuteros-atari-wait-overlay-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-wait-overlay-test PRIVATE SDL3::SDL3 SDL3_ttf::SDL3_ttf ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-wait-overlay-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-wait-overlay-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-wait-overlay COMMAND eon-deuteros-atari-wait-overlay-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip"
+        "${CMAKE_CURRENT_SOURCE_DIR}/po" "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts")
+    set_tests_properties(deuteros-atari-wait-overlay PROPERTIES SKIP_RETURN_CODE 77)
     # An externally retained checkpoint can join a developer's CTest run only
     # through an explicit absolute directory. It remains opaque to the native
     # tests and is never copied into the build tree or a package.

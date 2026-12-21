@@ -260,6 +260,7 @@
 #include "engine/deuteros_amiga_automatic_research_return_eon.hpp"
 #include "engine/deuteros_amiga_automatic_research_shared_return_eon.hpp"
 #include "engine/deuteros_amiga_automatic_research_pending_shared_return_eon.hpp"
+#include "engine/deuteros_amiga_automatic_research_training_caller_eon.hpp"
 #include "engine/deuteros_amiga_research_report_return_eon.hpp"
 #include "engine/deuteros_amiga_callback_action_no_change_eon.hpp"
 #include "engine/deuteros_amiga_research_callback_click_eon.hpp"
@@ -23573,7 +23574,8 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
     const DeuterosActiveTrainingQueueEon& queue, NativeRuntimeMemory& memory,
     const DeuterosAmigaGraphicsEonCheckpoint* display, const AmigaAdf* mounted_disk,
     std::optional<DeuterosResearchDiskPromptSessionEon>* disk_prompt,
-    const DeuterosTurnExpiryDrawEon* expiry_draw = nullptr) {
+    const DeuterosTurnExpiryDrawEon* expiry_draw = nullptr,
+    const DeuterosAmigaResearchTrainingCallerEon* training_caller = nullptr) {
     std::uint32_t stop_before_address = queue.stop_before_address;
     if (queue.accepted) {
         stop_before_address = queue.stop_before_address;
@@ -23835,6 +23837,13 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
                                                                                                                                                                         if (!shared.accepted)
                                                                                                                                                                             shared = advance_deuteros_amiga_automatic_research_pending_shared_return(
                                                                                                                                                                                 returned, *expiry_draw, *display, memory);
+                                                                                                        if (shared.accepted) stop_before_address = shared.stop_before_address;
+                                                                                                                                                                    } else if (training_caller) {
+                                                                                                                                                                        auto shared = advance_deuteros_amiga_automatic_research_shared_return(
+                                                                                                                                                                            returned, *training_caller, *display, memory);
+                                                                                                                                                                        if (!shared.accepted)
+                                                                                                                                                                            shared = advance_deuteros_amiga_automatic_research_training_pending_shared_return(
+                                                                                                                                                                                returned, *training_caller, *display, memory);
                                                                                                                                                                         if (shared.accepted) stop_before_address = shared.stop_before_address;
                                                                                                                                                                     }
                                                                                                                                                                 }
@@ -24040,7 +24049,10 @@ static std::optional<std::uint32_t> advance_deuteros_amiga_training_turn(
     auto queue = advance_deuteros_active_training_queue(caller..., candidate);
     if (!queue.accepted) queue = advance_deuteros_idle_first_training_queue(caller..., candidate);
     if (!queue.accepted) return std::nullopt;
-    const auto stop = finish_deuteros_amiga_training_turn(queue, candidate, display, mounted_disk, disk_prompt);
+    const auto training_caller = make_deuteros_research_training_caller(queue, caller...);
+    const auto stop = finish_deuteros_amiga_training_turn(
+        queue, candidate, display, mounted_disk, disk_prompt, nullptr,
+        training_caller.accepted ? &training_caller : nullptr);
     memory = std::move(candidate);
     return stop;
 }

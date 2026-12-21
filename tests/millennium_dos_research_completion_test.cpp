@@ -124,6 +124,13 @@ void test_millennium_dos_research_completion(std::span<const std::uint8_t> game)
     assert(memory.read_dos_owned_byte(cs, static_cast<std::uint16_t>(record + 0x19U)) == 88);
     MillenniumDosResearchSoundReturn sound{1, cs, project, 0x8823, false, false};
     assert(!finish_millennium_dos_research_completion(game, memory, request, sound).accepted);
+    {
+        auto detached = memory;
+        setup = {"test-research-sound-lookup-corrupt", true, {}};
+        put(cs, 0xbcec, static_cast<std::uint8_t>(game[0xbbec] ^ 1U));
+        assert(detached.apply(setup).accepted);
+        assert(!return_millennium_dos_research_completion_sound(game, detached, request).accepted);
+    }
     const auto dispatched = return_millennium_dos_research_completion_sound(game, memory, request);
     assert(dispatched.accepted && memory.apply(dispatched.effects).accepted);
     assert(memory.read_dos_owned_byte(cs, 0xda46) == 2);

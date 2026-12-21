@@ -2,6 +2,7 @@
 #pragma once
 
 #include "engine/deuteros_amiga_automatic_research_pending_shared_return_eon.hpp"
+#include "engine/deuteros_amiga_automatic_research_training_caller_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -171,6 +172,34 @@ inline void check_deuteros_amiga_automatic_research_pending_shared_return(const 
         assert(!advance_deuteros_amiga_automatic_research_pending_shared_return(
             returned, forged, display, fast).accepted && fast.revision() == fast_revision);
     }
+    // Model the already admitted first queue and its two genuine caller forms.
+    DeuterosActiveTrainingQueueEon queue;
+    queue.accepted = true; queue.generation = 1; queue.pulse = 2; queue.stop_before_address = 0x22f28;
+    DeuterosAmigaTitleClockStatusEonResult clock;
+    clock.accepted = clock.eon_applied = clock.period_wrapped = true;
+    clock.generation = 1; clock.pulse = 2;
+    DeuterosAmigaActionButtonEonCheckpoint button;
+    button.eon_applied = true; button.generation = 1; button.host_event_count = 3;
+    button.phase = DeuterosAmigaActionButtonPhase::waiting_release;
+    button.stop_before_address = 0x23f96; button.input_word = 1;
+    const auto caller = make_deuteros_research_training_caller(queue, clock, button);
+    assert(caller.accepted);
+    auto invalid_caller = caller; ++invalid_caller.queue.pulse;
+    assert(!advance_deuteros_amiga_automatic_research_training_pending_shared_return(
+        returned, invalid_caller, display, fast).accepted && fast.revision() == fast_revision);
+    auto training_pending = fast;
+    const auto training_shared = advance_deuteros_amiga_automatic_research_training_pending_shared_return(
+        returned, caller, display, training_pending);
+    assert(training_shared.accepted && training_shared.stop_before_address == 0x23f7e
+        && read(training_pending, 0x20291, 1) == 0);
+    DeuterosAmigaTimeButtonInitialCallEon initial;
+    initial.accepted = initial.eon_applied = true; initial.generation = 1;
+    initial.host_event_count = 2; initial.stop_before_address = 0x23ca8;
+    const auto initial_caller = make_deuteros_research_training_caller(queue, initial);
+    assert(initial_caller.accepted);
+    auto initial_pending = fast;
+    assert(advance_deuteros_amiga_automatic_research_training_pending_shared_return(
+        returned, initial_caller, display, initial_pending).accepted);
     const auto fast_return = advance_deuteros_amiga_automatic_research_pending_shared_return(
         returned, pending_delivery, display, fast);
     assert(fast_return.accepted && fast_return.stop_before_address == 0x23f7e && read(fast, 0x20291, 1) == 0);

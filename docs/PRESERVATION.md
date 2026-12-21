@@ -20361,3 +20361,9 @@ The Deuteros Amiga pending-turn return checks the owned expiry draw and
 the $20291 flag before the $22bb4 service. It reuses the bounded numeric
 formatter when $137f6 is set, clears the flag and resumes the shared
 caller. Other formatter paths remain separate boundaries.
+
+The live Training continuation also retains the originating initial-button
+or VBL-and-held-button receipt through the Research return. The pending
+service validates that caller and its first Training queue before resuming
+at $23f7e. The focused ADF test checks both caller forms and rejects a
+detached queue. Continuation beyond that stop remains separately bounded.

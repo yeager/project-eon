@@ -57,7 +57,8 @@ struct MillenniumDosResearchSoundDispatch {
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     };
     for (const auto& [start, count] : {std::pair{0xbcadU, second ? 4U : 2U}, {0xbcc5U, 0x2fU},
-             {0xbcf4U, 0x38U}, {0xbd2cU, 0x31U}, {0xbd5dU, second ? 0x18U : 0U}})
+             {0xbcf4U, 0x38U}, {0xbd2cU, 0x31U}, {0xbd5dU, second ? 0x18U : 0U},
+             {0xbce0U, 0x14U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(cs, start + i) != game[start - 0x100U + i]) return out;
     if (word(cs, second ? 0x1302 : 0x12fa) != request.project
@@ -86,6 +87,8 @@ struct MillenniumDosResearchSoundDispatch {
     put(0xda41, W::byte, 1);
     if (*cursor < 7) put(0xdad7, W::byte, static_cast<std::uint8_t>(*cursor + 1U));
     for (unsigned i = 0; i < queue.size(); ++i) put(0xda75U + i, W::byte, queue[i]);
+    // $bce9 loads the bank word, $bcec copies it to BX, and $bcee
+    // restores AX=2. $bd38/$bd3a/$bd3d store AX/BX/CX in the queue.
     put(0xda46, W::word, 2); put(0xda48, W::word, *pointer); put(0xda4a, W::word, second ? 0x151 : 0x150);
     out.returned = {request.generation, cs, request.project, request.next_instruction, true, false};
     out.accepted = true; out.error.clear(); return out;
