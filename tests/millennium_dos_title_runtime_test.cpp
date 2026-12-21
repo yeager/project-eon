@@ -2789,6 +2789,41 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
     if (!back_hover) throw std::runtime_error("Fixed back rectangle did not hover");
     back_point->buttons = 1;
     ega_runtime.set_millennium_dos_mouse_state(*back_point);
+    if (!ninth_function && std::getenv("EON_TEST_EGA_CALENDAR")) {
+        const auto generation = ega_runtime.active_runtime_generation();
+        const auto driver = ega_runtime.millennium_dos_int1c_driver_state();
+        assert(generation && driver);
+        if (!driver->bios_initialized) {
+            const auto init = ega_runtime.initialize_millennium_dos_int1c_bios(generation, 0);
+            if (!init.accepted) throw std::runtime_error("F10 BIOS initialization: " + init.error);
+        }
+        bool delivered = false, dispatched = false, animated = false;
+        // The high-map entry already delivered interrupts 1 and 2.
+        std::uint64_t delivery = 2;
+        for (unsigned step = 0; step < 4096 && !animated; ++step) {
+            const auto sequence = drive_map();
+            if (!delivered && sequence.map_function_ten && sequence.next_instruction == 0x73cc
+                && sequence.next_target == 0x7bcb) {
+                refresh_map();
+                assert(word(0x40ef) == 0x17 && word(0x40f1) == 6 && word(0x40f3) == 0x4fbb);
+                const auto tick = ega_runtime.deliver_millennium_dos_int1c(generation, ++delivery);
+                if (!tick.accepted || tick.callback != 0x4fbb)
+                    throw std::runtime_error("F10 calendar delivery: " + tick.error);
+                refresh_map();
+                assert(bytes[0xda1d] == 3 && bytes[0xda1b] == 1 && word(0x40ef) == 0);
+                delivered = true;
+            }
+            if (delivered && sequence.next_instruction == 0x7be1 && sequence.next_target == 0x7b86)
+                dispatched = true;
+            if (dispatched && sequence.next_instruction == 0x7b89 && sequence.next_target == 0x6bc2)
+                animated = true;
+        }
+        if (!delivered || !dispatched || !animated)
+            throw std::runtime_error("F10 calendar did not reach selector-three animation");
+        back_point->buttons = 0;
+        ega_runtime.set_millennium_dos_mouse_state(*back_point);
+        return;
+    }
     bool back_entered = false, back_released = false, back_returned = false;
     std::vector<std::tuple<unsigned, unsigned, bool, unsigned>> back_instructions;
     for (unsigned step = 0; step < 4096 && !back_returned; ++step) {

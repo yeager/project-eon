@@ -976,6 +976,10 @@ if(BUILD_TESTING)
         tests/millennium_dos_post_gx_buffer_return_test.cpp
         tests/millennium_dos_post_gx_index_setup_test.cpp
         tests/millennium_dos_post_gx_ega_return_test.cpp
+        tests/millennium_dos_resource_assignment_status_test.cpp
+        tests/millennium_dos_resource_status_prefix_test.cpp
+        tests/millennium_dos_selector_three_animation_test.cpp
+        tests/millennium_dos_selector_three_clock_test.cpp
         tests/millennium_dos_research_resource_debit_test.cpp
         tests/millennium_dos_research_debit_animation_test.cpp
         tests/millennium_dos_research_debit_label_test.cpp
@@ -1741,6 +1745,10 @@ if(BUILD_TESTING)
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_ENERGY=1;EON_TEST_EGA_ENERGY_NUMBERS=1;EON_TEST_EGA_ENERGY_RETURN=1")
         set_tests_properties(millennium-dos-ega-map-f9-real-media PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_F9=1")
+        add_test(NAME millennium-dos-ega-map-f10-calendar-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-map-f10-calendar-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_CALENDAR=1")
         add_test(NAME millennium-dos-native-bios-return-real-media
             COMMAND eon-native-tests --millennium-dos-native-bios-return
                 "${EON_DIRECT_DATA_DIR}/millennium-return-to-earth-2-2")

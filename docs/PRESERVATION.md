@@ -20371,3 +20371,10 @@ or VBL-and-held-button receipt through the Research return. The pending
 service validates that caller and its first Training queue before resuming
 at $23f7e. The focused ADF test checks both caller forms and rejects a
 detached queue. Continuation beyond that stop remains separately bounded.
+
+The Millennium DOS selector-three status route admits the 24-pass sprite
+animation and 24-unit clock before the bounded status-position and resource
+assignment services. The original executable tests exercise each stage,
+including overlapping sound-queue writes and repeated status dispatch.
+Active cursor restoration, status-panel drawing, populated object scans,
+and sound or production dispatch remain explicit boundaries on this route.

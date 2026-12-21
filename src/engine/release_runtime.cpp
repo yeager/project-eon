@@ -4,6 +4,9 @@
 #include "engine/deuteros_amiga_research_hover_graphics_return_eon.hpp"
 #include "engine/deuteros_amiga_research_named_descriptor_status_eon.hpp"
 #include "engine/millennium_dos_research_object_entry.hpp"
+#include "engine/millennium_dos_selector_three_animation.hpp"
+#include "engine/millennium_dos_selector_three_clock.hpp"
+#include "engine/millennium_dos_resource_status_prefix.hpp"
 #include "engine/millennium_dos_research_screen_save_host.hpp"
 #include "engine/millennium_dos_research_screen_finish.hpp"
 #include "engine/millennium_dos_research_object_map_return.hpp"
@@ -16032,6 +16035,83 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             } catch (const std::exception& exception) { result.error = exception.what(); return result; }
                             result.boundary_reached = true;
                             return result;
+                        }
+                        if (process->post_gx_sequence && !process->post_gx_sequence->status_update_selector_one
+                            && ((process->post_gx_sequence->next_instruction == 0x7be1
+                                    && process->post_gx_sequence->next_target == 0x7b86)
+                                || (process->post_gx_sequence->next_instruction == 0x7b89
+                                    && process->post_gx_sequence->next_target == 0x6bc2)
+                                || (process->post_gx_sequence->next_instruction == 0x7b8f
+                                    && process->post_gx_sequence->next_target == 0xa144)
+                                || (process->post_gx_sequence->next_instruction == 0x7b92
+                                    && process->post_gx_sequence->next_target == 0xb29f)
+                                || (process->post_gx_sequence->next_instruction == 0x7b95
+                                    && process->post_gx_sequence->next_target == 0xc3f7)
+                                || (process->post_gx_sequence->next_instruction == 0x7b98
+                                    && process->post_gx_sequence->next_target == 0xbf3f))) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Resource status lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Resource status lacks admitted game"; return result; }
+                            const auto& prior = *process->post_gx_sequence;
+                            auto memory = *native_runtime_memory_;
+                            auto checkpoint = prior;
+                            try {
+                                if (prior.next_instruction == 0x7be1) {
+                                    auto step = render_millennium_dos_selector_three_animation(*game, prior, memory);
+                                    if (!step.accepted || !step.memory) { result.error = step.error; return result; }
+                                    checkpoint = step.checkpoint; memory = std::move(*step.memory);
+                                } else if (prior.next_instruction == 0x7b89) {
+                                    // An active cursor must be restored by its drawing service first.
+                                    if (memory.read_dos_owned_byte(prior.game_segment, 0xda09) == 1) {
+                                        result.boundary_reached = true; return result;
+                                    }
+                                    auto step = advance_millennium_dos_selector_three_clock(*game, prior, memory);
+                                    if (!step.accepted || !step.memory) { result.error = step.error; return result; }
+                                    checkpoint = step.checkpoint; memory = std::move(*step.memory);
+                                    if (step.boundary != MillenniumDosSelectorThreeClockBoundary::status_position)
+                                        checkpoint.research_timer_saved_da20 = step.saved_da20;
+                                } else if (prior.next_instruction == 0x7b8f || prior.next_instruction == 0x7b92) {
+                                    const auto step = prior.next_instruction == 0x7b8f
+                                        ? advance_millennium_dos_resource_status_position(*game, prior, memory)
+                                        : begin_millennium_dos_resource_status_object_scan(*game, prior, memory);
+                                    if (!step.accepted) { result.error = step.error; return result; }
+                                    const auto applied = memory.apply(step.effects);
+                                    if (!applied.accepted) { result.error = applied.error; return result; }
+                                    checkpoint = step.checkpoint;
+                                } else if (prior.next_instruction == 0x7b95) {
+                                    // Convert the monotonic host clock to the BIOS tick rate.
+                                    const auto bios_dx = [] {
+                                        const auto elapsed = std::chrono::steady_clock::now().time_since_epoch();
+                                        const auto ms = static_cast<std::uint64_t>(
+                                            std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count())
+                                            % 86400000ULL;
+                                        return static_cast<std::uint16_t>((ms * 1193182ULL / 65536000ULL) & 0xffffU);
+                                    };
+                                    const auto first = bios_dx();
+                                    auto step = advance_millennium_dos_status_resource_assignment(
+                                        *game, prior, memory, first, std::nullopt);
+                                    if (!step.accepted)
+                                        step = advance_millennium_dos_status_resource_assignment(
+                                            *game, prior, memory, first, bios_dx());
+                                    if (!step.accepted || !step.memory) { result.error = step.error; return result; }
+                                    checkpoint = step.checkpoint; memory = std::move(*step.memory);
+                                } else {
+                                    const auto activity = memory.read_dos_owned_byte(prior.game_segment, 0xda42);
+                                    const auto lo = memory.read_dos_owned_byte(prior.game_segment, 0xda43);
+                                    const auto hi = memory.read_dos_owned_byte(prior.game_segment, 0xda44);
+                                    if (activity == 0x80 && (lo != 0xff || hi != 3)) {
+                                        result.boundary_reached = true; return result;
+                                    }
+                                    auto step = finish_millennium_dos_status_resource_assignment(*game, prior, memory);
+                                    if (!step.accepted || !step.memory) { result.error = step.error; return result; }
+                                    checkpoint = step.checkpoint; memory = std::move(*step.memory);
+                                }
+                                millennium_dos_native_process_->commit_eon_post_gx_sequence(checkpoint);
+                                *native_runtime_memory_ = std::move(memory);
+                            } catch (const std::exception& exception) { result.error = exception.what(); return result; }
+                            result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0x7b75
                             && process->post_gx_sequence->status_update_selector_one) {

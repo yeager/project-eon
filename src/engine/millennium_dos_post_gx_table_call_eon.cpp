@@ -3188,7 +3188,7 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
             if (byte(static_cast<std::uint16_t>(0x73ccU + i)) != game[0x72ccU + i]) return result;
     const auto selector = byte(0xda1d);
     if ((sequence.next_instruction == 0xd3d8 || map_call)
-        && selector && (*selector == 1 || *selector == 2)) {
+        && selector && (*selector == 1 || *selector == 2 || *selector == 3)) {
         const auto entry = static_cast<std::uint16_t>(0x7bc3U + *selector * 2U);
         for (const auto& [start, size] : {std::pair{static_cast<unsigned>(entry), 2U}, {0x7bcfU, 0x13U}})
             for (unsigned i = 0; i < size; ++i)
@@ -3196,7 +3196,7 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
                     return result;
         result.checkpoint = sequence;
         result.checkpoint.next_instruction = 0x7be1;
-        result.checkpoint.next_target = *selector == 1 ? 0x7b72 : 0x7b7f;
+        result.checkpoint.next_target = *selector == 1 ? 0x7b72 : *selector == 2 ? 0x7b7f : 0x7b86;
         result.checkpoint.status_update_dispatch = true;
         result.checkpoint.status_update_selector_one = *selector == 1;
         result.accepted = true;
@@ -3222,8 +3222,12 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
         return result;
     }
     const auto pending_clock = byte(0xda03);
-    if (byte(0xda1d) != (sequence.next_instruction == 0x7be2
-            ? sequence.status_update_selector_one ? 1 : 2 : 0)
+    const auto pending_selector = byte(0xda1d);
+    const bool expected_selector = sequence.next_instruction == 0x7be2
+        ? (sequence.status_update_selector_one ? pending_selector == 1
+            : pending_selector == 2 || pending_selector == 3)
+        : pending_selector == 0;
+    if (!expected_selector
         || !pending_clock || byte(0xa1a0) != 0 || byte(0xda30) != 0)
         return result;
     if (*pending_clock) {

@@ -29,6 +29,21 @@ inline void test_millennium_dos_calendar_callback(std::span<const std::uint8_t> 
     sequence.next_instruction = 0x73cc; sequence.next_target = 0x7bcb;
     using D = MillenniumDosCalendarDelivery;
     assert(!advance_millennium_dos_calendar_callback(game, sequence, memory, D::unconfirmed).accepted);
+    {
+        auto f10_memory = memory;
+        auto counter = NativeRuntimeEffectBatch{"test-calendar-f10-counter", true, {{1,
+            {NativeRuntimeAddressSpace::dos_segmented, cs, 0x40ef}, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian, 0x17}}};
+        assert(f10_memory.apply(counter).accepted);
+        const auto f10 = advance_millennium_dos_calendar_callback(game, sequence, f10_memory, D::eon_timer_irq);
+        assert(f10.accepted && f10_memory.apply(f10.effects).accepted);
+        assert(f10_memory.read_dos_owned_byte(cs, 0xda1d) == 3);
+        assert(f10_memory.read_dos_owned_byte(cs, 0x40ef) == 0);
+        counter.id = "test-calendar-not-due";
+        counter.effects[0].value = 4;
+        assert(f10_memory.apply(counter).accepted);
+        assert(!advance_millennium_dos_calendar_callback(game, sequence, f10_memory, D::eon_timer_irq).accepted);
+    }
     auto step = advance_millennium_dos_calendar_callback(game, sequence, memory, D::eon_timer_irq);
     assert(step.accepted && step.checkpoint.next_instruction == 0x4213);
     assert(memory.apply(step.effects).accepted);

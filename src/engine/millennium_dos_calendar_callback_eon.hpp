@@ -41,12 +41,12 @@ enum class MillenniumDosCalendarDelivery { unconfirmed, eon_timer_irq };
     const auto month_limit = byte(0xda1c), pending = byte(0xda1b);
     if (!counter || !limit || !target || !ticks || !month || !day || !year
         || !month_limit || !pending || *target != 0x4fbb || *limit != 6
-        || *counter != 5 || byte(0x40fb) != 0 || *pending != 0
+        || (*counter != 5 && *counter != 0x17) || byte(0x40fb) != 0 || *pending != 0
         || *month < 1 || *month > 12 || *day < 1
         || *month_limit != game[0x4ef3U - 0x100U + *month]
         || *day > *month_limit) return out;
-    // $41d9 increments the tick word; $41e5 selects the callback on
-    // reaching the limit. The timer delivery itself is not performed here.
+    // $41e5 increments AX and $41e8 uses an unsigned below branch.
+    // F10 initializes the counter to $17, already beyond the limit of 6.
     // $4f74 uses the original month-length table, with a fixed February.
     const bool new_month = *day == *month_limit;
     const bool new_year = new_month && *month == 12;

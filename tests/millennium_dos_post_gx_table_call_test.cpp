@@ -1332,7 +1332,7 @@ void test_millennium_dos_post_gx_table_call(const std::span<const std::uint8_t> 
             auto map_memory = selector_memory;
             prefix_batch = {"test-map-status-dispatch-code", true, {}};
             for (const auto& [start, count] : {std::pair{0x73ccU, 3U}, {0x7bcbU, 0x2fU},
-                     {0x7bc7U, 2U}})
+                     {0x7bc7U, 4U}})
                 for (unsigned i = 0; i < count; ++i)
                     put(static_cast<std::uint16_t>(start + i), game[start - 0x100U + i]);
             assert(map_memory.apply(prefix_batch).accepted);
@@ -1353,7 +1353,7 @@ void test_millennium_dos_post_gx_table_call(const std::span<const std::uint8_t> 
                 assert(fixture.read_dos_owned_byte(waiting.game_segment, 0xda1b) == 1);
             }
             for (const bool nine : {false, true}) {
-                for (const unsigned selector : {1U, 2U}) {
+                for (const unsigned selector : {1U, 2U, 3U}) {
                     auto fixture = map_memory;
                     prefix_batch = {"test-map-status-selector", true, {}};
                     put(0xda1d, static_cast<std::uint8_t>(selector));
@@ -1364,7 +1364,7 @@ void test_millennium_dos_post_gx_table_call(const std::span<const std::uint8_t> 
                     waiting.map_function_nine = nine; waiting.map_function_ten = !nine;
                     const auto routed = advance_millennium_dos_status_update_idle(game, waiting, fixture);
                     assert(routed.accepted && routed.checkpoint.next_instruction == 0x7be1
-                        && routed.checkpoint.next_target == (selector == 1 ? 0x7b72 : 0x7b7f)
+                        && routed.checkpoint.next_target == (selector == 1 ? 0x7b72 : selector == 2 ? 0x7b7f : 0x7b86)
                         && routed.checkpoint.status_update_dispatch
                         && routed.checkpoint.status_update_selector_one == (selector == 1)
                         && routed.checkpoint.map_function_nine == nine

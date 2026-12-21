@@ -116,6 +116,10 @@ void test_millennium_dos_f5_inner_text(std::span<const std::uint8_t> game,
 void test_millennium_dos_research_projects(std::span<const std::uint8_t> game);
 void test_millennium_dos_research_completion(std::span<const std::uint8_t> game);
 void test_millennium_dos_research_production_chain(std::span<const std::uint8_t> game);
+void test_millennium_dos_resource_assignment_status(std::span<const std::uint8_t> game);
+void test_millennium_dos_resource_status_prefix(std::span<const std::uint8_t> game);
+void test_millennium_dos_selector_three_animation(std::span<const std::uint8_t> game);
+void test_millennium_dos_selector_three_clock(std::span<const std::uint8_t> game);
 void test_millennium_dos_research_secondary_clock(std::span<const std::uint8_t> game);
 void test_millennium_dos_secondary_special_branch(std::span<const std::uint8_t> game);
 void test_millennium_dos_secondary_special_dialog(std::span<const std::uint8_t> game,
@@ -266,6 +270,10 @@ int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::pat
     test_millennium_dos_research_projects(*game);
     test_millennium_dos_research_completion(*game);
     test_millennium_dos_research_production_chain(*game);
+    test_millennium_dos_resource_assignment_status(*game);
+    test_millennium_dos_resource_status_prefix(*game);
+    test_millennium_dos_selector_three_animation(*game);
+    test_millennium_dos_selector_three_clock(*game);
     test_millennium_dos_research_secondary_clock(*game);
     test_millennium_dos_secondary_special_branch(*game);
     test_millennium_dos_secondary_special_dialog(*game, *static_data);
