@@ -6,6 +6,13 @@
 
 namespace eon {
 
+// Both presentation modes use the same host clock while the game owns
+// focused input. This policy makes no claim about original hardware timing.
+[[nodiscard]] constexpr bool standard_pc_int1c_host_enabled(
+    bool active_millennium_launch, bool settings_open, bool keyboard_focused) noexcept {
+    return active_millennium_launch && !settings_open && keyboard_focused;
+}
+
 // Optional Eon host policy for a standard PC BIOS timer. This is not a
 // measurement of a particular game. The recipient owns interrupt state.
 class StandardPcInt1cDeliveryClock final {

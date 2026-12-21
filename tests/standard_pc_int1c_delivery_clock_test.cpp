@@ -8,6 +8,10 @@
 
 int main() {
     using namespace eon;
+    assert(standard_pc_int1c_host_enabled(true, false, true));
+    assert(!standard_pc_int1c_host_enabled(false, false, true));
+    assert(!standard_pc_int1c_host_enabled(true, true, true));
+    assert(!standard_pc_int1c_host_enabled(true, false, false));
     StandardPcInt1cDeliveryClock clock;
     std::vector<std::pair<std::uint64_t, std::uint64_t>> ticks;
     const auto deliver = [&](auto generation, auto sequence) {

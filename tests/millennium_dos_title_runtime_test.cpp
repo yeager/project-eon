@@ -537,10 +537,9 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
         }
         return;
     }
-    if (std::getenv("EON_TEST_EGA_MAP_ANALYSIS") || std::getenv("EON_TEST_EGA_MAP_RESEARCH_OBJECT")
-        || std::getenv("EON_TEST_EGA_MAP_RESEARCH_LIST")
-        || std::getenv("EON_TEST_EGA_MAP_RESEARCH_PANEL")) {
-        const bool object_test = std::getenv("EON_TEST_EGA_MAP_RESEARCH_OBJECT") != nullptr;
+    std::uint64_t total_delivery = 0;
+    const auto run_research = [&](bool force) {
+        const bool object_test = force || std::getenv("EON_TEST_EGA_MAP_RESEARCH_OBJECT") != nullptr;
         const bool research_list = object_test || std::getenv("EON_TEST_EGA_MAP_RESEARCH_LIST") != nullptr
             || std::getenv("EON_TEST_EGA_RESEARCH_DEBIT") != nullptr;
         const bool research_panel = std::getenv("EON_TEST_EGA_MAP_RESEARCH_PANEL") != nullptr;
@@ -1033,7 +1032,6 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                 }
                 // Deliver explicit host interrupts only at the live F9 wait.
                 // This exercises the native callback without claiming BIOS cadence.
-                std::uint64_t delivery = 0;
                 unsigned callbacks = 0;
                 bool advanced = false, entered_hour = false, completion_seen = false;
                 const unsigned step_limit = completion_test ? 2'000'000U : 32768U;
@@ -1047,7 +1045,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                         {
                             // Each INT $1c increments the owned divider.
                             // Deliver again while the actual F9 wait loops.
-                            const auto tick = ega_runtime.deliver_millennium_dos_int1c(generation, ++delivery);
+                            const auto tick = ega_runtime.deliver_millennium_dos_int1c(generation, ++total_delivery);
                             if (!tick.accepted) throw std::runtime_error("F9 INT 1Ch: " + tick.error);
                             if (tick.callback) {
                                 if (tick.callback != 0x4fc4)
@@ -1068,7 +1066,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                     const auto stopped = ega_runtime.millennium_dos_native_process_checkpoint();
                     const auto* seq = stopped && stopped->post_gx_sequence ? &*stopped->post_gx_sequence : nullptr;
                     throw std::runtime_error("F9 did not advance the selected Research project, callbacks="
-                        + std::to_string(callbacks) + " deliveries=" + std::to_string(delivery)
+                        + std::to_string(callbacks) + " deliveries=" + std::to_string(total_delivery)
                         + " ip=" + std::to_string(seq ? seq->next_instruction : 0)
                         + " target=" + std::to_string(seq ? seq->next_target : 0)
                         + " phase=" + std::to_string(seq ? seq->research_timer_phase : 0)
@@ -1498,14 +1496,16 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                     ega_runtime.set_millennium_dos_mouse_state(*hour);
                                     const auto allocations_before = word(0xda27);
                                     if (!allocations_before) throw std::runtime_error("Unowned allocation count");
-                                    std::uint64_t delivery = 0;
+                                    refresh();
+                                    std::array<std::optional<std::uint8_t>, 4> bitmap_before{};
+                                    for (unsigned i = 0; i < 4; ++i) bitmap_before[i] = bytes[0x93bbU + i];
                                     bool produced = false, hour_entered = false;
                                     for (unsigned step = 0; step < 2'000'000 && !produced; ++step) {
                                         const auto s = drive();
                                         hour_entered |= s.map_function_nine && s.next_instruction == 0x73cc;
                                         if (s.next_instruction == 0x73cc && s.next_target == 0x7bcb
                                             && s.map_function_nine) {
-                                            const auto tick = ega_runtime.deliver_millennium_dos_int1c(generation, ++delivery);
+                                            const auto tick = ega_runtime.deliver_millennium_dos_int1c(generation, ++total_delivery);
                                             if (!tick.accepted) throw std::runtime_error("Secondary F9 INT 1Ch: " + tick.error);
                                         }
                                         if (s.research_timer_phase == 5 && s.next_instruction == 0x890b) {
@@ -1515,6 +1515,89 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                     }
                                     if (!hour_entered || !produced)
                                         throw std::runtime_error("Secondary F9 did not allocate the Research object");
+                                    refresh();
+                                    const auto pool = word(0x0114), base = word(0x0112);
+                                    if (!pool || !base) throw std::runtime_error("Unowned production pool");
+                                    unsigned object_index = 32;
+                                    for (unsigned i = 0; i < 32; ++i) {
+                                        if (!bitmap_before[i / 8U] || !bytes[0x93bbU + i / 8U])
+                                            throw std::runtime_error("Unowned production bitmap");
+                                        const unsigned mask = 0x80U >> (i % 8U);
+                                        if (!(*bitmap_before[i / 8U] & mask) && (*bytes[0x93bbU + i / 8U] & mask)) {
+                                            if (object_index != 32) throw std::runtime_error("Multiple production objects");
+                                            object_index = i;
+                                        }
+                                    }
+                                    if (object_index == 32) throw std::runtime_error("No produced object bit");
+                                    const unsigned object_at = *base + object_index * 0x50U;
+                                    const auto object_field = [&](unsigned offset, unsigned size) {
+                                        const auto memory = ega_runtime.native_runtime_memory_checkpoint();
+                                        if (!memory) throw std::runtime_error("No production memory");
+                                        unsigned value = 0, found = 0;
+                                        for (const auto& cell : memory->initialized_bytes) {
+                                            if (cell.location.address_space != eon::NativeRuntimeAddressSpace::dos_segmented
+                                                || cell.location.segment != *pool || cell.location.offset < object_at + offset
+                                                || cell.location.offset >= object_at + offset + size) continue;
+                                            value |= unsigned(cell.value) << (8U * (cell.location.offset - object_at - offset));
+                                            ++found;
+                                        }
+                                        if (found != size) throw std::runtime_error("Unowned produced object");
+                                        return value;
+                                    };
+                                    const auto initial_type = object_field(0, 1);
+                                    if (initial_type != 2) throw std::runtime_error("Unexpected produced object type");
+                                    hour->buttons = 0; ega_runtime.set_millennium_dos_mouse_state(*hour);
+                                    bool map_ready = false;
+                                    for (unsigned step = 0; step < 16384 && !map_ready; ++step) {
+                                        const auto s = drive();
+                                        map_ready = s.next_instruction == 0x760f && !s.map_function_nine
+                                            && !s.research_timer_phase;
+                                    }
+                                    if (!map_ready) throw std::runtime_error("Production did not return to map");
+                                    if (object_field(0, 1) != initial_type)
+                                        throw std::runtime_error("Production object lost at map return");
+                                    bool hover_hour = false;
+                                    ega_runtime.set_millennium_dos_mouse_state(*hour);
+                                    for (unsigned step = 0; step < 4096 && !hover_hour; ++step) {
+                                        if (drive().next_instruction != 0x760f) continue;
+                                        refresh();
+                                        hover_hour = word(0x75aa) == 0x7339
+                                            && word(0x07da) == hour->x / 2U && word(0x07dc) == hour->y;
+                                    }
+                                    if (!hover_hour) throw std::runtime_error("Post-production F9 did not hover");
+                                    hour->buttons = 1; ega_runtime.set_millennium_dos_mouse_state(*hour);
+                                    bool scanned = false, delivered_hour = false;
+                                    decltype(drive()) last_hour{};
+                                    for (unsigned step = 0; step < 200000 && !scanned; ++step) {
+                                        const auto s = last_hour = drive();
+                                        if (s.next_instruction == 0x73cc && s.next_target == 0x7bcb && s.map_function_nine) {
+                                            const auto tick = ega_runtime.deliver_millennium_dos_int1c(generation, ++total_delivery);
+                                            if (!tick.accepted) throw std::runtime_error("Post-production F9: " + tick.error);
+                                            delivered_hour |= tick.callback != 0;
+                                        }
+                                        scanned = delivered_hour && s.research_timer_phase == 7
+                                            && s.next_instruction == 0xb2fb && s.si == object_at;
+                                        if (scanned) {
+                                            if (object_field(0, 1) != initial_type)
+                                                throw std::runtime_error("Produced object missing from next scan");
+                                        }
+                                    }
+                                    if (!scanned) throw std::runtime_error("Produced object not scanned on next hour: ip="
+                                        + std::to_string(last_hour.next_instruction) + " phase="
+                                        + std::to_string(last_hour.research_timer_phase) + " object=" + std::to_string(object_at));
+                                    const auto x_before = object_field(0x10, 2), y_before = object_field(0x12, 2);
+                                    bool moved = false;
+                                    for (unsigned step = 0; step < 4096 && !moved; ++step) {
+                                        const auto s = drive();
+                                        if (s.research_timer_phase != 7 || s.si != object_at) continue;
+                                        if (s.next_instruction == 0xb371) {
+                                            moved = true;
+                                        } else if (s.next_instruction == 0xb38c) {
+                                            moved = object_field(0x10, 2) != x_before
+                                                || object_field(0x12, 2) != y_before;
+                                        }
+                                    }
+                                    if (!moved) throw std::runtime_error("Produced object did not move or arrive");
                                     hour->buttons = 0; ega_runtime.set_millennium_dos_mouse_state(*hour);
                                     return;
                                 }
@@ -1849,6 +1932,12 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             if (dispatch_returned && sequence.next_instruction == 0x760f) return;
         }
         throw std::runtime_error("Analysis did not return to map input");
+    };
+    if (std::getenv("EON_TEST_EGA_MAP_ANALYSIS") || std::getenv("EON_TEST_EGA_MAP_RESEARCH_OBJECT")
+        || std::getenv("EON_TEST_EGA_MAP_RESEARCH_LIST")
+        || std::getenv("EON_TEST_EGA_MAP_RESEARCH_PANEL")) {
+        run_research(false);
+        return;
     }
     for (const auto offset : rectangles) {
         if (offset + 7U >= bytes.size() || !bytes[offset] || !bytes[offset + 1U]
@@ -2789,7 +2878,8 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
     if (!back_hover) throw std::runtime_error("Fixed back rectangle did not hover");
     back_point->buttons = 1;
     ega_runtime.set_millennium_dos_mouse_state(*back_point);
-    if (!ninth_function && std::getenv("EON_TEST_EGA_CALENDAR")) {
+    if (!ninth_function && (std::getenv("EON_TEST_EGA_CALENDAR")
+        || std::getenv("EON_TEST_EGA_CALENDAR_RESEARCH"))) {
         const auto generation = ega_runtime.active_runtime_generation();
         const auto driver = ega_runtime.millennium_dos_int1c_driver_state();
         assert(generation && driver);
@@ -2803,14 +2893,14 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
         std::optional<std::tuple<unsigned, unsigned, std::optional<std::uint64_t>>> previous_step;
         unsigned stationary = 0;
         // The high-map entry already delivered interrupts 1 and 2.
-        std::uint64_t delivery = 2;
+        total_delivery = 2;
         for (unsigned step = 0; step < 4096 && !finished && !boundary; ++step) {
             const auto sequence = drive_map();
             if (!delivered && sequence.map_function_ten && sequence.next_instruction == 0x73cc
                 && sequence.next_target == 0x7bcb) {
                 refresh_map();
                 assert(word(0x40ef) == 0x17 && word(0x40f1) == 6 && word(0x40f3) == 0x4fbb);
-                const auto tick = ega_runtime.deliver_millennium_dos_int1c(generation, ++delivery);
+                const auto tick = ega_runtime.deliver_millennium_dos_int1c(generation, ++total_delivery);
                 if (!tick.accepted || tick.callback != 0x4fbb)
                     throw std::runtime_error("F10 calendar delivery: " + tick.error);
                 refresh_map();
@@ -2872,6 +2962,8 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
         if (bytes[0xda06] != 1)
             throw std::runtime_error("F10 did not restore the expected map group");
         click_context(1, 2, false);
+        if (std::getenv("EON_TEST_EGA_CALENDAR_RESEARCH"))
+            run_research(true);
         return;
     }
     bool back_entered = false, back_released = false, back_returned = false;

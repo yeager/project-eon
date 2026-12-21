@@ -19,6 +19,9 @@ struct DeuterosAtariNativeRuntimeSnapshot {
     DeuterosAtariMouseButtons mouse_buttons;
     std::optional<AdmittedGameText> wait_text{};
     std::array<std::uint16_t, 16> display_palette{};
+    // Changes whenever the displayed pixels change, including source
+    // palette fades while the game frame counter remains fixed.
+    std::uint64_t presentation_revision = 1;
 };
 
 // Owns the virtual state reached through the physical raw-track loader.

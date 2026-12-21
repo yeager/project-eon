@@ -15627,7 +15627,12 @@ boundary because $b691 invokes additional arithmetic services.
 
 ### Millennium DOS idle-map timer delivery
 
-The Modern host's explicit standard-PC INT $1c clock can deliver at the
+The SDL host uses the standard-PC INT $1c cadence in Original and Modern
+presentations while the Millennium session has keyboard focus and the
+settings dialog is closed. This is an Eon host policy. Original hardware
+cadence remains unmeasured. The clock suspends on focus loss or when the
+session is paused and retains generation-scoped delivery IDs on resume.
+It can deliver at the
 owned idle map dispatch `$760f/$7610`, as well as the existing cursor wait.
 The `$4f45` minute callback uses the owned timer and calendar state. After
 `$da03=$da1b=1`, the `$d3d8` caller can reach `$7be2` and the existing `$4f26`

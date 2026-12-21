@@ -21,11 +21,10 @@ While the active map is between safe delivery boundaries, the host may
 retain up to eight pending ticks. They are delivered when the next
 supported boundary becomes ready. Pausing discards the pending ticks.
 
-The SDL host opts into this policy in Modern mode for the supported
+The SDL host uses this policy in Original and Modern for the supported
 Millennium DOS map boundaries. It suspends delivery when the window loses
 keyboard focus, the settings dialog is open, or the runtime is outside
 those boundaries. SDL modifier and lock states supply the BIOS shift flags.
-The host does not schedule this policy in Original mode.
 
 The caller must validate the live installed vector, owned BIOS and game
 state, interrupt frame, and supported callback before accepting a

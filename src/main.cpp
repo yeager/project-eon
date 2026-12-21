@@ -5346,7 +5346,7 @@ int main(int argc, char** argv) {
     SDL_Texture* deuteros_atari_native_texture = nullptr;
     eon::SdlLocalizedTextOverlay deuteros_atari_wait_overlay;
     bool deuteros_atari_wait_overlay_failed = false;
-    std::optional<std::uint64_t> deuteros_atari_native_sequence;
+    std::optional<std::uint64_t> deuteros_atari_presentation_revision;
     std::optional<std::uint64_t> deuteros_atari_attempt_generation;
     bool deuteros_atari_left_held = false;
     bool deuteros_atari_right_held = false;
@@ -5923,7 +5923,7 @@ int main(int argc, char** argv) {
         deuteros_atari_wait_overlay.clear();
         deuteros_atari_wait_overlay_failed = false;
         deuteros_atari_native_texture = nullptr;
-        deuteros_atari_native_sequence.reset();
+        deuteros_atari_presentation_revision.reset();
         if (modern_preview_texture) SDL_DestroyTexture(modern_preview_texture);
         if (deuteros_title_planar_texture) SDL_DestroyTexture(deuteros_title_planar_texture);
         SDL_DestroyTexture(deuteros_localized_title_texture);
@@ -7604,12 +7604,11 @@ int main(int argc, char** argv) {
             millennium_ega_retrace_clock.suspend();
         }
 
-        // Modern opts into the documented standard-PC BIOS cadence. Original
-        // timing remains an explicit host-delivery boundary until measured.
-        const auto int1c_driver = screen == Screen::launching
-            && selected == eon::Game::millennium && active_launch()
-            && active_launch()->request.presentation == eon::Presentation::modern
-            && !show_modern_graphics_settings && SDL_GetKeyboardFocus() == window
+        // Both presentations use the standard-PC host cadence. Original
+        // hardware timing remains unmeasured.
+        const auto int1c_driver = eon::standard_pc_int1c_host_enabled(
+            screen == Screen::launching && selected == eon::Game::millennium && active_launch(),
+            show_modern_graphics_settings, SDL_GetKeyboardFocus() == window)
             ? runtime.millennium_dos_int1c_driver_state() : std::nullopt;
         if (int1c_driver) {
             const auto flags = eon_pc_bios_shift_flags(SDL_GetModState());
@@ -8845,15 +8844,16 @@ int main(int argc, char** argv) {
                         deuteros_atari_native_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
                             SDL_TEXTUREACCESS_STREAMING, static_cast<int>(native->frame.width),
                             static_cast<int>(native->frame.height));
-                    if (deuteros_atari_native_texture && deuteros_atari_native_sequence != native->sequence) {
+                    if (deuteros_atari_native_texture
+                        && deuteros_atari_presentation_revision != native->presentation_revision) {
                         const auto& frame = native->frame;
                         SDL_SetTextureScaleMode(deuteros_atari_native_texture, SDL_SCALEMODE_NEAREST);
                         if (SDL_UpdateTexture(deuteros_atari_native_texture, nullptr, frame.rgba.data(),
                                 static_cast<int>(frame.width * 4U))) {
-                            deuteros_atari_native_sequence = native->sequence;
+                            deuteros_atari_presentation_revision = native->presentation_revision;
                         }
                     }
-                    if (deuteros_atari_native_texture && deuteros_atari_native_sequence) {
+                    if (deuteros_atari_native_texture && deuteros_atari_presentation_revision) {
                         const SDL_FRect bounds{160.0F, 0.0F, 960.0F, 720.0F};
                         SDL_RenderTexture(renderer, deuteros_atari_native_texture, nullptr, &bounds);
                         if (native->wait_text) {

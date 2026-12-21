@@ -16,12 +16,22 @@
 #include "engine/deuteros_atari_post_wait_general_script.hpp"
 #include "engine/deuteros_atari_post_wait_general_renderer.hpp"
 #include "engine/deuteros_atari_post_wait_first_frame.hpp"
+#include "engine/deuteros_atari_post_wait_reload.hpp"
+#include "engine/deuteros_atari_psg_control.hpp"
 #include <algorithm>
 #include <chrono>
 
 namespace eon {
 
 struct DeuterosAtariNativeRuntime::State {
+    struct PostWaitExitProgress {
+        AtariPostWaitExitDispatch dispatch;
+        std::array<std::uint16_t, 16> initial_palette;
+        std::uint32_t clock_before;
+        std::vector<std::uint8_t> sound_after_wait;
+        unsigned remaining_vbl;
+        bool final_wait;
+    };
     std::vector<std::uint8_t> game;
     // The admitted media session owns this verified, read-only view for
     // the lifetime of the native runtime.
@@ -44,7 +54,11 @@ struct DeuterosAtariNativeRuntime::State {
     std::optional<AtariPostWaitRightTransition> post_wait_pending;
     std::array<std::uint8_t, 6 * 0x18> post_wait_slots{};
     bool post_wait_active = false;
-    bool post_wait_input_blocked = false;
+    std::optional<PostWaitExitProgress> post_wait_exit;
+    std::optional<AtariPostWaitReload> post_wait_reload;
+    std::optional<DeuterosAtariPsgControl> psg_control;
+    // $14a34 advances by four 200 Hz units for each installed VBL.
+    std::uint32_t clock_200hz = 0;
     unsigned post_wait_clock = 0;
     std::array<std::uint8_t, 32000> post_wait_scratch{};
     AtariPostWaitSavedBackground post_wait_background;
@@ -167,6 +181,7 @@ bool DeuterosAtariNativeRuntime::begin(std::span<const std::uint8_t> disk, std::
     state->back_screen = std::move(back_screen);
     state->front_screen.assign(screen->begin() + 32, screen->begin() + 32 + 32000);
     state->next_tick = std::chrono::steady_clock::now() + std::chrono::milliseconds(20);
+    state->clock_200hz = 4;
     state_ = std::move(state);
     snapshot_ = DeuterosAtariNativeRuntimeSnapshot{std::move(*frame), 1, *entry,
         *resume, {0, (*game)[0x374]}};
@@ -196,16 +211,107 @@ bool DeuterosAtariNativeRuntime::advance() {
         state_->palette_memory = palette;
         snapshot_->frame = std::move(*frame);
         snapshot_->sequence = counter;
+        ++snapshot_->presentation_revision;
         snapshot_->stop_before_address = *resume;
         snapshot_->display_palette = palette.display_palette;
+        state_->clock_200hz += 4U;
         state_->next_tick = now + std::chrono::milliseconds(20);
         return true;
     };
     if (state_->post_wait_active) {
-        // The next input dispatch has a different selection and sound
-        // service. Keep that boundary explicit until it is projected.
-        if (snapshot_->mouse_buttons.status_1356c) state_->post_wait_input_blocked = true;
-        if (state_->post_wait_input_blocked || state_->post_wait_clock >= 7000) return false;
+        if (state_->post_wait_reload || !state_->psg_control) return false;
+        const auto advance_exit = [&]() {
+            if (!state_->post_wait_exit || state_->vbl.slot_4 != 0x14a8e) return false;
+            auto progress = *state_->post_wait_exit;
+            auto sound = *state_->psg_control;
+            if (!progress.remaining_vbl || !sound.tick_vbl()) return false;
+            const auto clock = static_cast<std::uint32_t>(state_->clock_200hz + 4U);
+            auto palette = state_->palette_memory;
+            --progress.remaining_vbl;
+            if (!progress.remaining_vbl && !progress.final_wait) {
+                progress.sound_after_wait.push_back(sound.playing() ? 1 : 0);
+                if (progress.sound_after_wait.size() > 256 || palette.sequence == UINT64_MAX) return false;
+                for (auto& colour : palette.display_palette) {
+                    if (colour & 0xf888U) return false;
+                    std::uint16_t faded = 0;
+                    for (unsigned shift : {0U, 4U, 8U}) {
+                        const auto component = (colour >> shift) & 7U;
+                        if (component) faded |= static_cast<std::uint16_t>((component - 1U) << shift);
+                    }
+                    colour = faded;
+                }
+                ++palette.sequence;
+                progress.final_wait = !sound.playing();
+                progress.remaining_vbl = progress.final_wait ? 1U : 3U;
+            }
+            if (!progress.remaining_vbl && progress.final_wait) {
+                if (state_->interrupt_memory.generation != progress.dispatch.generation
+                    || !state_->interrupt_memory.active_13560
+                    || state_->interrupt_memory.vector_118 != 0x135a6
+                    || state_->interrupt_memory.sequence == UINT64_MAX) return false;
+                auto secondary = state_->front_screen;
+                const auto exit = project_atari_post_wait_exit(progress.dispatch,
+                    {progress.dispatch.generation, progress.clock_before, state_->vbl.slot_4,
+                     state_->interrupt_memory.saved_vector_13556, !progress.sound_after_wait.empty(),
+                     progress.sound_after_wait}, progress.initial_palette, secondary);
+                if (!exit || exit->clock_200hz_after != clock || exit->palette != palette.display_palette)
+                    return false;
+                auto reload = reload_atari_post_wait_intro(state_->disk, *exit, 0xb000, 0x71100);
+                if (!reload) return false;
+                auto back = state_->back_screen;
+                if (back.size() != 32000) return false;
+                std::copy_n(reload->intro.begin(), back.size(), back.begin());
+                const auto& visible = state_->video.physical_screen == 0xb000 ? back : secondary;
+                auto frame = decode_atari_st_colour_frame(AtariStColourMode::low, visible, palette.display_palette);
+                if (!frame) return false;
+                state_->front_screen = std::move(secondary);
+                state_->back_screen = std::move(back);
+                state_->post_wait_reload = std::move(reload);
+                state_->vbl.slot_4 = 0;
+                state_->interrupt_memory.vector_118 = exit->restored_ikbd_vector;
+                state_->interrupt_memory.active_13560 = 0;
+                state_->interrupt_memory.keyboard_commands = {exit->ikbd_command, 0};
+                ++state_->interrupt_memory.sequence;
+                snapshot_->frame = std::move(*frame);
+                snapshot_->stop_before_address = 0xb000;
+            } else {
+                const auto& visible = state_->video.physical_screen == 0xb000
+                    ? state_->back_screen : state_->front_screen;
+                auto frame = decode_atari_st_colour_frame(AtariStColourMode::low, visible, palette.display_palette);
+                if (!frame) return false;
+                snapshot_->frame = std::move(*frame);
+                snapshot_->stop_before_address = progress.final_wait ? 0x139f2 : 0x1563e;
+            }
+            state_->psg_control = std::move(sound);
+            state_->post_wait_exit = std::move(progress);
+            state_->clock_200hz = clock;
+            state_->palette_memory = palette;
+            snapshot_->display_palette = palette.display_palette;
+            ++snapshot_->presentation_revision;
+            state_->next_tick = now + std::chrono::milliseconds(20);
+            return true;
+        };
+        if (state_->post_wait_exit) return advance_exit();
+        if (state_->post_wait_clock >= 7000) return false;
+        // $13914 latches input on odd counters. Selection 1 enters
+        // $15618 without a right-button release wait.
+        const auto buttons = snapshot_->mouse_buttons.status_1356c;
+        auto latch = state_->mouse_latch;
+        if (buttons & 2U) latch |= 1U;
+        if (buttons & 1U) latch |= 0x100U;
+        if (latch && !(snapshot_->sequence & 1U)) {
+            const auto dispatch = dispatch_atari_post_wait_exit(state_->game, *state_->initial_payload,
+                static_cast<std::uint16_t>(snapshot_->sequence), buttons, state_->mouse_latch,
+                1, state_->input_gate != 0, false);
+            if (!dispatch) return false;
+            auto sound = *state_->psg_control;
+            sound.request_fade();
+            state_->post_wait_exit = State::PostWaitExitProgress{*dispatch,
+                state_->palette_memory.display_palette, state_->clock_200hz, {},
+                sound.playing() ? 3U : 1U, !sound.playing()};
+            state_->psg_control = std::move(sound);
+            return advance_exit();
+        }
         const auto counter = static_cast<std::uint16_t>(snapshot_->sequence + 1);
         auto slots = state_->post_wait_slots;
         auto palette = state_->palette_memory;
@@ -229,9 +335,12 @@ bool DeuterosAtariNativeRuntime::advance() {
             }
             ++palette.sequence;
         }
-        if (!render_atari_post_wait_general(*state_->initial_payload, slots, scratch, cache,
+        auto sound = *state_->psg_control;
+        if (!sound.tick_vbl() || !render_atari_post_wait_general(*state_->initial_payload, slots, scratch, cache,
                 background, screen)) return false;
         if (!publish_post_frame(counter, std::move(screen), state_->video, palette)) return false;
+        state_->mouse_latch = latch;
+        state_->psg_control = std::move(sound);
         state_->post_wait_slots = slots;
         state_->post_wait_scratch = scratch;
         state_->sprite_cache = cache;
@@ -267,6 +376,7 @@ bool DeuterosAtariNativeRuntime::advance() {
             if (!pending) return false;
             state_->sprite_workspace = workspace;
             state_->vbl.slot_4 = slot4;
+            state_->clock_200hz += 4U;
             state_->mouse_latch = dispatch->latch;
             state_->post_wait_pending = std::move(pending);
         }
@@ -276,6 +386,9 @@ bool DeuterosAtariNativeRuntime::advance() {
         if (buttons) return false;
         auto palette = state_->palette_memory;
         const auto& payload = state_->post_wait_pending->payload;
+        auto sound = DeuterosAtariPsgControl::create(state_->game, payload);
+        // The first $155c4 Vsync delivers the newly installed $14a8e.
+        if (!sound || !sound->tick_vbl()) return false;
         const auto trap = advance_deuteros_atari_state0_palette_header(payload, palette);
         if (!trap || !complete_deuteros_atari_state0_palette_xbios6(payload, *trap, true, palette)
             || state_->vbl.sequence == UINT64_MAX || palette.sequence == UINT64_MAX) return false;
@@ -300,6 +413,7 @@ bool DeuterosAtariNativeRuntime::advance() {
         state_->post_wait_slots = slots;
         state_->vbl = vbl;
         state_->post_wait_active = true;
+        state_->psg_control = std::move(sound);
         state_->post_wait_clock = 0;
         state_->mouse_latch = 0;
         state_->input_gate = 0;
@@ -339,7 +453,9 @@ bool DeuterosAtariNativeRuntime::advance() {
         else state_->front_screen = std::move(screen);
         state_->video = video; state_->slots = slots; state_->interactive_scratch = scratch;
         state_->sprite_cache = cache; state_->input_gate = gate; state_->mouse_latch = latch;
+        state_->clock_200hz += 4U;
         snapshot_->frame = std::move(*rgba); snapshot_->sequence = pass; snapshot_->stop_before_address = *resume;
+        ++snapshot_->presentation_revision;
         snapshot_->wait_text = frame->text_visible ? std::optional(state_->wait_token) : std::nullopt;
         snapshot_->display_palette = state_->palette_memory.display_palette;
         state_->next_tick += std::chrono::milliseconds(20);
@@ -448,6 +564,7 @@ bool DeuterosAtariNativeRuntime::advance() {
     if (front) state_->front_screen = std::move(screen);
     else state_->back_screen = std::move(screen);
     state_->video = video;
+    state_->clock_200hz += 4U;
     state_->palette_memory = palette;
     state_->slots = slots;
     state_->sprite_workspace = sprites;
@@ -457,6 +574,7 @@ bool DeuterosAtariNativeRuntime::advance() {
     state_->mouse_latch = latch;
     snapshot_->frame = std::move(*frame);
     snapshot_->sequence = tick->frame_counter;
+    ++snapshot_->presentation_revision;
     snapshot_->stop_before_address = *resume;
     // Virtual Vsync runs at 50 Hz. Drop backlog after a long host pause.
     state_->next_tick += std::chrono::milliseconds(20);

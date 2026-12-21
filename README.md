@@ -88,15 +88,18 @@ Continuous original-media tests exercise Deuteros recruitment,
 Research progress and repeated Time input. The Amiga runtime also checks
 the pending Research return for owned Training callers. A Millennium input
 probe reaches Research completion and the production warning for an
-occupied category. A separate original-executable test covers successful
-kind-one allocation with a supplied empty object pool. Complete campaigns
-remain unverified.
+occupied category. A live calendar-to-map test also reaches Moon Base,
+Research completion and bounded Production allocation. A separate
+original-executable test covers successful kind-one allocation with a
+supplied empty object pool. Complete campaigns remain unverified.
 Deuteros Atari ST reads the physical raw tracks in source order and
 advances state zero through pass 83 with source-bound sprite, descriptor,
 palette and gated wait-text processing. The right-button path continues
 through 7000 source-clock animation steps verified against the original CPU.
-The left-button path and subsequent scene input remain incomplete. Other targets have narrower
-verified startup coverage. Persistent saves,
+Both buttons reach the bounded exit dispatch. The live runtime follows the
+source-bound sound control, fade, input-vector restoration and intro reload.
+PSG synthesis and execution of the reloaded intro remain incomplete. Other targets have
+narrower verified startup coverage. Persistent saves,
 complete simulation and full playthroughs remain unverified. See the
 [parity matrix](docs/PARITY.md) and
 [gameplay verification scenarios](docs/GAMEPLAY_VERIFICATION.md) for the

@@ -41,6 +41,15 @@ source-bound tests against the English archive. The record test supplies an
 owned command, so reaching that command from a new game remains a separate
 verification step.
 
+The live DOS F10 test now follows the calendar and resource-status return
+back to map input, then clicks a source-selected map context. This verifies
+continued input after the clock update. It does not establish a complete
+campaign or persistent resource simulation.
+The extended live test continues from that context through Moon Base,
+Research selection, F9 completion and the bounded Production allocation.
+The next live F9 scans the newly allocated object and reaches either its
+position update or arrival branch. Full colony establishment remains unverified.
+
 ## Deuteros
 
 The [manual transcription](https://github.com/DeuterosX/DeuterosX/wiki/Deuteros:Manual)
@@ -82,6 +91,14 @@ The selected View presents only owned bitplane pixels with its corresponding pal
 The Atari bootstrap has partial native coverage. Recruit transfers, time
 advancement, research selection, production and resource changes still require
 verified state, input and rendering.
+
+The Atari right-button path reaches a 7000-step source-clock animation.
+Its slot, raster and palette-event sequence is checked against an independent
+68000 trace. Both buttons reach the exit dispatch. The live runtime advances
+the source sound control and fade, restores the virtual input vector and
+reloads the intro. Execution stops at the reloaded intro entry. PSG audio
+synthesis remains unverified. The host delivers one virtual VBL per frame,
+with four 200 Hz clock units per VBL.
 
 Millennium DOS has bounded target selection, EGA screen save and restore,
 and command-home order transitions. The tests exercise these with

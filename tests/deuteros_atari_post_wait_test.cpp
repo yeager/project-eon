@@ -27,13 +27,24 @@ int main(int argc, char** argv) {
     assert(runtime.observe_mouse_buttons(false, false));
     assert(tick() && runtime.snapshot()->sequence == 85);
     assert(!runtime.snapshot()->wait_text);
-    while (runtime.snapshot()->sequence < 278) assert(tick());
+    while (runtime.snapshot()->sequence < 277) assert(tick());
+    // A brief press on the odd counter survives release at the even
+    // counter. The source dispatches it without a release wait.
+    assert(runtime.observe_mouse_buttons(false, true));
+    assert(tick() && runtime.snapshot()->sequence == 278);
     // Original 68000 trace, source VBL clock $c1, sprite $15.
     assert(eon::to_hex(eon::sha256(runtime.snapshot()->frame.rgba)) ==
         "03f9c8118ef95f2732b56a041baaca53fc78e1998971d70a650c2bdfaffaaba7");
-    // The following input dispatch requires the selection-1 service.
-    assert(runtime.observe_mouse_buttons(false, true));
-    assert(!tick() && runtime.snapshot()->sequence == 278);
+    // Selection 1 reaches the sound fade service immediately on the
+    // even source counter, without waiting for right-button release.
     assert(runtime.observe_mouse_buttons(false, false));
-    assert(!tick()); // A pending source input cannot be silently discarded.
+    const auto revision = runtime.snapshot()->presentation_revision;
+    assert(tick() && runtime.snapshot()->sequence == 278);
+    assert(runtime.snapshot()->stop_before_address == 0x1563e);
+    assert(runtime.snapshot()->presentation_revision > revision);
+    unsigned waits = 0;
+    while (runtime.snapshot()->stop_before_address != 0xb000 && waits++ < 769)
+        assert(tick() && runtime.snapshot()->sequence == 278);
+    assert(runtime.snapshot()->stop_before_address == 0xb000);
+    assert(!tick()); // The reloaded intro's entry remains a separate service.
 }
