@@ -1446,3 +1446,30 @@ msgstr ""
 
 msgid "Send Team To Bay"
 msgstr ""
+
+msgid "Present output of"
+msgstr ""
+
+msgid "generator is too"
+msgstr ""
+
+msgid "low. We cannot run"
+msgstr ""
+
+msgid "the refinery."
+msgstr ""
+
+msgid "Mining process on"
+msgstr ""
+
+msgid "requires"
+msgstr ""
+
+msgid "at least 50"
+msgstr ""
+
+msgid "personnel...."
+msgstr ""
+
+msgid "left button / space"
+msgstr ""

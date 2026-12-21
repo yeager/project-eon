@@ -20536,3 +20536,35 @@ palette, keyboard and choice. The SDL adapter accepts physical number-row
 keys and focus loss, sampling source key transitions on delivery.
 The caller supplies the $16e4e entry state. The remaining source
 startup services and live runtime integration are outside this helper.
+
+The Atari post-wait continuation checks the resident loader's initial
+$25d8 and $25dc words against Disk 1 SHA-256
+`aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee`.
+The bounded source path distinguishes incoming D0=1 and D0=5 and
+requires explicit Disk 2 insertion followed by a fresh key. The
+tested Disk 2 reads are $92400/$21c00 and $18c00/$f400. The Eon
+hardware policy models the low four bits of $ff8001 using the
+[Atari ST hardware specification](https://www.bitsavers.org/pdf/atari/ST/Atari_ST_GEM_Programming_1986/GEM_0904.pdf#page=31).
+The selected $05 configuration represents two 512 KiB banks. It
+establishes capacity only and does not initialize game RAM or identify
+the historical machine. The standalone projection requires owned
+low-memory state and remains separate from live runtime input.
+
+The Millennium DOS resource callbacks $8233 and $833c now have a
+bounded live continuation through the $863c energy calculation and
+$8260 input release. A real-media EGA test follows the OFF path back
+to the map. The initial ON path can reach the separate $830f warning
+when the available and reserved energy values fail its source checks.
+The bounded $830f warning uses $0109 for insufficient energy and $0183
+for the personnel branch. Its source fragments are separately hash-bound
+to 2200AD4.BIN. The $8338 return restores the saved screen, then
+$76e9 restores cursor visibility before the resource-panel continuation.
+The Atari right-path host test reaches $171a2 after a language choice,
+explicit Disk 2 selection and a fresh Return. Execution beyond that
+address remains outside the admitted runtime.
+
+The English Amiga live Research reentry test preserves the completed
+team's owned status after visiting Production. The verified descriptor
+word at $1c5da is $0d22 and the selected record belongs to team 1.
+The test checks the localized status and a subsequent grid selection.
+The separate Time path checks the next host VBL.

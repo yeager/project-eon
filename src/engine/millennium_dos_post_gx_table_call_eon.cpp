@@ -1,4 +1,5 @@
 #include "engine/millennium_dos_post_gx_table_call_eon.hpp"
+#include "engine/millennium_dos_resource_toggle.hpp"
 #include "engine/millennium_dos_map_input_alias.hpp"
 #include "engine/millennium_dos_completed_draw_live.hpp"
 #include "engine/millennium_dos_research_secondary_list.hpp"
@@ -378,6 +379,18 @@ MillenniumDosPostGxSequenceResult prepare_millennium_dos_status_action_video(
             if (memory.read_dos_owned_byte(sequence.game_segment, static_cast<std::uint16_t>(start + i))
                 != game[start - 0x100U + i]) return result;
     const auto enabled = memory.read_dos_owned_byte(sequence.game_segment, 0x121);
+    const bool saved_energy = memory.read_dos_owned_byte(sequence.game_segment, 0xd0c7) == 4
+        && memory.read_dos_owned_byte(sequence.game_segment, 0xd0c8) == 1;
+    if (saved_energy && memory.read_dos_owned_byte(sequence.game_segment, 0x122).value_or(0) >= 3
+        && enabled && *enabled) {
+        result.checkpoint = sequence;
+        result.checkpoint.next_instruction = 0x76e5;
+        result.checkpoint.next_target = 0xd104;
+        result.checkpoint.status_action_return = true;
+        result.accepted = true;
+        result.error.clear();
+        return result;
+    }
     if (!enabled || *enabled || memory.read_dos_owned_byte(sequence.game_segment, 0xd0c7) != 0
         || memory.read_dos_owned_byte(sequence.game_segment, 0xd0c8) != 0) return result;
     result.checkpoint = sequence;
@@ -423,6 +436,11 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
     const auto policy = read(sequence.game_segment, 0x0122);
     const bool completed_selector = sequence.cx == 0x9d19 && policy && *policy < 3
         && read(sequence.game_segment, 0xd0c7) == 6 && read(sequence.game_segment, 0xd0c8) == 1;
+    const bool resource_selector = (sequence.cx == 0x8233 || sequence.cx == 0x833c)
+        && read(sequence.game_segment, 0xd0c7) == 9 && read(sequence.game_segment, 0xd0c8) == 1;
+    const bool base_selector = (sequence.cx == 0x6f9a || sequence.cx == 0x8180)
+        && read(sequence.game_segment, 0xd0c7) == 4
+        && read(sequence.game_segment, 0xd0c8) == 1 && policy && *policy >= 3;
     // $7f85 calls $d0c9 with AX=0. That call leaves the previous
     // $0106 selector intact. The retrace's function $10 returns at $0b33
     // without consulting the selector or playing a voice.
@@ -432,7 +450,7 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
         && read(sequence.game_segment, 0x75aa) == 0x19 && read(sequence.game_segment, 0x75ab) == 0x9d;
     if (driver[0x3c] != 0xcf || driver[0x3d] != 0x0a
         || (!(read(sequence.game_segment, 0xd0c7) == 0 && read(sequence.game_segment, 0xd0c8) == 0)
-            && !completed_selector && !reset_video_selector) || (completed_selector && sequence.status_action_video))
+            && !completed_selector && !reset_video_selector && !resource_selector && !base_selector) || (completed_selector && sequence.status_action_video))
         return result;
     if (reset_video_selector)
         for (const auto& [start, count] : {std::pair{0x7f75U, 0x23U}, {0xd0c9U, 0x3bU}})
@@ -505,7 +523,7 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
                 && ((sequence.f4_cancel_phase == 1 && completed_playback->voice_index() == 2)
                     || (completed_playback->voice_index() == 1 && (sequence.cx == 0x7415 || sequence.cx == 0x74ab || sequence.cx == 0x7511 || sequence.cx == 0x7519 || sequence.cx == 0x7f75 || sequence.cx == 0x79fa || sequence.cx == 0x6f9a
                     || sequence.cx == 0x7e42 || sequence.cx == 0x7fb0 || sequence.cx == 0x834e || sequence.cx == 0x843c
-                    || sequence.cx == 0x8180 || sequence.cx == 0x9dcb
+                    || sequence.cx == 0x8180 || sequence.cx == 0x8233 || sequence.cx == 0x833c || sequence.cx == 0x9dcb
                     || sequence.cx == 0x71ca || sequence.cx == 0x72f9 || sequence.cx == 0x7521 || sequence.cx == 0x7597 || sequence.cx == 0x7306
                     || sequence.cx == 0x7339 || sequence.cx == 0x7384)))
                 && !sequence.status_action_video))) return result;
@@ -530,6 +548,10 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
         result.checkpoint.ax = 0x15;
         result.checkpoint.next_instruction = 0xbe31;
         result.checkpoint.next_target = 0x4d2c;
+        result.accepted = true; result.error.clear(); return result;
+    }
+    if (sequence.cx == 0x6f9a && base_selector) {
+        result.checkpoint.next_instruction = 0x6f9f; result.checkpoint.next_target = 0x771d;
         result.accepted = true; result.error.clear(); return result;
     }
     result.checkpoint.next_instruction = sequence.f4_cancel_phase == 1 ? 0xbaba : 0x76e8;
@@ -724,9 +746,13 @@ MillenniumDosPostGxSequenceResult prepare_millennium_dos_status_video_request(
         && sequence.cx == 0x834e;
     const bool completed_skip = saved_lo == 6 && saved_hi == 1 && sound_policy
         && *sound_policy < 3 && sequence.cx == 0x9d19;
+    const bool resource_toggle = saved_lo == 9 && saved_hi == 1 && sound_policy
+        && (sequence.cx == 0x8233 || sequence.cx == 0x833c);
+    const bool base_selector = saved_energy && sound_policy && *sound_policy >= 3
+        && (sequence.cx == 0x6f9a || sequence.cx == 0x8180);
     if (sequence.cx == 0x9d19 && (read(0x75aa) != 0x19 || read(0x75ab) != 0x9d)) return result;
     if (read(0x0120) != 1 || !video_enabled || read(0x07d8) != 0
-        || (!(saved_lo == 0 && saved_hi == 0) && !energy_skip && !completed_skip)
+        || (!(saved_lo == 0 && saved_hi == 0) && !energy_skip && !completed_skip && !resource_toggle && !base_selector)
         || (energy_skip && !*video_enabled)) return result;
     // $d104 passes AH=0 to $d0c9. With AL=1 the saved word
     // remains unchanged and the second call is skipped.
@@ -1587,6 +1613,11 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_map_local_navigation(
     const std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& sequence,
     const NativeRuntimeMemory& memory, const std::optional<MillenniumDosMouseState> mouse) {
     MillenniumDosPostGxSequenceResult result;
+    if (sequence.next_instruction == 0x76e8
+        && (sequence.next_target == 0x8233 || sequence.next_target == 0x833c))
+        return begin_millennium_dos_resource_toggle(game, sequence, memory);
+    if (sequence.next_instruction == 0x8260)
+        return resume_millennium_dos_resource_toggle(game, sequence, memory, mouse);
     result.error = "Map navigation requires owned dispatch code and state";
     if (!sequence.generation || !sequence.game_segment || !sequence.eon_owned
         || sequence.original_execution_observed || game.size() != 54391 || to_hex(sha256(game))
@@ -3831,7 +3862,8 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
         if (resource_show) {
             for (unsigned i = 0; i < 0x26; ++i)
                 if (byte(0x820dU + i) != game[0x810dU + i]) return result;
-            if (byte(0x75a9) != 0 || word(0x75aa) != 0x8180) return result;
+            if (byte(0x75a9) != 0 || (word(0x75aa) != 0x8180 && word(0x75aa) != 0x8233
+                    && word(0x75aa) != 0x833c)) return result;
         }
         if (energy_show && (byte(0x75a9) != 0 || word(0x75aa) != 0x834e))
             return result;
@@ -4282,6 +4314,8 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_panel(
             if (memory.read_dos_owned_byte(sequence.game_segment, static_cast<std::uint16_t>(start + i))
                 != game[start - 0x100U + i]) return result;
     result.checkpoint = sequence;
+    if (!sequence.map_navigation)
+        result.checkpoint.status_action_return = true;
     result.checkpoint.next_instruction = sequence.map_navigation ? 0x76e9 : 0x6fa2;
     result.checkpoint.next_target = sequence.map_navigation ? 0x0b76 : 0x09fa;
     result.accepted = true;
@@ -4309,8 +4343,10 @@ MillenniumDosPostGxSequenceResult finish_millennium_dos_status_action(
             if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i])
                 return result;
     // The pushed $76e9 continuation waits for release before calling $0bdf.
-    // A hidden cursor makes the latter return immediately.
-    if (byte(0x07d8) != 0) return result;
+    // The nonzero panel selector can already have shown the cursor at $7771.
+    // $0bdf returns immediately for that owned visible state.
+    const auto visible = byte(0x07d8);
+    if (!visible || *visible > 1) return result;
     const auto keyboard = byte(0x07f9);
     if (!keyboard || *keyboard > 1) return result;
     bool held = false;
@@ -4365,8 +4401,10 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_action(
         : (byte(entry) != 0x10 || byte(entry + 1U) != 0x76)) return result;
     if (sequence.map_planet_panel && (byte(0x75a9) != 0 || byte(0x75aa) != 0x3c
             || byte(0x75ab) != 0x84 || sequence.planet_decimal_field != 2)) return result;
-    if (sequence.map_resource_panel && (byte(0x75a9) != 0 || byte(0x75aa) != 0x80
-            || byte(0x75ab) != 0x81 || sequence.resource_phase != 4)) return result;
+    if (sequence.map_resource_panel && (byte(0x75a9) != 0
+            || !((byte(0x75aa) == 0x80 && byte(0x75ab) == 0x81)
+                || (byte(0x75aa) == 0x33 && byte(0x75ab) == 0x82)
+                || (byte(0x75aa) == 0x3c && byte(0x75ab) == 0x83)) || sequence.resource_phase != 4)) return result;
     // $7617 jumps to $76cf. Its saved $76e9 continuation ends at
     // $76ef, whose return address was pushed by the call at $d3d5.
     result.checkpoint = sequence;

@@ -82,12 +82,16 @@ The continuous English Amiga test starts from Earth City, enters Training,
 advances Time with host VBL ticks, then enters Research and selects two grid
 cells. It checks the resulting descriptor services and clock-status delivery.
 It does not establish a completed research project or production cycle.
+An additional live session reaches completed Research, visits Production,
+and reopens Research with the retained team status and a fresh grid input.
+The separate Production-to-Time session checks the next host VBL.
 The recruitment route advances separate Time selections until the first team
-is assigned. The bounded Research path handles the observed Jackson team
-and zero progress. Later team states remain unverified.
+is assigned. The bounded Research path handles the observed Jackson team,
+zero progress and the verified completed project. Other team states remain
+unverified.
 Research now follows the zero-selection return through the bounded None
 label renderer. For a selected record it prepares the source-bound status
-marker controls. The following input read and marker glyph remain boundaries.
+marker controls. Other input and marker glyph paths remain boundaries.
 The selected View presents only owned bitplane pixels with its corresponding palette.
 The Atari bootstrap has partial native coverage. Recruit transfers, time
 advancement, research selection, production and resource changes still require
@@ -97,7 +101,7 @@ The Atari right-button path reaches a 7000-step source-clock animation.
 Its slot, raster and palette-event sequence is checked against an independent
 68000 trace. Both buttons reach the exit dispatch. The live runtime advances
 the source sound control and fade, restores the virtual input vector and
-reloads the intro. Execution stops at the reloaded intro entry. PSG audio
+reloads the intro and reaches the source-bound language menu. PSG audio
 synthesis remains unverified. The host delivers one virtual VBL per frame,
 with four 200 Hz clock units per VBL.
 The selection-zero left path separately restores the virtual input vector and
@@ -105,11 +109,25 @@ uses loader selector 5. The live path stops at the copy from `$57a00` to
 `$b006` until the runtime owns that RAM. The bounded reload is tested
 separately with distinct workspace bytes. The source's last drawing call
 writes only stack and memory overwritten by that reload.
+The right path now reaches the reloaded language menu. A host test
+selects a language, explicitly selects Disk 2 and presses Return after
+release. Under the Eon 1 MiB RAM policy it stops at `$171a2`.
+The original machine's RAM configuration and subsequent execution remain
+unverified.
+
+Millennium's live resource toggle can return from OFF to the map.
+The initial ON choice can display the source-bound energy warning and
+return to the resource panel after input. This test does not establish
+resource production over a complete campaign.
 
 Millennium DOS has bounded target selection, EGA screen save and restore,
 and command-home order transitions. The tests exercise these with
 original media and owned state fixtures. A complete live colonization
 and return to the map remain unverified.
+The colony allocation test now carries its actual bulletin queue into
+the F5 record plan and EGA glyph renderer. It checks 26 drawing steps
+and visible pixels with a controlled video fixture. SDL F5 input and
+the full panel layout remain unverified on this route.
 
 On Amiga, the owned clock and time-button paths have separate evidence.
 The first button call can process an already pending turn. A held button

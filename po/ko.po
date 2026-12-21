@@ -1225,3 +1225,30 @@ msgstr "어느 공장에서나"
 
 msgid "Send Team To Bay"
 msgstr "팀을 격납고로 보내기"
+
+msgid "Present output of"
+msgstr "현재 출력은"
+
+msgid "generator is too"
+msgstr "발전기가 너무"
+
+msgid "low. We cannot run"
+msgstr "낮아 정제소를"
+
+msgid "the refinery."
+msgstr "가동할 수 없습니다."
+
+msgid "Mining process on"
+msgstr "채굴 작업에"
+
+msgid "requires"
+msgstr "필요합니다"
+
+msgid "at least 50"
+msgstr "최소 50명"
+
+msgid "personnel...."
+msgstr "인원...."
+
+msgid "left button / space"
+msgstr "왼쪽 버튼 / 스페이스"

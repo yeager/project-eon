@@ -26,13 +26,17 @@ struct MillenniumDosSecondarySpecialText {
         || vga.generation != sequence.generation) return out;
     const auto cs = sequence.game_segment;
     const auto dx = memory.read_dos_owned_byte(cs, 0xda2e);
-    if (!dx || (*dx != 0x62 && *dx != 0x5f
+    const bool resource_warning = sequence.cx == 0x8233 && (sequence.dx == 0x109 || sequence.dx == 0x183);
+    if (!dx || (*dx != 0x62 && *dx != 0x5f && !(resource_warning && *dx <= 45)
         && !(sequence.secondary_assignment_warning_active && *dx >= 8 && *dx < 46))) return out;
     MillenniumDosSecondarySpecialBranch branch;
     branch.accepted = true; branch.target = 0x830f; branch.next_instruction = 0x9fa6;
     branch.dx = *dx; branch.ax = *dx == 0x62 ? 0x6f : 0x5e;
     if (sequence.secondary_assignment_warning_active) {
         branch.next_instruction = 0xa067; branch.ax = 0x16d;
+    }
+    if (resource_warning) {
+        branch.next_instruction = 0x76e9; branch.ax = sequence.dx;
     }
     const auto dialog = plan_millennium_dos_secondary_special_dialog(
         game, bank, memory, cs, bank_segment, branch);

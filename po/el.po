@@ -1197,3 +1197,30 @@ msgstr "από οποιοδήποτε εργοστάσιο"
 
 msgid "Send Team To Bay"
 msgstr "Αποστολή ομάδας στον χώρο"
+
+msgid "Present output of"
+msgstr "Η τρέχουσα ισχύς από"
+
+msgid "generator is too"
+msgstr "τη γεννήτρια είναι πολύ"
+
+msgid "low. We cannot run"
+msgstr "χαμηλή. Δεν λειτουργεί"
+
+msgid "the refinery."
+msgstr "το διυλιστήριο."
+
+msgid "Mining process on"
+msgstr "Η εξόρυξη στο"
+
+msgid "requires"
+msgstr "απαιτεί"
+
+msgid "at least 50"
+msgstr "τουλάχιστον 50"
+
+msgid "personnel...."
+msgstr "άτομα...."
+
+msgid "left button / space"
+msgstr "αριστερό πλήκτρο / διάστημα"

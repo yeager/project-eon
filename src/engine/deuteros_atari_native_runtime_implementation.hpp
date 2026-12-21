@@ -19,6 +19,7 @@
 #include "engine/deuteros_atari_post_wait_reload.hpp"
 #include "engine/deuteros_atari_state0_left_reload.hpp"
 #include "engine/deuteros_atari_psg_control.hpp"
+#include "engine/deuteros_atari_post_wait_menu.hpp"
 #include <algorithm>
 #include <chrono>
 
@@ -59,6 +60,10 @@ struct DeuterosAtariNativeRuntime::State {
     std::optional<AtariPostWaitReload> post_wait_reload;
     std::optional<AtariState0LeftSelection> state0_left_pending;
     std::vector<std::uint8_t> left_reload_prefix;
+    std::optional<AtariReloadMenuMachine> menu_machine;
+    std::optional<AtariReloadMenuContinuation> menu;
+    std::optional<AtariReloadMenuLoad> menu_load;
+    std::vector<AdmittedGameText> menu_tokens;
     std::optional<DeuterosAtariPsgControl> psg_control;
     // $14a34 advances by four 200 Hz units for each installed VBL.
     std::uint32_t clock_200hz = 0;
@@ -172,6 +177,11 @@ bool DeuterosAtariNativeRuntime::begin(std::span<const std::uint8_t> disk, std::
     auto state = std::make_unique<State>();
     state->game = *game;
     state->disk = disk;
+    state->menu_machine = AtariReloadMenuMachine::from_initial_loader(
+        disk, 0xb000, 0x71100, video.resolution, AtariRamConfiguration::one_mebibyte());
+    if (!state->menu_machine) return false;
+    state->menu_tokens = admit_all_game_text_from_source(Game::deuteros, Platform::atari_st,
+        "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", disk);
     state->interrupt_memory = interrupt_memory;
     state->sprite_workspace = sprite_workspace;
     state->initial_payload = std::move(payload);
@@ -199,6 +209,63 @@ bool DeuterosAtariNativeRuntime::advance() {
     if (snapshot_->required_workspace_address) return false;
     const auto now = std::chrono::steady_clock::now();
     if (now < state_->next_tick) return false;
+    if (state_->post_wait_reload && !state_->menu) {
+        if (!state_->menu_machine || snapshot_->presentation_revision == UINT64_MAX) return false;
+        auto menu = AtariReloadMenuContinuation::begin(state_->disk, *state_->post_wait_reload, *state_->menu_machine);
+        if (!menu) return false;
+        menu->menu().poll(); // The source first observes a released key.
+        const auto& overlay = menu->menu().overlay(false);
+        auto frame = decode_atari_st_colour_frame(AtariStColourMode::low, overlay.screen, menu->menu().palette());
+        if (!frame) return false;
+        std::vector<DeuterosAtariMenuLabel> labels;
+        std::vector<AdmittedGameText> tokens;
+        for (const auto& label : overlay.labels) {
+            const auto token = std::find_if(state_->menu_tokens.begin(), state_->menu_tokens.end(),
+                [&](const auto& item) { return item.id == label.key; });
+            if (token == state_->menu_tokens.end()) return false;
+            labels.push_back({std::string(label.key), label.x, label.y, label.width, label.height});
+            tokens.push_back(*token);
+        }
+        snapshot_->frame = std::move(*frame);
+        snapshot_->display_palette = menu->menu().palette();
+        snapshot_->wait_text.reset();
+        snapshot_->menu_phase = DeuterosAtariMenuPhase::language;
+        snapshot_->menu_labels = std::move(labels);
+        snapshot_->menu_text = std::move(tokens);
+        snapshot_->stop_before_address = 0x27b28;
+        ++snapshot_->presentation_revision;
+        state_->menu = std::move(menu);
+        return true;
+    }
+    if (state_->menu) {
+        auto& menu = *state_->menu;
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::language && menu.menu().selection()) {
+            if (!menu.begin_choice()) return false;
+            std::vector<AdmittedGameText> tokens;
+            for (const auto id : {"deuteros.atari.prompt.insert-deuteros",
+                    "deuteros.atari.prompt.data-disk-drive", "deuteros.atari.prompt.press-any-key"}) {
+                const auto token = std::find_if(state_->menu_tokens.begin(), state_->menu_tokens.end(),
+                    [&](const auto& item) { return item.id == id; });
+                if (token == state_->menu_tokens.end()) return false;
+                tokens.push_back(*token);
+            }
+            snapshot_->menu_phase = DeuterosAtariMenuPhase::disk_prompt;
+            snapshot_->stop_before_address = 0x279aa;
+            snapshot_->menu_labels.clear();
+            snapshot_->menu_text = std::move(tokens);
+            static_cast<void>(menu.poll_disk_key(false));
+            return true;
+        }
+        if (state_->menu_load && snapshot_->menu_phase == DeuterosAtariMenuPhase::disk_prompt) {
+            snapshot_->menu_phase = DeuterosAtariMenuPhase::source_boundary;
+            snapshot_->stop_before_address = 0x171a2;
+            snapshot_->menu_text.clear();
+            state_->menu_machine->selection_25d8 = static_cast<std::uint16_t>(state_->menu_load->selection);
+            state_->menu_machine->workspace_25dc = 0xc8000;
+            return true;
+        }
+        return false;
+    }
     if (state_->state0_left_pending) {
         // $151a2 is zero in selection 0. $139c8 skips the sound fade,
         // waits one VBL, removes $14a8e and restores the IKBD at $13790.
@@ -642,6 +709,28 @@ bool DeuterosAtariNativeRuntime::observe_mouse_buttons(const bool left, const bo
     if (!buttons) return false;
     snapshot_->mouse_buttons = *buttons;
     return true;
+}
+
+bool DeuterosAtariNativeRuntime::observe_key(unsigned make_code) {
+    if (!state_ || !snapshot_ || !state_->menu) return false;
+    auto& menu = *state_->menu;
+    if (snapshot_->menu_phase == DeuterosAtariMenuPhase::language) {
+        if (make_code && (make_code < 2 || make_code > 4)) return false;
+        menu.menu().set_number_make(make_code);
+        menu.menu().poll();
+        return true;
+    }
+    if (snapshot_->menu_phase != DeuterosAtariMenuPhase::disk_prompt
+        || (make_code && make_code != 0x1c)) return false;
+    auto load = menu.poll_disk_key(make_code != 0);
+    if (load) state_->menu_load = std::move(load);
+    return true;
+}
+
+bool DeuterosAtariNativeRuntime::select_disk2(std::span<const std::uint8_t> disk) {
+    return state_ && state_->menu && snapshot_
+        && snapshot_->menu_phase == DeuterosAtariMenuPhase::disk_prompt
+        && state_->menu->select_disk2(disk);
 }
 
 const std::optional<DeuterosAtariNativeRuntimeSnapshot>&

@@ -1236,3 +1236,30 @@ msgstr "av enhver fabrikk"
 
 msgid "Send Team To Bay"
 msgstr "Send teamet til hangaren"
+
+msgid "Present output of"
+msgstr "Nåværende effekt fra"
+
+msgid "generator is too"
+msgstr "generator er for"
+
+msgid "low. We cannot run"
+msgstr "lav. Vi kan ikke drive"
+
+msgid "the refinery."
+msgstr "raffineriet."
+
+msgid "Mining process on"
+msgstr "Gruvedrift på"
+
+msgid "requires"
+msgstr "krever"
+
+msgid "at least 50"
+msgstr "minst 50"
+
+msgid "personnel...."
+msgstr "personell...."
+
+msgid "left button / space"
+msgstr "venstre knapp / mellomrom"

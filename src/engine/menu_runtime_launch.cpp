@@ -659,6 +659,14 @@ bool LauncherRuntimeController::observe_deuteros_atari_mouse_buttons(const bool 
     return coordinator_.observe_deuteros_atari_mouse_buttons(left, right);
 }
 
+bool LauncherRuntimeController::observe_deuteros_atari_key(unsigned make_code) {
+    return coordinator_.observe_deuteros_atari_key(make_code);
+}
+
+bool LauncherRuntimeController::select_deuteros_atari_disk2() {
+    return coordinator_.select_deuteros_atari_disk2();
+}
+
 std::optional<DeuterosAtariNativeRuntimeSnapshot> LauncherRuntimeController::deuteros_atari_native_snapshot() const {
     return coordinator_.deuteros_atari_native_snapshot();
 }

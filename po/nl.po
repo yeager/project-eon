@@ -1236,3 +1236,30 @@ msgstr "door elke fabriek"
 
 msgid "Send Team To Bay"
 msgstr "Stuur team naar de hangar"
+
+msgid "Present output of"
+msgstr "Huidig vermogen van"
+
+msgid "generator is too"
+msgstr "generator is te"
+
+msgid "low. We cannot run"
+msgstr "laag. De raffinaderij kan niet"
+
+msgid "the refinery."
+msgstr "draaien."
+
+msgid "Mining process on"
+msgstr "Mijnbouw op"
+
+msgid "requires"
+msgstr "vereist"
+
+msgid "at least 50"
+msgstr "minstens 50"
+
+msgid "personnel...."
+msgstr "medewerkers...."
+
+msgid "left button / space"
+msgstr "linkerknop / spatie"

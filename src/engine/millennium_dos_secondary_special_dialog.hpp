@@ -21,7 +21,9 @@ struct MillenniumDosSecondarySpecialDialog {
     if (!cs || !bank_segment || !branch.accepted || branch.target != 0x830f
         || !((branch.next_instruction == 0x9fa6
                 && ((branch.ax == 0x6f && branch.dx == 0x62) || (branch.ax == 0x5e && branch.dx == 0x5f)))
-            || (branch.next_instruction == 0xa067 && branch.ax == 0x16d && branch.dx >= 8 && branch.dx < 46))
+            || (branch.next_instruction == 0xa067 && branch.ax == 0x16d && branch.dx >= 8 && branch.dx < 46)
+            || (branch.next_instruction == 0x76e9 && (branch.ax == 0x109 || branch.ax == 0x183)
+                && branch.dx < 46))
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
         || bank.size() != 12494 || to_hex(sha256(bank))
@@ -108,9 +110,10 @@ struct MillenniumDosSecondarySpecialDialog {
         for (unsigned i = 0; i < count; ++i)
             if (byte(cs, start + i) != game[start - 0x100U + i]) return false;
     const auto enabled = byte(cs, 0x0121), policy = byte(cs, 0x0122);
-    if (!enabled || !policy || byte(cs, 0xd0c7) != 6 || byte(cs, 0xd0c8) != 1
-        || byte(cs, 0x07d8) != 0) return false;
-    const auto calls = millennium_dos_secondary_hide_sound_calls(0x0106, *policy);
+    const auto saved_lo = byte(cs, 0xd0c7), saved_hi = byte(cs, 0xd0c8);
+    if (!enabled || !policy || !saved_lo || !saved_hi || byte(cs, 0x07d8) != 0) return false;
+    const auto saved = static_cast<std::uint16_t>(*saved_lo | (static_cast<unsigned>(*saved_hi) << 8U));
+    const auto calls = millennium_dos_secondary_hide_sound_calls(saved, *policy);
     if (!calls) return false;
     // $d0c9 returns immediately when the video-enable byte is nonzero.
     if (*enabled) return true;

@@ -57,6 +57,8 @@
 #include "engine/millennium_dos_secondary_special_rectangle.hpp"
 #include "engine/millennium_dos_secondary_special_text.hpp"
 #include "engine/millennium_dos_secondary_special_wait.hpp"
+#include "engine/millennium_dos_resource_warning.hpp"
+#include "engine/millennium_dos_resource_warning_presentation.hpp"
 #include "engine/millennium_dos_research_secondary_list.hpp"
 #include "engine/millennium_dos_secondary_list_input.hpp"
 #include "engine/millennium_dos_secondary_assignment.hpp"
@@ -5594,6 +5596,14 @@ ReleaseRuntimeCoordinator::millennium_dos_f4_label_presentation() const {
         return millennium_dos_home_order_text_presentation(
             *millennium_dos_target_order_text_, millennium_dos_->admitted_game_text);
     if (kind != MillenniumDosVideoDriverKind::ega640) return std::nullopt;
+    if (sequence->secondary_special_active && sequence->cx == 0x8233
+        && (sequence->next_instruction == 0x832c || sequence->next_instruction == 0x8332
+            || sequence->next_instruction == 0x8335)) {
+        const auto category = native_runtime_memory_->read_dos_owned_byte(sequence->game_segment, 0xda2e);
+        if (!category) return std::nullopt;
+        return millennium_dos_resource_warning_presentation(
+            sequence->generation, sequence->dx, *category, millennium_dos_->admitted_game_text);
+    }
     if (sequence->secondary_assignment_warning_active
         && (sequence->next_instruction == 0x832c || sequence->next_instruction == 0x8332
             || sequence->next_instruction == 0x8335)) {
@@ -14317,12 +14327,16 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto hi = memory.read_dos_owned_byte(sequence.game_segment, 0x0117);
                             const auto dx = memory.read_dos_owned_byte(sequence.game_segment, 0xda2e);
                             if (!lo || !hi || !dx || (*dx != 0x62 && *dx != 0x5f
+                                && !(sequence.cx == 0x8233 && (sequence.dx == 0x109 || sequence.dx == 0x183) && *dx <= 45)
                                 && !(sequence.secondary_assignment_warning_active && *dx >= 8 && *dx < 46))) {
                                 result.error = "Secondary special sound selector is detached"; return result;
                             }
                             MillenniumDosSecondarySpecialBranch branch;
                             branch.accepted = true; branch.target = 0x830f; branch.next_instruction = 0x9fa6;
                             branch.dx = *dx; branch.ax = *dx == 0x62 ? 0x6f : 0x5e;
+                            if (sequence.cx == 0x8233 && (sequence.dx == 0x109 || sequence.dx == 0x183)) {
+                                branch.next_instruction = 0x76e9; branch.ax = sequence.dx;
+                            }
                             if (sequence.secondary_assignment_warning_active) {
                                 branch.next_instruction = 0xa067; branch.ax = 0x16d;
                             }
@@ -14392,6 +14406,11 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 else { result.boundary_reached = true; return result; }
                             } else {
                                 if (!input.complete) { result.boundary_reached = true; return result; }
+                                if (sequence.cx == 0x8233 && (sequence.dx == 0x109 || sequence.dx == 0x183)) {
+                                    const auto returned = finish_millennium_dos_resource_warning(*game, sequence, memory, input);
+                                    if (!returned) { result.error = "Resource warning return is detached"; return result; }
+                                    next = *returned;
+                                } else {
                                 const auto returned = sequence.secondary_assignment_warning_active
                                     ? finish_millennium_dos_secondary_assignment_warning(memory, sequence.generation,
                                         sequence.game_segment, sequence.secondary_assignment_saved_dx)
@@ -14404,6 +14423,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 next.secondary_assignment_warning_active = false; next.secondary_assignment_saved_dx = 0;
                                 next.secondary_list_active = false; next.map_research_panel = true;
                                 next.next_instruction = 0x7fd0; next.next_target = 0x0bd7;
+                                }
                             }
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }
@@ -18069,6 +18089,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     || process->post_gx_sequence->next_target == 0x7384
                                     || process->post_gx_sequence->next_target == 0x72f9
                                     || process->post_gx_sequence->next_target == 0x834e
+                                    || process->post_gx_sequence->next_target == 0x8233
+                                    || process->post_gx_sequence->next_target == 0x833c
                                     || process->post_gx_sequence->next_target == 0x7e42))
                             || (process->post_gx_sequence->map_research_list
                                 && process->post_gx_sequence->research_list_selection_phase
@@ -18099,6 +18121,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     || process->post_gx_sequence->next_instruction == 0x7a89
                                     || process->post_gx_sequence->next_instruction == 0x7a9c
                                     || process->post_gx_sequence->next_instruction == 0x76e9
+                                    || process->post_gx_sequence->next_instruction == 0x8260
                                     || process->post_gx_sequence->next_instruction == 0x9ea6)))) {
                             if (!native_runtime_memory_ || !active_media_) {
                                 result.error = "Map navigation lacks owned state"; return result;
@@ -18106,6 +18129,60 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Map navigation lacks admitted game"; return result; }
                             const auto& sequence = *process->post_gx_sequence;
+                            if (sequence.next_instruction == 0x76e8 && sequence.next_target == 0x8233) {
+                                const auto warning = prepare_millennium_dos_resource_warning(*game, sequence, *native_runtime_memory_);
+                                if (warning.accepted) {
+                                    if (!process->startup_allocations_eon_checkpoint
+                                        || !millennium_dos_video_driver_eon_compatibility_
+                                        || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                        result.error = "Resource warning lacks owned services"; return result;
+                                    }
+                                    const auto& text = *process->startup_allocations_eon_checkpoint;
+                                    const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
+                                    const auto bank = active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                                    const auto vb = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                                    auto memory = *native_runtime_memory_;
+                                    auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
+                                    const auto lo = memory.read_dos_owned_byte(sequence.game_segment, 0x0116);
+                                    const auto hi = memory.read_dos_owned_byte(sequence.game_segment, 0x0117);
+                                    if (!bank || !vb || !lo || !hi || !text.mode_file_int93_vector_installed_by_eon
+                                        || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
+                                        || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment
+                                        || video.driver_kind != MillenniumDosVideoDriverKind::ega640) {
+                                        result.error = "Resource warning lacks admitted drivers"; return result;
+                                    }
+                                    const auto dialog = plan_millennium_dos_secondary_special_dialog(*game, *bank, memory,
+                                        sequence.game_segment, static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U)), warning);
+                                    const auto screen = save_millennium_dos_secondary_special_screen(
+                                        *game, memory, vga.checkpoint(), sequence.game_segment, dialog);
+                                    if (!dialog.accepted || !screen.accepted) { result.error = "Resource warning screen is detached"; return result; }
+                                    const auto ports = vga.execute_ega_f4_screen_save(*vb, sequence.generation);
+                                    if (!ports.accepted) { result.error = ports.error; return result; }
+                                    const auto applied = memory.apply(screen.effects);
+                                    if (!applied.accepted) { result.error = applied.error; return result; }
+                                    const auto sl = memory.read_dos_owned_byte(sequence.game_segment, 0x010a);
+                                    const auto sh = memory.read_dos_owned_byte(sequence.game_segment, 0x010b);
+                                    const auto tl = memory.read_dos_owned_byte(sequence.game_segment, 0x010c);
+                                    const auto th = memory.read_dos_owned_byte(sequence.game_segment, 0x010d);
+                                    if (!sl || !sh || !tl || !th) { result.error = "Resource warning pointer is unowned"; return result; }
+                                    const auto offset = static_cast<std::uint16_t>(*sl | (static_cast<unsigned>(*sh) << 8U));
+                                    const auto segment = static_cast<std::uint16_t>(*tl | (static_cast<unsigned>(*th) << 8U));
+                                    const auto fingerprint = fingerprint_millennium_dos_secondary_screen(memory, segment, offset);
+                                    if (!fingerprint) { result.error = "Resource warning receipt is unowned"; return result; }
+                                    auto next = sequence;
+                                    next.map_navigation = true; next.secondary_special_active = true;
+                                    next.research_secondary_saved_generation = sequence.generation;
+                                    next.research_secondary_saved_segment = segment;
+                                    next.research_secondary_saved_offset = offset;
+                                    next.research_secondary_saved_sha256 = *fingerprint;
+                                    next.next_instruction = 0x4d33; next.next_target = 0; next.ax = 0x0e; next.dx = warning.ax;
+                                    try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                                    catch (const std::exception& e) { result.error = e.what(); return result; }
+                                    *native_runtime_memory_ = std::move(memory);
+                                    *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
+                                    result.boundary_reached = true; return result;
+                                }
+                            }
                             const auto cursor = sequence.next_instruction == 0x73fe
                                 ? prepare_millennium_dos_busy_cursor_position(*game, sequence, *native_runtime_memory_)
                                 : MillenniumDosF9CursorPosition{};
@@ -18117,6 +18194,10 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x75aa) == 0x4e
                                 && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x75ab) == 0x83;
                             const auto next = sequence.next_instruction == 0x76e9 && sequence.map_resource_panel
+                                    && sequence.resource_phase == 5
+                                ? advance_millennium_dos_resource_warning_wait(
+                                    *game, sequence, *native_runtime_memory_, millennium_dos_mouse_state_)
+                                : sequence.next_instruction == 0x76e9 && sequence.map_resource_panel
                                 ? advance_millennium_dos_resource_map_wait(
                                     *game, sequence, *native_runtime_memory_, millennium_dos_mouse_state_)
                                 : sequence.next_instruction == 0x76e9 && sequence.map_planet_panel
@@ -18128,6 +18209,9 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 : advance_millennium_dos_map_local_navigation(
                                     *game, sequence, *native_runtime_memory_, millennium_dos_mouse_state_);
                             if (!next.accepted) { result.error = next.error; return result; }
+                            if (sequence.resource_phase == 5 && next.checkpoint.resource_phase == 5) {
+                                result.boundary_reached = true; return result;
+                            }
                             try {
                                 auto memory = *native_runtime_memory_;
                                 if (!next.effects.effects.empty()) {
@@ -19147,6 +19231,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         || process->post_gx_sequence->cx == 0x843c
                                         || process->post_gx_sequence->cx == 0x9dcb
                                         || process->post_gx_sequence->cx == 0x8180
+                                        || process->post_gx_sequence->cx == 0x8233
+                                        || process->post_gx_sequence->cx == 0x833c
                                         || process->post_gx_sequence->cx == 0x7415
                                         || process->post_gx_sequence->cx == 0x74ab
                                         || process->post_gx_sequence->cx == 0x7511
@@ -25076,6 +25162,38 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             }
         }
     }
+    // Production's entry clears the old Earth City dispatcher. Its release
+    // returns to $223f0; a later navigation motion re-enters that selector.
+    // Admit the actual host motion before restoring the shared selector.
+    if (deuteros_amiga_production_entry_ && !deuteros_amiga_earth_city_dispatch_
+        && deuteros_amiga_earth_city_input_gate_ && event.kind == InputKind::mouse_motion
+        && !event.repeated && event.mouse_x < 0x61 && event.mouse_y < 200
+        && result.accepted && result.checkpoint.generation == active_runtime_generation_
+        && (result.disposition == DeuterosAmigaInputDeviceEonHostEventDisposition::wrote_rawmouse_state
+            || result.disposition == DeuterosAmigaInputDeviceEonHostEventDisposition::stopped_before_unknown_service
+            || result.disposition == DeuterosAmigaInputDeviceEonHostEventDisposition::callback_returned_without_queue)
+        && result.checkpoint.last_event_code == std::optional<std::uint16_t>{0xff}
+        && result.checkpoint.last_mouse_x == std::optional{event.mouse_x}
+        && result.checkpoint.last_mouse_y == std::optional{event.mouse_y}
+        && result.checkpoint.host_event_count > deuteros_amiga_production_entry_->host_event_count
+        && deuteros_amiga_earth_city_input_gate_->generation == active_runtime_generation_) {
+        auto next = memory;
+        const auto mapped = next.apply({"deuteros-production-navigation-motion-"
+            + std::to_string(active_runtime_generation_) + "-" + std::to_string(result.checkpoint.host_event_count),
+            true, {
+            {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1ffc8},
+                MemoryTransferElementWidth::word, NativeRuntimeByteOrder::big_endian, event.mouse_x},
+            {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1ffce},
+                MemoryTransferElementWidth::word, NativeRuntimeByteOrder::big_endian, event.mouse_y}}});
+        if (mapped.accepted) {
+            const auto dispatch = advance_deuteros_amiga_earth_city_dispatch(*deuteros_amiga_earth_city_input_gate_,
+                deuteros_amiga_production_entry_->host_event_count, next);
+            if (dispatch.accepted && dispatch.selector_ready) {
+                deuteros_amiga_earth_city_dispatch_ = dispatch;
+                memory = std::move(next);
+            } else result.title_hit_selection_boundary = dispatch.error;
+        } else result.title_hit_selection_boundary = mapped.error;
+    }
     // A Research click accepted above owns this event. Do not send it
     // through the older Earth City hover a second time.
     if (!research_click && deuteros_amiga_earth_city_dispatch_
@@ -25541,12 +25659,17 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         if (input.accepted) {
             deuteros_amiga_research_input_wait_ = input;
             if (input.stop_before_address == 0x223f0 && descriptor_action_active) {
-                const auto motion = advance_deuteros_research_descriptor_released_motion(input, event, result, memory);
-                if (motion.accepted) {
-                    deuteros_amiga_research_descriptor_motion_ = motion;
-                    deuteros_amiga_research_selector_.reset();
-                    deuteros_amiga_research_hover_loop_.reset();
-                } else result.title_hit_selection_boundary = motion.error;
+                // The navigation press can itself be held when Research
+                // installs its descriptor. Its release is outside the grid.
+                if (event.mouse_x >= 266 && event.mouse_x < 298
+                    && event.mouse_y >= 20 && event.mouse_y < 148) {
+                    const auto motion = advance_deuteros_research_descriptor_released_motion(input, event, result, memory);
+                    if (motion.accepted) {
+                        deuteros_amiga_research_descriptor_motion_ = motion;
+                        deuteros_amiga_research_selector_.reset();
+                        deuteros_amiga_research_hover_loop_.reset();
+                    } else result.title_hit_selection_boundary = motion.error;
+                }
             } else if (input.stop_before_address == 0x223f0 && deuteros_amiga_title_hit_selection_eon_compatibility_
                 && deuteros_amiga_title_action_dispatch_profile_) {
                 auto next_hit = *deuteros_amiga_title_hit_selection_eon_compatibility_;
@@ -25802,6 +25925,27 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             advance_time_action(earth_click->button, *selection, earth_click->dispatch);
             if (next_action_wait) {
                 // The Time action now owns the callback and its clock window.
+                deuteros_amiga_production_entry_.reset();
+                deuteros_amiga_production_native_hit_.reset();
+                deuteros_amiga_production_deselect_highlight_.reset();
+                deuteros_amiga_production_deselect_.reset();
+                deuteros_amiga_production_palette_.reset();
+                deuteros_amiga_production_first_view_.reset();
+                deuteros_amiga_production_second_view_.reset();
+                deuteros_amiga_production_third_view_.reset();
+                deuteros_amiga_production_status_prefix_.reset();
+                deuteros_amiga_production_status_render_.reset();
+                deuteros_amiga_production_status_return_.reset();
+                deuteros_amiga_production_status_field_.reset();
+                deuteros_amiga_production_status_control_.reset();
+                deuteros_amiga_production_status_glyph_.reset();
+                deuteros_amiga_production_status_spacing_.reset();
+                deuteros_amiga_production_status_position_return_.reset();
+                deuteros_amiga_production_status_next_field_.reset();
+                deuteros_amiga_production_status_known_text_.reset();
+                deuteros_amiga_production_status_layout_.reset();
+                deuteros_amiga_production_status_layout_graphics_.reset();
+                deuteros_amiga_production_status_layout_return_.reset();
                 deuteros_amiga_earth_city_planar_.reset();
                 deuteros_amiga_earth_city_post_planar_.reset();
                 deuteros_amiga_earth_city_after_copy_.reset();
@@ -26751,6 +26895,27 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
     if (research_click) {
         const auto entry = advance_deuteros_amiga_research_entry_eon(*research_click, memory);
         if (entry.accepted) {
+            deuteros_amiga_production_entry_.reset();
+            deuteros_amiga_production_native_hit_.reset();
+            deuteros_amiga_production_deselect_highlight_.reset();
+            deuteros_amiga_production_deselect_.reset();
+            deuteros_amiga_production_palette_.reset();
+            deuteros_amiga_production_first_view_.reset();
+            deuteros_amiga_production_second_view_.reset();
+            deuteros_amiga_production_third_view_.reset();
+            deuteros_amiga_production_status_prefix_.reset();
+            deuteros_amiga_production_status_render_.reset();
+            deuteros_amiga_production_status_return_.reset();
+            deuteros_amiga_production_status_field_.reset();
+            deuteros_amiga_production_status_control_.reset();
+            deuteros_amiga_production_status_glyph_.reset();
+            deuteros_amiga_production_status_spacing_.reset();
+            deuteros_amiga_production_status_position_return_.reset();
+            deuteros_amiga_production_status_next_field_.reset();
+            deuteros_amiga_production_status_known_text_.reset();
+            deuteros_amiga_production_status_layout_.reset();
+            deuteros_amiga_production_status_layout_graphics_.reset();
+            deuteros_amiga_production_status_layout_return_.reset();
             deuteros_amiga_research_entry_ = entry;
             if (deuteros_amiga_graphics_eon_compatibility_) {
                 const auto palette = advance_deuteros_amiga_research_palette_eon(
@@ -26816,10 +26981,58 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                             returned, deuteros_amiga_graphics_eon_compatibility_->checkpoint(), memory);
                                                         if (copied.accepted) {
                                                             deuteros_amiga_research_status_blit_ = copied;
+                                                            using namespace deuteros_action_button_detail;
+                                                            const auto progress = read(memory, copied.selected_record + 2U, 1);
+                                                            if (copied.selected_record == 0x19e54U + 4U * 0x28U
+                                                                && read(memory, 0x1c5da, 2) == 0x0d22
+                                                                && read(memory, 0x19dfc, 2) == 1
+                                                                && progress && *progress >= 100U) {
+                                                                auto next = memory;
+                                                                const auto& graphics = deuteros_amiga_graphics_eon_compatibility_->checkpoint();
+                                                                const Translator translator;
+                                                                const auto detail = advance_deuteros_research_descriptor_status_detail(copied, graphics, next);
+                                                                const auto title_text = detail.accepted
+                                                                    ? advance_deuteros_research_descriptor_text(detail, graphics, next, "en", translator, "-status-entry")
+                                                                    : DeuterosResearchDescriptorTextEon{};
+                                                                auto service = title_text.accepted
+                                                                    ? advance_deuteros_research_descriptor_service(title_text, detail, graphics, next, "en", translator)
+                                                                    : DeuterosResearchDescriptorServiceEon{};
+                                                                const auto completed = service.accepted
+                                                                    ? advance_deuteros_research_completed_detail(service, graphics, next, "en", translator)
+                                                                    : DeuterosResearchCompletedDetailEon{};
+                                                                if (completed.accepted) {
+                                                                    service.stop_before_address = completed.stop_before_address;
+                                                                    service.cursor_after = read(next, 0x1f974, 4).value_or(0);
+                                                                }
+                                                                const auto named = completed.accepted
+                                                                    ? advance_deuteros_research_named_descriptor_status(service, graphics, next, "en", translator)
+                                                                    : DeuterosResearchNamedTeamStatusEon{};
+                                                                const auto returned = named.accepted
+                                                                    && named.comparison.path == DeuterosResearchAfterNonePath::return_to_caller
+                                                                    ? advance_deuteros_amiga_research_action_return_detail(entry, graphics, next)
+                                                                    : DeuterosAmigaResearchActionReturnEon{};
+                                                                const auto waiting = returned.accepted && returned.stop_before_address == 0x2239e
+                                                                    ? advance_deuteros_amiga_research_input_wait(returned, std::nullopt,
+                                                                        input_device.checkpoint().host_event_count, next)
+                                                                    : DeuterosAmigaResearchInputWaitEon{};
+                                                                if (waiting.accepted) {
+                                                                    memory = std::move(next);
+                                                                    deuteros_amiga_research_descriptor_title_ = title_text;
+                                                                    deuteros_amiga_research_descriptor_service_ = service;
+                                                                    deuteros_amiga_research_completed_text_ = completed;
+                                                                    deuteros_amiga_research_named_team_status_ = named;
+                                                                    deuteros_amiga_research_action_return_ = returned;
+                                                                    deuteros_amiga_research_input_wait_ = waiting;
+                                                                } else result.title_hit_selection_boundary = !detail.accepted ? detail.error
+                                                                    : !title_text.accepted ? title_text.error : !service.accepted ? service.error
+                                                                    : !completed.accepted ? completed.error : !named.accepted ? named.error
+                                                                    : !returned.accepted ? returned.error : waiting.error;
+                                                            } else {
                                                             const auto marker = advance_deuteros_amiga_research_status_marker_eon(
                                                                 copied, deuteros_amiga_graphics_eon_compatibility_->checkpoint(), memory);
                                                             if (marker.accepted) deuteros_amiga_research_status_marker_ = marker;
                                                             else result.title_hit_selection_boundary = marker.error;
+                                                            }
                                                         } else result.title_hit_selection_boundary = copied.error;
                                                     } else {
                                                         const auto zero = advance_deuteros_amiga_research_status_zero_return_eon(
@@ -26975,6 +27188,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             else result.title_hit_selection_boundary = dispatch.error;
         } else if (input.stop_before_address == 0x223f0 && descriptor_action_active
             && !deuteros_amiga_research_descriptor_motion_
+            && event.mouse_x >= 266 && event.mouse_x < 298
+            && event.mouse_y >= 20 && event.mouse_y < 148
             && event.kind == InputKind::mouse_button_up && event.mouse_button == 1 && !event.repeated) {
             // The sprite-service return can reach the same selector as the
             // direct release. Preserve the descriptor cell on both routes.
@@ -33355,6 +33570,18 @@ bool ReleaseRuntimeCoordinator::begin_deuteros_atari_native() {
 bool ReleaseRuntimeCoordinator::observe_deuteros_atari_mouse_buttons(const bool left, const bool right) {
     return session_snapshot_ && session_snapshot_->kind == RuntimeSessionKind::deuteros_atari_bootstrap
         && deuteros_atari_native_.observe_mouse_buttons(left, right);
+}
+
+bool ReleaseRuntimeCoordinator::observe_deuteros_atari_key(unsigned make_code) {
+    return session_snapshot_ && session_snapshot_->kind == RuntimeSessionKind::deuteros_atari_bootstrap
+        && deuteros_atari_native_.observe_key(make_code);
+}
+
+bool ReleaseRuntimeCoordinator::select_deuteros_atari_disk2() {
+    if (!session_snapshot_ || session_snapshot_->kind != RuntimeSessionKind::deuteros_atari_bootstrap
+        || !active_media_) return false;
+    const auto disk = active_media_->borrow("5501ce3fd79c9b37cf695692a8012267db23dacd8a2cc64c0c7b7e4305971193");
+    return disk && deuteros_atari_native_.select_disk2(*disk);
 }
 
 std::optional<DeuterosAtariNativeRuntimeSnapshot>

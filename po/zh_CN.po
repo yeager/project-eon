@@ -1225,3 +1225,30 @@ msgstr "由任意工厂"
 
 msgid "Send Team To Bay"
 msgstr "将团队送往机库"
+
+msgid "Present output of"
+msgstr "当前输出的"
+
+msgid "generator is too"
+msgstr "发电机功率太"
+
+msgid "low. We cannot run"
+msgstr "低。无法运行"
+
+msgid "the refinery."
+msgstr "精炼厂。"
+
+msgid "Mining process on"
+msgstr "采矿作业在"
+
+msgid "requires"
+msgstr "需要"
+
+msgid "at least 50"
+msgstr "至少50名"
+
+msgid "personnel...."
+msgstr "人员...."
+
+msgid "left button / space"
+msgstr "左键 / 空格"

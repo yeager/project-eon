@@ -1236,3 +1236,30 @@ msgstr "herhangi bir fabrikada"
 
 msgid "Send Team To Bay"
 msgstr "Ekibi hangara gönder"
+
+msgid "Present output of"
+msgstr "Şu anki güç kaynağı"
+
+msgid "generator is too"
+msgstr "jeneratör çok"
+
+msgid "low. We cannot run"
+msgstr "düşük. Rafineriyi çalıştıramayız"
+
+msgid "the refinery."
+msgstr "şimdi."
+
+msgid "Mining process on"
+msgstr "Madencilik işlemi"
+
+msgid "requires"
+msgstr "gerektirir"
+
+msgid "at least 50"
+msgstr "en az 50"
+
+msgid "personnel...."
+msgstr "personel...."
+
+msgid "left button / space"
+msgstr "sol düğme / boşluk"

@@ -12,7 +12,7 @@ namespace eon {
     std::uint16_t saved, std::uint8_t policy) {
     if (!(saved & 0xffU) || !(saved >> 8U) || policy < 3) return 1;
     // Only the Research panel's admitted selector is established here.
-    if (saved != 0x0106) return std::nullopt;
+    if (saved != 0x0106 && saved != 0x0109) return std::nullopt;
     return 2;
 }
 

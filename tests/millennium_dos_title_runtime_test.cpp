@@ -143,7 +143,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             && bytes[offset + 2U] && bytes[offset + 3U] && x >= *bytes[offset]
             && x < *bytes[offset + 1U] && y >= *bytes[offset + 2U] && y < *bytes[offset + 3U];
     };
-    if (std::getenv("EON_TEST_EGA_MAP_ENERGY") || std::getenv("EON_TEST_EGA_MAP_PLANET")
+    if (std::getenv("EON_TEST_EGA_RESOURCE_TOGGLE") || std::getenv("EON_TEST_EGA_MAP_ENERGY") || std::getenv("EON_TEST_EGA_MAP_PLANET")
         || std::getenv("EON_TEST_EGA_MAP_RESOURCE") || std::getenv("EON_TEST_EGA_RESEARCH_DEBIT")) {
         const auto drive = [&]() {
             if (ega_runtime.millennium_dos_sibm_sample_playback_active()) {
@@ -169,6 +169,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                     + std::to_string(prior && prior->post_gx_sequence ? prior->post_gx_sequence->energy_phase : 0)
                     + " target=" + std::to_string(prior && prior->post_gx_sequence
                         ? prior->post_gx_sequence->next_target : 0)
+                    + " cx=" + std::to_string(prior && prior->post_gx_sequence ? prior->post_gx_sequence->cx : 0)
                     + " helper=" + std::to_string(prior && prior->post_gx_sequence
                         ? prior->post_gx_sequence->helper_segment : 0) + ":"
                     + std::to_string(prior && prior->post_gx_sequence
@@ -211,12 +212,67 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             base_returned = base_released && sequence.next_instruction == 0xd3d8;
         }
         if (!base_returned) throw std::runtime_error("Energy test cannot enter Moon Base");
+        if (std::getenv("EON_TEST_EGA_RESOURCE_TOGGLE")) {
+            refresh(); rectangles.clear();
+            if (bytes[0xda3a] == 0) append_rectangles(0x2fbf, 10);
+            if (const auto base_table = word(0x75a6)) append_rectangles(*base_table, bytes[0x75a8].value_or(0));
+            if (const auto base_table = word(0x75ac)) append_rectangles(*base_table, bytes[0x75ae].value_or(0));
+            std::optional<eon::MillenniumDosMouseState> point;
+            for (const auto offset : rectangles) {
+                if (word(offset + 6U) != 0x834e) continue;
+                for (unsigned y = 8; y < 188 && !point; ++y)
+                    for (unsigned x = 0; x < 80 && !point; ++x) {
+                        if (!contains(offset, x, y)) continue;
+                        const auto hit = std::find_if(rectangles.begin(), rectangles.end(),
+                            [&](unsigned candidate) { return contains(candidate, x, y); });
+                        if (hit != rectangles.end() && *hit == offset)
+                            point = eon::MillenniumDosMouseState{static_cast<std::uint16_t>(x * 8U),
+                                static_cast<std::uint16_t>(y), 0};
+                    }
+            }
+            if (!point) throw std::runtime_error("Energy setup is unreachable");
+            ega_runtime.set_millennium_dos_mouse_state(*point);
+            bool hover = false;
+            for (unsigned n = 0; n < 4096 && !hover; ++n) {
+                if (drive().next_instruction == 0x760f) { refresh(); hover = word(0x75aa) == 0x834e; }
+            }
+            if (!hover) throw std::runtime_error("Energy setup did not hover");
+            point->buttons = 1; ega_runtime.set_millennium_dos_mouse_state(*point);
+            bool selected = false, returned = false;
+            for (unsigned n = 0; n < 16384 && !returned; ++n) {
+                const auto s = drive();
+                if (s.next_instruction == 0x76e8 && s.next_target == 0x834e) {
+                    selected = true; point->buttons = 0; ega_runtime.set_millennium_dos_mouse_state(*point);
+                }
+                returned = selected && s.next_instruction == 0xd3d8 && s.next_target == 0x7bcb;
+            }
+            if (!returned) throw std::runtime_error("Energy setup did not return");
+            base.buttons = 0; ega_runtime.set_millennium_dos_mouse_state(base);
+            bool base_hover = false;
+            for (unsigned n = 0; n < 4096 && !base_hover; ++n)
+                if (drive().next_instruction == 0x760f) { refresh(); base_hover = word(0x75aa) == 0x6f9a; }
+            if (!base_hover) throw std::runtime_error("Energy setup cannot revisit base");
+            base.buttons = 1; ega_runtime.set_millennium_dos_mouse_state(base);
+            bool base_release = false, base_return = false;
+            std::uint16_t base_ip = 0, base_target = 0;
+            for (unsigned n = 0; n < 4096 && !base_return; ++n) {
+                const auto s = drive();
+                base_ip = s.next_instruction; base_target = s.next_target;
+                if ((s.next_instruction == 0x76e8 && s.next_target == 0x6f9a)
+                    || (s.next_instruction == 0x6f9f && s.next_target == 0x771d)) {
+                    base_release = true; base.buttons = 0; ega_runtime.set_millennium_dos_mouse_state(base);
+                }
+                base_return = base_release && s.next_instruction == 0xd3d8;
+            }
+            if (!base_return) throw std::runtime_error("Energy setup cannot restore base: "
+                + std::to_string(base_ip) + "/" + std::to_string(base_target));
+        }
         refresh();
         rectangles.clear();
         if (bytes[0xda3a] == 0) append_rectangles(0x2fbf, 10);
         if (const auto base_table = word(0x75a6)) append_rectangles(*base_table, bytes[0x75a8].value_or(0));
         if (const auto base_table = word(0x75ac)) append_rectangles(*base_table, bytes[0x75ae].value_or(0));
-        if (std::getenv("EON_TEST_EGA_MAP_RESOURCE")) {
+        if (std::getenv("EON_TEST_EGA_MAP_RESOURCE") || std::getenv("EON_TEST_EGA_RESOURCE_TOGGLE")) {
             std::optional<eon::MillenniumDosMouseState> resource;
             for (const auto offset : rectangles) {
                 if (word(offset + 6U) != 0x8180) continue;
@@ -243,15 +299,19 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             resource->buttons = 1;
             ega_runtime.set_millennium_dos_mouse_state(*resource);
             bool selected = false, rendered = false;
+            std::uint16_t resource_ip = 0, resource_target = 0;
             for (unsigned step = 0; step < 4096 && !rendered; ++step) {
                 const auto sequence = drive();
+                resource_ip = sequence.next_instruction; resource_target = sequence.next_target;
                 if (!selected && sequence.next_instruction == 0x76e8 && sequence.next_target == 0x8180) {
                     selected = true; resource->buttons = 0;
                     ega_runtime.set_millennium_dos_mouse_state(*resource);
                 }
                 rendered = selected && sequence.map_resource_panel && sequence.next_instruction == 0x820d;
             }
-            if (!rendered) throw std::runtime_error("Resource panel did not finish drawing");
+            if (!rendered) throw std::runtime_error("Resource panel did not finish drawing "
+                + std::to_string(resource_ip) + "/" + std::to_string(resource_target)
+                + " selected=" + std::to_string(selected));
             const auto view = ega_runtime.millennium_dos_f4_label_presentation();
             if (!view || view->selected_text.size() != 15)
                 throw std::runtime_error("Resource labels lack localized presentation");
@@ -276,6 +336,53 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             }
             if (!map_returned) throw std::runtime_error("Resource sound/cursor did not return to the map ip="
                 + std::to_string(last_ip) + " target=" + std::to_string(last_target));
+            if (std::getenv("EON_TEST_EGA_RESOURCE_TOGGLE")) {
+                for (const unsigned target : {0x833cU}) {
+                    refresh(); rectangles.clear();
+                    if (bytes[0xda3a] == 0) append_rectangles(0x2fbf, 10);
+                    if (const auto base = word(0x75a6)) append_rectangles(*base, bytes[0x75a8].value_or(0));
+                    if (const auto base = word(0x75ac)) append_rectangles(*base, bytes[0x75ae].value_or(0));
+                    std::optional<eon::MillenniumDosMouseState> point;
+                    for (const auto offset : rectangles) {
+                        if (word(offset + 6U) != target) continue;
+                        for (unsigned y = 8; y < 188 && !point; ++y)
+                            for (unsigned x = 0; x < 80 && !point; ++x) {
+                                if (!contains(offset, x, y)) continue;
+                                const auto hit = std::find_if(rectangles.begin(), rectangles.end(),
+                                    [&](unsigned candidate) { return contains(candidate, x, y); });
+                                if (hit != rectangles.end() && *hit == offset)
+                                    point = eon::MillenniumDosMouseState{static_cast<std::uint16_t>(x * 8U),
+                                        static_cast<std::uint16_t>(y), 0};
+                            }
+                    }
+                    if (!point) throw std::runtime_error("Resource toggle is unreachable");
+                    ega_runtime.set_millennium_dos_mouse_state(*point);
+                    bool hover = false;
+                    for (unsigned n = 0; n < 4096 && !hover; ++n) {
+                        const auto s = drive();
+                        if (s.next_instruction == 0x760f) { refresh(); hover = word(0x75aa) == target; }
+                    }
+                    if (!hover) throw std::runtime_error("Resource toggle did not hover");
+                    point->buttons = 1; ega_runtime.set_millennium_dos_mouse_state(*point);
+                    bool dispatched = false, waiting = false, redrawn = false, returned = false;
+                    std::uint16_t ip = 0, dest = 0;
+                    for (unsigned n = 0; n < 16384 && !returned; ++n) {
+                        const auto s = drive(); ip = s.next_instruction; dest = s.next_target;
+                        dispatched |= ip == 0x76e8 && dest == target;
+                        if (dispatched && ip == 0x8260 && dest == 0x0b76) {
+                            waiting = true; point->buttons = 0;
+                            ega_runtime.set_millennium_dos_mouse_state(*point);
+                        }
+                        redrawn |= waiting && ip == 0x820d;
+                        returned = redrawn && ip == 0xd3d8 && dest == 0x7bcb;
+                    }
+                    refresh();
+                    if (!returned || bytes[0x12f7] != (target == 0x8233 ? 1 : 0))
+                        throw std::runtime_error("Resource toggle did not return: ip=" + std::to_string(ip)
+                            + " target=" + std::to_string(dest) + " flag="
+                            + std::to_string(bytes[0x12f7].value_or(255)));
+                }
+            }
             return;
         }
         if (std::getenv("EON_TEST_EGA_MAP_PLANET")) {

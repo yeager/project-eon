@@ -1237,3 +1237,30 @@ msgstr "av valfri fabrik"
 
 msgid "Send Team To Bay"
 msgstr "Skicka team till dockan"
+
+msgid "Present output of"
+msgstr "Nuvarande effekt från"
+
+msgid "generator is too"
+msgstr "generatorn är för"
+
+msgid "low. We cannot run"
+msgstr "låg. Vi kan inte köra"
+
+msgid "the refinery."
+msgstr "raffinaderiet."
+
+msgid "Mining process on"
+msgstr "Gruvdrift på"
+
+msgid "requires"
+msgstr "kräver"
+
+msgid "at least 50"
+msgstr "minst 50"
+
+msgid "personnel...."
+msgstr "personal...."
+
+msgid "left button / space"
+msgstr "vänsterknapp / mellanslag"

@@ -10,7 +10,7 @@
 namespace eon::test {
 
 // Continue the genuine Amiga session after the continuous Research test.
-inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host) {
+inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, bool research_reentry = false) {
     using Kind = DeuterosAmigaInputDeviceEonHostEventKind;
     const auto state = host.deuteros_amiga_title_dependency_chain_checkpoint();
     if (!state || !state->native_callback_action_wait)
@@ -58,7 +58,8 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host) {
             static_cast<std::uint8_t>(kind == Kind::mouse_motion ? 0 : 1),
             static_cast<std::uint16_t>(kind == Kind::mouse_button_down ? 0x4000 : 0), x, y, false});
         if (!result.accepted || result.title_hit_selection_boundary)
-            throw std::runtime_error("Deuteros completion input: "
+            throw std::runtime_error("Deuteros completion input " + std::to_string(static_cast<unsigned>(kind))
+                + " at " + std::to_string(x) + "," + std::to_string(y) + ": "
                 + result.title_hit_selection_boundary.value_or(result.error));
         check_localization();
     };
@@ -113,6 +114,48 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host) {
         || word_at(0x1ffd8) >> 8U != 0)
         throw std::runtime_error("Deuteros Production click did not reach its release wait");
     send(Kind::mouse_button_up, 160, 157);
+    if (!research_reentry) {
+        send(Kind::mouse_motion, 32, 24);
+        const auto motion = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!motion || !motion->native_earth_city_dispatch || !motion->native_earth_city_hover
+            || motion->native_earth_city_hover->selection.dispatch_target != 0x23f60)
+            throw std::runtime_error("Deuteros Production navigation did not select Time");
+        send(Kind::mouse_button_down, 32, 24);
+        const auto time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!time || !time->native_callback_action_wait || time->native_production_entry)
+            throw std::runtime_error("Deuteros Production to Time navigation unavailable");
+        send(Kind::mouse_button_up, 32, 24);
+        const auto tick = host.tick_deuteros_amiga_vblank(generation);
+        if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+            throw std::runtime_error("Deuteros Production to Time VBL unavailable: " + tick.error);
+        return;
+    }
+    send(Kind::mouse_motion, 64, 136);
+    const auto motion = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!motion || !motion->native_earth_city_dispatch || !motion->native_earth_city_hover)
+        throw std::runtime_error(std::string("Production navigation motion: dispatch=")
+            + (motion && motion->native_earth_city_dispatch ? "yes" : "no") + " hover="
+            + (motion && motion->native_earth_city_hover ? "yes" : "no"));
+    if (motion->native_earth_city_hover->selection.selector_index != 16)
+        throw std::runtime_error("Deuteros Production navigation did not select Research");
+    send(Kind::mouse_button_down, 64, 136);
+    const auto research = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!research || !research->native_research_entry || !research->native_research_input_wait
+        || !research->native_research_action_return || !research->native_research_named_team_status
+        || research->native_production_entry || word_at(0x1c5da) != 0x0d22)
+        throw std::runtime_error(std::string("Deuteros completed Research reentry: entry=")
+            + (research && research->native_research_entry ? "yes" : "no") + " wait="
+            + (research && research->native_research_input_wait ? "yes" : "no") + " action="
+            + (research && research->native_research_action_return ? "yes" : "no") + " named="
+            + (research && research->native_research_named_team_status ? "yes" : "no") + " production="
+            + (research && research->native_production_entry ? "yes" : "no"));
+    check_overlay(std::string(translator.translate("Hydrogen")));
+    check_overlay(std::string(translator.translate("Methane")));
+    send(Kind::mouse_button_up, 64, 136);
+    send(Kind::mouse_motion, 266, 68);
+    const auto grid = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!grid || !grid->native_research_descriptor_motion || grid->native_research_descriptor_motion->hit.cell != 6)
+        throw std::runtime_error("Deuteros completed Research reentry grid unavailable");
 }
 
 } // namespace eon::test

@@ -1186,3 +1186,30 @@ msgstr "किसी भी कारखाने द्वारा"
 
 msgid "Send Team To Bay"
 msgstr "टीम को हैंगर में भेजें"
+
+msgid "Present output of"
+msgstr "वर्तमान ऊर्जा उत्पादन"
+
+msgid "generator is too"
+msgstr "जनरेटर का बहुत"
+
+msgid "low. We cannot run"
+msgstr "कम है। हम नहीं चला सकते"
+
+msgid "the refinery."
+msgstr "रिफाइनरी।"
+
+msgid "Mining process on"
+msgstr "खनन प्रक्रिया"
+
+msgid "requires"
+msgstr "के लिए चाहिए"
+
+msgid "at least 50"
+msgstr "कम से कम 50"
+
+msgid "personnel...."
+msgstr "कर्मचारी...."
+
+msgid "left button / space"
+msgstr "बायाँ बटन / स्पेस"

@@ -204,6 +204,8 @@ void test_millennium_dos_planet_sound_return(std::span<const std::uint8_t> game)
 void test_millennium_dos_resource_panel_plan(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> bank, std::span<const std::uint8_t> gx);
 void test_millennium_dos_resource_status(std::span<const std::uint8_t> game);
+void test_millennium_dos_resource_warning(std::span<const std::uint8_t> game,
+    std::span<const std::uint8_t> bank);
 void test_millennium_dos_energy_map_poll(std::span<const std::uint8_t> game);
 void test_millennium_dos_energy_sound_return(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> video, std::span<const std::uint8_t> sound,
@@ -333,6 +335,7 @@ int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::pat
     test_millennium_dos_calendar_chain(*game);
     test_millennium_dos_hour_callback(*game);
     test_millennium_dos_resource_status(*game);
+    test_millennium_dos_resource_warning(*game, *static_data);
     test_millennium_dos_energy_map_poll(*game);
     test_millennium_dos_energy_sound_return(*game, *driver, *sound, eon::MillenniumDosVideoDriverKind::ega640);
     test_millennium_dos_energy_sound_return(*game, *mcga, *sound, eon::MillenniumDosVideoDriverKind::mcga);

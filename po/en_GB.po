@@ -1198,3 +1198,30 @@ msgstr "by any factory"
 
 msgid "Send Team To Bay"
 msgstr "Send Team To Bay"
+
+msgid "Present output of"
+msgstr "Present output of"
+
+msgid "generator is too"
+msgstr "generator is too"
+
+msgid "low. We cannot run"
+msgstr "low. We cannot run"
+
+msgid "the refinery."
+msgstr "the refinery."
+
+msgid "Mining process on"
+msgstr "Mining process on"
+
+msgid "requires"
+msgstr "requires"
+
+msgid "at least 50"
+msgstr "at least 50"
+
+msgid "personnel...."
+msgstr "personnel...."
+
+msgid "left button / space"
+msgstr "left button / space"

@@ -1235,3 +1235,30 @@ msgstr "przez dowolną fabrykę"
 
 msgid "Send Team To Bay"
 msgstr "Wyślij zespół do hangaru"
+
+msgid "Present output of"
+msgstr "Obecna moc z"
+
+msgid "generator is too"
+msgstr "generatora jest zbyt"
+
+msgid "low. We cannot run"
+msgstr "niska. Nie możemy uruchomić"
+
+msgid "the refinery."
+msgstr "rafinerii."
+
+msgid "Mining process on"
+msgstr "Wydobycie na"
+
+msgid "requires"
+msgstr "wymaga"
+
+msgid "at least 50"
+msgstr "co najmniej 50"
+
+msgid "personnel...."
+msgstr "pracowników...."
+
+msgid "left button / space"
+msgstr "lewy przycisk / spacja"

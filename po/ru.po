@@ -1224,3 +1224,30 @@ msgstr "на любом заводе"
 
 msgid "Send Team To Bay"
 msgstr "Отправить команду в ангар"
+
+msgid "Present output of"
+msgstr "Текущая мощность от"
+
+msgid "generator is too"
+msgstr "генератора слишком"
+
+msgid "low. We cannot run"
+msgstr "низкая. Нельзя запустить"
+
+msgid "the refinery."
+msgstr "нефтепереработку."
+
+msgid "Mining process on"
+msgstr "Добыча на"
+
+msgid "requires"
+msgstr "требует"
+
+msgid "at least 50"
+msgstr "не менее 50"
+
+msgid "personnel...."
+msgstr "сотрудников...."
+
+msgid "left button / space"
+msgstr "левая кнопка / пробел"

@@ -41,6 +41,7 @@ struct MillenniumDosResourcePanelPlan {
             != "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d"
         || gx.size() != 312748 || to_hex(sha256(gx))
             != "4adf9991226deab4749ac07ad637851994f57d11f6dc45f3f5ce862b5bc34c2f") return out;
+    out.error = "Resource code ownership differs";
     const auto byte = [&](unsigned at) -> std::optional<std::uint8_t> {
         if (at > 0xffffU) return std::nullopt;
         return memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(at));
@@ -54,10 +55,14 @@ struct MillenniumDosResourcePanelPlan {
              {0x7c2cU, 0x38U}, {0x5b1fU, 0x1bU}, {0x30e7U, 0x10U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(start + i) != game[start - 0x100U + i]) return out;
+    out.error = "Resource record state differs";
     const auto record = word(0xda20), bank_segment = word(0x0116);
     if (!record || !*record || !bank_segment || !*bank_segment || byte(0xda05) != 4
-        || byte(0x07d8) != 0 || word(0x75aa) != 0x8180 || word(0x105c) != 180
+        || byte(0x07d8) != 0 || (word(0x75aa) != 0x8180 && word(0x75aa) != 0x8233
+            && word(0x75aa) != 0x833c) || (prior.map_resource_panel && word(0x75a6) != 0x30e7)
+        || word(0x105c) != 180
         || *record > 0xff80U) return out;
+    out.error = "Resource row ownership differs";
     const auto optional = byte(*record + 0x2bU);
     if (!optional) return out;
     constexpr std::array<std::string_view, 15> keys{

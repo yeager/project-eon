@@ -183,7 +183,8 @@
 
 static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& root, const bool english_only,
     const bool training_only = false, const bool research_only = false, const bool production_only = false,
-    const bool slot_six_only = false, const bool time_button_only = false, const bool continuous_only = false) {
+    const bool slot_six_only = false, const bool time_button_only = false, const bool continuous_only = false,
+    const bool research_reentry = false) {
     const auto releases = eon::find_release_archives(root);
     const auto release = std::ranges::find_if(releases, [](const auto& item) {
         return item.game == eon::Game::deuteros
@@ -2966,7 +2967,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
             throw std::runtime_error("Deuteros Earth City third release: " + third_release.error);
         if (continuous_only) {
             eon::test::check_deuteros_amiga_continuous_session(host);
-            eon::test::check_deuteros_amiga_research_completion_host(host);
+            eon::test::check_deuteros_amiga_research_completion_host(host, research_reentry);
             return 0;
         }
         if (production_only) {
@@ -4415,6 +4416,10 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
         && !host.deuteros_amiga_title_exec_compatibility_checkpoint()
         && !host.deuteros_amiga_title_dependency_chain_checkpoint());
     return 0;
+}
+
+int test_deuteros_amiga_research_reentry(const std::filesystem::path& root) {
+    return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, false, true, true);
 }
 
 int test_deuteros_amiga_exec_runtime(const std::filesystem::path& root) {

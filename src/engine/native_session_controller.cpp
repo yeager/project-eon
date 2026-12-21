@@ -1011,6 +1011,16 @@ bool NativeSessionController::observe_deuteros_atari_mouse_buttons(const bool le
         && runtime_.observe_deuteros_atari_mouse_buttons(left, right);
 }
 
+bool NativeSessionController::observe_deuteros_atari_key(unsigned make_code) {
+    return state_ == NativeSessionState::deuteros_atari_bootstrap
+        && runtime_.observe_deuteros_atari_key(make_code);
+}
+
+bool NativeSessionController::select_deuteros_atari_disk2() {
+    return state_ == NativeSessionState::deuteros_atari_bootstrap
+        && runtime_.select_deuteros_atari_disk2();
+}
+
 std::optional<DeuterosAtariNativeRuntimeSnapshot> NativeSessionController::deuteros_atari_native_snapshot() const {
     if (state_ != NativeSessionState::deuteros_atari_bootstrap) return std::nullopt;
     return runtime_.deuteros_atari_native_snapshot();

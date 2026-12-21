@@ -36,6 +36,19 @@ int main() {
 
     const auto definitions = eon::game_text_definitions();
     {
+        const std::array<std::pair<std::string_view, std::size_t>, 10> warnings{{
+            {"present-output", 0x1167}, {"base", 0x117c}, {"generator", 0x1183},
+            {"too-low", 0x1196}, {"refinery", 0x11ab}, {"mining", 0x2a9d},
+            {"requires", 0x2ab2}, {"at-least", 0x2abd}, {"personnel", 0x2acb}, {"prompt", 0x12ac}}};
+        for (const auto& [suffix, offset] : warnings) {
+            const auto id = std::string("millennium.dos.resource-warning.") + std::string(suffix);
+            const auto found = std::ranges::find(definitions, id, &eon::GameTextDefinition::id);
+            assert(found != definitions.end() && found->source_offset == offset
+                && found->source_leaf == "2200AD4.BIN"
+                && found->source_sha256 == "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+        }
+    }
+    {
         const std::array<std::pair<std::string_view, std::string_view>, 3> languages{{
             {"deuteros.atari.start.language.english", "Engelska"},
             {"deuteros.atari.start.language.french", "Franska"},
@@ -411,7 +424,7 @@ int main() {
         eon::Game::millennium, eon::Platform::dos, "2200AD4.BIN",
         source_leaves.at("2200AD4.BIN"), "sv",
         eon::Translator::from_language("sv"));
-    assert(all_static_text.size() == 178);
+    assert(all_static_text.size() == 188);
     std::vector<eon::LocalizedGameText> all_celestial_text;
     std::copy_if(all_static_text.begin(), all_static_text.end(),
         std::back_inserter(all_celestial_text), [](const auto& text) {
@@ -425,7 +438,7 @@ int main() {
     const auto admitted_static_text = eon::admit_all_game_text_from_source(
         eon::Game::millennium, eon::Platform::dos, "2200AD4.BIN",
         source_leaves.at("2200AD4.BIN"));
-    assert(admitted_static_text.size() == 178);
+    assert(admitted_static_text.size() == 188);
     for (const auto& [id, offset, size] : std::array{
         std::tuple{"millennium.dos.control-log.craft", 0x14deU, 17U},
         std::tuple{"millennium.dos.control-log.colonies", 0x14f7U, 9U},

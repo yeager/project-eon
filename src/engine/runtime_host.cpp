@@ -808,6 +808,15 @@ bool RuntimeHost::observe_deuteros_atari_mouse_buttons(const bool left, const bo
         && NativeSessionController::observe_deuteros_atari_mouse_buttons(left, right);
 }
 
+bool RuntimeHost::observe_deuteros_atari_key(unsigned make_code) {
+    return !revoking() && !input_suppressed_
+        && NativeSessionController::observe_deuteros_atari_key(make_code);
+}
+
+bool RuntimeHost::select_deuteros_atari_disk2() {
+    return !revoking() && !input_suppressed_ && NativeSessionController::select_deuteros_atari_disk2();
+}
+
 std::optional<DeuterosAtariNativeRuntimeSnapshot> RuntimeHost::deuteros_atari_native_snapshot() const {
     if (revoking()) return std::nullopt;
     return NativeSessionController::deuteros_atari_native_snapshot();
@@ -1013,6 +1022,7 @@ void RuntimeHost::set_input_suppressed(const bool suppressed) {
     if (suppressed == input_suppressed_) return;
     if (suppressed) {
         static_cast<void>(NativeSessionController::observe_deuteros_atari_mouse_buttons(false, false));
+        static_cast<void>(NativeSessionController::observe_deuteros_atari_key(0));
         // This is a host lifecycle cancellation, not a recovered input poll.
         // It must reach the coordinator before the gate closes so a prior
         // held value cannot affect a later native opening tick.

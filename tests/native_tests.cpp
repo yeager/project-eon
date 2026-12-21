@@ -1755,6 +1755,7 @@ int test_deuteros_title_initializer_eon_prefix(const std::filesystem::path& dire
 int test_millennium_dos_title_runtime(const std::filesystem::path& root);
 int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::path& root);
 int test_deuteros_amiga_exec_runtime(const std::filesystem::path& root);
+int test_deuteros_amiga_research_reentry(const std::filesystem::path& root);
 int test_deuteros_amiga_research_project_completion(const std::filesystem::path& root);
 int test_deuteros_amiga_research_project_skill(const std::filesystem::path& root);
 int test_deuteros_amiga_research_project_special(const std::filesystem::path& root);
@@ -2166,6 +2167,8 @@ int main(int argc, char** argv) {
         return test_millennium_dos_sdl_framebuffer_policy();
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-exec-runtime")
         return test_deuteros_amiga_exec_runtime(argv[2]);
+    if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-research-reentry")
+        return test_deuteros_amiga_research_reentry(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-research-project-completion")
         return test_deuteros_amiga_research_project_completion(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-research-project-skill")
@@ -5736,7 +5739,7 @@ int main(int argc, char** argv) {
         && english_dos_runtime->sound_blaster_driver && english_dos_runtime->covox_driver);
     assert(english_dos_runtime->static_game_data->celestial_labels.size() == 41);
     assert(english_dos_runtime->static_game_data->celestial_labels[4].text == "Earth ");
-    assert(english_dos_runtime->admitted_game_text.size() == 179);
+    assert(english_dos_runtime->admitted_game_text.size() == 189);
     for (const std::string_view month : {"jan", "feb", "mar", "apr", "may", "jun",
              "jul", "aug", "sep", "oct", "nov", "dec"}) {
         const auto id = "millennium.dos.file-panel." + std::string(month);

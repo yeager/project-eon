@@ -2083,6 +2083,8 @@ public:
     deuteros_atari_bootstrap_presentation() const;
     [[nodiscard]] bool begin_deuteros_atari_native();
     [[nodiscard]] bool observe_deuteros_atari_mouse_buttons(bool left, bool right);
+    [[nodiscard]] bool observe_deuteros_atari_key(unsigned make_code);
+    [[nodiscard]] bool select_deuteros_atari_disk2();
     [[nodiscard]] std::optional<DeuterosAtariNativeRuntimeSnapshot> deuteros_atari_native_snapshot() const;
     [[nodiscard]] std::optional<MillenniumAmigaBootstrapPresentationSnapshot>
     millennium_amiga_bootstrap_presentation() const;

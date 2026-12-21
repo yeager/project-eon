@@ -609,8 +609,12 @@ contains 17 Amiga ADF images, 18 Atari ST images and both English and Spanish
 DOS data for Millennium 2.2.
 
 The verified Deuteros Amiga path reaches Production after a complete Research
-turn sequence and supports the source-bound empty-team hover and click.
-Deuteros Atari's left reload stops when its required live RAM is unavailable.
+turn sequence and supports the source-bound empty-team hover, click,
+return to Time and completed-Research reentry. Millennium's DOS tests
+also follow the colony bulletin queue into the F5 glyph renderer using
+a controlled video fixture. Deuteros Atari's right reload reaches the language and
+disk prompts under Eon's explicit 1 MiB hardware policy. Its left reload
+stops when its required live RAM is unavailable.
 Full campaigns remain unverified. See [gameplay verification](docs/GAMEPLAY_VERIFICATION.md)
 for the tested boundaries.
 

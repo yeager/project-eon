@@ -46,5 +46,8 @@ int main(int argc, char** argv) {
     while (runtime.snapshot()->stop_before_address != 0xb000 && waits++ < 769)
         assert(tick() && runtime.snapshot()->sequence == 278);
     assert(runtime.snapshot()->stop_before_address == 0xb000);
-    assert(!tick()); // The reloaded intro's entry remains a separate service.
+    // The reloaded entry now continues into the source-bound language menu.
+    assert(tick() && runtime.snapshot()->menu_phase == eon::DeuterosAtariMenuPhase::language);
+    assert(runtime.snapshot()->stop_before_address == 0x27b28);
+    assert(!tick()); // The menu waits for a fresh keyboard input.
 }

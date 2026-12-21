@@ -35,7 +35,8 @@ render_deuteros_research_named_team_status(
     const auto reject = [&result](std::string error) { result.error = std::move(error); return result; };
     const auto team = read(memory, 0x19dfc, 2);
     if (!generation || generation != graphics.generation || !sequence || !team || *team != 1
-        || !((item == 0 && progress == 0) || ((item == 5 || item == 6) && progress <= 3))
+        || !((item == 0 && progress == 0)
+            || ((item == 5 || item == 6) && (progress <= 3 || (progress >= 100 && progress <= 255))))
         || read(memory, 0x19d24, 4) != 0x19dfc || read(memory, 0x19dff, 1) != item
         || read(memory, 0x19dfe, 1) != progress || !read(memory, 0x19e01, 1)
         || read(memory, 0x1f974, 4) != graphics.display_base + 0x186dU

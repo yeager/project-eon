@@ -1197,3 +1197,30 @@ msgstr "millä tahansa tehtaalla"
 
 msgid "Send Team To Bay"
 msgstr "Lähetä tiimi hangaariin"
+
+msgid "Present output of"
+msgstr "Nykyinen teho lähteestä"
+
+msgid "generator is too"
+msgstr "generaattori on liian"
+
+msgid "low. We cannot run"
+msgstr "alhainen. Jalostamoa ei voi käyttää"
+
+msgid "the refinery."
+msgstr "nyt."
+
+msgid "Mining process on"
+msgstr "Kaivostoiminta kohteessa"
+
+msgid "requires"
+msgstr "vaatii"
+
+msgid "at least 50"
+msgstr "vähintään 50"
+
+msgid "personnel...."
+msgstr "henkilöä...."
+
+msgid "left button / space"
+msgstr "vasen painike / välilyönti"

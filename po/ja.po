@@ -1186,3 +1186,30 @@ msgstr "任意の工場で"
 
 msgid "Send Team To Bay"
 msgstr "チームを格納庫へ送る"
+
+msgid "Present output of"
+msgstr "現在の出力は"
+
+msgid "generator is too"
+msgstr "発電機が低すぎて"
+
+msgid "low. We cannot run"
+msgstr "製油所を稼働"
+
+msgid "the refinery."
+msgstr "できません。"
+
+msgid "Mining process on"
+msgstr "採掘作業には"
+
+msgid "requires"
+msgstr "必要です"
+
+msgid "at least 50"
+msgstr "最低50人の"
+
+msgid "personnel...."
+msgstr "人員...."
+
+msgid "left button / space"
+msgstr "左ボタン / スペース"

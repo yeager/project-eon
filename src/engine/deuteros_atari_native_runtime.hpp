@@ -11,6 +11,12 @@
 
 namespace eon {
 
+enum class DeuterosAtariMenuPhase { none, language, disk_prompt, source_boundary };
+struct DeuterosAtariMenuLabel {
+    std::string id;
+    unsigned x, y, width, height;
+};
+
 struct DeuterosAtariNativeRuntimeSnapshot {
     AtariStRgbaFrame frame;
     std::uint64_t sequence = 0;
@@ -25,6 +31,9 @@ struct DeuterosAtariNativeRuntimeSnapshot {
     // Nonzero when source execution needs previously owned virtual RAM.
     std::uint32_t required_workspace_address = 0;
     std::uint32_t required_workspace_bytes = 0;
+    DeuterosAtariMenuPhase menu_phase = DeuterosAtariMenuPhase::none;
+    std::vector<DeuterosAtariMenuLabel> menu_labels;
+    std::vector<AdmittedGameText> menu_text;
 };
 
 // Owns the virtual state reached through the physical raw-track loader.
@@ -37,6 +46,10 @@ public:
     [[nodiscard]] bool begin(std::span<const std::uint8_t> disk, std::uint64_t generation);
     [[nodiscard]] bool advance();
     [[nodiscard]] bool observe_mouse_buttons(bool left, bool right);
+    // Zero denotes release. Number-row make codes 2..4 and Return $1c
+    // are the supported source keyboard inputs.
+    [[nodiscard]] bool observe_key(unsigned make_code);
+    [[nodiscard]] bool select_disk2(std::span<const std::uint8_t> disk);
     [[nodiscard]] const std::optional<DeuterosAtariNativeRuntimeSnapshot>& snapshot() const;
 private:
     struct State;

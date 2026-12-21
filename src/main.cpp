@@ -6877,6 +6877,35 @@ int main(int argc, char** argv) {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) running = false;
             if (screen == Screen::launching && selected == eon::Game::deuteros
+                && active_platform == eon::Platform::atari_st && !show_modern_graphics_settings
+                && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP
+                    || event.type == SDL_EVENT_WINDOW_FOCUS_LOST)) {
+                const auto native = runtime.deuteros_atari_native_snapshot();
+                if (native && (native->menu_phase == eon::DeuterosAtariMenuPhase::language
+                        || native->menu_phase == eon::DeuterosAtariMenuPhase::disk_prompt)) {
+                    if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST
+                        && event.window.windowID == SDL_GetWindowID(window))
+                        static_cast<void>(runtime.observe_deuteros_atari_key(0));
+                    if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) {
+                        const auto code = event.key.scancode;
+                        unsigned make = 0;
+                        if (code == SDL_SCANCODE_1) make = 2;
+                        if (code == SDL_SCANCODE_2) make = 3;
+                        if (code == SDL_SCANCODE_3) make = 4;
+                        if (code == SDL_SCANCODE_RETURN || code == SDL_SCANCODE_KP_ENTER) make = 0x1c;
+                        if (make && !event.key.repeat) {
+                            if (event.type == SDL_EVENT_KEY_UP)
+                                static_cast<void>(runtime.observe_deuteros_atari_key(0));
+                            else if (native->menu_phase == eon::DeuterosAtariMenuPhase::disk_prompt
+                                && code == SDL_SCANCODE_2)
+                                static_cast<void>(runtime.select_deuteros_atari_disk2());
+                            else
+                                static_cast<void>(runtime.observe_deuteros_atari_key(make));
+                        }
+                    }
+                }
+            }
+            if (screen == Screen::launching && selected == eon::Game::deuteros
                 && active_platform == eon::Platform::atari_st
                 && !show_modern_graphics_settings
                 && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)) {
@@ -8868,6 +8897,62 @@ int main(int argc, char** argv) {
                                 deuteros_atari_wait_overlay_failed = !ready;
                             } else deuteros_atari_wait_overlay_failed = false;
                         } else deuteros_atari_wait_overlay_failed = false;
+                        if (native->menu_phase == eon::DeuterosAtariMenuPhase::language && active_translator) {
+                            std::vector<eon::SdlLocalizedTextLabel> labels;
+                            const auto rgba = [](std::uint16_t color) -> std::uint32_t {
+                                const auto expand = [](unsigned c) { return (c << 5U) | (c << 2U) | (c >> 1U); };
+                                return (expand((color >> 8U) & 7U) << 24U)
+                                    | (expand((color >> 4U) & 7U) << 16U)
+                                    | (expand(color & 7U) << 8U) | 255U;
+                            };
+                            for (const auto& cell : native->menu_labels) {
+                                const auto token = std::find_if(native->menu_text.begin(), native->menu_text.end(),
+                                    [&](const auto& item) { return item.id == cell.id; });
+                                if (token == native->menu_text.end()) continue;
+                                try {
+                                    const auto localized = eon::localize_admitted_game_text(
+                                        eon::Game::deuteros, eon::Platform::atari_st, *token,
+                                        request.language, *active_translator);
+                                    if (localized.displayed_text != token->original_text)
+                                        labels.push_back({localized.displayed_text,
+                                            static_cast<std::uint16_t>(cell.x), static_cast<std::uint16_t>(cell.y),
+                                            static_cast<std::uint16_t>(cell.width), static_cast<std::uint16_t>(cell.height),
+                                            rgba(native->display_palette[15]), rgba(native->display_palette[0])});
+                                } catch (const std::runtime_error&) {
+                                    labels.push_back({{}, static_cast<std::uint16_t>(cell.x),
+                                        static_cast<std::uint16_t>(cell.y), static_cast<std::uint16_t>(cell.width),
+                                        static_cast<std::uint16_t>(cell.height), 0, rgba(native->display_palette[0]), true});
+                                }
+                            }
+                            if (!labels.empty()) {
+                                const auto fonts = find_font_directory().value_or(std::filesystem::path{});
+                                static_cast<void>(deuteros_atari_wait_overlay.draw(renderer, bounds, 320, 200, fonts, labels));
+                            }
+                        }
+                        if (native->menu_phase == eon::DeuterosAtariMenuPhase::disk_prompt
+                            && active_translator) {
+                            // Host disk selection is an explicit media-session action. The original
+                            // prompt remains localized through its admitted source tokens.
+                            const SDL_FRect panel{330.0F, 250.0F, 620.0F, 170.0F};
+                            SDL_SetRenderDrawColor(renderer, 12, 16, 24, 255);
+                            SDL_RenderFillRect(renderer, &panel);
+                            float y = 266.0F;
+                            for (const auto& token : native->menu_text) {
+                                draw_admitted_game_text(renderer, 350, y, eon::Game::deuteros,
+                                    eon::Platform::atari_st, native->menu_text, request.language, token.original_text);
+                                y += 24.0F;
+                            }
+                            draw_text(renderer, 350, 348, "2  /  Enter");
+                        }
+                        if (native->menu_phase == eon::DeuterosAtariMenuPhase::source_boundary) {
+                            const SDL_FRect panel{330.0F, 250.0F, 620.0F, 70.0F};
+                            SDL_SetRenderDrawColor(renderer, 12, 16, 24, 255);
+                            SDL_RenderFillRect(renderer, &panel);
+                            draw_text(renderer, 350, 266, tr("STARTUP BOUNDARY"));
+                            std::ostringstream address;
+                            address << "$" << std::hex << native->stop_before_address;
+                            draw_text(renderer, 350, 290, address.str());
+                        }
                     }
                 } else {
                 draw_text(renderer, 64, 220, tr("VERIFIED ORIGINAL DATA"));

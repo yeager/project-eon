@@ -24,7 +24,9 @@ namespace eon {
         for (unsigned i = 0; i < count; ++i)
             if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return r;
     if (byte(0x75a8) != 3 || byte(0x75a6) != 0xe7 || byte(0x75a7) != 0x30
-        || byte(0x75aa) != 0x80 || byte(0x75ab) != 0x81 || byte(0x07d8) != 0
+        || !((byte(0x75aa) == 0x80 && byte(0x75ab) == 0x81)
+            || (byte(0x75aa) == 0x33 && byte(0x75ab) == 0x82)
+            || (byte(0x75aa) == 0x3c && byte(0x75ab) == 0x83)) || byte(0x07d8) != 0
         || byte(0x0107) != 0 || byte(0x0108) != 0xa0) return r;
     const auto keyboard = byte(0x07f9);
     if (!keyboard || *keyboard > 1) return r;
@@ -70,7 +72,10 @@ namespace eon {
              {0x0bdfU, 8U}, {0x820dU, 0x26U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return r;
-    if (byte(0x07d8) != 1 || byte(0x75a9) != 0 || byte(0x75aa) != 0x80 || byte(0x75ab) != 0x81)
+    if (byte(0x07d8) != 1 || byte(0x75a9) != 0
+        || !((byte(0x75aa) == 0x80 && byte(0x75ab) == 0x81)
+            || (byte(0x75aa) == 0x33 && byte(0x75ab) == 0x82)
+            || (byte(0x75aa) == 0x3c && byte(0x75ab) == 0x83)))
         return r;
     const auto keyboard = byte(0x07f9);
     if (!keyboard || *keyboard > 1) return r;

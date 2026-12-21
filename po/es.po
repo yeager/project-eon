@@ -1198,3 +1198,30 @@ msgstr "por cualquier fábrica"
 
 msgid "Send Team To Bay"
 msgstr "Enviar equipo al hangar"
+
+msgid "Present output of"
+msgstr "La potencia actual de"
+
+msgid "generator is too"
+msgstr "generador es demasiado"
+
+msgid "low. We cannot run"
+msgstr "baja. No podemos operar"
+
+msgid "the refinery."
+msgstr "la refinería."
+
+msgid "Mining process on"
+msgstr "La minería en"
+
+msgid "requires"
+msgstr "requiere"
+
+msgid "at least 50"
+msgstr "al menos 50"
+
+msgid "personnel...."
+msgstr "personas...."
+
+msgid "left button / space"
+msgstr "botón izquierdo / espacio"

@@ -2334,9 +2334,12 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         const auto& prior = *post_gx_sequence_;
         const bool start = is_millennium_dos_secondary_start_transition(prior, checkpoint);
         const bool completed_return = is_millennium_dos_secondary_completed_return_transition(prior, checkpoint);
-        const bool special_screen = (prior.next_instruction == 0x9f1d
+        const bool resource_warning_screen = prior.next_instruction == 0x76e8 && prior.next_target == 0x8233
+            && !prior.map_navigation && prior.cx == 0x8233 && checkpoint.cx == 0x8233
+            && (checkpoint.dx == 0x109 || checkpoint.dx == 0x183);
+        const bool special_screen = ((prior.next_instruction == 0x9f1d
                 || (prior.next_instruction == 0x9ff1 && checkpoint.secondary_assignment_warning_active))
-            && !prior.next_target
+                && !prior.next_target || resource_warning_screen)
             && !prior.secondary_special_active && !checkpoint.secondary_list_active
             && checkpoint.secondary_special_active && checkpoint.next_instruction == 0x4d33
             && !checkpoint.next_target && checkpoint.ax == 0x0e
@@ -2367,8 +2370,11 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             && prior.next_instruction == 0x8335 && !prior.next_target
             && checkpoint.next_instruction == 0x8338 && !checkpoint.next_target;
         const bool special_return = prior.secondary_special_active && !checkpoint.secondary_special_active
-            && prior.next_instruction == 0x8338 && !prior.next_target && checkpoint.map_research_panel
-            && checkpoint.next_instruction == 0x7fd0 && checkpoint.next_target == 0x0bd7;
+            && prior.next_instruction == 0x8338 && !prior.next_target
+            && ((checkpoint.map_research_panel && checkpoint.next_instruction == 0x7fd0 && checkpoint.next_target == 0x0bd7)
+                || (prior.cx == 0x8233 && (prior.dx == 0x109 || prior.dx == 0x183)
+                    && checkpoint.map_resource_panel && checkpoint.resource_phase == 5 && checkpoint.cx == 0x8180
+                    && checkpoint.next_instruction == 0x76e9 && checkpoint.next_target == 0x0b76));
         const bool prefix = prior.secondary_list_active && checkpoint.secondary_list_active
             && prior.next_instruction == 0x9fcd && prior.next_target == 0x9dd5
             && checkpoint.next_instruction == 0x067b && checkpoint.next_target == 0x05f7
@@ -2939,6 +2945,30 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         post_gx_sequence_ = checkpoint;
         state_ = MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared;
         return;
+    }
+    if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared
+        && post_gx_sequence_ && checkpoint.generation == post_gx_sequence_->generation
+        && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned
+        && !checkpoint.original_execution_observed) {
+        const auto& prior = *post_gx_sequence_;
+        if (prior.map_resource_panel && prior.resource_phase == 5 && prior.next_instruction == 0x76e9
+            && prior.next_target == 0x0b76 && checkpoint.map_navigation && checkpoint.map_resource_panel
+            && checkpoint.resource_phase == 4 && checkpoint.cx == 0x8180
+            && checkpoint.next_instruction == 0x76ec && checkpoint.next_target == 0x0bdf) {
+            post_gx_sequence_ = checkpoint;
+            return;
+        }
+        const bool begin_toggle = prior.next_instruction == 0x76e8
+            && (prior.next_target == 0x8233 || prior.next_target == 0x833c)
+            && prior.cx == prior.next_target && !prior.map_navigation
+            && checkpoint.map_navigation && checkpoint.map_resource_panel
+            && checkpoint.resource_phase == 4 && checkpoint.next_instruction == 0x8260
+            && checkpoint.next_target == 0x0b76 && checkpoint.cx == prior.cx;
+        const bool resume_toggle = prior.map_navigation && prior.map_resource_panel
+            && prior.resource_phase == 4 && prior.next_instruction == 0x8260 && prior.next_target == 0x0b76
+            && checkpoint.map_navigation && checkpoint.map_resource_panel && checkpoint.resource_phase == 3
+            && checkpoint.next_instruction == 0x820d && !checkpoint.next_target && checkpoint.cx == 0x8180;
+        if (begin_toggle || resume_toggle) { post_gx_sequence_ = checkpoint; return; }
     }
     if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared
         && post_gx_sequence_ && checkpoint.generation == post_gx_sequence_->generation
@@ -4215,7 +4245,12 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                     && checkpoint.ax == 0 && ((post_gx_sequence_->ax == 0x0e
                         && checkpoint.next_instruction == 0x76e8 && checkpoint.next_target == post_gx_sequence_->cx)
                     || (post_gx_sequence_->ax == 0x10 && post_gx_sequence_->status_action_video
+                        && checkpoint.next_instruction == 0x6f9f && checkpoint.next_target == 0x771d)
+                    || (post_gx_sequence_->ax == 0x0e && post_gx_sequence_->cx == 0x6f9a
                         && checkpoint.next_instruction == 0x6f9f && checkpoint.next_target == 0x771d)))
+                || (post_gx_sequence_->next_instruction == 0x76e8 && post_gx_sequence_->next_target == 0x6f9a
+                    && checkpoint.next_instruction == 0x76e5 && checkpoint.next_target == 0xd104
+                    && checkpoint.status_action_return)
                 || (post_gx_sequence_->next_instruction == 0x76e8 && post_gx_sequence_->next_target == 0x6f9a
                     && checkpoint.next_instruction == 0x0129 && checkpoint.next_target == 0x91
                     && checkpoint.ax == 0x13 && checkpoint.status_action_video)
