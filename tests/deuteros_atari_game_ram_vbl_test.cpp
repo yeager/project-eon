@@ -7,6 +7,7 @@
 #include "engine/deuteros_atari_startup_palette.hpp"
 #include "engine/deuteros_atari_startup_resource_1e.hpp"
 #include "engine/deuteros_atari_startup_sound_prefix.hpp"
+#include "engine/deuteros_atari_startup_sound_dispatch.hpp"
 #include "engine/deuteros_atari_startup_cursor.hpp"
 #include "engine/deuteros_atari_startup_map_prefix.hpp"
 #include "engine/deuteros_atari_startup_random.hpp"
@@ -220,6 +221,37 @@ int main(int argc, char** argv) {
             && (*pointer)[2]==0x8e && (*pointer)[3]==0xb8);
         assert(flag && (*flag)[0]==1 && word && (*word)[0]==0 && (*word)[1]==0);
         assert(byte && (*byte)[0]==0);
+        const auto sound_hash=[&](std::uint32_t a,std::size_t n) {
+            const auto bytes=sound_ram.read(a,n);
+            assert(bytes);
+            return eon::to_hex(eon::sha256(*bytes));
+        };
+        assert(!eon::AtariStartupSoundDispatchProjection::project_counter(sound_ram));
+        assert(!eon::AtariStartupSoundDispatchProjection::project_next(sound_ram,0x36));
+        const auto first_sound=eon::AtariStartupSoundDispatchProjection::project_next(sound_ram,0);
+        assert(first_sound && first_sound->return_pc==0x18e88);
+        assert(sound_hash(0x298a8,2)=="06eb7d6a69ee19e5fbdf749018d3d2abfa04bcbd1365db312eb86dc7169389b8");
+        assert(sound_hash(0x298b2,0x1c)=="f66b1f6af8fc6887292c858bc0bc08cb2c022837887f2dff5a2fa095e8e60be2");
+        for(unsigned ch=0;ch<6;++ch)
+            assert(sound_hash(0x298d2+ch*0xa0,34)=="8191d57f8209c56e0b36a99bc69c116b37b1e221204279ee8050ed44968f412f");
+        assert(!eon::AtariStartupSoundDispatchProjection::project_next(sound_ram,0));
+        const auto second_sound=eon::AtariStartupSoundDispatchProjection::project_next(sound_ram,0x36);
+        assert(second_sound && second_sound->return_pc==0x18e9a);
+        assert(sound_hash(0x298a8,2)=="390400374360c53cad1385d026af51c012f7a8aa7cabdaa2cc6e47ea22b5cb0f");
+        assert(sound_hash(0x298b2,16)=="9d1da0afe8381f9dcc1701444869d3ad1730915c7b08ecdbc3cd6e42b918c100");
+        assert(sound_hash(0x298ca,4)=="2c01138bf1a126bc5985be38f895387d81c9be899fbadb7818883e0cc6a0c85e");
+        assert(sound_hash(0x29972,18)=="fe6ed63b0b49aa439f511114e98b91a9bdd83273a53d661a93863dc75dbf16ac");
+        for(const auto a:{0x298d2U,0x29a12U,0x29ab2U,0x29b52U,0x29bf2U})
+            assert(sound_hash(a,34)=="8191d57f8209c56e0b36a99bc69c116b37b1e221204279ee8050ed44968f412f");
+        assert(sound_hash(0x29c92,18)=="a8174089e004f34999c87cda0103ea16a5eb9bcde2e16b39c6ff379055aca8fd");
+        const auto third_sound=eon::AtariStartupSoundDispatchProjection::project_next(sound_ram,0x37);
+        assert(third_sound && third_sound->return_pc==0x18ea4);
+        assert(!eon::AtariStartupSoundDispatchProjection::project_next(sound_ram,0x37));
+        assert(eon::AtariStartupSoundDispatchProjection::project_counter(sound_ram));
+        const auto counter=sound_ram.read(0x18888,2), control=sound_ram.read(0x2a49a,2);
+        assert(counter && (*counter)[0]==0 && (*counter)[1]==7);
+        assert(control && (*control)[0]==0 && (*control)[1]==3);
+        assert(!eon::AtariStartupSoundDispatchProjection::project_counter(sound_ram));
         // The independent table check also accepts the already-written
         // pointer. This does not certify completion of the sound dispatch.
         assert(eon::AtariStartupRandomProjection::seed_from_source(sound_ram,0));

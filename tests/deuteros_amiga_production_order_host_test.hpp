@@ -216,6 +216,41 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host) {
     if (!second_produced || word(0x19dc8) != 0 || (word(0x19daa) & 0xffU) != first_count + 1U
         || (word(0x19dee) & 0x0fU) != 0)
         throw std::runtime_error("Second Production unit did not complete");
+
+    send(Kind::mouse_button_up, 32, 24);
+    for (unsigned click = 0; click < 2; ++click) {
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+    }
+    send(Kind::mouse_motion, 32, 96);
+    send(Kind::mouse_button_down, 32, 96);
+    const auto production_again = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!production_again || !production_again->native_production_entry
+        || !production_again->native_production_status_layout_return
+        || production_again->native_production_status_layout_return->status_word != 2)
+        throw std::runtime_error("Second completed Production reentry unavailable");
+    send(Kind::mouse_button_up, 32, 96);
+    const auto bays = (word(0x19d2c) << 16U) | word(0x19d2e);
+    unsigned bay = 0;
+    while (bay < 4 && word(bays + 2U * bay)) ++bay;
+    if (bay == 4) throw std::runtime_error("No free planetary bay after Production");
+    send(Kind::mouse_motion, 170, 165);
+    send(Kind::mouse_button_down, 170, 165);
+    if (word(0x19dc6) || word(bays + 2U * bay) != 2 || (word(0x19daa) & 0xffU) != first_count + 1U)
+        throw std::runtime_error("Completed Production team did not return to its bay");
+    send(Kind::mouse_button_up, 170, 165);
+    send(Kind::mouse_motion, 64, 136);
+    send(Kind::mouse_button_down, 64, 136);
+    const auto research = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!research || !research->native_research_entry || !research->native_research_input_wait
+        || research->native_production_entry)
+        throw std::runtime_error("Research after Production team transfer unavailable");
+    send(Kind::mouse_button_up, 64, 136);
+    send(Kind::mouse_motion, 266, 68);
+    const auto grid = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!grid || !grid->native_research_descriptor_motion || grid->native_research_descriptor_motion->hit.cell != 6)
+        throw std::runtime_error("Research grid after Production team transfer unavailable");
 }
 
 } // namespace eon::test

@@ -20846,8 +20846,11 @@ The original palette service timing and a complete visible frame remain
 unverified. The host keeps the previous frame until a complete frame is owned.
 The foreground $18e6e prefix then writes the random-table pointer at
 $1a40e and flag at $13e86. The $2a484 sound prefix clears $2a49a and $298a6
-before $29fe2. The host stops at that sound dispatch. The source-bound
-prefix is checked for all three language selections, with PSG effects pending.
+before $29fe2. Following the retained palette delivery, the host now projects
+the three bounded dispatches with D0 values 0, $36 and $37, and the counter
+at $18888 advances from 0 to 7. The source-bound table writes are checked
+for all three language selections. The host stops at $18eaa. PSG synthesis,
+VBL sound timing and a complete frame remain unverified.
 
 The Deuteros Amiga Production order path admits completed projects 5 and 6
 for an eligible unassigned team through $2238e and $24e62. The English
@@ -20869,7 +20872,10 @@ the bounded mode-4 display return through $250e0 to $23418.
 The host test observes the first completed unit and reopens the team through
 the live controls. The empty-project status at $100 is admitted before the
 second order. The second unit completes and increments the counter again.
-Other team records and a complete campaign remain unverified.
+The live test then returns team 2 to its first free planetary bay and opens
+Research. Project 6 uses the completed-detail path with its German status
+stream, and the test checks a subsequent grid hover. Other team records and
+a complete campaign remain unverified.
 
 The Millennium DOS occupied base-slot fixture follows $8562 through the
 number and object name, then $5b05/$44a6 through the verified GX decoder.

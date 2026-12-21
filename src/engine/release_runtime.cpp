@@ -27560,7 +27560,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                             deuteros_amiga_research_status_blit_ = copied;
                                                             using namespace deuteros_action_button_detail;
                                                             const auto progress = read(memory, copied.selected_record + 2U, 1);
-                                                            if (copied.selected_record == 0x19e54U + 4U * 0x28U
+                                                            if ((copied.selected_record == 0x19e54U + 4U * 0x28U
+                                                                || copied.selected_record == 0x19e54U + 5U * 0x28U)
                                                                 && read(memory, 0x1c5da, 2) == 0x0d22
                                                                 && read(memory, 0x19dfc, 2) == 1
                                                                 && progress && *progress >= 100U) {

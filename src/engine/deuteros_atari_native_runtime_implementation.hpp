@@ -27,6 +27,7 @@
 #include "engine/deuteros_atari_startup_setpalette.hpp"
 #include "engine/deuteros_atari_startup_resource_1e.hpp"
 #include "engine/deuteros_atari_startup_sound_prefix.hpp"
+#include "engine/deuteros_atari_startup_sound_dispatch.hpp"
 #include <algorithm>
 #include <chrono>
 
@@ -347,6 +348,19 @@ bool DeuterosAtariNativeRuntime::advance() {
                 return false;
             snapshot_->startup_palette_pending = false;
             snapshot_->startup_palette_delivered = true;
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && snapshot_->startup_palette_delivered
+            && snapshot_->stop_before_address == 0x29fe2) {
+            // These source-bound calls copy control tables only. No PSG
+            // synthesis or complete frame is implied by the receipt.
+            auto next = *state_->reload_ram;
+            for (const auto input : {0U, 0x36U, 0x37U})
+                if (!AtariStartupSoundDispatchProjection::project_next(next, input)) return false;
+            if (!AtariStartupSoundDispatchProjection::project_counter(next)) return false;
+            state_->reload_ram = std::move(next);
+            snapshot_->stop_before_address = 0x18eaa;
             return true;
         }
         return false;
