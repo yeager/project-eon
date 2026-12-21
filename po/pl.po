@@ -1277,3 +1277,6 @@ msgstr "Wolne"
 
 msgid "Tracking:"
 msgstr "Śledzenie:"
+
+msgid "Damage report"
+msgstr "Raport o uszkodzeniach"

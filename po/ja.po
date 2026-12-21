@@ -1228,3 +1228,6 @@ msgstr "空き"
 
 msgid "Tracking:"
 msgstr "追跡:"
+
+msgid "Damage report"
+msgstr "損害報告"

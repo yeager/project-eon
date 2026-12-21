@@ -1228,3 +1228,6 @@ msgstr "شاغر"
 
 msgid "Tracking:"
 msgstr "التتبع:"
+
+msgid "Damage report"
+msgstr "تقرير الأضرار"

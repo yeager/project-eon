@@ -1278,3 +1278,6 @@ msgstr "Boş"
 
 msgid "Tracking:"
 msgstr "Takip:"
+
+msgid "Damage report"
+msgstr "Hasar raporu"

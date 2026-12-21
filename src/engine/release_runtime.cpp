@@ -159,6 +159,7 @@
 #include "engine/millennium_dos_base_status_fields.hpp"
 #include "engine/millennium_dos_base_status_animation.hpp"
 #include "engine/millennium_dos_base_status_gx_return.hpp"
+#include "engine/millennium_dos_base_status_text.hpp"
 #include "engine/millennium_dos_base_empty_slot_render.hpp"
 #include "engine/millennium_dos_base_view_return.hpp"
 #include "engine/millennium_dos_empty_base_slot_click.hpp"
@@ -5662,7 +5663,8 @@ ReleaseRuntimeCoordinator::millennium_dos_f4_label_presentation() const {
         && millennium_dos_research_presentation_->generation == sequence->generation)
         return millennium_dos_research_presentation_;
     if (sequence->map_navigation && sequence->cx == 0x85d4
-        && (sequence->next_instruction == 0xa265 || sequence->next_instruction == 0x8603)
+        && (sequence->next_instruction == 0xa265 || sequence->next_instruction == 0x8603
+            || sequence->next_instruction == 0xa1ec || sequence->next_instruction == 0x8606)
         && millennium_dos_research_presentation_
         && millennium_dos_research_presentation_->generation == sequence->generation)
         return millennium_dos_research_presentation_;
@@ -19583,6 +19585,46 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             catch (const std::exception& e) { result.error = e.what(); return result; }
                             *native_runtime_memory_ = std::move(*rendered.memory);
                             *millennium_dos_virtual_vga_eon_compatibility_ = std::move(*rendered.vga);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->cx == 0x85d4
+                            && process->post_gx_sequence->next_instruction == 0xa1d1
+                            && process->post_gx_sequence->next_target == 0x068a) {
+                            if (!native_runtime_memory_ || !active_media_ || !millennium_dos_
+                                || !process->startup_allocations_eon_checkpoint
+                                || !process->startup_allocations_eon_checkpoint->mode_file_int93_vector_installed_by_eon
+                                || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                result.error = "Base status text lacks owned services"; return result;
+                            }
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto bank = active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !bank || !driver) { result.error = "Base status text lacks admitted media"; return result; }
+                            auto rendered = render_millennium_dos_base_status_text(*game, *bank, *driver,
+                                *native_runtime_memory_, millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),
+                                text.mode_file_int93_handler_segment, *process->post_gx_sequence, millennium_dos_->admitted_game_text);
+                            if (!rendered.accepted || !rendered.memory || !rendered.presentation) {
+                                result.error = rendered.error; return result;
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(rendered.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(*rendered.memory);
+                            if (millennium_dos_research_presentation_
+                                && millennium_dos_research_presentation_->generation == rendered.checkpoint.generation) {
+                                auto& prior_view = *millennium_dos_research_presentation_;
+                                auto& labels = rendered.presentation->selected_text;
+                                labels.insert(labels.begin(), prior_view.selected_text.begin(), prior_view.selected_text.end());
+                            }
+                            millennium_dos_research_presentation_ = std::move(*rendered.presentation);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->cx == 0x85d4
+                            && ((process->post_gx_sequence->next_instruction == 0xa1ec && process->post_gx_sequence->next_target == 0x06f6)
+                                || (process->post_gx_sequence->next_instruction == 0x8606 && process->post_gx_sequence->next_target == 0x068a))) {
+                            // The numeric or None stream is the next pending service.
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation

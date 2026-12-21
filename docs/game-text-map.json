@@ -3,6 +3,7 @@
   "default_source_language": "en",
   "contract": "player-visible game text in Original and Modern",
   "entries": [
+    {"id":"millennium.dos.base-status.damage-report","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":10756,"source_size":14,"original_text":"DAMAGE  REPORT","catalog_msgid":"Damage report"},
     {"id":"millennium.dos.base-status.tracking","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":3231,"source_size":9,"original_text":"TRACKING:","catalog_msgid":"Tracking:"},
     {"id":"millennium.dos.resource-warning.present-output","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":4455,"source_size":17,"original_text":"Present output of","catalog_msgid":"Present output of"},
     {"id":"millennium.dos.resource-warning.base","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":4476,"source_size":4,"original_text":"Base","catalog_msgid":"Base"},

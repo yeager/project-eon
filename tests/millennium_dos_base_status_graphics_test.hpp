@@ -4,6 +4,7 @@
 #include "engine/millennium_dos_base_status_fields.hpp"
 #include "engine/millennium_dos_base_status_gx.hpp"
 #include "engine/millennium_dos_base_status_gx_return.hpp"
+#include "engine/millennium_dos_base_status_text.hpp"
 #include "engine/millennium_dos_post_gx_index_setup_eon.hpp"
 #include "engine/millennium_dos_base_status_animation.hpp"
 #include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
@@ -151,6 +152,41 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
     video_return.generation = generation; video_return.game_segment = cs; video_return.driver_segment = ds; video_return.returned_ax = 0x34;
     assert(finish_millennium_dos_base_status_gx(game, guarded, animated.checkpoint, changed_return, &video_return).accepted);
     assert(!finish_millennium_dos_base_status_gx(game, returned_memory, animated.checkpoint, returned).accepted);
+    auto text_memory = *fields.memory;
+    NativeRuntimeEffectBatch text_fixture{"base-status-text-preimage", true, {}};
+    for (unsigned p = 0; p < 4; ++p) for (unsigned row = 48; row < 56; ++row)
+        for (unsigned col = 26; col < 54; ++col)
+            text_fixture.effects.push_back({text_fixture.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::ega_planar, static_cast<std::uint16_t>(p), row * 80U + col},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 0});
+    text_fixture.effects.push_back({text_fixture.effects.size() + 1U,
+        {NativeRuntimeAddressSpace::dos_segmented, cs, 0x1374}, MemoryTransferElementWidth::word,
+        NativeRuntimeByteOrder::little_endian, 0});
+    assert(text_memory.apply(text_fixture).accepted);
+    const auto damage_def = std::ranges::find_if(definitions, [](const auto& d) {
+        return d.id == "millennium.dos.base-status.damage-report";
+    });
+    assert(damage_def != definitions.end() && verify_game_text_source(*damage_def, bank));
+    const AdmittedGameText damage_token{std::string(damage_def->id), std::string(damage_def->original_text),
+        std::string(damage_def->canonical_english), std::string(damage_def->source_leaf),
+        std::string(damage_def->source_sha256), damage_def->source_offset, damage_def->source_size,
+        std::string(damage_def->source_language)};
+    const auto rendered_text = render_millennium_dos_base_status_text(game, bank, driver, text_memory,
+        fields.vga->checkpoint(), ds, text_call.checkpoint, std::span<const AdmittedGameText>(&damage_token, 1));
+    if (!rendered_text.accepted) throw std::runtime_error(rendered_text.error);
+    assert(rendered_text.memory && rendered_text.presentation && rendered_text.checkpoint.next_instruction == 0x8606
+        && rendered_text.checkpoint.next_target == 0x068a && rendered_text.checkpoint.ax == 0xbf
+        && rendered_text.presentation->selected_text.size() == 1);
+    assert(!render_millennium_dos_base_status_text(game, bank, driver, text_memory,
+        fields.vga->checkpoint(), ds, text_call.checkpoint, {}).accepted);
+    NativeRuntimeEffectBatch damage_value{"base-status-text-damage", true, {{1,
+        {NativeRuntimeAddressSpace::dos_segmented, cs, 0x1374}, MemoryTransferElementWidth::word,
+        NativeRuntimeByteOrder::little_endian, 7}}};
+    assert(text_memory.apply(damage_value).accepted);
+    const auto numeric_text = render_millennium_dos_base_status_text(game, bank, driver, text_memory,
+        fields.vga->checkpoint(), ds, text_call.checkpoint, std::span<const AdmittedGameText>(&damage_token, 1));
+    assert(numeric_text.accepted && numeric_text.checkpoint.next_instruction == 0xa1ec
+        && numeric_text.checkpoint.next_target == 0x06f6 && numeric_text.checkpoint.ax == 7);
     auto wrong_fields = result.checkpoint; ++wrong_fields.cx;
     assert(!render_millennium_dos_base_status_fields(game, driver, fields_memory, *result.vga, ds, wrong_fields).accepted);
     auto detached = prior; ++detached.cx;

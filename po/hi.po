@@ -1228,3 +1228,6 @@ msgstr "खाली"
 
 msgid "Tracking:"
 msgstr "निगरानी:"
+
+msgid "Damage report"
+msgstr "क्षति रिपोर्ट"

@@ -1266,3 +1266,6 @@ msgstr "Свободно"
 
 msgid "Tracking:"
 msgstr "Отслеживание:"
+
+msgid "Damage report"
+msgstr "Отчёт об ущербе"

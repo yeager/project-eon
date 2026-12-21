@@ -21065,6 +21065,19 @@ return receipts and reject missing video returns and repeated stores.
 - 2200AD.EXE [$8603,$8636), file offset 0x8503, SHA-256 340d68c139b6337d7579a12594b1b3c7a38aec3a686f56c1d3f5bfc8e99dd8ea.
 - 2200AD.EXE [$0b1b,$0b40), file offset 0x0a1b, SHA-256 30dd05d5405e84bd2fb8632b68f2a3db9d7847e99d9b39487b44616b3d1fd747.
 
+### Millennium DOS base status indexed heading
+
+$a1cb calls $068a with index $17d. Its EGA stream sets foreground and
+positions the heading, then restores the caller at $a1d1. The word at
+$da20+$a8 selects the $bf text tail call or $06f6 numeric call.
+The heading and its control stream are owned here. Both subsequent
+calls remain pending. The test supplies explicit record values and
+an EGA preimage.
+
+- 2200AD.EXE [$a1cb,$a1ec), file offset 0xa0cb, SHA-256 6ee4e5f16c9f97af44ca920234b446792595cd285a1c3a25fbdedb7fc23a598f.
+- 2200AD4.BIN [0x29ff,0x2a16), SHA-256 b4907858716c05629eec29df91ec3e76e329a4347e68cdc5a217ab4b75ab831f.
+- 2200AD4.BIN [0x2a04,0x2a12), SHA-256 800dc6edbd6859b0b966271ce4cede2186fe4bb670bce1a2e4822db1a8cad8fd.
+
 ### Deuteros Atari ST first startup VBL services
 
 The startup call through $1717e reaches $170c6 and initializes the timer

@@ -1240,3 +1240,6 @@ msgstr "Vacant"
 
 msgid "Tracking:"
 msgstr "Tracking:"
+
+msgid "Damage report"
+msgstr "Damage report"

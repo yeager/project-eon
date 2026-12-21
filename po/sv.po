@@ -1279,3 +1279,6 @@ msgstr "Ledig"
 
 msgid "Tracking:"
 msgstr "Spårning:"
+
+msgid "Damage report"
+msgstr "Skaderapport"

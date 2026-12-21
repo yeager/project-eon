@@ -1266,3 +1266,6 @@ msgstr "Вільно"
 
 msgid "Tracking:"
 msgstr "Відстеження:"
+
+msgid "Damage report"
+msgstr "Звіт про пошкодження"

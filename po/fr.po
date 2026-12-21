@@ -1240,3 +1240,6 @@ msgstr "Libre"
 
 msgid "Tracking:"
 msgstr "Suivi :"
+
+msgid "Damage report"
+msgstr "Rapport des dégâts"

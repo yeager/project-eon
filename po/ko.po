@@ -1267,3 +1267,6 @@ msgstr "비어 있음"
 
 msgid "Tracking:"
 msgstr "추적:"
+
+msgid "Damage report"
+msgstr "피해 보고서"

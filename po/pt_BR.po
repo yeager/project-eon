@@ -1279,3 +1279,6 @@ msgstr "Vago"
 
 msgid "Tracking:"
 msgstr "Rastreamento:"
+
+msgid "Damage report"
+msgstr "Relatório de danos"

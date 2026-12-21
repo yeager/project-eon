@@ -1267,3 +1267,6 @@ msgstr "空闲"
 
 msgid "Tracking:"
 msgstr "追踪："
+
+msgid "Damage report"
+msgstr "损伤报告"

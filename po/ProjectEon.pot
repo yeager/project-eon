@@ -1488,3 +1488,6 @@ msgstr ""
 
 msgid "Tracking:"
 msgstr ""
+
+msgid "Damage report"
+msgstr ""
