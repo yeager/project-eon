@@ -20,7 +20,7 @@ language but must never be silently substituted.
 | Millennium 2.2 | Amiga / English | Corrected original ADF transfers and the first-stage entry are hash-identified | The bounded relocator models local bootstrap, graphics initialization, interrupt control, viewport setup and an Eon-owned interrupt registration. The caller proceeds from `$419b4` through the verified sixth graphics row | The first-stage planar writes are verified in owned memory. No complete original frame is claimed | Subsequent display behaviour, input and game loop remain unverified |
 | Millennium 2.2 | Atari ST / English | FAT12 Equinox disk, PRG, config chain and named auxiliary literals are validated | Starts a bounded bootstrap session | No original frame is drawn | GEMDOS/XBIOS results, `MILL22E.INF` loader ABI, codec, palette and planar layout are unrecovered |
 | Deuteros | Amiga / English | Clean system/data ADFs, load ranges, bundles, VM records, bitmaps and initial audio descriptors are validated | Starts the recovered opening VM. The Eon-owned title route accepts a host language choice and loads from separately identified disks. The bounded Research turn draws its status, scans the 16 project bars and dispatches the selected descriptor. The zero-selection automatic return reaches the button caller on the immediate shared-service path. These are Eon service policies without a captured original execution | Opening pixels, RGB4 palette and initial PCM are sourced from original ADF data. Prompt and Research glyphs use source-bound pixels and localized presentation keys | The complete interactive gameplay loop, audio and saves remain incomplete |
-| Deuteros | Atari ST / English | Protected/raw disk geometry and recovered boot stages are hash-identified | The host reads the source-selected physical tracks and follows the right-button release through 7000 animation steps | Source-bound palette, sprite and raster projections are checked against independent CPU execution | The left-button branch, subsequent scene input and gameplay remain incomplete |
+| Deuteros | Atari ST / English | Protected/raw disk geometry and recovered boot stages are hash-identified | The host reads the source-selected physical tracks, follows the right-button release through 7000 animation steps, and handles both buttons through the sound-controlled intro reload | Source-bound palette, sprite and raster projections are checked against independent CPU execution | Execution of the reloaded intro and subsequent gameplay remain incomplete |
 
 ## What “all supported platforms” guarantees
 
@@ -59,9 +59,11 @@ slot has source-bound selection and completion helpers with controlled tests.
 The original-media test opens the completed Research list from the Moon Base
 map and verifies the right-button screen restore. The completed-project
 selection and return have a separate live test. The kind-one production path
-has bounded slot-search, allocation and copy projections. The live path stops
-before object allocation, and a complete research-to-production cycle remains
-unverified.
+has bounded slot-search, allocation and copy projections. A live test follows
+calendar input through Research and the occupied Production warning. Live
+allocation, full colony establishment and the complete simulation remain
+unverified. The SDL host delivers standard-PC timer ticks in both presentation
+modes under the documented host policy.
 
 The DOS file panel has bounded screen and input paths. An Eon-owned read-only
 virtual handle admits the first header of the identified original save.

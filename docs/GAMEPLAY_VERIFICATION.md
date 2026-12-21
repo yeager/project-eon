@@ -46,9 +46,8 @@ back to map input, then clicks a source-selected map context. This verifies
 continued input after the clock update. It does not establish a complete
 campaign or persistent resource simulation.
 The extended live test continues from that context through Moon Base,
-Research selection, F9 completion and the bounded Production allocation.
-The next live F9 scans the newly allocated object and reaches either its
-position update or arrival branch. Full colony establishment remains unverified.
+Research selection, F9 completion and the occupied Production warning.
+Live allocation and full colony establishment remain unverified.
 
 ## Deuteros
 
