@@ -20854,3 +20854,18 @@ have SHA-256 `80422bc3d307b4a25bdafcc84ac7fb01cb55a09810e8b0f37bb12e0edb5c48ca`.
 All 768 word destinations are checked against the four-plane address
 calculation. Other progress layouts and the subsequent production cycle
 remain outside this bounded path.
+
+The English Amiga live Production test now recruits 64 trainees for the
+second team through the training controls. The $22f28 allocation supplies
+productivity 63 at $197cc. The $232ee progress calculation and the indexed
+status layouts for progress 1, 2 and 3 are admitted. Progress 4 enters
+$23330 before another status draw. The project 6 completion increments the
+counter at $19dab, clears the active stage and packed nibble, and follows
+the bounded mode-4 display return through $250e0 to $23418.
+The host test observes the first completed unit. Further production orders,
+other team records and a complete campaign remain unverified.
+
+The Millennium DOS occupied base-slot fixture follows $8562 through the
+number and object name, then $5b05/$44a6 through the verified GX decoder.
+The result stops at $5b6c/$47c6. The actual live route to an occupied slot
+and masked display conversion remain unverified.

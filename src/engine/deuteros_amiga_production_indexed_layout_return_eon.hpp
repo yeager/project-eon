@@ -15,8 +15,11 @@ advance_deuteros_amiga_production_indexed_layout_return(
     if (!previous.accepted || !previous.eon_rendered || previous.original_execution_observed
         || !previous.generation || previous.generation != graphics.generation || !previous.selection_sequence
         || !previous.host_event_count || previous.stop_before_address != 0x24d9e
-        || !table || !*table || previous.source != *table + 0x15eU
-        || previous.source_end != previous.source + 8U || previous.copied_bytes != 1536
+        || !table || !*table
+        || !((previous.source == *table + 0x15eU && previous.source_end == previous.source + 8U)
+            || (previous.source == *table + 0x646U && previous.source_end == previous.source + 976U)
+            || (previous.source == *table + 0x1350U && previous.source_end == previous.source + 565U))
+        || previous.copied_bytes != 1536
         || graphics.display_byte_count != 0x7d00 || previous.destination != graphics.display_base + 0x6e8U
         || static_cast<std::uint64_t>(graphics.display_base) + 0x7d00U > 0x1000000U
         || read(memory, 0x1f168, 4) != graphics.display_base || read(memory, 0x1f98e, 1) != 0

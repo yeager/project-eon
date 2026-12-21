@@ -128,7 +128,9 @@ indexed status labels remain separate boundaries.
 The live empty-status Production return reaches Earth City navigation and
 reopens Time after host VBL delivery. The live Production order test also
 selects project 6 for team 2, checks its indexed status graphic and returns
-the team to its bay. A complete production cycle remains unverified.
+the team to its bay. A separate live test recruits 64 trainees for that team
+and observes the first completed unit through the bounded time and display
+return. Further orders and a complete campaign remain unverified.
 The live Research test reaches progress 100, updates bounded
 resource stocks, and returns to Production navigation.
 The live title VBL path admits a source-bound clock prefix and its mode

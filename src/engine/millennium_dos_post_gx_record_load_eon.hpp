@@ -11,6 +11,7 @@ struct MillenniumDosPostGxRecordLoadCheckpoint {
     std::uint16_t next_address = 0x44a9;
     bool eon_owned = true, original_dos_observed = false;
     bool energy_direct = false;
+    bool base_direct = false;
 };
 
 struct MillenniumDosPostGxRecordLoadResult {

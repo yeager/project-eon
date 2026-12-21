@@ -12,6 +12,7 @@ struct MillenniumDosPostGxIndexSetupCheckpoint {
     std::uint16_t next_call = 0x5b37, next_target = 0x44a6;
     bool eon_owned = true, original_execution_observed = false;
     bool energy_direct = false;
+    bool base_direct = false;
 };
 
 struct MillenniumDosPostGxIndexSetupResult {

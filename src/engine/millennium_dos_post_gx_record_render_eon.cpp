@@ -30,6 +30,8 @@ MillenniumDosPostGxRecordRenderResult MillenniumDosPostGxRecordRenderEon::execut
         || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
         || to_hex(sha256(gx)) != "4adf9991226deab4749ac07ad637851994f57d11f6dc45f3f5ce862b5bc34c2f")
         return reject("Post-GX rendering is detached from the admitted record or buffers");
+    if (loaded.base_direct && (loaded.energy_direct || loaded.index >= 180))
+        return reject("Base occupied GX is detached");
     if (loaded.energy_direct && !admit_millennium_dos_energy_gx(game, gx, memory, loaded.game_segment, loaded.index))
         return reject("Energy direct GX rendering is detached from its source");
 
@@ -57,7 +59,7 @@ MillenniumDosPostGxRecordRenderResult MillenniumDosPostGxRecordRenderEon::execut
     if (!decoded_offset || *decoded_offset || !decoded_owner || *decoded_owner != decoded_segment
         || !planar_offset || *planar_offset || !planar_owner || *planar_owner != planar_segment
         || !record_offset || *record_offset || !record_owner || *record_owner != loaded.buffer_segment
-        || !mode || (*mode != 1 && *mode != 4) || (loaded.energy_direct && *mode != 4) || !matches(0x44a6, 0xe3)
+        || !mode || (*mode != 1 && *mode != 4) || ((loaded.energy_direct || loaded.base_direct) && *mode != 4) || !matches(0x44a6, 0xe3)
         || !matches(0x4589, 0x3e) || !matches(0x45ce, 0x14c))
         return reject("Post-GX rendering code or buffer pointers are not owned");
 
@@ -122,7 +124,8 @@ MillenniumDosPostGxRecordRenderResult MillenniumDosPostGxRecordRenderEon::execut
         out.game_segment = loaded.game_segment;
         out.index = loaded.index;
         out.energy_direct = loaded.energy_direct;
-        if (loaded.energy_direct) out.next_address = 0x5b08;
+        out.base_direct = loaded.base_direct;
+        if (loaded.energy_direct || loaded.base_direct) out.next_address = 0x5b08;
         out.decoded_segment = decoded_segment;
         out.planar_segment = planar_segment;
         out.width = static_cast<std::uint16_t>(width);

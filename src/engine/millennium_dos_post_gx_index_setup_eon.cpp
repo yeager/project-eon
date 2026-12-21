@@ -52,6 +52,31 @@ MillenniumDosPostGxIndexSetupResult MillenniumDosPostGxIndexSetupEon::execute_se
     const std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& previous,
     const NativeRuntimeMemory& memory) {
     MillenniumDosPostGxIndexSetupResult result;
+    if (previous.base_occupied_phase == 1 && previous.map_navigation && previous.cx == 0x8528
+        && previous.next_instruction == 0x5b05 && previous.next_target == 0x44a6
+        && previous.helper_segment == previous.game_segment && previous.generation && previous.game_segment
+        && previous.eon_owned && !previous.original_execution_observed && previous.ax < 180
+        && game.size() == 54391 && to_hex(sha256(game))
+            == "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") {
+        const auto read = [&](std::uint16_t at) { return memory.read_dos_owned_byte(previous.game_segment, at); };
+        for (const auto& [start, count] : {std::pair{0x5a44U, 0x37U}, {0x5b04U, 0x0bU}})
+            for (unsigned i = 0; i < count; ++i)
+                if (read(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) {
+                    result.error = "Base occupied sprite code is detached"; return result;
+                }
+        if (previous.si < 0x594c || previous.si > 0x5976 || (previous.si - 0x594cU) % 6U
+            || read(static_cast<std::uint16_t>(previous.si - 2U)) != static_cast<std::uint8_t>(previous.ax)
+            || read(static_cast<std::uint16_t>(previous.si - 1U)) != static_cast<std::uint8_t>(previous.ax >> 8U)
+            || read(0x55ae) != 1 || read(0x105c) != 180 || read(0x105d) != 0
+            || read(0xda05) != 4) {
+            result.error = "Base occupied sprite requires owned EGA state"; return result;
+        }
+        auto& out = result.checkpoint;
+        out.generation = previous.generation; out.game_segment = previous.game_segment;
+        out.index = previous.ax; out.count = 180; out.scaled_offset = previous.ax * 6U;
+        out.next_call = 0x5b05; out.base_direct = true;
+        result.accepted = true; return result;
+    }
     if (previous.map_energy_panel && previous.map_navigation
         && (previous.energy_phase == 7 || previous.energy_phase == 8)
         && previous.next_instruction == 0x5b05 && previous.next_target == 0x44a6
@@ -108,6 +133,9 @@ MillenniumDosPostGxIndexSetupResult MillenniumDosPostGxIndexSetupEon::execute_se
             || (previous.next_instruction == 0x81a7 && previous.ax == 0x70));
     const bool object_icon = previous.map_navigation && previous.next_instruction == 0xae40
         && previous.next_target == 0x5b1f && previous.ax == 0x71 && !previous.remaining;
+    const bool base_probe_icon = previous.map_navigation && previous.cx == 0x8cf9
+        && previous.next_instruction == 0x8d55 && previous.next_target == 0x5b1f
+        && previous.ax == 0x10 && !previous.remaining;
     const bool base_view = previous.map_navigation && previous.cx == 0x8528
         && previous.next_instruction == 0x852e && previous.next_target == 0x5b1f
         && previous.ax == 0x0f && !previous.remaining;
@@ -120,8 +148,8 @@ MillenniumDosPostGxIndexSetupResult MillenniumDosPostGxIndexSetupEon::execute_se
         || previous.original_execution_observed
         || (previous.next_instruction != 0x7943
             && !first_panel && !map_high_tail && !analysis_background
-            && !research_list_background && !energy_background && !planet_life && !resource && !panel_geometry && !object_icon && !command_icon && !base_view)
-        || (!panel_geometry && !first_panel && !map_high_tail && !analysis_background && !research_list_background && !energy_background && !planet_life && !resource && !object_icon && !command_icon && !base_view
+            && !research_list_background && !energy_background && !planet_life && !resource && !panel_geometry && !object_icon && !command_icon && !base_view && !base_probe_icon)
+        || (!panel_geometry && !first_panel && !map_high_tail && !analysis_background && !research_list_background && !energy_background && !planet_life && !resource && !object_icon && !command_icon && !base_view && !base_probe_icon
             && (previous.next_target != 0x5b1f || !previous.remaining || previous.ax >= 180))
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") {
@@ -190,6 +218,16 @@ MillenniumDosPostGxIndexSetupResult MillenniumDosPostGxIndexSetupEon::execute_se
                 if (read(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) {
                     result.error = "Research object icon descriptor or caller is not owned"; return result;
                 }
+    }
+    if (base_probe_icon) {
+        for (unsigned i = 0; i < 0x2d; ++i)
+            if (read(static_cast<std::uint16_t>(0x8d4fU + i)) != game[0x8c4fU + i]) {
+                result.error = "Base probe icon caller is not owned"; return result;
+            }
+        const auto lo = read(0xda2a), hi = read(0xda2b), pool_lo = read(0x0114), pool_hi = read(0x0115);
+        if (!lo || !hi || !pool_lo || !pool_hi || (!*lo && !*hi)) {
+            result.error = "Base probe icon object is detached"; return result;
+        }
     }
     if (base_view) {
         for (unsigned i = 0; i < 0x86; ++i)

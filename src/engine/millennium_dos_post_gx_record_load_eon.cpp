@@ -15,7 +15,8 @@ MillenniumDosPostGxRecordLoadResult MillenniumDosPostGxRecordLoadEon::execute(
     if (!previous.generation || !previous.game_segment || !previous.eon_owned
         || previous.original_execution_observed || previous.index >= 180 || previous.count != 180
         || previous.scaled_offset != previous.index * 6U || previous.next_target != 0x44a6
-        || (previous.energy_direct ? (previous.next_call != 0x5b05
+        || (previous.base_direct ? (previous.energy_direct || previous.next_call != 0x5b05)
+            : previous.energy_direct ? (previous.next_call != 0x5b05
                 || (previous.index != 0x89 && previous.index != 0x8a)) : previous.next_call != 0x5b37)
         || previous.next_target != 0x44a6 || directory.generation != previous.generation
         || directory.game_segment != previous.game_segment || !directory.eon_owned
@@ -50,6 +51,8 @@ MillenniumDosPostGxRecordLoadResult MillenniumDosPostGxRecordLoadEon::execute(
         || !actual_buffer || *actual_buffer != buffer_segment || !matches(0x5b1f, 27)
         || !matches(0x44a6, 3) || !matches(0x48f5, 140) || !matches(0x053a, 32)
         || (previous.energy_direct && (!matches(0x5ae9, 0x36) || !matches(0x5b3a, 0x4b)))
+        || (previous.base_direct && (!matches(0x5a44, 0x37) || !matches(0x5b04, 0x0b)
+            || read(0x55ae) != 1 || read(0xda05) != 4))
         || !matches(0x0574, 34) || !matches(0x0596, 20))
         return reject("Post-GX record loader or destination pointers are not owned");
 
@@ -91,6 +94,7 @@ MillenniumDosPostGxRecordLoadResult MillenniumDosPostGxRecordLoadEon::execute(
     out.generation = previous.generation; out.game_segment = previous.game_segment;
     out.index = previous.index; out.buffer_segment = buffer_segment;
     out.energy_direct = previous.energy_direct;
+    out.base_direct = previous.base_direct;
     out.source_offset = offset; out.payload_bytes = payload;
     result.effects = {"millennium-dos-post-gx-record-" + std::to_string(out.generation)
         + "-" + std::to_string(out.index) + "-" + std::to_string(memory.revision()), true, {}};

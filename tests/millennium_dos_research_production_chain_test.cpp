@@ -1,3 +1,4 @@
+#include "millennium_dos_base_probe_detail_test.hpp"
 #include "engine/millennium_dos_research_projects.hpp"
 #include "engine/millennium_dos_research_completed_list.hpp"
 #include "engine/millennium_dos_research_secondary_selection.hpp"
@@ -18,6 +19,7 @@
 // The host arena, empty object pool, lookup and mouse/list returns are test
 // fixtures. This exercises the adapters, not the live UI or startup.
 void test_millennium_dos_research_production_chain(std::span<const std::uint8_t> game) {
+    test_millennium_dos_base_probe_detail(game);
     using namespace eon;
     constexpr std::uint16_t cs = 0x4000, pool = 0x6000, lookup = 0x7000, bank = 0x8000;
     NativeRuntimeMemory memory;

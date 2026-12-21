@@ -45,6 +45,16 @@ inline void check_deuteros_amiga_continuous_session(RuntimeHost& host, bool orbi
     send(Kind::mouse_motion, 215, 122);
     send(Kind::mouse_button_down, 215, 122);
     send(Kind::mouse_button_up, 215, 122);
+    // The second queue's first trainee establishes the team name. Allocate
+    // further trainees so the resulting team's productivity byte is nonzero.
+    // $22f28 adds the remaining count to record +2, capped at 200.
+    for (unsigned i = 1; orbital_last && i < 64; ++i) {
+        send(Kind::mouse_button_down, 215, 122);
+        state = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!state || !state->native_training_adjustment || !state->native_training_adjustment->changed)
+            throw std::runtime_error("Deuteros second team recruitment stopped");
+        send(Kind::mouse_button_up, 215, 122);
+    }
     send(Kind::mouse_motion, 32, 24);
     send(Kind::mouse_button_down, 32, 24);
     state = host.deuteros_amiga_title_dependency_chain_checkpoint();

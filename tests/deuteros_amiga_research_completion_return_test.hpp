@@ -25,6 +25,19 @@ inline void check_deuteros_research_completion_return(const NativeRuntimeMemory&
     const auto branch = advance_deuteros_research_completion_return(packed, alternate);
     assert(branch.accepted && branch.alternate && branch.stop_before_address == 0x250e0
         && read(alternate, 0x202c8, 2) == 7 && alternate.revision() == revision);
+    set(alternate, "return-display-pointer", 0x19d1e, Width::longword, 0x19dc6);
+    set(alternate, "return-display-selector", 0x20a12, Width::byte, 0);
+    set(alternate, "return-display-old", 0x250ca, Width::word, 6);
+    set(alternate, "return-display-ready", 0x3f752, Width::byte, 0);
+    const auto display = advance_deuteros_research_completion_production_display(branch, alternate);
+    assert(display.accepted && display.production_display_applied && !display.alternate
+        && display.stop_before_address == 0x23418 && read(alternate, 0x202c8, 2) == 0
+        && read(alternate, 0x250ca, 2) == 13 && (*read(alternate, 0x3f7be, 2) & 7U) == 7U);
+    auto invalid_display = alternate;
+    set(invalid_display, "return-display-corrupt", 0x255f2, Width::byte, *read(invalid_display, 0x255f2, 1) ^ 1U);
+    const auto invalid_revision = invalid_display.revision();
+    assert(!advance_deuteros_research_completion_production_display(branch, invalid_display).accepted
+        && invalid_display.revision() == invalid_revision);
     auto corrupt = memory;
     set(corrupt, "return-corrupt", 0x250cc, Width::byte, *read(corrupt, 0x250cc, 1) ^ 1U);
     assert(!advance_deuteros_research_completion_return(packed, corrupt).accepted);

@@ -41,13 +41,31 @@ advance_deuteros_amiga_production_status_progress_layout(
         // signed descriptor displacement. Admit only the first verified entry.
         const auto first = read(memory, *table, 2);
         const auto second = read(memory, *table + 0x42U, 2);
-        if (progress != 1 || first != 0x40 || second != 0x11c
-            || !matches(memory, *table + 0x15cU, 10,
-                "acb07b3c6b4cc9a8a0639ca9b4e2a708ae5a0d54af8eaf44ce1a8fbbd5397e48"))
+        const bool first_frame = progress == 1 && first == 0x40 && second == 0x11c
+            && matches(memory, *table + 0x15cU, 10,
+                "acb07b3c6b4cc9a8a0639ca9b4e2a708ae5a0d54af8eaf44ce1a8fbbd5397e48");
+        const bool second_frame = progress == 2 && read(memory, *table + 2U, 2) == 0x17a
+            && matches(memory, *table + 0x17aU, 4,
+                "09a50510e6ef8f585a4a9f4aff8e84026673225e8095cccf9a3302c70640fa37")
+            && matches(memory, *table + 0x336U, 2,
+                "12817a5c94a1c41ccc6fa0119c8bee2886d5ce48db0958de485feccf73d3a7ff")
+            && matches(memory, *table + 0x644U, 2,
+                "b5406a343e426a80ab24a300f29c8475b6197d7a5e3d19ac99101d118e6eae80");
+        const bool third_frame = progress == 3 && read(memory, *table + 4U, 2) == 0xe4c
+            && matches(memory, *table + 0xe4cU, 4,
+                "6d202036f0cdeafb2605e5dbbd6d671319fcbdc75265f1a3e8200707a07de93a")
+            && matches(memory, *table + 0xf42U, 2,
+                "12a21837d22f98e66293b21f321aa5b583356d9b6cc93ea946bad5ef44cc9d2b")
+            && matches(memory, *table + 0x1110U, 2,
+                "833da7e660dde546719cfb95b3d315a805367bf24d94c9b13891c28614a7c262")
+            && matches(memory, *table + 0x134eU, 2,
+                "b2ff0330fd28597fbbc754107c8d0c5f412e78fa937c031afdf15bad6754f283");
+        if (!first_frame && !second_frame && !third_frame)
             return reject("Deuteros Production indexed progress descriptor differs");
         result.generation = text.generation; result.selection_sequence = text.selection_sequence;
         result.host_event_count = text.host_event_count; result.status_pointer = 0x19dc6;
-        result.progress = progress; result.descriptor = *table + 0x15eU;
+        result.progress = progress;
+        result.descriptor = *table + (first_frame ? 0x15eU : second_frame ? 0x646U : 0x1350U);
         result.d0 = 0x44; result.d1 = 4; result.d2_low = progress; result.a4 = result.descriptor;
         result.stop_before_address = 0x24d76;
         result.eon_applied = result.accepted = true;

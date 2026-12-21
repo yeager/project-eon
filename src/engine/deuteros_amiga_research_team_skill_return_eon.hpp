@@ -22,7 +22,7 @@ struct DeuterosResearchTeamSkillReturnEon {
     if (!completion.accepted || completion.original_execution_observed || completion.alternate
         || !completion.generation || !completion.pulse || completion.stop_before_address != 0x23418
         || !team || !*team || *team > 170 || read(memory, 0x19dc9, 1) != 0
-        || !mode || *mode == 4
+        || !mode || (*mode == 4 && !completion.production_display_applied)
         || !matches(memory, 0x23418, 8, "da20e31b98b9f8eaaed943265ebf34cb477cdca32549c3c9a0746273b14ff112")
         || !matches(memory, 0x22e12, 0x14, "ea19f77134f4ac6bd1b789abc8868b503c094afe24e3b3b0280152ac8b6cc04f"))
         return reject("Deuteros Research team skill return lacks its owned caller or source");

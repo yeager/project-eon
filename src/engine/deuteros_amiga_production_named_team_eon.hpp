@@ -30,12 +30,13 @@ struct ProductionNamedTeamProjection {
     const bool second = team == 2;
     const auto record = second ? 0x197caU : 0x197c2U;
     const auto name_address = second ? 0x40cccU : 0x40cc5U;
+    const auto productivity = read(memory, record + 2U, 1);
     if (!layout.accepted || !layout.eon_applied || layout.original_execution_observed
         || !layout.generation || layout.generation != graphics.generation || !layout.selection_sequence
         || !layout.host_event_count || layout.branch != DeuterosAmigaProductionStatusLayoutBranchEon::indexed
         || (team != 1 && team != 2) || layout.descriptor != record || layout.stop_before_address != 0x24dd0
         || read(memory, 0x19d1e, 4) != 0x19dc6 || read(memory, 0x19dc6, 2) != team
-        || read(memory, record, 2) != (second ? 0x4103U : 0x4102U) || read(memory, record + 2U, 1) != 0
+        || read(memory, record, 2) != (second ? 0x4103U : 0x4102U) || !productivity || *productivity > 200U
         || (language != 0x0c33 && !german) || read(memory, 0x1f974, 4) != layout.cursor
         || read(memory, 0x1f168, 4) != graphics.display_base || graphics.display_byte_count != 0x7d00
         || read(memory, 0x1f97c, 4) != 0x1c482 || read(memory, 0x1f96c, 4) != 0x1f964
@@ -107,9 +108,17 @@ struct ProductionNamedTeamProjection {
         }
         return true;
     };
-    constexpr std::array<std::uint8_t, 3> zero{' ', ' ', '0'};
+    // $24e0a passes the record's productivity byte to $1fe7a.
+    // $1fea8 suppresses leading zeroes, with a final zero at $1fe96.
+    auto value = *productivity;
+    std::array<std::uint8_t, 3> digits{' ', ' ', '0'};
+    for (unsigned index = 3; index > 0; --index) {
+        digits[index - 1U] = static_cast<std::uint8_t>('0' + value % 10U);
+        value /= 10U;
+        if (!value) break;
+    }
     if (!draw(layout.cursor, {reinterpret_cast<const std::uint8_t*>(name.data()), name.size()})
-        || !draw(*skill_pos, *label) || !draw(*number_pos, zero))
+        || !draw(*skill_pos, *label) || !draw(*number_pos, digits))
         return fail("Production named team display is unowned");
     add(0x1faec, W::word, 0x1e2b);
     add(0x1f974, W::longword, *number_pos + 3U);

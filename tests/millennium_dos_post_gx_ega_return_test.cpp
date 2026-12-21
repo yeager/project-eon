@@ -1,5 +1,6 @@
 #include "engine/millennium_dos_post_gx_ega_return_eon.hpp"
 #include "millennium_dos_base_empty_slot_render_test.hpp"
+#include "millennium_dos_base_occupied_slot_render_test.hpp"
 #include "data/zip_archive.hpp"
 #include "data/millennium_dos_video_driver.hpp"
 #include "millennium_dos_calendar_callback_test.hpp"
@@ -93,6 +94,8 @@ void test_millennium_dos_post_gx_ega_return(std::span<const std::uint8_t> game,
 }
 
 void test_millennium_dos_post_gx_changed_dispatch(std::span<const std::uint8_t> game);
+void test_millennium_dos_base_occupied_gx(std::span<const std::uint8_t> game,
+    std::span<const std::uint8_t> gx);
 void test_millennium_dos_post_gx_changed_video_return(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> driver);
 void test_millennium_dos_post_gx_changed_mcga_video_return(std::span<const std::uint8_t> game,
@@ -274,6 +277,7 @@ int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::pat
     test_millennium_dos_research_completion(*game);
     test_millennium_dos_research_production_chain(*game);
     test_millennium_dos_base_empty_slot_render(*game, *static_data, *text_driver);
+    test_millennium_dos_base_occupied_slot_render(*game, *static_data, *text_driver);
     test_millennium_dos_resource_assignment_status(*game);
     test_millennium_dos_resource_status_prefix(*game);
     test_millennium_dos_selector_three_animation(*game);
@@ -344,6 +348,7 @@ int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::pat
     const auto gx = archive.extract_asset_by_sha256(
         "4adf9991226deab4749ac07ad637851994f57d11f6dc45f3f5ce862b5bc34c2f");
     if (!gx) throw std::runtime_error("Missing admitted energy GX media");
+    test_millennium_dos_base_occupied_gx(*game, *gx);
     test_millennium_dos_planet_after_decimal(*game, *static_data, *gx);
     test_millennium_dos_resource_panel_plan(*game, *static_data, *gx);
     test_millennium_dos_planet_info_plan(*game, *static_data, *gx);

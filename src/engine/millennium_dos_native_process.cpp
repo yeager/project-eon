@@ -1492,6 +1492,10 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_index_setup(
             && post_gx_sequence_->map_navigation && (post_gx_sequence_->energy_phase == 7
                 || post_gx_sequence_->energy_phase == 8) && post_gx_sequence_->next_instruction == 0x5b05
             && post_gx_sequence_->next_target == 0x44a6 && checkpoint.energy_direct;
+        const bool base_direct = post_gx_sequence_ && post_gx_sequence_->base_occupied_phase == 1
+            && post_gx_sequence_->map_navigation && post_gx_sequence_->cx == 0x8528
+            && post_gx_sequence_->next_instruction == 0x5b05 && post_gx_sequence_->next_target == 0x44a6
+            && checkpoint.base_direct && !checkpoint.energy_direct;
         const bool panel_geometry = post_gx_sequence_ && ((post_gx_sequence_->next_instruction == 0x7da8
                 && post_gx_sequence_->ax == 0) || (post_gx_sequence_->next_instruction == 0x7dca
                 && post_gx_sequence_->ax == 2) || (post_gx_sequence_->next_instruction == 0x7df1
@@ -1501,8 +1505,9 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_index_setup(
                 && post_gx_sequence_->ax == 5))
             && post_gx_sequence_->next_target == 0x5ac4 && post_gx_sequence_->status_panel_init_level <= 2
             && post_gx_sequence_->status_panel_init_bx;
-        if (!post_gx_sequence_ || (!panel_geometry && !energy_direct && post_gx_sequence_->next_target != 0x5b1f)
+        if (!post_gx_sequence_ || (!panel_geometry && !energy_direct && !base_direct && post_gx_sequence_->next_target != 0x5b1f)
             || (checkpoint.energy_direct != energy_direct)
+            || (checkpoint.base_direct != base_direct)
             || (post_gx_sequence_->map_planet_panel
                 && (checkpoint.energy_direct
                     || !((post_gx_sequence_->next_instruction == 0x843f && post_gx_sequence_->next_target == 0x5b1f
@@ -1518,7 +1523,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_index_setup(
             || (post_gx_sequence_->next_instruction == 0x7a99
                 && (!post_gx_sequence_->map_high_navigation || checkpoint.index < 0x38 || checkpoint.index > 0x47))
             || checkpoint.index >= 180 || checkpoint.count != 180
-            || checkpoint.scaled_offset != checkpoint.index * 6U || checkpoint.next_call != (energy_direct ? 0x5b05 : 0x5b37)
+            || checkpoint.scaled_offset != checkpoint.index * 6U || checkpoint.next_call != ((energy_direct || base_direct) ? 0x5b05 : 0x5b37)
             || checkpoint.next_target != 0x44a6)
             throw std::runtime_error("Rejected detached post-GX sequence index");
         post_gx_index_setup_ = checkpoint;
@@ -1544,6 +1549,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_record_load(
         || checkpoint.game_segment != post_gx_index_setup_->game_segment || !checkpoint.eon_owned
         || checkpoint.original_dos_observed || checkpoint.index != post_gx_index_setup_->index
         || checkpoint.energy_direct != post_gx_index_setup_->energy_direct
+        || checkpoint.base_direct != post_gx_index_setup_->base_direct
         || !checkpoint.buffer_segment || checkpoint.source_offset < 6 || !checkpoint.payload_bytes
         || (checkpoint.index == 0 && (checkpoint.source_offset != 6 || checkpoint.payload_bytes != 3433))
         || checkpoint.next_address != 0x44a9)
@@ -1559,6 +1565,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_record_render(
         || checkpoint.game_segment != post_gx_record_load_->game_segment
         || checkpoint.index != post_gx_record_load_->index || !checkpoint.eon_owned
         || checkpoint.energy_direct != post_gx_record_load_->energy_direct
+        || checkpoint.base_direct != post_gx_record_load_->base_direct
         || checkpoint.original_execution_observed || !checkpoint.decoded_segment
         || !checkpoint.planar_segment || !checkpoint.width || !checkpoint.height
         || (checkpoint.mcga ? checkpoint.plane_stride != 0
@@ -1566,7 +1573,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_record_render(
         || static_cast<unsigned>(checkpoint.plane_stride) * 4U > 0x0fa10U
         || (post_gx_record_load_->index == 0 && (checkpoint.width != 33 || checkpoint.height != 240
             || (!checkpoint.mcga && checkpoint.plane_stride != 1980)))
-        || checkpoint.next_address != (checkpoint.energy_direct ? 0x5b08 : 0x5b3a))
+        || checkpoint.next_address != ((checkpoint.energy_direct || checkpoint.base_direct) ? 0x5b08 : 0x5b3a))
         throw std::runtime_error("Rejected detached post-GX record rendering");
     post_gx_record_render_ = checkpoint;
     state_ = MillenniumDosNativeProcessState::startup_post_gx_record_rendered;
@@ -2063,6 +2070,33 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_table_loop(
 
 void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
     const MillenniumDosPostGxSequenceCheckpoint& checkpoint) {
+    if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_) {
+        const auto& prior = *post_gx_sequence_;
+        if (prior.map_navigation && prior.cx == 0x8528 && prior.next_instruction == 0x8562
+            && prior.next_target == 0x068a && checkpoint.generation == prior.generation
+            && checkpoint.game_segment == prior.game_segment && checkpoint.eon_owned
+            && !checkpoint.original_execution_observed && checkpoint.map_navigation && checkpoint.cx == prior.cx
+            && checkpoint.base_occupied_phase == 1 && checkpoint.next_instruction == 0x5b05
+            && checkpoint.next_target == 0x44a6 && checkpoint.ax < 180
+            && checkpoint.helper_segment == prior.game_segment) {
+            post_gx_sequence_ = checkpoint;
+            return;
+        }
+    }
+    if (state_ == MillenniumDosNativeProcessState::startup_post_gx_record_rendered
+        && post_gx_sequence_ && post_gx_record_render_ && post_gx_record_render_->base_direct) {
+        const auto& prior = *post_gx_sequence_;
+        if (prior.base_occupied_phase != 1 || prior.next_instruction != 0x5b05 || prior.next_target != 0x44a6
+            || post_gx_record_render_->index != prior.ax || checkpoint.generation != prior.generation
+            || checkpoint.game_segment != prior.game_segment || !checkpoint.eon_owned
+            || checkpoint.original_execution_observed || checkpoint.base_occupied_phase != 2
+            || checkpoint.next_instruction != 0x5b6c || checkpoint.next_target != 0x47c6
+            || checkpoint.ax != prior.ax || checkpoint.si != prior.si)
+            throw std::runtime_error("Rejected detached base occupied conversion");
+        post_gx_sequence_ = checkpoint;
+        state_ = MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared;
+        return;
+    }
     if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_
         && checkpoint.generation == post_gx_sequence_->generation
         && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned
@@ -2113,6 +2147,24 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned
         && !checkpoint.original_execution_observed && checkpoint.map_navigation && checkpoint.cx == 0x8528
         && checkpoint.next_instruction == 0x8562 && checkpoint.next_target == 0x068a && checkpoint.ax == 0xa8) {
+        post_gx_sequence_ = checkpoint;
+        state_ = MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared;
+        return;
+    }
+    if (((state_ == MillenniumDosNativeProcessState::startup_post_gx_ega_returned
+                && post_gx_ega_return_ && !post_gx_ega_return_->value_changed
+                && post_gx_ega_return_->next_instruction == 0x5b94 && post_gx_ega_return_->ax == 3)
+            || (state_ == MillenniumDosNativeProcessState::startup_post_gx_final_video_returned
+                && post_gx_ega_return_ && post_gx_ega_return_->value_changed
+                && post_gx_ega_return_->next_instruction == 0xd52c && post_gx_ega_return_->ax == 1
+                && post_gx_final_video_return_ && post_gx_final_video_return_->returned_ax == 0x34
+                && post_gx_final_video_return_->next_address == 0xd52b))
+        && post_gx_sequence_ && post_gx_sequence_->map_navigation && post_gx_sequence_->cx == 0x8cf9
+        && post_gx_sequence_->next_instruction == 0x8d55 && post_gx_sequence_->next_target == 0x5b1f
+        && post_gx_sequence_->ax == 0x10 && checkpoint.generation == post_gx_sequence_->generation
+        && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned
+        && !checkpoint.original_execution_observed && checkpoint.map_navigation && checkpoint.cx == 0x8cf9
+        && checkpoint.next_instruction == 0x8d67 && checkpoint.next_target == 0x5a7b && checkpoint.ax <= 2) {
         post_gx_sequence_ = checkpoint;
         state_ = MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared;
         return;
@@ -3843,6 +3895,14 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                         || (checkpoint.next_instruction == 0x8d4f && !checkpoint.next_target)))
                 || (prior.next_instruction == 0x8d18 && prior.next_target == 0x0b76
                     && checkpoint.next_instruction == 0x76e9 && checkpoint.next_target == 0x0b76));
+        const bool base_probe_detail = prior.cx == 0x8cf9
+            && ((prior.next_instruction == 0x8d4f && !prior.next_target
+                    && checkpoint.next_instruction == 0x8d55 && checkpoint.next_target == 0x5b1f
+                    && checkpoint.ax == 0x10 && !checkpoint.remaining)
+                || (prior.next_instruction == 0x8d67 && prior.next_target == 0x5a7b
+                    && ((checkpoint.next_instruction == 0x5b04 && !checkpoint.next_target
+                            && checkpoint.ax == 0x7bU + prior.ax && checkpoint.si == 0x58feU + 4U * prior.ax)
+                        || (!prior.ax && checkpoint.next_instruction == 0x8d6a && checkpoint.next_target == 0x9462))));
         const bool base_empty_slot = prior.map_navigation && prior.cx == 0x8528
             && prior.next_instruction == 0x8562 && prior.next_target == 0x068a && prior.ax >= 0xa8 && prior.ax <= 0xaf
             && (prior.ax == 0xa8 || prior.remaining == 0xb0U - prior.ax)
@@ -3928,7 +3988,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 || (prior.next_instruction == 0x7a89 && !prior.next_target
                     && ((checkpoint.next_instruction == 0x7a99 && checkpoint.next_target == 0x5b1f)
                         || (checkpoint.next_instruction == 0x7a9c && !checkpoint.next_target))));
-        if (base_probe_click || base_empty_slot || base_slot_loop || base_release || base_view_entry || research_panel_entry || research_list_entry || analysis_entry || energy_entry || planet_entry || resource_entry || energy_transition || entered || selected || dispatched || released || returned || panel_return || high_entry || high_return) {
+        if (base_probe_click || base_probe_detail || base_empty_slot || base_slot_loop || base_release || base_view_entry || research_panel_entry || research_list_entry || analysis_entry || energy_entry || planet_entry || resource_entry || energy_transition || entered || selected || dispatched || released || returned || panel_return || high_entry || high_return) {
             post_gx_sequence_ = checkpoint;
             return;
         }

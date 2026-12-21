@@ -3,6 +3,7 @@
 #include "engine/runtime_host.hpp"
 #include "engine/deuteros_amiga_production_indexed_layout_graphics_eon.hpp"
 #include <algorithm>
+#include <map>
 #include <stdexcept>
 
 namespace eon::test {
@@ -107,6 +108,57 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host) {
         if (localized) for (const auto& cell : localized->text_overlays) observed += " [" + cell.utf8 + "]";
         throw std::runtime_error("Production order Swedish status is incomplete:" + observed);
     }
+    const auto initial_progress = word(0x19dc8);
+    const auto initial_fraction = word(0x19dca) & 0xffU;
+    const auto initial_counter = word(0x19daa) & 0xffU;
+    send(Kind::mouse_motion, 8, 64);
+    send(Kind::mouse_button_down, 8, 64);
+    send(Kind::mouse_button_up, 8, 64);
+    send(Kind::mouse_motion, 32, 24);
+    send(Kind::mouse_button_down, 32, 24);
+    const auto time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!time || !time->native_callback_action_wait || time->native_production_entry)
+        throw std::runtime_error("Production order Time reentry unavailable");
+    bool advanced = false, produced = false;
+    std::map<std::uint32_t, unsigned> stops;
+    unsigned clock_status = 0;
+    for (unsigned turn = 0; turn < 300; ++turn) {
+        for (unsigned pulse = 0; pulse < 64; ++pulse) {
+            const auto tick = host.tick_deuteros_amiga_vblank(generation);
+            if (tick.title_clock_status_applied) {
+                ++clock_status;
+                ++stops[tick.stop_before_address];
+            }
+            if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                throw std::runtime_error("Production VBL: " + tick.error);
+        }
+        const auto progress = word(0x19dc8);
+        advanced |= progress != initial_progress || (word(0x19dca) & 0xffU) != initial_fraction;
+        if ((word(0x19daa) & 0xffU) != initial_counter) { produced = true; break; }
+        send(Kind::mouse_button_up, 32, 24);
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
+        send(Kind::mouse_button_up, 32, 24);
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
+    }
+    std::string observed_stops;
+    for (const auto& [address, count] : stops)
+        observed_stops += " " + std::to_string(address) + "=" + std::to_string(count);
+    if (!advanced || !produced || word(0x19dc8) != 0 || word(0x19dc6) != 2
+        || (word(0x19daa) & 0xffU) != initial_counter + 1U
+        || (word(0x19dee) & 0x0fU) != 0)
+        throw std::runtime_error("Production order did not complete its first unit: advanced="
+            + std::to_string(advanced) + " produced=" + std::to_string(produced)
+            + " progress=" + std::to_string(word(0x19dc8))
+            + " fraction=" + std::to_string(word(0x19dca) & 0xffU)
+            + " counter=" + std::to_string(word(0x19daa) & 0xffU)
+            + " team=" + std::to_string(word(0x19dc6))
+            + " packed=" + std::to_string(word(0x19dee))
+            + " clock-status=" + std::to_string(clock_status) + " stops=" + observed_stops
+            + " mode=" + std::to_string(word(0x22d34))
+            + " effort/fraction=" + std::to_string(word(0x19dca))
+            + " countdown=" + std::to_string(word(0x1c396)));
 }
 
 } // namespace eon::test
