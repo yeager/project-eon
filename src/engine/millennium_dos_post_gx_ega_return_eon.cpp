@@ -2,6 +2,7 @@
 
 #include "data/sha256.hpp"
 #include "engine/millennium_dos_map_high_gx_geometry.hpp"
+#include "engine/millennium_dos_base_status_gx.hpp"
 #include "engine/millennium_dos_energy_gx.hpp"
 
 namespace eon {
@@ -10,7 +11,7 @@ MillenniumDosPostGxEgaReturnResult MillenniumDosPostGxEgaReturnEon::execute(
     const std::span<const std::uint8_t> game, const std::span<const std::uint8_t> driver,
     const MillenniumDosPostGxEgaCopyCheckpoint& copy, const NativeRuntimeMemory& memory) {
     MillenniumDosPostGxEgaReturnResult result;
-    const auto high = millennium_dos_map_high_gx_geometry(copy.index);
+    const auto high = millennium_dos_map_or_base_status_gx_geometry(copy.index);
     const auto energy = millennium_dos_energy_gx_geometry(copy.index);
     const auto reject = [&result](const char* error) { result.error = error; return result; };
     if (!copy.generation || !copy.game_segment || !copy.driver_segment || !copy.eon_owned

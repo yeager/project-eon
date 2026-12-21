@@ -21037,3 +21037,18 @@ modified instruction.
 - 2200AD.EXE [$8603,$8606), file offset 0x8503, SHA-256 3209fe650f3489dc09080a1466fdf741a5d2aaaf2ad47adb44f2488840706185.
 - 2200AD.EXE [$a1a2,$a1cb), file offset 0xa0a2, SHA-256 2ad19f9d6f1388d00aff23a8201ae0ca954a233ba3b4d15fad18245445108ef0.
 - 2200AD.EXE [$a19e,$a1a0), file offset 0xa09e, initial word zero, SHA-256 96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7.
+
+### Millennium DOS base status EGA graphic
+
+The $a1cb/$a1bf callers use ordinary $55b0 descriptors for indices $8b
+and $6c. Both position at (96,36); the type-2 records have 123/124 rows
+and 128 columns respectively. The EGA path uses the existing record,
+planar conversion and driver copy services. The subsequent $a1cb/$a1bf
+caller continuation remains unowned. MCGA is not admitted by this path.
+The focused test covers index selection and descriptor rejection, with
+explicit EGA directory state.
+
+- 2200AD.EXE [$58f2,$58f8), file offset 0x57f2, SHA-256 aa430a7cad62b8b0db4eb4c8c455d8c77032605e721dee1f6f779bef4b7e6d89.
+- 2200AD.EXE [$5838,$583e), file offset 0x5738, SHA-256 aa430a7cad62b8b0db4eb4c8c455d8c77032605e721dee1f6f779bef4b7e6d89.
+- GX.LIB [0x48d8f,0x48dab), header SHA-256 73d42fcc7de7dc952ba4cd1a77e2f53470271c414930405c26b50aacb57e9497.
+- GX.LIB [0x34f8e,0x34faa), header SHA-256 26c281f7d39210b507368fdbd79edb321da5578298faaf5dc2b6217176df20c0.

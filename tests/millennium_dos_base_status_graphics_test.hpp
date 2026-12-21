@@ -2,6 +2,8 @@
 
 #include "engine/millennium_dos_base_status_graphics.hpp"
 #include "engine/millennium_dos_base_status_fields.hpp"
+#include "engine/millennium_dos_base_status_gx.hpp"
+#include "engine/millennium_dos_post_gx_index_setup_eon.hpp"
 #include "engine/millennium_dos_base_status_animation.hpp"
 #include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
 #include <cassert>
@@ -107,6 +109,27 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
         NativeRuntimeByteOrder::little_endian, 0}}};
     assert(damaged.apply(damaged_code).accepted);
     assert(!begin_millennium_dos_base_status_animation(game, damaged, fields.checkpoint).accepted);
+    auto gx_memory = guarded;
+    NativeRuntimeEffectBatch gx_fixture{"base-status-gx-directory", true, {
+        {1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x105c}, MemoryTransferElementWidth::word,
+            NativeRuntimeByteOrder::little_endian, 180},
+        {2, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x55ae}, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian, 0}}};
+    assert(gx_memory.apply(gx_fixture).accepted);
+    const auto ordinary = MillenniumDosPostGxIndexSetupEon::execute_sequence(game, animation.checkpoint, gx_memory);
+    const auto alternate = MillenniumDosPostGxIndexSetupEon::execute_sequence(game, animated.checkpoint, gx_memory);
+    assert(ordinary.accepted && ordinary.checkpoint.index == 0x8b && ordinary.checkpoint.scaled_offset == 0x342);
+    assert(alternate.accepted && alternate.checkpoint.index == 0x6c && alternate.checkpoint.scaled_offset == 0x288);
+    assert(millennium_dos_base_status_gx_geometry(0x8b)->plane_stride() == 3936);
+    assert(millennium_dos_base_status_gx_geometry(0x6c)->plane_stride() == 3968);
+    assert(!millennium_dos_base_status_gx_geometry(0x8a));
+    auto invalid_gx = animation.checkpoint; ++invalid_gx.cx;
+    assert(!MillenniumDosPostGxIndexSetupEon::execute_sequence(game, invalid_gx, gx_memory).accepted);
+    NativeRuntimeEffectBatch corrupt_gx{"base-status-gx-descriptor", true, {{1,
+        {NativeRuntimeAddressSpace::dos_segmented, cs, 0x58f2}, MemoryTransferElementWidth::byte,
+        NativeRuntimeByteOrder::little_endian, 0}}};
+    assert(gx_memory.apply(corrupt_gx).accepted);
+    assert(!MillenniumDosPostGxIndexSetupEon::execute_sequence(game, animation.checkpoint, gx_memory).accepted);
     auto wrong_fields = result.checkpoint; ++wrong_fields.cx;
     assert(!render_millennium_dos_base_status_fields(game, driver, fields_memory, *result.vga, ds, wrong_fields).accepted);
     auto detached = prior; ++detached.cx;

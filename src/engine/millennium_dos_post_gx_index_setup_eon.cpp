@@ -1,4 +1,5 @@
 #include "engine/millennium_dos_post_gx_index_setup_eon.hpp"
+#include "engine/millennium_dos_base_status_gx.hpp"
 #include "engine/millennium_dos_post_gx_table_call_eon.hpp"
 
 #include "data/sha256.hpp"
@@ -102,6 +103,32 @@ MillenniumDosPostGxIndexSetupResult MillenniumDosPostGxIndexSetupEon::execute_se
         out.index = previous.ax; out.count = 180;
         out.scaled_offset = static_cast<std::uint16_t>(previous.ax * 6U);
         out.next_call = 0x5b05; out.energy_direct = true;
+        result.accepted = true; return result;
+    }
+    if (previous.map_navigation && previous.cx == 0x85d4
+        && (previous.next_instruction == 0xa1cb || previous.next_instruction == 0xa1bf)
+        && previous.next_target == 0x5b1f && !previous.remaining && !previous.stream_call_depth
+        && ((previous.next_instruction == 0xa1cb && previous.ax == 0x8b)
+            || (previous.next_instruction == 0xa1bf && previous.ax == 0x6c))) {
+        const auto geometry = millennium_dos_base_status_gx_geometry(previous.ax);
+        const auto read = [&](std::uint16_t at) { return memory.read_dos_owned_byte(previous.game_segment, at); };
+        if (!geometry || !previous.generation || !previous.game_segment || !previous.eon_owned
+            || previous.original_execution_observed || game.size() != 54391 || to_hex(sha256(game))
+                != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") {
+            result.error = "Base status GX lacks its admitted caller"; return result;
+        }
+        for (const auto& [start, count] : {std::pair{0xa1a2U, 0x29U}, {0x5b1fU, 27U},
+                {0x55b0U + previous.ax * 6U, 6U}})
+            for (unsigned i = 0; i < count; ++i)
+                if (read(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) {
+                    result.error = "Base status GX caller or descriptor differs from the admitted image"; return result;
+                }
+        if (read(0x55ae) != 0 || read(0xda05) != 4 || read(0x105c) != 180 || read(0x105d) != 0) {
+            result.error = "Base status GX requires the owned EGA descriptor and directory"; return result;
+        }
+        auto& out = result.checkpoint;
+        out.generation = previous.generation; out.game_segment = previous.game_segment;
+        out.index = previous.ax; out.count = 180; out.scaled_offset = previous.ax * 6U;
         result.accepted = true; return result;
     }
     const bool panel_geometry = ((previous.next_instruction == 0x7da8 && previous.ax == 0)

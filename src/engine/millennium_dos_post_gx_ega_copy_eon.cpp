@@ -1,6 +1,7 @@
 #include "engine/millennium_dos_post_gx_ega_copy_eon.hpp"
 #include "engine/millennium_dos_ega_aligned_sprite_ports.hpp"
 #include "engine/millennium_dos_map_high_gx_geometry.hpp"
+#include "engine/millennium_dos_base_status_gx.hpp"
 
 #include "data/sha256.hpp"
 #include <bit>
@@ -231,7 +232,7 @@ MillenniumDosPostGxEgaCopyResult MillenniumDosPostGxEgaCopyEon::execute(
             first_width, prepared.source_segment, prepared.width_groups, flags, flags, plane_mask,
             alignment.first_mask_write->value, alignment.second_mask_write->value);
         const auto configured = setup.outcome();
-        const auto high = millennium_dos_map_high_gx_geometry(render.index);
+        const auto high = millennium_dos_map_or_base_status_gx_geometry(render.index);
         const auto expected_edge = high && high->trailing_mask()
             ? static_cast<std::uint8_t>(0xffU << (8U - 2U * (high->columns & 3U))) : std::uint8_t{0};
         const bool map_edge = expected_edge && configured.second_mask == expected_edge

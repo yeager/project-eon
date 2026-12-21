@@ -1,6 +1,7 @@
 #include "engine/millennium_dos_native_process.hpp"
 #include "data/sha256.hpp"
 #include "engine/millennium_dos_map_high_gx_geometry.hpp"
+#include "engine/millennium_dos_base_status_gx.hpp"
 #include "engine/millennium_dos_energy_gx.hpp"
 #include "engine/millennium_dos_planet_info_render.hpp"
 #include "engine/millennium_dos_secondary_transition.hpp"
@@ -1757,7 +1758,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sprite_copy(
 
 void MillenniumDosNativeProcess::commit_eon_post_gx_ega_copy(
     const MillenniumDosPostGxEgaCopyCheckpoint& checkpoint) {
-    const auto high = millennium_dos_map_high_gx_geometry(checkpoint.index);
+    const auto high = millennium_dos_map_or_base_status_gx_geometry(checkpoint.index);
     const auto energy = post_gx_record_render_ && post_gx_record_render_->energy_direct
         ? millennium_dos_energy_gx_geometry(checkpoint.index) : std::nullopt;
     const auto* unaligned = post_gx_ega_bridge_ && post_gx_ega_bridge_->sprite_unaligned

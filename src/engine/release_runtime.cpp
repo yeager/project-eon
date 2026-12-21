@@ -12167,6 +12167,14 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         return result;
                     }
                     if (process->state == MillenniumDosNativeProcessState::startup_post_gx_ega_returned) {
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->cx == 0x85d4
+                            && process->post_gx_sequence->next_target == 0x5b1f
+                            && ((process->post_gx_sequence->next_instruction == 0xa1cb && process->post_gx_sequence->ax == 0x8b)
+                                || (process->post_gx_sequence->next_instruction == 0xa1bf && process->post_gx_sequence->ax == 0x6c))) {
+                            // $a1cb/$a1bf continuation is still unowned after the GX return.
+                            result.boundary_reached = true; return result;
+                        }
                         if (process->post_gx_sequence && process->post_gx_ega_return && native_runtime_memory_
                             && active_media_ && process->post_gx_sequence->cx == 0x8cf9
                             && process->post_gx_sequence->base_occupied_phase == 1) {
@@ -21293,6 +21301,12 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Post-GX sequence index lacks admitted game"; return result; }
                             const auto& sequence = *process->post_gx_sequence;
+                            if (sequence.map_navigation && sequence.cx == 0x85d4
+                                && (sequence.next_instruction == 0xa1cb || sequence.next_instruction == 0xa1bf)
+                                && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xda05) == 1) {
+                                // The MCGA status copy remains a separate boundary.
+                                result.boundary_reached = true; return result;
+                            }
                             MillenniumDosPostGxIndexSetupResult index;
                             if (sequence.map_research_panel && sequence.next_instruction == 0x7fb6) {
                                 index = prepare_millennium_dos_research_panel_gx(*game, *native_runtime_memory_,

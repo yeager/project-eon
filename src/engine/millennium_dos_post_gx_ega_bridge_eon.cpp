@@ -2,6 +2,7 @@
 
 #include "data/sha256.hpp"
 #include "engine/millennium_dos_map_high_gx_geometry.hpp"
+#include "engine/millennium_dos_base_status_gx.hpp"
 #include "engine/millennium_dos_energy_gx.hpp"
 #include "engine/millennium_dos_post_gx_table_call_eon.hpp"
 
@@ -24,7 +25,7 @@ MillenniumDosPostGxEgaBridgeResult MillenniumDosPostGxEgaBridgeEon::execute(
     const MillenniumDosPostGxRecordRenderCheckpoint& render,
     const MillenniumDosParagraphAllocation& scratch, const NativeRuntimeMemory& memory) {
     MillenniumDosPostGxEgaBridgeResult result;
-    const auto high = millennium_dos_map_high_gx_geometry(caller.index);
+    const auto high = millennium_dos_map_or_base_status_gx_geometry(caller.index);
     const bool probe = render.base_direct && (caller.index == 0x7c || caller.index == 0x7d);
     const auto energy = caller.energy_direct ? millennium_dos_energy_gx_geometry(caller.index) : std::nullopt;
     const auto reject = [&result](const char* reason) { result.error = reason; return result; };
