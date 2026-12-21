@@ -32,7 +32,7 @@ advance_deuteros_amiga_training_control_dispatch(
         || button.host_event_count <= selection.host_event_count || button.stop_before_address != 0x22354
         || !(button.input_word & 1U) || button.pointer_x != selection.mouse_x || button.pointer_y != selection.mouse_y
         || hit->index != selection.hit.index || hit->identity != selection.hit.identity
-        || (hit->slot == 0
+        || (hit->slot % 2U == 0
             ? !(highlight.source == 0x1c98b || highlight.source == 0x1c9cb || highlight.source == 0x1c9c3)
             : !(highlight.source == 0x1c99a || highlight.source == 0x1c9da || highlight.source == 0x1c9d3))
         || read(memory, 0x22292, 4) != hit->identity || read(memory, 0x2229e, 2) != hit->index

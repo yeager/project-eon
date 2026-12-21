@@ -1,0 +1,104 @@
+#include "engine/deuteros_atari_game_ram_vbl.hpp"
+#include "engine/deuteros_atari_startup_entry.hpp"
+#include "data/zip_archive.hpp"
+#include <cassert>
+#include <filesystem>
+
+int main(int argc, char** argv) {
+    // Independent 68000 source-prefix oracle also exercises expiry and
+    // byte underflow. These are synthetic inputs to the bounded arithmetic.
+    constexpr auto normal = eon::AtariReloadVblPrefix::countdown(0x0505);
+    constexpr auto expiry = eon::AtariReloadVblPrefix::countdown(0x0501);
+    constexpr auto underflow = eon::AtariReloadVblPrefix::countdown(0);
+    static_assert(normal.d1_low==0x0504 && !normal.expiry && !normal.x_flag);
+    static_assert(expiry.d1_low==0x0505 && expiry.expiry && !expiry.x_flag);
+    static_assert(underflow.d1_low==0x00ff && !underflow.expiry && underflow.x_flag);
+    if (argc != 3 || !std::filesystem::exists(argv[1]) || !std::filesystem::exists(argv[2])) return 77;
+    const auto d1 = eon::extract_verified_asset_by_sha256(argv[1],
+        "a9318feb83ff34b79f5a5ea1e5ffcb45828e4432ac75a859f55c3de97d724c93",
+        "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee");
+    const auto d2 = eon::extract_verified_asset_by_sha256(argv[2],
+        "7842adb599dbc4cf79827e31e912740f259af45718c124d5806e1c8860f2253d",
+        "5501ce3fd79c9b37cf695692a8012267db23dacd8a2cc64c0c7b7e4305971193");
+    assert(d1 && d2);
+    const eon::AtariPostWaitExit exit{9,4,0x1000,1,0x1e00,0,0x80,0,{}};
+    const auto reload = eon::reload_atari_post_wait_intro(*d1,exit,0xb000,0x71100);
+    assert(reload);
+    auto invalid = *reload;
+    invalid.intro[0] ^= 1;
+    assert(!eon::AtariReloadRam::from_cold_reload(*d1,invalid,0x800,0));
+    assert(!eon::AtariReloadRam::from_cold_reload(*d1,*reload,0xb000,0));
+    for (unsigned selection=1; selection<=3; ++selection) {
+        auto ram = eon::AtariReloadRam::from_cold_reload(*d1,*reload,0x800,0x12345678);
+        assert(ram && ram->generation()==9);
+        assert(!ram->read(0x3000,1) && !ram->read(0x71100,1));
+        assert(!ram->read(0xfffff,2) && !ram->read(UINT32_MAX,1));
+        assert(!eon::AtariReloadVblPrefix::install_from_source(*ram));
+        const auto machine = eon::AtariReloadMenuMachine::from_initial_loader(
+            *d1,0xb000,0x71100,0,eon::AtariRamConfiguration::one_mebibyte());
+        assert(machine);
+        auto menu = eon::AtariReloadMenuContinuation::begin(*d1,*reload,*machine);
+        assert(menu);
+        menu->menu().poll();
+        menu->menu().set_number_make(selection+1);
+        menu->menu().poll();
+        assert(menu->menu().selection()==selection && menu->begin_choice());
+        assert(menu->select_disk2(*d2));
+        assert(!menu->poll_disk_key(false));
+        const auto load = menu->poll_disk_key(true);
+        assert(load);
+        auto corrupt = *load;
+        corrupt.graphics_c8000[0] ^= 1;
+        assert(!eon::AtariReloadMediaProjection::apply_menu(*ram,*d1,*d2,corrupt));
+        assert(!ram->read(0xc8000,1));
+        assert(!eon::AtariReloadMediaProjection::apply_graphics(*ram,*d2,*load));
+        assert(eon::AtariReloadMediaProjection::apply_menu(*ram,*d1,*d2,*load));
+        assert(!ram->read(0x13000,1) && !ram->read(0x25dc,4));
+        assert(!eon::AtariReloadMediaProjection::apply_menu(*ram,*d1,*d2,*load));
+        assert(eon::AtariReloadVblPrefix::install_from_source(*ram));
+        assert(!eon::AtariReloadVblPrefix::deliver(*ram));
+        auto wrong_selection = *load;
+        wrong_selection.selection = selection == 1 ? 2 : 1;
+        assert(!eon::AtariReloadMediaProjection::apply_graphics(*ram,*d2,wrong_selection));
+        assert(eon::AtariReloadMediaProjection::apply_graphics(*ram,*d2,*load));
+        assert(!eon::AtariReloadMediaProjection::apply_graphics(*ram,*d2,*load));
+        const auto small_ram = eon::AtariRamConfiguration::from_register(0);
+        assert(small_ram && !eon::AtariStartupEntryProjection::project(*ram,*small_ram));
+        assert(!ram->read(0x25dc,4) && !ram->read(0x1e89a,4));
+        const auto entry = eon::AtariStartupEntryProjection::project(
+            *ram,eon::AtariRamConfiguration::one_mebibyte());
+        assert(entry && entry->next_pc==0x171be && entry->d0==0xc004d && entry->d1==0x80000);
+        const auto workspace = *ram->read(0x25dc,4);
+        const auto destination = *ram->read(0x1e89a,4);
+        assert(workspace[0]==0 && workspace[1]==0x0c && workspace[2]==0x80 && workspace[3]==0);
+        assert(destination[0]==0 && destination[1]==8 && destination[2]==0 && destination[3]==0);
+        assert(!eon::AtariStartupEntryProjection::project(
+            *ram,eon::AtariRamConfiguration::one_mebibyte()));
+        assert(eon::to_hex(eon::sha256(*ram->read(0xc8000,0x21c00))) ==
+            "f2ac88817dfba2ecdabc68687e3feabca159f19950fdd7159a13dd47bd5dae84");
+        assert(eon::to_hex(eon::sha256(*ram->read(0xe9c00,0xf400))) ==
+            "2048800f50f02b1bd505a5572ef9d0e4730bdaaa5a26b2f2b4fe23fc8f08c371");
+        if (selection != 1) {
+            const auto image = ram->read(0x144cc,0x2880);
+            const auto language = ram->read(0x65cc8,0x700);
+            assert(image && language && std::equal(image->begin(),image->end(),load->image_144cc.begin())
+                && std::equal(language->begin(),language->end(),load->language_65cc8.begin()));
+            assert(ram->read(0x69400,0x1200));
+        } else assert(!ram->read(0x69600,1));
+        assert(!eon::AtariReloadVblPrefix::install_from_source(*ram));
+        const auto queue = *ram->read(0x800,4);
+        assert(queue[0]==0 && queue[1]==1 && queue[2]==0x88 && queue[3]==0x98);
+        const auto saved_clock = *ram->read(0x18844,4);
+        assert(saved_clock[0]==0x12 && saved_clock[1]==0x34
+            && saved_clock[2]==0x56 && saved_clock[3]==0x78);
+        const auto receipt = eon::AtariReloadVblPrefix::deliver(*ram);
+        assert(receipt && receipt->next_pc==0x188f4 && receipt->a1==0x18860
+            && receipt->d1_low==0x0504 && !receipt->palette_ffff825c
+            && receipt->x_flag==0 && receipt->nzvc==0);
+        const auto clock = *ram->read(0x18850,4);
+        const auto countdown = *ram->read(0x18860,2);
+        assert(clock[0]==0 && clock[1]==0 && clock[2]==0 && clock[3]==4);
+        assert(countdown[0]==5 && countdown[1]==4 && (*ram->read(0x18896,1))[0]==1);
+        assert(!eon::AtariReloadVblPrefix::deliver(*ram)); // $185da remains pending.
+    }
+}

@@ -27,7 +27,8 @@ advance_deuteros_amiga_training_adjustment_release(
     DeuterosAmigaTrainingAdjustmentReleaseEonResult result;
     const auto hit = resolve_deuteros_amiga_training_control(memory, selection.mouse_x, selection.mouse_y);
     const auto input = read(memory, 0x1ffd4, 2);
-    const auto resource = read(memory, 0x19d54, 4), value = read(memory, 0x19d5a, 2);
+    const auto resource = read(memory, 0x19d54, 4);
+    const auto value = hit ? read(memory, 0x19d5aU + 2U * (hit->slot / 2U), 2) : std::nullopt;
     if (!selection.accepted || !selection.eon_applied || selection.original_execution_observed
         || !selection.generation || !hit || hit->identity != selection.hit.identity
         || hit->index != selection.hit.index || hit->target != selection.hit.target
@@ -47,7 +48,7 @@ advance_deuteros_amiga_training_adjustment_release(
         || event.kind != DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_up
         || event.mouse_button != 1 || event.repeated || !input || (*input & 1U)
         || read(memory, 0x22292, 4) != hit->identity || read(memory, 0x2229e, 2) != hit->index
-        || !resource || (*resource & 0xffffU) != redraw.values[0] || !value || *value != redraw.values[1]
+        || !resource || (*resource & 0xffffU) != redraw.values[0] || !value || *value != redraw.values[1U + hit->slot / 2U]
         || read(memory, 0x1f974, 4) != redraw.cursor_after
         || !matches(memory, 0x242ca, 6, "7850f5fc55d64e103e125d633c44fe4beaa1fa521b6fdd3108ad96092d2336ad")
         || !matches(memory, 0x24328, 0x16, "453c1955b7ec1a9f8af225f667b466458560110febd9829d1945f76dd070efe4")

@@ -24,7 +24,8 @@ struct DeuterosAmigaCallbackButtonPrefixEonResult {
 advance_deuteros_amiga_callback_button_prefix_owned(
     std::uint64_t generation, std::uint32_t stop_before_address,
     std::uint64_t host_event_count, NativeRuntimeMemory& memory,
-    bool research_descriptor_coordinates = false, bool production_coordinates = false) {
+    bool research_descriptor_coordinates = false, bool production_coordinates = false,
+    bool training_coordinates = false) {
     DeuterosAmigaCallbackButtonPrefixEonResult result;
     const auto digest = [&memory](std::uint32_t address, std::size_t count) -> std::string {
         const auto bytes = memory.read_linear_range(address, count);
@@ -45,10 +46,14 @@ advance_deuteros_amiga_callback_button_prefix_owned(
     const bool production_position = production_coordinates && !research_descriptor_coordinates && x && y
         && *x >= 336 && *x < 384 && *y >= 163 && *y < 179 && read(0x222b2, 4) == 0x2165c
         && read(0x22d34, 2) == 4 && read(0x22292, 4) == 173 && read(0x2229e, 2) == 60;
-    const bool viewport_position = !research_descriptor_coordinates && !production_coordinates
+    const bool training_position = training_coordinates && !research_descriptor_coordinates && !production_coordinates
+        && x && y && *x >= 398 && *x < 462 && *y >= 120 && *y < 136
+        && read(0x222b2, 4) == 0x215b6
+        && (read(0x2229e, 2) == 25 || read(0x2229e, 2) == 26);
+    const bool viewport_position = !research_descriptor_coordinates && !production_coordinates && !training_coordinates
         && x && y && *x < 320 && *y < 200;
     if (!generation || stop_before_address != 0x222cc || !host_event_count
-        || !input || !(*input & 1U) || (!descriptor_position && !viewport_position && !production_position)) {
+        || !input || !(*input & 1U) || (!descriptor_position && !viewport_position && !production_position && !training_position)) {
         result.error = "Deuteros left-button prefix lacks owned input or coordinates";
         return result;
     }

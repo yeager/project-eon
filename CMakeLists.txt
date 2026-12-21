@@ -1057,6 +1057,20 @@ if(BUILD_TESTING)
         "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip"
         "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 2 of 2).zip")
     set_tests_properties(deuteros-atari-post-wait-menu PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-game-ram-vbl-test
+        tests/deuteros_atari_game_ram_vbl_test.cpp
+        src/data/deuteros_atari_boot.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-game-ram-vbl-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-game-ram-vbl-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-game-ram-vbl-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-game-ram-vbl-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-game-ram-vbl COMMAND eon-deuteros-atari-game-ram-vbl-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip"
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 2 of 2).zip")
+    set_tests_properties(deuteros-atari-game-ram-vbl PROPERTIES SKIP_RETURN_CODE 77)
     add_executable(eon-deuteros-atari-psg-control-test
         tests/deuteros_atari_psg_control_test.cpp
         src/data/deuteros_atari_boot.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
@@ -1549,6 +1563,13 @@ if(BUILD_TESTING)
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
             SKIP_RETURN_CODE 77
             TIMEOUT 240)
+        add_test(NAME deuteros-amiga-second-queue-real-media
+            COMMAND eon-native-tests --deuteros-amiga-second-queue
+                "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(deuteros-amiga-second-queue-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 360)
         add_test(NAME deuteros-amiga-worker-scenario-real-media
             COMMAND eon-native-tests --deuteros-amiga-worker-scenario
                 "${EON_DIRECT_DATA_DIR}")
@@ -1730,13 +1751,16 @@ if(BUILD_TESTING)
         target_include_directories(eon-millennium-colony-allocation-tests PRIVATE src)
         target_link_libraries(eon-millennium-colony-allocation-tests PRIVATE ZLIB::ZLIB)
         if(MSVC)
-            target_compile_options(eon-millennium-colony-allocation-tests PRIVATE /UNDEBUG /Gy)
+            target_compile_options(eon-millennium-colony-allocation-tests PRIVATE /UNDEBUG)
+            target_compile_options(eon-millennium-colony-allocation-tests PRIVATE /Gy)
             target_link_options(eon-millennium-colony-allocation-tests PRIVATE /OPT:REF)
         elseif(APPLE)
-            target_compile_options(eon-millennium-colony-allocation-tests PRIVATE -UNDEBUG -ffunction-sections -fdata-sections)
+            target_compile_options(eon-millennium-colony-allocation-tests PRIVATE -UNDEBUG)
+            target_compile_options(eon-millennium-colony-allocation-tests PRIVATE -ffunction-sections -fdata-sections)
             target_link_options(eon-millennium-colony-allocation-tests PRIVATE -Wl,-dead_strip)
         else()
-            target_compile_options(eon-millennium-colony-allocation-tests PRIVATE -UNDEBUG -ffunction-sections -fdata-sections)
+            target_compile_options(eon-millennium-colony-allocation-tests PRIVATE -UNDEBUG)
+            target_compile_options(eon-millennium-colony-allocation-tests PRIVATE -ffunction-sections -fdata-sections)
             target_link_options(eon-millennium-colony-allocation-tests PRIVATE -Wl,--gc-sections)
         endif()
         add_test(NAME millennium-dos-colony-allocation-real-media

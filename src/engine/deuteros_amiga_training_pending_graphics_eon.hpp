@@ -16,8 +16,7 @@ namespace eon {
     if (!dispatch.accepted || dispatch.original_execution_observed || dispatch.mode != 1
         || dispatch.target != 0x2423c || !deuteros_released_training_call_valid(call)
         || call.generation != graphics.generation || graphics.display_byte_count != 0x7d00
-        || read(memory, 0x2e432, 1) != 3 || read(memory, 0x2e433, 1) != 0
-        || read(memory, 0x2e434, 1) != 0 || read(memory, 0x1f168, 4) != graphics.display_base
+        || read(memory, 0x1f168, 4) != graphics.display_base
         || read(memory, 0x413a4, 2) != 11
         || !matches(memory, 0x2e438, 0x128, "3dba1865e34b0e32f21cbb4f4732a51ace2e06b53420e70e65c71d87998804a2")
         || !matches(memory, 0x41bb4, 0xbe, "178f8da539c39647891d5a3c6c102f208446872a4b3f363e3eb8e47267bc8e8f")
@@ -27,6 +26,9 @@ namespace eon {
         || !matches(memory, 0x41faa, 0x50, "6b968a4e9f0d51b39ca29c82fe4ca6ba1a23d1951e059ab2cdadaa84391789aa")
         || !matches(memory, 0x3fbf8, 0xb8, "a2301bf08c6c1c5615368687c620f17293d3f148e19934092854762ca91507b2"))
         return false;
+    const auto flags = memory.read_linear_range(0x2e432, 3);
+    if (!flags || (*flags)[0] > 3 || (*flags)[1] > 3 || (*flags)[2] > 3
+        || !(((*flags)[0] | (*flags)[1] | (*flags)[2]) & 1U)) return false;
     constexpr std::array<std::uint32_t, 7> addresses{
         0x4915e, 0x4a6f4, 0x4abbe, 0x4b0bc, 0x4b5de, 0x4bb96, 0x4c14e};
     constexpr std::array<std::uint32_t, 7> lengths{5526, 1226, 1278, 1314, 1464, 1464, 1466};
@@ -162,7 +164,7 @@ namespace eon {
                 if (!memory.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, dest})) return false;
                 add(dest, W::byte, scratch[plane * 0x1a40U + row * 56U + col]);
             }
-    add(0x2e432, W::byte, 2);
+    for (unsigned i = 0; i < 3; ++i) add(0x2e432U + i, W::byte, (*flags)[i] & 2U);
     add(0x2e436, W::byte, 1);
     add(0x410c8, W::word, 12); add(0x410ca, W::word, 0x804e);
     add(0x410cc, W::word, 3); add(0x410ce, W::word, 78);

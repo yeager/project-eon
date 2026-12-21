@@ -30,7 +30,8 @@ advance_deuteros_amiga_training_no_change_return(
         || !hit || hit->identity != selection.hit.identity || hit->index != selection.hit.index
         || read(memory, 0x22292, 4) != hit->identity || read(memory, 0x2229e, 2) != hit->index
         || read(memory, 0x19d54, 4) != adjustment.resource_after
-        || read(memory, 0x19d5a, 2) != adjustment.value_after
+        || adjustment.field_index > 1
+        || read(memory, 0x19d5aU + 2U * adjustment.field_index, 2) != adjustment.value_after
         || adjustment.resource_before != adjustment.resource_after
         || adjustment.value_before != adjustment.value_after || !pointer
         || !matches(memory, 0x22390, 0x20, "479838769621748ec45bd2a000947350f2d0bae0fcb21128649a7d48b238f58d")

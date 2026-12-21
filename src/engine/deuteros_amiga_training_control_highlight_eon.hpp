@@ -76,7 +76,7 @@ advance_deuteros_amiga_training_control_highlight(
     const auto offset = read(memory, table, 2);
     const Profile* profile = nullptr;
     for (const auto& bank : profiles) {
-        const auto& candidate = bank[hit->slot];
+        const auto& candidate = bank[hit->slot % 2U];
         if (offset && static_cast<std::int64_t>(0x1c482) + static_cast<std::int16_t>(*offset) == candidate.source
             && matches(memory, table, 2, candidate.table_hash)
             && matches(memory, candidate.source, candidate.length + 1U, candidate.text_hash)) {
@@ -94,7 +94,7 @@ advance_deuteros_amiga_training_control_highlight(
             const auto resolved = static_cast<std::int64_t>(0x1c482) + static_cast<std::int16_t>(*offset);
             if (resolved >= 0 && resolved <= 0xffffff - 16)
                 result.error += ", stream=" + std::to_string(resolved) + ", sha="
-                    + digest(static_cast<std::uint32_t>(resolved), hit->slot == 0 ? 16U : 9U);
+                    + digest(static_cast<std::uint32_t>(resolved), hit->slot % 2U == 0 ? 16U : 9U);
         }
         result.error += ")";
         return result;

@@ -10,6 +10,7 @@ struct DeuterosAmigaTrainingAdjustmentEonResult {
     std::uint64_t generation = 0, host_event_count = 0;
     std::uint32_t stop_before_address = 0, resource_before = 0, resource_after = 0;
     std::uint16_t value_before = 0, value_after = 0;
+    std::uint16_t field_index = 0;
     bool changed = false, eon_applied = false, original_execution_observed = false;
 };
 
@@ -40,19 +41,20 @@ advance_deuteros_amiga_training_adjustment(
         result.error = "Deuteros Training adjustment lacks its owned dispatch or source";
         return result;
     }
-    const auto resource = read(memory, 0x19d54, 4), value = read(memory, 0x19d5a, 2);
-    const auto gate = read(memory, 0x19d64, 2), limit = read(memory, 0x241ce, 2);
+    const auto field = static_cast<std::uint16_t>(hit->slot / 2U);
+    const auto resource = read(memory, 0x19d54, 4), value = read(memory, 0x19d5aU + 2U * field, 2);
+    const auto gate = read(memory, 0x19d64U + 2U * field, 2), limit = read(memory, 0x241ceU + 2U * field, 2);
     if (!resource || !value || !gate || !limit) {
         result.error = "Deuteros Training adjustment values are unowned"; return result;
     }
-    const bool subtract = hit->target == 0x242fa;
+    const bool subtract = hit->target == 0x242fa || hit->target == 0x242fe;
     const bool change = !*gate && (subtract ? *value != 0 : *resource != 0 && *value < 100 && *value < *limit);
     const auto next_value = static_cast<std::uint16_t>(change ? (subtract ? *value - 1U : *value + 1U) : *value);
     const auto next_resource = change ? (subtract ? *resource + 1U : *resource - 1U) : *resource;
     if (change) {
         const auto applied = memory.apply({"deuteros-training-adjustment-" + std::to_string(selection.generation)
             + "-" + std::to_string(button.host_event_count), true, {
-            {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x19d5a},
+            {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x19d5aU + 2U * field},
                 MemoryTransferElementWidth::word, NativeRuntimeByteOrder::big_endian, next_value},
             {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x19d54},
                 MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, next_resource}}});
@@ -61,6 +63,7 @@ advance_deuteros_amiga_training_adjustment(
     result.generation = selection.generation; result.host_event_count = button.host_event_count;
     result.resource_before = *resource; result.resource_after = next_resource;
     result.value_before = static_cast<std::uint16_t>(*value); result.value_after = next_value;
+    result.field_index = field;
     result.changed = change;
     result.stop_before_address = change ? 0x2423cU : 0x22390U;
     result.eon_applied = result.accepted = true;

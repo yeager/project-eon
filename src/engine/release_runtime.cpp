@@ -24018,9 +24018,9 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
                                                                                                             if (dispatch.mode == 1 && training_caller && training_caller->released && display
                                                                                                                 && [&]() {
                                                                                                                     auto next = memory;
-                                                                                                                    const auto flags = deuteros_action_button_detail::read(next, 0x2e432, 1);
+                                                                                                                    const auto flags = deuteros_action_button_detail::read(next, 0x2e432, 4);
                                                                                                                     if (!flags) return false;
-                                                                                                                    if ((*flags & 1U) && !advance_deuteros_amiga_training_pending_graphics(dispatch, *training_caller->released, *display, next)) return false;
+                                                                                                                    if (((*flags & 0x01010100U) != 0) && !advance_deuteros_amiga_training_pending_graphics(dispatch, *training_caller->released, *display, next)) return false;
                                                                                                                     if (!advance_deuteros_amiga_released_training_mode(dispatch, *training_caller->released, *display, next)) return false;
                                                                                                                     memory = std::move(next);
                                                                                                                     return true;
@@ -26372,6 +26372,9 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             // Only motion supplies coordinates. The original button callback
             // updates the input word and consumes the last owned position.
             if (!button_event && !department_motion) {
+              const auto [pointer_x, pointer_y] = training_controls_active
+                  ? deuteros_training_control_pointer(event.mouse_x, event.mouse_y)
+                  : std::pair{event.mouse_x, event.mouse_y};
               const auto pointer_write = memory.apply({
                 "deuteros-amiga-title-pointer-eon-"
                     + std::to_string(active_runtime_generation_) + "-"
@@ -26380,10 +26383,10 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 {
                     {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1ffc8},
                         MemoryTransferElementWidth::word,
-                        NativeRuntimeByteOrder::big_endian, event.mouse_x},
+                        NativeRuntimeByteOrder::big_endian, pointer_x},
                     {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1ffce},
                         MemoryTransferElementWidth::word,
-                        NativeRuntimeByteOrder::big_endian, event.mouse_y},
+                        NativeRuntimeByteOrder::big_endian, pointer_y},
                 }});
               if (!pointer_write.accepted) {
                 result.accepted = false;
@@ -26449,7 +26452,9 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 && deuteros_amiga_training_control_highlight_
                 && result.disposition == DeuterosAmigaInputDeviceEonHostEventDisposition::wrote_rawmouse_state) {
                 const auto button = advance_deuteros_amiga_callback_button_prefix_owned(active_runtime_generation_,
-                    0x222cc, input_device.checkpoint().host_event_count, memory);
+                    0x222cc, input_device.checkpoint().host_event_count, memory, false, false,
+                    deuteros_amiga_training_control_selection_->hit.slot >= 2
+                        && deuteros_amiga_training_control_selection_->hit.slot < 4);
                 if (!button.accepted) {
                     result.title_hit_selection_boundary = button.error;
                     commit_training_control_event();

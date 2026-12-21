@@ -147,6 +147,7 @@
 #include "deuteros_amiga_released_training_call_test.hpp"
 #include "deuteros_amiga_callback_action_no_change_test.hpp"
 #include "deuteros_amiga_continuous_session_test.hpp"
+#include "deuteros_amiga_second_queue_host_test.hpp"
 #include "deuteros_amiga_research_completion_host_test.hpp"
 #include "deuteros_amiga_title_clock_status_test.hpp"
 #include "deuteros_amiga_action_label_test.hpp"
@@ -184,7 +185,7 @@
 static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& root, const bool english_only,
     const bool training_only = false, const bool research_only = false, const bool production_only = false,
     const bool slot_six_only = false, const bool time_button_only = false, const bool continuous_only = false,
-    const bool research_reentry = false) {
+    const bool research_reentry = false, const bool second_queue_only = false) {
     const auto releases = eon::find_release_archives(root);
     const auto release = std::ranges::find_if(releases, [](const auto& item) {
         return item.game == eon::Game::deuteros
@@ -2966,6 +2967,10 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
         if (!third_release.accepted)
             throw std::runtime_error("Deuteros Earth City third release: " + third_release.error);
         if (continuous_only) {
+            if (second_queue_only) {
+                eon::test::check_second_training_queue(host);
+                return 0;
+            }
             eon::test::check_deuteros_amiga_continuous_session(host);
             eon::test::check_deuteros_amiga_research_completion_host(host, research_reentry);
             return 0;
@@ -4416,6 +4421,10 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
         && !host.deuteros_amiga_title_exec_compatibility_checkpoint()
         && !host.deuteros_amiga_title_dependency_chain_checkpoint());
     return 0;
+}
+
+int test_deuteros_amiga_second_queue_local(const std::filesystem::path& root) {
+    return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, false, true, false, true);
 }
 
 int test_deuteros_amiga_research_reentry(const std::filesystem::path& root) {

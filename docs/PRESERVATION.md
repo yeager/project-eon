@@ -20568,3 +20568,47 @@ team's owned status after visiting Production. The verified descriptor
 word at $1c5da is $0d22 and the selected record belongs to team 1.
 The test checks the localized status and a subsequent grid selection.
 The separate Time path checks the next host VBL.
+
+The isolated Atari owned-RAM projection binds the cold reload at $b000
+to the Disk 1 intro hash
+`9e46e07edcfd2c2058fc44bfc949a1e98f584919ebad29942f3f28d1bd1f542b`.
+It projects the media writes at $27b62/$27ba6/$27bd6/$27bfa, the
+$17184 VBL installation through $18a96/$18a5c, and the subsequent
+$27ac0 graphics reads in that order. The selected virtual OS queue and
+200 Hz clock are explicit Eon policy. Other preamble RAM is marked
+unknown after projection, except source ranges observed unchanged for
+all three selections. This is not a full execution of $171a2.
+The bounded $18898 prefix advances the source clock by four units per
+VBL and stops before $185da at $188f4. Palette writes are returned as
+hardware receipts. Further callbacks remain blocked until that service
+is modeled. The focused real-media test checks admission, ordering,
+unknown reads, source hashes and the first callback. Independent CPU
+prefix checks cover countdown expiry and underflow. The source startup
+trace uses an approximate analysis VBL schedule and does not establish
+historical timing or a playable menu.
+
+The native Atari session now retains the partial owned-RAM projection
+after explicit Disk 2 insertion and a fresh Return. On the next host
+tick it projects one independent virtual VBL prefix and exposes its
+receipt. The live execution boundary remains $171a2 because the
+intervening startup preamble has not been projected. The receipt stops
+at $188f4 before $185da and does not authorize another callback.
+Keyboard and mouse input after the live boundary are rejected. The
+host test exercises the right-click/release, disk selection, fresh key,
+and unchanged live boundary after the diagnostic receipt.
+
+The independent Atari startup-entry projection covers $171a2 through
+$171ba and stops before the first $2cb88 call at $171be. The expanded
+workspace comes from the source write at $27ae4. The $171a2..$171be
+code hash is
+`3b48b0f759b61c1316956c3892be0c4861187723a12146069385928451ccf8fb`.
+The original-media test checks the owned writes and rejects insufficient
+virtual RAM. The optional Unicorn source check is
+`tools/verify_deuteros_atari_startup_entry.py`. The projection does not
+execute the intervening preamble or the resource decoder.
+
+The Amiga second Training pair writes the queue word at $19d5c.
+The live host test checks increment, decrement and release, then
+follows Time/VBL until the selected team is allocated at $19dc6.
+The first queue at $19d5a and the Research team at $19dfc remain
+separate. The $2e438 status scan tests all three flag bytes.

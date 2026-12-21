@@ -77,6 +77,9 @@ the verified zero-status layout and empty-label path. The live empty-status
 route returns to Earth City and reopens Time after 64 host VBL pulses.
 Training also admits
 the sixth control through its palette and return path.
+The second Training control pair has a separate live test. Its input
+changes the second queue, and Time/VBL allocates the selected team
+without changing the Research team.
 
 The continuous English Amiga test starts from Earth City, enters Training,
 advances Time with host VBL ticks, then enters Research and selects two grid

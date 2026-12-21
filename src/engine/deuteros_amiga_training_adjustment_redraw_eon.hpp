@@ -58,7 +58,7 @@ advance(
         }
         result.values[i + 1U] = *value;
     }
-    if (result.values[1] != adjustment.value_after) {
+    if (adjustment.field_index > 1 || result.values[1U + adjustment.field_index] != adjustment.value_after) {
         result.error = "Deuteros Training redraw value differs from the adjustment"; return result;
     }
     result.positions = numbers.positions;

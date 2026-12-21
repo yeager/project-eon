@@ -16,6 +16,13 @@ struct DeuterosAtariMenuLabel {
     std::string id;
     unsigned x, y, width, height;
 };
+// An independently projected interrupt prefix. The live startup PC remains
+// at $171a2 until its preamble is implemented.
+struct DeuterosAtariVblProjection {
+    std::uint32_t stop_before_address, game_clock_200hz;
+    std::uint16_t d1_low;
+    std::optional<std::uint16_t> palette;
+};
 
 struct DeuterosAtariNativeRuntimeSnapshot {
     AtariStRgbaFrame frame;
@@ -34,6 +41,7 @@ struct DeuterosAtariNativeRuntimeSnapshot {
     DeuterosAtariMenuPhase menu_phase = DeuterosAtariMenuPhase::none;
     std::vector<DeuterosAtariMenuLabel> menu_labels;
     std::vector<AdmittedGameText> menu_text;
+    std::optional<DeuterosAtariVblProjection> vbl_projection;
 };
 
 // Owns the virtual state reached through the physical raw-track loader.

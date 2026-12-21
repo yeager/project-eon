@@ -175,8 +175,22 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
     assert(right.observe_deuteros_atari_key(0x1c));
     const auto loaded = tick();
     assert(loaded && loaded->menu_phase == DeuterosAtariMenuPhase::source_boundary
-        && loaded->stop_before_address == 0x171a2);
+        && loaded->stop_before_address == 0x171a2 && !loaded->vbl_projection);
     assert(!right.select_deuteros_atari_disk2());
+    assert(!right.observe_deuteros_atari_key(0x1c));
+    assert(!right.observe_deuteros_atari_mouse_buttons(true, false));
+    const auto projected = tick();
+    assert(projected && projected->stop_before_address == 0x171a2
+        && projected->vbl_projection
+        && projected->vbl_projection->stop_before_address == 0x188f4
+        && projected->vbl_projection->d1_low == 0x0504
+        && projected->vbl_projection->game_clock_200hz == 4
+        && !projected->vbl_projection->palette
+        && projected->presentation_revision == loaded->presentation_revision);
+    const auto still_stopped = tick();
+    assert(still_stopped && still_stopped->stop_before_address == 0x171a2
+        && still_stopped->vbl_projection
+        && still_stopped->vbl_projection->game_clock_200hz == 4);
     right.begin_source_revocation();
     assert(!right.observe_deuteros_atari_key(0) && !right.select_deuteros_atari_disk2());
     right.finish_source_revocation();

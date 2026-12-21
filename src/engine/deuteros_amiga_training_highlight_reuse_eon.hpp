@@ -34,7 +34,7 @@ deuteros_amiga_training_highlight_reusable(
         || hit->identity != selection.hit.identity || hit->index != selection.hit.index
         || read(memory, 0x22292, 4) != hit->identity || read(memory, 0x2229e, 2) != hit->index
         || read(memory, 0x1f168, 4) != graphics.display_base || graphics.display_byte_count != 0x7d00
-        || (hit->slot == 0 ? !(highlight.source == 0x1c98b || highlight.source == 0x1c9cb || highlight.source == 0x1c9c3)
+        || (hit->slot % 2U == 0 ? !(highlight.source == 0x1c98b || highlight.source == 0x1c9cb || highlight.source == 0x1c9c3)
             : !(highlight.source == 0x1c99a || highlight.source == 0x1c9da || highlight.source == 0x1c9d3))
         || highlight.glyph_count == 0 || highlight.glyph_count > 15
         || highlight.cursor_after != highlight.position + highlight.glyph_count

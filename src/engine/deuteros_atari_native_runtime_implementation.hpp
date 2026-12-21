@@ -20,6 +20,7 @@
 #include "engine/deuteros_atari_state0_left_reload.hpp"
 #include "engine/deuteros_atari_psg_control.hpp"
 #include "engine/deuteros_atari_post_wait_menu.hpp"
+#include "engine/deuteros_atari_game_ram_vbl.hpp"
 #include <algorithm>
 #include <chrono>
 
@@ -63,6 +64,8 @@ struct DeuterosAtariNativeRuntime::State {
     std::optional<AtariReloadMenuMachine> menu_machine;
     std::optional<AtariReloadMenuContinuation> menu;
     std::optional<AtariReloadMenuLoad> menu_load;
+    std::span<const std::uint8_t> selected_disk2;
+    std::optional<AtariReloadRam> reload_ram;
     std::vector<AdmittedGameText> menu_tokens;
     std::optional<DeuterosAtariPsgControl> psg_control;
     // $14a34 advances by four 200 Hz units for each installed VBL.
@@ -257,11 +260,36 @@ bool DeuterosAtariNativeRuntime::advance() {
             return true;
         }
         if (state_->menu_load && snapshot_->menu_phase == DeuterosAtariMenuPhase::disk_prompt) {
+            if (!state_->post_wait_reload || state_->selected_disk2.empty()) return false;
+            auto ram = AtariReloadRam::from_cold_reload(state_->disk, *state_->post_wait_reload,
+                0x800, state_->clock_200hz);
+            if (!ram || !AtariReloadMediaProjection::apply_menu(*ram, state_->disk,
+                    state_->selected_disk2, *state_->menu_load)
+                || !AtariReloadVblPrefix::install_from_source(*ram)
+                || !AtariReloadMediaProjection::apply_graphics(*ram, state_->selected_disk2,
+                    *state_->menu_load)) return false;
+            state_->reload_ram = std::move(ram);
             snapshot_->menu_phase = DeuterosAtariMenuPhase::source_boundary;
             snapshot_->stop_before_address = 0x171a2;
             snapshot_->menu_text.clear();
             state_->menu_machine->selection_25d8 = static_cast<std::uint16_t>(state_->menu_load->selection);
             state_->menu_machine->workspace_25dc = 0xc8000;
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && !snapshot_->vbl_projection) {
+            // This is an independent virtual interrupt projection, not
+            // execution of the unmodeled $171a2 preamble.
+            const auto receipt = AtariReloadVblPrefix::deliver(*state_->reload_ram);
+            if (!receipt) return false;
+            const auto clock = state_->reload_ram->read(0x18850, 4);
+            if (!clock) return false;
+            const auto elapsed = (static_cast<std::uint32_t>((*clock)[0]) << 24U)
+                | (static_cast<std::uint32_t>((*clock)[1]) << 16U)
+                | (static_cast<std::uint32_t>((*clock)[2]) << 8U) | (*clock)[3];
+            snapshot_->vbl_projection = DeuterosAtariVblProjection{
+                receipt->next_pc, elapsed, receipt->d1_low, receipt->palette_ffff825c};
+            state_->next_tick = now + std::chrono::milliseconds(20);
             return true;
         }
         return false;
@@ -703,7 +731,7 @@ bool DeuterosAtariNativeRuntime::advance() {
 }
 
 bool DeuterosAtariNativeRuntime::observe_mouse_buttons(const bool left, const bool right) {
-    if (!snapshot_) return false;
+    if (!snapshot_ || snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary) return false;
     const auto header = static_cast<std::uint8_t>(0xf8U | (left ? 2U : 0U) | (right ? 1U : 0U));
     const auto buttons = project_deuteros_atari_mouse_buttons(header, snapshot_->mouse_buttons.flags_13574);
     if (!buttons) return false;
@@ -728,9 +756,11 @@ bool DeuterosAtariNativeRuntime::observe_key(unsigned make_code) {
 }
 
 bool DeuterosAtariNativeRuntime::select_disk2(std::span<const std::uint8_t> disk) {
-    return state_ && state_->menu && snapshot_
+    const bool selected = state_ && state_->menu && snapshot_
         && snapshot_->menu_phase == DeuterosAtariMenuPhase::disk_prompt
         && state_->menu->select_disk2(disk);
+    if (state_) state_->selected_disk2 = selected ? disk : std::span<const std::uint8_t>{};
+    return selected;
 }
 
 const std::optional<DeuterosAtariNativeRuntimeSnapshot>&

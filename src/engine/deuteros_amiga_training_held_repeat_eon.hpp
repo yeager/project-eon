@@ -104,20 +104,21 @@ advance_deuteros_amiga_training_held_repeat(
         result.error = "Deuteros Training held repeat lacks its owned button, redraw, VBL or caller";
         return result;
     }
-    const auto resource = read(memory, 0x19d54, 4), value = read(memory, 0x19d5a, 2);
-    const auto gate = read(memory, 0x19d64, 2), limit = read(memory, 0x241ce, 2);
+    const auto field = static_cast<std::uint16_t>(hit->slot / 2U);
+    const auto resource = read(memory, 0x19d54, 4), value = read(memory, 0x19d5aU + 2U * field, 2);
+    const auto gate = read(memory, 0x19d64U + 2U * field, 2), limit = read(memory, 0x241ceU + 2U * field, 2);
     if (!resource || !value || !gate || !limit || (*resource & 0xffffU) != redraw.values[0]
-        || *value != redraw.values[1]) {
+        || *value != redraw.values[1U + field]) {
         result.error = "Deuteros Training held repeat values differ from the redraw"; return result;
     }
-    const bool subtract = hit->target == 0x242fa;
+    const bool subtract = hit->target == 0x242fa || hit->target == 0x242fe;
     const bool change = !*gate && (subtract ? *value != 0 : *resource != 0 && *value < 100 && *value < *limit);
     const auto next_value = static_cast<std::uint16_t>(change ? (subtract ? *value - 1U : *value + 1U) : *value);
     const auto next_resource = change ? (subtract ? *resource + 1U : *resource - 1U) : *resource;
     if (change) {
         const auto applied = memory.apply({"deuteros-training-held-repeat-" + std::to_string(selection.generation)
             + "-" + std::to_string(vblank.pulse), true, {
-            {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x19d5a},
+            {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x19d5aU + 2U * field},
                 MemoryTransferElementWidth::word, NativeRuntimeByteOrder::big_endian, next_value},
             {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x19d54},
                 MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, next_resource}}});
@@ -127,6 +128,7 @@ advance_deuteros_amiga_training_held_repeat(
     out.generation = selection.generation; out.host_event_count = button.host_event_count;
     out.resource_before = *resource; out.resource_after = next_resource;
     out.value_before = static_cast<std::uint16_t>(*value); out.value_after = next_value;
+    out.field_index = field;
     out.changed = change; out.stop_before_address = change ? 0x2423cU : 0x22390U;
     out.accepted = out.eon_applied = true;
     result.pulse = vblank.pulse; result.accepted = true;
