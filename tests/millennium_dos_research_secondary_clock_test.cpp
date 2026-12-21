@@ -5,6 +5,7 @@
 #include "engine/millennium_dos_research_secondary_cancel.hpp"
 #include "engine/millennium_dos_research_secondary_list.hpp"
 #include "engine/millennium_dos_research_secondary_input_dispatch.hpp"
+#include "engine/millennium_dos_secondary_list_input.hpp"
 
 #include <cassert>
 #include <stdexcept>
@@ -301,9 +302,16 @@ void test_millennium_dos_research_secondary_clock(std::span<const std::uint8_t> 
     assert(schedule_millennium_dos_secondary_list(scheduled, list.cursor, list_memory, scheduled_effects));
     assert(scheduled.next_instruction == 0x067b && scheduled.next_target == 0x05f7
         && scheduled.helper_segment == cs && scheduled.helper_offset == 0x7c12);
-    scheduled.next_instruction = 0x7985; scheduled.remaining = 0;
+    scheduled.eon_owned = false;
+    assert(!resume_millennium_dos_secondary_list_stream(game, scheduled, list_memory).accepted);
+    scheduled.eon_owned = true;
     const auto resumed = resume_millennium_dos_secondary_list_stream(game, scheduled, list_memory);
     assert(resumed.accepted && resumed.checkpoint.f4_draw.return_instruction == 0x9e3f);
+    auto detached = scheduled;
+    detached.remaining = 0;
+    assert(!resume_millennium_dos_secondary_list_stream(game, detached, list_memory).accepted);
+    detached = scheduled; detached.next_target = 0x0666;
+    assert(!resume_millennium_dos_secondary_list_stream(game, detached, list_memory).accepted);
     unsigned rows = 0;
     for (unsigned step = 0; step < 100 && list.cursor.call != MillenniumDosF4DrawCall::complete; ++step) {
         const auto cursor = list.cursor;
@@ -316,4 +324,32 @@ void test_millennium_dos_research_secondary_clock(std::span<const std::uint8_t> 
         && list.cursor.target == 0x0bdf && list.cursor.return_instruction == 0x9fe0);
     assert(list_memory.read_dos_owned_byte(cs, 0xda1e) == 0x0a);
     assert(list_memory.read_dos_owned_byte(cs, 0x75aa) == 0);
+
+    setup = {"test-secondary-list-input-source", true, {}};
+    for (const auto& [start, count] : {std::pair{0x9fe1U, 0x0dU}, {0x09faU, 0x29U},
+             {0x7601U, 0x0fU}, {0xa0d6U, 0x6eU}})
+        for (unsigned i = 0; i < count; ++i) put(start + i, game[start - 0x100U + i]);
+    word(0x75c3, 0x9fe1); put(0xda13, 6); put(0xda1e, 10);
+    put(0x07d9, 1); put(0x07f9, 0);
+    word(0x07e2, 0); word(0x07e4, 639); word(0x07e6, 0); word(0x07e8, 199);
+    word(0x07da, 8 * 4); word(0x07dc, 8 * 8);
+    word(0x9726, 0); word(0x972a, 0x2aa6); word(0x972e, 38);
+    for (unsigned i = 0; i < 5; ++i) word(0x9758 + 2 * i, std::array<unsigned, 5>{8, 8, 10, 13, 13}[i]);
+    word(0x2aa8, 123);
+    assert(list_memory.apply(setup).accepted);
+    scheduled = {};
+    scheduled.generation = 1; scheduled.game_segment = cs; scheduled.eon_owned = true;
+    scheduled.secondary_list_active = true; scheduled.next_instruction = 0x760f;
+    scheduled.next_target = scheduled.ax = 0x9fe1;
+    auto input = dispatch_millennium_dos_secondary_list_input(game, scheduled, list_memory,
+        MillenniumDosMouseState{64, 64, 0});
+    assert(input.accepted && input.checkpoint.next_instruction == 0xa0d6);
+    input = dispatch_millennium_dos_secondary_list_input(game, scheduled, list_memory,
+        MillenniumDosMouseState{64, 64, 1});
+    assert(input.accepted && input.checkpoint.next_instruction == 0x9fee && input.checkpoint.next_target == 0x9ebc);
+    const auto nav = navigate_millennium_dos_f4_list(game, list_memory, cs, 0xa0d6, 0x9fe1);
+    assert(nav.accepted && nav.draw_clear && nav.selected == 1 && nav.draw_record == 123);
+    scheduled.next_target = 0x9f03;
+    assert(!dispatch_millennium_dos_secondary_list_input(game, scheduled, list_memory,
+        MillenniumDosMouseState{64, 64, 1}).accepted);
 }

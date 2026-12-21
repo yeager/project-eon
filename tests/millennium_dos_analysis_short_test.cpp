@@ -40,6 +40,20 @@ void test_millennium_dos_analysis_short(std::span<const std::uint8_t> game,
     plan = plan_millennium_dos_analysis_short(game, bank, memory, cs, 0x7e56);
     assert(plan.accepted && plan.calls[3].argument == 0x43 && plan.calls[3].bank_offset == 0x05d6
         && plan.calls[4].argument == 0xd5);
+    setup = {"test-analysis-sios", true, {}};
+    word(cs, 0x288e, 0x47); word(cs, 0x12fa, 0x71);
+    put(cs, 0x2893, 10);
+    assert(memory.apply(setup).accepted);
+    plan = plan_millennium_dos_analysis_short(game, bank, memory, cs, 0x7e56);
+    assert(plan.accepted && plan.calls[3].argument == 0x47 && plan.calls[3].bank_offset == 0x05fb
+        && plan.calls[4].argument == 0xd5 && plan.calls[5].argument == 10);
+    setup = {"test-analysis-sios-detached", true, {}};
+    put(data, 0x05fb, static_cast<std::uint8_t>(bank[0x05fb] ^ 1U));
+    assert(memory.apply(setup).accepted);
+    assert(!plan_millennium_dos_analysis_short(game, bank, memory, cs, 0x7e56).accepted);
+    setup = {"test-analysis-grazer-restore", true, {}};
+    word(cs, 0x12fa, 17); word(cs, 0x282e, 0x43);
+    assert(memory.apply(setup).accepted);
     setup = {"test-analysis-grazer-detached", true, {}};
     put(data, 0x05d6, static_cast<std::uint8_t>(bank[0x05d6] ^ 1U));
     assert(memory.apply(setup).accepted);
@@ -114,6 +128,20 @@ void test_millennium_dos_analysis_short(std::span<const std::uint8_t> game,
     const auto grazer = step_millennium_dos_f4_selected_text(game, bank, driver, glyph_memory, vga,
         cs, data, eg6, 0x43, 0x05d6, true);
     assert(grazer.accepted && !grazer.ports.empty() && grazer.next_offset == 0x05d7);
+    const auto sios = step_millennium_dos_f4_selected_text(game, bank, driver, glyph_memory, vga,
+        cs, data, eg6, 0x47, 0x05fb, true);
+    assert(sios.accepted && !sios.ports.empty() && sios.next_offset == 0x05fc);
+    assert(!step_millennium_dos_f4_selected_text(game, bank, driver, glyph_memory, vga,
+        cs, data, eg6, 0x47, 0x05fb).accepted);
+    const auto admitted = admit_all_game_text_from_source(Game::millennium, Platform::dos, "2200AD4.BIN", bank);
+    MillenniumDosPostGxSequenceCheckpoint label_sequence;
+    label_sequence.analysis_indices[0] = 0x47;
+    label_sequence.analysis_drawn[0] = 9;
+    label_sequence.analysis_color[0] = 0;
+    const auto label_view = millennium_dos_analysis_presentation(label_sequence, admitted);
+    assert(label_view.selected_text.size() == 1
+        && label_view.selected_text[0].text.id == "millennium.dos.research-project.sios"
+        && label_view.selected_text[0].width == 144 && label_view.selected_text[0].complete);
     assert(!step_millennium_dos_f4_selected_text(game, bank, driver, glyph_memory, vga,
         cs, data, eg6, 0x43, 0x05d6).accepted);
     // The decimal writer uses the same owned EG6 glyph path after the

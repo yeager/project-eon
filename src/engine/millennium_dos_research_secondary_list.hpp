@@ -172,7 +172,10 @@ struct MillenniumDosSecondaryListStep {
     const NativeRuntimeMemory& memory) {
     MillenniumDosPostGxSequenceResult out;
     out.error = "Secondary list stream requires an owned pending call";
-    if (!prior.secondary_list_active || prior.next_instruction != 0x7985 || prior.remaining) return out;
+    if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
+        || !prior.secondary_list_active || prior.next_instruction != 0x067b || prior.next_target != 0x05f7
+        || prior.remaining != 1 || !prior.helper_segment || prior.ax != prior.f4_draw.argument
+        || memory.read_dos_owned_byte(prior.helper_segment, prior.helper_offset) != 0) return out;
     const auto& cursor = prior.f4_draw;
     const auto draw = advance_millennium_dos_secondary_list(game, memory, cursor,
         cursor.target, cursor.return_instruction);

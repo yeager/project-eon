@@ -141,6 +141,8 @@ struct MillenniumDosPostGxSequenceCheckpoint {
     std::uint8_t research_timer_phase = 0;
     std::uint16_t research_timer_saved_da20 = 0, research_timer_project = 0, research_timer_slot = 0;
     std::uint8_t map_hover_phase = 0;
+    std::uint8_t command_icon_phase = 0;
+    std::uint16_t command_icon_object = 0, command_icon_selector = 0;
     std::uint8_t status_panel_init_phase = 0;
     std::uint8_t status_panel_init_level = 0;
     std::uint16_t status_panel_init_bx = 0;

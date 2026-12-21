@@ -36,6 +36,11 @@ after release when the initial state contains only one colony. The separate
 F2 list tests cover populated owned records, but a normal new-game route to
 that state still needs verification.
 
+The DOS command-list hit and colony record initialization now have
+source-bound tests against the English archive. The record test supplies an
+owned command, so reaching that command from a new game remains a separate
+verification step.
+
 ## Deuteros
 
 The [manual transcription](https://github.com/DeuterosX/DeuterosX/wiki/Deuteros:Manual)
@@ -75,6 +80,14 @@ The first button call can process an already pending turn. A held button
 can process subsequent pending turns through the verified Training and
 Research maintenance paths. Idle clock progression alone does not establish
 simulation progress. Full production and persistent saves remain unverified.
+The live button test holds input until the next status scan advances and
+checks the release. Separate source-bound tests cover ship-status dispatch
+and the active title VBL drawing paths. The original turn's full return
+remains unverified.
+The post-status queue also follows the bounded group-counter update
+after an ordinary nonempty mapping. The $36078 continuation clears the
+group-word bit on the unmarked path and stops at $3609c. The separate
+service at $35c5c remains unverified.
 The bounded Production status display includes progress values 1–3 and a
 source-bound first status word. Countdown expiry clears the verified turn
 buffer and reaches a separate graphics service. These checkpoints do not

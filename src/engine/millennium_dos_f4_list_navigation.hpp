@@ -70,7 +70,8 @@ struct MillenniumDosF4NavigationDraw {
     std::uint16_t segment, std::uint16_t instruction, std::uint16_t caller) {
     MillenniumDosF4ListNavigation out;
     out.error = "F4 navigation requires the owned list, mouse and $ba82 jump";
-    if (!segment || instruction != 0xa0d6 || caller != 0xba82 || game.size() != 54391
+    const bool secondary = caller == 0x9fe1;
+    if (!segment || instruction != 0xa0d6 || (!secondary && caller != 0xba82) || game.size() != 54391
         || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57")
         return out;
     const auto byte = [&](std::uint16_t at) { return memory.read_dos_owned_byte(segment, at); };
@@ -80,7 +81,8 @@ struct MillenniumDosF4NavigationDraw {
         if (!lo || !hi) return std::nullopt;
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     };
-    for (const auto& [start, count] : {std::pair{0xa0d6U, 0x6eU}, {0xba77U, 0x0eU}})
+    for (const auto& [start, count] : {std::pair{0xa0d6U, 0x6eU},
+             secondary ? std::pair{0x9fe1U, 0x0dU} : std::pair{0xba77U, 0x0eU}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i])
                 return out;
@@ -89,7 +91,8 @@ struct MillenniumDosF4NavigationDraw {
     const auto x = word(0x07da), y = word(0x07dc);
     const auto left = word(0x9758), top = word(0x975a), cell = word(0x975c);
     const auto stride = word(0x975e), rows = word(0x9760);
-    if (mode != 7 || state != 9 || list != 0x2aa6 || count != 38 || !selected
+    if (mode != (secondary ? 6 : 7) || state != (secondary ? 10 : 9)
+        || list != 0x2aa6 || count != 38 || !selected
         || !x || !y || left != 8 || top != 8 || cell != 10 || stride != 13 || rows != 13)
         return out;
     out.selected = *selected;
@@ -103,7 +106,10 @@ struct MillenniumDosF4NavigationDraw {
     if (dy < *rows) {
         const auto dx = static_cast<std::uint16_t>((*x >> 2U) - *left);
         const auto divisor = static_cast<std::uint8_t>(*cell << 1U);
-        if (!divisor || dx / divisor > 255U) return out; // $a0fe DIV overflow is unproven.
+        if (!divisor || dx / divisor > 255U) {
+            out.error = "List navigation reaches the unverified $a0fe divide-overflow boundary";
+            return out;
+        }
         const auto index = static_cast<std::uint16_t>((dx / divisor) * *stride + dy);
         if (index >= *count) {
             out.selected = 0;

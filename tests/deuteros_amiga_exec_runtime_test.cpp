@@ -111,6 +111,12 @@
 #include "deuteros_amiga_research_ship_status_dispatch_test.hpp"
 #include "deuteros_amiga_time_button_initial_call_test.hpp"
 #include "deuteros_amiga_turn_secondary_status_scan_test.hpp"
+#include "deuteros_amiga_turn_post_status_test.hpp"
+#include "deuteros_amiga_turn_post_final_status_test.hpp"
+#include "deuteros_amiga_turn_post_queue_scan_test.hpp"
+#include "deuteros_amiga_turn_post_queue_return_test.hpp"
+#include "deuteros_amiga_turn_post_queue_status_test.hpp"
+#include "deuteros_amiga_turn_post_queue_cleanup_test.hpp"
 #include "deuteros_amiga_title_clock_status_test.hpp"
 #include "deuteros_amiga_action_label_test.hpp"
 #include "deuteros_amiga_earth_city_entry_test.hpp"
@@ -944,6 +950,12 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
     eon::test::check_deuteros_research_ship_status_dispatch(click_branch);
     eon::test::check_deuteros_amiga_time_button_initial_call(click_branch);
     eon::test::check_deuteros_turn_secondary_status_scan(click_branch);
+    eon::test::check_deuteros_turn_post_status(click_branch);
+    eon::test::check_deuteros_turn_post_final_status(click_branch);
+    eon::test::check_deuteros_turn_post_queue_scan(click_branch);
+    eon::test::check_deuteros_turn_post_queue_return(click_branch);
+    eon::test::check_deuteros_turn_post_queue_status(click_branch);
+    eon::test::check_deuteros_turn_post_queue_cleanup(click_branch);
     eon::test::check_deuteros_amiga_title_clock_status(click_branch);
     const auto boot_bridge = eon::prepare_deuteros_amiga_boot_bitmap_bridge_eon(
         boot_image, *dependency->native_graphics_compatibility, click_branch);

@@ -78,8 +78,10 @@ physical media such as STX remain in their original container form.
 
 These are recognised runtime targets. Full campaign playability remains
 incomplete. English Millennium DOS has tested native paths for the map,
-Research, selected panels and file-error recovery. Deuteros Amiga has
-tested title, Earth City, Training, Research and bounded Production paths.
+Research, selected panels, command-list and colony-record processing, and
+file-error recovery. Deuteros Amiga has tested title, Earth City, Training,
+Research, bounded Production and time-button paths through the next status
+scan.
 Other targets have narrower verified startup coverage. Persistent saves,
 complete simulation and full playthroughs remain unverified. See the
 [parity matrix](docs/PARITY.md) and

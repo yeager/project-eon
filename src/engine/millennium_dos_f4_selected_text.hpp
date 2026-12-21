@@ -206,7 +206,8 @@ struct MillenniumDosF4SelectedTextStep {
         || (!secondary_special && !research && index != 0x130 && index != 0x13d && index != 0x13e && index != 0xbf && index != 0xd5
             && !(energy && (index == 0xd1 || index == 0xd2)) && !(planet && index == 0xf1)
             && !(resource && index >= 0xe1 && index <= 0xef)
-            && !(resource_status && (index == 0xc4 || index == 0xc5)) && !(analysis && index == 0x43)
+            && !(resource_status && (index == 0xc4 || index == 0xc5))
+            && !(analysis && (index == 0x43 || index == 0x47))
             && (index < 8 || index > 45))) return out;
     constexpr unsigned required = (1U << 1U) | (1U << 5U) | (1U << 8U);
     out.error = "F4 selected EGA registers mask=" + std::to_string(vga.ega_mode_graphics_controller_known_mask)

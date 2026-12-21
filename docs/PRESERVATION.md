@@ -17262,6 +17262,14 @@ indices $bf and $d5. The value at [BX+2] is a bank index, and $700 renders
 the decimal byte with the leading-zero flag at $06db. Other labels,
 unknown bytes and the diagram branch remain explicit boundaries.
 
+The S.I.O.S. Research record at $288c has type 5 and label index $47
+at $288e. Its bank pointer resolves to $05fb in 2200AD4.BIN.
+The nine visible bytes at [$05fb,$0604) have SHA-256
+`9222c3f63e4232c651f59bf071c9c6d0a370b9dc81d50963c7ea4ef2a9d0a282`.
+The analysis path admits this stream using the existing S.I.O.S.
+localization key and checks the owned bank and glyph state. The focused
+test covers the plan, detached data, first glyph and presentation token.
+
 The English 2200AD4.BIN SHA-256 is
 `1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d`.
 Index $bf points to $0c1c and index $d5 to $0e4e, with the latter's visible
@@ -19579,7 +19587,20 @@ eight, calls the $65 graphic at $ae75, and restores and clamps the
 selector to nine before calling $5b0f at $ae84. The isolated
 continuation requires an unchanged owned EGA return at each call
 and rechecks the saved selector against the selected object. The
-$5b0f wrapper and the return to $ae28 remain separate boundaries.
+$5b0f wrapper sets $55ae before the nested $5b1f call. The native
+path retains the selected object and saved selector across the
+owned EGA returns. The $5b3a preparation copies the rendered
+dimensions and stops at $5b6c/$47c6. Conversion and the $5b18 flag
+reset remain unimplemented. A changed video-mode return is not
+admitted by this path.
+
+The admitted $65 and $71 GX records have dimensions 97 by 288 and
+167 by 320 respectively. Their headers at library offsets $338de
+and $3c36e have SHA-256
+`90a91ee46fda4414c103b0eede792e9e8a30638ddf505aed07ea96fb0e6cc47f`
+and `c2307e6532cda27996ef103cb7bb65bfc35024ae88edf4bd42a5d6125b1b1bfd`.
+The tests verify these headers and exercise conversion preparation
+with controlled owned render receipts.
 The test uses the real executable with controlled owned objects
 and return receipts, including a changed selector and a clamped one.
 
@@ -19588,6 +19609,8 @@ and return receipts, including a changed selector and a clamped one.
 | `[$ae3a,$ae40)` | `d6e82ba997e70c4d6818f7c6df6744af4b3ec120d813b52307cf62eea47363f6` |
 | `[$ae40,$ae89)` | `1d0b773fe59c3925dd9a9b1a98089930a94bb7093fde34c8ff5282e901b25058` |
 | `[$5b0f,$5b1f)` | `ba43debb43af59e135b0612022a99d501b5de30f3002e384676a4852f0fb03ba` |
+| `[$5b3a,$5b85)` | `7d013186d2a61748808c1449247dbbffe45c3608eebf45152c86eefc49edc58a` |
+| `[$47c6,$47e8)` | `da898ccd98d7fbcd91fef35893e33c3c0bd5ba9fdf9c14d6ef940b945add047e` |
 | `[$af71,$af86)` | `182987b1a7abb60511ae126ccf6e4ac64059ee72557cf7658a421def847bd925` |
 
 | Runtime span | SHA-256 |
@@ -19766,3 +19789,76 @@ progress branches. Source spans [$23522,$23544) and [$23544,$23576)
 are bound by the hashes in the adapter. A zero progress nibble and the
 special index $12 retain their respective service boundaries. The test
 checks the clear, ordinary and boundary cases against owned source bytes.
+
+The secondary status loop can advance from $238f6 through $23986.
+The adapter binds [$238f6,$23936) to SHA-256
+`f132c19a621132441866f5f2064b08883b86c130ea9569ee16a6f7efca592c62`
+and [$23936,$23986) to
+`9baf771c23dc5f2ec4527950f5840193918b24f119ef784c2afcd33654868aba`.
+Kind two stops before its separate dispatch, and a timer reaching zero
+stops before $2397a. The ordinary return resumes the existing 144-record
+loop. Its empty return reaches $23990, which scans 16 records of stride
+$22. The scan prefix and loop tail are bound to hashes
+`812c7233a07df1a8f9022130455b2a8fac895fb8d206943ecc5336382c5bb402`
+and `9da31a26277717f1d4dc67b13aa90131501fcc6347de7ffd9344dcf60a1024c0`.
+The final scan stops before $239a4 for a populated record or at the
+$23af6 return when empty. These boundaries do not establish the remaining
+turn services or original execution.
+
+After the empty final scan, $23af6 returns to $23d02. The post-status
+adapter follows only the verified local return branches of the calls in
+[$23cfe,$23d2e), SHA-256
+`26a8ea207f3d25e8c1d12b6c385402042e4f8ad43a11f9063dd6cbe4c2920584`.
+It checks the counter, pointer and mode gates against source-bound code.
+The inactive pointer path clears $21130. The bounded mode path can
+decrement $1c392 or update it from the eight-byte table at $37800,
+SHA-256 `ba4355ee3157626758c57f5bf1a5579801e81624568b18781e40d31cead753e5`.
+Active service branches remain explicit boundaries. The admitted path
+stops before $35e02 and does not claim the turn has returned.
+
+At $35e02 the post-status queue contains 160 byte entries, with a
+parallel index table at $1965a. The caller at $23d28 has SHA-256
+`b2e44f7e3565e0144d9269fe44ed27b33475990a32e927a6e080293c9bb5feef`.
+The bounded loop [$35e02,$35e8e) has SHA-256
+`c74c2adfc1b88e8f598315162035b61c3d7c255824c5190ad182f6f1d413c350`.
+It clears the high marker on marked entries and the eligible ordinary
+entries before stopping at the respective service call. Invalid indices
+stop before $35e38. An empty completed scan returns to $23d2e.
+Tests cover marker clearing, skipped and eligible records, and changed
+source. The called services and the subsequent turn path remain boundaries.
+
+For the ordinary $35e78 call, the $3601a prefix is bound to SHA-256
+`bc8ecb6c1e5f42e74fb0f656d2a1760e44ca9eee1a3d5186bbb8ad8bf7d2aea0`.
+The inactive $3a02e gate and $3642e indexed bit test are separately
+hash-bound. An empty mapping returns to $35e7e after any indexed bit
+clear. Active gates stop at $3a038 or $36044. This does not establish
+the active service or the remainder of the queue loop.
+
+The ordinary nonempty mapping continues at $36044. Its source range
+[$36044,$36078) has SHA-256
+`30e45b19108ea33f8d6afe084b04a506a667e688e4e90d577522cce95fd9e349`.
+The indexed bit from $3601a selects one of two nine-byte counter groups.
+The bounded subtraction uses the live size table at $1c3b8 and updates
+the corresponding counter at $196fa. A marked counter reaching zero
+stops before the separate $35c5c call. Other admitted cases stop at
+$36078. An exhausted group table stops before $3604c. The caller does
+not establish the service or the rest of the turn.
+
+The $36078 continuation has SHA-256
+`c039a0777cc2118b0171a7baf74d15168f6621725c4596a27583cc8c950c26b1`
+for [$36078,$3609c). It converts the mapping to a zero-based index
+and clears the corresponding group-word bit on the unmarked path.
+The bit number uses the processor's modulo-32 register semantics.
+The marked path retains the word. Both stop before $3609c. The
+separate $35c5c service remains outside this continuation.
+
+### Millennium DOS secondary production assignment
+
+The English 2200AD.EXE $9ff1/0x93 span (file offset $9ef1) hashes to
+`555548968296d820209b8737e941d98a53eae4c1b26bf540d6c0b8c6303c3c41`.
+The $9750/8 translation table (file offset $9650) hashes to
+`90a08f89eb5da71dde28c240d53a5b2b9fcd79623572e7204bd75a24bb07b741`.
+The bounded success path checks the selected production row and its
+category availability, updates $2894, $db02 and $db00, and joins the
+shared $7fcd panel return. The warning branches at $a04e, $a053 and
+$a058 remain separate display-service boundaries.

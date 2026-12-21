@@ -67,6 +67,9 @@ begin_millennium_dos_command_icon_continuation(std::span<const std::uint8_t> gam
     out.selector = selected->second;
     out.checkpoint = prior;
     out.checkpoint.ax = 0x65;
+    out.checkpoint.command_icon_phase = 1;
+    out.checkpoint.command_icon_object = out.object;
+    out.checkpoint.command_icon_selector = out.selector;
     out.checkpoint.next_instruction = 0xae75;
     out.checkpoint.next_target = 0x5b1f;
     out.accepted = true;
@@ -83,7 +86,8 @@ finish_millennium_dos_command_icon_category_base(std::span<const std::uint8_t> g
     const auto& s = prior.checkpoint;
     if (!prior.accepted || !s.generation || !s.game_segment || !s.eon_owned || s.original_execution_observed
         || !s.map_navigation || s.cx != 0xaf50 || s.next_instruction != 0xae75
-        || s.next_target != 0x5b1f || s.ax != 0x65 || s.remaining
+        || s.next_target != 0x5b1f || s.ax != 0x65 || s.remaining || s.command_icon_phase != 1
+        || s.command_icon_object != prior.object || s.command_icon_selector != prior.selector
         || returned.generation != s.generation || returned.game_segment != s.game_segment
         || !returned.eon_owned || returned.original_execution_observed || returned.value_changed
         || returned.next_instruction != 0x5b94 || returned.ax != 3 || returned.previous_value != 3
@@ -96,6 +100,7 @@ finish_millennium_dos_command_icon_category_base(std::span<const std::uint8_t> g
     out.checkpoint.ax = static_cast<std::uint16_t>(0x5aU + (prior.selector < 9 ? prior.selector : 9U));
     out.checkpoint.next_instruction = 0xae84;
     out.checkpoint.next_target = 0x5b0f;
+    out.checkpoint.command_icon_phase = 2;
     return out;
 }
 
