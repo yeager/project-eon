@@ -12,7 +12,7 @@
 #include "engine/millennium_dos_home_order_text_presentation.hpp"
 #include "engine/millennium_dos_home_order_object.hpp"
 #include "engine/millennium_dos_home_order_status.hpp"
-#include "engine/millennium_dos_home_order_in_orbit.hpp"
+#include "engine/millennium_dos_home_order_landing.hpp"
 #include "engine/millennium_dos_research_object_list_schedule.hpp"
 #include "engine/millennium_dos_colony_panel_setup.hpp"
 #include "engine/millennium_dos_colony_panel_release.hpp"
@@ -199,6 +199,7 @@
 #include "engine/deuteros_amiga_research_ship_status_tick_eon.hpp"
 #include "engine/deuteros_amiga_research_ship_scan_resume_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_status_return_eon.hpp"
+#include "engine/deuteros_amiga_research_project_completion_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_maintenance_scan_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_maintenance_timer_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_maintenance_resume_eon.hpp"
@@ -13535,7 +13536,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 catch (const std::exception& e) { result.error = e.what(); return result; }
                                 *native_runtime_memory_ = std::move(*rendered.memory);
                             } else {
-                                auto rendered = render_millennium_dos_home_order_in_orbit(*game, *bank, *driver,
+                                auto rendered = render_millennium_dos_home_order_landing(*game, *bank, *driver,
                                     *native_runtime_memory_, vga, text.mode_file_int93_handler_segment,
                                     sequence, millennium_dos_->admitted_game_text);
                                 if (!rendered.accepted || !rendered.memory || !rendered.label) {
@@ -22897,6 +22898,13 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
                                         const auto next = advance_deuteros_research_after_ship_scan(scan, memory);
                                         if (next.accepted) {
                                             stop_before_address = next.stop_before_address;
+                                            if (next.stop_before_address == 0x236e6) {
+                                                const auto completion = advance_deuteros_research_project_completion(
+                                                    scan.generation, scan.pulse, next, memory);
+                                                if (completion.accepted)
+                                                    stop_before_address = completion.stop_before_address;
+                                                break;
+                                            }
                                             const auto returned = advance_deuteros_research_turn_status_return(
                                                 next, memory);
                                             if (returned.accepted) {

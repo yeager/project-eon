@@ -796,6 +796,7 @@ if(BUILD_TESTING)
         tests/native_tests.cpp
         src/data/m68k_executor.cpp
         tests/deuteros_amiga_exec_runtime_test.cpp
+        tests/deuteros_amiga_research_project_completion_test.hpp
         tests/millennium_dos_title_runtime_test.cpp
         tests/millennium_dos_post_gx_mode_check_test.cpp
         tests/millennium_dos_post_gx_video_setup_test.cpp
@@ -1085,6 +1086,13 @@ if(BUILD_TESTING)
     add_test(NAME deuteros-amiga-response-queue-eon-compatibility
         COMMAND eon-deuteros-amiga-response-queue-eon-compatibility-test)
     if(EON_DIRECT_DATA_DIR)
+        add_test(NAME deuteros-research-project-completion
+            COMMAND eon-native-tests --deuteros-research-project-completion
+                "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(deuteros-research-project-completion PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 120)
         add_test(NAME deuteros-amiga-native-exec-compatibility
             COMMAND eon-native-tests --deuteros-amiga-exec-runtime
                 "${EON_DIRECT_DATA_DIR}")

@@ -1391,5 +1391,5 @@ msgstr ""
 msgid "Base"
 msgstr ""
 
-msgid "In orbit -"
+msgid "Landing on"
 msgstr ""

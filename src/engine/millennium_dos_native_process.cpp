@@ -59,10 +59,11 @@ bool is_millennium_dos_home_order_text_transition(
     if (prior.next_instruction == 0xaed8 && !prior.next_target && prior.ax == 0x47
         && no_stream(prior) && no_stream(next) && next.ax == 0x6a
         && next.next_instruction == 0xaede && !next.next_target) return true;
-    // $aede restores the saved type-six AX, adds $110 to its low byte,
+    // $aede restores the saved state word ($0e for this type-six order),
+    // adds $110 to its low byte,
     // and calls $0666. The host commits the complete indexed call.
     if (prior.next_instruction == 0xaede && !prior.next_target && prior.ax == 0x6a
-        && no_stream(prior) && no_stream(next) && next.ax == 0x116
+        && no_stream(prior) && no_stream(next) && next.ax == 0x11e
         && next.next_instruction == 0xaee7 && !next.next_target) return true;
     if ((prior.next_instruction == 0xaebd || prior.next_instruction == 0xaec5)
         && prior.next_target == 0x0666 && no_stream(prior)) {

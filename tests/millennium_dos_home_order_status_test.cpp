@@ -1,4 +1,4 @@
-#include "engine/millennium_dos_home_order_in_orbit.hpp"
+#include "engine/millennium_dos_home_order_landing.hpp"
 #include "data/zip_archive.hpp"
 
 #include <cassert>
@@ -62,18 +62,18 @@ int main(int argc, char** argv) {
             *game, *bank, driver, memory, vga, video, invalid).accepted);
         std::vector<AdmittedGameText> tokens;
         for (const auto& d : game_text_definitions()) {
-            if (d.id != "millennium.dos.home-order.in-orbit") continue;
+            if (d.id != "millennium.dos.home-order.landing") continue;
             assert(verify_game_text_source(d, *bank));
             tokens.push_back({std::string(d.id), std::string(d.original_text), std::string(d.canonical_english),
                 std::string(d.source_leaf), std::string(d.source_sha256), d.source_offset, d.source_size, "en"});
         }
         assert(tokens.size() == 1);
-        const auto orbit = render_millennium_dos_home_order_in_orbit(
+        const auto landing = render_millennium_dos_home_order_landing(
             *game, *bank, driver, *step.memory, vga, video, step.checkpoint, tokens);
-        if (!orbit.accepted) throw std::runtime_error(orbit.error);
-        assert(orbit.memory && orbit.label && orbit.checkpoint.next_instruction == 0xaee7
-            && orbit.checkpoint.ax == 0x116);
-        assert(!render_millennium_dos_home_order_in_orbit(
+        if (!landing.accepted) throw std::runtime_error(landing.error);
+        assert(landing.memory && landing.label && landing.checkpoint.next_instruction == 0xaee7
+            && landing.checkpoint.ax == 0x11e);
+        assert(!render_millennium_dos_home_order_landing(
             *game, *bank, driver, *step.memory, vga, video, step.checkpoint, {}).accepted);
     }
 }

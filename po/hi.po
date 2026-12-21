@@ -1130,5 +1130,5 @@ msgstr "Jackson"
 msgid "Base"
 msgstr "अड्डा"
 
-msgid "In orbit -"
-msgstr "कक्षा में -"
+msgid "Landing on"
+msgstr "पर उतर रहा है"

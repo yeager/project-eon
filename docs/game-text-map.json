@@ -3,7 +3,7 @@
   "default_source_language": "en",
   "contract": "player-visible game text in Original and Modern",
   "entries": [
-    {"id":"millennium.dos.home-order.in-orbit","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":4853,"source_size":11,"original_text":"In orbit - ","catalog_msgid":"In orbit -"},
+    {"id":"millennium.dos.home-order.landing","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":4892,"source_size":11,"original_text":"Landing on ","catalog_msgid":"Landing on"},
     {"id":"millennium.dos.home-order.base","game":"millennium","platform":"dos","source_leaf":"2200AD.EXE","source_sha256":"427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57","source_offset":35674,"source_size":5,"original_text":"Base ","catalog_msgid":"Base"},
     {"id":"millennium.dos.assignment.colony-ship-for","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":10265,"source_size":15,"original_text":"Colony ship for","catalog_msgid":"Colony ship for"},
     {"id":"millennium.dos.assignment.has","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":10284,"source_size":3,"original_text":"has","catalog_msgid":"has"},

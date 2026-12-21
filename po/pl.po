@@ -1179,5 +1179,5 @@ msgstr "Jackson"
 msgid "Base"
 msgstr "Baza"
 
-msgid "In orbit -"
-msgstr "Na orbicie -"
+msgid "Landing on"
+msgstr "Lądowanie na"

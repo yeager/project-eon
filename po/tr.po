@@ -1180,5 +1180,5 @@ msgstr "Jackson"
 msgid "Base"
 msgstr "Üs"
 
-msgid "In orbit -"
-msgstr "Yörüngede -"
+msgid "Landing on"
+msgstr "İniş hedefi"

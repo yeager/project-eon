@@ -4,7 +4,7 @@
 
 namespace eon {
 
-struct MillenniumDosHomeOrderOrbitResult {
+struct MillenniumDosHomeOrderLandingResult {
     bool accepted = false;
     std::string error;
     MillenniumDosPostGxSequenceCheckpoint checkpoint;
@@ -12,16 +12,16 @@ struct MillenniumDosHomeOrderOrbitResult {
     std::optional<MillenniumDosF4LabelPresentation::SelectedText> label;
 };
 
-// $aede pops the saved object kind, adds $110 and calls $0666.
-// The type-six call selects the admitted "In orbit - " bank stream.
-[[nodiscard]] inline MillenniumDosHomeOrderOrbitResult
-render_millennium_dos_home_order_in_orbit(std::span<const std::uint8_t> game,
+// $aede pops DX saved at $aeb5, clears AH, adds $110 and calls $0666.
+// Type six has DL=$0e, selecting the "Landing on " bank stream.
+[[nodiscard]] inline MillenniumDosHomeOrderLandingResult
+render_millennium_dos_home_order_landing(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> bank, std::span<const std::uint8_t> driver,
     const NativeRuntimeMemory& initial, const MillenniumDosVirtualVgaEonCheckpoint& vga,
     std::uint16_t driver_segment, const MillenniumDosPostGxSequenceCheckpoint& caller,
     std::span<const AdmittedGameText> admitted) {
-    MillenniumDosHomeOrderOrbitResult out;
-    out.error = "Home order orbit requires its owned type-six status return";
+    MillenniumDosHomeOrderLandingResult out;
+    out.error = "Home order landing requires its owned type-six status return";
     if (!caller.generation || !caller.game_segment || !caller.eon_owned || caller.original_execution_observed
         || !caller.map_navigation || caller.next_instruction != 0xaede || caller.next_target
         || caller.ax != 0x6a || caller.helper_segment || caller.helper_offset || caller.remaining
@@ -39,7 +39,8 @@ render_millennium_dos_home_order_in_orbit(std::span<const std::uint8_t> game,
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     };
     const auto cs = caller.game_segment;
-    for (const auto& [start, count] : {std::pair{0xaedeU, 9U}, {0x0666U, 0x1cU}, {0x05f7U, 27U}})
+    for (const auto& [start, count] : {std::pair{0xaea1U, 0x0bU}, {0xaeb4U, 3U},
+            {0xaedeU, 9U}, {0x0666U, 0x1cU}, {0x05f7U, 27U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(cs, start + i) != game[start - 0x100U + i]) return out;
     const auto pool = word(cs, 0x0114), bank_segment = word(cs, 0x0116);
@@ -48,14 +49,14 @@ render_millennium_dos_home_order_in_orbit(std::span<const std::uint8_t> game,
         || (caller.si - 4U) / 0x50U >= 32 || byte(*pool, caller.si) != 6
         || word(*pool, caller.si + 0x1aU) != 14 || word(cs, 0x05ca) != 0x77e
         || word(cs, 0x05cc) != *bank_segment || byte(cs, 0x05c8) != 0
-        || word(*bank_segment, 0x22c) != 0x12f5) return out;
+        || word(*bank_segment, 0x23c) != 0x131c) return out;
     for (unsigned i = 0; i < 12; ++i)
-        if (byte(*bank_segment, 0x12f5 + i) != bank[0x12f5 + i]) return out;
+        if (byte(*bank_segment, 0x131c + i) != bank[0x131c + i]) return out;
     const auto token = std::ranges::find_if(admitted, [&](const auto& t) {
-        return t.id == "millennium.dos.home-order.in-orbit" && t.source_language == "en"
+        return t.id == "millennium.dos.home-order.landing" && t.source_language == "en"
             && t.source_leaf == "2200AD4.BIN" && t.source_sha256
                 == "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d"
-            && t.source_offset == 0x12f5 && t.source_size == 11 && t.original_text == "In orbit - ";
+            && t.source_offset == 0x131c && t.source_size == 11 && t.original_text == "Landing on ";
     });
     if (token == admitted.end()) return out;
     const auto defs = game_text_definitions();
@@ -82,20 +83,20 @@ render_millennium_dos_home_order_in_orbit(std::span<const std::uint8_t> game,
     if (!out.label) return out;
     auto memory = initial;
     auto stream = caller;
-    stream.next_instruction = 0x067b; stream.next_target = 0x05f7; stream.ax = 0x116;
-    stream.helper_segment = *bank_segment; stream.helper_offset = 0x12f5; stream.remaining = 1;
+    stream.next_instruction = 0x067b; stream.next_target = 0x05f7; stream.ax = 0x11e;
+    stream.helper_segment = *bank_segment; stream.helper_offset = 0x131c; stream.remaining = 1;
     for (unsigned budget = 0; budget < 16; ++budget) {
         const auto op = memory.read_dos_owned_byte(stream.helper_segment, stream.helper_offset);
         if (!op) return out;
         if (!*op) {
-            if (stream.helper_segment != *bank_segment || stream.helper_offset != 0x1300) return out;
-            NativeRuntimeEffectBatch effects{"home-order-orbit-return-" + std::to_string(memory.revision()), true, {
+            if (stream.helper_segment != *bank_segment || stream.helper_offset != 0x1327) return out;
+            NativeRuntimeEffectBatch effects{"home-order-landing-return-" + std::to_string(memory.revision()), true, {
                 {1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x05ca}, MemoryTransferElementWidth::word,
-                    NativeRuntimeByteOrder::little_endian, 0x1301},
+                    NativeRuntimeByteOrder::little_endian, 0x1328},
                 {2, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x05cc}, MemoryTransferElementWidth::word,
                     NativeRuntimeByteOrder::little_endian, *bank_segment}}};
             if (!memory.apply(effects).accepted) return out;
-            out.checkpoint = caller; out.checkpoint.next_instruction = 0xaee7; out.checkpoint.ax = 0x116;
+            out.checkpoint = caller; out.checkpoint.next_instruction = 0xaee7; out.checkpoint.ax = 0x11e;
             out.memory = std::move(memory); out.accepted = true; out.error.clear(); return out;
         }
         const auto step = advance_millennium_dos_post_gx_stream(game, stream, memory, driver, driver_segment, &vga);

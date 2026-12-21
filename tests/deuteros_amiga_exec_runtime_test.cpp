@@ -6,6 +6,7 @@
 #include "deuteros_amiga_research_pause_return_test.hpp"
 #include "deuteros_amiga_research_changed_display_test.hpp"
 #include "deuteros_amiga_research_turn_status_test.hpp"
+#include "deuteros_amiga_research_project_completion_test.hpp"
 #include "deuteros_amiga_research_descriptor_hit_test.hpp"
 #include "deuteros_amiga_research_descriptor_action_test.hpp"
 #include "deuteros_amiga_research_department_return_test.hpp"
@@ -894,6 +895,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
     }
     assert(click_branch.apply(stage_image).accepted);
     eon::test::check_deuteros_amiga_research_turn_status(click_branch);
+    eon::test::check_deuteros_research_project_completion(click_branch);
     eon::test::check_deuteros_active_training_queue(click_branch);
     eon::test::check_deuteros_active_training_resume(click_branch);
     eon::test::check_deuteros_second_training_queue(click_branch);
@@ -4322,4 +4324,29 @@ int test_deuteros_amiga_exec_runtime(const std::filesystem::path& root) {
     const auto continuous = test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, false, true);
     if (continuous) return continuous;
     return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, true);
+}
+
+int test_deuteros_amiga_research_project_completion(const std::filesystem::path& root) {
+    const auto releases = eon::find_release_archives(root);
+    const auto release = std::ranges::find_if(releases, [](const auto& item) {
+        return item.game == eon::Game::deuteros && item.platform == eon::Platform::amiga && item.language == "en";
+    });
+    if (release == releases.end()) return 77;
+    const auto media = eon::VerifiedReleaseMedia::open(*release);
+    const auto asset = media.borrow("6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38");
+    if (!asset || asset->size() != eon::AmigaAdf::standard_size) return 77;
+    const eon::AmigaAdf disk{std::span<const std::uint8_t>(*asset)};
+    const auto plan = eon::parse_deuteros_amiga_load_plan(disk);
+    const auto stage = disk.bytes(plan.title_stage.disk_offset, plan.title_stage.length);
+    eon::NativeRuntimeMemory memory;
+    eon::NativeRuntimeEffectBatch image{"deuteros-project-completion-original-stage", true, {}};
+    image.effects.reserve(stage.size());
+    for (std::size_t index = 0; index < stage.size(); ++index) {
+        image.effects.push_back({index + 1U,
+            {eon::NativeRuntimeAddressSpace::linear, std::nullopt, plan.title_stage.destination + index},
+            eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::big_endian, stage[index]});
+    }
+    if (!memory.apply(image).accepted) return 1;
+    eon::test::check_deuteros_research_project_completion(memory);
+    return 0;
 }

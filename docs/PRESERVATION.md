@@ -20053,3 +20053,10 @@ selected project's progress after at most 60 groups of 64 VBL
 deliveries. A source-bound run advanced the progress byte from 1 to 12
 after 3,072 VBL deliveries, with the fraction wrapping from $fc to
 $00. The test does not establish a completed research project.
+
+The $236e6 completion branch now handles the verified project counters
+and bounded queue writes before reaching $22e12. The focused test covers
+the counter, queue and rejection paths using initialized original code
+and copied test memory. Projects 13 and 25 require separate external
+services. The technology skill and countdown continuation at $22e12
+remain a runtime boundary.

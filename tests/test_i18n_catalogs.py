@@ -196,10 +196,10 @@ class CatalogTests(unittest.TestCase):
         entries = document["entries"]
         self.assertEqual(len(entries), 294)
         self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 217)
-        orbit = next(entry for entry in entries if entry["id"] == "millennium.dos.home-order.in-orbit")
-        self.assertEqual((orbit["source_leaf"], orbit["source_offset"], orbit["source_size"],
-                          orbit["original_text"], orbit["catalog_msgid"]),
-                         ("2200AD4.BIN", 0x12f5, 11, "In orbit - ", "In orbit -"))
+        landing = next(entry for entry in entries if entry["id"] == "millennium.dos.home-order.landing")
+        self.assertEqual((landing["source_leaf"], landing["source_offset"], landing["source_size"],
+                          landing["original_text"], landing["catalog_msgid"]),
+                         ("2200AD4.BIN", 0x131c, 11, "Landing on ", "Landing on"))
         file_errors = [entry for entry in entries if entry["id"] in {
             "millennium.dos.file-panel.save-failed", "millennium.dos.file-panel.load-failed",
             "millennium.dos.file-panel.not-found"}]

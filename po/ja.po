@@ -1130,5 +1130,5 @@ msgstr "Jackson"
 msgid "Base"
 msgstr "基地"
 
-msgid "In orbit -"
-msgstr "軌道上 -"
+msgid "Landing on"
+msgstr "着陸先"
