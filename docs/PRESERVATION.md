@@ -20829,6 +20829,18 @@ The driver does not present a complete frame because prelude pixel clearing,
 audio, timing and other text modes remain outside the projection. Host tests
 exercise all three language selections with original media.
 
+After the text prelude, $18fd6 writes the owned $b78e field and $1ad3c
+returns early for the admitted $b7f6 value. The $18cfe sprite pass and
+$18d48 score projection precede the second $18cfe pass at $171d6.
+The independent CPU oracle matches the 2688 score writes with SHA-256
+`22bd950fe45d7d830cf5fb7bdd1034921c0b7f35bf2db737fb3c2bd243c237f7`
+and both 1536-byte sprite write streams with SHA-256
+`45ba187fe0c6fc7239b7994aad486a1e667167ad44a94d40c6e36a64504037bf`.
+The $18e54 palette source at $1447a has SHA-256
+`2dc8f663059fdafb783e2b2a32514cf1ff973023491311cca3c6d1d4260f24e5`.
+The projection stops at XBIOS 6. Palette service timing and a complete
+visible frame remain unverified.
+
 The Deuteros Amiga Production order path admits completed projects 5 and 6
 for an eligible unassigned team through $2238e and $24e62. The English
 live-media test exercises motion, press and release for project 6 and team 2,

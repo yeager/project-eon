@@ -1,5 +1,7 @@
 #include "engine/deuteros_atari_startup_first_text.hpp"
 #include "engine/deuteros_atari_startup_second_resource.hpp"
+#include "engine/deuteros_atari_startup_score.hpp"
+#include "engine/deuteros_atari_startup_palette.hpp"
 #include "data/zip_archive.hpp"
 #include <cassert>
 #include <filesystem>
@@ -72,5 +74,72 @@ int main(int argc,char** argv) {
         assert(footprint(result->compressed_writes)==
             "e00d624f621d3f6d0d0080dffc361e3ae34cdf224981e7509ba9aab1d2b29daa");
         assert(!eon::AtariStartupFirstTextProjection::project(*ram));
+        assert(!eon::AtariStartupScoreProjection::project(*ram));
+        assert(eon::AtariStartupScoreProjection::prepare(*ram));
+        assert(!eon::AtariStartupScoreProjection::prepare(*ram));
+        assert(eon::AtariStartupSpriteDrawProjection::project(*ram));
+        assert(eon::AtariStartupScoreProjection::project(*ram));
+        assert(!eon::AtariStartupScoreProjection::project(*ram));
+        std::vector<eon::AtariStartupTextByteWrite> score;
+        const auto append=[&](std::uint32_t a) {
+            const auto value=ram->read(a,1);
+            assert(value);
+            score.push_back({a,(*value)[0]});
+        };
+        for(unsigned plane=0;plane<4;++plane)
+            for(unsigned row=0;row<16;++row)
+                for(unsigned col=0;col<3;++col)
+                    for(unsigned byte=0;byte<2;++byte)
+                        append(0x71100+184*160+plane*2+row*160+col*8+byte);
+        for(unsigned i=0;i<12;++i) {
+            if(!(0xbc1U&(1U<<i)) && (i==6 || i==7)) continue;
+            const auto pos=ram->read(0x18b94+i*4,2);
+            assert(pos);
+            const unsigned high=(*pos)[0], low=(*pos)[1];
+            const auto dst=0x71100+(high&0x7eU)*4+(high&1U)+low*160;
+            for(unsigned row=0;row<16;++row) {
+                auto at=dst+row*160;
+                for(unsigned col=0;col<3;++col) {
+                    for(unsigned plane=0;plane<4;++plane) append(at+plane*2);
+                    ++at;
+                    if(!(at&1U)) at+=6;
+                }
+            }
+        }
+        assert(score.size()==2688 && footprint(score)==
+            "22bd950fe45d7d830cf5fb7bdd1034921c0b7f35bf2db737fb3c2bd243c237f7");
+        assert(!eon::AtariStartupPaletteProjection::project(*ram));
+        const auto repeated=eon::AtariStartupSpriteDrawProjection::project_repeat(*ram);
+        assert(repeated && repeated->stop_before_address==0x171dc
+            && repeated->blits==8 && repeated->written_bytes==1536);
+        assert(!eon::AtariStartupSpriteDrawProjection::project_repeat(*ram));
+        std::vector<eon::AtariStartupTextByteWrite> sprites;
+        for(unsigned i=0;i<8;++i) {
+            const auto pos=ram->read(0x18b6c+i*4,2);
+            assert(pos);
+            const unsigned high=(*pos)[0], low=(*pos)[1];
+            const auto dst=0x71100+(high&0x7eU)*4+(high&1U)+low*160;
+            for(unsigned row=0;row<16;++row) {
+                auto at=dst+row*160;
+                for(unsigned col=0;col<3;++col) {
+                    for(unsigned plane=0;plane<4;++plane) {
+                        const auto a=at+plane*2;
+                        const auto value=ram->read(a,1);
+                        assert(value);
+                        sprites.push_back({a,(*value)[0]});
+                    }
+                    ++at;
+                    if(!(at&1U)) at+=6;
+                }
+            }
+        }
+        assert(sprites.size()==1536 && footprint(sprites)==
+            "45ba187fe0c6fc7239b7994aad486a1e667167ad44a94d40c6e36a64504037bf");
+        const auto palette=eon::AtariStartupPaletteProjection::project(*ram);
+        assert(palette && palette->trap_pc==0x2c120 && palette->return_pc==0x2c122
+            && palette->selector==6 && palette->source_pointer==0x1447a);
+        assert(eon::to_hex(eon::sha256(palette->source_bytes))==
+            "2dc8f663059fdafb783e2b2a32514cf1ff973023491311cca3c6d1d4260f24e5");
+        assert(!eon::AtariStartupPaletteProjection::project(*ram));
     }
 }

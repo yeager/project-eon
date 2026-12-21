@@ -71,6 +71,7 @@ private:
     friend class AtariStartupPostResourcePrefixProjection;
     friend class AtariStartupMapContinuationProjection;
     friend class AtariStartupFirstTextProjection;
+    friend class AtariStartupScoreProjection;
 #ifdef EON_ATARI_RAM_TEST_CLOCK
     friend class AtariStartupTestClock;
 #endif
@@ -105,6 +106,7 @@ private:
         retain(0x18608,0x122);
         retain(0x13f38,84); retain(0x2648a,0x1c);
         retain(0x196b4,0x8000); retain(0x17066,0x26); retain(0x171e4,0xc);
+        retain(0x171d6,0xe);
         retain(0x18e6e,0x14);
         retain(0x18eaa,0x82);
         retain(0x26434,0x176);
@@ -139,6 +141,7 @@ private:
     bool first_resource_projected_ = false;
     bool second_resource_projected_ = false;
     bool sprite_draw_projected_ = false;
+    bool startup_sprite_repeat_projected_ = false;
     bool startup_palette_projected_ = false;
     bool startup_resource_1e_projected_ = false;
     bool startup_cursor_projected_ = false;
@@ -146,6 +149,7 @@ private:
     bool startup_random_seeded_ = false, startup_random_table_prepared_ = false;
     bool startup_post_resource_prefix_projected_ = false;
     bool startup_first_text_projected_ = false;
+    bool startup_score_dispatch_projected_ = false, startup_score_projected_ = false;
     bool startup_text_prelude_projected_ = false;
     unsigned startup_map_blocks_completed_ = 0;
 };

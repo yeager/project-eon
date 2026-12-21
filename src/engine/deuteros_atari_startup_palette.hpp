@@ -17,6 +17,8 @@ class AtariStartupPaletteProjection {
 public:
     [[nodiscard]] static std::optional<AtariStartupPaletteTrap> project(AtariReloadRam& ram) {
         if (!ram.sprite_draw_projected_ || ram.startup_palette_projected_ || ram.callback_pending_
+            || (ram.startup_score_projected_ && (!ram.startup_sprite_repeat_projected_
+                || !matches(ram,0x171dc,8,"bfdfe162ab8a169242614db774d6a8a5510122fc4e74e7928a4c3abbad87bd12")))
             || !matches(ram,0x18e54,0x1a,"ac17d1f961e4b5736000d27901e3d009ded9225d36f8b029f5fbf765abc6151b")
             || !matches(ram,0x2c0ee,0x3a,"091422193538e2c25f86749e3fa1c8948d66e856098be2779788a652fdc817b0")
             || !matches(ram,0x2c0d8,1,"6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d")

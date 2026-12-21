@@ -15,7 +15,23 @@ struct AtariStartupSpriteDrawReceipt {
 class AtariStartupSpriteDrawProjection {
 public:
     [[nodiscard]] static std::optional<AtariStartupSpriteDrawReceipt> project(AtariReloadRam& ram) {
-        if (!ram.second_resource_projected_ || ram.sprite_draw_projected_ || ram.callback_pending_
+        return project_impl(ram,false);
+    }
+
+    // $171d6 repeats $18cfe after the first score pass.
+    [[nodiscard]] static std::optional<AtariStartupSpriteDrawReceipt> project_repeat(AtariReloadRam& ram) {
+        return project_impl(ram,true);
+    }
+
+private:
+    [[nodiscard]] static std::optional<AtariStartupSpriteDrawReceipt> project_impl(
+        AtariReloadRam& ram,bool repeat) {
+        if (!ram.second_resource_projected_ || ram.callback_pending_
+            || (repeat ? (!ram.startup_score_projected_ || !ram.sprite_draw_projected_
+                || ram.startup_sprite_repeat_projected_
+                || !matches(ram,0x171d6,6,"2a23d83fc1ca16c3444b04f59854f0dc991511910920240f0dce2341189c522c")
+                || !ram.read(0xb01a,4) || ram.long_at(0xb01a)!=0xb008)
+                : ram.sprite_draw_projected_)
             || !matches(ram,0x1716e,10,"001b755d1361d53925fbfd962c99e01cd79ad127cdaea1d34ffdaf8a3f6334ca")
             || !matches(ram,0xb008,2,"0c85b39d1274655a177d66ec7ccffed81b45d06c4105d61207f36ff51c542499")
             || !matches(ram,0x18888,2,"96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7")
@@ -76,13 +92,16 @@ public:
         }
         if (n!=writes.size()) return std::nullopt;
         // $1716e and the part of $18f6e supplying $18cfe's input.
-        ram.longword(0x2c056,screen);
-        ram.word_at(0xb006,0); ram.longword(0xb052,0xb050);
-        ram.longword(0xb01a,0xb008); ram.longword(0xb036,0xb024);
-        ram.word_at(0xb126,ram.word(0x11646)); ram.longword(0xb04c,0xb03a);
+        if (!repeat) {
+            ram.longword(0x2c056,screen);
+            ram.word_at(0xb006,0); ram.longword(0xb052,0xb050);
+            ram.longword(0xb01a,0xb008); ram.longword(0xb036,0xb024);
+            ram.word_at(0xb126,ram.word(0x11646)); ram.longword(0xb04c,0xb03a);
+        }
         for (const auto& write:writes) ram.store(write.address,std::span(&write.value,1));
-        ram.sprite_draw_projected_=true;
-        return AtariStartupSpriteDrawReceipt{0x18d46,8,n};
+        if (repeat) ram.startup_sprite_repeat_projected_=true;
+        else ram.sprite_draw_projected_=true;
+        return AtariStartupSpriteDrawReceipt{repeat ? 0x171dcU : 0x18d46U,8,n};
     }
 
 private:
