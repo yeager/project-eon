@@ -9692,6 +9692,7 @@ ReleaseRuntimeCoordinator::drive_deuteros_amiga_session(const std::uint32_t step
         result.accepted = true;
         result.stop_reason = DeuterosAmigaSessionStopReason::eon_compatibility_boundary;
         result.stop_before_address = deuteros_amiga_research_disk_match_->stop_before_address;
+        deuteros_amiga_research_disk_match_.reset();
         return result;
     }
     result.accepted = true;
@@ -23334,6 +23335,11 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
                                                                                                                 resume, scan.generation, *image, memory);
                                             if (identity.accepted) {
                                                                                                                 stop_before_address = identity.stop_before_address;
+                                                if (identity.matched && display) {
+                                                    const auto load = advance_deuteros_research_disk_load(
+                                                        resume, identity, *image, *display, memory);
+                                                    if (load.accepted) stop_before_address = load.stop_before_address;
+                                                }
                                                 if (!identity.matched && disk_prompt) {
                                                     const auto prompt = open_deuteros_research_disk_prompt(
                                                         resume, identity, scan.generation, memory);
@@ -23602,7 +23608,7 @@ static std::optional<std::uint32_t> advance_deuteros_amiga_training_turn(
 DeuterosAmigaInputDeviceEonResult
 ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
     const DeuterosAmigaInputDeviceEonHostEvent& event) {
-    if (deuteros_amiga_research_disk_prompt_ || deuteros_amiga_research_disk_match_) {
+    if (deuteros_amiga_research_disk_prompt_) {
         return {false, "Deuteros Research is at a disk boundary",
             {}, DeuterosAmigaInputDeviceEonHostEventDisposition::ignored_by_eon_mapping,
             0, std::nullopt, std::nullopt, std::nullopt, std::nullopt,
@@ -29480,7 +29486,7 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
         result.status=DeuterosAmigaVblankTickStatus::not_applicable;
         return result;
     }
-    if (deuteros_amiga_research_disk_prompt_ || deuteros_amiga_research_disk_match_) {
+    if (deuteros_amiga_research_disk_prompt_) {
         result.status = DeuterosAmigaVblankTickStatus::not_applicable;
         return result;
     }
@@ -30582,13 +30588,23 @@ ReleaseRuntimeCoordinator::select_deuteros_amiga_inserted_disk(const AmigaDiskKi
             ? deuteros_amiga_->data_disk() : deuteros_amiga_->system_disk();
         const auto admitted = DeuterosResearchMountedDiskEon::admit(disk.bytes(0, AmigaAdf::standard_size));
         if (!admitted) return {false,"Deuteros Research selected disk is not admitted"};
+        auto memory = *native_runtime_memory_;
         auto choice = choose_deuteros_research_disk(pending.previous, pending.prompt,
-            pending.prompt.last_choice_sequence + 1U, *admitted, *native_runtime_memory_);
+            pending.prompt.last_choice_sequence + 1U, *admitted, memory);
         if (!choice.accepted) return {false,choice.error};
+        std::optional<DeuterosResearchDiskLoadEon> load;
+        if (choice.identity.matched) {
+            if (!deuteros_amiga_graphics_eon_compatibility_)
+                return {false,"Deuteros Research disk load lacks owned graphics"};
+            load = advance_deuteros_research_disk_load(pending.previous, choice.identity, *admitted,
+                deuteros_amiga_graphics_eon_compatibility_->checkpoint(), memory);
+            if (!load->accepted) return {false,load->error};
+        }
+        *native_runtime_memory_ = std::move(memory);
         deuteros_amiga_research_inserted_disk_ = selected_disk;
         if (choice.prompt) pending.prompt = *choice.prompt;
         else {
-            deuteros_amiga_research_disk_match_ = choice.identity;
+            deuteros_amiga_research_disk_match_ = std::move(load);
             deuteros_amiga_research_disk_prompt_.reset();
         }
         return {true,{}};

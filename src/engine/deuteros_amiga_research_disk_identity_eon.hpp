@@ -21,6 +21,11 @@ public:
     }
     [[nodiscard]] bool data_disk() const noexcept { return data_disk_; }
     [[nodiscard]] std::span<const std::uint8_t> first_track() const { return bytes_.first(0x1600); }
+    [[nodiscard]] std::optional<std::span<const std::uint8_t>> range(
+        std::size_t offset, std::size_t size) const noexcept {
+        if (offset > bytes_.size() || size > bytes_.size() - offset) return std::nullopt;
+        return bytes_.subspan(offset, size);
+    }
 private:
     DeuterosResearchMountedDiskEon(std::span<const std::uint8_t> bytes, bool data)
         : bytes_(bytes), data_disk_(data) {}

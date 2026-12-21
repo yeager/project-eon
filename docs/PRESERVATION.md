@@ -20141,3 +20141,9 @@ wrong choices retain the prompt and a matching choice reaches $37d74.
 The source-bound disk test covers both originals and stale choices.
 The public gameplay route currently has no disk preselection, so the
 positive prompt route is covered by the policy test.
+
+After a matching data disk, the bounded $37d74 load follows the
+language selector to $26800, $10800 or $13400 on the admitted ADF.
+Two $1600-byte reads populate $29540 and retain the last block at
+$256c0. The path stops before the $37e20 report-text call. Its
+localized report and subsequent interactive input remain unverified.

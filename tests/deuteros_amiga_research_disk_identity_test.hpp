@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/deuteros_amiga_research_disk_prompt_eon.hpp"
+#include "engine/deuteros_amiga_research_disk_load_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -66,5 +66,38 @@ inline void check_deuteros_research_disk_identity(
     const auto right = choose_deuteros_research_disk(previous, *wrong.prompt, 6, *second, memory);
     assert(right.accepted && right.identity.matched && right.identity.stop_before_address == 0x37d74
         && !right.prompt && !right.identity.original_input_observed);
+    DeuterosAmigaGraphicsEonCheckpoint graphics;
+    graphics.generation = 1; graphics.display_base = 0x8ab00; graphics.display_byte_count = 0x7d00;
+    set("research-load-display", 0x1f168, graphics.display_base);
+    NativeRuntimeEffectBatch display{"research-load-test-display", true, {}};
+    for (std::uint32_t i = 0; i < graphics.display_byte_count; ++i)
+        display.effects.push_back({i + 1U, {NativeRuntimeAddressSpace::linear, std::nullopt, graphics.display_base + i},
+            Width::byte, NativeRuntimeByteOrder::big_endian, 0xaa});
+    assert(memory.apply(display).accepted);
+    for (unsigned selector : {1U, 2U, 3U}) {
+        auto candidate = memory;
+        assert(candidate.apply({"research-load-selector", true, {{1,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, 0x12fd8}, Width::word,
+            NativeRuntimeByteOrder::big_endian, selector}}}).accepted);
+        const auto revision = candidate.revision();
+        assert(!advance_deuteros_research_disk_load(previous, right.identity, *first, graphics, candidate).accepted
+            && candidate.revision() == revision);
+        const auto load = advance_deuteros_research_disk_load(previous, right.identity, *second, graphics, candidate);
+        if (!load.accepted) throw std::runtime_error(load.error);
+        const auto offset = selector == 1 ? 0x26800U : selector == 2 ? 0x10800U : 0x13400U;
+        const auto source = second->range(offset, 0x2c00);
+        const auto copied = candidate.read_linear_range(0x29540, 0x2c00);
+        const auto scratch = candidate.read_linear_range(0x256c0, 0x1600);
+        assert(load.selector == selector && load.disk_offset == offset && load.request_count == 2
+            && load.stop_before_address == 0x37e20 && load.next_call_target == 0x1fbb2
+            && !load.original_execution_observed && source && copied && scratch
+            && std::equal(copied->begin(), copied->end(), source->begin(), source->end())
+            && std::equal(scratch->begin(), scratch->end(), source->begin() + 0x1600)
+            && read(candidate, 0x20610, 4) == offset + 0x1600);
+        for (unsigned plane = 0; plane < 4; ++plane) {
+            const auto start = graphics.display_base + plane * 0x1f40U + 16U * 0x28U + 6U;
+            assert(read(candidate, start, 1) == 0 && read(candidate, start - 1U, 1) == 0xaa);
+        }
+    }
 }
 } // namespace eon::test
