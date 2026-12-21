@@ -6,6 +6,7 @@
 #include "engine/millennium_dos_research_kind_one_production.hpp"
 #include "engine/millennium_dos_research_kind_zero_production.hpp"
 #include "engine/millennium_dos_research_kind_one_return.hpp"
+#include "engine/millennium_dos_base_probe_selection.hpp"
 
 #include <cassert>
 
@@ -68,7 +69,7 @@ void test_millennium_dos_research_production_chain(std::span<const std::uint8_t>
         word(cs, 0x27c4, 0x12cc); put(cs, 0xda26, 1); put(cs, 0xdb44, 0);
         word(cs, 0x93bb, 0); word(cs, 0x93bd, 0); word(cs, 0xda27, 0);
         put(cs, 0x12ce, 0x11); put(cs, 0x12d5, 3); put(cs, 0xda0b, 0);
-        for (unsigned i = 0; i < 0x50; ++i) put(pool, 4 + i, 0);
+        for (unsigned i = 0; i < 32 * 0x50; ++i) put(pool, 4 + i, 0);
         assert(first.apply(setup).accepted);
         assert(!plan_millennium_dos_kind_zero_production(game, first, 1, cs).accepted);
         unsigned ticks = 0;
@@ -132,6 +133,91 @@ void test_millennium_dos_research_production_chain(std::span<const std::uint8_t>
             && returned.checkpoint.next_instruction == 0xb2b4);
         auto detached_return = prior; ++detached_return.si;
         assert(!finish_millennium_dos_research_object_return(game, first, detached_return).accepted);
+
+        // The base inventory's drawing service is a fixture here. The hover
+        // and click use the original map input dispatcher, with the displayed
+        // cursor position supplied by the host. Stop before the detail draw.
+        {
+            auto inventory = *returned.memory;
+            setup = {"research-probe-inventory-display", true, {}};
+            word(cs, 0xda20, 0x12cc); put(cs, 0xda3a, 0); put(cs, 0xda1e, 0);
+            put(cs, 0x75a8, 9); word(cs, 0x75a6, 0x317f); put(cs, 0x75ae, 0);
+            put(cs, 0x75a9, 0); word(cs, 0x75aa, 0); put(cs, 0x07d8, 0);
+            put(cs, 0x07d9, 1); put(cs, 0x07f9, 0);
+            word(cs, 0x07da, 200); put(cs, 0x07dc, 50);
+            word(cs, 0x07e2, 0); word(cs, 0x07e4, 638);
+            word(cs, 0x07e6, 0); word(cs, 0x07e8, 188);
+            assert(inventory.apply(setup).accepted);
+            auto input = prior;
+            input.map_navigation = true; input.next_instruction = 0x760f; input.next_target = 0x7610;
+            const auto hover = advance_millennium_dos_map_input_idle(game, input, inventory,
+                MillenniumDosMouseState{200, 50, 0});
+            assert(hover.accepted && hover.checkpoint.next_instruction == 0x769d
+                && inventory.apply(hover.effects).accepted);
+            assert(inventory.read_dos_owned_byte(cs, 0x75a9) == 0x98);
+            input = hover.checkpoint;
+            // Cursor highlight and video return are the fixture boundary.
+            input.next_instruction = 0x760f; input.next_target = 0x7610;
+            const auto click = advance_millennium_dos_map_input_idle(game, input, inventory,
+                MillenniumDosMouseState{200, 50, 1});
+            assert(click.accepted && click.checkpoint.next_instruction == 0x76dc
+                && click.checkpoint.cx == 0x8cf9 && inventory.apply(click.effects).accepted);
+            auto callback = click.checkpoint;
+            callback.next_instruction = 0x76e8; callback.next_target = 0x8cf9;
+            const auto selected_probe = select_millennium_dos_base_probe(game, inventory, callback);
+            assert(selected_probe.accepted && selected_probe.checkpoint.next_instruction == 0x8d4f);
+            assert(inventory.apply(selected_probe.effects).accepted);
+            assert(inventory.read_dos_owned_byte(cs, 0xda24) == 0x54);
+            assert(inventory.read_dos_owned_byte(cs, 0xda2a) == 4);
+            auto invalid = inventory;
+            setup = {"research-probe-invalid-state", true, {}};
+            put(pool, 4 + 0x1a, 3);
+            assert(invalid.apply(setup).accepted);
+            assert(!select_millennium_dos_base_probe(game, invalid, callback).accepted);
+        }
+
+        // A second completed-project selection can produce another probe.
+        // The list caller and hover are fixtures. The existing allocation,
+        // base slots, number and completion flags are carried from the first run.
+        first = *returned.memory;
+        setup = {"research-repeat-list-caller", true, {}};
+        word(cs, 0xda20, 0x12cc); put(cs, 0xda13, 0); put(cs, 0xda1e, 0);
+        put(cs, 0x07d8, 0); put(cs, 0x75a9, 0x40); word(cs, 0x75aa, 0x9d19);
+        assert(first.apply(setup).accepted);
+        const auto repeated_list = begin_millennium_dos_completed_list(game, first, 1, cs, 0x9d19, 0x76e9);
+        assert(repeated_list.accepted && first.apply(repeated_list.effects).accepted);
+        const auto repeated_rows = prepare_millennium_dos_completed_list(game, first, 1, cs, repeated_list);
+        assert(repeated_rows.accepted && first.apply(repeated_rows.effects).accepted);
+        setup = {"research-repeat-hover", true, {}};
+        word(cs, 0x9726, 1); word(cs, 0x972c, 0x9a22);
+        assert(first.apply(setup).accepted);
+        const auto reselected = select_millennium_dos_secondary_event(game, first, 1, cs, 0x4bf7, 0x9f1d);
+        assert(reselected.accepted && reselected.project == 1 && first.apply(reselected.effects).accepted);
+        unsigned repeat_ticks = 0;
+        for (; repeat_ticks < 256; ++repeat_ticks) {
+            const auto tick = advance_millennium_dos_research_secondary_clock(game, first, 1, cs);
+            if (!tick.accepted) break;
+            assert(first.apply(tick.effects).accepted);
+        }
+        assert(repeat_ticks < 256 && first.read_dos_owned_byte(cs, 0x2822) == 99);
+        const auto repeat_carry = plan_millennium_dos_kind_zero_production(game, first, 1, cs);
+        assert(repeat_carry.accepted && first.apply(repeat_carry.effects).accepted);
+        const auto repeat_probe = probe_millennium_dos_kind_zero_production(game, first, repeat_carry);
+        assert(repeat_probe.accepted && repeat_probe.slot == 0x1358);
+        const auto repeat_alloc = allocate_millennium_dos_kind_zero_production(game, first, repeat_carry, repeat_probe);
+        assert(repeat_alloc.accepted && repeat_alloc.destination == 0x54 && first.apply(repeat_alloc.effects).accepted);
+        const auto repeat_init = initialize_millennium_dos_kind_zero_object(game, first, repeat_carry, repeat_alloc);
+        assert(repeat_init.accepted && first.apply(repeat_init.effects).accepted);
+        assert(first.read_dos_owned_byte(cs, 0x1354) == 4);
+        assert(first.read_dos_owned_byte(cs, 0x1358) == 0x54);
+        assert(first.read_dos_owned_byte(pool, 0x54) == 1);
+        assert(first.read_dos_owned_byte(pool, 0x59) == '0');
+        assert(first.read_dos_owned_byte(pool, 0x5a) == '2');
+        const auto repeat_finished = finish_millennium_dos_kind_zero_initialization(game, first, repeat_carry, repeat_init);
+        assert(repeat_finished.accepted && first.apply(repeat_finished.effects).accepted);
+        assert(first.read_dos_owned_byte(cs, 0xda29) == 1);
+        const auto repeat_returned = finish_millennium_dos_research_object_return(game, first, prior);
+        assert(repeat_returned.accepted && repeat_returned.memory);
     }
 
     setup = {"research-host-fixture", true, {}};

@@ -63,6 +63,9 @@ private:
     friend class AtariStartupSecondResourceProjection;
     friend class AtariStartupSpriteDrawProjection;
     friend class AtariStartupPaletteProjection;
+    friend class AtariStartupResource1eProjection;
+    friend class AtariStartupCursorProjection;
+    friend class AtariStartupMapPrefixProjection;
     AtariReloadRam(std::uint64_t generation, std::uint32_t queue)
         : generation_(generation), queue_(queue), bytes_(0x100000), owned_(0x100000) {}
     void store(std::uint32_t address, std::span<const std::uint8_t> value) {
@@ -89,6 +92,10 @@ private:
         retain(0x18898,0x5c);
         retain(0x1447a,32); retain(0x2c05a,6); retain(0x2c0d8,1);
         retain(0x2c0ee,0x3a); retain(0x18e54,0x1a);
+        retain(0x2c3c4,0xe); retain(0x2cfd6,4); retain(0x422bc,0x4395);
+        retain(0x18502,0x3e); retain(0x1858e,0xe); retain(0x185a6,0x34);
+        retain(0x18608,0x122);
+        retain(0x13f38,84); retain(0x2648a,0x1c);
     }
     [[nodiscard]] std::uint16_t word(std::uint32_t a) const {
         return static_cast<std::uint16_t>((bytes_[a] << 8U) | bytes_[a+1]);
@@ -116,6 +123,9 @@ private:
     bool second_resource_projected_ = false;
     bool sprite_draw_projected_ = false;
     bool startup_palette_projected_ = false;
+    bool startup_resource_1e_projected_ = false;
+    bool startup_cursor_projected_ = false;
+    bool startup_map_prefix_projected_ = false;
 };
 
 // Only the source-proven media writes at $27b62/$27ba6/$27bd6/$27bfa

@@ -20650,6 +20650,40 @@ The projection stops before the trap. Setpalette hardware/VBL timing,
 the intervening $18f6e services and the subsequent score drawing remain
 unprojected. This is not a displayed-palette or live-input receipt.
 
+The next $18e64 call selects resource $1e at $18e68. Its descriptor
+at $2c3c4 resolves through $2cfd6 to $422bc..$46650, SHA-256
+`2f268a19381b35c3f7e9b62659ff9c82a193921c8a74063fff9eff220aefa8a5`.
+The bounded $2cb88 planar decode writes 22,848 unique bytes starting
+at $71b18 with a 160-byte row stride. Their address-ordered SHA-256 is
+`91ebc62bf26a7cf2e5fe86053db442963ffe972e95532d95bb08c2b0155265c9`.
+The original-media test and optional independent
+`tools/verify_deuteros_atari_startup_resource_1e.py` check the write
+footprint. The preceding graphics and palette services, subsequent
+$26466 and $1858e calls, and live input remain outside this projection.
+
+The $171f6 call to $1858e shows the cursor through $185a6/$185b0
+and $18696. The observed startup values are x=$140, y=$60,
+image=$18502 and screen=$71100. The $3e-byte source image has
+SHA-256 `6f39806e222975f792dad0c045c5c5241735039d20db29b7aa84d8dfa7ceb2b1`.
+The bounded service saves 256 bytes at $183f8 and composes 240
+bytes at $748f0 with a 160-byte stride. The saved background hash is
+`190d9841fafede2748cac5bc4dd499595507ec76626d8ba21db4fdb73e5e4b1c`
+and the 256-byte resulting screen rectangle hash is
+`118281c4677c242d39afed79567430270ade7cd8b1f25b09a98306bba8da5459`.
+The original-media test and optional independent
+`tools/verify_deuteros_atari_startup_cursor.py` check this composition.
+The map generator and live input remain unprojected.
+
+The $26466 map initializer contains a bounded conversion at
+$2648a..$264a6. It reads 42 words at $13f38 (SHA-256
+`2fb19a2f6901dccbb4d0acaba1235d3ef7125c230eaf153c492a745617820784`)
+and writes their bits 5..8 to 42 bytes at $14078. The output SHA-256 is
+`00a93ad6879b0fcaff1746ccd2c945e9a6f2e9791a7ca2b33e68e7b15c9c3510`.
+The original-media test and optional independent
+`tools/verify_deuteros_atari_startup_map_prefix.py` check this loop.
+The preceding $17066 random service and subsequent map placement
+are unprojected. This conversion does not establish a generated map.
+
 The Amiga second Training pair writes the queue word at $19d5c.
 The live host test checks increment, decrement and release, then
 follows Time/VBL until the selected team is allocated at $19dc6.

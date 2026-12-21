@@ -142,6 +142,10 @@ the type-one template, available-slot allocation and object copy to
 $89f0. The bounded return follows the sound queue and status dispatch
 to $b2b4. The complete live input route and subsequent simulation
 remain unverified.
+The inventory fixture follows a second completed-project selection
+and a map click on the first newly produced probe. The click selects
+the probe for inspection. Order activation and the inventory
+dialog rendering remain separate boundaries.
 
 On Amiga, the owned clock and time-button paths have separate evidence.
 The first button call can process an already pending turn. A held button
