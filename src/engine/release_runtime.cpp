@@ -253,6 +253,7 @@
 #include "engine/deuteros_amiga_research_turn_first_glyph_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_glyph_continue_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_text_projection_eon.hpp"
+#include "engine/deuteros_amiga_research_turn_status_after_label_eon.hpp"
 #include "engine/deuteros_amiga_research_report_return_eon.hpp"
 #include "engine/deuteros_amiga_callback_action_no_change_eon.hpp"
 #include "engine/deuteros_amiga_research_callback_click_eon.hpp"
@@ -10767,8 +10768,14 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
             const auto sequence=next_sequence(millennium_amiga_palette_service_return_sequence_);
             if (!sequence) { result.error="Palette sequence exhausted"; return result; }
             advanced=observe_millennium_amiga_palette_final_call({*sequence,0x4241a});
+        } else if (state==MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_final_palette_service) {
+            const auto sequence=next_sequence(millennium_amiga_palette_final_call_sequence_);
+            if (!sequence) { result.error="Palette interrupt sequence exhausted"; return result; }
+            // Return from the virtual void LoadRGB4 service, then deliver
+            // one interrupt through the owned registration.
+            advanced=observe_millennium_amiga_palette_wait_interrupt({*sequence,0x42432});
         } else {
-            // The final service return and interrupt delivery remain explicit boundaries.
+            // Further interrupt handling remains an explicit boundary.
             return result;
         }
         result.boundary_reached=advanced.accepted;
@@ -23788,7 +23795,12 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
                                                                                                                                     auto continuation = advance_deuteros_research_turn_glyph_continue(glyph, *display, memory);
                                                                                                                                     for (unsigned index = 0; continuation.accepted && index < 8; ++index) {
                                                                                                                                         stop_before_address = continuation.stop_before_address;
-                                                                                                                                        if (continuation.terminated || index == 7) break;
+                                                                                                                                        if (continuation.terminated) {
+                                                                                                                                            const auto status = advance_deuteros_research_turn_status_after_label(continuation, *display, memory);
+                                                                                                                                            if (status.accepted) stop_before_address = status.stop_before_address;
+                                                                                                                                            break;
+                                                                                                                                        }
+                                                                                                                                        if (index == 7) break;
                                                                                                                                         continuation = advance_deuteros_research_turn_glyph_continue(continuation, *display, memory);
                                                                                                                                     }
                                                                                                                                 }

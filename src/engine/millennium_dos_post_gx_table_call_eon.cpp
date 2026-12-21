@@ -1,4 +1,5 @@
 #include "engine/millennium_dos_post_gx_table_call_eon.hpp"
+#include "engine/millennium_dos_map_input_alias.hpp"
 #include "engine/millennium_dos_completed_draw_live.hpp"
 #include "engine/millennium_dos_research_secondary_list.hpp"
 #include "engine/millennium_dos_f9_busy_bulletin.hpp"
@@ -3589,6 +3590,8 @@ MillenniumDosPostGxSequenceResult dispatch_millennium_dos_game_state(
     result.checkpoint.ax = static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     result.checkpoint.next_instruction = 0x760f;
     result.checkpoint.next_target = result.checkpoint.ax;
+    if (result.checkpoint.next_target == 0xafdd)
+        return advance_millennium_dos_map_input_alias(game, result.checkpoint, memory);
     result.accepted = true;
     result.error.clear();
     return result;

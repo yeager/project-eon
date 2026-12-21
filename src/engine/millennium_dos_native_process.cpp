@@ -4133,7 +4133,8 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 || (post_gx_sequence_->next_instruction == 0xd3cf && post_gx_sequence_->next_target == 0x0b5b
                     && checkpoint.next_instruction == 0xd3d5 && checkpoint.next_target == 0x7601)
                 || (post_gx_sequence_->next_instruction == 0xd3d5 && post_gx_sequence_->next_target == 0x7601
-                    && checkpoint.next_instruction == 0x760f && checkpoint.next_target == checkpoint.ax)
+                    && checkpoint.next_instruction == 0x760f && (checkpoint.next_target == checkpoint.ax
+                        || (checkpoint.next_target == 0x7610 && checkpoint.ax == 0xafdd)))
                 || (post_gx_sequence_->next_instruction == 0x760f && post_gx_sequence_->next_target == 0x7610
                     && ((checkpoint.next_instruction == 0xd3d8 && checkpoint.next_target == 0x7bcb)
                         || (checkpoint.next_instruction == 0x769d && checkpoint.next_target == 0x0666

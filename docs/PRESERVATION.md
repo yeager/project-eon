@@ -19929,6 +19929,16 @@ records the saved A0 value, clears $1f98c and reaches the first text
 service at $252e4 with D0=$d27. The text service and original stack
 execution remain unobserved.
 
+The zero-descriptor $4a label terminates at $1fa26. Its return through
+$25334 reaches $2534e, which compares $19dfe with $19e01. A changed
+value is stored at $19e01 before the jump to $25298. An unchanged value
+of two reaches $25374, and other unchanged values clear $1f98c and
+return at $25372. The $2532c/$48-byte source span hashes to
+`fca0ad1664b47333c61d53d3101b26c023c76af2a4ce9254ba69c404937cd5d3`.
+The bounded test covers all three branches using the verified label
+pixels and rejects an unterminated caller. The subsequent redraw and
+sound service remain separate boundaries.
+
 The continuous Earth City, Training, Time and Research input route exposed
 an unchanged action-mode cache. At $22390 the dispatcher can return to
 $2239e without drawing another stream. The bounded adapter checks the live
@@ -20246,12 +20256,17 @@ The projected 32000-byte screen hashes to
 The hash pins this native projection, not an original framebuffer.
 The type-6 path at $152ec applies the signed Y increment -2 and
 decrements the wait word at $152be. Both objects use this path on
-passes 5–42. The first object reaches a zero wait at pass 42; the
-next script at payload+$3b0 is pending. The second object's type-6
+passes 5–42. The first object reaches a zero wait at pass 42. The second object's type-6
 command begins at payload+$60. The projection validates the cached
 four-plane sprite and the unchanged first-sprite rectangle before
-moving them. It stops before the next script transition. The
-interactive screen remains unverified.
+moving them. Pass 43 applies the final -2 Y increments at $152ec.
+The $153a6 commands at payload+$3b0 and +$6a set type 3 waits 1 and
+25. The immediate decrement at $152be leaves 0 and 24, and the script
+pointers advance to payload+$3b4 and +$6e. The projected 32000-byte
+screen hashes to
+`66aae906e9784287f39c42eeb7a10d04f5efaa292d716dc3dd0b0959346bc91f`.
+This hash pins the native projection. An original framebuffer comparison
+and the next interactive script transition remain unverified.
 
 The source mouse handler at $136ce maps relative packet button bits
 to the word at $1356c and updates bit 7 at $13574. The SDL host supplies

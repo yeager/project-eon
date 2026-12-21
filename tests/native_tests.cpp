@@ -7407,10 +7407,10 @@ int main(int argc, char** argv) {
                 auto bad_palette_wait=palette_wait;
                 bad_palette_wait.entry+=2;
                 assert(!all_release_runtime.observe_millennium_amiga_palette_wait_interrupt(bad_palette_wait).accepted);
-                const auto palette_wait_result=all_release_runtime.observe_millennium_amiga_palette_wait_interrupt(palette_wait);
-                if (!palette_wait_result.accepted)
+                const auto palette_wait_result=all_release_runtime.drive_active_native_session(1);
+                if (!palette_wait_result.accepted())
                     std::cerr << "Millennium Amiga palette wait: " << palette_wait_result.error << '\n';
-                assert(palette_wait_result.accepted);
+                assert(palette_wait_result.accepted());
                 const auto palette_wait_boundary=all_release_runtime.millennium_amiga_bootstrap_relocator_checkpoint();
                 assert(palette_wait_boundary && palette_wait_boundary->palette_wait_interrupt_execution
                     && palette_wait_boundary->boundary.instruction_address==0x41ee6

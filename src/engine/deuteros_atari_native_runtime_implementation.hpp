@@ -5,7 +5,7 @@
 #include "engine/deuteros_atari_state0_interrupt_service.hpp"
 #include "engine/deuteros_atari_state0_initial_sprites.hpp"
 #include "engine/deuteros_atari_state0_setscreen.hpp"
-#include "engine/deuteros_atari_state0_movement.hpp"
+#include "engine/deuteros_atari_state0_pass43.hpp"
 #include <chrono>
 
 namespace eon {
@@ -140,7 +140,7 @@ bool DeuterosAtariNativeRuntime::begin(std::span<const std::uint8_t> disk, std::
 }
 
 bool DeuterosAtariNativeRuntime::advance() {
-    if (!state_ || !snapshot_ || !state_->initial_payload || snapshot_->sequence >= 42)
+    if (!state_ || !snapshot_ || !state_->initial_payload || snapshot_->sequence >= 43)
         return false;
     const auto now = std::chrono::steady_clock::now();
     if (now < state_->next_tick) return false;
@@ -150,7 +150,8 @@ bool DeuterosAtariNativeRuntime::advance() {
     auto sprites = state_->sprite_workspace;
     const bool second = snapshot_->sequence == 1;
     const bool fourth = snapshot_->sequence == 3;
-    const bool movement = snapshot_->sequence >= 4;
+    const bool pass43 = snapshot_->sequence == 42;
+    const bool movement = snapshot_->sequence >= 4 && !pass43;
     const bool front = second || fourth || (movement && (snapshot_->sequence & 1U));
     auto scratch = state_->sprite_scratch;
     auto cache = state_->sprite_cache;
@@ -158,6 +159,9 @@ bool DeuterosAtariNativeRuntime::advance() {
     const auto tick = second
         ? advance_deuteros_atari_state0_second_tick(state_->game, *state_->initial_payload,
             video, palette, true, 1, 0xb000, 0x71100, 0x71100, slots, sprites, screen)
+        : pass43
+            ? advance_deuteros_atari_state0_pass43(state_->game, *state_->initial_payload,
+                video, slots, state_->front_screen, screen, scratch, cache)
         : movement
             ? advance_deuteros_atari_state0_movement(state_->game, *state_->initial_payload,
                 video, static_cast<std::uint16_t>(snapshot_->sequence), 0xb000, 0x71100,
@@ -169,7 +173,9 @@ bool DeuterosAtariNativeRuntime::advance() {
             : advance_deuteros_atari_state0_third_tick(state_->game, *state_->initial_payload,
                 video, 2, 0xb000, 0x71100, 0xb000, slots, screen);
     if (!tick) return false;
-    const auto vsync = movement
+    const auto vsync = pass43
+        ? advance_deuteros_atari_state0_pass43_setscreen(*tick, true, video)
+        : movement
         ? advance_deuteros_atari_state0_movement_setscreen(*tick, true, video)
         : fourth ? advance_deuteros_atari_state0_fourth_setscreen(*tick, true, video)
                  : advance_deuteros_atari_state0_tick_setscreen(*tick, true, video);
