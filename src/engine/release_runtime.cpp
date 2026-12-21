@@ -772,6 +772,7 @@ void ReleaseRuntimeCoordinator::reset() {
     deuteros_amiga_research_status_zero_return_.reset();
     deuteros_amiga_research_status_none_.reset();
     deuteros_amiga_research_named_team_status_.reset();
+    deuteros_amiga_research_completed_text_.reset();
     deuteros_amiga_research_after_none_.reset();
     deuteros_amiga_research_after_none_marker_.reset();
     deuteros_amiga_research_marker_first_text_.reset();
@@ -22757,6 +22758,7 @@ ReleaseRuntimeCoordinator::advance_deuteros_amiga_title_program_entry() {
         deuteros_amiga_research_status_zero_return_.reset();
         deuteros_amiga_research_status_none_.reset();
         deuteros_amiga_research_named_team_status_.reset();
+        deuteros_amiga_research_completed_text_.reset();
         deuteros_amiga_research_after_none_.reset();
         deuteros_amiga_research_after_none_marker_.reset();
         deuteros_amiga_research_marker_first_text_.reset();
@@ -24475,6 +24477,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 deuteros_amiga_research_marker_suffix_text_.reset();
                 deuteros_amiga_research_descriptor_tail_.reset();
                 deuteros_amiga_research_named_team_status_.reset();
+                deuteros_amiga_research_completed_text_.reset();
                 deuteros_amiga_research_action_return_.reset();
                 deuteros_amiga_research_input_wait_.reset();
                 deuteros_amiga_research_descriptor_title_ = status_title;
@@ -25243,6 +25246,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             const auto publish_text = [&]() {
                 if (!text_receipts.replace) return;
                 deuteros_amiga_research_named_team_status_.reset();
+                deuteros_amiga_research_completed_text_.reset();
                 deuteros_amiga_research_after_none_marker_.reset();
                 deuteros_amiga_research_marker_first_text_.reset();
                 deuteros_amiga_research_marker_second_text_.reset();
@@ -25254,6 +25258,10 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 deuteros_amiga_research_descriptor_service_.reset();
                 deuteros_amiga_research_descriptor_tail_.reset();
                 deuteros_amiga_research_named_team_status_ = named.named;
+                if (named.descriptor.accepted)
+                    deuteros_amiga_research_descriptor_service_ = named.descriptor;
+                if (named.completed.accepted)
+                    deuteros_amiga_research_completed_text_ = named.completed;
                 deuteros_amiga_research_after_none_marker_ = named.marker;
                 deuteros_amiga_research_marker_first_text_ = named.first;
                 deuteros_amiga_research_marker_second_text_ = named.second;
@@ -26676,6 +26684,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                     deuteros_amiga_research_status_zero_return_.reset();
                                                     deuteros_amiga_research_status_none_.reset();
                                                     deuteros_amiga_research_named_team_status_.reset();
+                                                    deuteros_amiga_research_completed_text_.reset();
                                                     deuteros_amiga_research_after_none_.reset();
                                                     deuteros_amiga_research_after_none_marker_.reset();
                                                     deuteros_amiga_research_marker_first_text_.reset();
@@ -32191,6 +32200,13 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface_ba
             if (item.accepted) cells.push_back({item.generation, item.name_position,
                 item.name_position + item.name_size, 0x1f964, &item.localized});
         }
+        if (deuteros_amiga_research_completed_text_) {
+            const auto& completed = *deuteros_amiga_research_completed_text_;
+            if (completed.accepted) for (std::size_t i = 0; i < completed.labels.size(); ++i)
+                cells.push_back({completed.generation, completed.positions[i],
+                    completed.positions[i] + static_cast<std::uint32_t>(completed.labels[i].source_size),
+                    0x1f964, &completed.labels[i]});
+        }
         for (const auto& text : cells) {
             if (text.generation != active_runtime_generation_
                 || text.generation != graphics.generation || text.position < graphics.display_base
@@ -32209,23 +32225,36 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface_ba
             const auto color = deuteros_title_text_color(*background_mask, *foreground, palette);
             if (!color || localized.displayed_text.empty()) return std::nullopt;
             const auto offset = text.position - graphics.display_base;
-            const auto x = (offset % 40U) * 8U, y = offset / 40U;
-            const auto width = (text.cursor_after - text.position) * 8U;
-            if (offset >= 0x1f40U || x + width > 320U || y + 8U > 200U) return std::nullopt;
+            const auto size = text.cursor_after - text.position;
+            if (static_cast<std::uint64_t>(offset) + 7U * 40U + size > 0x1f40U) return std::nullopt;
             for (std::uint32_t dy = 0; dy < 8; ++dy)
-                for (std::uint32_t dx = 0; dx < width; ++dx)
-                    if (!surface->valid_pixels[(y + dy) * 320U + x + dx]) return std::nullopt;
+                for (std::uint32_t dx = 0; dx < size * 8U; ++dx)
+                    if (!surface->valid_pixels[(offset + dy * 40U) * 8U + dx]) return std::nullopt;
             for (std::uint32_t dy = 0; dy < 8; ++dy)
-                for (std::uint32_t dx = 0; dx < width; ++dx) {
-                    const auto pixel = (y + dy) * 320U + x + dx;
+                for (std::uint32_t dx = 0; dx < size * 8U; ++dx) {
+                    const auto pixel = (offset + dy * 40U) * 8U + dx;
                     surface->color_indices[pixel] = 0;
                     surface->rgba[4U * pixel] = palette[0].red;
                     surface->rgba[4U * pixel + 1U] = palette[0].green;
                     surface->rgba[4U * pixel + 2U] = palette[0].blue;
                     surface->rgba[4U * pixel + 3U] = 255;
                 }
-            surface->text_overlays.push_back({localized.displayed_text, static_cast<std::uint16_t>(x),
-                static_cast<std::uint16_t>(y), static_cast<std::uint16_t>(width), 8, *color});
+            std::size_t byte = 0;
+            for (std::uint32_t cell = 0; cell < size;) {
+                const auto start = offset + cell;
+                const auto count = std::min(size - cell, 40U - start % 40U);
+                const auto begin = byte;
+                if (cell + count == size) byte = localized.displayed_text.size();
+                else for (std::uint32_t n = 0; n < count && byte < localized.displayed_text.size(); ++n) {
+                    ++byte;
+                    while (byte < localized.displayed_text.size()
+                        && (static_cast<unsigned char>(localized.displayed_text[byte]) & 0xc0U) == 0x80U) ++byte;
+                }
+                if (byte > begin) surface->text_overlays.push_back({localized.displayed_text.substr(begin, byte - begin),
+                    static_cast<std::uint16_t>((start % 40U) * 8U), static_cast<std::uint16_t>(start / 40U),
+                    static_cast<std::uint16_t>(count * 8U), 8, *color});
+                cell += count;
+            }
             surface->runtime_memory_checksum ^= 0x9e3779b97f4a7c15ULL + text.position;
         }
         return surface;

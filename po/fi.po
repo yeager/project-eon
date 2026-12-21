@@ -1191,3 +1191,6 @@ msgstr "Jos voit myydä minulle oikean modeemin,"
 
 msgid "Contact crazylazycamel."
 msgstr "Ota yhteyttä: crazylazycamel."
+
+msgid "by any factory"
+msgstr "millä tahansa tehtaalla"

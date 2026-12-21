@@ -2729,6 +2729,7 @@ private:
     std::optional<DeuterosAmigaResearchStatusZeroReturnEon> deuteros_amiga_research_status_zero_return_;
     std::optional<DeuterosResearchStatusNoneEon> deuteros_amiga_research_status_none_;
     std::optional<DeuterosResearchNamedTeamStatusEon> deuteros_amiga_research_named_team_status_;
+    std::optional<DeuterosResearchCompletedTextProjectionEon> deuteros_amiga_research_completed_text_;
     std::optional<DeuterosResearchAfterNoneEon> deuteros_amiga_research_after_none_;
     std::optional<DeuterosResearchAfterNoneMarkerEon> deuteros_amiga_research_after_none_marker_;
     std::optional<DeuterosResearchMarkerTextEon> deuteros_amiga_research_marker_first_text_, deuteros_amiga_research_marker_second_text_;

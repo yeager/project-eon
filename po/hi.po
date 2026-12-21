@@ -1180,3 +1180,6 @@ msgstr "यदि आप मुझे असली मॉडेम बेच स
 
 msgid "Contact crazylazycamel."
 msgstr "crazylazycamel से संपर्क करें।"
+
+msgid "by any factory"
+msgstr "किसी भी कारखाने द्वारा"

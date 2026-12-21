@@ -23,7 +23,7 @@ advance_deuteros_research_named_descriptor_status(
         || (service.record != 0x19e54U + 4U * 0x28U && service.record != 0x19e54U + 5U * 0x28U)
         || read(memory, 0x19dfc, 2) != 1 || read(memory, 0x19d24, 4) != 0x19dfc
         || read(memory, 0x19dff, 1) != (service.record - 0x19e54U) / 0x28U + 1U
-        || read(memory, 0x19dfe, 1) != 2 || read(memory, 0x19e01, 1) != 2
+        || !read(memory, 0x19dfe, 1) || !read(memory, 0x19e01, 1)
         || read(memory, 0x1f974, 4) != service.cursor_after
         || read(memory, 0x1f97c, 4) != 0x1c482 || read(memory, 0x1f98c, 1) != 1
         || read(memory, 0x1f98e, 1) != 0 || read(memory, 0x1fe54, 1) != 0
@@ -50,7 +50,8 @@ advance_deuteros_research_named_descriptor_status(
     if (!applied.accepted) { rejected.error = applied.error; return rejected; }
     const auto item = (service.record - 0x19e54U) / 0x28U + 1U;
     auto result = render_deuteros_research_named_team_status(service.generation,
-        service.selection_sequence, item, 2, graphics, next, selected_language, translator);
+        service.selection_sequence, item, *read(memory, 0x19dfe, 1), graphics, next, selected_language, translator,
+        "-descriptor");
     if (result.accepted) memory = std::move(next);
     return result;
 }

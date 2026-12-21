@@ -1230,3 +1230,6 @@ msgstr "Hvis du kan selge meg et ekte modem,"
 
 msgid "Contact crazylazycamel."
 msgstr "Kontakt crazylazycamel."
+
+msgid "by any factory"
+msgstr "av enhver fabrikk"

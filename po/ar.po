@@ -1180,3 +1180,6 @@ msgstr "إذا استطعت بيع مودم حقيقي لي،"
 
 msgid "Contact crazylazycamel."
 msgstr "اتصل بـ crazylazycamel."
+
+msgid "by any factory"
+msgstr "بواسطة أي مصنع"

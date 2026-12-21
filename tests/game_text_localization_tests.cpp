@@ -257,7 +257,17 @@ int main() {
                     && definition.original_text == "Abschnitt Weltraumfabrik" && definition.canonical_english == "Orbital Factory Section")
                 || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.status-technician-german"
                     && definition.source_offset == 0x16732 && definition.source_size == 9
-                    && definition.original_text == "Techniker" && definition.canonical_english == "Technician"));
+                    && definition.original_text == "Techniker" && definition.canonical_english == "Technician")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.completed-hydrogen-methanol-fuel-german"
+                    && definition.source_offset == 0x17110 && definition.source_size == 12 && definition.original_text == "MeH-Treibstf")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.completed-orbital-factory-section-german"
+                    && definition.source_offset == 0x1711d && definition.source_size == 10 && definition.original_text == "Element WF")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.chart.hydrogen-german"
+                    && definition.source_offset == 0x16236 && definition.source_size == 9 && definition.original_text == "Wasserstf")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.chart.methane-german"
+                    && definition.source_offset == 0x1624a && definition.source_size == 6 && definition.original_text == "Methan")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.chart.any-factory-german"
+                    && definition.source_offset == 0x166fc && definition.source_size == 16 && definition.original_text == "von jeder Fabrik"));
         }
         if (definition.id.starts_with("deuteros.amiga.research.marker.")) {
             const eon::AdmittedGameText token{std::string(definition.id), std::string(definition.original_text),

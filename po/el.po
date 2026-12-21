@@ -1191,3 +1191,6 @@ msgstr "Αν μπορείς να μου πουλήσεις ένα αληθινό
 
 msgid "Contact crazylazycamel."
 msgstr "Επικοινώνησε με τον crazylazycamel."
+
+msgid "by any factory"
+msgstr "από οποιοδήποτε εργοστάσιο"

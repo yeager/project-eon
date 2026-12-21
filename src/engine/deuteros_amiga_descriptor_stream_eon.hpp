@@ -41,13 +41,17 @@ decode_deuteros_amiga_descriptor_stream(
         std::string_view input_hash, output_hash;
         std::array<std::uint32_t, 4> families;
     };
-    static constexpr std::array<Profile, 3> profiles{{
+    static constexpr std::array<Profile, 5> profiles{{
         {0x78aa8, 457, 0x1cc6, "9d94908e3c3025754ef4c789ffee11082b33100f66ee0000fac964a5e4570ea6",
             "500c618cbe15f3b4e15461b77221cde4b924b4184b4ae5a229481286a5901dfe", {65, 64, 1, 0}},
         {0x78c72, 233, 0x1e, "ce49354c992b9bfd0ef442d249f9431e125e9c0fa05b653e2352609bd39897a4",
             "120fdce54035a9966e52a293aa19bb5160cede2dc7665ccf68d879b2ed095c51", {33, 32, 1, 0}},
         {0x572f0, 17301, 0x286, "2f268a19381b35c3f7e9b62659ff9c82a193921c8a74063fff9eff220aefa8a5",
             "894e731f77487071a5b3356be112b827aff3d95c7814ba7568c6e948933bf7d5", {769, 724, 3, 26}},
+        {0x6cefe, 140, 0xaba, "202b95898f8115371d68bd04678219b76a2a9001b25f4828108877b8a708906c",
+            "2d5e238bdc51b3ce9b5beb03bede358bc0f48348d314918f5f27fe372928a4a1", {4, 2, 3, 0}},
+        {0x6cf8a, 218, 0xaba, "11ea906a9f8b39d5f5d7395f86e3852b7f27eb956e137e50f076af2896997e57",
+            "b392be844bf9a26d96a814f41d22f8d420ce50ebd598a9b27a440e3662d4112a", {10, 10, 1, 0}},
     }};
     const auto profile = std::ranges::find(profiles, request.source, &Profile::address);
     if (profile == profiles.end() || !request.generation || request.generation != graphics.generation

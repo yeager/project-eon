@@ -1180,3 +1180,6 @@ msgstr "本物のモデムを売れる方は、"
 
 msgid "Contact crazylazycamel."
 msgstr "crazylazycamel に連絡してください。"
+
+msgid "by any factory"
+msgstr "任意の工場で"

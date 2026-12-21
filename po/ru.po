@@ -1218,3 +1218,6 @@ msgstr "Если вы можете продать мне настоящий мо
 
 msgid "Contact crazylazycamel."
 msgstr "Свяжитесь с crazylazycamel."
+
+msgid "by any factory"
+msgstr "на любом заводе"

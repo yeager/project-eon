@@ -1219,3 +1219,6 @@ msgstr "如果你能卖给我真正的调制解调器，"
 
 msgid "Contact crazylazycamel."
 msgstr "请联系 crazylazycamel。"
+
+msgid "by any factory"
+msgstr "由任意工厂"

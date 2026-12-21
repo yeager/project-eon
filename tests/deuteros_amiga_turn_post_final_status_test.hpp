@@ -24,8 +24,21 @@ inline void check_deuteros_turn_post_final_status(const NativeRuntimeMemory& ori
     scan.accepted = true; scan.index = 16; scan.record_address = 0x1be86; scan.stop_before_address = 0x23af6;
     auto active = memory;
     set(active, "post-final-active", 0x1a354, Width::word, 15);
+    set(active, "post-final-phase", 0x36848, Width::byte, 1);
+    set(active, "post-final-earth-input-a", 0x19d90, Width::word, 2);
+    set(active, "post-final-earth-input-b", 0x19d94, Width::word, 2);
+    set(active, "post-final-earth-stock", 0x19da2, Width::word, 0);
     const auto boundary = advance_deuteros_turn_post_final_status(scan, active);
-    assert(boundary.accepted && boundary.stop_before_address == 0x36858);
+    assert(boundary.accepted && boundary.stop_before_address == 0x35e02
+        && read(active, 0x36848, 1) == 2 && read(active, 0x19da2, 2) == 3
+        && read(active, 0x19d90, 2) == 0 && read(active, 0x19d94, 2) == 0);
+    auto damaged_production = memory;
+    set(damaged_production, "post-final-damaged-production", 0x1a354, Width::word, 15);
+    set(damaged_production, "post-final-damaged-production-code", 0x36858, Width::byte,
+        *read(damaged_production, 0x36858, 1) ^ 1U);
+    const auto revision = damaged_production.revision();
+    assert(!advance_deuteros_turn_post_final_status(scan, damaged_production).accepted
+        && damaged_production.revision() == revision);
     const auto continued = advance_deuteros_turn_post_final_status(scan, memory);
     assert(continued.accepted && continued.stop_before_address == 0x35e02
         && read(memory, 0x1c392, 1) == 0 && read(memory, 0x21130, 4) == 0);

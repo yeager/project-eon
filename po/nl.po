@@ -1230,3 +1230,6 @@ msgstr "Als je mij een echte modem kunt verkopen,"
 
 msgid "Contact crazylazycamel."
 msgstr "Neem contact op met crazylazycamel."
+
+msgid "by any factory"
+msgstr "door elke fabriek"

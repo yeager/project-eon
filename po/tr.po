@@ -1230,3 +1230,6 @@ msgstr "Bana gerçek bir modem satabilirsen,"
 
 msgid "Contact crazylazycamel."
 msgstr "crazylazycamel ile iletişime geç."
+
+msgid "by any factory"
+msgstr "herhangi bir fabrikada"

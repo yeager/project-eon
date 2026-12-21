@@ -1192,3 +1192,6 @@ msgstr "Si puedes venderme un módem de verdad,"
 
 msgid "Contact crazylazycamel."
 msgstr "Contacta con crazylazycamel."
+
+msgid "by any factory"
+msgstr "por cualquier fábrica"

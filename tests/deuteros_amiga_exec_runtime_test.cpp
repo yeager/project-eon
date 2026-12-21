@@ -147,6 +147,7 @@
 #include "deuteros_amiga_released_training_call_test.hpp"
 #include "deuteros_amiga_callback_action_no_change_test.hpp"
 #include "deuteros_amiga_continuous_session_test.hpp"
+#include "deuteros_amiga_research_completion_host_test.hpp"
 #include "deuteros_amiga_title_clock_status_test.hpp"
 #include "deuteros_amiga_action_label_test.hpp"
 #include "deuteros_amiga_earth_city_entry_test.hpp"
@@ -2965,6 +2966,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
             throw std::runtime_error("Deuteros Earth City third release: " + third_release.error);
         if (continuous_only) {
             eon::test::check_deuteros_amiga_continuous_session(host);
+            eon::test::check_deuteros_amiga_research_completion_host(host);
             return 0;
         }
         if (production_only) {

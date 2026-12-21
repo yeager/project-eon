@@ -1219,3 +1219,6 @@ msgstr "진짜 모뎀을 팔 수 있다면,"
 
 msgid "Contact crazylazycamel."
 msgstr "crazylazycamel에게 연락하세요."
+
+msgid "by any factory"
+msgstr "어느 공장에서나"

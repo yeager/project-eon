@@ -5,6 +5,8 @@
 #include "engine/deuteros_amiga_research_named_team_status_eon.hpp"
 #include "engine/deuteros_amiga_research_marker_text_eon.hpp"
 #include "engine/deuteros_amiga_research_marker_progress_eon.hpp"
+#include "engine/deuteros_amiga_research_named_descriptor_status_eon.hpp"
+#include "engine/deuteros_amiga_research_completed_detail_eon.hpp"
 
 namespace eon {
 
@@ -14,6 +16,8 @@ struct DeuterosAmigaAutomaticNamedResearchEon : DeuterosAmigaAutomaticResearchRe
     DeuterosResearchMarkerTextEon first, second;
     DeuterosResearchMarkerProgressEon progress;
     DeuterosResearchMarkerSuffixTextEon suffix;
+    DeuterosResearchDescriptorServiceEon descriptor;
+    DeuterosResearchCompletedDetailEon completed;
 };
 
 // Follow the nonzero Research descriptor from $252f4 through its named
@@ -37,9 +41,56 @@ advance_deuteros_amiga_automatic_named_research(
         return reject("Deuteros automatic named Research lacks its owned caller or descriptor");
     auto next = memory;
     const Translator translator;
-    const auto named = render_deuteros_research_named_team_status(call.generation, call.host_event_count,
+    const auto previous = read(next, 0x19e01, 1);
+    if (!previous) return reject("Deuteros automatic named Research cached status is unowned");
+    auto named = render_deuteros_research_named_team_status(call.generation, call.host_event_count,
         *item, *progress, graphics, next, "en", translator);
     if (!named.accepted) return reject(named.error);
+    if (named.comparison.path == DeuterosResearchAfterNonePath::restart_status) {
+        DeuterosResearchTurnStatusAfterLabelEon changed;
+        changed.accepted = true;
+        changed.status = *progress;
+        changed.previous = *previous;
+        changed.stop_before_address = 0x25298;
+        const auto scan = advance_deuteros_research_turn_status_redraw(changed, next);
+        const auto complete = complete_deuteros_research_turn_status_redraw(scan, graphics, next,
+            static_cast<std::uint64_t>(next.revision()) + 1U);
+        if (!complete.accepted) return reject(complete.error);
+        if (complete.dispatch.stop_before_address != 0x252b8 || complete.dispatch.selected != *item)
+            return reject("Deuteros automatic named Research redraw lost its selected descriptor");
+        DeuterosAmigaResearchStatusReturnEon returned;
+        returned.accepted = returned.eon_resolved = true;
+        returned.generation = call.generation;
+        returned.selection_sequence = call.host_event_count;
+        returned.selected_record = complete.dispatch.record;
+        returned.stop_before_address = complete.dispatch.stop_before_address;
+        const auto blit = advance_deuteros_amiga_research_status_blit_eon(returned, graphics, next);
+        if (!blit.accepted) return reject(blit.error);
+        const auto detail = advance_deuteros_research_descriptor_status_detail(blit, graphics, next);
+        if (!detail.accepted) return reject(detail.error);
+        const auto title = advance_deuteros_research_descriptor_text(detail, graphics, next, "en", translator);
+        if (!title.accepted) return reject("title: " + title.error);
+        auto descriptor = advance_deuteros_research_descriptor_service(title, detail, graphics, next, "en", translator);
+        if (!descriptor.accepted) return reject("descriptor: " + descriptor.error);
+        out.descriptor = descriptor;
+        if (descriptor.stop_before_address == 0x25410) {
+            const auto completed = advance_deuteros_research_completed_detail(descriptor, graphics, next, "en", translator);
+            if (!completed.accepted) return reject("completed: " + completed.error);
+            out.completed = completed;
+            descriptor.stop_before_address = completed.stop_before_address;
+            descriptor.cursor_after = read(next, 0x1f974, 4).value_or(0);
+        }
+        named = advance_deuteros_research_named_descriptor_status(descriptor, graphics, next, "en", translator);
+        if (!named.accepted) return reject("named: " + named.error);
+    }
+    if (named.comparison.path == DeuterosResearchAfterNonePath::return_to_caller) {
+        if (!matches(next, 0x25372, 2, "1ceeabf0c6a5a30bad12cdac0e3ab015a7188a42e6aebb556aad00bb9cd693ad")
+            || !matches(next, 0x23e3e, 8, "0dd6d6106d9375a88bb7b81a3522f0213cc4771bc13a5402695dcf9833b4847a"))
+            return reject("Deuteros automatic named Research lacks its RTS");
+        out.accepted = true; out.stop_before_address = 0x23e40; out.named = named;
+        memory = std::move(next);
+        return out;
+    }
     if (named.comparison.path != DeuterosResearchAfterNonePath::status_marker)
         return reject("Deuteros automatic named Research requires an unmodeled status path");
     const auto marker = advance_deuteros_research_after_none_marker(named.comparison, graphics, next);

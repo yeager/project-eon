@@ -26,9 +26,13 @@ advance_deuteros_research_descriptor_service(const DeuterosResearchDescriptorTex
     const auto item = detail.record == 0x19e54U + 4U * 0x28U ? 5U
         : detail.record == 0x19e54U + 5U * 0x28U ? 6U : 0U;
     const bool german = detail.stream == 0x1ce33;
-    const auto name_address = german ? (item == 5 ? 0x1cba4U : 0x1cbc2U)
-                                     : (item == 5 ? 0x1cb44U : 0x1cb5bU);
-    const auto name_size = german ? (item == 5 ? 29U : 24U) : (item == 5 ? 22U : 23U);
+    const auto progress = read(memory, detail.record + 2U, 1);
+    const bool completed = detail.status_call && progress && *progress >= 100U;
+    const auto name_address = completed ? (german ? (item == 5 ? 0x1d912U : 0x1d91fU)
+                                                  : (item == 5 ? 0x1d7b2U : 0x1d7bbU))
+        : german ? (item == 5 ? 0x1cba4U : 0x1cbc2U) : (item == 5 ? 0x1cb44U : 0x1cb5bU);
+    const auto name_size = completed ? (german ? (item == 5 ? 12U : 10U) : 8U)
+        : german ? (item == 5 ? 29U : 24U) : (item == 5 ? 22U : 23U);
     if (!title.accepted || title.original_execution_observed || !detail.accepted
         || !title.generation || title.generation != graphics.generation || title.generation != detail.generation
         || !title.host_event_count || title.host_event_count != detail.host_event_count
@@ -41,7 +45,11 @@ advance_deuteros_research_descriptor_service(const DeuterosResearchDescriptorTex
         || read(memory, 0x1f168, 4) != graphics.display_base || graphics.display_byte_count != 0x7d00
         || read(memory, 0x19d24, 4) != 0x19dfc
         || !matches(memory, title.next_control, 6, "5b0d44300de23db82f4ebba5bd79c2798d31d283e67f65f29a52b40f3629899d")
-        || !matches(memory, name_address, name_size + 1U, german
+        || !matches(memory, name_address, name_size + 1U, completed ? (german
+            ? (item == 5 ? "66403109a1fea2e8954737a2425ae273677cd64fe7b671cc4563fa6a300d9aec"
+                         : "53a2d8e6b5f11ae6450faf0a233374132cb96c462b8fb9f0270b000e6dc7c97f")
+            : (item == 5 ? "954115fc2327e2cea2a143df39abace3cda426a30e1e2f18b72a7f24186956f0"
+                         : "6e49bf0b1024edc40db613ec98e769334d45dffc76f8ec3b169a6b3ba0e4731b")) : german
             ? (item == 5 ? "8e51f1a1f7f3f7bf66b8675f83e9f613f62066496a44d5458de30dbe52e176da"
                          : "20532030e4b47d7fdec97ab54839fb734345b3828551b912f862bd4ac483903f")
             : (item == 5 ? "9fd732f6b7b6bb67950faaadd96b942eba0af2c32fab50e1bf1dcb54300d5b8e"
@@ -53,11 +61,11 @@ advance_deuteros_research_descriptor_service(const DeuterosResearchDescriptorTex
         || !matches(memory, 0x1fe88, 0x56, "3bceeb85309fe419982f510c70079a27549af36c5b79545f1dd030bf14df5273")
         || !matches(memory, 0x1fc9c, 0x6e, "4a9f28164b9d07b6c1b4e273adfa832040c190c3046877b043b2e37bcb391501"))
         return reject("Deuteros Research detail service lacks its owned source or state");
-    const auto id = read(memory, detail.record, 1), progress = read(memory, detail.record + 2U, 1);
+    const auto id = read(memory, detail.record, 1);
     const auto required = read(memory, detail.record + 3U, 1), technology = read(memory, 0x19dfc, 2);
-    if (id != item || !progress || !*progress || *progress >= 100 || !required || !*required
+    if (id != item || !progress || !*progress || (*progress >= 100 && !completed) || !required || !*required
         || *required > 7 || !technology || *technology > 170
-        || read(memory, 0x1c482U + 2U * (0x50U + item), 2) != name_address - 0x1c482U)
+        || read(memory, 0x1c482U + 2U * (0x50U + item + (completed ? 0xb0U : 0U)), 2) != name_address - 0x1c482U)
         return reject("Deuteros Research detail is outside the admitted item or progress");
     const auto skill = *technology ? read(memory, 0x197c2U + (*technology - 1U) * 8U, 1)
                                    : std::optional<std::uint32_t>{0};
@@ -76,7 +84,9 @@ advance_deuteros_research_descriptor_service(const DeuterosResearchDescriptorTex
         localized = localize_game_text(Game::deuteros, Platform::amiga, deuteros_research_marker_disk_hash,
             std::string(name->begin(), name->end()), selected_language, translator);
     } catch (const std::exception& error) { return reject(error.what()); }
-    if (localized.id != (german
+    if (localized.id != (completed ? (item == 5 ? "deuteros.amiga.research.completed-hydrogen-methanol-fuel"
+                                               : "deuteros.amiga.research.completed-orbital-factory-section")
+            + std::string(german ? "-german" : "") : german
             ? (item == 5 ? "deuteros.amiga.research.hydrogen-methanol-fuel-german"
                          : "deuteros.amiga.research.orbital-factory-section-german")
             : (item == 5 ? "deuteros.amiga.research.hydrogen-methanol-fuel"
@@ -90,9 +100,9 @@ advance_deuteros_research_descriptor_service(const DeuterosResearchDescriptorTex
         return reject("Deuteros Research detail position exceeds display");
     std::vector<std::uint8_t> glyphs(name->begin(), name->end());
     // $1fe88 emits a suppressed tens digit as a space, then the units digit.
-    glyphs.push_back(' '); glyphs.push_back(static_cast<std::uint8_t>('0' + *required));
-    // The qualified branch tail-calls $1fbce with index 2 (one space).
     glyphs.push_back(' ');
+    glyphs.push_back(completed ? ' ' : static_cast<std::uint8_t>('0' + *required));
+    glyphs.push_back(completed ? static_cast<std::uint8_t>('0' + *required) : ' ');
     if (7U + glyphs.size() > 0x28U) return reject("Deuteros Research detail exceeds its row");
     NativeRuntimeEffectBatch batch{"deuteros-research-detail-service-" + std::to_string(title.generation)
         + "-" + std::to_string(title.host_event_count) + (detail.status_call ? "-status" : "-action"), true, {}};
@@ -123,7 +133,8 @@ advance_deuteros_research_descriptor_service(const DeuterosResearchDescriptorTex
     const auto applied = memory.apply(batch);
     if (!applied.accepted) return reject(applied.error);
     result.generation = title.generation; result.selection_sequence = title.host_event_count;
-    result.record = detail.record; result.stop_before_address = detail.status_call ? 0x252c6U : 0x25178U;
+    result.record = detail.record; result.stop_before_address = completed ? 0x25410U
+        : detail.status_call ? 0x252c6U : 0x25178U;
     result.name_position = cursor; result.name_size = name_size;
     result.cursor_after = cursor + static_cast<std::uint32_t>(glyphs.size());
     result.localized = std::move(localized); result.accepted = true;

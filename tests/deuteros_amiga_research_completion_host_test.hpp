@@ -1,0 +1,101 @@
+#pragma once
+
+#include "engine/runtime_host.hpp"
+#include "i18n.hpp"
+
+#include <algorithm>
+#include <stdexcept>
+#include <string>
+
+namespace eon::test {
+
+// Continue the genuine Amiga session after the continuous Research test.
+inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host) {
+    using Kind = DeuterosAmigaInputDeviceEonHostEventKind;
+    const auto state = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!state || !state->native_callback_action_wait)
+        throw std::runtime_error("Deuteros completion lacks the Time input wait");
+    const auto generation = state->native_callback_action_wait->generation;
+    const auto word_at = [&host](std::uint32_t address) {
+        const auto snapshot = host.native_runtime_memory_checkpoint();
+        if (!snapshot) throw std::runtime_error("Deuteros completion memory unavailable");
+        const auto byte = [&](std::uint32_t at) {
+            const NativeRuntimeLocation location{NativeRuntimeAddressSpace::linear, std::nullopt, at};
+            const auto& cells = snapshot->initialized_bytes;
+            const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                [](const auto& cell, const auto& key) { return cell.location < key; });
+            if (found == cells.end() || found->location != location)
+                throw std::runtime_error("Deuteros completion memory word is unowned");
+            return static_cast<unsigned>(found->value);
+        };
+        return (byte(address) << 8U) | byte(address + 1U);
+    };
+    const auto translator = Translator::from_language("sv");
+    bool near_completion = false, localized_completion = false;
+    const auto check_localization = [&] {
+        if (!near_completion || localized_completion) return;
+        const auto current = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!current || !current->native_research_descriptor_service) return;
+        const auto& descriptor = *current->native_research_descriptor_service;
+        if (!descriptor.accepted || !descriptor.localized.id.starts_with(
+                "deuteros.amiga.research.completed-hydrogen-methanol-fuel")) return;
+        if (descriptor.stop_before_address != 0x25410 || !current->native_research_named_team_status
+            || !current->native_research_named_team_status->accepted)
+            throw std::runtime_error("Deuteros completed Research receipts unavailable");
+        const auto surface = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
+        if (!surface) throw std::runtime_error("Deuteros completed Research surface unavailable");
+        for (const auto label : {"Hydrogen Methanol Fuel", "Hydrogen", "Methane"}) {
+            const auto translated = translator.translate(label);
+            if (!std::ranges::any_of(surface->text_overlays, [&](const auto& overlay) {
+                    return overlay.utf8 == translated;
+                }))
+                throw std::runtime_error(std::string("Deuteros completed Research translation missing: ") + label);
+        }
+        localized_completion = true;
+    };
+    const auto send = [&](Kind kind, std::uint16_t x, std::uint16_t y) {
+        const auto result = host.observe_deuteros_amiga_sdl_input_event({kind, 0,
+            static_cast<std::uint8_t>(kind == Kind::mouse_motion ? 0 : 1),
+            static_cast<std::uint16_t>(kind == Kind::mouse_button_down ? 0x4000 : 0), x, y, false});
+        if (!result.accepted || result.title_hit_selection_boundary)
+            throw std::runtime_error("Deuteros completion input: "
+                + result.title_hit_selection_boundary.value_or(result.error));
+        check_localization();
+    };
+    const auto initial_stock = word_at(0x19da2);
+    unsigned turn = 0;
+    for (; turn < 700; ++turn) {
+        const auto progress = word_at(0x19ef6) >> 8U;
+        if (progress >= 100U) break;
+        near_completion |= progress >= 89U;
+        send(Kind::mouse_button_up, 32, 24);
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
+        send(Kind::mouse_button_up, 32, 24);
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
+        for (unsigned pulse = 0; pulse < 64; ++pulse) {
+            const auto tick = host.tick_deuteros_amiga_vblank(generation);
+            if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                throw std::runtime_error("Deuteros completion VBL: " + tick.error);
+        }
+        check_localization();
+    }
+    if (turn == 700 || (word_at(0x19ef6) >> 8U) < 100U || word_at(0x19da2) <= initial_stock
+        || word_at(0x416ec) != 0x52 || !localized_completion)
+        throw std::runtime_error("Deuteros Research completion, stock, sprite or localization unavailable");
+    send(Kind::mouse_button_up, 32, 24);
+    for (unsigned click = 0; click < 2; ++click) {
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+    }
+    send(Kind::mouse_motion, 32, 96);
+    send(Kind::mouse_button_down, 32, 96);
+    const auto production = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!production || !production->native_production_entry)
+        throw std::runtime_error("Deuteros Production after Research completion unavailable");
+    send(Kind::mouse_button_up, 32, 96);
+}
+
+} // namespace eon::test

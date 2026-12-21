@@ -20405,6 +20405,10 @@ The repeated Millennium DOS status request at $76e5 with CX=$7339
 uses the energy selector when the policy and selector state agree. The
 selector retains the source's saved video mode through its two video calls.
 The live dispatch distinguishes the intervening phase from the sound wait.
+At $8846, a suspended second Research event returns without modifying its
+record while its mode is below three. With fewer than seven workers, $8875
+writes $0701 to the event word. A live original-media probe covers returning
+to the map after selecting a completed kind-one project.
 
 Deuteros Amiga released Training turns use a caller-scoped effect identity.
 Held VBL and host-event counters can share a numeric value, so the two
@@ -20428,3 +20432,24 @@ bounded projection has no host input or PSG clock integration.
 The source path from the intro to selector 2 remains unverified. The
 projection therefore supplies no interactive disk exchange or scene input.
 The three prompt strings have distinct hash-addressed localization keys.
+
+The Deuteros Amiga repeated Time path follows the $2534e status
+comparison and $25298 redraw when the cached team status changes. The
+completed $25410 branch admits the observed item 5 and 6 detail charts
+and their $4192c sprite service. The post-status $36858 resource service
+retains its source phase and bounded site updates. Other chart shapes and
+unproven status branches remain explicit boundaries.
+
+The completed English names at ADF offsets $787b2 and $787bb and German
+names at $17110 and $1711d are bound to the Disk 1 SHA-256
+`6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38`.
+Chart labels and the factory label have separate hash-addressed keys.
+The live English path reached Research progress 100 and returned to
+Production navigation. Full campaign playability remains unverified.
+
+The isolated Atari selector-2 exchange verifies the $1bf96 JSR operand
+at $1bf94, the $12036 guard, the fresh-key polling path and the Disk 2
+signature before admitting the $271f8 selector write. The $271e0 copy
+retains the caller's $b006 workspace for the $57a00 destination. The
+intro's route to this callback and its host input integration remain
+unverified. The test exercises the exchange with explicit callback state.

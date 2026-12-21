@@ -1231,3 +1231,6 @@ msgstr "Om du kan sälja ett riktigt modem till mig,"
 
 msgid "Contact crazylazycamel."
 msgstr "Kontakta crazylazycamel."
+
+msgid "by any factory"
+msgstr "av valfri fabrik"

@@ -6,6 +6,13 @@
 
 namespace eon {
 
+struct DeuterosResearchCompletedTextProjectionEon {
+    bool accepted = false;
+    std::uint64_t generation = 0;
+    std::array<LocalizedGameText, 3> labels;
+    std::array<std::uint32_t, 3> positions{};
+};
+
 struct DeuterosResearchNamedTeamStatusEon {
     bool accepted = false;
     std::string error;
@@ -22,15 +29,15 @@ struct DeuterosResearchNamedTeamStatusEon {
 render_deuteros_research_named_team_status(
     std::uint64_t generation, std::uint64_t sequence, std::uint32_t item, std::uint32_t progress,
     const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory,
-    std::string_view selected_language, const Translator& translator) {
+    std::string_view selected_language, const Translator& translator, std::string_view scope = {}) {
     using namespace deuteros_action_button_detail;
     DeuterosResearchNamedTeamStatusEon result;
     const auto reject = [&result](std::string error) { result.error = std::move(error); return result; };
     const auto team = read(memory, 0x19dfc, 2);
     if (!generation || generation != graphics.generation || !sequence || !team || *team != 1
-        || !((item == 0 && progress == 0) || ((item == 5 || item == 6) && progress == 2))
+        || !((item == 0 && progress == 0) || ((item == 5 || item == 6) && progress <= 3))
         || read(memory, 0x19d24, 4) != 0x19dfc || read(memory, 0x19dff, 1) != item
-        || read(memory, 0x19dfe, 1) != progress || read(memory, 0x19e01, 1) != progress
+        || read(memory, 0x19dfe, 1) != progress || !read(memory, 0x19e01, 1)
         || read(memory, 0x1f974, 4) != graphics.display_base + 0x186dU
         || read(memory, 0x1f970, 4) != 0x1f8ec || read(memory, 0x1f96c, 4) != 0x1f964
         || read(memory, 0x1f98c, 1) != 0 || read(memory, 0x1f98e, 1) != 0
@@ -99,11 +106,13 @@ render_deuteros_research_named_team_status(
                                             : "deuteros.amiga.research.status-technician")
         || result.localized[1].source_offset != (german ? 0x16732U : 0x77e5eU))
         return reject("Deuteros named Research team skill localization differs");
+    const auto displayed = read(memory, 0x19e01, 1);
+    if (!displayed) return reject("Deuteros named Research cached status is unowned");
     const auto base = graphics.display_base;
     const auto name_pos = base + 0x186dU, label_pos = base + 0x19abU, value_pos = base + 0x1aedU;
     auto next = memory;
     NativeRuntimeEffectBatch batch{"deuteros-research-named-team-"
-        + std::to_string(generation) + "-" + std::to_string(sequence), true, {}};
+        + std::to_string(generation) + "-" + std::to_string(sequence) + std::string(scope), true, {}};
     const auto add = [&batch](std::uint32_t address, MemoryTransferElementWidth width, std::uint32_t v) {
         batch.effects.push_back({batch.effects.size() + 1U, {NativeRuntimeAddressSpace::linear, std::nullopt, address},
             width, NativeRuntimeByteOrder::big_endian, v});
@@ -145,9 +154,17 @@ render_deuteros_research_named_team_status(
     result.comparison.accepted = true; result.comparison.generation = generation;
     result.comparison.selection_sequence = sequence;
     result.comparison.status_pointer = 0x19dfc;
-    result.comparison.path = progress == 2 ? DeuterosResearchAfterNonePath::status_marker
+    result.comparison.path = progress != *displayed ? DeuterosResearchAfterNonePath::restart_status
+        : progress == 2 ? DeuterosResearchAfterNonePath::status_marker
                                          : DeuterosResearchAfterNonePath::return_to_caller;
-    result.comparison.stop_before_address = progress == 2 ? 0x25374 : 0x25372;
+    if (progress != *displayed) {
+        const auto update = next.apply({"deuteros-named-status-cache-" + std::to_string(generation)
+            + "-" + std::to_string(sequence) + std::string(scope), true, {{1,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, 0x19e01}, Width::byte,
+            NativeRuntimeByteOrder::big_endian, progress}}});
+        if (!update.accepted) return reject(update.error);
+    }
+    result.comparison.stop_before_address = progress != *displayed ? 0x25298 : progress == 2 ? 0x25374 : 0x25372;
     result.accepted = true; memory = std::move(next);
     return result;
 }

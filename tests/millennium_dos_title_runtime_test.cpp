@@ -883,14 +883,16 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             if (!released || !opened) throw std::runtime_error("Research list did not open");
             // $a0d6 uses the game mouse coordinates, half the host X.
             const bool debit_test = object_test || std::getenv("EON_TEST_EGA_RESEARCH_DEBIT") != nullptr;
-            const bool secondary_test = debit_test || std::getenv("EON_TEST_EGA_RESEARCH_SECONDARY") != nullptr;
+            const bool kind_one_return = std::getenv("EON_TEST_EGA_KIND_ONE_RETURN") != nullptr;
+            const bool secondary_test = debit_test || kind_one_return
+                || std::getenv("EON_TEST_EGA_RESEARCH_SECONDARY") != nullptr;
             const bool completion_test = secondary_test || std::getenv("EON_TEST_EGA_RESEARCH_COMPLETION") != nullptr;
             const bool progress_test = completion_test || std::getenv("EON_TEST_EGA_RESEARCH_PROGRESS") != nullptr;
-            // Complete the type-five project through the ordinary main list
-            // before selecting it in the completed list for secondary research.
-            const unsigned selected_record = debit_test ? 0x288cU : progress_test ? 0x2838U : 0x281cU;
+            // Select the source-specific project for completion or a
+            // subsequent selection in the completed list.
+            const unsigned selected_record = kind_one_return ? 0x2838U : debit_test ? 0x288cU : progress_test ? 0x2838U : 0x281cU;
             const unsigned selected_project = selected_record - 0x281cU + 1U;
-            mouse = {112, static_cast<std::uint16_t>(debit_test ? 88 : progress_test ? 64 : 56), 0};
+            mouse = {112, static_cast<std::uint16_t>(debit_test && !kind_one_return ? 88 : progress_test ? 64 : 56), 0};
             ega_runtime.set_millennium_dos_mouse_state(mouse);
             bool selected_hover = false;
             for (unsigned step = 0; step < 4096 && !selected_hover; ++step) {
@@ -971,8 +973,8 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                     throw std::runtime_error("Selected Research project is not advancing");
                 const auto initial_item_count = word(0xdb08), initial_group_count = word(0x280a);
                 const auto initial_allocations = word(0xda27);
-                if (completion_test && (bytes[selected_record] != (debit_test ? 5 : 1)
-                    || (!debit_test && word(selected_record + 2U) != 67)
+                if (completion_test && (bytes[selected_record] != (debit_test && !kind_one_return ? 5 : 1)
+                    || ((!debit_test || kind_one_return) && word(selected_record + 2U) != 67)
                     || word(0x1302) != 0 || !initial_item_count || !initial_group_count || !initial_allocations))
                     throw std::runtime_error("Research completion fixture is not the expected first event");
                 rectangles.clear();
@@ -1246,7 +1248,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                 + " cursor=" + std::to_string(bytes[0x7d8].value_or(0xff))
                                 + " entered=" + std::to_string(list_entered));
                         }
-                        if (debit_test || std::getenv("EON_TEST_EGA_RESEARCH_SECONDARY_SELECT")) {
+                        if (debit_test || kind_one_return || std::getenv("EON_TEST_EGA_RESEARCH_SECONDARY_SELECT")) {
                             // $a0d6 uses the completed-list coordinates and $9f17
                             // translates the hovered record through $9cb8. A
                             // completed kind-one record resets its progress at
@@ -1274,7 +1276,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                     + ",progress=" + std::to_string(bytes[record + 6U].value_or(0xff))
                                     + ",complete=" + std::to_string(bytes[record + 7U].value_or(0xff))
                                     + ",capacity=" + std::to_string(word(record + 0x1aU).value_or(0xffff)) + "]";
-                                const unsigned expected_kind = debit_test ? 5U : 1U;
+                                const unsigned expected_kind = debit_test && !kind_one_return ? 5U : 1U;
                                 if (bytes[record] != expected_kind || bytes[record + 6U] != 0
                                     || bytes[record + 7U] != 100
                                     || !word(record + 0x1aU)) continue;
@@ -1302,6 +1304,72 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                     && word(0x972c) == 0x9a22U + (ordinal - 1U) * 0x1cU;
                             }
                             if (!hovered_record) throw std::runtime_error("Completed record did not hover");
+                            if (kind_one_return) {
+                                [&] {
+                                point->buttons = 1; ega_runtime.set_millennium_dos_mouse_state(*point);
+                                bool selected = false, returned = false;
+                                for (unsigned step = 0; step < 16384 && !returned; ++step) {
+                                    const auto s = drive();
+                                    if (s.next_instruction == 0x9f1d && !selected) {
+                                        selected = true; point->buttons = 0;
+                                        ega_runtime.set_millennium_dos_mouse_state(*point);
+                                    }
+                                    returned = selected && s.next_instruction == 0xd3d8
+                                        && !s.map_research_panel && !s.map_navigation;
+                                }
+                                refresh();
+                                if (!returned || word(0x1302) != project || bytes[0x1306] != 0
+                                    || bytes[0x281bU + project + 6U] != 0)
+                                    throw std::runtime_error("Kind-one selection did not return");
+                                auto reset = *point; reset.buttons = 2;
+                                ega_runtime.set_millennium_dos_mouse_state(reset);
+                                bool entered = false, restored = false;
+                                for (unsigned step = 0; step < 4096 && !restored; ++step) {
+                                    const auto s = drive();
+                                    if (s.next_instruction == 0x76e8 && s.next_target == 0x7f75) {
+                                        entered = true; reset.buttons = 0;
+                                        ega_runtime.set_millennium_dos_mouse_state(reset);
+                                    }
+                                    if (entered && s.next_instruction == 0x760f) {
+                                        refresh(); restored = word(0x75a6) == 0x300f && bytes[0x75a8] == 7;
+                                    }
+                                }
+                                if (!restored) throw std::runtime_error("Kind-one map did not restore");
+                                auto hour = find_point(0x7339);
+                                if (!hour) throw std::runtime_error("Kind-one hour not reachable");
+                                ega_runtime.set_millennium_dos_mouse_state(*hour);
+                                bool hover = false;
+                                for (unsigned step = 0; step < 4096 && !hover; ++step) {
+                                    const auto s = drive();
+                                    if (s.next_instruction == 0x760f) {
+                                        refresh(); hover = word(0x75aa) == 0x7339;
+                                    }
+                                }
+                                if (!hover) throw std::runtime_error("Kind-one hour not hovered");
+                                hour->buttons = 1; ega_runtime.set_millennium_dos_mouse_state(*hour);
+                                bool ticked = false, released = false, map_return = false;
+                                for (unsigned step = 0; step < 32768 && !map_return; ++step) {
+                                    const auto s = drive();
+                                    if (s.next_instruction == 0x73cc && s.next_target == 0x7bcb
+                                        && s.map_function_nine) {
+                                        const auto tick = ega_runtime.deliver_millennium_dos_int1c(generation, ++total_delivery);
+                                        if (!tick.accepted) throw std::runtime_error(tick.error);
+                                        ticked |= tick.callback != 0;
+                                    }
+                                    if (ticked && s.next_instruction == 0x73d2) {
+                                        hour->buttons = 0; ega_runtime.set_millennium_dos_mouse_state(*hour);
+                                    }
+                                    released |= ticked && s.next_instruction == 0x76e9
+                                        && s.next_target == 0x0b76;
+                                    map_return = released && !s.map_function_nine && s.next_instruction == 0x760f;
+                                }
+                                refresh();
+                                if (!map_return || bytes[0x1300] != 1 || bytes[0x1301] != 2
+                                    || word(0x1302) != project || bytes[0x1306] != 0)
+                                    throw std::runtime_error("Suspended kind-one event did not return to map");
+                                }();
+                                return;
+                            }
                             if (object_test) {
                                 point->buttons = 1;
                                 ega_runtime.set_millennium_dos_mouse_state(*point);
@@ -3388,50 +3456,17 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
 // Genuine direct media. Observation-only cases use typed synthetic service
 // inputs; the separate Eon compatibility route is not captured DOS/BIOS
 // execution.
-int test_millennium_dos_title_runtime(const std::filesystem::path& root) {
+#if defined(_MSC_VER)
+__declspec(noinline)
+#elif defined(__GNUC__)
+__attribute__((noinline))
+#endif
+static int test_millennium_dos_title_runtime_full(const std::filesystem::path& root) {
     const auto releases = eon::find_release_archives(root);
     const auto release = std::ranges::find_if(releases, [](const auto& item) {
         return item.sha256 == "e6e7044b25877fdf8b10d16d2f395886d9957953144ae15ca630cda9cab2a123";
     });
     assert(release != releases.end());
-    if (std::getenv("EON_TEST_EGA_ONLY") && std::getenv("EON_TEST_EGA_MAP_START")) {
-        eon::ResolvedLaunchRequest launch;
-        launch.release = *release;
-        launch.request.game = eon::Game::millennium;
-        launch.request.platform = eon::Platform::dos;
-        launch.request.release_language = "en";
-        launch.request.release_sha256 = release->sha256;
-        launch.request.dos_video_profile = eon::MillenniumDosVideoProfilePreference::ega640;
-        launch.request.dos_video_profile_explicit = true;
-        eon::ReleaseRuntimeCoordinator runtime;
-        assert(runtime.acquire(launch));
-        assert(runtime.observe_input(eon::RuntimeInputObservation::ascii('0'))
-            == eon::RuntimeInputDisposition::boundary_reached);
-        assert(runtime.tick_millennium_dos_compatibility_runner());
-        assert(runtime.drive_millennium_dos_session(256).accepted);
-        const auto title = runtime.millennium_dos_title_compatibility_checkpoint();
-        assert(title);
-        for (std::uint64_t tick = 1; tick <= 5; ++tick) {
-            const auto result = runtime.tick_millennium_dos_title_ega_retrace(title->generation, tick);
-            if (!result.accepted) throw std::runtime_error(result.error);
-        }
-        assert(runtime.observe_input(eon::RuntimeInputObservation::available_character())
-            == eon::RuntimeInputDisposition::boundary_reached);
-        for (std::uint64_t tick = 6; tick <= 10; ++tick) {
-            const auto result = runtime.tick_millennium_dos_title_ega_retrace(title->generation, tick);
-            if (!result.accepted) throw std::runtime_error(result.error);
-        }
-        for (unsigned step = 0; step < 256; ++step) {
-            const auto process = runtime.millennium_dos_native_process_checkpoint();
-            if (process && process->post_gx_sequence) {
-                check_ega_map_start(runtime);
-                return 0;
-            }
-            const auto drive = runtime.drive_active_native_session(1);
-            if (!drive.accepted()) throw std::runtime_error(drive.error);
-        }
-        throw std::runtime_error("EGA game sequence was not reached");
-    }
     const auto media = eon::VerifiedReleaseMedia::open(*release);
     {
         const auto game = media.borrow("427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57");
@@ -6901,4 +6936,55 @@ int test_millennium_dos_title_runtime(const std::filesystem::path& root) {
     if (drawing_completed && std::getenv("EON_TEST_EGA_MAP_START"))
         check_ega_map_start(ega_runtime);
     return 0;
+}
+
+// Keep the full-title fixture off the EGA map test's stack.
+static int test_millennium_dos_ega_map_start(const std::filesystem::path& root) {
+    const auto releases = eon::find_release_archives(root);
+    const auto release = std::ranges::find_if(releases, [](const auto& item) {
+        return item.sha256 == "e6e7044b25877fdf8b10d16d2f395886d9957953144ae15ca630cda9cab2a123";
+    });
+    assert(release != releases.end());
+    eon::ResolvedLaunchRequest launch;
+    launch.release = *release;
+    launch.request.game = eon::Game::millennium;
+    launch.request.platform = eon::Platform::dos;
+    launch.request.release_language = "en";
+    launch.request.release_sha256 = release->sha256;
+    launch.request.dos_video_profile = eon::MillenniumDosVideoProfilePreference::ega640;
+    launch.request.dos_video_profile_explicit = true;
+    eon::ReleaseRuntimeCoordinator runtime;
+    assert(runtime.acquire(launch));
+    assert(runtime.observe_input(eon::RuntimeInputObservation::ascii('0'))
+        == eon::RuntimeInputDisposition::boundary_reached);
+    assert(runtime.tick_millennium_dos_compatibility_runner());
+    assert(runtime.drive_millennium_dos_session(256).accepted);
+    const auto title = runtime.millennium_dos_title_compatibility_checkpoint();
+    assert(title);
+    for (std::uint64_t tick = 1; tick <= 5; ++tick) {
+        const auto result = runtime.tick_millennium_dos_title_ega_retrace(title->generation, tick);
+        if (!result.accepted) throw std::runtime_error(result.error);
+    }
+    assert(runtime.observe_input(eon::RuntimeInputObservation::available_character())
+        == eon::RuntimeInputDisposition::boundary_reached);
+    for (std::uint64_t tick = 6; tick <= 10; ++tick) {
+        const auto result = runtime.tick_millennium_dos_title_ega_retrace(title->generation, tick);
+        if (!result.accepted) throw std::runtime_error(result.error);
+    }
+    for (unsigned step = 0; step < 256; ++step) {
+        const auto process = runtime.millennium_dos_native_process_checkpoint();
+        if (process && process->post_gx_sequence) {
+            check_ega_map_start(runtime);
+            return 0;
+        }
+        const auto drive = runtime.drive_active_native_session(1);
+        if (!drive.accepted()) throw std::runtime_error(drive.error);
+    }
+    throw std::runtime_error("EGA game sequence was not reached");
+}
+
+int test_millennium_dos_title_runtime(const std::filesystem::path& root) {
+    if (std::getenv("EON_TEST_EGA_ONLY") && std::getenv("EON_TEST_EGA_MAP_START"))
+        return test_millennium_dos_ega_map_start(root);
+    return test_millennium_dos_title_runtime_full(root);
 }
