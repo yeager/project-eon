@@ -695,6 +695,9 @@ msgstr "Sätt in Deuteros"
 msgid "DATA disk into drive DFO"
 msgstr "Sätt DATA-disken i enhet DFO"
 
+msgid "DATA disk into drive A:"
+msgstr "Sätt DATA-disken i enhet A:"
+
 msgid "Press any key when ready."
 msgstr "Tryck på valfri tangent när du är klar."
 

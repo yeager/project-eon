@@ -184,7 +184,8 @@ struct MillenniumDosResearchTimerEntry {
     out.next_instruction = 0x8846; out.accepted = true; out.error.clear(); return out;
 }
 
-// $8846 returns immediately when the independent second event is absent.
+// $8846 returns immediately for an absent or suspended second event.
+// At $8875 insufficient workers instead suspend the event with word $0701.
 [[nodiscard]] inline MillenniumDosResearchCompletion finish_millennium_dos_research_empty_second(
     std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
     std::uint64_t generation, std::uint16_t cs) {
@@ -195,8 +196,25 @@ struct MillenniumDosResearchTimerEntry {
     const auto byte = [&](std::uint16_t at) { return memory.read_dos_owned_byte(cs, at); };
     for (unsigned i = 0; i < 0x7fU; ++i)
         if (byte(static_cast<std::uint16_t>(0x8846U + i)) != game[0x8746U + i]) return out;
-    if (byte(0x1302) != 0 || byte(0x1303) != 0 || byte(0x86b4) != 1 || byte(0x86b5) != 0
+    if (byte(0x86b4) != 1 || byte(0x86b5) != 0
         || byte(0xda22) != 0xcc || byte(0xda23) != 0x12) return out;
+    const auto lo = byte(0x1302), hi = byte(0x1303);
+    if (!lo || !hi) return out;
+    const unsigned project = *lo | (static_cast<unsigned>(*hi) << 8U);
+    if (project) {
+        if ((project - 1U) % 0x1cU || (project - 1U) / 0x1cU >= 23) return out;
+        const auto active = byte(0x1300), mode = byte(0x1301);
+        if (!active || !mode) return out;
+        if (!*active || *mode >= 3) {
+            const auto workers_lo = byte(0x12dc), workers_hi = byte(0x12dd);
+            if (!workers_lo || !workers_hi
+                || (*workers_lo | (static_cast<unsigned>(*workers_hi) << 8U)) >= 7U) return out;
+            out.effects = {"millennium-research-second-suspended-" + std::to_string(generation)
+                + "-" + std::to_string(memory.revision()), true, {{
+                    1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x1300},
+                    MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, 0x0701}}};
+        }
+    }
     out.generation = generation; out.segment = cs; out.next_instruction = 0x86e2;
     out.accepted = true; out.error.clear(); return out;
 }

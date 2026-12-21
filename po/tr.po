@@ -694,6 +694,9 @@ msgstr "Lütfen Deuteros'u takın"
 msgid "DATA disk into drive DFO"
 msgstr "DATA diskini DFO sürücüsüne takın"
 
+msgid "DATA disk into drive A:"
+msgstr "DATA diskini A: sürücüsüne takın"
+
 msgid "Press any key when ready."
 msgstr "Hazır olduğunuzda herhangi bir tuşa basın."
 

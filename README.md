@@ -84,6 +84,9 @@ Earth City, Training, Research, bounded Production and time-button paths
 through the next status scan. Millennium also has bounded EGA target
 selection, Research-screen transitions and DOS home-order rendering,
 including the EGA target cursor and its return path.
+Deuteros Atari ST also has an isolated Disk 2 selector projection through
+pass 200. The interactive path to that selector and subsequent scene play
+remain incomplete.
 Continuous original-media tests exercise Deuteros recruitment,
 Research progress and repeated Time input. The empty Production view can
 return to Earth City and reopen Time. The Amiga runtime also checks

@@ -3033,7 +3033,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             const auto a = prior.energy_status_selector_phase;
             const auto b = checkpoint.energy_status_selector_phase;
             const bool valid = (prior.cx == 0x834e || prior.cx == 0x9d19 || prior.cx == 0x7f75
-                || prior.cx == 0x7fb0) && checkpoint.cx == prior.cx
+                || prior.cx == 0x7fb0 || prior.cx == 0x7339) && checkpoint.cx == prior.cx
                 && prior.status_video_segment == 0xa000 && checkpoint.status_video_segment == 0xa000
                 && ((a == 0 && b == 1 && prior.next_instruction == 0x76e5 && prior.next_target == 0xd104
                         && checkpoint.next_instruction == 0x0129 && checkpoint.next_target == 0x91 && checkpoint.ax == 0x13)

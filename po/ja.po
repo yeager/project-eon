@@ -644,6 +644,9 @@ msgstr "Deuteros を挿入してください"
 msgid "DATA disk into drive DFO"
 msgstr "DATA ディスクをドライブ DFO に挿入してください"
 
+msgid "DATA disk into drive A:"
+msgstr "DATA ディスクをドライブ A: に挿入してください"
+
 msgid "Press any key when ready."
 msgstr "準備ができたら何かキーを押してください。"
 

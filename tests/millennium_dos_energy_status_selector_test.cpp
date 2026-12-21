@@ -13,7 +13,7 @@ void test_millennium_dos_energy_status_selector(std::span<const std::uint8_t> ga
             MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, value});
     };
     for (const auto& [start, count] : {std::pair{0x76dfU, 10U}, {0xd104U, 0x24U},
-             {0xd0c9U, 0x3bU}, {0x0124U, 13U}})
+             {0xd0c9U, 0x3bU}, {0x0124U, 13U}, {0x7339U, 0x48U}})
         for (unsigned i = 0; i < count; ++i) put(start + i, game[start - 0x100U + i]);
     put(0x120, 1); put(0x121, 1); put(0x122, 4); put(0x07d8, 0);
     put(0xd0c7, 4); put(0xd0c8, 1);
@@ -74,8 +74,19 @@ void test_millennium_dos_energy_status_selector(std::span<const std::uint8_t> ga
     const auto reentry_video = resume_millennium_dos_energy_status_selector(game, reentry, memory);
     assert(reentry_direct.accepted && reentry_direct.checkpoint.next_target == 0x7fb0);
     assert(reentry_video.accepted && reentry_video.checkpoint.energy_status_selector_phase == 1);
+    setup = {"test-f9-inherited-selector", true, {}};
+    put(0x75aa, 0x39); put(0x75ab, 0x73);
+    assert(enabled_video.apply(setup).accepted);
+    assert(memory.apply(setup).accepted);
+    auto hour = completed; hour.cx = 0x7339;
+    const auto hour_direct = resume_millennium_dos_energy_status_selector(game, hour, enabled_video);
+    const auto hour_video = resume_millennium_dos_energy_status_selector(game, hour, memory);
+    assert(hour_direct.accepted && hour_direct.checkpoint.next_target == 0x7339);
+    assert(hour_video.accepted && hour_video.checkpoint.energy_status_selector_phase == 1
+        && hour_video.checkpoint.next_instruction == 0x0129);
     setup = {"test-completed-research-selector-detached", true, {}};
     put(0x75aa, 0x18);
     assert(memory.apply(setup).accepted);
     assert(!resume_millennium_dos_energy_status_selector(game, completed, memory).accepted);
+    assert(!resume_millennium_dos_energy_status_selector(game, hour, memory).accepted);
 }

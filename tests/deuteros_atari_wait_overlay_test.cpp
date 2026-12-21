@@ -1,5 +1,6 @@
 #include "platform/deuteros_atari_wait_overlay.hpp"
 #include "data/zip_archive.hpp"
+#include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <filesystem>
@@ -12,7 +13,10 @@ int main(int argc, char** argv) {
     if (!disk) return 77;
     const auto tokens = eon::admit_all_game_text_from_source(eon::Game::deuteros, eon::Platform::atari_st,
         "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", *disk);
-    assert(tokens.size() == 1);
+    const auto wait = std::find_if(tokens.begin(), tokens.end(), [](const auto& token) {
+        return token.id == "deuteros.atari.prompt.please-wait";
+    });
+    assert(wait != tokens.end());
     assert(SDL_Init(0));
     auto* surface = SDL_CreateSurface(320, 200, SDL_PIXELFORMAT_RGBA32);
     assert(surface);
@@ -23,11 +27,11 @@ int main(int argc, char** argv) {
     eon::SdlLocalizedTextOverlay overlay;
     const SDL_FRect bounds{0, 0, 320, 200};
     const auto font_dir = std::filesystem::path(argv[3]);
-    assert(!eon::make_deuteros_wait_overlay(tokens[0], "en", {}, palette));
+    assert(!eon::make_deuteros_wait_overlay(*wait, "en", {}, palette));
     for (const auto language : eon::supported_launcher_languages()) {
         if (language == "en" || language == "en_GB") continue;
         const auto translator = eon::Translator::from_po_file(std::filesystem::path(argv[2]) / (std::string(language) + ".po"));
-        const auto label = eon::make_deuteros_wait_overlay(tokens[0], language, translator, palette);
+        const auto label = eon::make_deuteros_wait_overlay(*wait, language, translator, palette);
         assert(label && !label->mask_only && label->text == translator.translate("please wait"));
         assert(SDL_SetRenderDrawColor(renderer, 17, 34, 51, 255));
         assert(SDL_RenderClear(renderer));
@@ -46,7 +50,7 @@ int main(int argc, char** argv) {
         }
         assert(changed && glyph);
     }
-    const auto missing = eon::make_deuteros_wait_overlay(tokens[0], "sv", {}, palette);
+    const auto missing = eon::make_deuteros_wait_overlay(*wait, "sv", {}, palette);
     assert(missing && missing->mask_only);
     assert(SDL_SetRenderDrawColor(renderer, 17, 34, 51, 255));
     assert(SDL_RenderClear(renderer));

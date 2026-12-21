@@ -64,6 +64,28 @@ void test_millennium_dos_research_secondary_clock(std::span<const std::uint8_t> 
     put(0x1300, 1); put(0x1301, 0);
     assert(memory.apply(setup).accepted);
     assert(!advance_millennium_dos_research_secondary_clock(game, memory, 1, cs).accepted);
+    // $885a–$8867 returns without touching the event while its mode is
+    // below three. $8875 suspends it when fewer than seven workers remain.
+    {
+        auto suspended = memory;
+        const auto skipped = finish_millennium_dos_research_empty_second(game, suspended, 1, cs);
+        assert(skipped.accepted && skipped.effects.effects.empty());
+        setup = {"test-research-secondary-workers", true, {}};
+        put(0x1301, 3); put(0x12dc, 6);
+        assert(suspended.apply(setup).accepted);
+        const auto stopped = finish_millennium_dos_research_empty_second(game, suspended, 1, cs);
+        assert(stopped.accepted && suspended.apply(stopped.effects).accepted);
+        assert(suspended.read_dos_owned_byte(cs, 0x1300) == 1);
+        assert(suspended.read_dos_owned_byte(cs, 0x1301) == 7);
+        setup = {"test-research-secondary-ready", true, {}};
+        put(0x1301, 3); put(0x12dc, 7);
+        assert(suspended.apply(setup).accepted);
+        assert(!finish_millennium_dos_research_empty_second(game, suspended, 1, cs).accepted);
+        setup = {"test-research-secondary-invalid-project", true, {}};
+        put(0x1302, 2);
+        assert(suspended.apply(setup).accepted);
+        assert(!finish_millennium_dos_research_empty_second(game, suspended, 1, cs).accepted);
+    }
     setup = {"test-research-secondary-mode-three", true, {}};
     put(0x1301, 3);
     assert(memory.apply(setup).accepted);

@@ -683,6 +683,9 @@ msgstr "Deuteros를 넣으십시오"
 msgid "DATA disk into drive DFO"
 msgstr "DATA 디스크를 DFO 드라이브에 넣으십시오"
 
+msgid "DATA disk into drive A:"
+msgstr "DATA 디스크를 A: 드라이브에 넣으십시오"
+
 msgid "Press any key when ready."
 msgstr "준비되면 아무 키나 누르십시오."
 

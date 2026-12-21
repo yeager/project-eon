@@ -17,7 +17,7 @@ namespace eon {
     if (!prior.generation || !prior.game_segment || !prior.eon_owned
         || prior.original_execution_observed || prior.next_instruction != 0x76e5
         || prior.next_target != 0xd104 || (prior.cx != 0x834e && prior.cx != 0x9d19 && prior.cx != 0x7f75
-            && prior.cx != 0x7fb0)
+            && prior.cx != 0x7fb0 && prior.cx != 0x7339)
         || prior.status_video_segment != 0xa000
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return r;
@@ -43,6 +43,11 @@ namespace eon {
                 if (byte(static_cast<std::uint16_t>(0x7fb0U + i)) != game[0x7eb0U + i]) return r;
     }
     if (prior.cx == 0x9d19 && (byte(0x75aa) != 0x19 || byte(0x75ab) != 0x9d)) return r;
+    if (prior.cx == 0x7339) {
+        if (byte(0x75aa) != 0x39 || byte(0x75ab) != 0x73) return r;
+        for (unsigned i = 0; i < 0x48U; ++i)
+            if (byte(static_cast<std::uint16_t>(0x7339U + i)) != game[0x7239U + i]) return r;
+    }
     if (prior.energy_status_selector_phase || byte(0x0120) != 1 || !video_disabled || !sound_policy || *sound_policy < 3
         || byte(0x07d8) != 0 || byte(0xd0c7) != selector || byte(0xd0c8) != 1) return r;
     r.checkpoint = prior;
@@ -79,7 +84,7 @@ namespace eon {
     const auto phase = prior.energy_status_selector_phase;
     if (!prior.generation || !prior.game_segment || !driver_segment || !prior.eon_owned
         || prior.original_execution_observed || (prior.cx != 0x834e && prior.cx != 0x9d19 && prior.cx != 0x7f75
-            && prior.cx != 0x7fb0) || prior.status_action_video
+            && prior.cx != 0x7fb0 && prior.cx != 0x7339) || prior.status_action_video
         || prior.next_instruction != 0xcf98 || prior.next_target != 0x95 || prior.ax != 0x0e
         || (phase != 1 && phase != 2) || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
@@ -100,6 +105,8 @@ namespace eon {
     if ((prior.cx == 0x9d19 || prior.cx == 0x7f75 || prior.cx == 0x7fb0)
         && (read(prior.game_segment, 0x75aa) != (prior.cx == 0x7fb0 ? 0xb0 : 0x19)
             || read(prior.game_segment, 0x75ab) != (prior.cx == 0x7fb0 ? 0x7f : 0x9d))) return r;
+    if (prior.cx == 0x7339 && (read(prior.game_segment, 0x75aa) != 0x39
+        || read(prior.game_segment, 0x75ab) != 0x73)) return r;
     if (read(prior.game_segment, 0x120) != 1 || read(prior.game_segment, 0x121) != 0
         || !policy || *policy < 3 || read(prior.game_segment, 0x7d8) != 0
         || read(prior.game_segment, 0xd0c7) != (phase == 1 ? 1 : selector)

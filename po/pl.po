@@ -693,6 +693,9 @@ msgstr "Włóż Deuteros"
 msgid "DATA disk into drive DFO"
 msgstr "Włóż dysk DATA do stacji DFO"
 
+msgid "DATA disk into drive A:"
+msgstr "Włóż dysk DATA do stacji A:"
+
 msgid "Press any key when ready."
 msgstr "Naciśnij dowolny klawisz, gdy będziesz gotowy."
 

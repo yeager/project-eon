@@ -9,6 +9,8 @@
 namespace eon {
 namespace {
 
+thread_local std::string native_effect_scope;
+
 [[nodiscard]] std::uint64_t width_bytes(const MemoryTransferElementWidth width) {
     switch (width) {
     case MemoryTransferElementWidth::byte: return 1;
@@ -115,6 +117,17 @@ NativeRuntimeMemory::BatchIdIndex NativeRuntimeMemory::insert_batch_id(
     return balance_batch_id(index->id, index->left, insert_batch_id(index->right, id));
 }
 
+NativeRuntimeEffectScope::NativeRuntimeEffectScope(std::string identity) {
+    if (identity.empty()) throw std::invalid_argument("Runtime effect scope requires an identity");
+    auto next = native_effect_scope.empty() ? std::move(identity) : native_effect_scope + "/" + identity;
+    previous_ = std::move(native_effect_scope);
+    native_effect_scope = std::move(next);
+}
+
+NativeRuntimeEffectScope::~NativeRuntimeEffectScope() {
+    native_effect_scope = std::move(previous_);
+}
+
 NativeRuntimeMemory::NativeRuntimeMemory(const std::uint64_t linear_limit_exclusive,
     const std::uint64_t segmented_offset_limit_exclusive)
     : linear_limit_exclusive_(linear_limit_exclusive),
@@ -129,8 +142,9 @@ NativeRuntimeMemoryApplyResult NativeRuntimeMemory::apply(const NativeRuntimeEff
         || (batch.effects.empty() && batch.invalidate_linear_ranges.empty())) {
         return {false,"Runtime memory accepts only a named, complete admitted effect batch"};
     }
-    if (contains_batch_id(batch_ids_, batch.id)) {
-        return {false,"Runtime memory effect batch was already applied: " + batch.id};
+    const auto identity = native_effect_scope.empty() ? batch.id : native_effect_scope + "/" + batch.id;
+    if (contains_batch_id(batch_ids_, identity)) {
+        return {false,"Runtime memory effect batch was already applied: " + identity};
     }
     for (const auto& range : batch.replace_dos_ranges)
         if (range.size == 0 || range.physical_start >= 0x100000U
@@ -287,7 +301,7 @@ NativeRuntimeMemoryApplyResult NativeRuntimeMemory::apply(const NativeRuntimeEff
             }
         }
     }
-    batch_ids_ = insert_batch_id(batch_ids_, batch.id);
+    batch_ids_ = insert_batch_id(batch_ids_, identity);
     ++batch_count_;
     pages_ = std::move(staged);
     byte_count_ = count;

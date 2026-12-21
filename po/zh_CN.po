@@ -683,6 +683,9 @@ msgstr "请插入 Deuteros"
 msgid "DATA disk into drive DFO"
 msgstr "将 DATA 磁盘插入 DFO 驱动器"
 
+msgid "DATA disk into drive A:"
+msgstr "将 DATA 磁盘插入 A: 驱动器"
+
 msgid "Press any key when ready."
 msgstr "准备好后按任意键。"
 

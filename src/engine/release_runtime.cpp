@@ -16219,6 +16219,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 } else if (prior.research_timer_phase == 2 && prior.next_instruction == 0x8846) {
                                     auto second = finish_millennium_dos_research_empty_second(
                                         *game, memory, prior.generation, prior.game_segment);
+                                    if (second.accepted && !second.effects.effects.empty()) apply(second.effects);
                                     if (!second.accepted) {
                                         second = advance_millennium_dos_research_secondary_clock(
                                             *game, memory, prior.generation, prior.game_segment);
@@ -19149,7 +19150,9 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         || process->post_gx_sequence->cx == 0x72f9
                                         || process->post_gx_sequence->cx == 0x7597
                                         || process->post_gx_sequence->cx == 0x7306
-                                        || process->post_gx_sequence->cx == 0x7339
+                                        || (process->post_gx_sequence->cx == 0x7339
+                                            && (process->post_gx_sequence->energy_status_selector_phase == 0
+                                                || process->post_gx_sequence->energy_status_selector_phase == 2))
                                         || process->post_gx_sequence->cx == 0x7384)
                                     && !process->post_gx_sequence->status_action_video) {
                                     const bool cancel = process->post_gx_sequence->f4_cancel_phase == 1;
@@ -19227,7 +19230,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto& sequence = *process->post_gx_sequence;
                             const auto policy = native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x0122);
                             const bool energy_selector = (sequence.cx == 0x834e || sequence.cx == 0x9d19
-                                || sequence.cx == 0x7f75 || sequence.cx == 0x7fb0)
+                                || sequence.cx == 0x7f75 || sequence.cx == 0x7fb0 || sequence.cx == 0x7339)
                                 && policy && *policy >= 3
                                 && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xd0c7)
                                     == (sequence.cx == 0x834e ? 4 : 6)
@@ -25211,6 +25214,9 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         && result.disposition == DeuterosAmigaInputDeviceEonHostEventDisposition::wrote_rawmouse_state
         && deuteros_action_button_detail::read(memory, 0x20291, 1) == 1) {
         released_training_handled = true;
+        const NativeRuntimeEffectScope effect_scope("deuteros-released-turn-"
+            + std::to_string(active_runtime_generation_) + "-"
+            + std::to_string(result.checkpoint.host_event_count));
         const auto call = begin_deuteros_released_training_call(
             *deuteros_amiga_callback_action_wait_eon_, event, result, memory);
         auto candidate = memory;

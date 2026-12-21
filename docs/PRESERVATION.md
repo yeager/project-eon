@@ -20400,3 +20400,31 @@ The live F10 route also restores the active cursor before the clock call.
 An empty $bf3f mask returns without invoking a sound service. The focused
 test follows that path back to $7be2. Status-panel drawing, populated object
 scans, and sound or production dispatch remain explicit boundaries on this route.
+
+The repeated Millennium DOS status request at $76e5 with CX=$7339
+uses the energy selector when the policy and selector state agree. The
+selector retains the source's saved video mode through its two video calls.
+The live dispatch distinguishes the intervening phase from the sound wait.
+
+Deuteros Amiga released Training turns use a caller-scoped effect identity.
+Held VBL and host-event counters can share a numeric value, so the two
+operations must retain separate replay protection. A continuous test covers
+repeated Time input beyond the earlier collision. Later changing Research
+status remains a separate boundary.
+
+The Deuteros Atari ST Disk 2 projection explicitly assumes selector 2.
+It admits only the pinned Disk 1 and Disk 2 leaves. The isolated first-frame
+projection and 512 PSG VBL ticks are checked
+against independent source execution. The first raster has SHA-256
+`0c92bddb4e96f3ea9ec9f0f64a668255a6c15527ac09f6f119cafde60c7c4a39`.
+The isolated second pass matches the independently executed raster SHA-256
+`3ac22b023803aa7b575078441d324ca62cf836ef7f7c5975ff32883ddfcb309b`
+and slot SHA-256
+`740d37904229bbb5e1802a197742b29d93bec4ae608a67a7bd90c398b40183c0`.
+The isolated follow-on projection retains the source's background save and
+restore area at $179a2. It matches independent slot and raster traces
+through pass 200, including palette changes and the display flag. This
+bounded projection has no host input or PSG clock integration.
+The source path from the intro to selector 2 remains unverified. The
+projection therefore supplies no interactive disk exchange or scene input.
+The three prompt strings have distinct hash-addressed localization keys.

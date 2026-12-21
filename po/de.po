@@ -656,6 +656,9 @@ msgstr "Bitte Deuteros einlegen"
 msgid "DATA disk into drive DFO"
 msgstr "DATA-Diskette in Laufwerk DFO einlegen"
 
+msgid "DATA disk into drive A:"
+msgstr "DATA-Diskette in Laufwerk A: einlegen"
+
 msgid "Press any key when ready."
 msgstr "Wenn bereit, eine beliebige Taste drücken."
 

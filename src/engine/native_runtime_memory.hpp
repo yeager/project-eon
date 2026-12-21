@@ -72,6 +72,17 @@ struct NativeRuntimeMemoryDiagnostics {
 
 struct NativeRuntimeMemoryApplyResult { bool accepted=false; std::string error; };
 
+// Scope synchronous batches to one caller, including transactional copies.
+class NativeRuntimeEffectScope {
+public:
+    explicit NativeRuntimeEffectScope(std::string identity);
+    ~NativeRuntimeEffectScope();
+    NativeRuntimeEffectScope(const NativeRuntimeEffectScope&) = delete;
+    NativeRuntimeEffectScope& operator=(const NativeRuntimeEffectScope&) = delete;
+private:
+    std::string previous_;
+};
+
 class NativeRuntimeMemory {
 public:
     NativeRuntimeMemory(std::uint64_t linear_limit_exclusive = 0x100000000ULL,

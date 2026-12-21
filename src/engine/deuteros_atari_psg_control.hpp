@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/deuteros_atari_state0_initial_palette.hpp"
+#include "engine/deuteros_atari_state2_initial.hpp"
 #include <algorithm>
 #include <array>
 #include <optional>
@@ -27,6 +28,22 @@ public:
         const auto number = static_cast<unsigned>((payload.payload_read[at] << 8U)
             | payload.payload_read[at+1]);
         DeuterosAtariPsgControl result(game);
+        if (!result.initialize(number)) return std::nullopt;
+        return result;
+    }
+
+    // The returned sequencer borrows load.game. Keep that verified game
+    // buffer alive and immutable until the sequencer is destroyed.
+    [[nodiscard]] static std::optional<DeuterosAtariPsgControl> create_state2(
+        const AtariState2DiskLoad& load) {
+        const auto frame = project_atari_state2_first_frame(load);
+        if (!frame || frame->sound_address < 0x273a2
+            || frame->sound_address - 0x273a2 > load.requested_bytes - 2)
+            return std::nullopt;
+        const auto at = static_cast<std::size_t>(frame->sound_address - 0x273a2);
+        const auto number = static_cast<unsigned>((load.payload[at] << 8U) | load.payload[at+1]);
+        if (number != frame->sound_number) return std::nullopt;
+        DeuterosAtariPsgControl result(load.game);
         if (!result.initialize(number)) return std::nullopt;
         return result;
     }

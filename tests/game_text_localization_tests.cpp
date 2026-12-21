@@ -123,6 +123,11 @@ int main() {
                 && definition.id == "deuteros.atari.prompt.please-wait"
                 && definition.source_sha256 == "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee"
                 && definition.source_offset == 0x2db45 && definition.source_size == 11)
+            || (definition.source_leaf == "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st"
+                && definition.source_sha256 == "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee"
+                && ((definition.id == "deuteros.atari.prompt.insert-deuteros" && definition.source_offset == 0xd0d8 && definition.source_size == 22)
+                    || (definition.id == "deuteros.atari.prompt.data-disk-drive" && definition.source_offset == 0xd0ef && definition.source_size == 23)
+                    || (definition.id == "deuteros.atari.prompt.press-any-key" && definition.source_offset == 0xd111 && definition.source_size == 25)))
             || (definition.source_leaf == "2200AD.EXE"
                 && definition.id == "millennium.dos.home-order.base"
                 && definition.source_sha256 == "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"

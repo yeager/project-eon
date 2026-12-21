@@ -682,6 +682,9 @@ msgstr "Вставте Deuteros"
 msgid "DATA disk into drive DFO"
 msgstr "Вставте диск DATA у дисковод DFO"
 
+msgid "DATA disk into drive A:"
+msgstr "Вставте диск DATA у дисковод A:"
+
 msgid "Press any key when ready."
 msgstr "Коли будете готові, натисніть будь-яку клавішу."
 

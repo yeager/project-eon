@@ -981,6 +981,10 @@ msgid "DATA disk into drive DFO"
 msgstr ""
 
 #: src/game_text_localization.cpp
+msgid "DATA disk into drive A:"
+msgstr ""
+
+#: src/game_text_localization.cpp
 msgid "Press any key when ready."
 msgstr ""
 

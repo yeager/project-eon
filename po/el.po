@@ -655,6 +655,9 @@ msgstr "Εισαγάγετε το Deuteros"
 msgid "DATA disk into drive DFO"
 msgstr "Εισαγάγετε τον δίσκο DATA στη μονάδα DFO"
 
+msgid "DATA disk into drive A:"
+msgstr "Εισαγάγετε τον δίσκο DATA στη μονάδα A:"
+
 msgid "Press any key when ready."
 msgstr "Πατήστε οποιοδήποτε πλήκτρο όταν είστε έτοιμοι."
 

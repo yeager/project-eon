@@ -47,6 +47,41 @@ inline void check_deuteros_amiga_released_training_call(const NativeRuntimeMemor
     assert(idle.accepted && idle.stop_before_address == 0x22f28);
     assert(make_deuteros_research_training_caller(idle, call).accepted);
 
+    // Held clock pulses and released host events can share a numeric count.
+    // Preserve both batches and reject replay of each actual release.
+    auto collision = original;
+    put_state(collision, "released-scope-fixture", {
+        {0x1ffd4, Width::word, 1}, {0x20291, Width::byte, 1}, {0x202bc, Width::word, 1},
+        {0x1c397, Width::byte, 0}, {0x19d5a, Width::word, 0},
+        {0x19d64, Width::word, 0}, {0x19dfc, Width::word, 0}});
+    assert(deuteros_idle_first_training_detail::advance(1, 4, collision).accepted);
+    put_state(collision, "released-scope-up", {{0x1ffd4, Width::word, 0}});
+    const NativeRuntimeEffectBatch probe{"released-scope-probe", true, {{1,
+        {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1ffd4},
+        Width::word, NativeRuntimeByteOrder::big_endian, 0}}};
+    {
+        const NativeRuntimeEffectScope scope("deuteros-released-turn-1-4");
+        assert(advance_deuteros_released_training_queue(call, collision).accepted);
+        assert(collision.apply(probe).accepted);
+        const auto revision = collision.revision();
+        assert(!advance_deuteros_released_training_queue(call, collision).accepted);
+        assert(collision.revision() == revision);
+    }
+    assert(collision.apply(probe).accepted);
+    auto next_device = device;
+    next_device.checkpoint.host_event_count = 5;
+    const auto next_call = begin_deuteros_released_training_call(button, event, next_device, collision);
+    assert(next_call.accepted);
+    {
+        const NativeRuntimeEffectScope scope("deuteros-released-turn-1-5");
+        assert(advance_deuteros_released_training_queue(next_call, collision).accepted);
+        assert(!advance_deuteros_released_training_queue(next_call, collision).accepted);
+    }
+    {
+        const NativeRuntimeEffectScope scope("deuteros-released-turn-1-4");
+        assert(!advance_deuteros_released_training_queue(call, collision).accepted);
+    }
+
     auto active = original;
     put_state(active, "released-training-active", {
         {0x1ffd4, Width::word, 0}, {0x20291, Width::byte, 1}, {0x202bc, Width::word, 1},

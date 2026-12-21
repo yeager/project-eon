@@ -644,6 +644,9 @@ msgstr "कृपया Deuteros डालें"
 msgid "DATA disk into drive DFO"
 msgstr "DATA डिस्क को DFO ड्राइव में डालें"
 
+msgid "DATA disk into drive A:"
+msgstr "DATA डिस्क को A: ड्राइव में डालें"
+
 msgid "Press any key when ready."
 msgstr "तैयार होने पर कोई भी कुंजी दबाएँ।"
 

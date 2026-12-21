@@ -655,6 +655,9 @@ msgstr "Aseta Deuteros levykeasemaan"
 msgid "DATA disk into drive DFO"
 msgstr "Aseta DATA-levyke asemaan DFO"
 
+msgid "DATA disk into drive A:"
+msgstr "Aseta DATA-levyke asemaan A:"
+
 msgid "Press any key when ready."
 msgstr "Paina mitä tahansa näppäintä, kun olet valmis."
 

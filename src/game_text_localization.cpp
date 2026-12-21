@@ -920,6 +920,15 @@ constexpr std::array definitions{
     GameTextDefinition{Game::deuteros, Platform::atari_st,
         "deuteros.atari.prompt.please-wait", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0x2db45, 11,
         "please wait", "please wait"},
+    GameTextDefinition{Game::deuteros, Platform::atari_st,
+        "deuteros.atari.prompt.insert-deuteros", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0xd0d8, 22,
+        "Please Insert Deuteros", "Please insert Deuteros"},
+    GameTextDefinition{Game::deuteros, Platform::atari_st,
+        "deuteros.atari.prompt.data-disk-drive", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0xd0ef, 23,
+        "DATA Disk Into Drive A:", "DATA disk into drive A:"},
+    GameTextDefinition{Game::deuteros, Platform::atari_st,
+        "deuteros.atari.prompt.press-any-key", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0xd111, 25,
+        "Press Any Key When Ready.", "Press any key when ready."},
 };
 
 LocalizedGameText localize_definition(const GameTextDefinition& definition,

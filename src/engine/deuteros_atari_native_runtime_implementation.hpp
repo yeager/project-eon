@@ -128,7 +128,9 @@ bool DeuterosAtariNativeRuntime::begin(std::span<const std::uint8_t> disk, std::
     if (!wait_text) return false;
     const auto wait_tokens = admit_all_game_text_from_source(Game::deuteros, Platform::atari_st,
         "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", disk);
-    if (wait_tokens.size() != 1 || wait_tokens[0].id != wait_text->id) return false;
+    const auto wait_token = std::find_if(wait_tokens.begin(), wait_tokens.end(),
+        [&](const auto& token) { return token.id == wait_text->id; });
+    if (wait_token == wait_tokens.end()) return false;
     std::array<std::uint8_t, 0x466> sprite_workspace{};
     std::copy_n(game->begin() + (0x16ee4 - 0x13200), sprite_workspace.size(), sprite_workspace.begin());
     const auto sprites = advance_deuteros_atari_state0_initial_sprites(*game, *dispatch,
@@ -174,7 +176,7 @@ bool DeuterosAtariNativeRuntime::begin(std::span<const std::uint8_t> disk, std::
     state->sprite_workspace = sprite_workspace;
     state->initial_payload = std::move(payload);
     state->english_wait_text = *wait_text;
-    state->wait_token = wait_tokens[0];
+    state->wait_token = *wait_token;
     state->palette_memory = palette_memory;
     state->palette_trap = *palette_trap;
     state->vbl = vbl;
