@@ -798,6 +798,7 @@ if(BUILD_TESTING)
         tests/deuteros_amiga_exec_runtime_test.cpp
         tests/deuteros_amiga_research_project_completion_test.hpp
         tests/deuteros_amiga_research_project_skill_test.hpp
+        tests/deuteros_amiga_research_project_special_test.hpp
         tests/millennium_dos_title_runtime_test.cpp
         tests/millennium_dos_post_gx_mode_check_test.cpp
         tests/millennium_dos_post_gx_video_setup_test.cpp
@@ -1087,6 +1088,13 @@ if(BUILD_TESTING)
     add_test(NAME deuteros-amiga-response-queue-eon-compatibility
         COMMAND eon-deuteros-amiga-response-queue-eon-compatibility-test)
     if(EON_DIRECT_DATA_DIR)
+        add_test(NAME deuteros-research-project-special
+            COMMAND eon-native-tests --deuteros-research-project-special
+                "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(deuteros-research-project-special PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 120)
         add_test(NAME deuteros-research-project-skill
             COMMAND eon-native-tests --deuteros-research-project-skill
                 "${EON_DIRECT_DATA_DIR}")

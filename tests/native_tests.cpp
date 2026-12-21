@@ -1757,6 +1757,7 @@ int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::pat
 int test_deuteros_amiga_exec_runtime(const std::filesystem::path& root);
 int test_deuteros_amiga_research_project_completion(const std::filesystem::path& root);
 int test_deuteros_amiga_research_project_skill(const std::filesystem::path& root);
+int test_deuteros_amiga_research_project_special(const std::filesystem::path& root);
 int test_millennium_dos_sdl_framebuffer_policy();
 
 int test_deuteros_amiga_title_hit_selection(const std::filesystem::path& root) {
@@ -2160,6 +2161,8 @@ int main(int argc, char** argv) {
         return test_deuteros_amiga_research_project_completion(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-research-project-skill")
         return test_deuteros_amiga_research_project_skill(argv[2]);
+    if (argc == 3 && std::string_view(argv[1]) == "--deuteros-research-project-special")
+        return test_deuteros_amiga_research_project_special(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-worker-scenario")
         return test_deuteros_worker_scenario(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-title-stage-selector-branches")

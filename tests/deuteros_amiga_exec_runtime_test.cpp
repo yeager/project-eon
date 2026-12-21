@@ -8,6 +8,7 @@
 #include "deuteros_amiga_research_turn_status_test.hpp"
 #include "deuteros_amiga_research_project_completion_test.hpp"
 #include "deuteros_amiga_research_project_skill_test.hpp"
+#include "deuteros_amiga_research_project_special_test.hpp"
 #include "deuteros_amiga_research_descriptor_hit_test.hpp"
 #include "deuteros_amiga_research_descriptor_action_test.hpp"
 #include "deuteros_amiga_research_department_return_test.hpp"
@@ -4327,7 +4328,7 @@ int test_deuteros_amiga_exec_runtime(const std::filesystem::path& root) {
     return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, true);
 }
 
-static int test_deuteros_amiga_research_project_focused(const std::filesystem::path& root, bool skill) {
+static int test_deuteros_amiga_research_project_focused(const std::filesystem::path& root, unsigned test) {
     const auto releases = eon::find_release_archives(root);
     const auto release = std::ranges::find_if(releases, [](const auto& item) {
         return item.game == eon::Game::deuteros && item.platform == eon::Platform::amiga && item.language == "en";
@@ -4348,15 +4349,20 @@ static int test_deuteros_amiga_research_project_focused(const std::filesystem::p
             eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::big_endian, stage[index]});
     }
     if (!memory.apply(image).accepted) return 1;
-    if (skill) eon::test::check_deuteros_research_project_skill(memory);
+    if (test == 2) eon::test::check_deuteros_research_project_special(memory);
+    else if (test == 1) eon::test::check_deuteros_research_project_skill(memory);
     else eon::test::check_deuteros_research_project_completion(memory);
     return 0;
 }
 
 int test_deuteros_amiga_research_project_completion(const std::filesystem::path& root) {
-    return test_deuteros_amiga_research_project_focused(root, false);
+    return test_deuteros_amiga_research_project_focused(root, 0);
 }
 
 int test_deuteros_amiga_research_project_skill(const std::filesystem::path& root) {
-    return test_deuteros_amiga_research_project_focused(root, true);
+    return test_deuteros_amiga_research_project_focused(root, 1);
+}
+
+int test_deuteros_amiga_research_project_special(const std::filesystem::path& root) {
+    return test_deuteros_amiga_research_project_focused(root, 2);
 }

@@ -202,6 +202,7 @@
 #include "engine/deuteros_amiga_research_turn_status_return_eon.hpp"
 #include "engine/deuteros_amiga_research_project_completion_eon.hpp"
 #include "engine/deuteros_amiga_research_project_skill_eon.hpp"
+#include "engine/deuteros_amiga_research_project_special_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_maintenance_scan_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_maintenance_timer_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_maintenance_resume_eon.hpp"
@@ -22917,8 +22918,19 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
                                             stop_before_address = next.stop_before_address;
                                             DeuterosResearchTurnStatusReturnEon returned;
                                             if (next.stop_before_address == 0x236e6) {
-                                                const auto completion = advance_deuteros_research_project_completion(
-                                                    scan.generation, scan.pulse, next, memory);
+                                                DeuterosResearchProjectCompletionEon completion;
+                                                const auto project = deuteros_action_button_detail::read(memory, 0x19dff, 1);
+                                                if (project == 13 || project == 25) {
+                                                    const auto special = advance_deuteros_research_project_special(
+                                                        scan.generation, scan.pulse, next, memory);
+                                                    if (!special.accepted) break;
+                                                    stop_before_address = special.stop_before_address;
+                                                    if (special.stop_before_address != 0x22e12) break;
+                                                    completion = special.completion;
+                                                } else {
+                                                    completion = advance_deuteros_research_project_completion(
+                                                        scan.generation, scan.pulse, next, memory);
+                                                }
                                                 if (!completion.accepted) break;
                                                 stop_before_address = completion.stop_before_address;
                                                 auto skill = advance_deuteros_research_project_skill(completion, memory);

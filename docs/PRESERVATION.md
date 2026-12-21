@@ -20065,3 +20065,9 @@ services. The $22e12 continuation now handles the verified technology
 countdown and skill update, including the display path. The display
 service and return to the next status scan have focused tests with
 initialized original code and copied test memory.
+
+The project 13 and 25 completion prefixes now check their original
+special-service conditions. Inactive service branches return to the
+ordinary completion path. Active branches stop before the $37dee
+display service, with the original project-list and message selection
+preserved. The interactive service remains open.
