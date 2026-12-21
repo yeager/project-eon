@@ -20508,3 +20508,14 @@ The source keyboard service $1879a maps the number-row make codes
 2–4 to the three choices, with repeated samples returning zero.
 The caller supplies the initialized screen. Full visual initialization
 and host input integration remain separate boundaries.
+
+The isolated Atari start-menu session projects the source clear at
+$16e4e for an explicit $25f4=$71100 and low-resolution caller state.
+The $170a8 palette at $1447a has SHA-256
+`2dc8f663059fdafb783e2b2a32514cf1ff973023491311cca3c6d1d4260f24e5`.
+A cold CPU trace at $27b28 found the 32,000-byte pre-text screen
+entirely zero after the modeled TOS calls. The session owns the screen,
+palette, keyboard and choice. The SDL adapter accepts physical number-row
+keys and focus loss, sampling source key transitions on delivery.
+The caller supplies the $16e4e entry state. The remaining source
+startup services and live runtime integration are outside this helper.
