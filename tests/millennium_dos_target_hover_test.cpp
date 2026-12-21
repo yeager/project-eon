@@ -1,0 +1,87 @@
+#include "engine/millennium_dos_post_gx_table_call_eon.hpp"
+#include "engine/millennium_dos_virtual_vga_eon_compatibility.hpp"
+#include "data/zip_archive.hpp"
+#include <cassert>
+#include <filesystem>
+#include <map>
+
+int main(int argc, char** argv) {
+    using namespace eon;
+    if (argc != 2 || !std::filesystem::exists(argv[1])) return 77;
+    const auto game = extract_verified_asset_by_sha256(argv[1],
+        "e6e7044b25877fdf8b10d16d2f395886d9957953144ae15ca630cda9cab2a123",
+        "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57");
+    assert(game);
+    constexpr std::uint16_t cs = 0x4000;
+    NativeRuntimeMemory memory;
+    NativeRuntimeEffectBatch setup{"target-hover-fixture", true, {}};
+    const auto put = [&](unsigned at, std::uint8_t value) {
+        setup.effects.push_back({setup.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, cs, at}, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian, value});
+    };
+    for (const auto& [start, count] : {std::pair{0x7610U, 0xbfU}, {0x75c8U, 0x2bU},
+             {0x09faU, 0x51U}, {0x0a4bU, 0x98U}, {0xb86eU, 0x18U}})
+        for (unsigned i = 0; i < count; ++i) put(start + i, (*game)[start - 0x100U + i]);
+    for (const auto& [at, value] : {std::pair{0x07f9U, 0U}, {0x07d9U, 1U}, {0xda3aU, 1U},
+             {0x75a8U, 0U}, {0x75aeU, 3U}, {0x75acU, 0x6eU}, {0x75adU, 0xb8U},
+             {0x75a9U, 0U}, {0x07daU, 0x80U}, {0x07dbU, 0U}, {0x07dcU, 0x7eU},
+             {0x07e2U, 0U}, {0x07e3U, 0U}, {0x07e4U, 0x6eU}, {0x07e5U, 2U},
+             {0x07e6U, 0U}, {0x07e7U, 0U}, {0x07e8U, 0xffU}, {0x07e9U, 0U}})
+        put(at, static_cast<std::uint8_t>(value));
+    assert(memory.apply(setup).accepted);
+    MillenniumDosPostGxSequenceCheckpoint prior;
+    prior.generation = 1; prior.game_segment = cs; prior.eon_owned = true; prior.map_navigation = true;
+    prior.next_instruction = 0x760f; prior.next_target = 0x7610;
+    const auto hover = advance_millennium_dos_map_input_idle(*game, prior, memory, MillenniumDosMouseState{0x80, 0x7e, 0});
+    assert(hover.accepted && hover.checkpoint.next_instruction == 0x769d);
+    assert(memory.apply(hover.effects).accepted);
+    assert(memory.read_dos_owned_byte(cs, 0x75aa) == 0x86);
+    assert(memory.read_dos_owned_byte(cs, 0x75ab) == 0xb8);
+    const auto click = advance_millennium_dos_map_input_idle(*game, prior, memory, MillenniumDosMouseState{0x80, 0x7e, 1});
+    assert(click.accepted && click.checkpoint.next_instruction == 0x76dc
+        && click.checkpoint.next_target == 0x0bd7 && click.checkpoint.cx == 0xb886);
+    // Exercise the existing video request service at the continuation reached
+    // after cursor hiding. This fixture supplies the video-enabled branch.
+    NativeRuntimeEffectBatch video_setup{"target-video-fixture", true, {}};
+    std::map<unsigned, std::uint8_t> video_bytes;
+    const auto video_put = [&](unsigned at, std::uint8_t value) {
+        video_bytes[at] = value;
+    };
+    for (const auto& [start, count] : {std::pair{0x76dfU, 10U}, {0xd104U, 0x24U},
+             {0xd0c9U, 0x3bU}, {0x0124U, 13U}, {0xd3ccU, 3U}, {0x0ea4U, 0x16U},
+             {0x0ae3U, 0x1aU}, {0x0ef7U, 9U}, {0x0bdfU, 0x72U}, {0x09faU, 0x12U},
+             {0x0a0cU, 0xd7U}, {0x04efU, 0x2aU}, {0x0caaU, 10U}, {0x0d68U, 0xc1U},
+             {0x76cfU, 0x20U}, {0x0bd7U, 8U}})
+        for (unsigned i = 0; i < count; ++i) video_put(start + i, (*game)[start - 0x100U + i]);
+    for (const auto& [at, value] : {std::pair{0x0120U, 1U}, {0x0121U, 1U},
+             {0x07d8U, 1U}, {0xd0c7U, 0U}, {0xd0c8U, 0U}, {0xda05U, 1U},
+             {0x07d9U, 1U}, {0x0107U, 0U}, {0x0108U, 0xa0U},
+             {0x07daU, 0x80U}, {0x07dbU, 0U}, {0x07dcU, 0x7eU}, {0x07ddU, 0U}})
+        video_put(at, static_cast<std::uint8_t>(value));
+    for (unsigned i = 0; i < 128; ++i) video_put(0x07faU + i, static_cast<std::uint8_t>(i));
+    for (const auto& [at, value] : video_bytes)
+        video_setup.effects.push_back({video_setup.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, cs, at}, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian, value});
+    assert(memory.apply(video_setup).accepted);
+    auto clicked = click.checkpoint;
+    clicked.status_video_segment = 0xa000;
+    MillenniumDosVirtualVgaEonCheckpoint vga;
+    vga.generation = 1; vga.function_zero_complete = true; vga.current_mode = 0x13;
+    const auto hidden_result = draw_millennium_dos_status_cursor(*game, clicked, memory, vga);
+    assert(hidden_result.accepted && hidden_result.checkpoint.next_instruction == 0x76e5
+        && hidden_result.checkpoint.next_target == 0xd104 && hidden_result.effects.effects.size() == 129);
+    assert(memory.apply(hidden_result.effects).accepted);
+    assert(memory.read_dos_owned_byte(0xa000, 0x7eU * 320U + 0x80U) == 0);
+    assert(memory.read_dos_owned_byte(cs, 0x07d8) == 0);
+    const auto hidden = hidden_result.checkpoint;
+    const auto video = prepare_millennium_dos_status_video_request(*game, hidden, memory);
+    assert(video.accepted && video.checkpoint.next_instruction == 0x76e8
+        && video.checkpoint.next_target == 0xb886 && video.checkpoint.cx == 0xb886);
+    NativeRuntimeEffectBatch corrupt{"target-video-unknown-selector", true, {{1,
+        {NativeRuntimeAddressSpace::dos_segmented, cs, 0xd0c7}, MemoryTransferElementWidth::byte,
+        NativeRuntimeByteOrder::little_endian, 0x55}}};
+    assert(memory.apply(corrupt).accepted);
+    assert(!prepare_millennium_dos_status_video_request(*game, hidden, memory).accepted);
+}

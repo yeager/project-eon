@@ -1391,6 +1391,27 @@ if(BUILD_TESTING)
             COMMAND eon-millennium-file-selection-tests
                 "${EON_DIRECT_DATA_DIR}/Millennium-Return-to-Earth_DOS_EN.zip")
         set_tests_properties(millennium-dos-file-selection-real-media PROPERTIES SKIP_RETURN_CODE 77)
+        add_executable(eon-millennium-target-hover-tests
+            tests/millennium_dos_target_hover_test.cpp
+            src/engine/millennium_dos_post_gx_table_call_eon.cpp
+            src/engine/native_runtime_memory.cpp src/engine/bounded_memory_transfer.cpp
+            src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-target-hover-tests PRIVATE src)
+        target_link_libraries(eon-millennium-target-hover-tests PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-millennium-target-hover-tests PRIVATE /UNDEBUG /Gy)
+            target_link_options(eon-millennium-target-hover-tests PRIVATE /OPT:REF)
+        elseif(APPLE)
+            target_compile_options(eon-millennium-target-hover-tests PRIVATE -UNDEBUG -ffunction-sections -fdata-sections)
+            target_link_options(eon-millennium-target-hover-tests PRIVATE -Wl,-dead_strip)
+        else()
+            target_compile_options(eon-millennium-target-hover-tests PRIVATE -UNDEBUG -ffunction-sections -fdata-sections)
+            target_link_options(eon-millennium-target-hover-tests PRIVATE -Wl,--gc-sections)
+        endif()
+        add_test(NAME millennium-dos-target-hover-real-media
+            COMMAND eon-millennium-target-hover-tests
+                "${EON_DIRECT_DATA_DIR}/Millennium-Return-to-Earth_DOS_EN.zip")
+        set_tests_properties(millennium-dos-target-hover-real-media PROPERTIES SKIP_RETURN_CODE 77)
         set_tests_properties(millennium-dos-ega-file-slot-load-real-media PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_FILE_SLOT_LOAD=1")
         foreach(slot RANGE 2 4)
