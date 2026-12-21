@@ -67,6 +67,10 @@ private:
     friend class AtariStartupCursorProjection;
     friend class AtariStartupMapPrefixProjection;
     friend class AtariStartupRandomProjection;
+    friend class AtariStartupFirstMapBlockProjection;
+#ifdef EON_ATARI_RAM_TEST_CLOCK
+    friend class AtariStartupTestClock;
+#endif
     AtariReloadRam(std::uint64_t generation, std::uint32_t queue)
         : generation_(generation), queue_(queue), bytes_(0x100000), owned_(0x100000) {}
     void store(std::uint32_t address, std::span<const std::uint8_t> value) {
@@ -99,6 +103,7 @@ private:
         retain(0x13f38,84); retain(0x2648a,0x1c);
         retain(0x196b4,0x8000); retain(0x17066,0x26); retain(0x171e4,0xc);
         retain(0x18e6e,0x14);
+        retain(0x26434,0x176);
         std::fill_n(owned_.begin()+0x1e89a,4,0); // Written by $171b4.
     }
     [[nodiscard]] std::uint16_t word(std::uint32_t a) const {

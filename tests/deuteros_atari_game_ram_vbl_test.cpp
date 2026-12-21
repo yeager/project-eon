@@ -1,3 +1,4 @@
+#define EON_ATARI_RAM_TEST_CLOCK
 #include "engine/deuteros_atari_game_ram_vbl.hpp"
 #include "engine/deuteros_atari_startup_entry.hpp"
 #include "engine/deuteros_atari_startup_first_resource.hpp"
@@ -8,9 +9,17 @@
 #include "engine/deuteros_atari_startup_cursor.hpp"
 #include "engine/deuteros_atari_startup_map_prefix.hpp"
 #include "engine/deuteros_atari_startup_random.hpp"
+#include "engine/deuteros_atari_startup_first_map_block.hpp"
 #include "data/zip_archive.hpp"
 #include <cassert>
 #include <filesystem>
+
+namespace eon {
+class AtariStartupTestClock {
+public:
+    static void set(AtariReloadRam& ram, std::uint32_t clock) { ram.longword(0x18850,clock); }
+};
+}
 
 int main(int argc, char** argv) {
     // Independent 68000 source-prefix oracle also exercises expiry and
@@ -180,6 +189,28 @@ int main(int argc, char** argv) {
                 }
         assert(eon::to_hex(eon::sha256(footprint)) ==
             "91ebc62bf26a7cf2e5fe86053db442963ffe972e95532d95bb08c2b0155265c9");
+        auto first_block=*ram;
+        // $171f6 calls the cursor only after $26466 returns. The separate
+        // cursor test below does not establish that full startup sequence.
+        eon::AtariStartupTestClock::set(first_block,12);
+        assert(eon::AtariStartupRandomProjection::seed_from_source(first_block,0));
+        assert(eon::AtariStartupRandomProjection::prepare_table(first_block));
+        const auto block=eon::AtariStartupFirstMapBlockProjection::project(first_block);
+        assert(block);
+        constexpr const char* board_hashes[]={
+            "cda76fd5c26dc348a4a06c4b26523b1b89584d7a80410f095883e725c3f6cee4",
+            "9773ab77da3e5c1b03889c38f72c39bab12c91e9b0c5c74b1bb1ac478385b424",
+            "498701178f27d451a0871ed7589d6936c557ebaade4ceae187ed15bda991c880"};
+        constexpr std::uint16_t seeds[]={0xb7d8,0xb879,0xb87a};
+        assert(block->stop_before_address==0x265aa && block->random_steps==614
+            && block->final_seed==seeds[selection-1]);
+        assert(eon::to_hex(eon::sha256(*first_block.read(0x13f8c,8)))==board_hashes[selection-1]);
+        assert(eon::to_hex(eon::sha256(*first_block.read(0x140a2,4)))==
+            "4a27b315f7ae08b02b351d2dcdfdb8a03690b4c5f6596b6245abfb3ccee26c29");
+        assert(!eon::AtariStartupFirstMapBlockProjection::project(first_block));
+        const auto signed_after=eon::AtariStartupRandomProjection::step(first_block,0);
+        assert(signed_after && signed_after->table_address==
+            static_cast<std::uint32_t>(0x196b4+static_cast<int>(seeds[selection-1]&0xfffeU)-0x10000));
         auto negative_index=*ram;
         assert(eon::AtariStartupRandomProjection::seed_from_source(negative_index,0x40000));
         assert(eon::AtariStartupRandomProjection::prepare_table(negative_index));

@@ -9,8 +9,7 @@ struct AtariStartupRandomReceipt {
     std::uint16_t seed;
 };
 
-// Source-bounded $17066. Negative signed table indices are deliberately
-// rejected until the corresponding RAM has established provenance.
+// Source-bounded $17066. Signed table indices require owned bytes.
 class AtariStartupRandomProjection {
 public:
     [[nodiscard]] static bool seed_from_source(AtariReloadRam& ram,
@@ -53,8 +52,8 @@ public:
             || !ram.read(0x17064,2) || !ram.read(0x18850,4)) return std::nullopt;
         const auto seed=ram.word(0x17064);
         const unsigned index=seed & 0xfffeU;
-        if (index>=0x8000) return std::nullopt;
-        const auto address=0x196b4U+index;
+        const auto displacement=static_cast<int>(index)-(index>=0x8000 ? 0x10000 : 0);
+        const auto address=static_cast<std::uint32_t>(0x196b4+displacement);
         if (!ram.read(address,2)) return std::nullopt;
         const auto d0=((incoming_d0 & 0xffff0000U)|ram.word(address))+ram.long_at(0x18850);
         const auto next=static_cast<std::uint16_t>(seed+d0);

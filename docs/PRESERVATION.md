@@ -20672,7 +20672,8 @@ and the 256-byte resulting screen rectangle hash is
 `118281c4677c242d39afed79567430270ade7cd8b1f25b09a98306bba8da5459`.
 The original-media test and optional independent
 `tools/verify_deuteros_atari_startup_cursor.py` check this composition.
-The map generator and live input remain unprojected.
+The source calls this cursor service at $171f6 after $26466 returns.
+Its isolated test does not establish the intervening map or live input.
 
 The $26466 map initializer contains a bounded conversion at
 $2648a..$264a6. It reads 42 words at $13f38 (SHA-256
@@ -20694,8 +20695,26 @@ write has SHA-256 `0013d516a62ea5e74439085831a3dbb1939d3c7653c77365cb0d9994124bc
 The original-media test and optional independent
 `tools/verify_deuteros_atari_startup_random.py` compare four source
 calls using explicit synthetic clock and low-memory inputs.
-Negative indices remain an explicit ownership boundary. The random
-service does not execute the surrounding map-placement code.
+Signed indices require owned bytes. The random service does not execute
+the surrounding map-placement code.
+
+The bounded first $264de block of $26466 admits only two candidate
+source ranges, $116b4..$11d00 and $11e00..$16e00, after their
+concatenated map-entry SHA-256 matches the selected language. These are
+`1f368778a4e78ce87047affbf3b57f83e37cd7860b5fd0deea69001c93e223b2`,
+`929986746a3e361ec57bc353d9c1275e2a6a21c7d9bbc136cc2b227ed0e6e43b`
+and `aabc70f5f4d493b11d68c0b54c7ac79ebd2c296601b598c77c5e611734549d1b`.
+Unmatched or unowned random reads fail without committing changes.
+The first four-word block stops before $265aa. At the explicit source
+test clock $0c and seed zero, the source executes 614 random calls
+including the initial $26478 call. The board hashes for selections 1–3
+are `cda76fd5c26dc348a4a06c4b26523b1b89584d7a80410f095883e725c3f6cee4`,
+`9773ab77da3e5c1b03889c38f72c39bab12c91e9b0c5c74b1bb1ac478385b424`
+and `498701178f27d451a0871ed7589d6936c557ebaade4ceae187ed15bda991c880`.
+The original-media test and optional independent
+`tools/verify_deuteros_atari_startup_first_map_block.py` check the
+bounded instructions and output. Later blocks, actual clock scheduling,
+and completion of the surrounding initializer remain unprojected.
 
 The Millennium DOS map's $302f/$3067 records dispatch action $a7 to
 $8528 in 2200AD.EXE, SHA-256
