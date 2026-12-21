@@ -21010,3 +21010,17 @@ explicit owned icon/position return and a virtual EGA session.
 - 2200AD.EXE [$a248,$a265), file offset 0xa148, SHA-256 f88ecfcfca72500834707d179587f09e80cab28c2e835bcbaffed78613d15304.
 - 2200AD.EXE [$85f9,$8603), file offset 0x84f9, SHA-256 2b00f162e04b38962efe166938b7d359547291e523f70e6a577b81d0be7ee580.
 - 2200AD4.BIN [$0c98,$0cad), file offset 0x0c98, SHA-256 3bb726291af0210e5f402bb210860568da179860765f049776b8bb907707c304.
+
+### Millennium DOS base status fields
+
+At $a265 the EGA path sets background colour 1, positions at $1208
+and $121e, and prints two unsigned words clamped to 99. The decimal
+helper uses $06db for leading-zero suppression. At $a293 the type test
+sets $da30, and the caller resumes at $8603. The next $a1a8 drawing call
+remains outside the owned path. The test supplies explicit field values.
+
+- 2200AD.EXE [$a265,$a29f), file offset 0xa165, SHA-256 417a6b3fe316c578a38932c622230e1c6b59718032189a6e038a4b8e2540b326.
+- 2200AD.EXE [$06cf,$06db), file offset 0x05cf, SHA-256 10b17f93a3d1f317debb81b99f03c3742d9593db6b35e6ea4324d2bb796d9a46.
+- 2200AD.EXE [$0700,$073c), file offset 0x0600, SHA-256 c872a4fd67bf625282d7f97b6de6a026a9f1d58c0388248f930d86aec0c439f2.
+- 2200AD.EXE [$077e,$07bd), file offset 0x067e, SHA-256 0f64e888ba5e5fdf122af62c9b02cec0f3bda4dbc30898982ab5be763e431182.
+- 2200AD.EXE [$073c,$077e), file offset 0x063c, SHA-256 8acba2044159334a7b91800bc6e37de6cfeaceacbf1fae8cb98c51e9d51c54e5.

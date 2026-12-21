@@ -105,9 +105,24 @@ public:
         return true;
     }
 
+    // Compatibility projection. The split API exposes the source return
+    // between the two text services for interrupt-aware callers.
     [[nodiscard]] static std::optional<AtariStartupFirstTextReceipt> project(AtariReloadRam& ram) {
+        auto next=ram;
+        auto first=project_string_pass(next);
+        if(!first) return std::nullopt;
+        auto second=project_compressed_pass(next);
+        if(!second) return std::nullopt;
+        first->stop_before=0x18fd6;
+        first->compressed_writes=std::move(*second);
+        ram=std::move(next);
+        return first;
+    }
+
+    [[nodiscard]] static std::optional<AtariStartupFirstTextReceipt> project_string_pass(AtariReloadRam& ram) {
         if(!ram.second_resource_projected_ || !ram.startup_text_prelude_projected_ || ram.callback_pending_
-            || ram.startup_first_text_projected_ || ram.selection_<1 || ram.selection_>3
+            || ram.startup_first_text_projected_ || ram.startup_string_pass_projected_
+            || ram.selection_<1 || ram.selection_>3
             || !ram.read(0x16e40,4) || ram.long_at(0x16e40)!=0x71100
             || !ram.read(0x11646,2) || !ram.read(0x178f6,1)
             || !ram.read(0x17904,8)) return std::nullopt;
@@ -169,7 +184,8 @@ public:
             || !admit(0x17ebe,0xc0,"a3ab4f28868c3bdc86a6bc2fa4c14a07f28875cb7d134c9e043d4f5577b4af4b")
             || !admit(0x17e94,0x20,"c78110568cf04fe18f72181b38ac7b44f56649de55125f84a2e56f5cfaec5560")
             || !admit(0x171ce,0x14,"4e7874b9f6de21c28aacf109695ff3308590ddd8dd1ae09c9d2b7189184a204e")
-            || !admit(0x18f6e,0x4e,"92914e0d826f974387750022a2654246ccdd5f6d882fbece12d06e7ea99ca3c2"))
+            || !admit(0x18f6e,0x4e,"92914e0d826f974387750022a2654246ccdd5f6d882fbece12d06e7ea99ca3c2")
+            || !admit(0x18fc6,0x10,"51823dddd98f0462a84c582068dd18a9a2611d4a315d8a9b11246107bd3af40f"))
             return std::nullopt;
         if(!next.read(0x178d4,16) || !next.read(0x178e4,4)
             || !next.read(0x178f4,1) || next.long_at(0x178e4)!=0x144cc
@@ -193,14 +209,30 @@ public:
             next.longword(0x178d4,r.foreground); next.longword(0x178d8,r.background);
         };
         apply(*first);
+        next.startup_string_pass_projected_=true;
+        ram=std::move(next);
+        return AtariStartupFirstTextReceipt{0x18fc6,*cursor,*line,first->writes,{}};
+    }
+
+    [[nodiscard]] static std::optional<std::vector<AtariStartupTextByteWrite>>
+    project_compressed_pass(AtariReloadRam& ram) {
+        if(!ram.startup_string_pass_projected_ || ram.startup_first_text_projected_
+            || ram.callback_pending_ || ram.selection_<1 || ram.selection_>3) return std::nullopt;
+        const auto code=ram.read(0x18fc6,0x10);
+        if(!code || to_hex(sha256(*code))!="51823dddd98f0462a84c582068dd18a9a2611d4a315d8a9b11246107bd3af40f")
+            return std::nullopt;
+        auto next=ram;
         const auto second=AtariStartupTextCommandProjection::compressed(
             next.bytes_,next.owned_,0xa0,next.selection_);
         if(!second) return std::nullopt;
-        apply(*second);
+        for(const auto& w:second->writes) {
+            const std::array<std::uint8_t,1> b{w.value}; next.store(w.address,b);
+        }
+        next.longword(0x178dc,second->cursor); next.longword(0x178e0,second->line_start);
+        next.longword(0x178d4,second->foreground); next.longword(0x178d8,second->background);
         next.startup_first_text_projected_=true;
         ram=std::move(next);
-        return AtariStartupFirstTextReceipt{0x18fd6,*cursor,*line,
-            first->writes,second->writes};
+        return second->writes;
     }
 };
 

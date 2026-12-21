@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/millennium_dos_base_status_graphics.hpp"
+#include "engine/millennium_dos_base_status_fields.hpp"
 #include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
 #include <cassert>
 #include <stdexcept>
@@ -70,6 +71,22 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
         && result.presentation->selected_text[0].text.id == token.id);
     assert(result.memory->read_dos_owned_byte(cs, 0x05cc) == 0);
     assert(result.memory->read_dos_owned_byte(cs, 0x05cd) == 0x50);
+    auto fields_memory = *result.memory;
+    NativeRuntimeEffectBatch fields_fixture{"base-status-field-values", true, {
+        {1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x12ec}, MemoryTransferElementWidth::word,
+            NativeRuntimeByteOrder::little_endian, 7},
+        {2, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x12ee}, MemoryTransferElementWidth::word,
+            NativeRuntimeByteOrder::little_endian, 120},
+        {3, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x06db}, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian, 0}}};
+    assert(fields_memory.apply(fields_fixture).accepted);
+    const auto fields = render_millennium_dos_base_status_fields(game, driver, fields_memory, *result.vga,
+        ds, result.checkpoint);
+    assert(fields.accepted && fields.memory && fields.vga && fields.checkpoint.next_instruction == 0x8603
+        && fields.checkpoint.ax == 1 && fields.memory->read_dos_owned_byte(cs, 0xda30) == 1
+        && fields.memory->read_dos_owned_byte(cs, 0x06db) == 0);
+    auto wrong_fields = result.checkpoint; ++wrong_fields.cx;
+    assert(!render_millennium_dos_base_status_fields(game, driver, fields_memory, *result.vga, ds, wrong_fields).accepted);
     auto detached = prior; ++detached.cx;
     assert(!render_millennium_dos_base_status_heading(game, bank, driver, memory, vga, ds, detached,
         std::span<const AdmittedGameText>(&token, 1)).accepted);

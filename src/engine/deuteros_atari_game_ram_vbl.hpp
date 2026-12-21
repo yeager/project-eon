@@ -166,6 +166,7 @@ private:
     bool startup_random_seeded_ = false, startup_random_table_prepared_ = false;
     bool startup_post_resource_prefix_projected_ = false;
     bool startup_first_text_projected_ = false;
+    bool startup_string_pass_projected_ = false;
     bool startup_score_dispatch_projected_ = false, startup_score_projected_ = false;
     bool startup_text_prelude_projected_ = false;
     bool startup_cursor_enabled_ = false;

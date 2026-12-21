@@ -97,6 +97,23 @@ int main(int argc,char** argv) {
         assert(eon::AtariStartupSecondResourceProjection::project(*ram));
         const auto pre_vbl=eon::AtariStartupCursorEnableProjection::before_vbl(*ram);
         assert(pre_vbl && pre_vbl->stop_before_address==0x171d0 && pre_vbl->d0==0);
+        auto split=*ram;
+        assert(!eon::AtariStartupFirstTextProjection::project_compressed_pass(split));
+        const auto first=eon::AtariStartupFirstTextProjection::project_string_pass(split);
+        assert(first && first->stop_before==0x18fc6 && first->compressed_writes.empty());
+        assert(footprint(first->string_writes)==
+            "5341e6b2646979a70e57653007a1f310169421ec9bdd9f1a5648f75ade005af1");
+        assert(!eon::AtariStartupFirstTextProjection::project_string_pass(split));
+        // An interrupt may arrive at this foreground boundary. Its prefix
+        // must not authorize the next foreground service before return.
+        auto interrupted=split;
+        const auto irq=eon::AtariReloadVblPrefix::deliver(interrupted);
+        assert(irq && irq->next_pc==0x188f4);
+        assert(!eon::AtariStartupFirstTextProjection::project_compressed_pass(interrupted));
+        const auto second=eon::AtariStartupFirstTextProjection::project_compressed_pass(split);
+        assert(second && footprint(*second)==
+            "e00d624f621d3f6d0d0080dffc361e3ae34cdf224981e7509ba9aab1d2b29daa");
+        assert(!eon::AtariStartupFirstTextProjection::project_compressed_pass(split));
         const auto result=eon::AtariStartupFirstTextProjection::project(*ram);
         assert(result && result->stop_before==0x18fd6);
         assert(result->prelude_cursor==cursors[selection-1] && result->prelude_line==lines[selection-1]);
