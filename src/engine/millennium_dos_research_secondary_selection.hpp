@@ -57,8 +57,8 @@ struct MillenniumDosSecondarySelection {
     const auto progress = byte(record + 6U), completed = byte(record + 7U);
     const auto capacity = word(record + 0x1aU);
     // $9f4d compares the progress byte to 100 and resets it in the
-    // canonical record. Kinds one and three fall through $9fba to $7fcd.
-    const bool completed_plain = (byte(record) == 1 || byte(record) == 3)
+    // canonical record. Kinds zero, one and three fall through $9fba to $7fcd.
+    const bool completed_plain = (byte(record) == 0 || byte(record) == 1 || byte(record) == 3)
         && byte(record) == *kind && completed == 100 && progress && *progress <= 100;
     const bool kind_five = byte(record) == 5 && progress && *progress < 100 && completed == 100;
     if ((!completed_plain && !kind_five) || !capacity) {

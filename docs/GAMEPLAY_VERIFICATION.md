@@ -132,6 +132,11 @@ the F5 record plan and EGA glyph renderer. It checks 26 drawing steps
 and visible pixels with a controlled video fixture. SDL F5 input and
 the full panel layout remain unverified on this route.
 
+The completed Research list admits the first kind-zero project.
+An original-media fixture follows its second completion event through
+the type-one template and available-slot search. The live selection
+caller and the bitmap copy remain unverified on this route.
+
 On Amiga, the owned clock and time-button paths have separate evidence.
 The first button call can process an already pending turn. A held button
 can process subsequent pending turns through the verified Training and

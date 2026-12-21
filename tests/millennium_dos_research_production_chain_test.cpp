@@ -4,6 +4,7 @@
 #include "engine/millennium_dos_research_completion.hpp"
 #include "engine/millennium_dos_research_secondary_clock.hpp"
 #include "engine/millennium_dos_research_kind_one_production.hpp"
+#include "engine/millennium_dos_research_kind_zero_production.hpp"
 
 #include <cassert>
 
@@ -30,6 +31,54 @@ void test_millennium_dos_research_production_chain(std::span<const std::uint8_t>
     for (unsigned i = 0; i < 65536; ++i)
         put(cs, i, i >= 0x100 && i - 0x100 < game.size() ? game[i - 0x100] : 0);
     assert(memory.apply(setup).accepted);
+
+    // The first completed project is kind zero in the original image.
+    // List construction is source-backed. The caller and hover are fixtures,
+    // so this does not establish a live SDL click.
+    {
+        auto first = memory;
+        setup = {"research-kind-zero-list-caller", true, {}};
+        word(cs, 0xda20, 0x12cc); put(cs, 0xda13, 0); put(cs, 0xda1e, 0);
+        put(cs, 0x07d8, 0); put(cs, 0x75a9, 0x40); word(cs, 0x75aa, 0x9d19);
+        assert(first.apply(setup).accepted);
+        const auto list = begin_millennium_dos_completed_list(game, first, 1, cs, 0x9d19, 0x76e9);
+        assert(list.accepted && first.apply(list.effects).accepted);
+        const auto copied = prepare_millennium_dos_completed_list(game, first, 1, cs, list);
+        assert(copied.accepted && first.apply(copied.effects).accepted);
+        assert(first.read_dos_owned_byte(cs, 0x9a22) == 0);
+        assert(first.read_dos_owned_byte(cs, 0x2823) == 100);
+        setup = {"research-kind-zero-hover", true, {}};
+        word(cs, 0x9726, 1); word(cs, 0x972c, 0x9a22);
+        assert(first.apply(setup).accepted);
+        assert(!select_millennium_dos_secondary_event(game, first, 1, cs, 0x4bf7, 0x9f1a).accepted);
+        const auto selected = select_millennium_dos_secondary_event(game, first, 1, cs, 0x4bf7, 0x9f1d);
+        assert(selected.accepted && selected.project == 1 && selected.next_instruction == 0x7fcd);
+        assert(first.apply(selected.effects).accepted);
+        assert(first.read_dos_owned_byte(cs, 0x1302) == 1);
+        assert(first.read_dos_owned_byte(cs, 0x1306) == 0);
+        // The secondary clock uses the original project's rate and fraction.
+        // The base and lookup below are controlled fixtures, not a live F9.
+        setup = {"research-kind-zero-clock-fixture", true, {}};
+        word(cs, 0x12dc, 7); word(cs, 0x86b4, 1); word(cs, 0xda22, 0x12cc);
+        word(cs, 0x1046, 0); word(cs, 0x1048, lookup); word(lookup, 0, 0);
+        word(cs, 0x1354, 0);
+        assert(first.apply(setup).accepted);
+        assert(!plan_millennium_dos_kind_zero_production(game, first, 1, cs).accepted);
+        unsigned ticks = 0;
+        for (; ticks < 256; ++ticks) {
+            const auto tick = advance_millennium_dos_research_secondary_clock(game, first, 1, cs);
+            if (!tick.accepted) break;
+            assert(first.apply(tick.effects).accepted);
+        }
+        assert(ticks < 256 && first.read_dos_owned_byte(cs, 0x2822) == 99);
+        const auto carry = plan_millennium_dos_kind_zero_production(game, first, 1, cs);
+        assert(carry.accepted && first.apply(carry.effects).accepted);
+        assert(first.read_dos_owned_byte(cs, 0x2822) == 100);
+        const auto probe = probe_millennium_dos_kind_zero_production(game, first, carry);
+        assert(probe.accepted && probe.source == 0x8be6 && probe.slot == 0x1354
+            && probe.next_instruction == 0x89a4 && probe.target == 0x8b09);
+        assert(!probe_millennium_dos_kind_zero_production(game, first, {}).accepted);
+    }
 
     setup = {"research-host-fixture", true, {}};
     word(cs, 0x0112, 4); word(cs, 0x0114, pool); word(cs, 0x0116, bank);

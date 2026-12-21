@@ -20607,6 +20607,19 @@ virtual RAM. The optional Unicorn source check is
 `tools/verify_deuteros_atari_startup_entry.py`. The projection does not
 execute the intervening preamble or the resource decoder.
 
+The first Atari $4d resource call at $171be is independently projected
+through the $2cb88/$2cc08/$2cd04 planar RLE path. Its descriptor is
+at $2c656 and its source is $63a74..$63c3d, SHA-256
+`9d94908e3c3025754ef4c789ffee11082b33100f66ee0000fac964a5e4570ea6`.
+The 2,176 directly written bytes occupy four planes beginning at
+$78418 with a 160-byte row stride. Their plane-major hash is
+`500c618cbe15f3b4e15461b77221cde4b924b4184b4ae5a229481286a5901dfe`.
+The real-media test and optional independent
+`tools/verify_deuteros_atari_first_resource.py` check the footprint.
+Other screen bytes remain unowned because intervening startup drawing
+has not been projected. The second resource call and live mouse input
+remain outside this projection.
+
 The Amiga second Training pair writes the queue word at $19d5c.
 The live host test checks increment, decrement and release, then
 follows Time/VBL until the selected team is allocated at $19dc6.

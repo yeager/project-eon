@@ -59,6 +59,7 @@ private:
     friend class AtariReloadVblPrefix;
     friend class AtariReloadMediaProjection;
     friend class AtariStartupEntryProjection;
+    friend class AtariStartupFirstResourceProjection;
     AtariReloadRam(std::uint64_t generation, std::uint32_t queue)
         : generation_(generation), queue_(queue), bytes_(0x100000), owned_(0x100000) {}
     void store(std::uint32_t address, std::span<const std::uint8_t> value) {
@@ -75,6 +76,8 @@ private:
         };
         retain(0x17184,6); retain(0x18a96,0x10); retain(0x18a5c,0x24);
         retain(0x171a2,0x1c); retain(0x27ae4,8);
+        retain(0x16e4e,0x20); retain(0x2c656,0xe); retain(0x2d27a,4);
+        retain(0x2cb88,0x36c); retain(0x63a74,0x1c9);
         retain(0x18850,4); retain(0x18860,0x25); retain(0x18896,1);
         retain(0x18898,0x5c);
     }
@@ -100,6 +103,7 @@ private:
     bool menu_projected_ = false, graphics_projected_ = false;
     bool installed_ = false, callback_pending_ = false;
     bool startup_entry_projected_ = false;
+    bool first_resource_projected_ = false;
 };
 
 // Only the source-proven media writes at $27b62/$27ba6/$27bd6/$27bfa

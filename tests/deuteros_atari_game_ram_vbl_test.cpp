@@ -1,5 +1,6 @@
 #include "engine/deuteros_atari_game_ram_vbl.hpp"
 #include "engine/deuteros_atari_startup_entry.hpp"
+#include "engine/deuteros_atari_startup_first_resource.hpp"
 #include "data/zip_archive.hpp"
 #include <cassert>
 #include <filesystem>
@@ -74,6 +75,28 @@ int main(int argc, char** argv) {
         assert(destination[0]==0 && destination[1]==8 && destination[2]==0 && destination[3]==0);
         assert(!eon::AtariStartupEntryProjection::project(
             *ram,eon::AtariRamConfiguration::one_mebibyte()));
+        auto source_machine = *machine;
+        source_machine.selection_25d8 = static_cast<std::uint16_t>(selection);
+        source_machine.workspace_25dc = 0xc8000;
+        auto wrong_machine = source_machine;
+        wrong_machine.screen_25f4 = 0xb000;
+        assert(!eon::AtariStartupFirstResourceProjection::project(*ram,wrong_machine));
+        assert(!ram->read(0x78418,2));
+        const auto resource = eon::AtariStartupFirstResourceProjection::project(*ram,source_machine);
+        assert(resource && resource->return_pc==0x171c4 && resource->source_address==0x63a74
+            && resource->destination_address==0x78418 && resource->written_bytes==2176);
+        assert(!eon::AtariStartupFirstResourceProjection::project(*ram,source_machine));
+        assert(!ram->read(0x71100,1));
+        std::vector<std::uint8_t> footprint;
+        for (unsigned plane=0;plane<4;++plane)
+            for (unsigned row=0;row<16;++row)
+                for (unsigned col=0;col<17;++col) {
+                    const auto word = ram->read(0x78418+plane*2+row*160+col*8,2);
+                    assert(word);
+                    footprint.insert(footprint.end(),word->begin(),word->end());
+                }
+        assert(eon::to_hex(eon::sha256(footprint)) ==
+            "500c618cbe15f3b4e15461b77221cde4b924b4184b4ae5a229481286a5901dfe");
         assert(eon::to_hex(eon::sha256(*ram->read(0xc8000,0x21c00))) ==
             "f2ac88817dfba2ecdabc68687e3feabca159f19950fdd7159a13dd47bd5dae84");
         assert(eon::to_hex(eon::sha256(*ram->read(0xe9c00,0xf400))) ==
