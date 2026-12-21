@@ -127,11 +127,12 @@ advance_deuteros_amiga_action_button_wait(
     // At $23fb0 a new press falls through to the planar restore at $23fba.
     // The pending flag is not tested on this edge. Retain the prior scan
     // evidence and require the exact release checkpoint and real press.
-    const bool held_scan_press = previous.held_scan_released && !previous.initial_time_called
+    const bool held_scan_press = !previous.initial_time_called
         && previous.phase == DeuterosAmigaActionButtonPhase::waiting_press
         && previous.stop_before_address == 0x23fb0 && !(previous.input_word & 1U)
         && input && (*input & 1U) && read(memory, 0x20291, 1) == 1
-        && expected_scan && scan_counter == expected_scan && code_owned(memory);
+        && expected_scan && (scan_counter == expected_scan
+            || scan_counter == previous.initial_status_scan_counter) && code_owned(memory);
     if (!previous.eon_applied || !previous.generation || previous.generation != graphics.generation
         || host_event_count <= previous.host_event_count || !input
         || read(memory, 0x202bc, 2) != 1 || read(memory, 0x23f5e, 2) != previous.saved_word

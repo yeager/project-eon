@@ -920,6 +920,19 @@ if(BUILD_TESTING)
     add_test(NAME deuteros-atari-post-wait-exit COMMAND eon-deuteros-atari-post-wait-exit-test
         "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
     set_tests_properties(deuteros-atari-post-wait-exit PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-state0-left-reload-test
+        tests/deuteros_atari_state0_left_reload_test.cpp
+        src/data/deuteros_atari_boot.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-state0-left-reload-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-state0-left-reload-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-state0-left-reload-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-state0-left-reload-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-state0-left-reload COMMAND eon-deuteros-atari-state0-left-reload-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
+    set_tests_properties(deuteros-atari-state0-left-reload PROPERTIES SKIP_RETURN_CODE 77)
     add_executable(eon-deuteros-atari-psg-control-test
         tests/deuteros_atari_psg_control_test.cpp
         src/data/deuteros_atari_boot.cpp src/data/zip_archive.cpp src/data/sha256.cpp)

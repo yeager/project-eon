@@ -98,6 +98,21 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
     assert(host.deuteros_atari_native_snapshot()->mouse_buttons.status_1356c == 0);
     assert(!host.observe_deuteros_atari_mouse_buttons(true, false));
     host.set_input_suppressed(false);
+    // The left latch from pass 82 survives release until the source's
+    // even-clock input dispatch at pass 84.
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+    static_cast<void>(host.drive_active_native_session());
+    const auto at_input = host.deuteros_atari_native_snapshot();
+    assert(at_input && at_input->sequence == 84);
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+    static_cast<void>(host.drive_active_native_session());
+    const auto exiting = host.deuteros_atari_native_snapshot();
+    assert(exiting && exiting->sequence == 84 && exiting->stop_before_address == 0x139f2);
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+    static_cast<void>(host.drive_active_native_session());
+    const auto reloaded = host.deuteros_atari_native_snapshot();
+    assert(reloaded && reloaded->sequence == 84 && reloaded->stop_before_address == 0xb000
+        && reloaded->presentation_revision > exiting->presentation_revision);
     host.begin_source_revocation();
     assert(!host.deuteros_atari_native_snapshot() && !host.begin_deuteros_atari_native());
     host.finish_source_revocation();

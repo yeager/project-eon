@@ -17,6 +17,7 @@
 #include "engine/deuteros_atari_post_wait_general_renderer.hpp"
 #include "engine/deuteros_atari_post_wait_first_frame.hpp"
 #include "engine/deuteros_atari_post_wait_reload.hpp"
+#include "engine/deuteros_atari_state0_left_reload.hpp"
 #include "engine/deuteros_atari_psg_control.hpp"
 #include <algorithm>
 #include <chrono>
@@ -56,6 +57,8 @@ struct DeuterosAtariNativeRuntime::State {
     bool post_wait_active = false;
     std::optional<PostWaitExitProgress> post_wait_exit;
     std::optional<AtariPostWaitReload> post_wait_reload;
+    std::optional<AtariState0LeftSelection> state0_left_pending;
+    std::optional<AtariState0LeftReload> state0_left_reload;
     std::optional<DeuterosAtariPsgControl> psg_control;
     // $14a34 advances by four 200 Hz units for each installed VBL.
     std::uint32_t clock_200hz = 0;
@@ -191,8 +194,42 @@ bool DeuterosAtariNativeRuntime::begin(std::span<const std::uint8_t> disk, std::
 bool DeuterosAtariNativeRuntime::advance() {
     if (!state_ || !snapshot_ || !state_->initial_payload)
         return false;
+    if (state_->state0_left_reload) return false;
     const auto now = std::chrono::steady_clock::now();
     if (now < state_->next_tick) return false;
+    if (state_->state0_left_pending) {
+        // $151a2 is zero in selection 0. $139c8 skips the sound fade,
+        // waits one VBL, removes $14a8e and restores the IKBD at $13790.
+        // $137ae remains zero, so $13c48 skips the secondary-screen clear.
+        // The $17706 return writes only stack and memory overwritten by
+        // selector 5's reload. It leaves the visible framebuffer unchanged.
+        auto& irq = state_->interrupt_memory;
+        if (state_->vbl.slot_4 != 0x14a8e || !irq.active_13560
+            || irq.vector_118 != 0x135a6 || irq.sequence == UINT64_MAX
+            || snapshot_->presentation_revision == UINT64_MAX) return false;
+        auto reload = reload_atari_state0_left(state_->disk, *state_->state0_left_pending,
+            0xb000, 0x71100);
+        if (!reload || state_->back_screen.size() != 32000) return false;
+        auto back = state_->back_screen;
+        std::copy_n(reload->intro_memory.begin(), back.size(), back.begin());
+        const auto& visible = state_->video.physical_screen == 0xb000 ? back : state_->front_screen;
+        auto frame = decode_atari_st_colour_frame(AtariStColourMode::low, visible,
+            state_->palette_memory.display_palette);
+        if (!frame) return false;
+        state_->back_screen = std::move(back);
+        state_->state0_left_reload = std::move(reload);
+        state_->state0_left_pending.reset();
+        state_->vbl.slot_4 = 0;
+        state_->clock_200hz += 4U;
+        irq.vector_118 = irq.saved_vector_13556;
+        irq.active_13560 = 0;
+        irq.keyboard_commands = {0x80, 0};
+        ++irq.sequence;
+        snapshot_->frame = std::move(*frame);
+        snapshot_->stop_before_address = 0xb000;
+        ++snapshot_->presentation_revision;
+        return true;
+    }
     auto publish_post_frame = [&](std::uint16_t counter, std::vector<std::uint8_t> screen,
                                   DeuterosAtariState0VirtualVideo video,
                                   DeuterosAtariVirtualPaletteMemory palette) {
@@ -367,6 +404,16 @@ bool DeuterosAtariNativeRuntime::advance() {
         const auto buttons = snapshot_->mouse_buttons.status_1356c;
         if (!state_->post_wait_pending) {
             const auto dispatch = project_atari_post_wait_dispatch(state_->game, 84, buttons, state_->mouse_latch, false);
+            if (dispatch && dispatch->address == 0x13a96) {
+                const auto selection = select_atari_state0_left(state_->game, *state_->initial_payload,
+                    *dispatch, 84, 0, state_->input_gate != 0, state_->disk);
+                if (!selection || state_->vbl.slot_4 != 0x14a8e) return false;
+                state_->state0_left_pending = *selection;
+                state_->mouse_latch = dispatch->latch;
+                snapshot_->stop_before_address = 0x139f2;
+                state_->next_tick = now + std::chrono::milliseconds(20);
+                return true;
+            }
             if (!dispatch || dispatch->address != 0x139c8 || !(dispatch->latch & 1U)) return false;
             auto workspace = state_->sprite_workspace;
             auto slot4 = state_->vbl.slot_4;

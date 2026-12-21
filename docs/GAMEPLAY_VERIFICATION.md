@@ -73,7 +73,9 @@ checks that release stops repetition. Research accepts a live click, decodes fou
 bounded image streams and copies an owned offscreen rectangle. Its status
 bars and selected-record rectangle have bounded continuations. Production
 accepts a source-bound hover and entry, renders its bounded views and advances
-the verified zero-status layout and empty-label path. Training also admits
+the verified zero-status layout and empty-label path. The live empty-status
+route returns to Earth City and reopens Time after 64 host VBL pulses.
+Training also admits
 the sixth control through its palette and return path.
 
 The continuous English Amiga test starts from Earth City, enters Training,
@@ -98,6 +100,9 @@ the source sound control and fade, restores the virtual input vector and
 reloads the intro. Execution stops at the reloaded intro entry. PSG audio
 synthesis remains unverified. The host delivers one virtual VBL per frame,
 with four 200 Hz clock units per VBL.
+The selection-zero left path separately restores the virtual input vector and
+uses loader selector 5. Its live test reaches the reloaded entry. The source's
+last drawing call writes only stack and memory overwritten by that reload.
 
 Millennium DOS has bounded target selection, EGA screen save and restore,
 and command-home order transitions. The tests exercise these with

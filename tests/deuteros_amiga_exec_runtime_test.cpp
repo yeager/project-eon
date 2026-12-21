@@ -3101,6 +3101,50 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
                         return cell.utf8 == "Ingen";
                     }));
             }
+            if (!state->native_production_status_layout_return
+                || state->native_production_status_layout_return->branch
+                    != eon::DeuterosAmigaProductionStatusLayoutBranchEon::empty)
+                throw std::runtime_error("Deuteros Production did not reach the empty status return");
+            {
+                using Kind = eon::DeuterosAmigaInputDeviceEonHostEventKind;
+                const auto send = [&host](Kind kind, std::uint16_t x, std::uint16_t y) {
+                    const auto input = host.observe_deuteros_amiga_sdl_input_event({kind, 0,
+                        static_cast<std::uint8_t>(kind == Kind::mouse_motion ? 0 : 1),
+                        static_cast<std::uint16_t>(kind == Kind::mouse_button_down ? 0x4000 : 0), x, y, false});
+                    if (!input.accepted || input.title_hit_selection_boundary)
+                        throw std::runtime_error("Deuteros Production navigation: "
+                            + input.title_hit_selection_boundary.value_or(input.error));
+                };
+                const auto generation = entry.generation;
+                send(Kind::mouse_button_up, 32, 96);
+                auto navigation = host.deuteros_amiga_title_dependency_chain_checkpoint();
+                if (!navigation || !navigation->native_earth_city_input_gate
+                    || !navigation->native_earth_city_released_selector
+                    || navigation->native_earth_city_input_gate->generation != generation)
+                    throw std::runtime_error("Deuteros Production did not return to Earth City");
+                send(Kind::mouse_motion, 32, 24);
+                send(Kind::mouse_button_down, 32, 24);
+                navigation = host.deuteros_amiga_title_dependency_chain_checkpoint();
+                if (!navigation || !navigation->native_callback_action_wait
+                    || navigation->native_callback_action_wait->generation != generation
+                    || navigation->native_callback_action_wait->phase != eon::DeuterosAmigaActionButtonPhase::waiting_release)
+                    throw std::runtime_error("Deuteros Production did not open Time");
+                send(Kind::mouse_button_up, 32, 24);
+                for (unsigned pulse = 0; pulse < 64; ++pulse) {
+                    const auto tick = host.tick_deuteros_amiga_vblank(generation);
+                    if (tick.status != eon::DeuterosAmigaVblankTickStatus::tick_applied)
+                        throw std::runtime_error("Deuteros Production navigation VBL: " + tick.error);
+                }
+                send(Kind::mouse_motion, 32, 24);
+                send(Kind::mouse_button_down, 32, 24);
+                send(Kind::mouse_button_up, 32, 24);
+                send(Kind::mouse_motion, 32, 24);
+                send(Kind::mouse_button_down, 32, 24);
+                navigation = host.deuteros_amiga_title_dependency_chain_checkpoint();
+                if (!navigation || !navigation->native_callback_action_wait
+                    || navigation->native_callback_action_wait->phase != eon::DeuterosAmigaActionButtonPhase::waiting_release)
+                    throw std::runtime_error("Deuteros Production navigation did not reopen Time");
+            }
             return 0;
         }
         const auto training_hover = host.observe_deuteros_amiga_sdl_input_event({

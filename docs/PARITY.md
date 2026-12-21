@@ -122,6 +122,9 @@ owned display memory. A subsequent layout descriptor, wide graphic and
 status-word branch have bounded continuations. The empty branch renders
 source-bound English, French and German labels with localized presentation.
 Other indexed status labels remain separate boundaries.
+The live empty-status Production return reaches Earth City navigation and
+reopens Time after host VBL delivery. A complete production cycle remains
+unverified.
 The live title VBL path admits a source-bound clock prefix and its mode
 dispatch when its prerequisites hold. The mode-15 countdown can advance
 to the next service boundary. Full time advancement and subsequent

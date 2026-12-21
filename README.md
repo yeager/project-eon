@@ -85,7 +85,8 @@ through the next status scan. Millennium also has bounded EGA target
 selection, Research-screen transitions and DOS home-order rendering,
 including the EGA target cursor and its return path.
 Continuous original-media tests exercise Deuteros recruitment,
-Research progress and repeated Time input. The Amiga runtime also checks
+Research progress and repeated Time input. The empty Production view can
+return to Earth City and reopen Time. The Amiga runtime also checks
 the pending Research return for owned Training callers. A Millennium input
 probe reaches Research completion and the production warning for an
 occupied category. A live calendar-to-map test also reaches Moon Base and
@@ -98,6 +99,7 @@ palette and gated wait-text processing. The right-button path continues
 through 7000 source-clock animation steps verified against the original CPU.
 Both buttons reach the bounded exit dispatch. The live runtime follows the
 source-bound sound control, fade, input-vector restoration and intro reload.
+The selection-zero left path also reaches its separate loader entry.
 PSG synthesis and execution of the reloaded intro remain incomplete. Other targets have
 narrower verified startup coverage. Persistent saves,
 complete simulation and full playthroughs remain unverified. See the

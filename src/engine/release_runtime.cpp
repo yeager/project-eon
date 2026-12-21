@@ -253,6 +253,7 @@
 #include "engine/deuteros_amiga_released_training_mode_eon.hpp"
 #include "engine/deuteros_amiga_training_pending_graphics_eon.hpp"
 #include "engine/deuteros_amiga_automatic_named_research_eon.hpp"
+#include "engine/deuteros_amiga_production_entry_return_eon.hpp"
 #include "engine/deuteros_amiga_turn_post_queue_scan_eon.hpp"
 #include "engine/deuteros_amiga_turn_post_queue_resume_eon.hpp"
 #include "engine/deuteros_amiga_turn_post_queue_flags_eon.hpp"
@@ -24887,14 +24888,16 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         }
     }
     if (deuteros_amiga_earth_city_input_gate_
-        && deuteros_amiga_earth_city_callback_return_
+        && (deuteros_amiga_earth_city_callback_return_ || deuteros_amiga_production_entry_)
         && deuteros_amiga_earth_city_input_gate_->generation == active_runtime_generation_
         && deuteros_amiga_earth_city_input_gate_->boundary
             == DeuterosAmigaEarthCityInputBoundary::waiting_for_release
         && event.kind == DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_up
         && result.disposition == DeuterosAmigaInputDeviceEonHostEventDisposition::wrote_rawmouse_state) {
-        auto gate = advance_deuteros_amiga_earth_city_input_gate(
-            *deuteros_amiga_earth_city_callback_return_, memory);
+        auto gate = deuteros_amiga_earth_city_callback_return_
+            ? advance_deuteros_amiga_earth_city_input_gate(*deuteros_amiga_earth_city_callback_return_, memory)
+            : advance_production_entry_release(*deuteros_amiga_production_entry_,
+                *deuteros_amiga_earth_city_input_gate_, event, result, memory);
         if (!gate.accepted) {
             result.accepted = false;
             result.error = gate.error;
@@ -25195,6 +25198,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
     }
     const bool action_wait_active = deuteros_amiga_callback_action_wait_eon_
         && deuteros_amiga_callback_action_wait_eon_->generation == active_runtime_generation_
+        && !(deuteros_amiga_earth_city_input_gate_
+            && deuteros_amiga_earth_city_input_gate_->generation == active_runtime_generation_)
         && !(deuteros_amiga_callback_action_input_return_eon_
             && deuteros_amiga_callback_action_input_return_eon_->generation == active_runtime_generation_
             && deuteros_amiga_callback_action_input_return_eon_->selector_resumed);
@@ -25809,6 +25814,17 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                                                             const auto empty_render = advance_deuteros_amiga_production_status_empty_render(
                                                                                                 empty_stream, layout_return, deuteros_amiga_graphics_eon_compatibility_->checkpoint(), memory);
                                                                                             if (!empty_render.accepted) result.title_hit_selection_boundary = empty_render.error;
+                                                                                            else {
+                                                                                                const auto gate = advance_production_entry_return(
+                                                                                                    entry, third, layout_return,
+                                                                                                    deuteros_amiga_graphics_eon_compatibility_->checkpoint(), memory);
+                                                                                                if (gate.accepted) {
+                                                                                                    earth_city_input_gate = gate;
+                                                                                                    deuteros_amiga_callback_action_wait_eon_.reset();
+                                                                                                    deuteros_amiga_callback_action_return_eon_.reset();
+                                                                                                    deuteros_amiga_callback_action_resume_eon_.reset();
+                                                                                                } else result.title_hit_selection_boundary = gate.error;
+                                                                                            }
                                                                                         } else result.title_hit_selection_boundary = empty_stream.error;
                                                                                     } else if (layout_return.branch == DeuterosAmigaProductionStatusLayoutBranchEon::indexed
                                                                                         && layout_return.status_word == 1 && layout_return.descriptor == 0x197c2) {
@@ -25859,6 +25875,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 deuteros_amiga_earth_city_click_.reset();
                 deuteros_amiga_earth_city_released_selector_.reset();
                 earth_dispatch.reset(); earth_hover.reset(); earth_click.reset(); earth_released.reset();
+                if (earth_city_input_gate) deuteros_amiga_earth_city_input_gate_ = *earth_city_input_gate;
             } else result.title_hit_selection_boundary = entry.error;
         } else result.title_hit_selection_boundary = "Deuteros Production lacks its localized owned hover";
     }
@@ -26031,8 +26048,10 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
     // The title selector owns its pointer words only before the profile-two
     // bootstrap transfers control to the main-stage program. The input device
     // remains registered across that transfer, but title hit selection does not.
-    const bool earth_city_pending = deuteros_amiga_earth_city_planar_
-        && deuteros_amiga_earth_city_planar_->loop.generation == active_runtime_generation_;
+    const bool earth_city_pending = (deuteros_amiga_earth_city_planar_
+        && deuteros_amiga_earth_city_planar_->loop.generation == active_runtime_generation_)
+        || (deuteros_amiga_earth_city_input_gate_
+            && deuteros_amiga_earth_city_input_gate_->generation == active_runtime_generation_);
     const bool research_department_ready = descriptor_installed && deuteros_amiga_research_action_return_
         && deuteros_amiga_research_action_return_->accepted && deuteros_amiga_research_input_wait_
         && deuteros_amiga_research_input_wait_->accepted
