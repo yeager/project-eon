@@ -1161,3 +1161,15 @@ msgstr "Nüfus"
 
 msgid "C.T.R."
 msgstr "C.T.R."
+
+msgid "Colony ship for"
+msgstr "Koloni gemisi için"
+
+msgid "has"
+msgstr "zaten"
+
+msgid "already been"
+msgstr "önceden"
+
+msgid "constructed..."
+msgstr "inşa edildi..."

@@ -19,8 +19,9 @@ struct MillenniumDosSecondarySpecialDialog {
     const MillenniumDosSecondarySpecialBranch& branch) {
     MillenniumDosSecondarySpecialDialog out;
     if (!cs || !bank_segment || !branch.accepted || branch.target != 0x830f
-        || branch.next_instruction != 0x9fa6
-        || !((branch.ax == 0x6f && branch.dx == 0x62) || (branch.ax == 0x5e && branch.dx == 0x5f))
+        || !((branch.next_instruction == 0x9fa6
+                && ((branch.ax == 0x6f && branch.dx == 0x62) || (branch.ax == 0x5e && branch.dx == 0x5f)))
+            || (branch.next_instruction == 0xa067 && branch.ax == 0x16d && branch.dx >= 8 && branch.dx < 46))
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
         || bank.size() != 12494 || to_hex(sha256(bank))
@@ -92,7 +93,9 @@ struct MillenniumDosSecondarySpecialDialog {
     std::span<const std::uint8_t> sound, std::uint16_t sound_segment,
     const MillenniumDosVirtualVgaEonCheckpoint& vga,
     const MillenniumDosSibmSamplePlayback* voice0 = nullptr,
-    const MillenniumDosSibmSamplePlayback* voice1 = nullptr) {
+    const MillenniumDosSibmSamplePlayback* voice1 = nullptr,
+    std::uint8_t* required_voice = nullptr) {
+    if (required_voice) *required_voice = 0xff;
     if (!generation || !cs || !call.accepted || call.target != 0xd104 || call.ax != 0x0e
         || call.next_instruction != 0x8332 || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return false;
@@ -150,6 +153,7 @@ struct MillenniumDosSecondarySpecialDialog {
     for (unsigned slot = 0; slot < *calls; ++slot) {
         const auto state = byte(segment, offset + slot);
         const auto* receipt = slot ? voice1 : voice0;
+        if (state == 1 && slot == 1 && !receipt && required_voice) *required_voice = 1;
         if (!state || (*state && !(*state == 1 && receipt && receipt->complete()
                 && receipt->belongs_to(generation, sound_segment) && receipt->voice_index() == slot))) return false;
     }

@@ -88,6 +88,16 @@ The post-status queue also follows the bounded group-counter update
 after an ordinary nonempty mapping. The $36078 continuation clears the
 group-word bit on the unmarked path and stops at $3609c. The separate
 service at $35c5c remains unverified.
+The following bounded record-status update ends before $360d0.
+The subsequent record dispatch follows the local flag and mode
+branches to their next service boundaries or to $36130.
+The zero-mode continuation can clear the mapping and prepare command
+seven. Active word checks remain separate service boundaries.
+The command-seven path now includes the shared display preparation
+and stops before $36186. The Research and third Training paths use
+the same corrected display-buffer layout.
+The queue resumes after the cleared record without revisiting earlier
+entries. Other service paths and the remainder of the turn remain open.
 The bounded Production status display includes progress values 1–3 and a
 source-bound first status word. Countdown expiry clears the verified turn
 buffer and reaches a separate graphics service. These checkpoints do not

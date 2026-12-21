@@ -1149,3 +1149,15 @@ msgstr "Население"
 
 msgid "C.T.R."
 msgstr "C.T.R."
+
+msgid "Colony ship for"
+msgstr "Колониальный корабль для"
+
+msgid "has"
+msgstr "уже"
+
+msgid "already been"
+msgstr "был"
+
+msgid "constructed..."
+msgstr "построен..."

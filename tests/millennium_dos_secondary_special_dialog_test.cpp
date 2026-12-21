@@ -45,8 +45,10 @@ void test_millennium_dos_secondary_special_dialog(std::span<const std::uint8_t> 
     const auto sound = prepare_millennium_dos_secondary_special_sound(game, memory, 1, cs, 0x832c, dialog);
     assert(sound.accepted && sound.target == 0xd104 && sound.ax == 0x0e);
     MillenniumDosVirtualVgaEonCheckpoint vga;
+    std::uint8_t required_voice = 0;
     assert(service_millennium_dos_secondary_special_sound(game, memory, 1, cs, sound,
-        {}, 0, {}, 0, vga)); // $d0c9 returns immediately for nonzero $0121.
+        {}, 0, {}, 0, vga, nullptr, nullptr, &required_voice));
+    assert(required_voice == 0xff); // $d0c9 returns immediately for nonzero $0121.
     setup = {"special-dialog-screen", true, {}};
     for (unsigned i = 0; i < 4; ++i) for (unsigned j = 0; j < 0x2f80; ++j)
         setup.effects.push_back({setup.effects.size() + 1U,

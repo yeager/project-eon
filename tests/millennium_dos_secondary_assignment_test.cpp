@@ -32,9 +32,20 @@ void test_millennium_dos_secondary_assignment(std::span<const std::uint8_t> game
     assert(memory.read_dos_owned_byte(cs, 0xdb02) == 1 && memory.read_dos_owned_byte(cs, 0xdb03) == 2);
     assert(memory.read_dos_owned_byte(cs, 0xdb00) == 8);
     setup = {"test-secondary-assignment-busy", true, {}};
-    put(0xdad8, 1);
+    word(row + 2U, 0x11); put(0xdae1, 1);
+    word(0xda2e, 0x1234);
+    word(0x1300, 0xabcd); word(0x1302, 0x42);
+    put(0x1306, 12); word(0x1308, 0x1234);
     assert(memory.apply(setup).accepted);
     assert(!assign_millennium_dos_secondary_production(game, prior, memory).accepted);
+    const auto warning = prepare_millennium_dos_secondary_assignment_warning(game, prior, memory);
+    assert(warning.call.accepted && warning.call.ax == 0x16d && warning.call.dx == 0x11
+        && warning.call.next_instruction == 0xa067 && warning.saved_dx == 0x1234);
+    assert(memory.apply(warning.call.effects).accepted);
+    const auto returned = finish_millennium_dos_secondary_assignment_warning(memory, 1, cs, warning.saved_dx);
+    assert(returned.accepted && memory.apply(returned.effects).accepted);
+    assert(memory.read_dos_owned_byte(cs, 0xda2e) == 0x34);
+    assert(memory.read_dos_owned_byte(cs, 0x1300) == 0 && memory.read_dos_owned_byte(cs, 0x1306) == 0);
     prior.next_instruction = 0x9f1d;
     assert(!assign_millennium_dos_secondary_production(game, prior, memory).accepted);
 }

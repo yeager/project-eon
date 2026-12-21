@@ -1161,3 +1161,15 @@ msgstr "Befolkning"
 
 msgid "C.T.R."
 msgstr "C.T.R."
+
+msgid "Colony ship for"
+msgstr "Koloniskip for"
+
+msgid "has"
+msgstr "er"
+
+msgid "already been"
+msgstr "allerede"
+
+msgid "constructed..."
+msgstr "bygget..."

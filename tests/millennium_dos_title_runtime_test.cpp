@@ -537,9 +537,11 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
         }
         return;
     }
-    if (std::getenv("EON_TEST_EGA_MAP_ANALYSIS") || std::getenv("EON_TEST_EGA_MAP_RESEARCH_LIST")
+    if (std::getenv("EON_TEST_EGA_MAP_ANALYSIS") || std::getenv("EON_TEST_EGA_MAP_RESEARCH_OBJECT")
+        || std::getenv("EON_TEST_EGA_MAP_RESEARCH_LIST")
         || std::getenv("EON_TEST_EGA_MAP_RESEARCH_PANEL")) {
-        const bool research_list = std::getenv("EON_TEST_EGA_MAP_RESEARCH_LIST") != nullptr
+        const bool object_test = std::getenv("EON_TEST_EGA_MAP_RESEARCH_OBJECT") != nullptr;
+        const bool research_list = object_test || std::getenv("EON_TEST_EGA_MAP_RESEARCH_LIST") != nullptr
             || std::getenv("EON_TEST_EGA_RESEARCH_DEBIT") != nullptr;
         const bool research_panel = std::getenv("EON_TEST_EGA_MAP_RESEARCH_PANEL") != nullptr;
         // $7e42 installs the $30ff project-list rectangles. The $9dcb
@@ -549,6 +551,12 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
         // startup local-system map instead owns the generated $5b95 table.
         const auto drive = [&]() {
             const auto prior = ega_runtime.millennium_dos_native_process_checkpoint();
+            if (object_test && prior && prior->post_gx_sequence
+                && prior->post_gx_sequence->next_instruction == 0x9fe0) {
+                // Move into the new list before its first mouse poll. The
+                // previous panel can leave X left of the $a0fe division domain.
+                ega_runtime.set_millennium_dos_mouse_state(eon::MillenniumDosMouseState{64, 64, 0});
+            }
             if (ega_runtime.millennium_dos_sibm_sample_playback_active()) {
                 const auto samples = ega_runtime.render_millennium_dos_sibm_sample_audio(10000);
                 assert(samples && !samples->empty());
@@ -875,7 +883,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             }
             if (!released || !opened) throw std::runtime_error("Research list did not open");
             // $a0d6 uses the game mouse coordinates, half the host X.
-            const bool debit_test = std::getenv("EON_TEST_EGA_RESEARCH_DEBIT") != nullptr;
+            const bool debit_test = object_test || std::getenv("EON_TEST_EGA_RESEARCH_DEBIT") != nullptr;
             const bool secondary_test = debit_test || std::getenv("EON_TEST_EGA_RESEARCH_SECONDARY") != nullptr;
             const bool completion_test = secondary_test || std::getenv("EON_TEST_EGA_RESEARCH_COMPLETION") != nullptr;
             const bool progress_test = completion_test || std::getenv("EON_TEST_EGA_RESEARCH_PROGRESS") != nullptr;
@@ -1296,6 +1304,103 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                     && word(0x972c) == 0x9a22U + (ordinal - 1U) * 0x1cU;
                             }
                             if (!hovered_record) throw std::runtime_error("Completed record did not hover");
+                            if (object_test) {
+                                point->buttons = 1;
+                                ega_runtime.set_millennium_dos_mouse_state(*point);
+                                bool opened = false, hovered = false, selected = false, assigned = false;
+                                unsigned row = 0, category = 0, expected_cx = 0, expected_flags = 0;
+                                unsigned saved_dx = 0, old_db00 = 0, old_db02 = 0, old_flags = 0;
+                                bool busy = false, warning = false, dismissed = false;
+                                eon::MillenniumDosMouseState production{};
+                                decltype(drive()) last{};
+                                for (unsigned step = 0; step < 16384 && !assigned; ++step) {
+                                    const auto s = last = drive();
+                                    if (s.next_instruction == 0x9f1d) {
+                                        point->buttons = 0;
+                                        ega_runtime.set_millennium_dos_mouse_state(*point);
+                                    }
+                                    if (!opened && s.next_instruction == 0x760f && s.next_target == 0x9fe1) {
+                                        refresh();
+                                        if (word(0x972a) != 0x2aa6 || word(0x972e) != 38
+                                            || bytes[0xda13] != 6 || bytes[0xda1e] != 10)
+                                            throw std::runtime_error("Production list lacks owned layout");
+                                        for (unsigned index = 0; index < 38 && !row; ++index) {
+                                            const unsigned at = 0x2aa6U + index * 0x1cU;
+                                            const auto c = word(at + 2U);
+                                            const auto kind = bytes[at + 1U], subtype = bytes[at + 4U];
+                                            const auto progress = bytes[at + 7U], flags = bytes[0x2894];
+                                            if (!c || *c < 8 || *c >= 46 || !kind || (*kind & 0x80U)
+                                                || !subtype || *subtype > 7 || !progress || *progress < 100
+                                                || !flags || !bytes[0xdad8U + *c - 8U]) continue;
+                                            const unsigned sub = *subtype ? *subtype : 2U;
+                                            const auto mapped = bytes[0x9750U + sub];
+                                            if (!mapped || *c != 0x11 || !*bytes[0xdad8U + *c - 8U]) continue;
+                                            row = index + 1U; category = *c;
+                                            expected_cx = (sub << 8U) | (*kind ? *kind : 1U);
+                                            expected_flags = *mapped | (*flags & 3U);
+                                            busy = *bytes[0xdad8U + *c - 8U] != 0;
+                                            const auto dx = word(0xda2e), db00 = word(0xdb00), db02 = word(0xdb02);
+                                            if (!dx || !db00 || !db02) throw std::runtime_error("Production warning state is unowned");
+                                            saved_dx = *dx; old_db00 = *db00; old_db02 = *db02; old_flags = *flags;
+                                            production = {static_cast<std::uint16_t>((8U + 20U * (index / 13U)) * 8U + 1U),
+                                                static_cast<std::uint16_t>((8U + index % 13U) * 8U + 1U), 0};
+                                        }
+                                        if (!row) {
+                                            std::string details;
+                                            for (unsigned index = 0; index < 38; ++index) {
+                                                const unsigned at = 0x2aa6U + index * 0x1cU;
+                                                const auto c = word(at + 2U);
+                                                details += " [" + std::to_string(index) + ":" + std::to_string(c.value_or(0xffff))
+                                                    + "/" + std::to_string(bytes[at + 1U].value_or(0xff))
+                                                    + "/" + std::to_string(bytes[at + 4U].value_or(0xff))
+                                                    + "/" + std::to_string(bytes[at + 7U].value_or(0xff))
+                                                    + "/" + std::to_string(c && *c >= 8 && *c < 46
+                                                        ? bytes[0xdad8U + *c - 8U].value_or(0xff) : 0xff) + "]";
+                                            }
+                                            throw std::runtime_error("No available completed production row" + details);
+                                        }
+                                        opened = true;
+                                        ega_runtime.set_millennium_dos_mouse_state(production);
+                                    }
+                                    if (opened && !hovered && s.next_instruction == 0x760f && s.next_target == 0x9fe1) {
+                                        refresh();
+                                        if (word(0x9726) == row && word(0x972c) == 0x2aa6U + (row - 1U) * 0x1cU) {
+                                            hovered = true; production.buttons = 1;
+                                            ega_runtime.set_millennium_dos_mouse_state(production);
+                                        }
+                                    }
+                                    if (hovered && s.next_instruction == 0x9ff1) {
+                                        selected = true; production.buttons = 0;
+                                        ega_runtime.set_millennium_dos_mouse_state(production);
+                                    }
+                                    warning |= selected && s.secondary_assignment_warning_active
+                                        && s.next_instruction == 0x4d33;
+                                    if (warning && s.next_instruction == 0x8332 && s.secondary_special_wait_released
+                                        && !dismissed) {
+                                        production.buttons = 1; dismissed = true;
+                                        ega_runtime.set_millennium_dos_mouse_state(production);
+                                    }
+                                    if (dismissed && s.next_instruction == 0x8335) {
+                                        production.buttons = 0;
+                                        ega_runtime.set_millennium_dos_mouse_state(production);
+                                    }
+                                    if (selected && s.next_instruction == 0x7fd0 && s.next_target == 0x0bd7) {
+                                        refresh();
+                                        if (busy ? (!warning || !dismissed || word(0xda2e) != saved_dx
+                                                || word(0xdb00) != old_db00 || word(0xdb02) != old_db02
+                                                || bytes[0x2894] != old_flags || word(0x1302) != 0)
+                                            : (word(0xdb00) != category || word(0xdb02) != expected_cx
+                                                || bytes[0x2894] != expected_flags))
+                                            throw std::runtime_error("Production assignment did not publish its owned effects");
+                                        assigned = true;
+                                    }
+                                }
+                                if (!assigned) throw std::runtime_error("Production selection did not return: ip="
+                                    + std::to_string(last.next_instruction) + " target=" + std::to_string(last.next_target)
+                                    + " opened=" + std::to_string(opened) + " hovered=" + std::to_string(hovered)
+                                    + " selected=" + std::to_string(selected));
+                                return;
+                            }
                             if (debit_test) {
                                 std::array<unsigned, 16> totals{};
                                 for (unsigned i = 0; i < totals.size(); ++i) {
@@ -1343,6 +1448,63 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                     throw std::runtime_error("Research debit animation did not return: ip="
                                         + std::to_string(last.next_instruction) + " target="
                                         + std::to_string(last.next_target) + " retraces=" + std::to_string(retraces));
+                                if (object_test) {
+                                    // Continue through the panel return before delivering another
+                                    // hour. The secondary project was selected by the real list.
+                                    bool panel_returned = false;
+                                    for (unsigned step = 0; step < 16384 && !panel_returned; ++step) {
+                                        const auto s = drive();
+                                        panel_returned = s.next_instruction == 0x760f
+                                            && !s.map_research_panel && !s.map_navigation;
+                                    }
+                                    if (!panel_returned) throw std::runtime_error("Debit panel did not return to map");
+                                    hour->buttons = 2;
+                                    ega_runtime.set_millennium_dos_mouse_state(*hour);
+                                    bool reset_entered = false, reset = false;
+                                    for (unsigned step = 0; step < 4096 && !reset; ++step) {
+                                        const auto s = drive();
+                                        if (s.next_instruction == 0x76e8 && s.next_target == 0x7f75) {
+                                            reset_entered = true; hour->buttons = 0;
+                                            ega_runtime.set_millennium_dos_mouse_state(*hour);
+                                        }
+                                        if (reset_entered && s.next_instruction == 0x760f) {
+                                            refresh(); reset = word(0x75a6) == 0x300f && bytes[0x75a8] == 7;
+                                        }
+                                    }
+                                    if (!reset) throw std::runtime_error("Debit did not restore Moon Base");
+                                    ega_runtime.set_millennium_dos_mouse_state(*hour);
+                                    bool hour_hovered = false;
+                                    for (unsigned step = 0; step < 4096 && !hour_hovered; ++step) {
+                                        if (drive().next_instruction != 0x760f) continue;
+                                        refresh();
+                                        hour_hovered = word(0x75aa) == 0x7339
+                                            && word(0x07da) == hour->x / 2U && word(0x07dc) == hour->y;
+                                    }
+                                    if (!hour_hovered) throw std::runtime_error("Secondary F9 did not hover");
+                                    hour->buttons = 1;
+                                    ega_runtime.set_millennium_dos_mouse_state(*hour);
+                                    const auto allocations_before = word(0xda27);
+                                    if (!allocations_before) throw std::runtime_error("Unowned allocation count");
+                                    std::uint64_t delivery = 0;
+                                    bool produced = false, hour_entered = false;
+                                    for (unsigned step = 0; step < 2'000'000 && !produced; ++step) {
+                                        const auto s = drive();
+                                        hour_entered |= s.map_function_nine && s.next_instruction == 0x73cc;
+                                        if (s.next_instruction == 0x73cc && s.next_target == 0x7bcb
+                                            && s.map_function_nine) {
+                                            const auto tick = ega_runtime.deliver_millennium_dos_int1c(generation, ++delivery);
+                                            if (!tick.accepted) throw std::runtime_error("Secondary F9 INT 1Ch: " + tick.error);
+                                        }
+                                        if (s.research_timer_phase == 5 && s.next_instruction == 0x890b) {
+                                            refresh();
+                                            produced = word(0xda27) == static_cast<unsigned>(*allocations_before) + 1U;
+                                        }
+                                    }
+                                    if (!hour_entered || !produced)
+                                        throw std::runtime_error("Secondary F9 did not allocate the Research object");
+                                    hour->buttons = 0; ega_runtime.set_millennium_dos_mouse_state(*hour);
+                                    return;
+                                }
                                 return;
                             }
                             point->buttons = 1; ega_runtime.set_millennium_dos_mouse_state(*point);
@@ -1903,7 +2065,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                 const eon::MillenniumDosMouseState point{static_cast<std::uint16_t>(x * 8U),
                     static_cast<std::uint16_t>(y), 0};
                 if (hit == rectangles.end()) { if (!empty) empty = point; continue; }
-                if (word(*hit + 6U) == 0xaf50 && bytes[*hit + 4U] && bytes[*hit + 5U]) {
+                if (word(*hit + 6U) == 0xaf50 && bytes[*hit + 4U] == 0x47 && bytes[*hit + 5U]) {
                     destination = point; action = *bytes[*hit + 4U]; context = *bytes[*hit + 5U];
                 }
             }

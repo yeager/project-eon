@@ -48,7 +48,8 @@ inline void check_deuteros_third_training_queue(const NativeRuntimeMemory& origi
     for (unsigned i = 0; i < 4; ++i) set(expiry, "third-empty-slot-" + std::to_string(i), 0x19e0a + 2 * i, Width::word, 0);
     set(expiry, "third-bitmap", 0x137f7, Width::byte, 0);
     set(expiry, "third-name-counter", 0x1380e, Width::word, 0);
-    set(expiry, "third-aggregate", 0x1378e, Width::longword, 0);
+    set(expiry, "third-aggregate", 0x1378e, Width::longword, 123456);
+    set(expiry, "third-sprite-tail", 0x1c339, Width::byte, 0x7d);
     auto distributed = expiry;
     set(distributed, "third-existing-slot", 0x19e0a, Width::word, 2);
     set(distributed, "third-existing-record", 0x197ca, Width::byte, 1);
@@ -61,7 +62,9 @@ inline void check_deuteros_third_training_queue(const NativeRuntimeMemory& origi
     if (!created.accepted) throw std::runtime_error(created.error);
     assert(created.status == 3 && read(expiry, 0x19e0a, 2) == 1
         && read(expiry, 0x197c2, 1) == 1 && read(expiry, 0x197c4, 1) == 4
-        && read(expiry, 0x19d68, 2) == 0 && read(expiry, 0x3939e, 1) == 1);
+        && read(expiry, 0x19d68, 2) == 0 && read(expiry, 0x3939e, 1) == 1
+        && read(expiry, 0x1c331, 1) == 0x7d && read(expiry, 0x1c332, 2) == 1
+        && read(expiry, 0x1c334, 2) == 234);
     auto corrupt = memory;
     set(corrupt, "third-corrupt", 0x22fc0, Width::byte, *read(corrupt, 0x22fc0, 1) ^ 1U);
     const auto corrupt_revision = corrupt.revision();

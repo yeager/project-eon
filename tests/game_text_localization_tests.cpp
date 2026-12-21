@@ -1,4 +1,5 @@
 #include "game_text_localization.hpp"
+#include "engine/millennium_dos_assignment_warning_presentation.hpp"
 #include "data/sha256.hpp"
 
 #include <algorithm>
@@ -268,6 +269,17 @@ int main() {
         }
         assert(eon::verify_game_text_source(definition, source_bytes));
     }
+    const auto warning_tokens = eon::admit_all_game_text_from_source(eon::Game::millennium,
+        eon::Platform::dos, "2200AD4.BIN", source_leaves.at("2200AD4.BIN"));
+    const auto warning = eon::millennium_dos_assignment_warning_presentation(1, 0x11, warning_tokens);
+    assert(warning && warning->selected_text.size() == 5);
+    assert(warning->selected_text.front().text.id == "millennium.dos.assignment.colony-ship-for");
+    assert(warning->selected_text.back().text.source_offset == 0x2841);
+    assert(!eon::millennium_dos_assignment_warning_presentation(1, 0x12, warning_tokens));
+    auto detached_warning_tokens = warning_tokens;
+    for (auto& token : detached_warning_tokens)
+        if (token.id == "millennium.dos.assignment.constructed") token.source_sha256[0] = '0';
+    assert(!eon::millennium_dos_assignment_warning_presentation(1, 0x11, detached_warning_tokens));
     const auto welcome = std::ranges::find_if(definitions, [](const auto& definition) {
         return definition.id == "millennium.dos.sound.welcome";
     });

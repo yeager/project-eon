@@ -1111,3 +1111,15 @@ msgstr "जनसंख्या"
 
 msgid "C.T.R."
 msgstr "C.T.R."
+
+msgid "Colony ship for"
+msgstr "के लिए उपनिवेश पोत"
+
+msgid "has"
+msgstr "का"
+
+msgid "already been"
+msgstr "पहले ही"
+
+msgid "constructed..."
+msgstr "निर्माण हो चुका है..."

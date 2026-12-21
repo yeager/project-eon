@@ -1111,3 +1111,15 @@ msgstr "السكان"
 
 msgid "C.T.R."
 msgstr "C.T.R."
+
+msgid "Colony ship for"
+msgstr "سفينة مستعمرة لـ"
+
+msgid "has"
+msgstr "تم"
+
+msgid "already been"
+msgstr "بالفعل"
+
+msgid "constructed..."
+msgstr "بناؤها..."

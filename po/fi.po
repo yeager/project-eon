@@ -1122,3 +1122,15 @@ msgstr "Väestö"
 
 msgid "C.T.R."
 msgstr "C.T.R."
+
+msgid "Colony ship for"
+msgstr "Siirtokunta-alus kohteeseen"
+
+msgid "has"
+msgstr "on"
+
+msgid "already been"
+msgstr "jo"
+
+msgid "constructed..."
+msgstr "rakennettu..."

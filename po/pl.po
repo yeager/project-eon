@@ -1160,3 +1160,15 @@ msgstr "Ludność"
 
 msgid "C.T.R."
 msgstr "C.T.R."
+
+msgid "Colony ship for"
+msgstr "Statek kolonijny dla"
+
+msgid "has"
+msgstr "został"
+
+msgid "already been"
+msgstr "już"
+
+msgid "constructed..."
+msgstr "zbudowany..."

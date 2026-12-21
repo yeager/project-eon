@@ -19852,6 +19852,47 @@ The bit number uses the processor's modulo-32 register semantics.
 The marked path retains the word. Both stop before $3609c. The
 separate $35c5c service remains outside this continuation.
 
+The record-status continuation [$3609c,$360d0) has SHA-256
+`da5037c37010b188afe03a5f1f9e571a3f79ab5f0efc59bd5247fe3a8083c468`.
+It reads the record's index at offset $ef, then normalizes the
+corresponding byte at $19722. Values below three are retained, three
+and four are reduced by two, and values of five or more become one.
+The adapter admits indices below 40, consistent with the owned record
+initialization path, and stops before $360d0.
+
+The dispatch range [$360d0,$36130) has SHA-256
+`1e8ad9875cf673a808df3d640a4aebfd5ffd7471ea84154e55bafe735fa75d53`.
+It checks the mapped entry's flag and kind, then follows the record's
+mode byte when the first service is skipped. It stops before the
+separate calls at $360f8, $3611e or $36126, or at $36130 when the
+mode is zero. No called service is inferred by this adapter.
+
+The zero-mode path at $36130 checks four words and the signed first
+record word. The active calls at $36140 and $36150 remain boundaries.
+On the clear path it removes the mapping and clears the record's
+status byte. [$36130,$36162) has SHA-256
+`ca8f0dcca8026044bed12270541e470944e2b4f591783e72e646ceba8367db25`.
+The following [$36162,$36186) range has SHA-256
+`7f19c43dd1edbe2faa2cddd8d68642827b6be46bb4400580dff2181cc32afcdd`.
+It prepares command seven with the retained category and a zero
+argument, stopping before the $393a0 service at $3617e.
+
+The shared display routine [$393a0,$39400) has SHA-256
+`469c88edc6e726b41433ddeaa37a796ccc067cb2927af3f5c33a1501d9836dcc`.
+It shifts 22 longwords from $1c2e2 to $1c2da, then writes the
+eight-byte command header at $1c332. The formatted aggregate replaces
+the word at $1c334 and $3939e is set to one. Research and third
+Training use this same routine. The header follows the shifted data.
+The command-seven path at $3617e now follows this preparation and stops
+before the caller's RTS at $36186.
+
+The ordinary RTS returns to $35e7e. Its saved queue index and DBRA
+count resume the scan at the next byte. [$36184,$36188) has SHA-256
+`7abfb904cbd3af3d8cdf7685cf314e5f92cfb9cd1a9e72899967c7856d866b8f`.
+The resumed scan preserves earlier entries, clears later high-bit
+markers, and stops at the next eligible service or at $23d2e when
+all 160 entries have been visited.
+
 ### Millennium DOS secondary production assignment
 
 The English 2200AD.EXE $9ff1/0x93 span (file offset $9ef1) hashes to
@@ -19860,5 +19901,14 @@ The $9750/8 translation table (file offset $9650) hashes to
 `90a08f89eb5da71dde28c240d53a5b2b9fcd79623572e7204bd75a24bb07b741`.
 The bounded success path checks the selected production row and its
 category availability, updates $2894, $db02 and $db00, and joins the
-shared $7fcd panel return. The warning branches at $a04e, $a053 and
-$a058 remain separate display-service boundaries.
+shared $7fcd panel return. The $a04e and $a058 warning branches remain
+separate display-service boundaries. The bounded $a053 path is described
+below.
+
+The $a053 branch selects message $16d when the category byte at
+$dad8 + category − 8 is nonzero. $a05b saves $da2e, replaces it with
+the category, and calls $830f. $a067 restores the saved word before
+$a06c clears the second slot and joins $7fcd. The fresh English DOS
+live route reaches this warning for the S.I.O.S. row, whose category
+$11 is already marked at $dae1 during startup. The test does not
+clear that marker to manufacture a successful assignment.

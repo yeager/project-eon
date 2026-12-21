@@ -1372,3 +1372,15 @@ msgstr ""
 
 msgid "C.T.R."
 msgstr ""
+
+msgid "Colony ship for"
+msgstr ""
+
+msgid "has"
+msgstr ""
+
+msgid "already been"
+msgstr ""
+
+msgid "constructed..."
+msgstr ""

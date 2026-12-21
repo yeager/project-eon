@@ -2026,7 +2026,9 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         const auto& prior = *post_gx_sequence_;
         const bool start = is_millennium_dos_secondary_start_transition(prior, checkpoint);
         const bool completed_return = is_millennium_dos_secondary_completed_return_transition(prior, checkpoint);
-        const bool special_screen = prior.next_instruction == 0x9f1d && !prior.next_target
+        const bool special_screen = (prior.next_instruction == 0x9f1d
+                || (prior.next_instruction == 0x9ff1 && checkpoint.secondary_assignment_warning_active))
+            && !prior.next_target
             && !prior.secondary_special_active && !checkpoint.secondary_list_active
             && checkpoint.secondary_special_active && checkpoint.next_instruction == 0x4d33
             && !checkpoint.next_target && checkpoint.ax == 0x0e

@@ -19,6 +19,7 @@ inline void check_deuteros_research_skill_display(const NativeRuntimeMemory& ori
     set(memory, "display-name", 0x197c3, Width::byte, 7);
     set(memory, "display-aggregate", 0x1378e, Width::longword, 123456);
     set(memory, "display-sprite", 0x1c2ea, Width::byte, 0x5a);
+    set(memory, "display-sprite-tail", 0x1c339, Width::byte, 0x7d);
     DeuterosResearchTeamSkillReturnEon entry;
     entry.accepted = true; entry.generation = 1; entry.pulse = 2;
     entry.team_address = 0x197c2; entry.stop_before_address = 0x22e26;
@@ -30,8 +31,9 @@ inline void check_deuteros_research_skill_display(const NativeRuntimeMemory& ori
     assert(!advance_deuteros_research_skill_display(skill, corrupt).accepted && corrupt.revision() == revision);
     const auto result = advance_deuteros_research_skill_display(skill, memory);
     if (!result.accepted) throw std::runtime_error(result.error);
-    assert(result.stop_before_address == 0x23602 && read(memory, 0x1c2da, 2) == 1
-        && read(memory, 0x1c2de, 2) == 234 && read(memory, 0x1c2e2, 1) == 0x5a
+    assert(result.stop_before_address == 0x23602 && read(memory, 0x1c332, 2) == 1
+        && read(memory, 0x1c334, 2) == 234 && read(memory, 0x1c2e2, 1) == 0x5a
+        && read(memory, 0x1c331, 1) == 0x7d
         && read(memory, 0x3939e, 1) == 1);
 }
 } // namespace eon::test

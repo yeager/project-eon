@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/deuteros_amiga_second_training_queue_eon.hpp"
+#include "engine/deuteros_amiga_display_prepare_eon.hpp"
 #include <vector>
 
 namespace eon::deuteros_third_training_detail {
@@ -88,9 +89,8 @@ struct ExpiryResult {
     const auto at = 0x197c2U + (team - 1U) * 8U;
     if (!next.read_linear_range(at, 8)) return reject("Deuteros third Training team is unowned");
     const auto counter = read(next, 0x1380e, 2), aggregate = read(next, 0x1378e, 4);
-    const auto sprite = next.read_linear_range(0x1c2e2, 88);
     const auto sprite_header = next.read_linear_range(0x39398, 6);
-    if (!counter || *counter >= 170 || !aggregate || *aggregate > 655359999U || !sprite || !sprite_header
+    if (!counter || *counter >= 170 || !aggregate || *aggregate > 655359999U || !sprite_header
         || !matches(next, 0x393a0, 0x60, "469c88edc6e726b41433ddeaa37a796ccc067cb2927af3f5c33a1501d9836dcc")
         || !matches(next, 0x22dee, 16, "aa0a08c180d834553ce9182861e8a26b98e57c60c8d7be7e4832f0b63911f4b8"))
         return reject("Deuteros third Training new-team display service is unsupported");
@@ -102,16 +102,9 @@ struct ExpiryResult {
     if (!write(bytes) || !word(0x19e0aU + empty * 2U, team) || !word(0x1380e, name)
         || !write({{at + 1U, name}, {at + 3U, *category}, {at, 1}}) || !word(0x39396, 1))
         return reject("Deuteros third Training new team could not be stored");
-    // $393a0 copies 88 bytes, replaces the first eight with its header,
-    // writes the formatted aggregate, and marks the display dirty.
-    bytes.clear();
-    for (unsigned i = 0; i < sprite->size(); ++i) bytes.emplace_back(0x1c2daU + i, (*sprite)[i]);
-    bytes[0].second = 0; bytes[1].second = 1;
-    for (unsigned i = 0; i < 6; ++i) bytes[2U + i].second = (*sprite_header)[i];
-    const auto formatted = ((*aggregate / 10000U) % 10U) * 100U + (*aggregate % 10000U) / 100U;
-    bytes[4].second = formatted >> 8U; bytes[5].second = formatted & 0xffU;
-    bytes.emplace_back(0x3939e, 1);
-    if (!write(bytes)) return reject("Deuteros third Training display could not be stored");
+    // $393a0 appends its header after the 88-byte shift.
+    std::string display_error;
+    if (!prepare_deuteros_amiga_display(next, display_error)) return reject(display_error);
     // The newly named team consumes one trainee. $2309a uses byte
     // comparisons and word arithmetic for the remaining amount.
     remaining = (remaining - 1U) & 0xffffU;

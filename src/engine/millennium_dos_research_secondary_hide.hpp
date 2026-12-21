@@ -5,6 +5,14 @@
 
 namespace eon {
 
+// $9ebc is shared by the completed list (state 2) and the production
+// list (mode 6, state 10). Both clear the state only after $d104 returns.
+[[nodiscard]] inline bool millennium_dos_secondary_hide_state_owned(
+    const NativeRuntimeMemory& memory, std::uint16_t cs) {
+    const auto state = memory.read_dos_owned_byte(cs, 0xda1e);
+    return state == 2 || (state == 10 && memory.read_dos_owned_byte(cs, 0xda13) == 6);
+}
+
 struct MillenniumDosSecondaryHideSoundCall {
     bool accepted = false;
     NativeRuntimeEffectBatch effects;
@@ -30,7 +38,7 @@ struct MillenniumDosSecondaryHideSoundCall {
         for (unsigned i = 0; i < count; ++i)
             if (byte(start + i) != game[start - 0x100U + i]) return out;
     if (byte(0x07d8) != 0 || byte(0x07d9) != 1 || byte(0x07f9) != 0
-        || byte(0xda1e) != 2 || !byte(0x0121)) return out;
+        || !millennium_dos_secondary_hide_state_owned(memory, cs) || !byte(0x0121)) return out;
     out.mouse_requests = {{{8, 8, 0xbc}, {7, 0, 0x270}}};
     out.effects = {"millennium-secondary-hide-" + std::to_string(generation)
         + "-" + std::to_string(memory.revision()), true, {}};
@@ -74,7 +82,7 @@ struct MillenniumDosSecondaryHideFinish {
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     };
     const auto disabled = byte(0x0121);
-    if (!disabled || byte(0x07d8) != 0 || byte(0xda1e) != 2 || word(0x07e2) != 0
+    if (!disabled || byte(0x07d8) != 0 || !millennium_dos_secondary_hide_state_owned(memory, call.segment) || word(0x07e2) != 0
         || word(0x07e4) != 0x270 || word(0x07e6) != 8 || word(0x07e8) != 0xbc) return out;
     if (!*disabled && (!sound || !sound->eon_owned || sound->original_execution_observed
         || sound->generation != call.generation || sound->segment != call.segment

@@ -163,6 +163,8 @@ struct MillenniumDosPostGxSequenceCheckpoint {
     bool secondary_list_active = false;
     bool secondary_special_active = false;
     bool secondary_special_wait_released = false;
+    bool secondary_assignment_warning_active = false;
+    std::uint16_t secondary_assignment_saved_dx = 0;
     std::uint8_t research_list_selection_phase = 0;
     bool map_function_five = false;
     bool map_analysis_panel = false;

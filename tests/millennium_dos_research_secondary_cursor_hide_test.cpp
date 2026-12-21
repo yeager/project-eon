@@ -15,7 +15,7 @@ void test_millennium_dos_research_secondary_cursor_hide(std::span<const std::uin
     for (const auto& [start, count] : {std::pair{0x9ebcU, 0x12U}, {0x0bd7U, 8U},
              {0x0bdfU, 0x72U}, {0x09faU, 0x12U}, {0x0a0cU, 0xd7U},
              {0x04efU, 0x2aU}, {0x0caaU, 10U}, {0x0d68U, 0xc1U}, {0x9f1aU, 3U},
-             {0x0b0cU, 0x2fU}, {0xd104U, 0x24U}, {0xd0c9U, 0x3bU}})
+             {0x0b0cU, 0x2fU}, {0xd104U, 0x24U}, {0xd0c9U, 0x3bU}, {0x9feeU, 3U}})
         for (unsigned i = 0; i < count; ++i) put(start + i, game[start - 0x100U + i]);
     put(0x07d8, 1); put(0x07d9, 1); put(0x07f9, 0); put(0xda1e, 2); put(0xda05, 4); put(0x0121, 0);
     put(0x0107, 0); put(0x0108, 0xa0); put(0x07d6, 0xea); put(0x07d7, 8);
@@ -37,4 +37,19 @@ void test_millennium_dos_research_secondary_cursor_hide(std::span<const std::uin
     const auto already = hide_millennium_dos_secondary_cursor(game, memory, vga, 1, cs, input);
     assert(already.accepted && !already.requires_vga_port_commit && already.effects.effects.empty());
     assert(begin_millennium_dos_secondary_hide(game, memory, 1, cs, input).accepted);
+    setup = {"secondary-production-cursor-fixture", true, {}};
+    put(0xda1e, 10); put(0xda13, 6);
+    assert(memory.apply(setup).accepted);
+    input.return_instruction = 0x9fee;
+    assert(hide_millennium_dos_secondary_cursor(game, memory, vga, 1, cs, input).accepted);
+    const auto production_call = begin_millennium_dos_secondary_hide(game, memory, 1, cs, input);
+    assert(production_call.accepted && memory.apply(production_call.effects).accepted);
+    MillenniumDosSecondarySoundReturn sound{1, cs, 2, 0x9ec8, true, false};
+    const auto returned = finish_millennium_dos_secondary_hide(memory, production_call, &sound);
+    assert(returned.accepted && returned.returned.instruction == 0x9fee);
+    setup = {"secondary-detached-state", true, {}};
+    put(0xda1e, 10); put(0xda13, 7);
+    assert(memory.apply(setup).accepted);
+    assert(!hide_millennium_dos_secondary_cursor(game, memory, vga, 1, cs, input).accepted);
+    assert(!begin_millennium_dos_secondary_hide(game, memory, 1, cs, input).accepted);
 }

@@ -10,6 +10,18 @@ namespace {
 
 constexpr std::array definitions{
     GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.assignment.colony-ship-for", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x2819, 15,
+        "Colony ship for", "Colony ship for"},
+    GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.assignment.has", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x282c, 3,
+        "has", "has"},
+    GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.assignment.already-been", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x2832, 12,
+        "already been", "already been"},
+    GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.assignment.constructed", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x2841, 14,
+        "constructed...", "constructed..."},
+    GameTextDefinition{Game::millennium, Platform::dos,
         "millennium.dos.control-log.craft", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x14de, 17,
         "Craft in Service:", "Craft in service"},
     GameTextDefinition{Game::millennium, Platform::dos,

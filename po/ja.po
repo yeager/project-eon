@@ -1111,3 +1111,15 @@ msgstr "人口"
 
 msgid "C.T.R."
 msgstr "C.T.R."
+
+msgid "Colony ship for"
+msgstr "植民船の対象"
+
+msgid "has"
+msgstr "は"
+
+msgid "already been"
+msgstr "すでに"
+
+msgid "constructed..."
+msgstr "建造済み..."

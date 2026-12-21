@@ -1122,3 +1122,15 @@ msgstr "Πληθυσμός"
 
 msgid "C.T.R."
 msgstr "C.T.R."
+
+msgid "Colony ship for"
+msgstr "Αποικιακό πλοίο για"
+
+msgid "has"
+msgstr "έχει"
+
+msgid "already been"
+msgstr "ήδη"
+
+msgid "constructed..."
+msgstr "κατασκευαστεί..."
