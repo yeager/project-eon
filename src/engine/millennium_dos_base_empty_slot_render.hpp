@@ -23,10 +23,10 @@ struct MillenniumDosBaseEmptySlotRender {
     const MillenniumDosPostGxSequenceCheckpoint& prior, const AdmittedGameText* vacant = nullptr) {
     MillenniumDosBaseEmptySlotRender out;
     auto& r = out.sequence;
-    r.error = "Base slot text requires the owned first vacant slot";
+    r.error = "Base slot text requires the owned vacant slot";
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
         || !prior.map_navigation || prior.next_instruction != 0x8562 || prior.next_target != 0x068a
-        || prior.ax != 0xa8 || game.size() != 54391 || to_hex(sha256(game))
+        || prior.ax < 0xa8 || prior.ax > 0xaf || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
         || bank.size() != 12494 || to_hex(sha256(bank))
             != "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d") return out;
@@ -40,10 +40,11 @@ struct MillenniumDosBaseEmptySlotRender {
         if (!lo || !hi) return std::nullopt;
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     };
+    const unsigned slot = prior.ax - 0xa8U;
     const auto data = word(cs, 0x0116);
     if (word(cs, 0x0112) != 4 || !data || !*data || word(cs, 0xda20) != 0x12cc
         || word(cs, 0x75a6) != 0x317f || byte(cs, 0x75a8) != 9
-        || word(cs, 0x1356) != 0) return out;
+        || word(cs, 0x1356U + 4U * slot) != 0 || (slot && prior.remaining != 8U - slot)) return out;
     for (unsigned i = 0; i < 0x86; ++i)
         if (byte(cs, 0x8528U + i) != game[0x8428U + i]) return out;
     auto staged = memory;
@@ -64,7 +65,7 @@ struct MillenniumDosBaseEmptySlotRender {
         }
         return true;
     };
-    for (const std::uint16_t index : {0xa8U, 0xb9U}) {
+    for (const std::uint16_t index : {prior.ax, std::uint16_t{0xb9}}) {
         if (index == 0xb9 && vacant) {
             const auto cursor = word(driver_segment, 0x20), fg = word(driver_segment, 0x688), bg = word(driver_segment, 0x68a);
             if (vacant->id != "millennium.dos.base-slot.vacant" || vacant->source_offset != 0xb74
@@ -108,8 +109,8 @@ struct MillenniumDosBaseEmptySlotRender {
     r.checkpoint.next_instruction = 0x85a5;
     r.checkpoint.next_target = 0;
     r.checkpoint.ax = 0xb9;
-    r.checkpoint.dx = 0xa9;
-    r.checkpoint.remaining = 8;
+    r.checkpoint.dx = static_cast<std::uint16_t>(0xa9U + slot);
+    r.checkpoint.remaining = static_cast<std::uint8_t>(8U - slot);
     for (const auto& [at, value] : final_bytes)
         r.effects.effects.push_back({r.effects.effects.size() + 1U, at, MemoryTransferElementWidth::byte,
             NativeRuntimeByteOrder::little_endian, value});

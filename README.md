@@ -99,6 +99,8 @@ Research completion. A Waverider test selects the completed project and
 returns to the map. A separate original-executable test covers successful
 kind-one allocation with a supplied empty object pool. Live kind-one allocation and
 complete campaigns remain unverified.
+The live English DOS Moon Base test draws eight vacant slots and returns
+to the map. Occupied slots and later base interactions remain incomplete.
 Deuteros Atari ST reads the physical raw tracks in source order and
 advances state zero through pass 83 with source-bound sprite, descriptor,
 palette and gated wait-text processing. The right-button path continues

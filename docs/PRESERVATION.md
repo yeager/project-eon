@@ -20787,5 +20787,14 @@ Its six source bytes are bound to SHA-256
 and the presentation key `millennium.dos.base-slot.vacant`.
 The original glyphs are drawn into EGA memory. The localized presentation
 captures the preceding pixels for the same text placement.
-Occupied slots, the remaining slot loop and the return to the map remain
-outside this live test.
+The live $85a5 loop also draws all eight vacant slots, waits for button
+release at $85c9, restores the cursor and reaches the $76ef map return.
+The original-media test checks all eight localized placements.
+Occupied slots and subsequent base interactions remain outside this path.
+
+The Amiga Research team name at ADF offset $9bccc is a seven-byte
+nibble-encoded source for Straker. Its source SHA-256 is
+`6083842237a80f78b09e0f744d96585c671fd4fd6d0aff2273309090e1bb86f8`.
+The shared character tables at $7aede and $7aeee are verified with the
+same bounds as the Jackson entry. The presentation key is
+`deuteros.amiga.research.status-straker`.

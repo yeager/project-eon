@@ -206,7 +206,7 @@ struct MillenniumDosF4SelectedTextStep {
             && index != 0x5d && index != 0x5f && index != 0x5e && index != 0x10f
             && index != 0x16c && index != 0x16d && index != 0x108 && index != 0x109
             && index != 0x182 && index != 0x183 && (index < 8 || index > 45))
-        || (base_slot && index != 0xa8 && index != 0xb9)
+        || (base_slot && (index < 0xa8 || index > 0xaf) && index != 0xb9)
         || (!secondary_special && !research && !base_slot && index != 0x130 && index != 0x13d && index != 0x13e && index != 0xbf && index != 0xd5
             && !(energy && (index == 0xd1 || index == 0xd2)) && !(planet && index == 0xf1)
             && !(resource && index >= 0xe1 && index <= 0xef)

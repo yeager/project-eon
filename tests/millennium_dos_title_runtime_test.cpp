@@ -805,6 +805,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
         ega_runtime.set_millennium_dos_mouse_state(mouse);
         if (std::getenv("EON_TEST_EGA_BASE_VIEW_ENTRY")) {
             bool selected = false, drawing = false;
+            unsigned base_slots = 0;
             for (unsigned step = 0; step < 4096; ++step) {
                 const auto sequence = drive();
                 if (!selected && sequence.next_instruction == 0x76e8 && sequence.next_target == 0x8528
@@ -814,6 +815,17 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                     selected = true;
                 }
                 drawing |= selected && sequence.next_instruction == 0x852e;
+                if (drawing && std::getenv("EON_TEST_EGA_BASE_VIEW_RETURN")) {
+                    if (sequence.next_instruction == 0x85a5) ++base_slots;
+                    if (sequence.next_instruction == 0x76ef && !sequence.next_target) {
+                        assert(base_slots == 8);
+                        const auto presentation = ega_runtime.millennium_dos_f4_label_presentation();
+                        assert(presentation && presentation->selected_text.size() == 8);
+                        for (const auto& text : presentation->selected_text)
+                            assert(text.text.id == "millennium.dos.base-slot.vacant");
+                        return;
+                    }
+                }
                 if (drawing && std::getenv("EON_TEST_EGA_BASE_FIRST_SLOT")
                     && sequence.next_instruction == 0x85a5 && !sequence.next_target) {
                     assert(sequence.ax == 0xb9 && sequence.dx == 0xa9 && sequence.remaining == 8);
@@ -832,6 +844,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                     return;
                 }
                 if (drawing && !std::getenv("EON_TEST_EGA_BASE_FIRST_SLOT")
+                    && !std::getenv("EON_TEST_EGA_BASE_VIEW_RETURN")
                     && sequence.next_instruction == 0x8562 && sequence.next_target == 0x068a) {
                     return;
                 }

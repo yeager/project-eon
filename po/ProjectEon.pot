@@ -1400,6 +1400,9 @@ msgstr ""
 msgid "Jackson"
 msgstr ""
 
+msgid "Straker"
+msgstr ""
+
 msgid "Apprentice"
 msgstr ""
 

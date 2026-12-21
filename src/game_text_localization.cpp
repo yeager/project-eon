@@ -846,6 +846,9 @@ constexpr std::array definitions{
         "deuteros.amiga.research.status-jackson", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x9bcc5, 7,
         "Jackson ", "Jackson"},
     GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.research.status-straker", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x9bccc, 7,
+        "Straker ", "Straker"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
         "deuteros.amiga.research.status-technician", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x77e5e, 10,
         "Technician", "Technician"},
     GameTextDefinition{Game::deuteros, Platform::amiga,
@@ -1066,12 +1069,16 @@ LocalizedGameText localize_definition(const GameTextDefinition& definition,
 
 bool game_text_range_matches(const GameTextDefinition& definition,
     const std::span<const std::uint8_t> source_bytes) {
-    if (definition.id == "deuteros.amiga.research.status-jackson") {
-        constexpr std::size_t offset = 0x9bcc5, lower = 0x7aede, upper = 0x7aeee;
+    if (definition.id == "deuteros.amiga.research.status-jackson"
+        || definition.id == "deuteros.amiga.research.status-straker") {
+        const bool straker = definition.id == "deuteros.amiga.research.status-straker";
+        const std::size_t offset = straker ? 0x9bccc : 0x9bcc5;
+        constexpr std::size_t lower = 0x7aede, upper = 0x7aeee;
         if (definition.source_offset != offset || definition.source_size != 7
             || source_bytes.size() < offset + 7
-            || to_hex(sha256(source_bytes.subspan(offset, 7))) !=
-                "ea18dc118bf0a337edf7875eacb0b132366adade87c2daea245d5234698e997e"
+            || to_hex(sha256(source_bytes.subspan(offset, 7))) != (straker
+                ? "6083842237a80f78b09e0f744d96585c671fd4fd6d0aff2273309090e1bb86f8"
+                : "ea18dc118bf0a337edf7875eacb0b132366adade87c2daea245d5234698e997e")
             || to_hex(sha256(source_bytes.subspan(lower, 16))) !=
                 "0c83d6d907159b6becdacff3091408f725e8c78da5b53672cb34a7edfb2ab35a"
             || to_hex(sha256(source_bytes.subspan(upper, 16))) !=

@@ -178,16 +178,19 @@ int main() {
             // The four displayed letters occupy three nibble-encoded source bytes.
             assert(definition.source_offset == 0x9bcbc && definition.source_size == 3
                 && definition.original_text == "None" && definition.canonical_english == "None");
-        } else if (definition.id == "deuteros.amiga.research.status-jackson") {
-            assert(definition.source_offset == 0x9bcc5 && definition.source_size == 7
-                && definition.original_text == "Jackson " && definition.canonical_english == "Jackson");
+        } else if (definition.id == "deuteros.amiga.research.status-jackson"
+            || definition.id == "deuteros.amiga.research.status-straker") {
+            const bool straker = definition.id == "deuteros.amiga.research.status-straker";
+            assert(definition.source_offset == (straker ? 0x9bccc : 0x9bcc5) && definition.source_size == 7
+                && definition.original_text == (straker ? "Straker " : "Jackson ")
+                && definition.canonical_english == (straker ? "Straker" : "Jackson"));
             const eon::AdmittedGameText token{std::string(definition.id), std::string(definition.original_text),
                 std::string(definition.canonical_english), std::string(definition.source_leaf),
                 std::string(definition.source_sha256), definition.source_offset, definition.source_size,
                 std::string(definition.source_language)};
             const auto localized = eon::localize_admitted_game_text_by_id(eon::Game::deuteros,
                 eon::Platform::amiga, std::span(&token, 1), token.id, "sv", eon::Translator::from_language("sv"));
-            assert(localized.displayed_text == "Jackson");
+            assert(localized.displayed_text == (straker ? "Straker" : "Jackson"));
         } else if (definition.id == "deuteros.amiga.production.status-apprentice"
             || definition.id == "deuteros.amiga.production.status-apprentice-german") {
             const bool german = definition.id.ends_with("-german");
