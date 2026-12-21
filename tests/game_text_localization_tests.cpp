@@ -216,7 +216,7 @@ int main() {
             assert(definition.game == eon::Game::deuteros && definition.platform == eon::Platform::amiga
                 && definition.source_leaf == "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf"
                 && definition.source_sha256 == "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38");
-            assert((definition.source_language == "fr" && definition.id == "deuteros.amiga.special-report.heading-french"
+            const bool recognized_translation = (definition.source_language == "fr" && definition.id == "deuteros.amiga.special-report.heading-french"
                     && definition.source_offset == 86778 && definition.source_size == 17
                     && definition.original_text == "Bulletin Sp}cial." && definition.canonical_english == "Special bulletin.")
                 || (definition.source_language == "de" && definition.id == "deuteros.amiga.special-report.heading-german"
@@ -338,7 +338,8 @@ int main() {
                     && definition.source_offset == 0x1632c && definition.source_size == 8
                     && definition.original_text == "Lehrling" && definition.canonical_english == "Apprentice")
                 || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.chart.any-factory-german"
-                    && definition.source_offset == 0x166fc && definition.source_size == 16 && definition.original_text == "von jeder Fabrik"));
+                    && definition.source_offset == 0x166fc && definition.source_size == 16 && definition.original_text == "von jeder Fabrik");
+            assert(recognized_translation);
         }
         if (definition.id.starts_with("deuteros.amiga.research.marker.")) {
             const eon::AdmittedGameText token{std::string(definition.id), std::string(definition.original_text),
