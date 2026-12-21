@@ -3,6 +3,7 @@
 #include "engine/deuteros_atari_state0_game_entry.hpp"
 #include "engine/deuteros_atari_mouse_buttons.hpp"
 #include "platform/atari_st_frame.hpp"
+#include "game_text_localization.hpp"
 
 #include <memory>
 #include <optional>
@@ -16,6 +17,8 @@ struct DeuterosAtariNativeRuntimeSnapshot {
     DeuterosAtariState0GameEntry entry;
     std::uint32_t stop_before_address = 0;
     DeuterosAtariMouseButtons mouse_buttons;
+    std::optional<AdmittedGameText> wait_text{};
+    std::array<std::uint16_t, 16> display_palette{};
 };
 
 // Owns the virtual state reached through the physical raw-track loader.

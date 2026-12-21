@@ -864,6 +864,20 @@ if(BUILD_TESTING)
         "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip"
         "${CMAKE_CURRENT_SOURCE_DIR}/po")
     set_tests_properties(deuteros-atari-wait-text PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-wait-frame-test
+        tests/deuteros_atari_wait_frame_test.cpp
+        src/data/deuteros_atari_boot.cpp src/data/zip_archive.cpp src/data/sha256.cpp
+        src/game_text_localization.cpp src/i18n.cpp src/platform/resource_paths.cpp)
+    target_include_directories(eon-deuteros-atari-wait-frame-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-wait-frame-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-wait-frame-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-wait-frame-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-wait-frame COMMAND eon-deuteros-atari-wait-frame-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
+    set_tests_properties(deuteros-atari-wait-frame PROPERTIES SKIP_RETURN_CODE 77)
     add_executable(eon-deuteros-atari-wait-overlay-test
         tests/deuteros_atari_wait_overlay_test.cpp
         src/game_text_localization.cpp src/i18n.cpp src/launcher_text.cpp

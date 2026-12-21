@@ -2783,6 +2783,34 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
                 || released->native_callback_action_wait->phase != eon::DeuterosAmigaActionButtonPhase::waiting_press)
                 throw std::runtime_error("Deuteros time-button release: "
                     + release.title_hit_selection_boundary.value_or(release.error));
+            const auto next_press = host.observe_deuteros_amiga_sdl_input_event({
+                eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_down,
+                0, 1, 0x4000, 32, 24, false});
+            const auto resumed = host.deuteros_amiga_title_dependency_chain_checkpoint();
+            if (!next_press.accepted || next_press.title_hit_selection_boundary || !resumed
+                || !resumed->native_callback_action_resume)
+                throw std::runtime_error("Deuteros time-button next press: "
+                    + next_press.title_hit_selection_boundary.value_or(next_press.error));
+            const auto next_release = host.observe_deuteros_amiga_sdl_input_event({
+                eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_up,
+                0, 1, 0, 64, 136, false});
+            if (!next_release.accepted || next_release.title_hit_selection_boundary)
+                throw std::runtime_error("Deuteros time-button next release: "
+                    + next_release.title_hit_selection_boundary.value_or(next_release.error));
+            const auto motion = host.observe_deuteros_amiga_sdl_input_event({
+                eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion,
+                0, 0, 0, 64, 136, false});
+            if (!motion.accepted || motion.title_hit_selection_boundary || !motion.title_hit_selection)
+                throw std::runtime_error("Deuteros time-button Research motion: "
+                    + motion.title_hit_selection_boundary.value_or(motion.error));
+            const auto research_click = host.observe_deuteros_amiga_sdl_input_event({
+                eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_down,
+                0, 1, 0x4000, 64, 136, false});
+            const auto research_state = host.deuteros_amiga_title_dependency_chain_checkpoint();
+            if (!research_click.accepted || research_click.title_hit_selection_boundary || !research_state
+                || !research_state->native_research_click || !research_state->native_research_entry)
+                throw std::runtime_error("Deuteros time-button Research click: "
+                    + research_click.title_hit_selection_boundary.value_or(research_click.error));
             return 0;
         }
         // Button messages use the last motion coordinates, even if the host

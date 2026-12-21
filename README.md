@@ -85,9 +85,11 @@ through the next status scan. Millennium also has bounded EGA target
 selection, Research-screen transitions and DOS home-order rendering,
 including the EGA target cursor and its return path.
 Continuous original-media tests exercise Deuteros recruitment,
-Research progress and repeated Time input. A Millennium input probe
-reaches Research completion and the production warning for an
-occupied category. Successful assignment and complete campaigns
+Research progress and repeated Time input. The Amiga runtime also checks
+the pending Research return for owned Training callers. A Millennium input
+probe reaches Research completion and the production warning for an
+occupied category. A separate original-executable test covers successful
+kind-one allocation with a supplied empty object pool. Complete campaigns
 remain unverified.
 Deuteros Atari ST reads the physical raw tracks in source order and
 reads the source-selected screen and advances state zero through pass 81

@@ -15,7 +15,7 @@ namespace eon {
     const auto setup = project_deuteros_atari_state0_palette(payload);
     if (!setup || payload.logical_offset != 0x16800 || setup->next_address != 0x273a2 + 0x29d8
         || setup->last_address != 0x273a2 + 0x2c58 || slots.size() != 4 * 0x18
-        || scratch.size() != 0x3020 || screen.size() != 32000) return false;
+        || (scratch.size() != 0x3020 && scratch.size() != 32000) || screen.size() != 32000) return false;
     const auto bytes = std::span(payload.payload_read);
     const auto word = [&](std::size_t i) -> unsigned {
         return (static_cast<unsigned>(bytes[i]) << 8U) | bytes[i + 1];
@@ -27,15 +27,16 @@ namespace eon {
         return (static_cast<unsigned>(slots[i]) << 8U) | slots[i + 1];
     };
     std::array<std::uint8_t, 32000> raster{};
-    std::array<std::uint8_t, 0x3020> next_scratch{};
+    std::array<std::uint8_t, 32000> next_scratch{};
     std::copy(scratch.begin(), scratch.end(), next_scratch.begin());
     auto next_cache = cache;
     for (std::size_t slot = 0; slot < slots.size(); slot += 0x18) {
         const auto key = sw(slot);
         if (!sw(slot + 6) || key == 0xff) continue;
         const auto x = sw(slot + 2), y = sw(slot + 4);
-        const bool special = key == 0x8000;
-        if ((!special && key > 31) || x >= 20 || y >= 200) return false;
+        const bool special = (key & 0x8000U) != 0;
+        if ((special && (key & 0x3f00U)) || (!special && key > 31)
+            || (key & 0xffU) > 159 || x >= 20 || y >= 200) return false;
         const auto source = static_cast<std::size_t>(0x2c58 + longword(0x29d8 + (key & 0xffU) * 4));
         if (source > payload.requested_bytes - 4) return false;
         const auto width = word(source), height_word = word(source + 2);
@@ -44,18 +45,23 @@ namespace eon {
         if (!width || !height || width > 80 || height > 200 || x * 8 + width * 2 > 160
             || (planar && (width % 4 || height_word != (0x8000U | height)))
             || (!special && !planar && height_word != height)
-            || (special && (width != 28 || height_word != 0x804d))) return false;
-        if (special && next_cache.key == 0x8000) {
+            || (special && (width % 4 || static_cast<std::size_t>(height) * 160 > scratch.size()
+                || (!planar && height_word != height)))
+            || (key == 0x8000 && (width != 28 || height_word != 0x804d))) return false;
+        if (key == 0x8000 && next_cache.key == key) {
             if (next_cache.width != width || next_cache.height != height_word) return false;
         } else {
             std::size_t cursor = source + 4, emitted = 0;
             const auto visible_height = special ? height : std::min(height, 200U - y);
             const auto total = static_cast<std::size_t>(width) * visible_height;
             const auto emit = [&](std::uint8_t hi, std::uint8_t lo) {
-                if (special) {
+                if (special && planar) {
                     const auto plane_words = static_cast<std::size_t>(width / 4) * visible_height;
                     const auto plane = emitted / plane_words, within = emitted % plane_words;
                     const auto at = (within / (width / 4)) * 160 + (within % (width / 4)) * 8 + plane * 2;
+                    next_scratch[at] = hi; next_scratch[at + 1] = lo;
+                } else if (special) {
+                    const auto at = (emitted / width) * 160 + (emitted % width) * 2;
                     next_scratch[at] = hi; next_scratch[at + 1] = lo;
                 } else if (planar) {
                     const auto plane_words = static_cast<std::size_t>(width / 4) * visible_height;
@@ -97,16 +103,18 @@ namespace eon {
                     for (std::size_t n = 0; n < count && emitted < total; ++n) emit(hi, lo);
                 }
             }
-            if (special) next_cache = {0x8000, static_cast<std::uint16_t>(width),
+            if (special) next_cache = {static_cast<std::uint16_t>(key), static_cast<std::uint16_t>(width),
                 static_cast<std::uint16_t>(height_word)};
         }
         if (special) {
+            if (key == 0x8000) {
             std::array<std::uint8_t, 77 * 56> packed{};
             for (std::size_t row = 0; row < 77; ++row)
                 std::copy_n(next_scratch.begin() + static_cast<std::ptrdiff_t>(row * 160), 56,
                     packed.begin() + static_cast<std::ptrdiff_t>(row * 56));
             if (to_hex(sha256(packed)) != "091021fb6c45ee46c22f083f8a3c166b70f1f3f86e9996e9b74687d849f232db")
                 return false;
+            }
             for (std::size_t row = 0; row < height && y + row < 200; ++row)
                 for (std::size_t group = 0; group < width / 4; ++group) {
                     std::uint16_t mask = 0;
@@ -126,7 +134,7 @@ namespace eon {
                 }
         }
     }
-    std::copy(next_scratch.begin(), next_scratch.end(), scratch.begin());
+    std::copy_n(next_scratch.begin(), scratch.size(), scratch.begin());
     std::copy(raster.begin(), raster.end(), screen.begin());
     cache = next_cache;
     return true;

@@ -12,6 +12,7 @@
 #include "platform/sdl_gamepad_registry.hpp"
 #include "platform/millennium_sdl_scancode.hpp"
 #include "platform/sdl_localized_text_overlay.hpp"
+#include "platform/deuteros_atari_wait_overlay.hpp"
 #include "game_text_localization.hpp"
 #include "engine/deuteros_amiga_opening.hpp"
 #include "engine/deuteros_amiga_eon_vblank_sample_gate.hpp"
@@ -5343,6 +5344,8 @@ int main(int argc, char** argv) {
     bool millennium_sample_stream_owned = false;
     SDL_Texture* preview_texture = nullptr;
     SDL_Texture* deuteros_atari_native_texture = nullptr;
+    eon::SdlLocalizedTextOverlay deuteros_atari_wait_overlay;
+    bool deuteros_atari_wait_overlay_failed = false;
     std::optional<std::uint64_t> deuteros_atari_native_sequence;
     std::optional<std::uint64_t> deuteros_atari_attempt_generation;
     bool deuteros_atari_left_held = false;
@@ -5917,6 +5920,8 @@ int main(int argc, char** argv) {
         deuteros_modern_pipeline.reset();
         if (preview_texture) SDL_DestroyTexture(preview_texture);
         SDL_DestroyTexture(deuteros_atari_native_texture);
+        deuteros_atari_wait_overlay.clear();
+        deuteros_atari_wait_overlay_failed = false;
         deuteros_atari_native_texture = nullptr;
         deuteros_atari_native_sequence.reset();
         if (modern_preview_texture) SDL_DestroyTexture(modern_preview_texture);
@@ -8851,6 +8856,18 @@ int main(int argc, char** argv) {
                     if (deuteros_atari_native_texture && deuteros_atari_native_sequence) {
                         const SDL_FRect bounds{160.0F, 0.0F, 960.0F, 720.0F};
                         SDL_RenderTexture(renderer, deuteros_atari_native_texture, nullptr, &bounds);
+                        if (native->wait_text) {
+                            const auto label = eon::make_deuteros_wait_overlay(
+                                *native->wait_text, request.language, translator, native->display_palette);
+                            if (label) {
+                                const auto fonts = find_font_directory().value_or(std::filesystem::path{});
+                                const bool ready = deuteros_atari_wait_overlay.draw(renderer, bounds, 320, 200,
+                                    fonts, std::span(&*label, 1));
+                                if (!ready && !deuteros_atari_wait_overlay_failed)
+                                    std::cerr << "Deuteros localized Atari text is unavailable\n";
+                                deuteros_atari_wait_overlay_failed = !ready;
+                            } else deuteros_atari_wait_overlay_failed = false;
+                        } else deuteros_atari_wait_overlay_failed = false;
                     }
                 } else {
                 draw_text(renderer, 64, 220, tr("VERIFIED ORIGINAL DATA"));
@@ -9514,6 +9531,7 @@ int main(int argc, char** argv) {
     SDL_DestroyTexture(millennium_mcga_overlay_texture);
     SDL_DestroyTexture(preview_texture);
     SDL_DestroyTexture(deuteros_atari_native_texture);
+    deuteros_atari_wait_overlay.clear();
     SDL_DestroyTexture(modern_preview_texture);
     SDL_DestroyTexture(deuteros_title_planar_texture);
     SDL_DestroyTexture(deuteros_localized_title_texture);

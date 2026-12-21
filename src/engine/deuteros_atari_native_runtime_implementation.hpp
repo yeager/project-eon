@@ -8,6 +8,7 @@
 #include "engine/deuteros_atari_state0_pass45_46.hpp"
 #include "engine/deuteros_atari_state0_pass47_50.hpp"
 #include "engine/deuteros_atari_state0_scripted_frame.hpp"
+#include "engine/deuteros_atari_state0_wait_frame.hpp"
 #include "engine/deuteros_atari_state0_script.hpp"
 #include "engine/deuteros_atari_state0_renderer.hpp"
 #include <algorithm>
@@ -28,8 +29,12 @@ struct DeuterosAtariNativeRuntime::State {
     DeuterosAtariFirstFrame first_frame{};
     std::array<std::uint8_t, 4 * 0x18> slots{};
     std::array<std::uint8_t, 0x3020> sprite_scratch{};
+    std::array<std::uint8_t, 32000> interactive_scratch{};
     DeuterosAtariSpriteCache sprite_cache{};
     std::uint8_t input_gate = 0;
+    std::uint16_t mouse_latch = 0;
+    DeuterosAtariWaitText english_wait_text;
+    AdmittedGameText wait_token;
     std::vector<std::uint8_t> back_screen;
     std::chrono::steady_clock::time_point next_tick;
 };
@@ -87,6 +92,11 @@ bool DeuterosAtariNativeRuntime::begin(std::span<const std::uint8_t> disk, std::
     if (!dispatch) return false;
     auto payload = read_deuteros_atari_state0_initial_payload(*game, disk, *dispatch);
     if (!payload) return false;
+    const auto wait_text = project_deuteros_atari_wait_text(*game, payload->payload_read, disk, "en", {});
+    if (!wait_text) return false;
+    const auto wait_tokens = admit_all_game_text_from_source(Game::deuteros, Platform::atari_st,
+        "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", disk);
+    if (wait_tokens.size() != 1 || wait_tokens[0].id != wait_text->id) return false;
     std::array<std::uint8_t, 0x466> sprite_workspace{};
     std::copy_n(game->begin() + (0x16ee4 - 0x13200), sprite_workspace.size(), sprite_workspace.begin());
     const auto sprites = advance_deuteros_atari_state0_initial_sprites(*game, *dispatch,
@@ -130,6 +140,8 @@ bool DeuterosAtariNativeRuntime::begin(std::span<const std::uint8_t> disk, std::
     state->interrupt_memory = interrupt_memory;
     state->sprite_workspace = sprite_workspace;
     state->initial_payload = std::move(payload);
+    state->english_wait_text = *wait_text;
+    state->wait_token = wait_tokens[0];
     state->palette_memory = palette_memory;
     state->palette_trap = *palette_trap;
     state->vbl = vbl;
@@ -146,10 +158,49 @@ bool DeuterosAtariNativeRuntime::begin(std::span<const std::uint8_t> disk, std::
 }
 
 bool DeuterosAtariNativeRuntime::advance() {
-    if (!state_ || !snapshot_ || !state_->initial_payload || snapshot_->sequence >= 81)
+    if (!state_ || !snapshot_ || !state_->initial_payload || snapshot_->sequence >= 83)
         return false;
     const auto now = std::chrono::steady_clock::now();
     if (now < state_->next_tick) return false;
+    auto latch = state_->mouse_latch;
+    const auto buttons = snapshot_->mouse_buttons.status_1356c;
+    if (state_->input_gate) {
+        if (buttons & 2U) latch |= 1U;
+        if (buttons & 1U) latch |= 0x100U;
+    } else if (snapshot_->sequence == 1 && buttons) {
+        // The ungated mouse action enters an unprojected service.
+        return false;
+    }
+    if (snapshot_->sequence >= 81) {
+        auto video = state_->video;
+        auto slots = state_->slots;
+        auto scratch = state_->interactive_scratch;
+        if (snapshot_->sequence == 81)
+            std::copy(state_->sprite_scratch.begin(), state_->sprite_scratch.end(), scratch.begin());
+        auto cache = state_->sprite_cache;
+        auto gate = state_->input_gate;
+        const auto pass = static_cast<unsigned>(snapshot_->sequence + 1);
+        auto screen = (pass & 1U) ? state_->back_screen : state_->front_screen;
+        const auto frame = advance_deuteros_atari_state0_wait_frame(state_->game, *state_->initial_payload,
+            video, pass, latch, static_cast<std::uint16_t>(pass), state_->english_wait_text,
+            slots, scratch, cache, gate, screen);
+        if (!frame) return false;
+        const auto vsync = advance_deuteros_atari_state0_wait_setscreen(frame->tick, video);
+        if (!vsync) return false;
+        const auto resume = complete_deuteros_atari_state0_vsync(*vsync, true, video);
+        auto rgba = decode_atari_st_colour_frame(AtariStColourMode::low, screen, state_->palette_memory.display_palette);
+        if (!resume || !rgba) return false;
+        if (pass & 1U) state_->back_screen = std::move(screen);
+        else state_->front_screen = std::move(screen);
+        state_->video = video; state_->slots = slots; state_->interactive_scratch = scratch;
+        state_->sprite_cache = cache; state_->input_gate = gate; state_->mouse_latch = latch;
+        snapshot_->frame = std::move(*rgba); snapshot_->sequence = pass; snapshot_->stop_before_address = *resume;
+        snapshot_->wait_text = frame->text_visible ? std::optional(state_->wait_token) : std::nullopt;
+        snapshot_->display_palette = state_->palette_memory.display_palette;
+        state_->next_tick += std::chrono::milliseconds(20);
+        if (state_->next_tick <= now) state_->next_tick = now + std::chrono::milliseconds(20);
+        return true;
+    }
     auto video = state_->video;
     auto palette = state_->palette_memory;
     auto slots = state_->slots;
@@ -258,6 +309,7 @@ bool DeuterosAtariNativeRuntime::advance() {
     state_->sprite_scratch = scratch;
     state_->sprite_cache = cache;
     state_->input_gate = gate;
+    state_->mouse_latch = latch;
     snapshot_->frame = std::move(*frame);
     snapshot_->sequence = tick->frame_counter;
     snapshot_->stop_before_address = *resume;
