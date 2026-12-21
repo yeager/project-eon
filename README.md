@@ -104,7 +104,10 @@ kind-one allocation with a supplied empty object pool. Live kind-one allocation 
 complete campaigns remain unverified.
 The live English DOS Moon Base test draws eight vacant slots and returns
 to the map. A separate live test clicks a vacant slot and returns to base
-input. Occupied-slot details and later base interactions remain incomplete.
+input. The map can also enter the base-status path through its EGA text
+positioning service. The status graphics and later base interactions remain
+incomplete. The Deuteros Amiga Research path can reopen a completed project
+after returning to Earth City.
 Deuteros Atari ST reads the physical raw tracks in source order and
 advances state zero through pass 83 with source-bound sprite, descriptor,
 palette and gated wait-text processing. The right-button path continues
