@@ -20491,3 +20491,20 @@ The bounded test supplies the source PC and guard state
 explicitly. A cold CPU trace reaches the choice through $b000, $170fe
 and $17196 with modeled TOS and display services. The rendered menu,
 remaining initialization and host input integration are still unverified.
+
+The Atari cold-start language prompt at $27b28 uses string index $19e.
+The $17b18 table at $144cc resolves to $164e5. Its bounded $2a-byte
+source record hashes to
+`ea42045c0917f99083ccfe79e02a9df47ee605fb7e975ca9431f8d00c9990cd0`.
+The original font at $173d6, length $300, hashes to
+`97c9f0ceaa5f01ee3fe922f3ab3e628b791600f1338f9da8e1d45fb99b8d6297`.
+The name ranges at physical Disk 1 offsets $eaf0, $eafb and $eb07
+have lengths 7, 8 and 7. Their numeric prefixes remain in the
+original raster. The overlay clears only the name cells for localized
+presentation. Original-mode rasterization on a zeroed 32,000-byte
+screen matches the independently executed source SHA-256
+`bcead0d65a8ca4ccfe949e20d88226e77d48beb05d8d3981653ee2183225af8d`.
+The source keyboard service $1879a maps the number-row make codes
+2–4 to the three choices, with repeated samples returning zero.
+The caller supplies the initialized screen. Full visual initialization
+and host input integration remain separate boundaries.

@@ -36,6 +36,23 @@ int main() {
 
     const auto definitions = eon::game_text_definitions();
     {
+        const std::array<std::pair<std::string_view, std::string_view>, 3> languages{{
+            {"deuteros.atari.start.language.english", "Engelska"},
+            {"deuteros.atari.start.language.french", "Franska"},
+            {"deuteros.atari.start.language.german", "Tyska"}}};
+        for (const auto& [id, expected] : languages) {
+            const auto found = std::ranges::find(definitions, id, &eon::GameTextDefinition::id);
+            assert(found != definitions.end());
+            const auto& d = *found;
+            const eon::AdmittedGameText token{std::string(d.id), std::string(d.original_text),
+                std::string(d.canonical_english), std::string(d.source_leaf),
+                std::string(d.source_sha256), d.source_offset, d.source_size, std::string(d.source_language)};
+            const auto localized = eon::localize_admitted_game_text_by_id(eon::Game::deuteros,
+                eon::Platform::atari_st, std::span(&token, 1), id, "sv", eon::Translator::from_language("sv"));
+            assert(localized.displayed_text == expected);
+        }
+    }
+    {
         std::vector<eon::AdmittedGameText> credits;
         for (const auto& definition : definitions) {
             if (definition.id != "deuteros.amiga.title.credit-french"
@@ -127,7 +144,10 @@ int main() {
                 && definition.source_sha256 == "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee"
                 && ((definition.id == "deuteros.atari.prompt.insert-deuteros" && definition.source_offset == 0xd0d8 && definition.source_size == 22)
                     || (definition.id == "deuteros.atari.prompt.data-disk-drive" && definition.source_offset == 0xd0ef && definition.source_size == 23)
-                    || (definition.id == "deuteros.atari.prompt.press-any-key" && definition.source_offset == 0xd111 && definition.source_size == 25)))
+                    || (definition.id == "deuteros.atari.prompt.press-any-key" && definition.source_offset == 0xd111 && definition.source_size == 25)
+                    || (definition.id == "deuteros.atari.start.language.english" && definition.source_offset == 0xeaf0 && definition.source_size == 7)
+                    || (definition.id == "deuteros.atari.start.language.french" && definition.source_offset == 0xeafb && definition.source_size == 8)
+                    || (definition.id == "deuteros.atari.start.language.german" && definition.source_offset == 0xeb07 && definition.source_size == 7)))
             || (definition.source_leaf == "2200AD.EXE"
                 && definition.id == "millennium.dos.home-order.base"
                 && definition.source_sha256 == "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
@@ -162,7 +182,14 @@ int main() {
             assert(definition.source_size == definition.original_text.size());
         }
         assert(!definition.original_text.empty());
-        if (definition.source_language != "en" && definition.source_language != "es") {
+        if (definition.platform == eon::Platform::atari_st && definition.source_language != "en") {
+            assert((definition.source_language == "fr" && definition.id == "deuteros.atari.start.language.french"
+                    && definition.source_offset == 0xeafb && definition.source_size == 8
+                    && definition.original_text == "francais" && definition.canonical_english == "French")
+                || (definition.source_language == "de" && definition.id == "deuteros.atari.start.language.german"
+                    && definition.source_offset == 0xeb07 && definition.source_size == 7
+                    && definition.original_text == "deutsch" && definition.canonical_english == "German"));
+        } else if (definition.source_language != "en" && definition.source_language != "es") {
             assert(definition.game == eon::Game::deuteros && definition.platform == eon::Platform::amiga
                 && definition.source_leaf == "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf"
                 && definition.source_sha256 == "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38");

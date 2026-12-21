@@ -1017,6 +1017,19 @@ if(BUILD_TESTING)
         "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip"
         "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 2 of 2).zip")
     set_tests_properties(deuteros-atari-intro-start-choice PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-deuteros-atari-start-menu-overlay-test
+        tests/deuteros_atari_start_menu_overlay_test.cpp
+        src/data/deuteros_atari_boot.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+    target_include_directories(eon-deuteros-atari-start-menu-overlay-test PRIVATE src)
+    target_link_libraries(eon-deuteros-atari-start-menu-overlay-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-deuteros-atari-start-menu-overlay-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-deuteros-atari-start-menu-overlay-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME deuteros-atari-start-menu-overlay COMMAND eon-deuteros-atari-start-menu-overlay-test
+        "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip")
+    set_tests_properties(deuteros-atari-start-menu-overlay PROPERTIES SKIP_RETURN_CODE 77)
     add_executable(eon-deuteros-atari-psg-control-test
         tests/deuteros_atari_psg_control_test.cpp
         src/data/deuteros_atari_boot.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
