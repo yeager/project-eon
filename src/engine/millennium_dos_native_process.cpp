@@ -87,6 +87,18 @@ bool is_millennium_dos_home_order_text_transition(
         && prior.ax == 0x47 && prior.helper_segment == prior.game_segment && prior.remaining == 1
         && prior.helper_offset == 0xaece && no_stream(next) && next.ax == prior.ax)
         return next.next_instruction == 0xaecf && !next.next_target;
+    if (target_order && prior.next_instruction == 0xaecf && !prior.next_target
+        && prior.ax == 0x47 && no_stream(prior) && no_stream(next))
+        return next.next_instruction == 0xaed8 && !next.next_target && next.ax == prior.ax;
+    if (target_order && prior.next_instruction == 0xaed8 && !prior.next_target
+        && prior.ax == 0x47 && no_stream(prior) && no_stream(next))
+        return next.next_instruction == 0xaede && !next.next_target && next.ax == 0x6a;
+    if (target_order && prior.next_instruction == 0xaede && !prior.next_target
+        && prior.ax == 0x6a && no_stream(prior) && no_stream(next))
+        return next.next_instruction == 0xaee7 && !next.next_target && next.ax == 0x113;
+    if (target_order && prior.next_instruction == 0xaee7 && !prior.next_target
+        && prior.ax == 0x113 && no_stream(prior) && no_stream(next))
+        return next.next_instruction == 0xaf0e && !next.next_target && next.ax == (prior.cx & 0x3fU);
     // $af10 advances SI to the value fields. The admitted type-six
     // fields are 45 and 0, so $af1f branches to $af28.
     if (prior.next_instruction == 0xaf0e && !prior.next_target && object(prior.si)

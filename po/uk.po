@@ -1171,6 +1171,9 @@ msgstr "База"
 msgid "Landing on"
 msgstr "Посадка на"
 
+msgid "In transit to"
+msgstr "На шляху до"
+
 msgid "y"
 msgstr "р"
 

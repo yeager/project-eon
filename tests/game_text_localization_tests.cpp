@@ -61,6 +61,18 @@ int main() {
     assert(!definitions.empty());
     std::set<std::string> keys;
     for (const auto& definition : definitions) {
+        if (definition.id == "millennium.dos.target-order.transit") {
+            assert(definition.source_leaf == "2200AD4.BIN" && definition.source_offset == 0x12d6
+                && definition.source_size == 14 && definition.original_text == "In transit to "
+                && definition.canonical_english == "In transit to");
+            const eon::AdmittedGameText token{std::string(definition.id), std::string(definition.original_text),
+                std::string(definition.canonical_english), std::string(definition.source_leaf),
+                std::string(definition.source_sha256), definition.source_offset, definition.source_size,
+                std::string(definition.source_language)};
+            const auto localized = eon::localize_admitted_game_text_by_id(eon::Game::millennium,
+                eon::Platform::dos, std::span(&token, 1), token.id, "sv", eon::Translator::from_language("sv"));
+            assert(localized.displayed_text == "På väg till" && localized.original_text == "In transit to ");
+        }
         if (definition.id == "millennium.dos.home-order.landing") {
             assert(definition.source_leaf == "2200AD4.BIN" && definition.source_offset == 0x131c
                 && definition.source_size == 11 && definition.original_text == "Landing on "

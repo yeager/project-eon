@@ -21,6 +21,7 @@
 #include "engine/millennium_dos_target_order_redraw.hpp"
 #include "engine/millennium_dos_target_order_text.hpp"
 #include "engine/millennium_dos_target_order_inline.hpp"
+#include "engine/millennium_dos_target_order_category.hpp"
 #include "engine/millennium_dos_research_object_list_schedule.hpp"
 #include "engine/millennium_dos_colony_panel_setup.hpp"
 #include "engine/millennium_dos_colony_panel_release.hpp"
@@ -218,6 +219,8 @@
 #include "engine/deuteros_amiga_research_special_copy_loop_eon.hpp"
 #include "engine/deuteros_amiga_research_special_post_copy_eon.hpp"
 #include "engine/deuteros_amiga_research_special_return_eon.hpp"
+#include "engine/deuteros_amiga_research_special_resume_eon.hpp"
+#include "engine/deuteros_amiga_research_disk_identity_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_maintenance_scan_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_maintenance_timer_eon.hpp"
 #include "engine/deuteros_amiga_research_turn_maintenance_resume_eon.hpp"
@@ -924,6 +927,9 @@ void ReleaseRuntimeCoordinator::reset() {
     millennium_dos_sibm_sample_playback_.reset();
     deuteros_amiga_disk_transition_.reset();
     deuteros_amiga_inserted_disk_.reset();
+    deuteros_amiga_research_inserted_disk_.reset();
+    deuteros_amiga_research_disk_prompt_.reset();
+    deuteros_amiga_research_disk_match_.reset();
     native_runtime_memory_.reset();
     millennium_dos_console_enabled_ = false;
     millennium_dos_mouse_state_.reset();
@@ -9676,6 +9682,18 @@ ReleaseRuntimeCoordinator::drive_deuteros_amiga_session(const std::uint32_t step
         result.error = "Deuteros deterministic session drive requires an active session";
         return result;
     }
+    if (deuteros_amiga_research_disk_prompt_) {
+        result.accepted = true;
+        result.stop_reason = DeuterosAmigaSessionStopReason::external_observation;
+        result.stop_before_address = 0x3881a;
+        return result;
+    }
+    if (deuteros_amiga_research_disk_match_) {
+        result.accepted = true;
+        result.stop_reason = DeuterosAmigaSessionStopReason::eon_compatibility_boundary;
+        result.stop_before_address = deuteros_amiga_research_disk_match_->stop_before_address;
+        return result;
+    }
     result.accepted = true;
     try {
     for (; result.steps < step_limit; ++result.steps) {
@@ -13649,6 +13667,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
                             && process->post_gx_sequence->next_instruction == 0xaf0e
+                            && (process->post_gx_sequence->cx >> 8U) != 3
                             && !process->post_gx_sequence->next_target) {
                             if (!native_runtime_memory_ || !active_media_
                                 || !millennium_dos_home_order_object_presentation_
@@ -13666,6 +13685,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
                             && !process->post_gx_sequence->next_target
+                            && ((process->post_gx_sequence->cx >> 8U) != 3)
                             && (process->post_gx_sequence->next_instruction == 0xaed8
                                 || process->post_gx_sequence->next_instruction == 0xaede
                                 || process->post_gx_sequence->next_instruction == 0xaee7)) {
@@ -13719,6 +13739,59 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 *native_runtime_memory_ = std::move(*rendered.memory);
                                 millennium_dos_home_order_object_presentation_ = std::move(view);
                             }
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && (process->post_gx_sequence->cx >> 8U) == 3
+                            && (process->post_gx_sequence->next_instruction == 0xaed8
+                                || process->post_gx_sequence->next_instruction == 0xaede
+                                || process->post_gx_sequence->next_instruction == 0xaee7)
+                            && !process->post_gx_sequence->next_target) {
+                            if (!native_runtime_memory_ || !active_media_ || !process->startup_allocations_eon_checkpoint
+                                || !millennium_dos_virtual_vga_eon_compatibility_
+                                || !millennium_dos_home_order_object_presentation_
+                                || millennium_dos_home_order_object_presentation_->generation != process->post_gx_sequence->generation) {
+                                result.error = "Target order status lacks owned services or presentation"; return result;
+                            }
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto bank = active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !bank || !driver || !text.mode_file_int93_vector_installed_by_eon) {
+                                result.error = "Target order status lacks admitted media"; return result;
+                            }
+                            const auto& sequence = *process->post_gx_sequence;
+                            const auto vga = millennium_dos_virtual_vga_eon_compatibility_->checkpoint();
+                            const auto segment = text.mode_file_int93_handler_segment;
+                            auto view = *millennium_dos_home_order_object_presentation_;
+                            auto next = sequence;
+                            auto memory = *native_runtime_memory_;
+                            if (sequence.next_instruction == 0xaed8) {
+                                auto rendered = render_millennium_dos_target_order_status_prefix(*game, *bank, *driver,
+                                    memory, vga, segment, sequence);
+                                if (!rendered.accepted || !rendered.memory) { result.error = rendered.error; return result; }
+                                next = rendered.checkpoint; memory = std::move(*rendered.memory);
+                            } else if (sequence.next_instruction == 0xaede) {
+                                auto rendered = render_millennium_dos_target_order_transit(*game, *bank, *driver,
+                                    memory, vga, segment, sequence, millennium_dos_->admitted_game_text);
+                                if (!rendered.accepted || !rendered.memory || !rendered.label) {
+                                    result.error = rendered.error; return result;
+                                }
+                                next = rendered.checkpoint; memory = std::move(*rendered.memory);
+                                view.selected_text.push_back(*rendered.label);
+                            } else {
+                                auto rendered = render_millennium_dos_target_order_category(*game, *bank, *driver,
+                                    memory, vga, segment, sequence, millennium_dos_->admitted_game_text);
+                                if (!rendered.accepted || !rendered.memory || !rendered.label) {
+                                    result.error = rendered.error; return result;
+                                }
+                                next = rendered.checkpoint; memory = std::move(*rendered.memory);
+                                view.selected_text.push_back(*rendered.label);
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            millennium_dos_home_order_object_presentation_ = std::move(view);
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
@@ -14146,7 +14219,6 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
                             && process->post_gx_sequence->next_instruction == 0xaecf
-                            && (process->post_gx_sequence->cx >> 8U) != 3
                             && !process->post_gx_sequence->next_target) {
                             if (!native_runtime_memory_ || !active_media_
                                 || !process->startup_allocations_eon_checkpoint
@@ -14160,6 +14232,17 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto driver = active_media_->borrow(text.mode_file_sha256);
                             if (!game || !bank || !driver || !text.mode_file_int93_vector_installed_by_eon) {
                                 result.error = "Home order object lacks admitted media"; return result;
+                            }
+                            if ((sequence.cx >> 8U) == 3) {
+                                auto rendered = render_millennium_dos_target_order_object(*game, *bank, *driver,
+                                    *native_runtime_memory_, millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),
+                                    text.mode_file_int93_handler_segment, sequence, millennium_dos_->admitted_game_text);
+                                if (!rendered.accepted || !rendered.memory) { result.error = rendered.error; return result; }
+                                try { millennium_dos_native_process_->commit_eon_post_gx_sequence(rendered.checkpoint); }
+                                catch (const std::exception& e) { result.error = e.what(); return result; }
+                                *native_runtime_memory_ = std::move(*rendered.memory);
+                                millennium_dos_home_order_object_presentation_ = std::move(rendered.presentation);
+                                result.boundary_reached = true; return result;
                             }
                             auto rendered = render_millennium_dos_home_order_object(*game, *bank, *driver,
                                 *native_runtime_memory_, millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),
@@ -21501,6 +21584,9 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_dependency_chain_checkpoint() co
         || !deuteros_amiga_ || !deuteros_amiga_->title_stage_session()) return std::nullopt;
     const auto& title = *deuteros_amiga_->title_stage_session();
     DeuterosAmigaTitleDependencyChainCheckpoint result;
+    if (deuteros_amiga_research_disk_prompt_
+        && deuteros_amiga_research_disk_prompt_->prompt.generation == active_runtime_generation_)
+        result.native_research_disk_prompt = deuteros_amiga_research_disk_prompt_->prompt;
     if (deuteros_amiga_language_prompt_eon_
         && deuteros_amiga_language_prompt_eon_->generation == active_runtime_generation_)
         result.native_language_prompt = deuteros_amiga_language_prompt_eon_;
@@ -23104,9 +23190,19 @@ ReleaseRuntimeCoordinator::advance_deuteros_amiga_title_load_eon_media(const boo
 
 // Continue only an admitted first Training queue. Each downstream helper
 // retains its own source and state checks.
+static const AmigaAdf* selected_deuteros_research_disk(const DeuterosAmigaOpening* opening,
+    const std::optional<DeuterosAmigaTrackdiskEonCompatibilityService>& device,
+    const std::optional<AmigaDiskKind>& override_disk) {
+    if (!opening || !device || !device->opened()) return nullptr;
+    if (override_disk) return *override_disk == AmigaDiskKind::deuteros_data
+        ? &opening->data_disk() : &opening->system_disk();
+    return device->title_data_mounted_in_unit_zero() ? &opening->data_disk() : &opening->system_disk();
+}
+
 static std::uint32_t finish_deuteros_amiga_training_turn(
     const DeuterosActiveTrainingQueueEon& queue, NativeRuntimeMemory& memory,
-    const DeuterosAmigaGraphicsEonCheckpoint* display) {
+    const DeuterosAmigaGraphicsEonCheckpoint* display, const AmigaAdf* mounted_disk,
+    std::optional<DeuterosResearchDiskPromptSessionEon>* disk_prompt) {
     std::uint32_t stop_before_address = queue.stop_before_address;
     if (queue.accepted) {
         stop_before_address = queue.stop_before_address;
@@ -23224,8 +23320,30 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
                                                                                             stop_before_address = post_copy.checkpoint.stop_before_address;
                                                                                             const auto returned = advance_deuteros_research_special_return(
                                                                                                 selector, post_copy.checkpoint, *display, memory);
-                                                                                            if (returned.accepted)
+                                                                                            if (returned.accepted) {
                                                                                                 stop_before_address = returned.stop_before_address;
+                                                                                                const auto resume = advance_deuteros_research_special_resume(
+                                                                                                    selector, returned, *display, memory);
+                                                                                                if (resume.accepted) {
+                                                                                                    stop_before_address = resume.stop_before_address;
+                                                                                                    if (mounted_disk) {
+                                                                                                        const auto image = DeuterosResearchMountedDiskEon::admit(
+                                                                                                            mounted_disk->bytes(0, AmigaAdf::standard_size));
+                                                                                                        if (image) {
+                                                                                                            const auto identity = advance_deuteros_research_disk_identity(
+                                                                                                                resume, scan.generation, *image, memory);
+                                            if (identity.accepted) {
+                                                                                                                stop_before_address = identity.stop_before_address;
+                                                if (!identity.matched && disk_prompt) {
+                                                    const auto prompt = open_deuteros_research_disk_prompt(
+                                                        resume, identity, scan.generation, memory);
+                                                    if (prompt) *disk_prompt = DeuterosResearchDiskPromptSessionEon{resume, *prompt};
+                                                }
+                                            }
+                                                                                                        }
+                                                                                                    }
+                                                                                                }
+                                                                                            }
                                                                                         }
                                                                                     }
                                                                             }
@@ -23454,12 +23572,13 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
 // A rejected draw retains the graphics-call boundary in the caller.
 static std::optional<std::uint32_t> finish_deuteros_amiga_turn_expiry(
     const DeuterosTurnExpiryGraphicsEon& graphics,
-    const DeuterosAmigaGraphicsEonCheckpoint& display, NativeRuntimeMemory& memory) {
+    const DeuterosAmigaGraphicsEonCheckpoint& display, NativeRuntimeMemory& memory, const AmigaAdf* mounted_disk,
+    std::optional<DeuterosResearchDiskPromptSessionEon>* disk_prompt) {
     auto candidate = memory;
     const auto draw = advance_deuteros_turn_expiry_draw(graphics, display, candidate);
     if (!draw.accepted) return std::nullopt;
     const auto queue = advance_deuteros_turn_expiry_training_entry(draw, display, candidate);
-    const auto stop = queue.accepted ? finish_deuteros_amiga_training_turn(queue, candidate, &display)
+    const auto stop = queue.accepted ? finish_deuteros_amiga_training_turn(queue, candidate, &display, mounted_disk, disk_prompt)
                                      : draw.stop_before_address;
     memory = std::move(candidate);
     return stop;
@@ -23467,12 +23586,14 @@ static std::optional<std::uint32_t> finish_deuteros_amiga_turn_expiry(
 
 template <typename... Caller>
 static std::optional<std::uint32_t> advance_deuteros_amiga_training_turn(
-    NativeRuntimeMemory& memory, const DeuterosAmigaGraphicsEonCheckpoint* display, const Caller&... caller) {
+    NativeRuntimeMemory& memory, const DeuterosAmigaGraphicsEonCheckpoint* display,
+    const AmigaAdf* mounted_disk, std::optional<DeuterosResearchDiskPromptSessionEon>* disk_prompt,
+    const Caller&... caller) {
     auto candidate = memory;
     auto queue = advance_deuteros_active_training_queue(caller..., candidate);
     if (!queue.accepted) queue = advance_deuteros_idle_first_training_queue(caller..., candidate);
     if (!queue.accepted) return std::nullopt;
-    const auto stop = finish_deuteros_amiga_training_turn(queue, candidate, display);
+    const auto stop = finish_deuteros_amiga_training_turn(queue, candidate, display, mounted_disk, disk_prompt);
     memory = std::move(candidate);
     return stop;
 }
@@ -23481,6 +23602,12 @@ static std::optional<std::uint32_t> advance_deuteros_amiga_training_turn(
 DeuterosAmigaInputDeviceEonResult
 ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
     const DeuterosAmigaInputDeviceEonHostEvent& event) {
+    if (deuteros_amiga_research_disk_prompt_ || deuteros_amiga_research_disk_match_) {
+        return {false, "Deuteros Research is at a disk boundary",
+            {}, DeuterosAmigaInputDeviceEonHostEventDisposition::ignored_by_eon_mapping,
+            0, std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+            std::nullopt, std::nullopt, std::nullopt};
+    }
     if (!active_ || active_runtime_generation_ == 0 || !session_snapshot_
         || session_snapshot_->kind != RuntimeSessionKind::deuteros_amiga_title_stage
         || !deuteros_amiga_ || !deuteros_amiga_->title_stage_session()
@@ -24807,7 +24934,9 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                         if (!initial.accepted) waiting.error = initial.error;
                         else if (const auto stop = advance_deuteros_amiga_training_turn(
                             action_memory, deuteros_amiga_graphics_eon_compatibility_
-                                ? &deuteros_amiga_graphics_eon_compatibility_->checkpoint() : nullptr, initial)) {
+                                ? &deuteros_amiga_graphics_eon_compatibility_->checkpoint() : nullptr,
+                            selected_deuteros_research_disk(deuteros_amiga_.get(), deuteros_amiga_trackdisk_eon_compatibility_,
+                                deuteros_amiga_research_inserted_disk_), &deuteros_amiga_research_disk_prompt_, initial)) {
                             waiting = retain_deuteros_amiga_time_button_wait(
                                 initial, planar.checkpoint, action_memory);
                         } else {
@@ -24820,7 +24949,9 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                     if (graphics.accepted) {
                                         static_cast<void>(finish_deuteros_amiga_turn_expiry(graphics,
                                             deuteros_amiga_graphics_eon_compatibility_->checkpoint(),
-                                            action_memory));
+                                                action_memory, selected_deuteros_research_disk(deuteros_amiga_.get(),
+                                                    deuteros_amiga_trackdisk_eon_compatibility_, deuteros_amiga_research_inserted_disk_),
+                                                &deuteros_amiga_research_disk_prompt_));
                                         waiting = retain_deuteros_amiga_time_button_wait(
                                             initial, planar.checkpoint, action_memory);
                                     }
@@ -25293,6 +25424,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             }
             const auto commit_training_control_event = [&] {
                 *native_runtime_memory_ = std::move(memory);
+                if (deuteros_amiga_research_disk_prompt_)
+                    deuteros_amiga_research_disk_prompt_->prompt.memory_revision = native_runtime_memory_->revision();
                 deuteros_amiga_input_device_eon_compatibility_ = std::move(input_device);
                 deuteros_amiga_input_selection_eon_compatibility_ = std::move(selection_service);
                 advance_deuteros_amiga_title_planar_candidate();
@@ -26038,6 +26171,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         }
     }
     *native_runtime_memory_ = std::move(memory);
+    if (deuteros_amiga_research_disk_prompt_)
+        deuteros_amiga_research_disk_prompt_->prompt.memory_revision = native_runtime_memory_->revision();
     if (resumed_earth_city_gate) {
         deuteros_amiga_earth_city_input_gate_ = std::move(resumed_earth_city_gate);
         deuteros_amiga_earth_city_hover_.reset();
@@ -29345,6 +29480,10 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
         result.status=DeuterosAmigaVblankTickStatus::not_applicable;
         return result;
     }
+    if (deuteros_amiga_research_disk_prompt_ || deuteros_amiga_research_disk_match_) {
+        result.status = DeuterosAmigaVblankTickStatus::not_applicable;
+        return result;
+    }
     if(deuteros_amiga_vblank_registration_generation_!=expected_generation
         &&session_snapshot_->kind==RuntimeSessionKind::deuteros_amiga_title_stage
         &&deuteros_amiga_title_interrupt_generation_==expected_generation){
@@ -29391,6 +29530,8 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
                         if (const auto stop = advance_deuteros_amiga_training_turn(*native_runtime_memory_,
                             deuteros_amiga_graphics_eon_compatibility_
                                 ? &deuteros_amiga_graphics_eon_compatibility_->checkpoint() : nullptr,
+                            selected_deuteros_research_disk(deuteros_amiga_.get(), deuteros_amiga_trackdisk_eon_compatibility_,
+                                deuteros_amiga_research_inserted_disk_), &deuteros_amiga_research_disk_prompt_,
                             status, *deuteros_amiga_callback_action_wait_eon_)) {
                             training_queue_applied = true;
                             result.stop_before_address = *stop;
@@ -29404,7 +29545,10 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
                                 if (graphics.accepted) {
                                     const auto stop = deuteros_amiga_graphics_eon_compatibility_
                                         ? finish_deuteros_amiga_turn_expiry(graphics,
-                                            deuteros_amiga_graphics_eon_compatibility_->checkpoint(), next)
+                                            deuteros_amiga_graphics_eon_compatibility_->checkpoint(), next,
+                                            selected_deuteros_research_disk(deuteros_amiga_.get(),
+                                                deuteros_amiga_trackdisk_eon_compatibility_, deuteros_amiga_research_inserted_disk_),
+                                            &deuteros_amiga_research_disk_prompt_)
                                         : std::nullopt;
                                     *native_runtime_memory_ = std::move(next);
                                     training_queue_applied = true;
@@ -29567,6 +29711,8 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
             result.status=DeuterosAmigaVblankTickStatus::rejected;
             result.error=error.what();
         }
+        if (deuteros_amiga_research_disk_prompt_)
+            deuteros_amiga_research_disk_prompt_->prompt.memory_revision = native_runtime_memory_->revision();
         return result;
     }
     if(deuteros_amiga_vblank_registration_generation_!=expected_generation){
@@ -30425,6 +30571,28 @@ ReleaseRuntimeCoordinator::select_deuteros_amiga_inserted_disk(const AmigaDiskKi
     if(!active_||!deuteros_amiga_||!deuteros_amiga_->title_stage_session()
         ||(selected_disk!=AmigaDiskKind::dos&&selected_disk!=AmigaDiskKind::deuteros_data))
         return {false,"Deuteros disk selection requires an active session"};
+    if (deuteros_amiga_research_disk_prompt_) {
+        if (!native_runtime_memory_ || !active_runtime_generation_
+            || deuteros_amiga_research_disk_prompt_->prompt.generation != active_runtime_generation_)
+            return {false,"Deuteros Research disk prompt belongs to an inactive session"};
+        auto& pending = *deuteros_amiga_research_disk_prompt_;
+        if (pending.prompt.last_choice_sequence == std::numeric_limits<std::uint64_t>::max())
+            return {false,"Deuteros Research disk choice sequence exhausted"};
+        const auto& disk = selected_disk == AmigaDiskKind::deuteros_data
+            ? deuteros_amiga_->data_disk() : deuteros_amiga_->system_disk();
+        const auto admitted = DeuterosResearchMountedDiskEon::admit(disk.bytes(0, AmigaAdf::standard_size));
+        if (!admitted) return {false,"Deuteros Research selected disk is not admitted"};
+        auto choice = choose_deuteros_research_disk(pending.previous, pending.prompt,
+            pending.prompt.last_choice_sequence + 1U, *admitted, *native_runtime_memory_);
+        if (!choice.accepted) return {false,choice.error};
+        deuteros_amiga_research_inserted_disk_ = selected_disk;
+        if (choice.prompt) pending.prompt = *choice.prompt;
+        else {
+            deuteros_amiga_research_disk_match_ = choice.identity;
+            deuteros_amiga_research_disk_prompt_.reset();
+        }
+        return {true,{}};
+    }
     const auto current=deuteros_amiga_->title_stage_session()->main_stage_loop_graphics_plan();
     if(!current||(current->next_instruction_address!=0x219f8&&current->next_instruction_address!=0x21a02
         &&current->pending_read_instruction!=0x21a40))

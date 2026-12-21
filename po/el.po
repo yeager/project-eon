@@ -1144,6 +1144,9 @@ msgstr "Βάση"
 msgid "Landing on"
 msgstr "Προσγείωση σε"
 
+msgid "In transit to"
+msgstr "Καθ’ οδόν προς"
+
 msgid "y"
 msgstr "έ"
 

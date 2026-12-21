@@ -1145,6 +1145,9 @@ msgstr "Base"
 msgid "Landing on"
 msgstr "Landing on"
 
+msgid "In transit to"
+msgstr "In transit to"
+
 msgid "y"
 msgstr "y"
 

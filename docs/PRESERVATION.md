@@ -20113,6 +20113,17 @@ bridge verifies state three and its selected coordinates before $aebd.
 The target-order text and inline paths verify their own state-three
 conditions through $aecf. The nested object stream remains a boundary.
 
+The bounded state-three target-order adapter follows $aecf through the
+type-six celestial/Base stream, $aed8's status prefix, and $aede's
+transit and destination-category calls to $af0e. The saved state $03
+selects bank entry $113, at $12d6 (14 source bytes, followed by NUL),
+in English 2200AD4.BIN SHA-256
+`1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d`.
+The source executable SHA-256 is
+`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`.
+The EGA and MCGA tests exercise the connected stream with owned state.
+Other object templates and execution beyond $af0e remain unverified.
+
 The Amiga special Research copy loop follows $20c2c through ten
 source-checked calls, copying 1,920 bytes to owned display memory.
 The zero-adjustment post-copy path prepares the second $bd descriptor
@@ -20120,3 +20131,13 @@ at $416b4 and reaches $20c80. Other adjustments remain unverified.
 The bounded return follows $20e02 and $22bca, handles the supported
 numeric and prior-panel branches, and clears the 40-byte workspace.
 It stops before the interactive dispatcher at $23ef8.
+
+The special Research resume follows $23ef8 through the verified display
+and graphics-restoration calls to $37e18. The following disk-signature
+service reads the explicitly selected, hash-admitted ADF in place.
+The system and data signatures are $4452f018 and $8b632804 respectively.
+The host disk picker represents the $3881a mismatch prompt. Repeated
+wrong choices retain the prompt and a matching choice reaches $37d74.
+The source-bound disk test covers both originals and stale choices.
+The public gameplay route currently has no disk preselection, so the
+positive prompt route is covered by the policy test.

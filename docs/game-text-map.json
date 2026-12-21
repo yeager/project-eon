@@ -3,6 +3,7 @@
   "default_source_language": "en",
   "contract": "player-visible game text in Original and Modern",
   "entries": [
+    {"id":"millennium.dos.target-order.transit","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":4822,"source_size":14,"original_text":"In transit to ","catalog_msgid":"In transit to"},
     {"id":"millennium.dos.home-order.date-year","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":1940,"source_size":1,"original_text":"y","catalog_msgid":"y"},
     {"id":"millennium.dos.home-order.date-day","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":1944,"source_size":1,"original_text":"d","catalog_msgid":"d"},
     {"id":"millennium.dos.home-order.date-hour","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":1947,"source_size":1,"original_text":"h","catalog_msgid":"h"},

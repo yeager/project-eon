@@ -47,7 +47,7 @@ render_millennium_dos_home_order_status_prefix(std::span<const std::uint8_t> gam
         || word(cs, 0xda2a) != caller.si || caller.si < 4 || (caller.si - 4U) % 0x50U
         || (caller.si - 4U) / 0x50U >= 32 || byte(*pool, caller.si) != 6
         || word(*pool, caller.si + 0x1aU) != 14 || word(*pool, caller.si + 0x10U) != 45
-        || word(*pool, caller.si + 0x12U) != 0 || word(cs, 0x05ca) != caller.si + 0x10U
+        || word(*pool, caller.si + 0x12U) != 0 || word(cs, 0x05ca) != caller.si + 0x0aU
         || word(cs, 0x05cc) != *pool || byte(cs, 0x05c8) != 0) return out;
     // These are the only two streams admitted for this call. Verify the
     // table entries and every command/operand against the original bank.

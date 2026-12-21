@@ -205,8 +205,8 @@ class CatalogTests(unittest.TestCase):
     def test_game_text_map_covers_both_original_celestial_tables(self) -> None:
         document = json.loads((ROOT / "docs" / "game-text-map.json").read_text(encoding="utf-8"))
         entries = document["entries"]
-        self.assertEqual(len(entries), 299)
-        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 222)
+        self.assertEqual(len(entries), 300)
+        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 223)
         date_labels = [entry for entry in entries if entry["id"].startswith("millennium.dos.home-order.date-")
                        or entry["id"] == "millennium.dos.home-order.eta"]
         self.assertEqual([(entry["source_offset"], entry["source_size"], entry["original_text"])
@@ -214,6 +214,10 @@ class CatalogTests(unittest.TestCase):
                          [(0x794, 1, "y"), (0x798, 1, "d"), (0x79b, 1, "h"), (0x79e, 1, "m"),
                           (0x7ac, 4, "ETA:")])
         landing = next(entry for entry in entries if entry["id"] == "millennium.dos.home-order.landing")
+        transit = next(entry for entry in entries if entry["id"] == "millennium.dos.target-order.transit")
+        self.assertEqual((transit["source_leaf"], transit["source_offset"], transit["source_size"],
+                          transit["original_text"], transit["catalog_msgid"]),
+                         ("2200AD4.BIN", 0x12d6, 14, "In transit to ", "In transit to"))
         self.assertEqual((landing["source_leaf"], landing["source_offset"], landing["source_size"],
                           landing["original_text"], landing["catalog_msgid"]),
                          ("2200AD4.BIN", 0x131c, 11, "Landing on ", "Landing on"))

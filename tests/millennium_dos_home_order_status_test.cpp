@@ -36,7 +36,7 @@ int main(int argc, char** argv) {
         for (unsigned i = 0; i < bank->size(); ++i) put(text, i, (*bank)[i]);
         for (unsigned i = 0; i < driver.size(); ++i) put(video, i, driver[i]);
         word(cs, 0x112, 4); word(cs, 0x114, pool); word(cs, 0x116, text);
-        word(cs, 0xda2a, 4); word(cs, 0x05ca, 0x14); word(cs, 0x05cc, pool);
+        word(cs, 0xda2a, 4); word(cs, 0x05ca, 0x0e); word(cs, 0x05cc, pool);
         put(cs, 0x05c8, 0); put(cs, 0xda05, is_ega ? 4 : 1);
         put(pool, 4, 6); word(pool, 0x1e, 14);
         word(pool, 0x14, 45); word(pool, 0x16, 0);

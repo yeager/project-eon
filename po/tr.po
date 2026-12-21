@@ -1183,6 +1183,9 @@ msgstr "Üs"
 msgid "Landing on"
 msgstr "İniş hedefi"
 
+msgid "In transit to"
+msgstr "Şuraya gidiyor"
+
 msgid "y"
 msgstr "y"
 

@@ -1183,6 +1183,9 @@ msgstr "Basis"
 msgid "Landing on"
 msgstr "Landing op"
 
+msgid "In transit to"
+msgstr "Onderweg naar"
+
 msgid "y"
 msgstr "j"
 

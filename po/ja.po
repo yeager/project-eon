@@ -1133,6 +1133,9 @@ msgstr "基地"
 msgid "Landing on"
 msgstr "着陸先"
 
+msgid "In transit to"
+msgstr "移動先"
+
 msgid "y"
 msgstr "年"
 

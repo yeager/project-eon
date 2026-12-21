@@ -169,4 +169,20 @@ int main() {
     assert(is_millennium_dos_home_order_text_transition(target_inline_end, target_inline_return));
     invalid = target_inline_return; invalid.cx = 0x0e0e;
     assert(!is_millennium_dos_home_order_text_transition(target_inline_end, invalid));
+    auto target_object_return = target_inline_return;
+    target_object_return.next_instruction = 0xaed8;
+    assert(is_millennium_dos_home_order_text_transition(target_inline_return, target_object_return));
+    auto target_status_return = target_object_return;
+    target_status_return.next_instruction = 0xaede; target_status_return.ax = 0x6a;
+    assert(is_millennium_dos_home_order_text_transition(target_object_return, target_status_return));
+    invalid = target_status_return; invalid.ax = 0x6b;
+    assert(!is_millennium_dos_home_order_text_transition(target_object_return, invalid));
+    auto transit_return = target_status_return;
+    transit_return.next_instruction = 0xaee7; transit_return.ax = 0x113;
+    assert(is_millennium_dos_home_order_text_transition(target_status_return, transit_return));
+    auto target_category_return = transit_return;
+    target_category_return.next_instruction = 0xaf0e; target_category_return.ax = transit_return.cx & 0x3fU;
+    assert(is_millennium_dos_home_order_text_transition(transit_return, target_category_return));
+    invalid = target_category_return; invalid.ax ^= 1U;
+    assert(!is_millennium_dos_home_order_text_transition(transit_return, invalid));
 }

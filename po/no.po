@@ -1183,6 +1183,9 @@ msgstr "Base"
 msgid "Landing on"
 msgstr "Lander på"
 
+msgid "In transit to"
+msgstr "På vei til"
+
 msgid "y"
 msgstr "å"
 

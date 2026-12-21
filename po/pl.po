@@ -1182,6 +1182,9 @@ msgstr "Baza"
 msgid "Landing on"
 msgstr "Lądowanie na"
 
+msgid "In transit to"
+msgstr "W drodze do"
+
 msgid "y"
 msgstr "r"
 

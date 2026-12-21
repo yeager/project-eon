@@ -7190,6 +7190,11 @@ int main(int argc, char** argv) {
                 && screen == Screen::launching && selected == eon::Game::deuteros
                 && (event.key.key == SDLK_1 || event.key.key == SDLK_2)) {
                 const auto checkpoint = runtime.deuteros_amiga_title_dependency_chain_checkpoint();
+                if (checkpoint && checkpoint->native_research_disk_prompt) {
+                    static_cast<void>(runtime.select_deuteros_amiga_inserted_disk(
+                        event.key.key == SDLK_1 ? eon::AmigaDiskKind::dos : eon::AmigaDiskKind::deuteros_data));
+                    continue;
+                }
                 if (checkpoint && checkpoint->main_stage_loop_graphics
                     && checkpoint->main_stage_loop_graphics->pending_read_instruction == 0x21a40) {
                     static_cast<void>(runtime.select_deuteros_amiga_inserted_disk(
@@ -7493,6 +7498,10 @@ int main(int argc, char** argv) {
                     if (tick.status == eon::DeuterosAmigaVblankTickStatus::pending_audio_service) {
                         deuteros_vblank_accumulator_ns -= pal_vblank_period_ns;
                         deuteros_vblank_audio_blocked = true;
+                    }
+                    if (tick.status == eon::DeuterosAmigaVblankTickStatus::not_applicable) {
+                        deuteros_vblank_accumulator_ns = 0;
+                        deuteros_vblank_last_ns = now_ns;
                     }
                     active_deuteros_vblank_tick.emplace(current_generation,std::move(tick));
                     break;
@@ -9314,7 +9323,27 @@ int main(int argc, char** argv) {
                     if (!main_stage_frame)
                         draw_text(renderer, 64, 580, request.game ? tr("ESC: QUIT") : tr("ESC: BACK TO MENU"));
                     if (const auto checkpoint = runtime.deuteros_amiga_title_dependency_chain_checkpoint();
-                        checkpoint && checkpoint->main_stage_loop_graphics
+                        checkpoint && checkpoint->native_research_disk_prompt) {
+                        // Host disk selection stays separate from the recovered frame.
+                        // Resolve the original prompt labels through the same
+                        // admitted game-text catalog in both presentation modes.
+                        if (const auto title = runtime.deuteros_amiga_title_stage_boundary()) {
+                            const SDL_FRect disk_panel{56.0F, 580.0F, 520.0F, 82.0F};
+                            SDL_SetRenderDrawColor(renderer, 20, 32, 44, 255);
+                            SDL_RenderFillRect(renderer, &disk_panel);
+                            SDL_SetRenderDrawColor(renderer, 205, 225, 235, 255);
+                            draw_admitted_game_text(renderer, 64, 586, eon::Game::deuteros,
+                                eon::Platform::amiga, title->admitted_game_text, request.language,
+                                "Please Insert Deuteros");
+                            draw_admitted_game_text(renderer, 64, 602, eon::Game::deuteros,
+                                eon::Platform::amiga, title->admitted_game_text, request.language,
+                                "DATA Disk Into Drive DFO");
+                            draw_admitted_game_text(renderer, 64, 618, eon::Game::deuteros,
+                                eon::Platform::amiga, title->admitted_game_text, request.language,
+                                "Press Any Key When Ready.");
+                            draw_text(renderer, 64, 638, tr("1: DOS   2: DEUTEROS"));
+                        }
+                    } else if (checkpoint && checkpoint->main_stage_loop_graphics
                         && (checkpoint->main_stage_loop_graphics->next_instruction_address == 0x219f8
                             || checkpoint->main_stage_loop_graphics->next_instruction_address == 0x21a02
                             || checkpoint->main_stage_loop_graphics->pending_read_instruction == 0x21a40)) {

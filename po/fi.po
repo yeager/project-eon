@@ -1144,6 +1144,9 @@ msgstr "Tukikohta"
 msgid "Landing on"
 msgstr "Laskeutuu kohteeseen"
 
+msgid "In transit to"
+msgstr "Matkalla kohteeseen"
+
 msgid "y"
 msgstr "v"
 

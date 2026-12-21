@@ -14,6 +14,7 @@
 #include "deuteros_amiga_research_special_palette_test.hpp"
 #include "deuteros_amiga_research_special_selector_test.hpp"
 #include "deuteros_amiga_research_special_descriptor_test.hpp"
+#include "deuteros_amiga_research_disk_identity_test.hpp"
 #include "deuteros_amiga_research_descriptor_hit_test.hpp"
 #include "deuteros_amiga_research_descriptor_action_test.hpp"
 #include "deuteros_amiga_research_department_return_test.hpp"
@@ -4354,6 +4355,11 @@ static int test_deuteros_amiga_research_project_focused(const std::filesystem::p
             eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::big_endian, stage[index]});
     }
     if (!memory.apply(image).accepted) return 1;
+    if (test == 10) {
+        const auto data = media.borrow("99909db1e190be02e049084743af44f00e331be6bf2d97b4831ada5fe4c30b4a");
+        if (!data) return 77;
+        eon::test::check_deuteros_research_disk_identity(memory, *asset, *data);
+    }
     if (test == 10) eon::test::check_deuteros_research_special_descriptor(memory, true, true, true);
     else if (test == 9) eon::test::check_deuteros_research_special_descriptor(memory, true, true);
     else if (test == 8) eon::test::check_deuteros_research_special_descriptor(memory, true);

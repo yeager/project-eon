@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/deuteros_amiga_research_special_return_eon.hpp"
+#include "deuteros_amiga_research_special_resume_test.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -32,6 +33,7 @@ inline void check_deuteros_research_special_return(
         assert(result.stop_before_address == 0x23ef8 && result.numeric_rendered == (flag != 0)
             && result.prior_panel == flag && read(memory, 0x202bc, 2) == 6);
         for (unsigned i = 0; i < 10; ++i) assert(read(memory, 0x1c13cU + i * 4U, 4) == 0);
+        check_deuteros_research_special_resume(selector, result, graphics, memory);
     }
 }
 } // namespace eon::test

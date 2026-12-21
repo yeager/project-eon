@@ -1133,6 +1133,9 @@ msgstr "अड्डा"
 msgid "Landing on"
 msgstr "पर उतर रहा है"
 
+msgid "In transit to"
+msgstr "रास्ते में"
+
 msgid "y"
 msgstr "व"
 

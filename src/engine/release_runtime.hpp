@@ -11,6 +11,7 @@
 #include "launcher.hpp"
 #include "game_text_localization.hpp"
 #include "engine/deuteros_amiga_opening.hpp"
+#include "engine/deuteros_amiga_research_disk_prompt_eon.hpp"
 #include "engine/deuteros_amiga_scheduler_view_prefix_eon.hpp"
 #include "engine/deuteros_amiga_selected_view_frame_eon.hpp"
 #include "engine/deuteros_amiga_exec_compatibility_service.hpp"
@@ -279,6 +280,7 @@ struct DeuterosAmigaTitleStageBoundarySnapshot {
 // Copy-only diagnostics for the currently owned title dependency chain. It
 // reports only boundaries already reached by the title-stage session.
 struct DeuterosAmigaTitleDependencyChainCheckpoint {
+    std::optional<DeuterosResearchDiskPromptEon> native_research_disk_prompt;
     std::optional<DeuterosAmigaLanguagePromptEonCheckpoint> native_language_prompt;
     std::optional<DeuterosAmigaLanguageInputEonCheckpoint> native_language_input;
     std::optional<DeuterosAmigaPostLanguageDispatchEonCheckpoint> native_post_language_dispatch;
@@ -2836,6 +2838,9 @@ private:
     std::uint32_t deuteros_amiga_main_trackdisk_request_ = 0;
     std::optional<DeuterosAmigaOwnedDiskTransitionPlan> deuteros_amiga_disk_transition_;
     std::optional<AmigaDiskKind> deuteros_amiga_inserted_disk_;
+    std::optional<AmigaDiskKind> deuteros_amiga_research_inserted_disk_;
+    std::optional<DeuterosResearchDiskPromptSessionEon> deuteros_amiga_research_disk_prompt_;
+    std::optional<DeuterosResearchDiskIdentityEon> deuteros_amiga_research_disk_match_;
     std::optional<DeuterosAmigaTitleServiceSetupLocalPlan> deuteros_amiga_title_service_setup_plan_;
     std::optional<DeuterosAmigaTitleSecondServiceLocalPlan> deuteros_amiga_title_second_service_plan_;
     std::optional<DeuterosAmigaTitleThirdServiceLocalPlan> deuteros_amiga_title_third_service_plan_;

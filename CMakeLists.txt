@@ -807,6 +807,8 @@ if(BUILD_TESTING)
         tests/deuteros_amiga_research_special_copy_loop_test.hpp
         tests/deuteros_amiga_research_special_post_copy_test.hpp
         tests/deuteros_amiga_research_special_return_test.hpp
+        tests/deuteros_amiga_research_special_resume_test.hpp
+        tests/deuteros_amiga_research_disk_identity_test.hpp
         tests/millennium_dos_title_runtime_test.cpp
         tests/millennium_dos_post_gx_mode_check_test.cpp
         tests/millennium_dos_post_gx_video_setup_test.cpp
@@ -1500,7 +1502,7 @@ if(BUILD_TESTING)
             target_sources(eon-millennium-${eon_map_test_name}-tests PRIVATE
                 src/engine/millennium_dos_int93_text_session.cpp src/data/millennium_dos_text_driver.cpp)
         endif()
-        if(eon_map_test STREQUAL "home_order_text_presentation" OR eon_map_test STREQUAL "home_order_text_render"
+        if(eon_map_test STREQUAL "target_order_text" OR eon_map_test STREQUAL "home_order_text_presentation" OR eon_map_test STREQUAL "home_order_text_render"
             OR eon_map_test STREQUAL "home_order_status" OR eon_map_test STREQUAL "home_order_category"
             OR eon_map_test STREQUAL "home_order_date" OR eon_map_test STREQUAL "home_order_eta"
             OR eon_map_test STREQUAL "home_order_eta_tail" OR eon_map_test STREQUAL "home_order_return")

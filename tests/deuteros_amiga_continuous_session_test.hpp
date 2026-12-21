@@ -94,6 +94,20 @@ inline void check_deuteros_amiga_continuous_session(RuntimeHost& host) {
     }
     if (!state || !state->native_research_entry)
         throw std::runtime_error("Deuteros continuous Research entry unavailable");
+    // The title disk picker must not accept gameplay selections when no
+    // Research disk prompt is pending. Exercise the public controller with
+    // both real disk choices without supplying any emulated input.
+    const auto disk_boundary_memory = host.native_runtime_memory_checkpoint();
+    if (!disk_boundary_memory || state->native_research_disk_prompt)
+        throw std::runtime_error("Deuteros continuous unexpected Research disk prompt");
+    for (const auto disk : {AmigaDiskKind::dos, AmigaDiskKind::deuteros_data}) {
+        const auto choice = host.select_deuteros_amiga_inserted_disk(disk);
+        const auto after = host.native_runtime_memory_checkpoint();
+        const auto current = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (choice.accepted || !after || after->applied_batch_count != disk_boundary_memory->applied_batch_count
+            || after->checksum != disk_boundary_memory->checksum || !current || current->native_research_disk_prompt)
+            throw std::runtime_error("Deuteros continuous disk choice escaped the gameplay prompt boundary");
+    }
     const auto research_generation = state->native_research_entry->generation;
     send(Kind::mouse_button_up, 64, 136);
     send(Kind::mouse_motion, 266, 60);
