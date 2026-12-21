@@ -1236,3 +1236,6 @@ msgstr "αριστερό πλήκτρο / διάστημα"
 
 msgid "Vacant"
 msgstr "Κενό"
+
+msgid "Tracking:"
+msgstr "Παρακολούθηση:"

@@ -1276,3 +1276,6 @@ msgstr "vänsterknapp / mellanslag"
 
 msgid "Vacant"
 msgstr "Ledig"
+
+msgid "Tracking:"
+msgstr "Spårning:"

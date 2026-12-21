@@ -1225,3 +1225,6 @@ msgstr "बायाँ बटन / स्पेस"
 
 msgid "Vacant"
 msgstr "खाली"
+
+msgid "Tracking:"
+msgstr "निगरानी:"

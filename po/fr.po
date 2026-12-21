@@ -1237,3 +1237,6 @@ msgstr "bouton gauche / espace"
 
 msgid "Vacant"
 msgstr "Libre"
+
+msgid "Tracking:"
+msgstr "Suivi :"

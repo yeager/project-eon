@@ -1237,3 +1237,6 @@ msgstr "linke Taste / Leertaste"
 
 msgid "Vacant"
 msgstr "Frei"
+
+msgid "Tracking:"
+msgstr "Verfolgung:"

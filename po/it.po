@@ -1237,3 +1237,6 @@ msgstr "tasto sinistro / spazio"
 
 msgid "Vacant"
 msgstr "Libero"
+
+msgid "Tracking:"
+msgstr "Tracciamento:"

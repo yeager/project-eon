@@ -1276,3 +1276,6 @@ msgstr "botão esquerdo / espaço"
 
 msgid "Vacant"
 msgstr "Vago"
+
+msgid "Tracking:"
+msgstr "Rastreamento:"

@@ -79,6 +79,7 @@ private:
     friend class AtariStartupNumericProjection;
     friend class AtariStartupClockSeedProjection;
     friend class AtariStartupMapToCursorProjection;
+    friend class AtariStartupCursorEnableProjection;
 #ifdef EON_ATARI_RAM_TEST_CLOCK
     friend class AtariStartupTestClock;
 #endif
@@ -167,6 +168,7 @@ private:
     bool startup_first_text_projected_ = false;
     bool startup_score_dispatch_projected_ = false, startup_score_projected_ = false;
     bool startup_text_prelude_projected_ = false;
+    bool startup_cursor_enabled_ = false;
     unsigned startup_map_blocks_completed_ = 0;
 };
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/deuteros_atari_game_ram_vbl.hpp"
+#include "engine/deuteros_atari_startup_pre_vbl.hpp"
 #include "engine/deuteros_atari_startup_text_commands.hpp"
 
 namespace eon {
@@ -28,6 +29,7 @@ public:
             || !ram.read(0x16e4e,0x20) || !ram.read(0x178f6,1)
             || !ram.read(0x17904,8)) return false;
         auto next=ram;
+        if(!AtariStartupCursorEnableProjection::project(next)) return false;
         const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
             if(a>next.bytes_.size() || n>next.bytes_.size()-a
                 || to_hex(sha256(std::span(next.bytes_).subspan(a,n)))!=hash) return false;

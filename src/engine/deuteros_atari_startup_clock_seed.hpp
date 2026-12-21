@@ -28,22 +28,20 @@ public:
         };
         // The resident loader's observed initial $25e4 is zero. Its
         // bytes are hash checked at the source boundary before admission.
-        // The post-wait $b000 entry carries D0=1 into $170fe. Earlier
-        // $18582 enables the cursor. Materialize these bounded preamble
-        // writes before the map's signed random table can read them.
+        // The post-wait $b000 entry carries D0=1 into $170fe.
+        // $18582 already enabled the cursor before $171a2.
+        if(!next.startup_cursor_enabled_ || !next.read(0x17fd4,1)
+            || next.bytes_[0x17fd4]!=1) return std::nullopt;
         if(!admit(0xb000,6,"79da46bec38cb5f839ef21a818d9776694ac5c6f051931f94c0a0ec4864a929b")
             || !admit(0x170fe,8,"f473e377356b5feb38de7c8ab8a8583a7ec3b3814bf749c4b299556a97dd58da")
             || !admit(0x170f4,2,"96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7")
-            || !admit(0x18582,0x0c,"f13391e70e04ca18bc450e9315fa00b5f11702e79b384225de5e72c527a74ecf")
-            || !admit(0x17fd3,0x12,"397ee08fb7b0c09c871e818a912dae65f582cfd0925f45b6c750739ec59ee3c2")
+            || !admit(0x17fd3,0x12,"e275aacdb2dba29e660ded6d9a23ab9bc36cf3d572134790d0845f5aa74960a2")
             || !admit(0x17fc2,2,"dd1e2826c0124a6d4f7397a5a71f633928926c0608b62fb9e615ba778acc39ff")
             || !admit(0x17fc8,2,"f66d0942831c3fc3a5d7b1399bc2f9027f95f8d735ae2a78f2240c7cefde526b")
             || !admit(0x25e4,4,"df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119")
-            || next.long_at(0x17100)!=0x170f4 || next.long_at(0x18586)!=0x17fd4)
+            || next.long_at(0x17100)!=0x170f4)
             return std::nullopt;
         next.word_at(next.long_at(0x17100),1);
-        const std::array<std::uint8_t,1> enabled{next.bytes_[0x18585]};
-        next.store(0x17fd4,enabled);
         if(next.word(0x170f4)!=1 || next.bytes_[0x17fd4]!=1
             || to_hex(sha256(*next.read(0x17fd3,0x12)))!=
                 "e275aacdb2dba29e660ded6d9a23ab9bc36cf3d572134790d0845f5aa74960a2"

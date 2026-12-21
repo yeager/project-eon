@@ -10,7 +10,7 @@ namespace eon::test {
 
 // Start with the live Time wait after allocating both teams and selecting
 // project 6 in Research. No game state is written by this test.
-inline void check_deuteros_amiga_production_order_host(RuntimeHost& host) {
+inline void check_deuteros_amiga_production_order_host(RuntimeHost& host, bool interrupt_active = false) {
     // Independently step the $41c98–$41cf0 destination pointer.
     for (std::uint32_t row = 0; row < 48; ++row) {
         std::uint32_t destination = 0x6e8U + row * 0x28U;
@@ -119,6 +119,47 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host) {
     const auto time = host.deuteros_amiga_title_dependency_chain_checkpoint();
     if (!time || !time->native_callback_action_wait || time->native_production_entry)
         throw std::runtime_error("Production order Time reentry unavailable");
+    if (interrupt_active) {
+        // Stop at the first saved progress level, before unit completion.
+        for (unsigned turn = 0; turn < 300 && (word(0x19dc8) >> 8U) < 2; ++turn) {
+            for (unsigned pulse = 0; pulse < 64; ++pulse) {
+                const auto tick = host.tick_deuteros_amiga_vblank(generation);
+                if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                    throw std::runtime_error("Production interruption VBL: " + tick.error);
+            }
+            if ((word(0x19dc8) >> 8U) < 2) {
+                send(Kind::mouse_button_up, 32, 24);
+                send(Kind::mouse_motion, 32, 24);
+                send(Kind::mouse_button_down, 32, 24);
+                send(Kind::mouse_button_up, 32, 24);
+                send(Kind::mouse_motion, 32, 24);
+                send(Kind::mouse_button_down, 32, 24);
+            }
+        }
+        const auto progress = word(0x19dc8) >> 8U;
+        if (progress != 2 || (word(0x19dc8) & 0xffU) != 6)
+            throw std::runtime_error("Production interruption did not reach level two");
+        send(Kind::mouse_button_up, 32, 24);
+        for (unsigned click = 0; click < 2; ++click) {
+            send(Kind::mouse_motion, 8, 64);
+            send(Kind::mouse_button_down, 8, 64);
+            send(Kind::mouse_button_up, 8, 64);
+        }
+        send(Kind::mouse_motion, 32, 96);
+        send(Kind::mouse_button_down, 32, 96);
+        send(Kind::mouse_button_up, 32, 96);
+        const auto bays = (word(0x19d2c) << 16U) | word(0x19d2e);
+        unsigned bay = 0;
+        while (bay < 4 && word(bays + 2U * bay)) ++bay;
+        if (bay == 4) throw std::runtime_error("Production interruption has no free bay");
+        send(Kind::mouse_motion, 160, 157);
+        send(Kind::mouse_button_down, 160, 157);
+        if (word(0x19dc6) || (word(0x19dc8) & 0xffU) || word(bays + 2U * bay) != 2
+            || ((word(0x19dee) >> 8U) & 15U) != progress || (word(0x19daa) & 0xffU) != initial_counter)
+            throw std::runtime_error("Production interruption did not save progress and return the team");
+        send(Kind::mouse_button_up, 160, 157);
+        return;
+    }
     bool advanced = false, produced = false;
     std::map<std::uint32_t, unsigned> stops;
     unsigned clock_status = 0;

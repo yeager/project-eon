@@ -155,6 +155,7 @@
 #include "engine/millennium_dos_base_view_entry.hpp"
 #include "engine/millennium_dos_base_status_entry.hpp"
 #include "engine/millennium_dos_base_status_position.hpp"
+#include "engine/millennium_dos_base_status_graphics.hpp"
 #include "engine/millennium_dos_base_empty_slot_render.hpp"
 #include "engine/millennium_dos_base_view_return.hpp"
 #include "engine/millennium_dos_empty_base_slot_click.hpp"
@@ -5655,6 +5656,10 @@ ReleaseRuntimeCoordinator::millennium_dos_f4_label_presentation() const {
         && millennium_dos_research_presentation_->generation == sequence->generation)
         return millennium_dos_research_presentation_;
     if (sequence->cx == 0x7521 && sequence->map_navigation && millennium_dos_research_presentation_
+        && millennium_dos_research_presentation_->generation == sequence->generation)
+        return millennium_dos_research_presentation_;
+    if (sequence->map_navigation && sequence->cx == 0x85d4
+        && sequence->next_instruction == 0xa265 && millennium_dos_research_presentation_
         && millennium_dos_research_presentation_->generation == sequence->generation)
         return millennium_dos_research_presentation_;
     if (sequence->map_navigation && sequence->cx == 0x8528
@@ -19483,7 +19488,35 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             && process->post_gx_sequence->cx == 0x85d4
                             && process->post_gx_sequence->next_instruction == 0x85f9
                             && !process->post_gx_sequence->next_target) {
-                            // $8600 calls $a248, which draws the status graphics.
+                            if (!native_runtime_memory_ || !active_media_ || !millennium_dos_
+                                || !process->startup_allocations_eon_checkpoint
+                                || !process->startup_allocations_eon_checkpoint->mode_file_int93_vector_installed_by_eon
+                                || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                result.error = "Base status heading lacks owned services"; return result;
+                            }
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto bank = active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !bank || !driver) { result.error = "Base status heading lacks admitted media"; return result; }
+                            auto rendered = render_millennium_dos_base_status_heading(*game, *bank, *driver,
+                                *native_runtime_memory_, *millennium_dos_virtual_vga_eon_compatibility_,
+                                text.mode_file_int93_handler_segment, *process->post_gx_sequence, millennium_dos_->admitted_game_text);
+                            if (!rendered.accepted || !rendered.memory || !rendered.vga || !rendered.presentation) {
+                                result.error = rendered.error; return result;
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(rendered.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(*rendered.memory);
+                            *millennium_dos_virtual_vga_eon_compatibility_ = std::move(*rendered.vga);
+                            millennium_dos_research_presentation_ = std::move(*rendered.presentation);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->cx == 0x85d4
+                            && process->post_gx_sequence->next_instruction == 0xa265
+                            && !process->post_gx_sequence->next_target) {
+                            // Remaining $a265 colour and numeric calls are not yet owned.
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0x76e8
@@ -26721,7 +26754,48 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                                                 positioned, deuteros_amiga_graphics_eon_compatibility_->checkpoint(), memory);
                                                                             if (next_field.accepted) {
                                                                                 deuteros_amiga_production_status_next_field_ = next_field;
-                                                                                if (next_field.table_index == 0x101 && next_field.stream == 0x1d790) {
+                                                                                if (next_field.table_index == 0x106) {
+                                                                                    const auto graphics = deuteros_amiga_graphics_eon_compatibility_->checkpoint();
+                                                                                    const auto known = advance_deuteros_amiga_production_status_known_text(
+                                                                                        next_field, positioned, graphics, memory);
+                                                                                    if (!known.accepted) result.title_hit_selection_boundary = known.error;
+                                                                                    else {
+                                                                                        deuteros_amiga_production_status_known_text_ = known;
+                                                                                        const auto drawn = advance_deuteros_amiga_production_status_progress_graphics(known, graphics, memory);
+                                                                                        if (!drawn.accepted) result.title_hit_selection_boundary = drawn.error;
+                                                                                        else {
+                                                                                            const auto layout = advance_deuteros_amiga_production_status_progress_layout(known, drawn, memory);
+                                                                                            if (!layout.accepted) result.title_hit_selection_boundary = layout.error;
+                                                                                            else if (layout.stop_before_address != 0x24d76)
+                                                                                                result.title_hit_selection_boundary = "Production entry progress layout is outside the indexed branch";
+                                                                                            else {
+                                                                                                deuteros_amiga_production_status_layout_ = layout;
+                                                                                                const auto pixels = advance_deuteros_amiga_production_indexed_layout_graphics(layout, graphics, memory);
+                                                                                                if (!pixels.accepted) result.title_hit_selection_boundary = pixels.error;
+                                                                                                else {
+                                                                                                    deuteros_amiga_production_status_layout_graphics_ = pixels;
+                                                                                                    const auto returned = advance_deuteros_amiga_production_indexed_layout_return(pixels, graphics, memory);
+                                                                                                    if (!returned.accepted) result.title_hit_selection_boundary = returned.error;
+                                                                                                    else {
+                                                                                                        deuteros_amiga_production_status_layout_return_ = returned;
+                                                                                                        const auto named = project_production_named_team(returned, graphics, memory);
+                                                                                                        if (!named.accepted) result.title_hit_selection_boundary = named.error;
+                                                                                                        else {
+                                                                                                            const auto gate = advance_production_entry_return(entry, third, returned, graphics, memory, &named);
+                                                                                                            if (!gate.accepted) result.title_hit_selection_boundary = gate.error;
+                                                                                                            else {
+                                                                                                                earth_city_input_gate = gate;
+                                                                                                                deuteros_amiga_callback_action_wait_eon_.reset();
+                                                                                                                deuteros_amiga_callback_action_return_eon_.reset();
+                                                                                                                deuteros_amiga_callback_action_resume_eon_.reset();
+                                                                                                            }
+                                                                                                        }
+                                                                                                    }
+                                                                                                }
+                                                                                            }
+                                                                                        }
+                                                                                    }
+                                                                                } else if (next_field.table_index == 0x101 && next_field.stream == 0x1d790) {
                                                                                     const auto known = advance_deuteros_amiga_production_status_known_text(
                                                                                         next_field, positioned, deuteros_amiga_graphics_eon_compatibility_->checkpoint(), memory);
                                                                                     if (known.accepted) deuteros_amiga_production_status_known_text_ = known;

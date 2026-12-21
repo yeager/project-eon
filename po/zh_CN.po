@@ -1264,3 +1264,6 @@ msgstr "左键 / 空格"
 
 msgid "Vacant"
 msgstr "空闲"
+
+msgid "Tracking:"
+msgstr "追踪："

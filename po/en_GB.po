@@ -1237,3 +1237,6 @@ msgstr "left button / space"
 
 msgid "Vacant"
 msgstr "Vacant"
+
+msgid "Tracking:"
+msgstr "Tracking:"

@@ -10,6 +10,9 @@ namespace {
 
 constexpr std::array definitions{
     GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.base-status.tracking", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x0c9f, 9,
+        "TRACKING:", "Tracking:"},
+    GameTextDefinition{Game::millennium, Platform::dos,
         "millennium.dos.resource-warning.present-output", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x1167, 17,
         "Present output of", "Present output of"},
     GameTextDefinition{Game::millennium, Platform::dos,

@@ -1275,3 +1275,6 @@ msgstr "sol düğme / boşluk"
 
 msgid "Vacant"
 msgstr "Boş"
+
+msgid "Tracking:"
+msgstr "Takip:"

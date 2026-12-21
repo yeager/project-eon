@@ -1275,3 +1275,6 @@ msgstr "linkerknop / spatie"
 
 msgid "Vacant"
 msgstr "Vrij"
+
+msgid "Tracking:"
+msgstr "Volgen:"

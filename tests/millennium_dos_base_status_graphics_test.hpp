@@ -1,0 +1,77 @@
+#pragma once
+
+#include "engine/millennium_dos_base_status_graphics.hpp"
+#include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
+#include <cassert>
+#include <stdexcept>
+
+inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_t> game,
+    std::span<const std::uint8_t> bank, std::span<const std::uint8_t> driver,
+    std::span<const std::uint8_t> title, std::span<const std::uint8_t> video_driver) {
+    using namespace eon;
+    constexpr std::uint16_t cs = 0x4000, bs = 0x5000, ds = 0x6000;
+    constexpr std::uint64_t generation = 1;
+    MillenniumDosVideoDriverEonCheckpoint video;
+    video.provenance = MillenniumDosVideoDriverEonProvenance::eon_explicit_profile_preference;
+    video.driver_kind = MillenniumDosVideoDriverKind::ega640;
+    video.load_segment = video.vector_segment = 0x2300;
+    video.admitted_byte_count = video_driver.size();
+    video.exact_leaf_hash_admitted = video.driver_bytes_loaded = video.eon_owned_vector_installed = true;
+    video.video_mode_request.mode = 0x0e; video.video_mode_request.width = 640; video.video_mode_request.height = 200;
+    MillenniumDosVideoFunctionZeroEonCompatibilityService pending(video_driver, video.provenance,
+        video.driver_kind, generation, 0x2300);
+    MillenniumDosVirtualVgaEonCompatibilityService vga(generation,
+        MillenniumDosVirtualVgaEonStartupContract::eon_host_initial_text_mode_03);
+    assert(vga.execute_function_zero(video_driver, title, video, pending.checkpoint()).accepted);
+    assert(vga.execute_ega_unaligned_bit_mask_write(video_driver, generation, 0x0adc, 0xff).accepted);
+    NativeRuntimeMemory memory;
+    NativeRuntimeEffectBatch setup{"base-status-graphics-fixture", true, {}};
+    const auto put = [&](NativeRuntimeLocation loc, std::uint8_t value) {
+        setup.effects.push_back({setup.effects.size() + 1U, loc, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian, value});
+    };
+    const auto byte = [&](std::uint16_t seg, unsigned at, std::uint8_t value) {
+        put({NativeRuntimeAddressSpace::dos_segmented, seg, at}, value);
+    };
+    const auto word = [&](std::uint16_t seg, unsigned at, std::uint16_t value) {
+        byte(seg, at, static_cast<std::uint8_t>(value)); byte(seg, at + 1U, static_cast<std::uint8_t>(value >> 8U));
+    };
+    for (unsigned i = 0; i < game.size(); ++i) byte(cs, 0x100U + i, game[i]);
+    for (unsigned i = 0; i < bank.size(); ++i) byte(bs, i, bank[i]);
+    for (unsigned i = 0; i < driver.size(); ++i) byte(ds, i, driver[i]);
+    assert(memory.apply(setup).accepted);
+    setup = {"base-status-graphics-fixture-state", true, {}};
+    word(cs, 0x0116, bs); word(cs, 0x0107, 0xa000); word(cs, 0xda20, 0x12cc);
+    word(cs, 0x75a6, 0x30cf); byte(cs, 0x75a8, 3); byte(cs, 0x07d8, 0); byte(cs, 0x12e6, 1);
+    byte(cs, 0xda05, 4);
+    word(0, 0x024c, 0); word(0, 0x024e, ds);
+    for (unsigned p = 0; p < 4; ++p) for (unsigned row = 0; row < 8; ++row)
+        for (unsigned col = 0; col < 18; ++col)
+            put({NativeRuntimeAddressSpace::ega_planar, static_cast<std::uint16_t>(p),
+                (168U + row) * 80U + 26U + col}, 0);
+    assert(memory.apply(setup).accepted);
+    const auto definitions = game_text_definitions();
+    const auto def = std::ranges::find_if(definitions, [](const auto& d) {
+        return d.id == "millennium.dos.base-status.tracking";
+    });
+    assert(def != definitions.end());
+    const AdmittedGameText token{std::string(def->id), std::string(def->original_text),
+        std::string(def->canonical_english), std::string(def->source_leaf), std::string(def->source_sha256),
+        def->source_offset, def->source_size, std::string(def->source_language)};
+    MillenniumDosPostGxSequenceCheckpoint prior;
+    prior.generation = generation; prior.game_segment = cs; prior.eon_owned = true;
+    prior.map_navigation = true; prior.cx = 0x85d4; prior.ax = 0x72; prior.next_instruction = 0x85f9;
+    const auto result = render_millennium_dos_base_status_heading(game, bank, driver, memory, vga, ds, prior,
+        std::span<const AdmittedGameText>(&token, 1));
+    if (!result.accepted) throw std::runtime_error(result.error);
+    assert(result.accepted && result.memory && result.vga && result.presentation
+        && result.checkpoint.next_instruction == 0xa265 && result.checkpoint.ax == 0xc8);
+    assert(result.presentation->selected_text.size() == 1
+        && result.presentation->selected_text[0].text.id == token.id);
+    assert(result.memory->read_dos_owned_byte(cs, 0x05cc) == 0);
+    assert(result.memory->read_dos_owned_byte(cs, 0x05cd) == 0x50);
+    auto detached = prior; ++detached.cx;
+    assert(!render_millennium_dos_base_status_heading(game, bank, driver, memory, vga, ds, detached,
+        std::span<const AdmittedGameText>(&token, 1)).accepted);
+    assert(!render_millennium_dos_base_status_heading(game, bank, driver, memory, vga, ds, prior, {}).accepted);
+}

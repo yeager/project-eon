@@ -1236,3 +1236,6 @@ msgstr "vasen painike / välilyönti"
 
 msgid "Vacant"
 msgstr "Vapaa"
+
+msgid "Tracking:"
+msgstr "Seuranta:"

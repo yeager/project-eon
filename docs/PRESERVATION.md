@@ -20948,6 +20948,19 @@ Four independent M68000 cases check the guarded paths and saved-under
 restoration. The projection stops before RTS and is not yet wired into
 the live VBL callback.
 
+### Deuteros Amiga active Production team return
+
+The $25074 team-return branch moves the selected team to the first free
+planetary bay. The $24e16 service stores the progress byte in the selected
+project's packed nibble and clears the active project byte. The bounded
+projection admits project 6 at progress 1–3. The $25074..$250ca and
+$24e16..$24e60 source spans have SHA-256
+`737618ac3f4a9e598fd7bf678a33f8a0244d3de768f1e91bc26342105efb3141`
+and `2cadb6602b86b6237bfa84a02a67a7621f951dc6ff17344de93d60bc649904eb`.
+The separate real-media test advances Time to progress 2, returns the team
+through Production and checks the packed progress and bay. Resuming the
+partially completed order remains outside this admitted path.
+
 ### Deuteros Amiga Research reentry
 
 The completed orbital descriptor can return to the title selector after
@@ -20986,3 +20999,14 @@ open. The focused test uses an explicit owned icon-return fixture.
 - Runtime [$85e8,$85f9), file offset 0x84e8, SHA-256 3a06fd0145d8ad815a695f15a69fd20fde6f7fb5328f72570b35f5bedddb35b9.
 - Runtime [$05f1,$0652), file offset 0x04f1, SHA-256 69bfa19d916fd28942f3c3f5acd5207f8a4c8c1482769b7efeb76a74249e6b9d.
 - Runtime [$073c,$077e), file offset 0x063c, SHA-256 8acba2044159334a7b91800bc6e37de6cfeaceacbf1fae8cb98c51e9d51c54e5.
+
+### Millennium DOS base status heading
+
+The $8600 call reaches $a248. Its first $0666 call draws bank index $c8.
+The bounded EGA path returns at $a265 after the heading. The subsequent
+background, position and numeric fields remain unowned. The test uses an
+explicit owned icon/position return and a virtual EGA session.
+
+- 2200AD.EXE [$a248,$a265), file offset 0xa148, SHA-256 f88ecfcfca72500834707d179587f09e80cab28c2e835bcbaffed78613d15304.
+- 2200AD.EXE [$85f9,$8603), file offset 0x84f9, SHA-256 2b00f162e04b38962efe166938b7d359547291e523f70e6a577b81d0be7ee580.
+- 2200AD4.BIN [$0c98,$0cad), file offset 0x0c98, SHA-256 3bb726291af0210e5f402bb210860568da179860765f049776b8bb907707c304.

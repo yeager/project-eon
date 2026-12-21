@@ -1274,3 +1274,6 @@ msgstr "lewy przycisk / spacja"
 
 msgid "Vacant"
 msgstr "Wolne"
+
+msgid "Tracking:"
+msgstr "Śledzenie:"

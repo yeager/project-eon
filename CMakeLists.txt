@@ -1641,6 +1641,13 @@ if(BUILD_TESTING)
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
             SKIP_RETURN_CODE 77
             TIMEOUT 360)
+        add_test(NAME deuteros-amiga-production-interrupt-real-media
+            COMMAND eon-native-tests --deuteros-amiga-production-interrupt
+                "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(deuteros-amiga-production-interrupt-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 360)
         add_test(NAME deuteros-amiga-second-queue-real-media
             COMMAND eon-native-tests --deuteros-amiga-second-queue
                 "${EON_DIRECT_DATA_DIR}")

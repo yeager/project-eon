@@ -1275,3 +1275,6 @@ msgstr "venstre knapp / mellomrom"
 
 msgid "Vacant"
 msgstr "Ledig"
+
+msgid "Tracking:"
+msgstr "Sporing:"

@@ -1237,3 +1237,6 @@ msgstr "botón izquierdo / espacio"
 
 msgid "Vacant"
 msgstr "Vacante"
+
+msgid "Tracking:"
+msgstr "Seguimiento:"

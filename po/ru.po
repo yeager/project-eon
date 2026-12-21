@@ -1263,3 +1263,6 @@ msgstr "левая кнопка / пробел"
 
 msgid "Vacant"
 msgstr "Свободно"
+
+msgid "Tracking:"
+msgstr "Отслеживание:"

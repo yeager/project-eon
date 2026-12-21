@@ -1225,3 +1225,6 @@ msgstr "الزر الأيسر / المسافة"
 
 msgid "Vacant"
 msgstr "شاغر"
+
+msgid "Tracking:"
+msgstr "التتبع:"

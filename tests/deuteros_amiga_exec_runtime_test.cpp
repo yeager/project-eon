@@ -187,7 +187,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
     const bool training_only = false, const bool research_only = false, const bool production_only = false,
     const bool slot_six_only = false, const bool time_button_only = false, const bool continuous_only = false,
     const bool research_reentry = false, const bool second_queue_only = false,
-    const bool production_order_only = false) {
+    const bool production_order_only = false, const bool production_interrupt_only = false) {
     const auto releases = eon::find_release_archives(root);
     const auto release = std::ranges::find_if(releases, [](const auto& item) {
         return item.game == eon::Game::deuteros
@@ -2969,7 +2969,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
         if (continuous_only) {
             if (production_order_only) {
                 eon::test::check_deuteros_amiga_continuous_session(host, true);
-                eon::test::check_deuteros_amiga_production_order_host(host);
+                eon::test::check_deuteros_amiga_production_order_host(host, production_interrupt_only);
                 return 0;
             }
             if (second_queue_only) {
@@ -4434,6 +4434,11 @@ int test_deuteros_amiga_second_queue_local(const std::filesystem::path& root) {
 
 int test_deuteros_amiga_production_order(const std::filesystem::path& root) {
     return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, false, true, false, false, true);
+}
+
+int test_deuteros_amiga_production_interrupt(const std::filesystem::path& root) {
+    return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, false,
+        true, false, false, true, true);
 }
 
 int test_deuteros_amiga_research_reentry(const std::filesystem::path& root) {

@@ -1225,3 +1225,6 @@ msgstr "左ボタン / スペース"
 
 msgid "Vacant"
 msgstr "空き"
+
+msgid "Tracking:"
+msgstr "追跡:"

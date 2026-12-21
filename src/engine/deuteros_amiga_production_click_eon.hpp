@@ -95,9 +95,11 @@ advance_deuteros_amiga_production_click(
         // $25074 moves the selected team to the first free of four planet
         // slots. Admit the first two generated teams and the clear $24e16 branch.
         const auto bays = read(next, 0x19d2c, 4), kind = read(next, 0x19d48, 1);
+        const auto project = read(next, 0x19dc9, 1), progress = read(next, 0x19dc8, 1);
         const auto record = 0x197c2U + (*team - 1U) * 8U;
         if (bays != 0x19e0a || !kind
-            || read(next, record, 2) != 0x4101U + *team || read(next, 0x19dc9, 1) != 0
+            || read(next, record, 2) != 0x4101U + *team || !project || !progress
+            || (*project && (*project != 6 || !*progress || *progress > 3))
             || !matches(next, 0x25074, 0x56, "737618ac3f4a9e598fd7bf678a33f8a0244d3de768f1e91bc26342105efb3141")
             || !matches(next, 0x38f7c, 0x5a, "23dead3665c87f408e1bd2a9d7d0a63da3e806cc4b7087de8344d7d020375275")
             || !matches(next, 0x24e16, 0x4a, "2cadb6602b86b6237bfa84a02a67a7621f951dc6ff17344de93d60bc649904eb"))
@@ -109,12 +111,25 @@ advance_deuteros_amiga_production_click(
             if (!*value) { slot = *bays + i * 2U; break; }
         }
         if (!slot) return fail("Production bay is full");
-        const auto moved = next.apply({"deuteros-production-team-transfer-"
+        NativeRuntimeEffectBatch transfer{"deuteros-production-team-transfer-"
             + std::to_string(entry.generation) + "-" + std::to_string(input.checkpoint.host_event_count), true, {
             {1, {NativeRuntimeAddressSpace::linear, std::nullopt, *slot}, W::word, NativeRuntimeByteOrder::big_endian, *team},
             {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x19dc6}, W::word, NativeRuntimeByteOrder::big_endian, 0},
             {3, {NativeRuntimeAddressSpace::linear, std::nullopt, record + 6U}, W::byte, NativeRuntimeByteOrder::big_endian, *kind},
-            {4, {NativeRuntimeAddressSpace::linear, std::nullopt, record + 7U}, W::byte, NativeRuntimeByteOrder::big_endian, 3}}});
+            {4, {NativeRuntimeAddressSpace::linear, std::nullopt, record + 7U}, W::byte, NativeRuntimeByteOrder::big_endian, 3},
+            {5, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x19dc9}, W::byte, NativeRuntimeByteOrder::big_endian, 0}}};
+        if (*project) {
+            const auto address = 0x19decU + (*project - 1U) / 2U;
+            const auto packed = read(next, address, 1);
+            const bool high = (*project & 1U) != 0;
+            if (!packed || (high ? (*packed >> 4U) : (*packed & 15U)))
+                return fail("Production transfer packed progress differs");
+            const auto value = high ? ((*packed & 15U) | ((*progress << 4U) & 0xf0U))
+                                    : ((*packed & 0xf0U) | *progress);
+            transfer.effects.push_back({6, {NativeRuntimeAddressSpace::linear, std::nullopt, address},
+                W::byte, NativeRuntimeByteOrder::big_endian, value});
+        }
+        const auto moved = next.apply(transfer);
         if (!moved.accepted) return fail(moved.error);
         out.transferred_team = *team; out.bay_slot = *slot;
     }

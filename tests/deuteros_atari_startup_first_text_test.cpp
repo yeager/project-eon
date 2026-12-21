@@ -76,7 +76,12 @@ int main(int argc,char** argv) {
         assert(!eon::AtariStartupFirstTextProjection::project(*ram));
         machine->selection_25d8=selection; machine->workspace_25dc=0xc8000;
         const auto config=eon::AtariRamConfiguration::one_mebibyte();
+        assert(!eon::AtariStartupCursorEnableProjection::before_vbl(*ram));
         assert(eon::AtariStartupFirstTextProjection::project_prelude(*ram,*machine));
+        const auto cursor_flags=ram->read(0x17fd3,2);
+        assert(cursor_flags && (*cursor_flags)[0]==0 && (*cursor_flags)[1]==1);
+        assert(!eon::AtariStartupCursorEnableProjection::project(*ram));
+        assert(!eon::AtariStartupCursorEnableProjection::before_vbl(*ram));
         assert(!eon::AtariStartupFirstTextProjection::project_prelude(*ram,*machine));
         const auto cursor=ram->read(0x178dc,4), line=ram->read(0x178e0,4);
         const auto flag=ram->read(0x178f4,1);
@@ -90,6 +95,8 @@ int main(int argc,char** argv) {
         assert(!eon::AtariStartupFirstTextProjection::project_prelude(*ram,*machine));
         assert(eon::AtariStartupFirstResourceProjection::project(*ram,*machine));
         assert(eon::AtariStartupSecondResourceProjection::project(*ram));
+        const auto pre_vbl=eon::AtariStartupCursorEnableProjection::before_vbl(*ram);
+        assert(pre_vbl && pre_vbl->stop_before_address==0x171d0 && pre_vbl->d0==0);
         const auto result=eon::AtariStartupFirstTextProjection::project(*ram);
         assert(result && result->stop_before==0x18fd6);
         assert(result->prelude_cursor==cursors[selection-1] && result->prelude_line==lines[selection-1]);
