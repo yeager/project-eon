@@ -23837,7 +23837,12 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
                                                                                                                                                                         if (!shared.accepted)
                                                                                                                                                                             shared = advance_deuteros_amiga_automatic_research_pending_shared_return(
                                                                                                                                                                                 returned, *expiry_draw, *display, memory);
-                                                                                                        if (shared.accepted) stop_before_address = shared.stop_before_address;
+                                                                                                        if (shared.accepted) {
+                                                                                                            stop_before_address = shared.stop_before_address;
+                                                                                                            if (training_caller && training_caller->released
+                                                                                                                && stop_before_address == 0x23fa0)
+                                                                                                                stop_before_address = 0x23fb0;
+                                                                                                        }
                                                                                                                                                                     } else if (training_caller) {
                                                                                                                                                                         auto shared = advance_deuteros_amiga_automatic_research_shared_return(
                                                                                                                                                                             returned, *training_caller, *display, memory);
@@ -25043,6 +25048,50 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         && !(deuteros_amiga_callback_action_input_return_eon_
             && deuteros_amiga_callback_action_input_return_eon_->generation == active_runtime_generation_
             && deuteros_amiga_callback_action_input_return_eon_->selector_resumed);
+    bool released_training_handled = false;
+    if (action_wait_active && deuteros_amiga_graphics_eon_compatibility_
+        && deuteros_amiga_callback_action_wait_eon_->phase == DeuterosAmigaActionButtonPhase::waiting_release
+        && !event.repeated && event.kind == DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_up
+        && event.mouse_button == 1
+        && result.disposition == DeuterosAmigaInputDeviceEonHostEventDisposition::wrote_rawmouse_state
+        && deuteros_action_button_detail::read(memory, 0x20291, 1) == 1) {
+        released_training_handled = true;
+        const auto call = begin_deuteros_released_training_call(
+            *deuteros_amiga_callback_action_wait_eon_, event, result, memory);
+        auto candidate = memory;
+        DeuterosActiveTrainingQueueEon queue;
+        std::optional<DeuterosTurnExpiryDrawEon> draw;
+        const auto& display = deuteros_amiga_graphics_eon_compatibility_->checkpoint();
+        if (call.accepted && deuteros_action_button_detail::read(candidate, 0x1c397, 1) == 1) {
+            const auto delivery = advance_deuteros_released_expiry_delivery(call, candidate);
+            const auto expiry = advance_deuteros_turn_countdown_expiry(delivery, candidate);
+            const auto graphics = advance_deuteros_turn_expiry_graphics(expiry, candidate);
+            const auto drawn = advance_deuteros_turn_expiry_draw(graphics, display, candidate);
+            if (drawn.accepted) {
+                draw = drawn;
+                queue = advance_deuteros_released_expiry_training_queue(call, *draw, display, candidate);
+            }
+        } else if (call.accepted) queue = advance_deuteros_released_training_queue(call, candidate);
+        if (queue.accepted) {
+            const auto caller = make_deuteros_research_training_caller(queue, call);
+            const auto stop = finish_deuteros_amiga_training_turn(queue, candidate, &display,
+                selected_deuteros_research_disk(deuteros_amiga_.get(), deuteros_amiga_trackdisk_eon_compatibility_,
+                    deuteros_amiga_research_inserted_disk_), &deuteros_amiga_research_disk_prompt_,
+                draw ? &*draw : nullptr, caller.accepted ? &caller : nullptr);
+            if (stop == 0x23fb0) {
+                const auto waiting = finish_deuteros_released_training_wait(call, candidate);
+                if (waiting.accepted) {
+                    memory = std::move(candidate);
+                    next_action_wait = waiting.checkpoint;
+                } else result.title_hit_selection_boundary = waiting.error;
+            } else {
+                memory = std::move(candidate);
+                result.title_hit_selection_boundary =
+                    "Deuteros released turn stopped before press wait at " + std::to_string(stop);
+            }
+        } else result.title_hit_selection_boundary =
+            "Deuteros released turn lacks its owned Training continuation";
+    }
     if (action_wait_active && deuteros_amiga_graphics_eon_compatibility_
         && (deuteros_amiga_callback_action_return_eon_ || deuteros_amiga_callback_action_resume_eon_)
         && deuteros_amiga_callback_action_input_return_eon_
@@ -25060,7 +25109,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         if (continued.accepted) next_action_input_return = continued.checkpoint;
         else result.title_hit_selection_boundary = continued.error;
     }
-    if (action_wait_active && deuteros_amiga_graphics_eon_compatibility_
+    if (!released_training_handled && action_wait_active && deuteros_amiga_graphics_eon_compatibility_
         && !event.repeated && event.mouse_button == 1) {
         const auto phase = deuteros_amiga_callback_action_wait_eon_->phase;
         const bool edge = (phase == DeuterosAmigaActionButtonPhase::waiting_release

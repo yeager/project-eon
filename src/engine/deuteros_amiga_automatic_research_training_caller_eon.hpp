@@ -2,6 +2,7 @@
 
 #include "engine/deuteros_amiga_automatic_research_pending_shared_return_eon.hpp"
 #include "engine/deuteros_amiga_active_training_queue_eon.hpp"
+#include "engine/deuteros_amiga_released_training_call_eon.hpp"
 
 namespace eon {
 
@@ -15,6 +16,7 @@ struct DeuterosAmigaResearchTrainingCallerEon {
     std::optional<DeuterosAmigaTitleClockStatusEonResult> clock;
     std::optional<DeuterosAmigaActionButtonEonCheckpoint> button;
     std::optional<DeuterosAmigaTimeButtonInitialCallEon> initial;
+    std::optional<DeuterosAmigaReleasedTrainingCallEon> released;
 };
 
 [[nodiscard]] inline bool deuteros_research_training_caller_valid(
@@ -25,6 +27,12 @@ struct DeuterosAmigaResearchTrainingCallerEon {
         || queue.generation != caller.generation || queue.pulse != caller.pulse
         || (queue.stop_before_address != 0x22f28 && queue.stop_before_address != 0x22eca))
         return false;
+    if (caller.released) {
+        const auto& released = *caller.released;
+        return !caller.initial && !caller.clock && !caller.button && deuteros_released_training_call_valid(released)
+            && released.generation == caller.generation && released.host_event_count == caller.caller_event
+            && caller.pulse == released.host_event_count;
+    }
     if (caller.initial) {
         const auto& initial = *caller.initial;
         return !caller.clock && !caller.button && initial.accepted && initial.eon_applied
@@ -62,6 +70,15 @@ struct DeuterosAmigaResearchTrainingCallerEon {
     return out;
 }
 
+[[nodiscard]] inline DeuterosAmigaResearchTrainingCallerEon make_deuteros_research_training_caller(
+    const DeuterosActiveTrainingQueueEon& queue, const DeuterosAmigaReleasedTrainingCallEon& released) {
+    DeuterosAmigaResearchTrainingCallerEon out;
+    out.accepted = true; out.generation = released.generation; out.pulse = released.host_event_count;
+    out.caller_event = released.host_event_count; out.queue = queue; out.released = released;
+    if (!deuteros_research_training_caller_valid(out)) out.accepted = false;
+    return out;
+}
+
 [[nodiscard]] inline DeuterosAmigaAutomaticResearchSharedReturnEon
 advance_deuteros_amiga_automatic_research_shared_return(
     const DeuterosAmigaAutomaticResearchReturnEon& returned,
@@ -72,8 +89,13 @@ advance_deuteros_amiga_automatic_research_shared_return(
         rejected.error = "Automatic Research return lacks its owned Training caller";
         return rejected;
     }
-    return deuteros_automatic_research_shared_detail::advance_deuteros_amiga_automatic_research_shared_return(
+    auto shared = deuteros_automatic_research_shared_detail::advance_deuteros_amiga_automatic_research_shared_return(
         returned, caller.generation, caller.pulse, caller.caller_event, display, memory);
+    // This invocation already returned to $23fa6. The next local
+    // instruction reaches the press loop at $23fb0.
+    if (shared.accepted && caller.released && shared.stop_before_address == 0x23fa0)
+        shared.stop_before_address = 0x23fb0;
+    return shared;
 }
 
 [[nodiscard]] inline DeuterosAmigaAutomaticResearchSharedReturnEon

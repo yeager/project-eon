@@ -80,6 +80,17 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
     assert(host.deuteros_atari_native_snapshot()->mouse_buttons.status_1356c == 2);
     assert(host.observe_deuteros_atari_mouse_buttons(true, true));
     assert(host.deuteros_atari_native_snapshot()->mouse_buttons.status_1356c == 3);
+    // The source's gated button latch admits the wait-text slot on pass 82.
+    assert(host.observe_deuteros_atari_mouse_buttons(true, false));
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+    static_cast<void>(host.drive_active_native_session());
+    const auto wait = host.deuteros_atari_native_snapshot();
+    assert(wait && wait->sequence == 82 && wait->wait_text
+        && wait->wait_text->id == "deuteros.atari.prompt.please-wait");
+    assert(host.observe_deuteros_atari_mouse_buttons(false, false));
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+    static_cast<void>(host.drive_active_native_session());
+    assert(host.deuteros_atari_native_snapshot()->sequence == 83);
     assert(!host.begin_deuteros_atari_native());
     host.set_input_suppressed(true);
     assert(host.deuteros_atari_native_snapshot());

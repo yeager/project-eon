@@ -143,6 +143,7 @@
 #include "deuteros_amiga_automatic_research_return_test.hpp"
 #include "deuteros_amiga_automatic_research_shared_return_test.hpp"
 #include "deuteros_amiga_automatic_research_pending_shared_return_test.hpp"
+#include "deuteros_amiga_released_training_call_test.hpp"
 #include "deuteros_amiga_callback_action_no_change_test.hpp"
 #include "deuteros_amiga_continuous_session_test.hpp"
 #include "deuteros_amiga_title_clock_status_test.hpp"
@@ -1004,6 +1005,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
     eon::test::check_deuteros_amiga_automatic_research_return(click_branch);
     eon::test::check_deuteros_amiga_automatic_research_shared_return(click_branch);
     eon::test::check_deuteros_amiga_automatic_research_pending_shared_return(click_branch);
+    eon::test::check_deuteros_amiga_released_training_call(click_branch);
     eon::test::check_deuteros_amiga_action_no_change_fixture(click_branch);
     eon::test::check_deuteros_amiga_title_clock_status(click_branch);
     const auto boot_bridge = eon::prepare_deuteros_amiga_boot_bitmap_bridge_eon(
@@ -2778,9 +2780,12 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
                 eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_up,
                 0, 1, 0, 32, 24, false});
             const auto released = host.deuteros_amiga_title_dependency_chain_checkpoint();
+            const auto released_memory = host.native_runtime_memory_checkpoint();
             if (!release.accepted || release.title_hit_selection_boundary || !released
                 || !released->native_callback_action_wait
-                || released->native_callback_action_wait->phase != eon::DeuterosAmigaActionButtonPhase::waiting_press)
+                || released->native_callback_action_wait->phase != eon::DeuterosAmigaActionButtonPhase::waiting_press
+                || !released_memory || clock_word(*released_memory, 0x20291, 1) != 0
+                || (clock_word(*released_memory, 0x1ffd4, 2) & 1U))
                 throw std::runtime_error("Deuteros time-button release: "
                     + release.title_hit_selection_boundary.value_or(release.error));
             const auto next_press = host.observe_deuteros_amiga_sdl_input_event({

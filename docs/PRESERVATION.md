@@ -20349,7 +20349,11 @@ executed $14500 raster hash
 `c7ae489ab26ffce60a2c932d34fc180e2be100f9a8a8ca7b7117a99e7b16921a`.
 The stable presentation key is `deuteros.atari.prompt.please-wait`.
 The localized descriptor is tested across the shipped catalogs. The
-interactive runtime has not yet admitted this text stream.
+native runtime admits the gated text slot at pass 82 and the gate-clear
+transition at pass 83. Original pixels remain in the planar frame and
+the SDL overlay supplies differing translations. The source-bound test
+checks both latch paths against independent 68000 slot and screen hashes.
+Later background restoration and ungated input remain unadmitted.
 
 The Millennium Research-to-Production adapter chain has an original
 executable test covering two selections, clock completion, list

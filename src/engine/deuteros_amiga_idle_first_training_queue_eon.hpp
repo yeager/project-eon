@@ -8,12 +8,13 @@ namespace eon {
 // words and its status are cleared before $22f28 advances to queue two.
 namespace deuteros_idle_first_training_detail {
 [[nodiscard]] inline DeuterosActiveTrainingQueueEon advance(
-    std::uint64_t generation, std::uint64_t pulse, NativeRuntimeMemory& memory) {
+    std::uint64_t generation, std::uint64_t pulse, NativeRuntimeMemory& memory, bool released_call = false) {
     using namespace deuteros_action_button_detail;
     DeuterosActiveTrainingQueueEon result;
     const auto reject = [&result](std::string error) { result.error = std::move(error); return result; };
     const auto input = read(memory, 0x1ffd4, 2), countdown = read(memory, 0x1c397, 1);
-    if (!generation || !pulse || read(memory, 0x20291, 1) != 1 || !input || !(*input & 1U)
+    if (!generation || !pulse || read(memory, 0x20291, 1) != 1 || !input
+        || (released_call ? (*input & 1U) != 0 : (*input & 1U) == 0)
         || !countdown || *countdown == 1 || read(memory, 0x19d5a, 2) != 0
         || !read(memory, 0x19d64, 2) || !read(memory, 0x2e432, 1)
         || !matches(memory, 0x23f78, 0x28, "c4f4dc081104bc063885f6ea0f0fbf56797c460019d4e75aab011d89a4ee077b")

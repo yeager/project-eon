@@ -92,9 +92,9 @@ occupied category. A separate original-executable test covers successful
 kind-one allocation with a supplied empty object pool. Complete campaigns
 remain unverified.
 Deuteros Atari ST reads the physical raw tracks in source order and
-reads the source-selected screen and advances state zero through pass 81
-with source-bound sprite, descriptor and palette processing. Mouse-button state is
-available. Gameplay remains incomplete. Other targets have narrower
+advances state zero through pass 83 with source-bound sprite, descriptor,
+palette and gated wait-text processing. Mouse-button state is available.
+Later interactive transitions remain incomplete. Other targets have narrower
 verified startup coverage. Persistent saves,
 complete simulation and full playthroughs remain unverified. See the
 [parity matrix](docs/PARITY.md) and

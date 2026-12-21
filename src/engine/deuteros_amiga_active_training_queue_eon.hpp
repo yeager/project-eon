@@ -19,14 +19,15 @@ struct DeuterosActiveTrainingQueueEon {
 // The remaining training queues and the rest of the turn are still pending.
 namespace deuteros_active_training_detail {
 [[nodiscard]] inline DeuterosActiveTrainingQueueEon advance(
-    std::uint64_t generation, std::uint64_t pulse, NativeRuntimeMemory& memory) {
+    std::uint64_t generation, std::uint64_t pulse, NativeRuntimeMemory& memory, bool released_call = false) {
     using namespace deuteros_action_button_detail;
     DeuterosActiveTrainingQueueEon result;
     const auto reject = [&result](std::string error) { result.error = std::move(error); return result; };
     const auto input = read(memory, 0x1ffd4, 2), countdown = read(memory, 0x1c397, 1);
     const auto trainees = read(memory, 0x19d5a, 2), timer = read(memory, 0x19d64, 2);
     const auto team = read(memory, 0x19dfc, 2);
-    if (!generation || !pulse || read(memory, 0x20291, 1) != 1 || !input || !(*input & 1U)
+    if (!generation || !pulse || read(memory, 0x20291, 1) != 1 || !input
+        || (released_call ? (*input & 1U) != 0 : (*input & 1U) == 0)
         || !countdown || *countdown == 1 || !trainees || !*trainees || !timer || !team || *team > 170
         || !matches(memory, 0x23f78, 0x28, "c4f4dc081104bc063885f6ea0f0fbf56797c460019d4e75aab011d89a4ee077b")
         || !matches(memory, 0x23ca8, 0x52, "69a2926023b8705de8a93f13e4b9e936aeeaa145afdf3dfae17316b6257b880c")
