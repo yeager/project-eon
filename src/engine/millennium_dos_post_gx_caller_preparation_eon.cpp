@@ -10,6 +10,42 @@ MillenniumDosPostGxCallerPreparationResult MillenniumDosPostGxCallerPreparationE
     const NativeRuntimeMemory& memory) {
     MillenniumDosPostGxCallerPreparationResult result;
     const auto reject = [&result](const char* error) { result.error = error; return result; };
+    if (rendered.base_direct && (rendered.index == 0x7c || rendered.index == 0x7d)) {
+        if (!rendered.generation || !rendered.game_segment || !rendered.eon_owned
+            || rendered.original_execution_observed || rendered.energy_direct || rendered.next_address != 0x5b08
+            || !rendered.decoded_segment || !rendered.planar_segment || !rendered.width || !rendered.height
+            || game.size() != 54391 || to_hex(sha256(game))
+                != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57")
+            return reject("Probe sprite render is detached");
+        const auto cs = rendered.game_segment;
+        const auto byte = [&](std::uint16_t at) { return memory.read_dos_owned_byte(cs, at); };
+        const auto word = [&](std::uint16_t at) -> std::optional<std::uint16_t> {
+            const auto lo = byte(at), hi = byte(static_cast<std::uint16_t>(at + 1U));
+            if (!lo || !hi) return std::nullopt;
+            return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
+        };
+        for (const auto& [start, count] : {std::pair{0x5b04U, 0x0bU}, {0x5b4eU, 0x26U}, {0x58f8U, 0x10U}})
+            for (unsigned i = 0; i < count; ++i)
+                if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i])
+                    return reject("Probe sprite caller code or descriptor changed");
+        const std::uint16_t descriptor = rendered.index == 0x7c ? 0x5902 : 0x5906;
+        const std::uint16_t y = rendered.index == 0x7c ? 95 : 81;
+        if (byte(0x55ae) != 0 || byte(0xda05) != 4 || word(0x4362) != rendered.width
+            || word(0x4364) != rendered.height || rendered.width != (rendered.index == 0x7c ? 26 : 40)
+            || rendered.height != 107 || word(descriptor) != 32 || word(descriptor + 2U) != y)
+            return reject("Probe sprite dimensions or position are detached");
+        auto& out = result.checkpoint;
+        out.generation = rendered.generation; out.game_segment = cs; out.index = rendered.index; out.ax = 6;
+        result.effects = {"millennium-probe-sprite-position-" + std::to_string(out.generation)
+            + "-" + std::to_string(out.index) + "-" + std::to_string(memory.revision()), true, {}};
+        const auto put = [&](std::uint16_t at, std::uint16_t value) {
+            result.effects.effects.push_back({result.effects.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::dos_segmented, cs, at}, MemoryTransferElementWidth::word,
+                NativeRuntimeByteOrder::little_endian, value});
+        };
+        put(0x4348, rendered.width); put(0x434a, rendered.height); put(0x435c, 32); put(0x435a, y);
+        result.accepted = true; return result;
+    }
     if (!rendered.generation || !rendered.game_segment || rendered.index >= 180 || !rendered.decoded_segment
         || !rendered.planar_segment || rendered.decoded_segment == rendered.planar_segment
         || !rendered.eon_owned || rendered.original_execution_observed

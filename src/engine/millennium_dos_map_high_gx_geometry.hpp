@@ -26,6 +26,9 @@ struct MillenniumDosMapHighGxGeometry {
 
 inline constexpr std::optional<MillenniumDosMapHighGxGeometry>
 millennium_dos_map_high_gx_geometry(const std::uint16_t index) {
+    // $5a7b selects these $5b04 descriptors for docked probe appearance 1/2.
+    if (index == 0x7c) return MillenniumDosMapHighGxGeometry{32, 95, 26, 107};
+    if (index == 0x7d) return MillenniumDosMapHighGxGeometry{32, 81, 40, 107};
     // $8180's optional resource graphic has an aligned $55b0 descriptor.
     if (index == 0x70) return MillenniumDosMapHighGxGeometry{96, 143, 27, 64};
     // Research fallback selects GX $4a from selector zero. Its $576c

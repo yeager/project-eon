@@ -52,22 +52,25 @@ MillenniumDosPostGxIndexSetupResult MillenniumDosPostGxIndexSetupEon::execute_se
     const std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& previous,
     const NativeRuntimeMemory& memory) {
     MillenniumDosPostGxIndexSetupResult result;
-    if (previous.base_occupied_phase == 1 && previous.map_navigation && previous.cx == 0x8528
+    if (previous.base_occupied_phase == 1 && previous.map_navigation && (previous.cx == 0x8528 || previous.cx == 0x8cf9)
         && previous.next_instruction == 0x5b05 && previous.next_target == 0x44a6
         && previous.helper_segment == previous.game_segment && previous.generation && previous.game_segment
         && previous.eon_owned && !previous.original_execution_observed && previous.ax < 180
         && game.size() == 54391 && to_hex(sha256(game))
             == "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") {
         const auto read = [&](std::uint16_t at) { return memory.read_dos_owned_byte(previous.game_segment, at); };
-        for (const auto& [start, count] : {std::pair{0x5a44U, 0x37U}, {0x5b04U, 0x0bU}})
+        const bool probe = previous.cx == 0x8cf9;
+        for (const auto& [start, count] : {std::pair{probe ? 0x5a7bU : 0x5a44U, probe ? 0x21U : 0x37U}, {0x5b04U, 0x0bU}})
             for (unsigned i = 0; i < count; ++i)
                 if (read(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) {
                     result.error = "Base occupied sprite code is detached"; return result;
                 }
-        if (previous.si < 0x594c || previous.si > 0x5976 || (previous.si - 0x594cU) % 6U
-            || read(static_cast<std::uint16_t>(previous.si - 2U)) != static_cast<std::uint8_t>(previous.ax)
-            || read(static_cast<std::uint16_t>(previous.si - 1U)) != static_cast<std::uint8_t>(previous.ax >> 8U)
-            || read(0x55ae) != 1 || read(0x105c) != 180 || read(0x105d) != 0
+        const bool descriptor = probe
+            ? ((previous.ax == 0x7c && previous.si == 0x5902) || (previous.ax == 0x7d && previous.si == 0x5906))
+            : (previous.si >= 0x594c && previous.si <= 0x5976 && (previous.si - 0x594cU) % 6U == 0
+                && read(static_cast<std::uint16_t>(previous.si - 2U)) == static_cast<std::uint8_t>(previous.ax)
+                && read(static_cast<std::uint16_t>(previous.si - 1U)) == static_cast<std::uint8_t>(previous.ax >> 8U));
+        if (!descriptor || read(0x55ae) != (probe ? 0 : 1) || read(0x105c) != 180 || read(0x105d) != 0
             || read(0xda05) != 4) {
             result.error = "Base occupied sprite requires owned EGA state"; return result;
         }

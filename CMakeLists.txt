@@ -1224,6 +1224,7 @@ if(BUILD_TESTING)
         tests/millennium_dos_post_gx_buffer_return_test.cpp
         tests/millennium_dos_post_gx_index_setup_test.cpp
         tests/millennium_dos_post_gx_ega_return_test.cpp
+        tests/millennium_dos_base_probe_sprite_entry_test.cpp
         tests/millennium_dos_resource_assignment_status_test.cpp
         tests/millennium_dos_resource_status_prefix_test.cpp
         tests/millennium_dos_selector_three_animation_test.cpp

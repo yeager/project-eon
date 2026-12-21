@@ -51,8 +51,9 @@ MillenniumDosPostGxRecordLoadResult MillenniumDosPostGxRecordLoadEon::execute(
         || !actual_buffer || *actual_buffer != buffer_segment || !matches(0x5b1f, 27)
         || !matches(0x44a6, 3) || !matches(0x48f5, 140) || !matches(0x053a, 32)
         || (previous.energy_direct && (!matches(0x5ae9, 0x36) || !matches(0x5b3a, 0x4b)))
-        || (previous.base_direct && (!matches(0x5a44, 0x37) || !matches(0x5b04, 0x0b)
-            || read(0x55ae) != 1 || read(0xda05) != 4))
+        || (previous.base_direct && (!matches(previous.index == 0x7c || previous.index == 0x7d ? 0x5a7b : 0x5a44,
+                previous.index == 0x7c || previous.index == 0x7d ? 0x21 : 0x37) || !matches(0x5b04, 0x0b)
+            || read(0x55ae) != (previous.index == 0x7c || previous.index == 0x7d ? 0 : 1) || read(0xda05) != 4))
         || !matches(0x0574, 34) || !matches(0x0596, 20))
         return reject("Post-GX record loader or destination pointers are not owned");
 

@@ -156,6 +156,7 @@
 #include "engine/millennium_dos_base_view_return.hpp"
 #include "engine/millennium_dos_empty_base_slot_click.hpp"
 #include "engine/millennium_dos_base_probe_detail.hpp"
+#include "engine/millennium_dos_base_probe_sprite_entry.hpp"
 #include "engine/millennium_dos_base_occupied_sprite.hpp"
 #include "engine/millennium_dos_base_occupied_mask.hpp"
 #include "engine/millennium_dos_base_occupied_aligned.hpp"
@@ -11832,7 +11833,9 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             result.error = "Post-GX caller preparation lacks admitted game";
                             return result;
                         }
-                        if (process->post_gx_record_render->base_direct) {
+                        if (process->post_gx_record_render->base_direct
+                            && process->post_gx_record_render->index != 0x7c
+                            && process->post_gx_record_render->index != 0x7d) {
                             if (!process->post_gx_sequence) { result.error = "Base sprite lacks its caller"; return result; }
                             const auto step = prepare_millennium_dos_base_occupied_conversion(
                                 *game, *native_runtime_memory_, *process->post_gx_sequence, *process->post_gx_record_render);
@@ -12153,6 +12156,18 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         return result;
                     }
                     if (process->state == MillenniumDosNativeProcessState::startup_post_gx_ega_returned) {
+                        if (process->post_gx_sequence && process->post_gx_ega_return && native_runtime_memory_
+                            && active_media_ && process->post_gx_sequence->cx == 0x8cf9
+                            && process->post_gx_sequence->base_occupied_phase == 1) {
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Base probe sprite lacks admitted game"; return result; }
+                            const auto next = finish_millennium_dos_base_probe_sprite(*game, *native_runtime_memory_,
+                                *process->post_gx_sequence, *process->post_gx_ega_return);
+                            if (!next.accepted) { result.error = next.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            result.boundary_reached = true; return result;
+                        }
                         if (process->post_gx_sequence && process->post_gx_ega_return && native_runtime_memory_
                             && active_media_ && process->post_gx_sequence->cx == 0x8cf9
                             && process->post_gx_sequence->next_instruction == 0x8d55) {
@@ -12558,6 +12573,16 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         if (!game) {
                             result.error = "Post-GX local return lacks admitted game";
                             return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_ega_return
+                            && process->post_gx_sequence->cx == 0x8cf9
+                            && process->post_gx_sequence->base_occupied_phase == 1) {
+                            const auto next = finish_millennium_dos_base_probe_sprite(*game, *native_runtime_memory_,
+                                *process->post_gx_sequence, *process->post_gx_ega_return, &*process->post_gx_final_video_return);
+                            if (!next.accepted) { result.error = next.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_ega_return && native_runtime_memory_
                             && active_media_ && process->post_gx_sequence->cx == 0x8cf9
@@ -19366,14 +19391,17 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
                             && process->post_gx_sequence->cx == 0x8cf9
                             && (process->post_gx_sequence->next_instruction == 0x8d4f
-                                || process->post_gx_sequence->next_instruction == 0x8d67)) {
+                                || process->post_gx_sequence->next_instruction == 0x8d67
+                                || process->post_gx_sequence->next_instruction == 0x5b04)) {
                             if (!native_runtime_memory_ || !active_media_) {
                                 result.error = "Base probe detail lacks owned state"; return result;
                             }
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Base probe detail lacks admitted game"; return result; }
                             const auto& sequence = *process->post_gx_sequence;
-                            const auto next = sequence.next_instruction == 0x8d4f
+                            const auto next = sequence.next_instruction == 0x5b04
+                                ? enter_millennium_dos_base_probe_sprite(*game, *native_runtime_memory_, sequence)
+                                : sequence.next_instruction == 0x8d4f
                                 ? begin_millennium_dos_base_probe_detail(*game, *native_runtime_memory_, sequence)
                                 : advance_millennium_dos_base_probe_appearance(*game, *native_runtime_memory_, sequence);
                             if (!next.accepted) { result.error = next.error; return result; }

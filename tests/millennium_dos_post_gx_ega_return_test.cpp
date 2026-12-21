@@ -98,6 +98,8 @@ void test_millennium_dos_base_occupied_gx(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> gx);
 void test_millennium_dos_base_occupied_aligned(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> gx, std::span<const std::uint8_t> driver);
+void test_millennium_dos_base_probe_sprite_entry(std::span<const std::uint8_t> game,
+    std::span<const std::uint8_t> gx, std::span<const std::uint8_t> driver);
 void test_millennium_dos_post_gx_changed_video_return(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> driver);
 void test_millennium_dos_post_gx_changed_mcga_video_return(std::span<const std::uint8_t> game,
@@ -352,6 +354,7 @@ int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::pat
     if (!gx) throw std::runtime_error("Missing admitted energy GX media");
     test_millennium_dos_base_occupied_gx(*game, *gx);
     test_millennium_dos_base_occupied_aligned(*game, *gx, *driver);
+    test_millennium_dos_base_probe_sprite_entry(*game, *gx, *driver);
     test_millennium_dos_planet_after_decimal(*game, *static_data, *gx);
     test_millennium_dos_resource_panel_plan(*game, *static_data, *gx);
     test_millennium_dos_planet_info_plan(*game, *static_data, *gx);

@@ -20884,3 +20884,10 @@ are bounded for the admitted aligned and unaligned cases. Real-media fixtures
 check the converted coordinates and four-plane writes. Clipping and palette
 changes remain outside this path. The live route to an occupied slot remains
 unverified.
+
+The map probe appearance paths 1 and 2 also have a bounded direct sprite
+route through $5b04, using descriptors $5902 and $5906 and GX indices
+$7c and $7d. The original-media fixture checks the index, load, decode,
+coordinate conversion, EGA copy and return to $8d6a/$9462 for both paths.
+Its screen preimage and CPU receipt are explicitly seeded. A live map click
+through this entire route and the subsequent detail text remain unverified.

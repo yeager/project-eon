@@ -1493,7 +1493,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_index_setup(
                 || post_gx_sequence_->energy_phase == 8) && post_gx_sequence_->next_instruction == 0x5b05
             && post_gx_sequence_->next_target == 0x44a6 && checkpoint.energy_direct;
         const bool base_direct = post_gx_sequence_ && post_gx_sequence_->base_occupied_phase == 1
-            && post_gx_sequence_->map_navigation && post_gx_sequence_->cx == 0x8528
+            && post_gx_sequence_->map_navigation && (post_gx_sequence_->cx == 0x8528 || post_gx_sequence_->cx == 0x8cf9)
             && post_gx_sequence_->next_instruction == 0x5b05 && post_gx_sequence_->next_target == 0x44a6
             && checkpoint.base_direct && !checkpoint.energy_direct;
         const bool panel_geometry = post_gx_sequence_ && ((post_gx_sequence_->next_instruction == 0x7da8
@@ -2072,6 +2072,16 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
     const MillenniumDosPostGxSequenceCheckpoint& checkpoint) {
     if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_) {
         const auto& prior = *post_gx_sequence_;
+        if (prior.map_navigation && prior.cx == 0x8cf9 && prior.next_instruction == 0x5b04
+            && !prior.next_target && (prior.ax == 0x7c || prior.ax == 0x7d)
+            && prior.si == (prior.ax == 0x7c ? 0x5902 : 0x5906)
+            && checkpoint.generation == prior.generation && checkpoint.game_segment == prior.game_segment
+            && checkpoint.eon_owned && !checkpoint.original_execution_observed && checkpoint.map_navigation
+            && checkpoint.cx == prior.cx && checkpoint.base_occupied_phase == 1
+            && checkpoint.next_instruction == 0x5b05 && checkpoint.next_target == 0x44a6
+            && checkpoint.ax == prior.ax && checkpoint.si == prior.si && checkpoint.helper_segment == prior.game_segment) {
+            post_gx_sequence_ = checkpoint; return;
+        }
         if (prior.base_occupied_phase == 2 || prior.base_occupied_phase == 3) {
             const bool linked = prior.map_navigation && prior.cx == 0x8528
                 && checkpoint.generation == prior.generation && checkpoint.game_segment == prior.game_segment
@@ -2178,6 +2188,22 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 && post_gx_ega_return_->next_instruction == 0xd52c && post_gx_ega_return_->ax == 1
                 && post_gx_final_video_return_ && post_gx_final_video_return_->returned_ax == 0x34
                 && post_gx_final_video_return_->next_address == 0xd52b))
+        && post_gx_sequence_ && post_gx_sequence_->map_navigation && post_gx_sequence_->cx == 0x8cf9
+        && post_gx_sequence_->base_occupied_phase == 1 && post_gx_sequence_->next_instruction == 0x5b05
+        && post_gx_sequence_->next_target == 0x44a6 && checkpoint.generation == post_gx_sequence_->generation
+        && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned
+        && !checkpoint.original_execution_observed && checkpoint.map_navigation && checkpoint.cx == 0x8cf9
+        && !checkpoint.base_occupied_phase && checkpoint.next_instruction == 0x8d6a
+        && checkpoint.next_target == 0x9462) {
+        post_gx_sequence_ = checkpoint;
+        state_ = MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared;
+        return;
+    }
+    if (((state_ == MillenniumDosNativeProcessState::startup_post_gx_ega_returned
+                && post_gx_ega_return_ && !post_gx_ega_return_->value_changed && post_gx_ega_return_->ax == 3)
+            || (state_ == MillenniumDosNativeProcessState::startup_post_gx_final_video_returned
+                && post_gx_ega_return_ && post_gx_ega_return_->value_changed && post_gx_final_video_return_
+                && post_gx_final_video_return_->returned_ax == 0x34))
         && post_gx_sequence_ && post_gx_sequence_->map_navigation && post_gx_sequence_->cx == 0x8cf9
         && post_gx_sequence_->next_instruction == 0x8d55 && post_gx_sequence_->next_target == 0x5b1f
         && post_gx_sequence_->ax == 0x10 && checkpoint.generation == post_gx_sequence_->generation

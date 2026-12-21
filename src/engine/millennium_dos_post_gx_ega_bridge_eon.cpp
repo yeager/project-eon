@@ -25,6 +25,7 @@ MillenniumDosPostGxEgaBridgeResult MillenniumDosPostGxEgaBridgeEon::execute(
     const MillenniumDosParagraphAllocation& scratch, const NativeRuntimeMemory& memory) {
     MillenniumDosPostGxEgaBridgeResult result;
     const auto high = millennium_dos_map_high_gx_geometry(caller.index);
+    const bool probe = render.base_direct && (caller.index == 0x7c || caller.index == 0x7d);
     const auto energy = caller.energy_direct ? millennium_dos_energy_gx_geometry(caller.index) : std::nullopt;
     const auto reject = [&result](const char* reason) { result.error = reason; return result; };
     if (!caller.generation || !caller.game_segment || !caller.eon_owned
@@ -36,7 +37,7 @@ MillenniumDosPostGxEgaBridgeResult MillenniumDosPostGxEgaBridgeEon::execute(
         || caller.next_call != 0x5b82 || caller.next_target != 0x0124
         || render.generation != caller.generation || render.game_segment != caller.game_segment
         || !render.eon_owned || render.original_execution_observed
-        || render.next_address != (energy ? 0x5b08 : 0x5b3a)
+        || render.next_address != ((energy || probe) ? 0x5b08 : 0x5b3a)
         || !((caller.index == 0 && render.width == 33 && render.height == 240 && render.plane_stride == 1980)
             || (((caller.index >= 1 && caller.index <= 15) || caller.index == 0x6e) && render.width == 167
                 && render.height == 320 && render.plane_stride == 13360)
@@ -86,7 +87,8 @@ MillenniumDosPostGxEgaBridgeResult MillenniumDosPostGxEgaBridgeEon::execute(
             return reject("EGA function-six entry differs from its admitted profile");
         const auto byte = [&](const std::uint16_t segment, const std::uint16_t offset) {
             const auto value = memory.read_byte({NativeRuntimeAddressSpace::dos_segmented, segment, offset});
-            if (!value) throw std::runtime_error("EGA bridge requires initialized owned bytes");
+            if (!value) throw std::runtime_error("EGA bridge requires initialized owned byte "
+                + std::to_string(segment) + ":" + std::to_string(offset));
             return *value;
         };
         const auto word = [&](const std::uint16_t segment, const std::uint16_t offset) {
@@ -104,7 +106,8 @@ MillenniumDosPostGxEgaBridgeResult MillenniumDosPostGxEgaBridgeEon::execute(
         };
         const auto game_segment = caller.game_segment;
         const auto driver_segment = driver.load_segment;
-        const auto descriptor = static_cast<std::uint16_t>(energy
+        const auto descriptor = static_cast<std::uint16_t>(probe
+            ? (caller.index == 0x7c ? 0x5902U : 0x5906U) : energy
             ? (caller.index == 0x89 ? 0x5ae9U : 0x5aedU) : 0x55b0U + caller.index * 6U);
         if ((caller.index == 11 && (word(game_segment, descriptor) != 0
                 || word(game_segment, static_cast<std::uint16_t>(descriptor + 2U)) != 33
@@ -127,7 +130,7 @@ MillenniumDosPostGxEgaBridgeResult MillenniumDosPostGxEgaBridgeEon::execute(
                 || word(game_segment, 0x4109) != 3))
             || (high && (word(game_segment, descriptor) != high->x
                 || word(game_segment, static_cast<std::uint16_t>(descriptor + 2U)) != high->y
-                || word(game_segment, static_cast<std::uint16_t>(descriptor + 4U)) != 0))
+                || (!probe && word(game_segment, static_cast<std::uint16_t>(descriptor + 4U)) != 0)))
             || word(0, 0x0244) != 0 || word(0, 0x0246) != driver_segment
             || !match(game_segment, game, 0x0124, 0x24, 13)
             || !match(game_segment, game, 0x5b3a, 0x5a3a, 0x4b)
