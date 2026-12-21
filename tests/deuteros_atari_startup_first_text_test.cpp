@@ -4,6 +4,7 @@
 #include "engine/deuteros_atari_startup_palette.hpp"
 #include "engine/deuteros_atari_startup_sound_dispatch.hpp"
 #include "engine/deuteros_atari_startup_tail.hpp"
+#include "engine/deuteros_atari_startup_numeric.hpp"
 #include "data/zip_archive.hpp"
 #include <cassert>
 #include <filesystem>
@@ -153,6 +154,7 @@ int main(int argc,char** argv) {
         assert(eon::AtariStartupSoundDispatchProjection::project_counter(*ram));
         assert(!eon::AtariStartupTailProjection::project(*ram));
         assert(!eon::AtariStartupScoreProjection::project_repeat(*ram));
+        assert(!eon::AtariStartupNumericProjection::project(*ram));
         assert(eon::AtariStartupPostResourcePrefixProjection::project(*ram));
         assert(eon::AtariStartupTailProjection::project(*ram));
         assert(!eon::AtariStartupTailProjection::project(*ram));
@@ -161,6 +163,17 @@ int main(int argc,char** argv) {
             && (*score_ptr)[1]==1 && (*score_ptr)[2]==0x96 && (*score_ptr)[3]==0x7e);
         assert(eon::AtariStartupScoreProjection::project_repeat(*ram));
         assert(!eon::AtariStartupScoreProjection::project_repeat(*ram));
+        const auto numeric=eon::AtariStartupNumericProjection::project(*ram);
+        assert(numeric && numeric->stop_before_address==0x171e4 && numeric->writes.size()==320);
+        assert(footprint(numeric->writes)==
+            "a023124b037b3dfc4acdb1fe8a2d66e7ce5fc40496b05d9d29febd7a42c711ef");
+        const auto cursor_end=ram->read(0x178dc,4), coord=ram->read(0x17a54,2);
+        const auto pad=ram->read(0x17e0a,1), foreground=ram->read(0x178d4,8);
+        assert(cursor_end && longword(*cursor_end)==0x786b0);
+        assert(coord && (*coord)[0]==8 && (*coord)[1]==47 && pad && (*pad)[0]==0);
+        assert(foreground && longword(foreground->first(4))==0x178cc
+            && longword(foreground->subspan(4))==0x17854);
+        assert(!eon::AtariStartupNumericProjection::project(*ram));
         for(auto& write:score) {
             const auto value=ram->read(write.address,1);
             assert(value);

@@ -207,6 +207,9 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         const auto repeated_score = tick();
         assert(repeated_score && repeated_score->stop_before_address == 0x18f58
             && repeated_score->presentation_revision == boundary->presentation_revision);
+        const auto numeric = tick();
+        assert(numeric && numeric->stop_before_address == 0x171e4
+            && numeric->presentation_revision == boundary->presentation_revision);
         right.begin_source_revocation();
         assert(!right.observe_deuteros_atari_key(0) && !right.select_deuteros_atari_disk2());
         right.finish_source_revocation();

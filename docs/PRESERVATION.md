@@ -20853,7 +20853,10 @@ for all three language selections. The startup tail through $18f50 sets the
 score pointer and flag, then repeats the bounded score draw. Its 2688-byte
 write footprint matches the same independent CPU oracle. The host stops
 before $1ad3c at $18f58. PSG synthesis, VBL sound timing and a complete
-frame remain unverified.
+frame remain unverified. The bounded $1ad3c numeric path now draws three
+source-positioned decimal fields and stops at $171e4. Its 320 unique pixel
+writes match the independent CPU trace with SHA-256
+`a023124b037b3dfc4acdb1fe8a2d66e7ce5fc40496b05d9d29febd7a42c711ef`.
 
 The Deuteros Amiga Production order path admits completed projects 5 and 6
 for an eligible unassigned team through $2238e and $24e62. The English
