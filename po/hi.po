@@ -1129,3 +1129,6 @@ msgstr "Jackson"
 
 msgid "Base"
 msgstr "अड्डा"
+
+msgid "In orbit -"
+msgstr "कक्षा में -"

@@ -61,6 +61,18 @@ int main() {
     assert(!definitions.empty());
     std::set<std::string> keys;
     for (const auto& definition : definitions) {
+        if (definition.id == "millennium.dos.home-order.in-orbit") {
+            assert(definition.source_leaf == "2200AD4.BIN" && definition.source_offset == 0x12f5
+                && definition.source_size == 11 && definition.original_text == "In orbit - "
+                && definition.canonical_english == "In orbit -");
+            const eon::AdmittedGameText token{std::string(definition.id), std::string(definition.original_text),
+                std::string(definition.canonical_english), std::string(definition.source_leaf),
+                std::string(definition.source_sha256), definition.source_offset, definition.source_size,
+                std::string(definition.source_language)};
+            const auto localized = eon::localize_admitted_game_text_by_id(eon::Game::millennium,
+                eon::Platform::dos, std::span(&token, 1), token.id, "sv", eon::Translator::from_language("sv"));
+            assert(localized.displayed_text == "I omloppsbana -" && localized.original_text == "In orbit - ");
+        }
         if (definition.id == "deuteros.amiga.title.earth-city") {
             assert(definition.source_offset == 90080 && definition.source_size == 9
                 && definition.original_text == "Erde City" && definition.source_language == "de");
@@ -326,7 +338,7 @@ int main() {
         eon::Game::millennium, eon::Platform::dos, "2200AD4.BIN",
         source_leaves.at("2200AD4.BIN"), "sv",
         eon::Translator::from_language("sv"));
-    assert(all_static_text.size() == 171);
+    assert(all_static_text.size() == 172);
     std::vector<eon::LocalizedGameText> all_celestial_text;
     std::copy_if(all_static_text.begin(), all_static_text.end(),
         std::back_inserter(all_celestial_text), [](const auto& text) {
@@ -340,7 +352,7 @@ int main() {
     const auto admitted_static_text = eon::admit_all_game_text_from_source(
         eon::Game::millennium, eon::Platform::dos, "2200AD4.BIN",
         source_leaves.at("2200AD4.BIN"));
-    assert(admitted_static_text.size() == 171);
+    assert(admitted_static_text.size() == 172);
     for (const auto& [id, offset, size] : std::array{
         std::tuple{"millennium.dos.control-log.craft", 0x14deU, 17U},
         std::tuple{"millennium.dos.control-log.colonies", 0x14f7U, 9U},

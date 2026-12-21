@@ -1129,3 +1129,6 @@ msgstr "Jackson"
 
 msgid "Base"
 msgstr "قاعدة"
+
+msgid "In orbit -"
+msgstr "في المدار -"

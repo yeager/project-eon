@@ -1180,3 +1180,6 @@ msgstr "Jackson"
 
 msgid "Base"
 msgstr "Base"
+
+msgid "In orbit -"
+msgstr "Em órbita -"

@@ -1390,3 +1390,6 @@ msgstr ""
 
 msgid "Base"
 msgstr ""
+
+msgid "In orbit -"
+msgstr ""

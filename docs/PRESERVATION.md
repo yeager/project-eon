@@ -20042,3 +20042,14 @@ moves to Time and reaches its input wait. Re-entering Earth City
 retires the prior department waits. The test covers repeated title
 and palette loading into reused work memory. It does not establish
 that a complete research turn advances the project state.
+
+The Amiga named-team display reads the live byte at $197c4.
+$25342 passes that byte through $25348 to the decimal renderer at
+$1fe7a. The bounded renderer now preserves the actual value after
+recruitment. With one recruit the original turn calculation can
+truncate to zero. The continuous test uses 32 actual recruitment
+clicks and separate Time presses. The bounded carry test checks the
+selected project's progress after at most 60 groups of 64 VBL
+deliveries. A source-bound run advanced the progress byte from 1 to 12
+after 3,072 VBL deliveries, with the fraction wrapping from $fc to
+$00. The test does not establish a completed research project.

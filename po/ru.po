@@ -1167,3 +1167,6 @@ msgstr "Jackson"
 
 msgid "Base"
 msgstr "База"
+
+msgid "In orbit -"
+msgstr "На орбите -"

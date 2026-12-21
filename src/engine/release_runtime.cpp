@@ -11,6 +11,8 @@
 #include "engine/millennium_dos_home_order_redraw.hpp"
 #include "engine/millennium_dos_home_order_text_presentation.hpp"
 #include "engine/millennium_dos_home_order_object.hpp"
+#include "engine/millennium_dos_home_order_status.hpp"
+#include "engine/millennium_dos_home_order_in_orbit.hpp"
 #include "engine/millennium_dos_research_object_list_schedule.hpp"
 #include "engine/millennium_dos_colony_panel_setup.hpp"
 #include "engine/millennium_dos_colony_panel_release.hpp"
@@ -5483,7 +5485,8 @@ ReleaseRuntimeCoordinator::millennium_dos_f4_label_presentation() const {
     const auto kind = millennium_dos_video_driver_eon_compatibility_->checkpoint().driver_kind;
     if (kind != MillenniumDosVideoDriverKind::ega640 && kind != MillenniumDosVideoDriverKind::mcga)
         return std::nullopt;
-    if (sequence->map_navigation && sequence->next_instruction == 0xaed8 && !sequence->next_target
+    if (sequence->map_navigation && (sequence->next_instruction == 0xaed8
+            || sequence->next_instruction == 0xaede || sequence->next_instruction == 0xaee7) && !sequence->next_target
         && millennium_dos_home_order_object_presentation_
         && millennium_dos_home_order_object_presentation_->generation == sequence->generation)
         return millennium_dos_home_order_object_presentation_;
@@ -13502,6 +13505,49 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }
                             *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && !process->post_gx_sequence->next_target
+                            && (process->post_gx_sequence->next_instruction == 0xaed8
+                                || process->post_gx_sequence->next_instruction == 0xaede)) {
+                            if (!native_runtime_memory_ || !active_media_
+                                || !process->startup_allocations_eon_checkpoint
+                                || !millennium_dos_virtual_vga_eon_compatibility_
+                                || !millennium_dos_home_order_object_presentation_
+                                || millennium_dos_home_order_object_presentation_->generation != process->post_gx_sequence->generation) {
+                                result.error = "Home order status lacks owned services or presentation"; return result;
+                            }
+                            const auto& sequence = *process->post_gx_sequence;
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto bank = active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !bank || !driver || !text.mode_file_int93_vector_installed_by_eon) {
+                                result.error = "Home order status lacks admitted media"; return result;
+                            }
+                            const auto vga = millennium_dos_virtual_vga_eon_compatibility_->checkpoint();
+                            if (sequence.next_instruction == 0xaed8) {
+                                auto rendered = render_millennium_dos_home_order_status_prefix(*game, *bank, *driver,
+                                    *native_runtime_memory_, vga, text.mode_file_int93_handler_segment, sequence);
+                                if (!rendered.accepted || !rendered.memory) { result.error = rendered.error; return result; }
+                                try { millennium_dos_native_process_->commit_eon_post_gx_sequence(rendered.checkpoint); }
+                                catch (const std::exception& e) { result.error = e.what(); return result; }
+                                *native_runtime_memory_ = std::move(*rendered.memory);
+                            } else {
+                                auto rendered = render_millennium_dos_home_order_in_orbit(*game, *bank, *driver,
+                                    *native_runtime_memory_, vga, text.mode_file_int93_handler_segment,
+                                    sequence, millennium_dos_->admitted_game_text);
+                                if (!rendered.accepted || !rendered.memory || !rendered.label) {
+                                    result.error = rendered.error; return result;
+                                }
+                                auto view = *millennium_dos_home_order_object_presentation_;
+                                view.selected_text.push_back(*rendered.label);
+                                try { millennium_dos_native_process_->commit_eon_post_gx_sequence(rendered.checkpoint); }
+                                catch (const std::exception& e) { result.error = e.what(); return result; }
+                                *native_runtime_memory_ = std::move(*rendered.memory);
+                                millennium_dos_home_order_object_presentation_ = std::move(view);
+                            }
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
@@ -23165,7 +23211,10 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         && event.mouse_x >= 266 && event.mouse_x < 298 && event.mouse_y >= 20 && event.mouse_y < 148;
     const bool descriptor_press = event.kind == InputKind::mouse_button_down && event.mouse_button == 1
         && !event.repeated && deuteros_amiga_research_descriptor_motion_;
-    if (descriptor_installed && deuteros_amiga_graphics_eon_compatibility_
+    if (descriptor_installed && deuteros_amiga_research_action_return_
+        && deuteros_amiga_research_action_return_->accepted
+        && deuteros_amiga_research_action_return_->generation == active_runtime_generation_
+        && deuteros_amiga_graphics_eon_compatibility_
         && title.main_stage_state() == DeuterosAmigaMainStageState::awaiting_profile_two_bootstrap
         && (descriptor_motion || descriptor_press)) {
         const auto commit = [&] {
@@ -24378,6 +24427,96 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
     // actions retire the Earth City view below, but must not cause the same
     // press to enter the generic title selector later in this invocation.
     const bool earth_city_click_consumed_event = earth_click.has_value() || research_click.has_value();
+    const auto advance_time_action = [&](const DeuterosAmigaCallbackButtonPrefixEonCheckpoint& button,
+        const DeuterosAmigaTitleHitSelectionOutcome& selection, const DeuterosAmigaTitlePreDispatchOutcome& dispatch) {
+        const auto entry = advance_deuteros_amiga_callback_action_entry(
+            button, selection,
+            dispatch, memory);
+        if (entry.accepted) {
+            deuteros_amiga_callback_action_entry_eon_ = entry.checkpoint;
+            if (deuteros_amiga_graphics_eon_compatibility_) {
+                auto action_memory = memory;
+                const auto planar = advance_deuteros_amiga_callback_action_planar(
+                    entry.checkpoint, deuteros_amiga_graphics_eon_compatibility_->checkpoint(),
+                    action_memory);
+                if (!planar.accepted) result.title_hit_selection_boundary = planar.error;
+                else {
+                    const bool pending_turn = deuteros_action_button_detail::read(
+                        action_memory, 0x20291, 1) == 1;
+                    DeuterosAmigaActionButtonEonResult waiting;
+                    if (pending_turn) {
+                        const auto initial = begin_deuteros_amiga_time_button_initial_call(
+                            planar.checkpoint, action_memory);
+                        if (!initial.accepted) waiting.error = initial.error;
+                        else if (const auto stop = advance_deuteros_amiga_training_turn(
+                            action_memory, initial)) {
+                            waiting = retain_deuteros_amiga_time_button_wait(
+                                initial, planar.checkpoint, action_memory);
+                        } else {
+                            const auto delivery = advance_deuteros_amiga_initial_time_turn_delivery(
+                                initial, action_memory);
+                            if (delivery.accepted && delivery.stop_before_address == 0x36498) {
+                                const auto expiry = advance_deuteros_turn_countdown_expiry(delivery, action_memory);
+                                if (expiry.accepted) {
+                                    const auto graphics = advance_deuteros_turn_expiry_graphics(expiry, action_memory);
+                                    if (graphics.accepted) {
+                                        static_cast<void>(finish_deuteros_amiga_turn_expiry(graphics,
+                                            deuteros_amiga_graphics_eon_compatibility_->checkpoint(),
+                                            action_memory));
+                                        waiting = retain_deuteros_amiga_time_button_wait(
+                                            initial, planar.checkpoint, action_memory);
+                                    }
+                                    else waiting.error = graphics.error;
+                                } else waiting.error = expiry.error;
+                            } else if (delivery.accepted)
+                                waiting = retain_deuteros_amiga_time_button_wait(
+                                    initial, planar.checkpoint, action_memory);
+                            else waiting.error = delivery.error;
+                        }
+                    } else waiting = begin_deuteros_amiga_action_button_wait(
+                        planar.checkpoint, action_memory);
+                    if (!waiting.accepted) result.title_hit_selection_boundary = waiting.error;
+                    else {
+                        deuteros_amiga_callback_action_planar_eon_ = planar.checkpoint;
+                        next_action_wait = waiting.checkpoint;
+                        deuteros_amiga_callback_action_input_return_eon_.reset();
+                        deuteros_amiga_callback_hover_highlight_eon_.reset();
+                        deuteros_amiga_callback_hover_text_eon_.reset();
+                        deuteros_amiga_callback_action_return_eon_.reset();
+                        deuteros_amiga_callback_action_packed_text_eon_.reset();
+                        deuteros_amiga_callback_action_label_eon_.reset();
+                        deuteros_amiga_callback_action_resume_eon_.reset();
+                        memory = std::move(action_memory);
+                    }
+                }
+            } else result.title_hit_selection_boundary = "Deuteros action has no owned graphics";
+        } else result.title_hit_selection_boundary = entry.error;
+    };
+    if (earth_click && earth_click->dispatch.action_target == 0x23f60) {
+        const auto* selection = deuteros_amiga_earth_city_hover_
+            ? &deuteros_amiga_earth_city_hover_->selection
+            : deuteros_amiga_earth_city_released_selector_
+            ? &deuteros_amiga_earth_city_released_selector_->selection : nullptr;
+        if (selection) {
+            advance_time_action(earth_click->button, *selection, earth_click->dispatch);
+            if (next_action_wait) {
+                // The Time action now owns the callback and its clock window.
+                deuteros_amiga_earth_city_planar_.reset();
+                deuteros_amiga_earth_city_post_planar_.reset();
+                deuteros_amiga_earth_city_after_copy_.reset();
+                deuteros_amiga_earth_city_after_descriptor_.reset();
+                deuteros_amiga_earth_city_after_update_.reset();
+                deuteros_amiga_earth_city_callback_selector_.reset();
+                deuteros_amiga_earth_city_callback_return_.reset();
+                deuteros_amiga_earth_city_input_gate_.reset();
+                deuteros_amiga_earth_city_dispatch_.reset();
+                deuteros_amiga_earth_city_hover_.reset();
+                deuteros_amiga_earth_city_click_.reset();
+                deuteros_amiga_earth_city_released_selector_.reset();
+                earth_dispatch.reset(); earth_hover.reset(); earth_click.reset(); earth_released.reset();
+            }
+        } else result.title_hit_selection_boundary = "Deuteros Time lacks its owned Earth City selection";
+    }
     if (earth_click && earth_click->dispatch.selector_index == 9
         && earth_click->dispatch.action_target == 0x25128
         && deuteros_amiga_callback_hover_text_eon_) {
@@ -24765,7 +24904,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             && deuteros_amiga_training_input_wait_->selector_resumed
             && deuteros_amiga_training_input_wait_->generation == active_runtime_generation_
             && deuteros_amiga_training_complete_ && deuteros_amiga_graphics_eon_compatibility_;
-        const bool department_motion = descriptor_installed && !training_controls_active && !button_event
+        const bool department_motion = research_department_ready && !training_controls_active && !button_event
             && event.mouse_x < 41 && event.mouse_y < 194;
         if (!button_event && (event.mouse_x >= 320U || event.mouse_y >= 200U)) {
             result.title_hit_selection_boundary =
@@ -25104,68 +25243,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                         }
                         if (button_event && deuteros_amiga_callback_button_prefix_eon_
                             && pre_dispatch.outcome->action_target == 0x23f60) {
-                            const auto entry = advance_deuteros_amiga_callback_action_entry(
-                                *deuteros_amiga_callback_button_prefix_eon_, selection_outcome,
-                                *pre_dispatch.outcome, memory);
-                            if (entry.accepted) {
-                                deuteros_amiga_callback_action_entry_eon_ = entry.checkpoint;
-                                if (deuteros_amiga_graphics_eon_compatibility_) {
-                                    auto action_memory = memory;
-                                    const auto planar = advance_deuteros_amiga_callback_action_planar(
-                                        entry.checkpoint, deuteros_amiga_graphics_eon_compatibility_->checkpoint(),
-                                        action_memory);
-                                    if (!planar.accepted) result.title_hit_selection_boundary = planar.error;
-                                    else {
-                                        const bool pending_turn = deuteros_action_button_detail::read(
-                                            action_memory, 0x20291, 1) == 1;
-                                        DeuterosAmigaActionButtonEonResult waiting;
-                                        if (pending_turn) {
-                                            const auto initial = begin_deuteros_amiga_time_button_initial_call(
-                                                planar.checkpoint, action_memory);
-                                            if (!initial.accepted) waiting.error = initial.error;
-                                            else if (const auto stop = advance_deuteros_amiga_training_turn(
-                                                action_memory, initial)) {
-                                                waiting = retain_deuteros_amiga_time_button_wait(
-                                                    initial, planar.checkpoint, action_memory);
-                                            } else {
-                                                const auto delivery = advance_deuteros_amiga_initial_time_turn_delivery(
-                                                    initial, action_memory);
-                                                if (delivery.accepted && delivery.stop_before_address == 0x36498) {
-                                                    const auto expiry = advance_deuteros_turn_countdown_expiry(delivery, action_memory);
-                                                    if (expiry.accepted) {
-                                                        const auto graphics = advance_deuteros_turn_expiry_graphics(expiry, action_memory);
-                                                        if (graphics.accepted) {
-                                                            static_cast<void>(finish_deuteros_amiga_turn_expiry(graphics,
-                                                                deuteros_amiga_graphics_eon_compatibility_->checkpoint(),
-                                                                action_memory));
-                                                            waiting = retain_deuteros_amiga_time_button_wait(
-                                                                initial, planar.checkpoint, action_memory);
-                                                        }
-                                                        else waiting.error = graphics.error;
-                                                    } else waiting.error = expiry.error;
-                                                } else if (delivery.accepted)
-                                                    waiting = retain_deuteros_amiga_time_button_wait(
-                                                        initial, planar.checkpoint, action_memory);
-                                                else waiting.error = delivery.error;
-                                            }
-                                        } else waiting = begin_deuteros_amiga_action_button_wait(
-                                            planar.checkpoint, action_memory);
-                                        if (!waiting.accepted) result.title_hit_selection_boundary = waiting.error;
-                                        else {
-                                            deuteros_amiga_callback_action_planar_eon_ = planar.checkpoint;
-                                            next_action_wait = waiting.checkpoint;
-                                            deuteros_amiga_callback_action_input_return_eon_.reset();
-                                            deuteros_amiga_callback_hover_highlight_eon_.reset();
-                                            deuteros_amiga_callback_hover_text_eon_.reset();
-                                            deuteros_amiga_callback_action_return_eon_.reset();
-                                            deuteros_amiga_callback_action_packed_text_eon_.reset();
-                                            deuteros_amiga_callback_action_label_eon_.reset();
-                                            deuteros_amiga_callback_action_resume_eon_.reset();
-                                            memory = std::move(action_memory);
-                                        }
-                                    }
-                                } else result.title_hit_selection_boundary = "Deuteros action has no owned graphics";
-                            } else result.title_hit_selection_boundary = entry.error;
+                            advance_time_action(*deuteros_amiga_callback_button_prefix_eon_,
+                                selection_outcome, *pre_dispatch.outcome);
                         }
                         if (button_event && deuteros_amiga_callback_hover_text_eon_
                             && deuteros_amiga_callback_button_prefix_eon_
@@ -25624,6 +25703,14 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             deuteros_amiga_research_action_return_.reset();
             deuteros_amiga_research_input_wait_.reset();
             deuteros_amiga_training_input_wait_.reset();
+            deuteros_amiga_callback_action_entry_eon_.reset();
+            deuteros_amiga_callback_action_planar_eon_.reset();
+            deuteros_amiga_callback_action_wait_eon_.reset();
+            deuteros_amiga_callback_action_resume_eon_.reset();
+            deuteros_amiga_callback_action_return_eon_.reset();
+            deuteros_amiga_callback_action_packed_text_eon_.reset();
+            deuteros_amiga_callback_action_label_eon_.reset();
+            deuteros_amiga_callback_action_input_return_eon_.reset();
         }
         deuteros_amiga_earth_city_planar_ = std::move(earth_city_planar);
         deuteros_amiga_earth_city_post_planar_ = std::move(earth_city_post_planar);

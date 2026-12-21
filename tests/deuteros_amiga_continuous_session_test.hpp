@@ -32,6 +32,15 @@ inline void check_deuteros_amiga_continuous_session(RuntimeHost& host) {
     state = host.deuteros_amiga_title_dependency_chain_checkpoint();
     if (!state || !state->native_training_adjustment || !state->native_training_adjustment->changed)
         throw std::runtime_error("Deuteros continuous Training recruitment unavailable");
+    // A single trainee leaves the original research increment rounded to zero.
+    // Recruit through the actual input path so the named team's value changes.
+    for (unsigned i = 1; i < 32; ++i) {
+        send(Kind::mouse_button_up, 310, 128);
+        send(Kind::mouse_button_down, 310, 128);
+        state = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!state || !state->native_training_adjustment || !state->native_training_adjustment->changed)
+            throw std::runtime_error("Deuteros continuous Training recruitment stopped");
+    }
     send(Kind::mouse_button_up, 310, 128);
     send(Kind::mouse_motion, 32, 24);
     send(Kind::mouse_button_down, 32, 24);
@@ -134,10 +143,45 @@ inline void check_deuteros_amiga_continuous_session(RuntimeHost& host) {
         throw std::runtime_error("Deuteros continuous Earth City reentry unavailable");
     send(Kind::mouse_button_up, 8, 64);
     send(Kind::mouse_motion, 32, 24);
-    send(Kind::mouse_button_down, 32, 24);
+    const auto time_click = send(Kind::mouse_button_down, 32, 24);
     state = host.deuteros_amiga_title_dependency_chain_checkpoint();
-    if (!state || !state->native_callback_action_wait)
+    if (!state || !state->native_callback_action_wait
+        || state->native_callback_action_wait->phase != DeuterosAmigaActionButtonPhase::waiting_release
+        || state->native_callback_action_wait->host_event_count != time_click.checkpoint.host_event_count
+        || live_word(0x2027e) != 0x003c)
         throw std::runtime_error("Deuteros continuous returned Time wait unavailable");
+    const auto effort_before = live_word(0x19f18);
+    for (unsigned pulse = 0; pulse < 64; ++pulse) {
+        const auto tick = host.tick_deuteros_amiga_vblank(generation);
+        if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+            throw std::runtime_error("Deuteros continuous research progress VBL: " + tick.error);
+    }
+    const auto effort_after = live_word(0x19f18);
+    if ((effort_before >> 8U) != 0x40U || (effort_after >> 8U) != 0x40U
+        || (effort_after & 0xffU) <= (effort_before & 0xffU))
+        throw std::runtime_error("Deuteros continuous research effort did not advance");
+    // Each completed Time action waits for another click. Continue through
+    // the original byte carry and status transition using those input events.
+    bool research_advanced = false;
+    for (unsigned turn = 1; turn < 60; ++turn) {
+        send(Kind::mouse_button_up, 32, 24);
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
+        send(Kind::mouse_button_up, 32, 24);
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
+        for (unsigned pulse = 0; pulse < 64; ++pulse) {
+            const auto tick = host.tick_deuteros_amiga_vblank(generation);
+            if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                throw std::runtime_error("Deuteros continuous research carry VBL: " + tick.error);
+        }
+        if ((live_word(0x19ef6) >> 8U) == 12U) {
+            research_advanced = true;
+            break;
+        }
+    }
+    if (!research_advanced)
+        throw std::runtime_error("Deuteros continuous research progress carry unavailable");
 }
 
 } // namespace eon::test

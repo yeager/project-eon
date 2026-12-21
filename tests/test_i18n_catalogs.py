@@ -194,8 +194,12 @@ class CatalogTests(unittest.TestCase):
     def test_game_text_map_covers_both_original_celestial_tables(self) -> None:
         document = json.loads((ROOT / "docs" / "game-text-map.json").read_text(encoding="utf-8"))
         entries = document["entries"]
-        self.assertEqual(len(entries), 293)
-        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 216)
+        self.assertEqual(len(entries), 294)
+        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 217)
+        orbit = next(entry for entry in entries if entry["id"] == "millennium.dos.home-order.in-orbit")
+        self.assertEqual((orbit["source_leaf"], orbit["source_offset"], orbit["source_size"],
+                          orbit["original_text"], orbit["catalog_msgid"]),
+                         ("2200AD4.BIN", 0x12f5, 11, "In orbit - ", "In orbit -"))
         file_errors = [entry for entry in entries if entry["id"] in {
             "millennium.dos.file-panel.save-failed", "millennium.dos.file-panel.load-failed",
             "millennium.dos.file-panel.not-found"}]

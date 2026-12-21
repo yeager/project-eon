@@ -39,7 +39,9 @@ bool is_millennium_dos_home_order_text_transition(
         return (cx >> 8U) == 0x0e && (cx & 0xffU) >= 8 && (cx & 0xffU) < 46;
     };
     const auto no_stream = [](const auto& s) {
-        return !s.helper_segment && !s.helper_offset && !s.remaining;
+        return !s.helper_segment && !s.helper_offset && !s.remaining && !s.stream_call_depth
+            && std::all_of(s.stream_return_frames.begin(), s.stream_return_frames.end(),
+                [](std::uint32_t frame) { return frame == 0; });
     };
     if (prior.next_instruction == 0x76e8 && prior.next_target == 0xb145 && prior.cx == 0xb145)
         return no_stream(prior) && no_stream(next) && next.next_instruction == 0xaebd
@@ -52,6 +54,16 @@ bool is_millennium_dos_home_order_text_transition(
     if (prior.next_instruction == 0xaecf && !prior.next_target && prior.ax == 0x47
         && no_stream(prior) && no_stream(next) && next.ax == prior.ax
         && next.next_instruction == 0xaed8 && !next.next_target) return true;
+    // $aed8 loads BX=$6a and calls $0666. The host completes the
+    // source-bound stream and its nested bank call before this return.
+    if (prior.next_instruction == 0xaed8 && !prior.next_target && prior.ax == 0x47
+        && no_stream(prior) && no_stream(next) && next.ax == 0x6a
+        && next.next_instruction == 0xaede && !next.next_target) return true;
+    // $aede restores the saved type-six AX, adds $110 to its low byte,
+    // and calls $0666. The host commits the complete indexed call.
+    if (prior.next_instruction == 0xaede && !prior.next_target && prior.ax == 0x6a
+        && no_stream(prior) && no_stream(next) && next.ax == 0x116
+        && next.next_instruction == 0xaee7 && !next.next_target) return true;
     if ((prior.next_instruction == 0xaebd || prior.next_instruction == 0xaec5)
         && prior.next_target == 0x0666 && no_stream(prior)) {
         const unsigned start = prior.next_instruction == 0xaebd && prior.ax == 0x3b ? 0x5a5U

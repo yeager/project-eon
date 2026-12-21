@@ -52,9 +52,10 @@ render_deuteros_research_named_team_status(
     const bool german = language == 0x0d22;
     const std::uint32_t label_address = german ? 0x1cf34U : 0x1ce5eU;
     const std::size_t label_size = german ? 9U : 10U;
+    const auto value = read(memory, 0x197c4, 1);
     if ((language != 0x0c33 && !german)
         || read(memory, 0x197c2, 1) != 0xc1 || read(memory, 0x197c3, 1) != 2
-        || read(memory, 0x197c4, 1) != 0
+        || !value
         || !matches(memory, 0x40b6a, 2, "6b2884fef44bd4288621a2cda9f88ca07b4808619dcf88729412a0bef080a581")
         || !matches(memory, 0x40cc5, 7, "ea18dc118bf0a337edf7875eacb0b132366adade87c2daea245d5234698e997e")
         || read(memory, 0x1c482U + 0x7dU * 2U, 2) != label_address - 0x1c482U
@@ -124,7 +125,11 @@ render_deuteros_research_named_team_status(
         }
         return true;
     };
-    const std::array<std::uint8_t, 3> digits{' ', ' ', '0'};
+    const auto hundreds = *value / 100U, tens = (*value / 10U) % 10U;
+    const std::array<std::uint8_t, 3> digits{
+        static_cast<std::uint8_t>(hundreds ? '0' + hundreds : ' '),
+        static_cast<std::uint8_t>(hundreds || tens ? '0' + tens : ' '),
+        static_cast<std::uint8_t>('0' + *value % 10U)};
     if (!draw(name_pos, std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(name.data()), name.size()))
         || !draw(label_pos, *label) || !draw(value_pos, digits))
         return reject("Deuteros named Research team display destination is unowned");
