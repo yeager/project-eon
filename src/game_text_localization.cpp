@@ -917,6 +917,9 @@ constexpr std::array definitions{
     GameTextDefinition{Game::deuteros, Platform::amiga,
         "deuteros.amiga.research.marker.percent-german", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 92372, 16,
         "% fertiggestellt", "% complete", "de"},
+    GameTextDefinition{Game::deuteros, Platform::atari_st,
+        "deuteros.atari.prompt.please-wait", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0x2db45, 11,
+        "please wait", "please wait"},
 };
 
 LocalizedGameText localize_definition(const GameTextDefinition& definition,

@@ -9,6 +9,9 @@ msgstr ""
 "Language: fi\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
+msgid "please wait"
+msgstr "Odota hetki"
+
 msgid "Welcome to Millennium."
 msgstr "Tervetuloa Millenniumiin."
 

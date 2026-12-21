@@ -90,6 +90,9 @@ msgid "Population:"
 msgstr ""
 
 #: src/game_text_localization.cpp
+msgid "please wait"
+msgstr ""
+
 msgid "Welcome to Millennium."
 msgstr ""
 

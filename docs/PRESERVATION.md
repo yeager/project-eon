@@ -20331,7 +20331,7 @@ returns to $23e40. Changed status and selected records remain separate
 boundaries. The focused ADF test checks the return and rejected preimages.
 The expiry-draw receipt can continue through the immediate $22bb4 return
 when $20291 is zero. The caller tests its busy, pause and held-button state.
-The nonzero $20291 service remains a separate boundary.
+The nonzero $20291 service is described separately below.
 
 The Millennium DOS target-order cursor admits the EGA $c4e/$d68/$e28
 path. It saves four planes and uses the target image at $962 and mask at
@@ -20340,3 +20340,24 @@ the graphics-controller write history. Focused tests cover all eight
 shifts and saved backgrounds. An original-media test traversed the
 connected target-order return with an explicitly supplied starting
 checkpoint.
+
+The Atari state-zero wait-text stream at payload +$b3e uses glyph bytes
+at +$b45..+$b4f. The corresponding 11 bytes in the original disk begin
+at $2db45. The disk, loaded payload and executable are hash-checked
+independently. The original-font projection matches the independently
+executed $14500 raster hash
+`c7ae489ab26ffce60a2c932d34fc180e2be100f9a8a8ca7b7117a99e7b16921a`.
+The stable presentation key is `deuteros.atari.prompt.please-wait`.
+The localized descriptor is tested across the shipped catalogs. The
+interactive runtime has not yet admitted this text stream.
+
+The Millennium Research-to-Production adapter chain has an original
+executable test covering two selections, clock completion, list
+construction and kind-one allocation. The test supplies an empty object
+pool, host arena, lookup and UI caller state. It does not establish a
+continuous fresh-start playthrough.
+
+The Deuteros Amiga pending-turn return checks the owned expiry draw and
+the $20291 flag before the $22bb4 service. It reuses the bounded numeric
+formatter when $137f6 is set, clears the flag and resumes the shared
+caller. Other formatter paths remain separate boundaries.

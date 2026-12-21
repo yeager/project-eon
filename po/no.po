@@ -9,6 +9,9 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "please wait"
+msgstr "Vennligst vent"
+
 msgid "Welcome to Millennium."
 msgstr "Velkommen til Millennium."
 

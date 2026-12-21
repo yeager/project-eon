@@ -9,6 +9,9 @@ msgstr ""
 "Language: ja\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
+msgid "please wait"
+msgstr "お待ちください"
+
 msgid "Welcome to Millennium."
 msgstr "Millenniumへようこそ。"
 

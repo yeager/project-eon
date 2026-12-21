@@ -259,6 +259,7 @@
 #include "engine/deuteros_amiga_research_turn_status_redraw_complete_eon.hpp"
 #include "engine/deuteros_amiga_automatic_research_return_eon.hpp"
 #include "engine/deuteros_amiga_automatic_research_shared_return_eon.hpp"
+#include "engine/deuteros_amiga_automatic_research_pending_shared_return_eon.hpp"
 #include "engine/deuteros_amiga_research_report_return_eon.hpp"
 #include "engine/deuteros_amiga_callback_action_no_change_eon.hpp"
 #include "engine/deuteros_amiga_research_callback_click_eon.hpp"
@@ -23829,8 +23830,11 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
                                                                                                                                                                 if (returned.accepted) {
                                                                                                                                                                     stop_before_address = returned.stop_before_address;
                                                                                                                                                                     if (expiry_draw) {
-                                                                                                                                                                        const auto shared = advance_deuteros_amiga_automatic_research_shared_return(
+                                                                                                                                                                        auto shared = advance_deuteros_amiga_automatic_research_shared_return(
                                                                                                                                                                             returned, *expiry_draw, *display, memory);
+                                                                                                                                                                        if (!shared.accepted)
+                                                                                                                                                                            shared = advance_deuteros_amiga_automatic_research_pending_shared_return(
+                                                                                                                                                                                returned, *expiry_draw, *display, memory);
                                                                                                                                                                         if (shared.accepted) stop_before_address = shared.stop_before_address;
                                                                                                                                                                     }
                                                                                                                                                                 }

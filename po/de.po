@@ -9,6 +9,9 @@ msgstr ""
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
+msgid "please wait"
+msgstr "Bitte warten"
+
 msgid "Welcome to Millennium."
 msgstr "Willkommen bei Millennium."
 

@@ -142,6 +142,7 @@
 #include "deuteros_amiga_research_turn_status_redraw_test.hpp"
 #include "deuteros_amiga_automatic_research_return_test.hpp"
 #include "deuteros_amiga_automatic_research_shared_return_test.hpp"
+#include "deuteros_amiga_automatic_research_pending_shared_return_test.hpp"
 #include "deuteros_amiga_callback_action_no_change_test.hpp"
 #include "deuteros_amiga_continuous_session_test.hpp"
 #include "deuteros_amiga_title_clock_status_test.hpp"
@@ -1002,6 +1003,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
     eon::test::check_deuteros_research_turn_status_redraw(click_branch);
     eon::test::check_deuteros_amiga_automatic_research_return(click_branch);
     eon::test::check_deuteros_amiga_automatic_research_shared_return(click_branch);
+    eon::test::check_deuteros_amiga_automatic_research_pending_shared_return(click_branch);
     eon::test::check_deuteros_amiga_action_no_change_fixture(click_branch);
     eon::test::check_deuteros_amiga_title_clock_status(click_branch);
     const auto boot_bridge = eon::prepare_deuteros_amiga_boot_bitmap_bridge_eon(
