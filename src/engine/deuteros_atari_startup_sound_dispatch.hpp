@@ -81,7 +81,9 @@ private:
         // Its first instruction installs the table pointer. The observed
         // $298a8 and $29f94 values match these cold-image bytes.
         if (!admit(ram,0x2a182,0x18,"f2b6a0f68dea5e9bde170a33cf7d83b88ef8d5bcdb4bcd4e8b35890c3f858914")
-            || !admit(ram,0x29f12,4,"78261d1aa70c19c23030ff2491465d3492763dd780af715ae31a3a85bedcf3b9")
+            || (ram.startup_prelude_sound_projected_
+                ? (!ram.read(0x29f12,4) || ram.long_at(0x29f12)!=0x2a866)
+                : !admit(ram,0x29f12,4,"78261d1aa70c19c23030ff2491465d3492763dd780af715ae31a3a85bedcf3b9"))
             || !admit(ram,0x298a8,2,"039eb3770b3d1f1a61c6ea162b47ea17b97aed890c18e7857481fdfaba4625e4")
             || !admit(ram,0x29f94,1,"6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d")
             || !admit(ram,0x29fe2,0x194,"173d8abf63354a5be8d0a0b4f00dc18f22acf5a2b25196d0e34d7e693fdb3740")

@@ -200,7 +200,11 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
             && pending->vbl_projection->game_clock_200hz == 4
             && pending->presentation_revision == loaded->presentation_revision);
         const auto sound_boundary = tick();
-        assert(sound_boundary && sound_boundary->stop_before_address == 0x18a26);
+        assert(sound_boundary && sound_boundary->stop_before_address == 0x18a2c
+            && sound_boundary->vbl_projection
+            && sound_boundary->vbl_projection->stop_before_address == 0x18a2c);
+        const auto input_boundary = tick();
+        assert(input_boundary && input_boundary->stop_before_address == 0x18a2c);
         right.begin_source_revocation();
         assert(!right.observe_deuteros_atari_key(0) && !right.select_deuteros_atari_disk2());
         right.finish_source_revocation();

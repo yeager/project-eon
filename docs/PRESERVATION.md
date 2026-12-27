@@ -21092,3 +21092,19 @@ unowned. The host delivery policy does not establish historical timing.
 - Resident [$170c6,$170e0), SHA-256 8b0f763f730fe0385b550c78b37c3356f26726556929e159f9e75d32c69d9517.
 - Resident [$18ab6,$18adc), SHA-256 fde3995891a26801b54eae4b0fe7426a0cda684980d6fb354cd165779b0796f1.
 - Resident [$18962,$18a16), SHA-256 0c4400826d80c1a0a0410a56d46c5cea845bcf15298f3097ef44d5b9382a91b8.
+
+### Deuteros Atari ST startup PSG bus projection
+
+The non-space startup glyph path calls $29fe2 with D0=$13. The bounded
+projection applies the idempotent table and pointer initialization observed
+on this path. The first VBL sound call at $18a26 then reaches $18a2c on
+the active voices' non-duration-boundary branch. The test checks the ordered
+seven bus writes and the copied voice tables. Audio synthesis, duration
+transitions, input processing and interrupt return remain unowned.
+
+- Resident [$29fe2,$2a176), SHA-256 173d8abf63354a5be8d0a0b4f00dc18f22acf5a2b25196d0e34d7e693fdb3740.
+- Resident [$2a182,$2a19a), SHA-256 f2b6a0f68dea5e9bde170a33cf7d83b88ef8d5bcdb4bcd4e8b35890c3f858914.
+- Resident [$2a296,$2a322), SHA-256 e06fdc6447edb43fb6bd447269e51e2c3d786b3c52786067fa0a7b7fcc431949.
+- Resident [$2a322,$2a40a), SHA-256 555f0e50062c60aceee7579983e3b58b82311ce294d5ca45be2a301f8655ccfb.
+- Resident [$2b11a,$2b13e), SHA-256 4245162523c02cdc2c107e5ac864cf82e69121836d3bbc2dcc6899ea6c00dac9.
+- Resident [$2b13c,$2b160), SHA-256 2c7b5956514c40146361903d2ea2503d4120bc47df811d85244fff637fe49db2.

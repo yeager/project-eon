@@ -83,6 +83,8 @@ private:
     friend class AtariReloadVblInitialServices;
     friend class AtariReloadVblNextServices;
     friend class AtariStartupTimerInitialization;
+    friend class AtariStartupPreludeSoundProjection;
+    friend class AtariStartupVblSoundProjection;
 #ifdef EON_ATARI_RAM_TEST_CLOCK
     friend class AtariStartupTestClock;
 #endif
@@ -174,6 +176,7 @@ private:
     bool startup_text_prelude_projected_ = false;
     bool startup_cursor_enabled_ = false;
     bool startup_timer_initialized_ = false;
+    bool startup_prelude_sound_projected_ = false, startup_vbl_sound_projected_ = false;
     bool startup_vbl_initial_services_ = false, startup_vbl_next_services_ = false;
     unsigned startup_map_blocks_completed_ = 0;
 };

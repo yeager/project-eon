@@ -2,6 +2,7 @@
 #include "engine/deuteros_atari_startup_first_text.hpp"
 #include "engine/deuteros_atari_reload_vbl_initial_services.hpp"
 #include "engine/deuteros_atari_reload_vbl_next_services.hpp"
+#include "engine/deuteros_atari_startup_vbl_sound.hpp"
 #include "engine/deuteros_atari_startup_second_resource.hpp"
 #include "engine/deuteros_atari_startup_score.hpp"
 #include "engine/deuteros_atari_startup_palette.hpp"
@@ -102,6 +103,7 @@ int main(int argc,char** argv) {
         auto live=*ram;
         assert(!eon::AtariReloadVblInitialServices::deliver(live));
         assert(!eon::AtariReloadVblNextServices::project(live));
+        assert(!eon::AtariStartupVblSoundProjection::project(live));
         const auto live_text=eon::AtariStartupFirstTextProjection::project_string_pass(live);
         assert(live_text && live_text->stop_before==0x18fc6);
         const auto interrupt=eon::AtariReloadVblInitialServices::deliver(live);
@@ -119,6 +121,27 @@ int main(int argc,char** argv) {
         assert(time && longword(*time)==4 && sub && (*sub)[0]==0 && (*sub)[1]==4);
         assert(last && longword(*last)==0x1234567c);
         assert(!eon::AtariReloadVblNextServices::project(live));
+        const auto sound=eon::AtariStartupVblSoundProjection::project(live);
+        assert(sound && sound->stop_before_address==0x18a2c && sound->writes.size()==7);
+        constexpr unsigned registers[]={0,1,8,4,5,10,7};
+        constexpr unsigned values[]={0,0,0,0xf5,1,15,0xf8};
+        // Independent source CPU trace at the PSG bus writes.
+        for(unsigned i=0;i<7;++i) {
+            assert(sound->writes[i].register_number==registers[i]);
+            assert(sound->writes[i].value==values[i]);
+        }
+        const auto sound_clock=live.read(0x298ae,4), sound_delta=live.read(0x298ac,2);
+        const auto voices=live.read(0x298c2,8);
+        assert(sound_clock && longword(*sound_clock)==0x12345678);
+        assert(sound_delta && (*sound_delta)[0]==0 && (*sound_delta)[1]==0);
+        assert(voices && longword(voices->first(4))==0x29b52
+            && longword(voices->subspan(4,4))==0x29bf2);
+        for(const auto [destination,source]:std::array<std::pair<unsigned,unsigned>,2>{
+                {{0x29b52,0x2b11c},{0x29bf2,0x2b13e}}}) {
+            const auto copied=live.read(destination,34), original=live.read(source,34);
+            assert(copied && original && std::equal(copied->begin(),copied->end(),original->begin()));
+        }
+        assert(!eon::AtariStartupVblSoundProjection::project(live));
         assert(!eon::AtariStartupFirstTextProjection::project_compressed_pass(live));
         auto split=*ram;
         assert(!eon::AtariStartupFirstTextProjection::project_compressed_pass(split));

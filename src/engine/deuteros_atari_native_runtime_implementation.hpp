@@ -23,6 +23,7 @@
 #include "engine/deuteros_atari_game_ram_vbl.hpp"
 #include "engine/deuteros_atari_reload_vbl_initial_services.hpp"
 #include "engine/deuteros_atari_reload_vbl_next_services.hpp"
+#include "engine/deuteros_atari_startup_vbl_sound.hpp"
 #include "engine/deuteros_atari_startup_first_text.hpp"
 #include "engine/deuteros_atari_startup_second_resource.hpp"
 #include "engine/deuteros_atari_startup_score.hpp"
@@ -84,6 +85,7 @@ struct DeuterosAtariNativeRuntime::State {
     std::array<std::uint16_t, 16> startup_display_palette{};
     std::vector<AdmittedGameText> menu_tokens;
     std::optional<DeuterosAtariPsgControl> psg_control;
+    std::optional<AtariStartupVblSoundReceipt> startup_psg_receipt;
     // $14a34 advances by four 200 Hz units for each installed VBL.
     std::uint32_t clock_200hz = 0;
     unsigned post_wait_clock = 0;
@@ -342,7 +344,21 @@ bool DeuterosAtariNativeRuntime::advance() {
             state_->reload_ram=std::move(next);
             snapshot_->stop_before_address=receipt->stop_before_address;
             snapshot_->vbl_projection->stop_before_address=receipt->stop_before_address;
-            // The sound service and interrupt return are not yet projected.
+            // The sound service and interrupt return remain pending.
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && snapshot_->vbl_projection
+            && snapshot_->stop_before_address == 0x18a26 && !state_->startup_psg_receipt) {
+            auto next=*state_->reload_ram;
+            auto receipt=AtariStartupVblSoundProjection::project(next);
+            if(!receipt) return false;
+            state_->reload_ram=std::move(next);
+            snapshot_->stop_before_address=receipt->stop_before_address;
+            snapshot_->vbl_projection->stop_before_address=receipt->stop_before_address;
+            state_->startup_psg_receipt=std::move(receipt);
+            // The PSG bus journal is owned. Sound synthesis and the
+            // remaining source input services are still unprojected.
             return true;
         }
         if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
