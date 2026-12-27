@@ -6,6 +6,7 @@
 #include "engine/millennium_dos_base_status_gx_return.hpp"
 #include "engine/millennium_dos_base_status_text.hpp"
 #include "engine/millennium_dos_base_status_number.hpp"
+#include "engine/millennium_dos_base_status_indexed.hpp"
 #include "engine/millennium_dos_post_gx_index_setup_eon.hpp"
 #include "engine/millennium_dos_base_status_animation.hpp"
 #include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
@@ -212,6 +213,43 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
     const auto high = render_millennium_dos_base_status_number(game, bank, driver, number_memory,
         *fields.vga, ds, numeric_text.checkpoint);
     assert(high.accepted && high.checkpoint.ax == 0x1a3);
+    std::vector<AdmittedGameText> indexed_tokens;
+    for (const auto& d : game_text_definitions()) {
+        if (!d.id.starts_with("millennium.dos.control-log.") && !d.id.starts_with("millennium.dos.file-panel.")) continue;
+        indexed_tokens.push_back({std::string(d.id), std::string(d.original_text), std::string(d.canonical_english),
+            std::string(d.source_leaf), std::string(d.source_sha256), d.source_offset, d.source_size,
+            std::string(d.source_language)});
+    }
+    for (unsigned month = 0; month <= 12; ++month) {
+        auto indexed_memory = *number.memory;
+        NativeRuntimeEffectBatch indexed_setup{"base-status-indexed-fixture", true, {}};
+        const auto add = [&](NativeRuntimeLocation loc, MemoryTransferElementWidth width, std::uint16_t value) {
+            indexed_setup.effects.push_back({indexed_setup.effects.size() + 1U, loc, width,
+                NativeRuntimeByteOrder::little_endian, value});
+        };
+        add({NativeRuntimeAddressSpace::dos_segmented, cs, 0x1374}, MemoryTransferElementWidth::word,
+            static_cast<std::uint16_t>((month << 8U) | 7U));
+        add({NativeRuntimeAddressSpace::dos_segmented, cs, 0x1376}, MemoryTransferElementWidth::word, month ? 2 : 0);
+        for (unsigned p = 0; p < 4; ++p) for (unsigned row = 48; row < 88; ++row)
+            for (unsigned col = 0; col < 80; ++col)
+                add({NativeRuntimeAddressSpace::ega_planar, static_cast<std::uint16_t>(p), row * 80U + col},
+                    MemoryTransferElementWidth::byte, 0);
+        assert(indexed_memory.apply(indexed_setup).accepted);
+        auto indexed_prior = number.checkpoint;
+        indexed_prior.ax = static_cast<std::uint16_t>(0x1a2U + month);
+        const auto indexed = render_millennium_dos_base_status_indexed(game, bank, driver, indexed_memory,
+            *number.vga, ds, indexed_prior, indexed_tokens);
+        if (!indexed.accepted) throw std::runtime_error(indexed.error);
+        assert(indexed.presentation && indexed.memory && indexed.vga);
+        assert(indexed.presentation->selected_text.size() == (month ? 1U : 3U));
+        assert(indexed.checkpoint.next_instruction == (month ? 0xa211 : 0xa245)
+            && indexed.checkpoint.ax == (month ? 0x178 : 0x4d));
+        assert(!render_millennium_dos_base_status_indexed(game, bank, driver, indexed_memory,
+            *number.vga, ds, indexed_prior, {}).accepted);
+        ++indexed_prior.ax;
+        assert(!render_millennium_dos_base_status_indexed(game, bank, driver, indexed_memory,
+            *number.vga, ds, indexed_prior, indexed_tokens).accepted);
+    }
     auto wrong_fields = result.checkpoint; ++wrong_fields.cx;
     assert(!render_millennium_dos_base_status_fields(game, driver, fields_memory, *result.vga, ds, wrong_fields).accepted);
     auto detached = prior; ++detached.cx;

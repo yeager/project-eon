@@ -21121,3 +21121,20 @@ both zero and nonzero high bytes.
 - 2200AD.EXE [$a1d1,$a1fc), file offset 0xa0d1, SHA-256 8e95ef4902a68014139b3dc64ca9aec996dbad1e6bfe3ae3847f84fc4c2f19bd.
 - 2200AD.EXE [$06f6,$073c), file offset 0x05f6, SHA-256 51fb66479db017c0fa6ddf8757034b91b20278b390bce9b8121e0f9f0c2c9fd2.
 - 2200AD4.BIN [0x0366,0x0368), index zero stream, SHA-256 869f1dfb999a452f497a4cf7f44db2d6ee661f74a9e7e05251bc1420e50672d4.
+
+### Millennium DOS base status indexed continuation
+
+The $a1fc return selects $1a2 plus the high byte of the word at
+$da20+$a8. The admitted table entries $1a2..$1ae contain the three
+control-log choices and twelve month abbreviations. This describes the
+bank mapping, not a proven gameplay meaning for the high byte. Existing
+control-log and file-panel localization keys cover these visible runs.
+The next word at $da20+$aa selects the pending $178 or $4d text call.
+Entries beyond $1ae remain outside this path. In particular $1af is a
+control stream, $1b0/$1b2 are disk prompts, and $1b3 is beyond the
+pointer table. Test fixtures cover all thirteen admitted entries and
+reject missing localization and mismatched indices.
+
+- 2200AD.EXE [$a1d1,$a245), file offset 0xa0d1, SHA-256 6168a7e2e0c88992dee7c03e62739cf274821661ad726d64536aa8a052e6e2de.
+- 2200AD4.BIN [0x2fec,0x301b), SHA-256 d97a88c61bf194ec311d0977d2a1b4f1913ce258ccbfe007855c5cd945c87eaa.
+- 2200AD4.BIN [0x301b,0x304b), SHA-256 1f31d9e486be2964718b16878941e83239388eef08465a722a62e61c6556d1ca.
