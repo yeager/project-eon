@@ -21108,3 +21108,16 @@ transitions, input processing and interrupt return remain unowned.
 - Resident [$2a322,$2a40a), SHA-256 555f0e50062c60aceee7579983e3b58b82311ce294d5ca45be2a301f8655ccfb.
 - Resident [$2b11a,$2b13e), SHA-256 4245162523c02cdc2c107e5ac864cf82e69121836d3bbc2dcc6899ea6c00dac9.
 - Resident [$2b13c,$2b160), SHA-256 2c7b5956514c40146361903d2ea2503d4120bc47df811d85244fff637fe49db2.
+
+### Millennium DOS base status decimal and spacing
+
+The $a1e5 branch passes the low byte of the nonzero word at $da20+$a8
+to $06f6. The bounded EGA path executes the three $0715/$077e digit
+positions with the $06db leading flag, then the index-zero space at
+$a1ee. The high byte selects the next $068a index at $a1fc. Its text
+is pending. Tests supply the source word and EGA preimage and exercise
+both zero and nonzero high bytes.
+
+- 2200AD.EXE [$a1d1,$a1fc), file offset 0xa0d1, SHA-256 8e95ef4902a68014139b3dc64ca9aec996dbad1e6bfe3ae3847f84fc4c2f19bd.
+- 2200AD.EXE [$06f6,$073c), file offset 0x05f6, SHA-256 51fb66479db017c0fa6ddf8757034b91b20278b390bce9b8121e0f9f0c2c9fd2.
+- 2200AD4.BIN [0x0366,0x0368), index zero stream, SHA-256 869f1dfb999a452f497a4cf7f44db2d6ee661f74a9e7e05251bc1420e50672d4.

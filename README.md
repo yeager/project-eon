@@ -88,10 +88,13 @@ Deuteros Amiga Research can reach completion, update bounded resource
 stocks and return to Production navigation in the live English test.
 The live Production test can assign a completed Orbital Factory Section to
 an eligible team, display its localized status, and complete two successive
-units. Other team states and full campaign play remain unverified.
+units. Saved partial progress is tracked in the production order path. Live
+reselection of a paused team, other team states and full campaign play remain
+unverified.
 Deuteros Atari ST also has an isolated Disk 2 selector projection through
-pass 200. The interactive path to that selector and subsequent scene play
-remain incomplete.
+pass 200. Its startup models the first VBL's ordered PSG bus writes on the
+verified non-duration-boundary branch. Audio synthesis, subsequent input and
+scene play remain incomplete.
 Continuous original-media tests exercise Deuteros recruitment,
 Research progress and repeated Time input. The empty Production view can
 return to Earth City and reopen Time. The Amiga runtime also checks
@@ -105,7 +108,8 @@ complete campaigns remain unverified.
 The live English DOS Moon Base test draws eight vacant slots and returns
 to the map. A separate live test clicks a vacant slot and returns to base
 input. The map can also enter the base-status path through its EGA text
-positioning, tracking heading, numeric fields and status graphics dispatch.
+positioning, tracking heading, numeric fields, status graphics and localized
+damage-report heading.
 Later base interactions remain incomplete. The Deuteros Amiga
 Research path can reopen a completed project after returning to Earth City.
 An active Orbital Factory Section order can return its team to the bay with

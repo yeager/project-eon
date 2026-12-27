@@ -5,6 +5,7 @@
 #include "engine/millennium_dos_base_status_gx.hpp"
 #include "engine/millennium_dos_base_status_gx_return.hpp"
 #include "engine/millennium_dos_base_status_text.hpp"
+#include "engine/millennium_dos_base_status_number.hpp"
 #include "engine/millennium_dos_post_gx_index_setup_eon.hpp"
 #include "engine/millennium_dos_base_status_animation.hpp"
 #include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
@@ -187,6 +188,30 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
         fields.vga->checkpoint(), ds, text_call.checkpoint, std::span<const AdmittedGameText>(&damage_token, 1));
     assert(numeric_text.accepted && numeric_text.checkpoint.next_instruction == 0xa1ec
         && numeric_text.checkpoint.next_target == 0x06f6 && numeric_text.checkpoint.ax == 7);
+    auto number_memory = *numeric_text.memory;
+    NativeRuntimeEffectBatch number_preimage{"base-status-number-preimage", true, {}};
+    for (unsigned p = 0; p < 4; ++p) for (unsigned row = 64; row < 72; ++row)
+        for (unsigned col = 34; col < 42; ++col)
+            number_preimage.effects.push_back({number_preimage.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::ega_planar, static_cast<std::uint16_t>(p), row * 80U + col},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 0});
+    assert(number_memory.apply(number_preimage).accepted);
+    const auto number = render_millennium_dos_base_status_number(game, bank, driver, number_memory,
+        *fields.vga, ds, numeric_text.checkpoint);
+    if (!number.accepted) throw std::runtime_error(number.error);
+    assert(number.memory && number.vga && number.checkpoint.next_instruction == 0xa1fc
+        && number.checkpoint.next_target == 0x068a && number.checkpoint.ax == 0x1a2
+        && number.memory->read_dos_owned_byte(cs, 0x06db) == 0);
+    auto invalid_number = numeric_text.checkpoint; ++invalid_number.ax;
+    assert(!render_millennium_dos_base_status_number(game, bank, driver, number_memory,
+        *fields.vga, ds, invalid_number).accepted);
+    NativeRuntimeEffectBatch high_byte{"base-status-number-high", true, {{1,
+        {NativeRuntimeAddressSpace::dos_segmented, cs, 0x1374}, MemoryTransferElementWidth::word,
+        NativeRuntimeByteOrder::little_endian, 0x107}}};
+    assert(number_memory.apply(high_byte).accepted);
+    const auto high = render_millennium_dos_base_status_number(game, bank, driver, number_memory,
+        *fields.vga, ds, numeric_text.checkpoint);
+    assert(high.accepted && high.checkpoint.ax == 0x1a3);
     auto wrong_fields = result.checkpoint; ++wrong_fields.cx;
     assert(!render_millennium_dos_base_status_fields(game, driver, fields_memory, *result.vga, ds, wrong_fields).accepted);
     auto detached = prior; ++detached.cx;
