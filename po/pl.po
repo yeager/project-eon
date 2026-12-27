@@ -1280,3 +1280,12 @@ msgstr "Śledzenie:"
 
 msgid "Damage report"
 msgstr "Raport o uszkodzeniach"
+
+msgid "Casualties"
+msgstr "Straty"
+
+msgid "Attack"
+msgstr "Atak"
+
+msgid "Repulsed"
+msgstr "Odparty"

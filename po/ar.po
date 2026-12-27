@@ -1231,3 +1231,12 @@ msgstr "التتبع:"
 
 msgid "Damage report"
 msgstr "تقرير الأضرار"
+
+msgid "Casualties"
+msgstr "الخسائر"
+
+msgid "Attack"
+msgstr "هجوم"
+
+msgid "Repulsed"
+msgstr "تم صده"

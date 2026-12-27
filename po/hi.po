@@ -1231,3 +1231,12 @@ msgstr "निगरानी:"
 
 msgid "Damage report"
 msgstr "क्षति रिपोर्ट"
+
+msgid "Casualties"
+msgstr "हताहत"
+
+msgid "Attack"
+msgstr "हमला"
+
+msgid "Repulsed"
+msgstr "विफल"

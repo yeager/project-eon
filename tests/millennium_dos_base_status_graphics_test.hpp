@@ -7,6 +7,7 @@
 #include "engine/millennium_dos_base_status_text.hpp"
 #include "engine/millennium_dos_base_status_number.hpp"
 #include "engine/millennium_dos_base_status_indexed.hpp"
+#include "engine/millennium_dos_base_status_followup.hpp"
 #include "engine/millennium_dos_post_gx_index_setup_eon.hpp"
 #include "engine/millennium_dos_base_status_animation.hpp"
 #include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
@@ -215,7 +216,8 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
     assert(high.accepted && high.checkpoint.ax == 0x1a3);
     std::vector<AdmittedGameText> indexed_tokens;
     for (const auto& d : game_text_definitions()) {
-        if (!d.id.starts_with("millennium.dos.control-log.") && !d.id.starts_with("millennium.dos.file-panel.")) continue;
+        if (!d.id.starts_with("millennium.dos.control-log.") && !d.id.starts_with("millennium.dos.file-panel.")
+            && !d.id.starts_with("millennium.dos.base-status.followup.")) continue;
         indexed_tokens.push_back({std::string(d.id), std::string(d.original_text), std::string(d.canonical_english),
             std::string(d.source_leaf), std::string(d.source_sha256), d.source_offset, d.source_size,
             std::string(d.source_language)});
@@ -230,7 +232,7 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
         add({NativeRuntimeAddressSpace::dos_segmented, cs, 0x1374}, MemoryTransferElementWidth::word,
             static_cast<std::uint16_t>((month << 8U) | 7U));
         add({NativeRuntimeAddressSpace::dos_segmented, cs, 0x1376}, MemoryTransferElementWidth::word, month ? 2 : 0);
-        for (unsigned p = 0; p < 4; ++p) for (unsigned row = 48; row < 88; ++row)
+        for (unsigned p = 0; p < 4; ++p) for (unsigned row = 48; row < 96; ++row)
             for (unsigned col = 0; col < 80; ++col)
                 add({NativeRuntimeAddressSpace::ega_planar, static_cast<std::uint16_t>(p), row * 80U + col},
                     MemoryTransferElementWidth::byte, 0);
@@ -244,6 +246,21 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
         assert(indexed.presentation->selected_text.size() == (month ? 1U : 3U));
         assert(indexed.checkpoint.next_instruction == (month ? 0xa211 : 0xa245)
             && indexed.checkpoint.ax == (month ? 0x178 : 0x4d));
+        if (month <= 1) {
+            const auto followup = render_millennium_dos_base_status_followup(game, bank, driver,
+                *indexed.memory, *indexed.vga, ds, indexed.checkpoint, indexed_tokens);
+            if (!followup.accepted) throw std::runtime_error(followup.error);
+            assert(followup.memory && followup.vga && followup.presentation);
+            assert(followup.presentation->selected_text.size() == (month ? 1U : 2U));
+            assert(followup.checkpoint.next_instruction == (month ? 0xa215 : 0x863c));
+            assert(followup.checkpoint.next_target == (month ? 0x06f6 : 0));
+            assert(followup.checkpoint.ax == (month ? 2 : 0x4d));
+            assert(!render_millennium_dos_base_status_followup(game, bank, driver,
+                *indexed.memory, *indexed.vga, ds, indexed.checkpoint, {}).accepted);
+            auto detached_followup = indexed.checkpoint; ++detached_followup.ax;
+            assert(!render_millennium_dos_base_status_followup(game, bank, driver,
+                *indexed.memory, *indexed.vga, ds, detached_followup, indexed_tokens).accepted);
+        }
         assert(!render_millennium_dos_base_status_indexed(game, bank, driver, indexed_memory,
             *number.vga, ds, indexed_prior, {}).accepted);
         ++indexed_prior.ax;

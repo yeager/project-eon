@@ -1281,3 +1281,12 @@ msgstr "Sporing:"
 
 msgid "Damage report"
 msgstr "Skaderapport"
+
+msgid "Casualties"
+msgstr "Tap"
+
+msgid "Attack"
+msgstr "Angrep"
+
+msgid "Repulsed"
+msgstr "Avvist"

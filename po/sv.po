@@ -1282,3 +1282,12 @@ msgstr "Spårning:"
 
 msgid "Damage report"
 msgstr "Skaderapport"
+
+msgid "Casualties"
+msgstr "Förluster"
+
+msgid "Attack"
+msgstr "Anfall"
+
+msgid "Repulsed"
+msgstr "Tillbakaslaget"

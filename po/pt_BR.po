@@ -1282,3 +1282,12 @@ msgstr "Rastreamento:"
 
 msgid "Damage report"
 msgstr "Relatório de danos"
+
+msgid "Casualties"
+msgstr "Baixas"
+
+msgid "Attack"
+msgstr "Ataque"
+
+msgid "Repulsed"
+msgstr "Repelido"

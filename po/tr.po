@@ -1281,3 +1281,12 @@ msgstr "Takip:"
 
 msgid "Damage report"
 msgstr "Hasar raporu"
+
+msgid "Casualties"
+msgstr "Kayıplar"
+
+msgid "Attack"
+msgstr "Saldırı"
+
+msgid "Repulsed"
+msgstr "Püskürtüldü"

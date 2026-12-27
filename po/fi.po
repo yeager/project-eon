@@ -1242,3 +1242,12 @@ msgstr "Seuranta:"
 
 msgid "Damage report"
 msgstr "Vahinkoraportti"
+
+msgid "Casualties"
+msgstr "Tappiot"
+
+msgid "Attack"
+msgstr "Hyökkäys"
+
+msgid "Repulsed"
+msgstr "Torjuttu"

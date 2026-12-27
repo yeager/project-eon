@@ -1243,3 +1243,12 @@ msgstr "Verfolgung:"
 
 msgid "Damage report"
 msgstr "Schadensbericht"
+
+msgid "Casualties"
+msgstr "Verluste"
+
+msgid "Attack"
+msgstr "Angriff"
+
+msgid "Repulsed"
+msgstr "Abgewehrt"

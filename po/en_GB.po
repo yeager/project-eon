@@ -1243,3 +1243,12 @@ msgstr "Tracking:"
 
 msgid "Damage report"
 msgstr "Damage report"
+
+msgid "Casualties"
+msgstr "Casualties"
+
+msgid "Attack"
+msgstr "Attack"
+
+msgid "Repulsed"
+msgstr "Repulsed"

@@ -21138,3 +21138,17 @@ reject missing localization and mismatched indices.
 - 2200AD.EXE [$a1d1,$a245), file offset 0xa0d1, SHA-256 6168a7e2e0c88992dee7c03e62739cf274821661ad726d64536aa8a052e6e2de.
 - 2200AD4.BIN [0x2fec,0x301b), SHA-256 d97a88c61bf194ec311d0977d2a1b4f1913ce258ccbfe007855c5cd945c87eaa.
 - 2200AD4.BIN [0x301b,0x304b), SHA-256 1f31d9e486be2964718b16878941e83239388eef08465a722a62e61c6556d1ca.
+
+### Millennium DOS base status followup
+
+$a211 prints index $178, then restores the word at $da20+$aa
+for $06f6, whose pending return is $a215. $a245 prints index $4d
+and jumps to $863c. The latter routine remains a boundary. The
+bounded EGA path executes both original streams with localized visible
+ranges and retains the source layout controls. Tests cover both branches
+and reject detached callers and missing translations.
+
+- 2200AD.EXE [$a1fc,$a248), file offset 0xa0fc, SHA-256 5a72b75c85f2f162249c7bf4054522579296e17889c4d4b12d56bd440a060581.
+- 2200AD.EXE [$863c,$8690), file offset 0x853c, SHA-256 36e6d60fbe6677d77b5456f36775fb809a3f3d9e2ffd88cdcd91283d03a63ef4.
+- 2200AD4.BIN [0x296b,0x2980), SHA-256 03d4b4a92963bd529472efb2472c2d3c5dc4ba3dade7b185506a49c9f87a88a5.
+- 2200AD4.BIN [0x0623,0x063a), SHA-256 9da13225257a6744f4e2046556722e37ecf2cdda5849a2ad4baf6cff15b479d5.

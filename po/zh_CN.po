@@ -1270,3 +1270,12 @@ msgstr "追踪："
 
 msgid "Damage report"
 msgstr "损伤报告"
+
+msgid "Casualties"
+msgstr "伤亡"
+
+msgid "Attack"
+msgstr "攻击"
+
+msgid "Repulsed"
+msgstr "击退"

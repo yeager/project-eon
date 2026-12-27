@@ -1281,3 +1281,12 @@ msgstr "Volgen:"
 
 msgid "Damage report"
 msgstr "Schaderapport"
+
+msgid "Casualties"
+msgstr "Verliezen"
+
+msgid "Attack"
+msgstr "Aanval"
+
+msgid "Repulsed"
+msgstr "Afgeslagen"

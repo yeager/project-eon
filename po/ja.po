@@ -1231,3 +1231,12 @@ msgstr "追跡:"
 
 msgid "Damage report"
 msgstr "損害報告"
+
+msgid "Casualties"
+msgstr "損害"
+
+msgid "Attack"
+msgstr "攻撃"
+
+msgid "Repulsed"
+msgstr "撃退"

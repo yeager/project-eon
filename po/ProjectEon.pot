@@ -1491,3 +1491,12 @@ msgstr ""
 
 msgid "Damage report"
 msgstr ""
+
+msgid "Casualties"
+msgstr ""
+
+msgid "Attack"
+msgstr ""
+
+msgid "Repulsed"
+msgstr ""

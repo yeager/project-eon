@@ -1269,3 +1269,12 @@ msgstr "Відстеження:"
 
 msgid "Damage report"
 msgstr "Звіт про пошкодження"
+
+msgid "Casualties"
+msgstr "Втрати"
+
+msgid "Attack"
+msgstr "Атака"
+
+msgid "Repulsed"
+msgstr "Відбито"

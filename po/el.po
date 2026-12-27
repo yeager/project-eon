@@ -1242,3 +1242,12 @@ msgstr "Παρακολούθηση:"
 
 msgid "Damage report"
 msgstr "Αναφορά ζημιών"
+
+msgid "Casualties"
+msgstr "Απώλειες"
+
+msgid "Attack"
+msgstr "Επίθεση"
+
+msgid "Repulsed"
+msgstr "Αποκρούστηκε"

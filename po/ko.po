@@ -1270,3 +1270,12 @@ msgstr "추적:"
 
 msgid "Damage report"
 msgstr "피해 보고서"
+
+msgid "Casualties"
+msgstr "사상자"
+
+msgid "Attack"
+msgstr "공격"
+
+msgid "Repulsed"
+msgstr "격퇴"
