@@ -21211,9 +21211,10 @@ The list input path admits the owned $7041 mouse poll and $712a selection
 boundary. Right-button return restores the saved EGA screen and waits for
 release. The bounded $70a3 preview renders admitted localized name, index,
 mode and category tokens. Unmapped tokens remain a boundary. The $7122 sound
-call is admitted only when $0121 makes $d0c9 return without video or sound
-effects. The $7116/$dd clear path uses the hash-bound All Done text.
-The enabled sound path remains a boundary.
+call admits the direct return when $0121 is nonzero. When $0121 is zero,
+the EGA retrace and SIBM stop are admitted for an inactive slot zero.
+An active slot or another video mode remains a boundary. The $7116/$dd
+clear path uses the hash-bound All Done text.
 The nonempty list render and input tests use controlled pool records with
 original bank references.
 
@@ -21223,6 +21224,7 @@ original bank references.
 - 2200AD.EXE [$7120,$7178), offset 0x7020, SHA-256 740e44b3b660b831163a937250f92f24355b473244a39fe346015f74fc23f698.
 - 2200AD.EXE [$d0c9,$d104), offset 0xcfc9, SHA-256 a224289d59fa43556581ff79941ab31935c66719d2bdb44f88d2d2d33932e565.
 - 2200AD.EXE [$cfd4,$cfdd), offset 0xced4, SHA-256 39706f64c8976677198b154f30cf43d5e35ef1974211ce3676f4909d4d716885.
+- 2200AD.EXE [$cf8f,$cf9f), offset 0xce8f, SHA-256 e5c033ac945f574e791bfff61eae9ea686bc81c99ab7842374290759a02b7f2c.
 - 2200AD.EXE [$0124,$0131), offset 0x24, SHA-256 5d17daad68e9062dc6852ae76740db4afdcb81555ba9fb7d15d4e4aa8d088175.
 - BIN [$ec2,$eca) $dd text, SHA-256 84bdc489e845139a016b3e43dd2817d77a96658c911be4e9e2acdb5f305888a7.
 

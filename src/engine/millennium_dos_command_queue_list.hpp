@@ -614,8 +614,8 @@ restore_millennium_dos_command_queue_screen(std::span<const std::uint8_t> game,
     } catch (const std::exception&) { return out; }
 }
 
-// $7122 calls $d0c9 with AX=0. When $0121 is nonzero, the
-// service returns without the video retrace or SIBM operation.
+// $7122 calls $d0c9 with AX=0. Neither byte is saved at $d0c7.
+// A clear $0121 requests the video interrupt before the SIBM stop.
 [[nodiscard]] inline MillenniumDosPostGxSequenceResult
 return_millennium_dos_command_queue_sound(std::span<const std::uint8_t> game,
     const NativeRuntimeMemory& memory, const MillenniumDosPostGxSequenceCheckpoint& prior) {
@@ -630,12 +630,55 @@ return_millennium_dos_command_queue_sound(std::span<const std::uint8_t> game,
             if (memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(start + i))
                 != game[start - 0x100U + i]) return out;
     const auto enabled = memory.read_dos_owned_byte(prior.game_segment, 0x0121);
-    if (!enabled || !*enabled || !detail::command_word(memory, prior.game_segment, 0xd0c7)) return out;
-    out.effects = {"command-queue-sound-return-" + std::to_string(memory.revision()), true, {{
-        1, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0xd0c7},
-        MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, 0}}};
-    out.checkpoint = prior; out.checkpoint.next_target = 0;
+    if (!enabled || !detail::command_word(memory, prior.game_segment, 0xd0c7)) return out;
+    out.checkpoint = prior;
+    out.checkpoint.ax = *enabled ? 0 : 0x13;
+    out.checkpoint.next_instruction = *enabled ? 0x7125 : 0x0129;
+    out.checkpoint.next_target = *enabled ? 0 : 0x91;
     out.accepted = true; out.error.clear(); return out;
+}
+
+// After INT 91h, $d0fe calls $cfd4 with BX=0. Do not finish an
+// active voice without a source-supported stop implementation.
+[[nodiscard]] inline MillenniumDosPostGxSequenceResult
+finish_millennium_dos_command_queue_stop(std::span<const std::uint8_t> game,
+    const NativeRuntimeMemory& memory, const MillenniumDosPostGxSequenceCheckpoint& prior,
+    std::span<const std::uint8_t> driver, std::uint16_t segment) {
+    MillenniumDosPostGxSequenceResult out;
+    out.error = "Command queue stop requires the owned inactive SIBM slot zero";
+    if (!prior.generation || !prior.eon_owned || prior.original_execution_observed
+        || !prior.map_navigation || prior.cx != 0x6faa || prior.next_instruction != 0xd0fe
+        || prior.next_target != 0xcfd4 || prior.ax || !segment
+        || !detail::command_queue_code(game, memory, prior.game_segment)
+        || driver.size() != 2871 || to_hex(sha256(driver))
+            != "f3224caa43c1149907f852fa98816ed68c489b70f1ba795592d684d4e51f31b1") return out;
+    const auto byte = [&](std::uint16_t seg, std::uint16_t at) {
+        return memory.read_dos_owned_byte(seg, at);
+    };
+    for (const auto& [start, count] : {std::pair{0xd0c9U, 0x3bU}, {0xcfd4U, 9U},
+             {0xcf8fU, 0x10U}, {0x0124U, 13U}})
+        for (unsigned i=0; i<count; ++i)
+            if (byte(prior.game_segment, static_cast<std::uint16_t>(start+i))
+                != game[start-0x100U+i]) return out;
+    for (const auto& [start, count] : {std::pair{0U, 0x13U}, {0x3cU, 2U}, {0xacfU, 0x35U}})
+        for (unsigned i=0; i<count; ++i)
+            if (byte(segment, static_cast<std::uint16_t>(start+i)) != driver[start+i]) return out;
+    if (byte(prior.game_segment, 0x0121) != 0) return out;
+    const auto enabled=byte(segment,0xcd), initialized=byte(segment,0x71);
+    if (!enabled || !initialized) return out;
+    if (*enabled && *initialized) {
+        const auto lo=byte(segment,0x72), hi=byte(segment,0x73);
+        const auto sl=byte(segment,0x74), sh=byte(segment,0x75);
+        if (!lo || !hi || !sl || !sh) return out;
+        const auto offset=static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi)<<8U));
+        const auto status_segment=static_cast<std::uint16_t>(*sl | (static_cast<unsigned>(*sh)<<8U));
+        if (byte(status_segment,offset) != 0) return out;
+    }
+    out.checkpoint=prior;
+    out.checkpoint.ax=0x10;
+    out.checkpoint.next_instruction=0x7125;
+    out.checkpoint.next_target=0;
+    out.accepted=true; out.error.clear(); return out;
 }
 
 } // namespace eon

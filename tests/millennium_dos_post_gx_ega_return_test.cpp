@@ -284,7 +284,7 @@ int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::pat
     test_millennium_dos_research_completion(*game);
     test_millennium_dos_research_production_chain(*game);
     test_millennium_dos_base_status_position(*game, *text_driver);
-    test_millennium_dos_base_status_graphics(*game, *static_data, *text_driver, *title, *driver);
+    test_millennium_dos_base_status_graphics(*game, *static_data, *text_driver, *title, *driver, *sound);
     test_millennium_dos_base_empty_slot_render(*game, *static_data, *text_driver);
     test_millennium_dos_base_occupied_slot_render(*game, *static_data, *text_driver);
     test_millennium_dos_resource_assignment_status(*game);

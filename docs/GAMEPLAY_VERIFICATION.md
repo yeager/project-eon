@@ -41,8 +41,9 @@ button release. Separate owned-state tests check the nonempty panel,
 compaction of active pool entries and the bounded list renderer. The native
 input path admits hover, selection and screen restoration. The bounded
 preview supports localized tokens already admitted by the game text catalog.
-Selection sound is admitted when the source service is disabled. Other
-preview and sound paths and a populated campaign queue test remain pending.
+Selection sound admits the direct return and the EGA retrace with an
+inactive SIBM slot. Active sound, other video modes and a populated
+campaign queue test remain pending.
 
 The DOS command-list hit and colony record initialization now have
 source-bound tests against the English archive. The record test supplies an

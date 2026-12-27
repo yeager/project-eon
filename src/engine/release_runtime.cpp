@@ -17936,7 +17936,11 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
                             && process->post_gx_sequence->cx == 0x6faa
-                            && process->post_gx_sequence->next_instruction == 0x7125) {
+                            && (process->post_gx_sequence->next_instruction == 0x7125
+                                || (process->post_gx_sequence->next_instruction == 0x0129
+                                    && process->post_gx_sequence->next_target == 0x91)
+                                || (process->post_gx_sequence->next_instruction == 0xd0fe
+                                    && process->post_gx_sequence->next_target == 0xcfd4))) {
                             if (!native_runtime_memory_ || !active_media_) {
                                 result.error = "Command queue selection lacks owned state"; return result;
                             }
@@ -17946,7 +17950,36 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             if (!game || !bank) { result.error = "Command queue selection lacks admitted media"; return result; }
                             auto memory = *native_runtime_memory_;
                             MillenniumDosPostGxSequenceResult step;
-                            if (prior.next_target == 0xd0c9) {
+                            if (prior.next_instruction == 0x0129) {
+                                if (!millennium_dos_video_driver_eon_compatibility_
+                                    || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                    result.error = "Command sound lacks owned video"; return result;
+                                }
+                                const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
+                                if (video.driver_kind != MillenniumDosVideoDriverKind::ega640
+                                    || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
+                                    || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment) {
+                                    result.boundary_reached = true; return result;
+                                }
+                                const auto driver = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                                if (!driver) { result.error = "Command sound lacks admitted video"; return result; }
+                                step = advance_millennium_dos_status_video_retrace(*game, prior, memory, *driver,
+                                    video.load_segment, millennium_dos_virtual_vga_eon_compatibility_->checkpoint());
+                                if (step.accepted) {
+                                    step.checkpoint.ax = 0;
+                                    step.checkpoint.next_instruction = 0xd0fe;
+                                    step.checkpoint.next_target = 0xcfd4;
+                                }
+                            } else if (prior.next_instruction == 0xd0fe) {
+                                if (!process->sibm_startup_eon_checkpoint
+                                    || !process->sibm_startup_eon_checkpoint->int08_vector_installed_eon_owned) {
+                                    result.boundary_reached = true; return result;
+                                }
+                                const auto& sound = *process->sibm_startup_eon_checkpoint;
+                                const auto driver = active_media_->borrow(sound.driver_sha256);
+                                if (!driver) { result.error = "Command sound lacks admitted SIBM"; return result; }
+                                step = finish_millennium_dos_command_queue_stop(*game, memory, prior, *driver, sound.driver_segment);
+                            } else if (prior.next_target == 0xd0c9) {
                                 step = return_millennium_dos_command_queue_sound(*game, memory, prior);
                             } else if (!prior.next_target) {
                                 auto poll = prior; poll.next_instruction = 0x7041; poll.next_target = 0x09fa;
@@ -17955,8 +17988,10 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 step = dispatch_millennium_dos_command_queue_selection(*game, memory, *list, prior);
                             } else { result.boundary_reached = true; return result; }
                             if (!step.accepted) { result.error = step.error; return result; }
-                            const auto applied = memory.apply(step.effects);
-                            if (!applied.accepted) { result.error = applied.error; return result; }
+                            if (!step.effects.effects.empty()) {
+                                const auto applied = memory.apply(step.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                            }
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }
                             *native_runtime_memory_ = std::move(memory);

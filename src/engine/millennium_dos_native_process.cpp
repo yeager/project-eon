@@ -2103,6 +2103,15 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 && post_gx_sequence_->next_target == 0xd0c9
                 && checkpoint.next_instruction == 0x7125 && !checkpoint.next_target && !checkpoint.ax)
             || (post_gx_sequence_->map_navigation && post_gx_sequence_->next_instruction == 0x7125
+                && post_gx_sequence_->next_target == 0xd0c9
+                && checkpoint.next_instruction == 0x0129 && checkpoint.next_target == 0x91 && checkpoint.ax == 0x13)
+            || (post_gx_sequence_->map_navigation && post_gx_sequence_->next_instruction == 0x0129
+                && post_gx_sequence_->next_target == 0x91
+                && checkpoint.next_instruction == 0xd0fe && checkpoint.next_target == 0xcfd4 && !checkpoint.ax)
+            || (post_gx_sequence_->map_navigation && post_gx_sequence_->next_instruction == 0xd0fe
+                && post_gx_sequence_->next_target == 0xcfd4
+                && checkpoint.next_instruction == 0x7125 && !checkpoint.next_target && checkpoint.ax == 0x10)
+            || (post_gx_sequence_->map_navigation && post_gx_sequence_->next_instruction == 0x7125
                 && !post_gx_sequence_->next_target
                 && ((checkpoint.next_instruction == 0x7167 && checkpoint.next_target == 0x722b)
                     || (checkpoint.next_instruction == 0x7161 && !checkpoint.next_target)

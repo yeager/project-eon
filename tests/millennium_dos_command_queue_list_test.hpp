@@ -10,6 +10,7 @@ __attribute__((noinline))
 #endif
 inline void test_millennium_dos_command_queue_list(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> bank, std::span<const std::uint8_t> driver,
+    std::span<const std::uint8_t> video_driver, std::span<const std::uint8_t> sound_driver,
     const eon::MillenniumDosVirtualVgaEonCheckpoint& vga) {
     using namespace eon;
     assert(game.size() == 54391 && bank.size() == 12494);
@@ -87,9 +88,11 @@ inline void test_millennium_dos_command_queue_list(std::span<const std::uint8_t>
     auto selection_memory=live_memory;
     setup={"queue-sound-enabled",true,{}};
     put(0x4000,0x0121,1,W::byte); put(0x4000,0x6e93,1,W::byte);
+    put(0x4000,0xd0c7,0x0106,W::word);
     assert(selection_memory.apply(setup).accepted);
     const auto sound=return_millennium_dos_command_queue_sound(game,selection_memory,live_select.checkpoint);
-    assert(sound.accepted && sound.checkpoint.next_target==0 && selection_memory.apply(sound.effects).accepted);
+    assert(sound.accepted && sound.checkpoint.next_target==0 && sound.effects.effects.empty());
+    assert(detail::command_word(selection_memory,0x4000,0xd0c7)==0x0106);
     auto selection_poll=sound.checkpoint;
     selection_poll.next_instruction=0x7041; selection_poll.next_target=0x09fa;
     const auto selection_list=plan_millennium_dos_command_queue_list(game,bank,selection_memory,selection_poll,true);
@@ -101,7 +104,36 @@ inline void test_millennium_dos_command_queue_list(std::span<const std::uint8_t>
     setup={"queue-sound-video-boundary",true,{}};
     put(0x4000,0x0121,0,W::byte);
     assert(selection_memory.apply(setup).accepted);
-    assert(!return_millennium_dos_command_queue_sound(game,selection_memory,live_select.checkpoint).accepted);
+    const auto video_sound=return_millennium_dos_command_queue_sound(game,selection_memory,live_select.checkpoint);
+    assert(video_sound.accepted && video_sound.checkpoint.next_instruction==0x0129
+        && video_sound.checkpoint.next_target==0x91 && video_sound.checkpoint.ax==0x13
+        && video_sound.effects.effects.empty());
+    auto invalid_sound=live_select.checkpoint; invalid_sound.ax=1;
+    assert(!return_millennium_dos_command_queue_sound(game,selection_memory,invalid_sound).accepted);
+    setup={"queue-video-driver",true,{}};
+    for (unsigned i=0;i<video_driver.size();++i) put(0x2300,i,video_driver[i],W::byte);
+    assert(selection_memory.apply(setup).accepted);
+    const auto retrace=advance_millennium_dos_status_video_retrace(game,video_sound.checkpoint,
+        selection_memory,video_driver,0x2300,vga);
+    assert(retrace.accepted);
+    auto stop=retrace.checkpoint;
+    stop.ax=0; stop.next_instruction=0xd0fe; stop.next_target=0xcfd4;
+    assert(!finish_millennium_dos_command_queue_stop(game,selection_memory,stop,{},0x2400).accepted);
+    setup={"queue-sibm-stop",true,{}};
+    for (unsigned i=0;i<sound_driver.size();++i) put(0x2400,i,sound_driver[i],W::byte);
+    assert(selection_memory.apply(setup).accepted);
+    setup={"queue-sibm-inactive",true,{}};
+    put(0x2400,0xcd,1,W::byte); put(0x2400,0x71,1,W::byte);
+    put(0x2400,0x72,0,W::word); put(0x2400,0x74,0x2500,W::word);
+    put(0x2500,0,0,W::byte);
+    assert(selection_memory.apply(setup).accepted);
+    const auto stopped=finish_millennium_dos_command_queue_stop(game,selection_memory,stop,sound_driver,0x2400);
+    assert(stopped.accepted && stopped.checkpoint.next_instruction==0x7125
+        && !stopped.checkpoint.next_target && stopped.checkpoint.ax==0x10);
+    setup={"queue-sibm-active",true,{}};
+    put(0x2500,0,1,W::byte);
+    assert(selection_memory.apply(setup).accepted);
+    assert(!finish_millennium_dos_command_queue_stop(game,selection_memory,stop,sound_driver,0x2400).accepted);
     auto preview_memory=live_memory;
     setup={"queue-preview-state",true,{}};
     put(0x4000,0x6e93,0,W::byte); put(0x4000,0x05c8,0,W::byte);

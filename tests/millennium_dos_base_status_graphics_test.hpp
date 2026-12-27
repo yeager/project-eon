@@ -143,7 +143,8 @@ inline void test_millennium_dos_command_queue_panel(std::span<const std::uint8_t
 
 inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> bank, std::span<const std::uint8_t> driver,
-    std::span<const std::uint8_t> title, std::span<const std::uint8_t> video_driver) {
+    std::span<const std::uint8_t> title, std::span<const std::uint8_t> video_driver,
+    std::span<const std::uint8_t> sound_driver) {
     using namespace eon;
     constexpr std::uint16_t cs = 0x4000, bs = 0x5000, ds = 0x6000;
     constexpr std::uint64_t generation = 1;
@@ -187,7 +188,7 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
                 (168U + row) * 80U + 26U + col}, 0);
     assert(memory.apply(setup).accepted);
     test_millennium_dos_command_queue_entry(game, memory);
-    test_millennium_dos_command_queue_list(game, bank, driver, vga.checkpoint());
+    test_millennium_dos_command_queue_list(game, bank, driver, video_driver, sound_driver, vga.checkpoint());
     test_millennium_dos_command_queue_panel(game, driver, video_driver, memory, vga);
     const auto definitions = game_text_definitions();
     const auto def = std::ranges::find_if(definitions, [](const auto& d) {
