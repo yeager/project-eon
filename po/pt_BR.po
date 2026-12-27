@@ -1303,3 +1303,6 @@ msgstr "Materiais"
 
 msgid "Equipment"
 msgstr "Equipamento"
+
+msgid "All Done"
+msgstr "Tudo pronto"

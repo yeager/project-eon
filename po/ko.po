@@ -1291,3 +1291,6 @@ msgstr "자재"
 
 msgid "Equipment"
 msgstr "장비"
+
+msgid "All Done"
+msgstr "모두 완료"

@@ -1301,3 +1301,6 @@ msgstr "Materiały"
 
 msgid "Equipment"
 msgstr "Wyposażenie"
+
+msgid "All Done"
+msgstr "Wszystko gotowe"

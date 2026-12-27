@@ -3,6 +3,7 @@
   "default_source_language": "en",
   "contract": "player-visible game text in Original and Modern",
   "entries": [
+    {"id":"millennium.dos.command-queue.all-done","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":3778,"source_size":8,"original_text":"All Done","catalog_msgid":"All Done"},
     {"id":"millennium.dos.base-status.followup.equipment","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":10649,"source_size":9,"original_text":"EQUIPMENT","catalog_msgid":"Equipment"},
     {"id":"millennium.dos.resources.material","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":3814,"source_size":8,"original_text":"Material","catalog_msgid":"Material"},
     {"id":"millennium.dos.base-status.followup.materials","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":10629,"source_size":9,"original_text":"MATERIALS","catalog_msgid":"Materials"},

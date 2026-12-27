@@ -1252,3 +1252,6 @@ msgstr "सामग्री"
 
 msgid "Equipment"
 msgstr "उपकरण"
+
+msgid "All Done"
+msgstr "सब पूरा हुआ"

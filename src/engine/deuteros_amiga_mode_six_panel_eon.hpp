@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/deuteros_amiga_mode_six_numeric_eon.hpp"
+#include "engine/deuteros_amiga_bay_selection_eon.hpp"
 
 namespace eon {
 
@@ -19,7 +20,8 @@ struct DeuterosAmigaModeSixPanelEon {
 // the second generated team in the first bay and the other bays empty.
 [[nodiscard]] inline DeuterosAmigaModeSixPanelEon
 advance_deuteros_amiga_mode_six_paused_panel(const DeuterosAmigaModeSixNumericEon& numeric,
-    const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
+    const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory,
+    const DeuterosAmigaBaySelectionEon* selected = nullptr) {
     using namespace deuteros_action_button_detail;
     using W = MemoryTransferElementWidth;
     DeuterosAmigaModeSixPanelEon out;
@@ -33,9 +35,13 @@ advance_deuteros_amiga_mode_six_paused_panel(const DeuterosAmigaModeSixNumericEo
         || read(memory, 0x1f168, 4) != graphics.display_base || read(memory, 0x19d28, 4) != 0x19e04
         || read(memory, 0x19e06, 1) != 0 || read(memory, 0x19e08, 1) != 0
         || read(memory, 0x19d2c, 4) != 0x19e0a || read(memory, 0x19d30, 4) != 0
-        || read(memory, 0x19e0a, 2) != 2 || read(memory, 0x19e0c, 2) != 0
+        || (selected ? (!selected->accepted || selected->generation != numeric.generation
+                || selected->team != 2 || selected->slot < 1 || selected->slot > 4
+                || read(memory, 0x19dc6, 2) != 2 || read(memory, 0x19e0a, 2) != 0)
+            : (read(memory, 0x19e0a, 2) != 2 || read(memory, 0x19dc6, 2) != 0))
+        || read(memory, 0x19e0c, 2) != 0
         || read(memory, 0x19e0e, 2) != 0 || read(memory, 0x19e10, 2) != 0
-        || read(memory, 0x197ca, 2) != 0x4103 || read(memory, 0x19dc6, 2) != 0
+        || read(memory, 0x197ca, 2) != 0x4103
         || (!german && read(memory, 0x1c5da, 2) != 0x0c33) || read(memory, 0x1f97c, 4) != 0x1c482
         || read(memory, 0x1f98e, 1) != 0 || read(memory, 0x1f99c, 4) != 0x1f46e
         || read(memory, 0x1f9a0, 4) != 1 || read(memory, 0x3187c, 4) != 0x21692
@@ -51,7 +57,8 @@ advance_deuteros_amiga_mode_six_paused_panel(const DeuterosAmigaModeSixNumericEo
         || !matches(memory, 0x2d6a0, 12, "42dd38a3c88ec3d6b6f3b598af0c7d644cc7e86938b8f694c9b769b9e7c25fe0")
         || !matches(memory, 0x2dbe0, 4, "08efea1c0957a5a1fe019e6edb21fdc9fbe5de2213487eab7a05e06eca1c9784")
         || !matches(memory, 0x4167c, 14, "cb1c9e34b575fdcdaec251eac02034defff3f11313f0f8c1e72d451ccfe82088")
-        || !matches(memory, 0x4161a, 14, "9ba5ee2f6f8eba5af921eb4c33dec3592be975a70cde01e5056cf7b0b471caef")
+        || (!matches(memory, 0x4161a, 14, "9ba5ee2f6f8eba5af921eb4c33dec3592be975a70cde01e5056cf7b0b471caef")
+            && !matches(memory, 0x4161a, 14, "f36bcbb8aa69f0b69aa08a6ce5a8c68fab3037fd963acc7aa970195ed43ecaad"))
         || !matches(memory, german ? 0x1cffa : 0x1cf20, german ? 16 : 13, german
             ? "93f10d7f3d6b7c6191b2c8fcc76217b31d6ba73351e664525d387bf196b555ed"
             : "fcf149cd749f99fb570280c3ec02ff7d3f5005dd5708df5b6070007f3884d606")
@@ -127,14 +134,16 @@ advance_deuteros_amiga_mode_six_paused_panel(const DeuterosAmigaModeSixNumericEo
         digits[i - 1U] = static_cast<std::uint8_t>('0' + value % 10U);
         value /= 10U; if (!value) break;
     }
-    if (!draw(0, 8, *artisan, 15, 8) || !draw(0, 16, {name.data(), size}, 15, 8)
-        || !draw(0, 24, digits, 15, 8) || !draw(5, 24, spaces, 15, 8))
+    if (!selected && (!draw(0, 8, *artisan, 15, 8) || !draw(0, 16, {name.data(), size}, 15, 8)
+        || !draw(0, 24, digits, 15, 8) || !draw(5, 24, spaces, 15, 8)))
         return fail("Mode-6 occupied bay text exceeds its work area");
     constexpr std::array<std::uint8_t, 8> blank{' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '};
-    for (const unsigned row : {8U, 14U, 20U})
+    for (const unsigned row : {2U, 8U, 14U, 20U}) {
+        if (row == 2 && !selected) continue;
         if (!draw(0, (row + 2U) * 4U, *vacant, 0, 3) || !draw(0, row * 4U, blank, 0, 3)
             || !draw(0, (row + 4U) * 4U, blank, 0, 3))
             return fail("Mode-6 vacant bay text exceeds its work area");
+    }
     NativeRuntimeEffectBatch effects{"deuteros-mode-six-paused-panel-" + std::to_string(numeric.generation)
         + "-" + std::to_string(numeric.host_event_count), true, {}};
     const auto add = [&effects](std::uint32_t at, W width, std::uint32_t v) {
@@ -163,7 +172,8 @@ advance_deuteros_amiga_mode_six_paused_panel(const DeuterosAmigaModeSixNumericEo
     if (!applied.accepted) return fail(applied.error);
     out.generation = numeric.generation; out.selection_sequence = numeric.selection_sequence;
     out.host_event_count = numeric.host_event_count; out.stop_before_address = 0x326c6;
-    out.installed_map = 0x21692; out.bay_labels = {0x92, 0x93, 0x93, 0x93}; out.german = german;
+    out.installed_map = 0x21692; out.bay_labels = selected ? std::array<std::uint16_t, 4>{0x93, 0x93, 0x93, 0x93}
+        : std::array<std::uint16_t, 4>{0x92, 0x93, 0x93, 0x93}; out.german = german;
     out.eon_rendered = out.accepted = true;
     return out;
 }

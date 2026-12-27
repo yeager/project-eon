@@ -195,6 +195,141 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host, bool i
             || selected->native_mode_six_bay_selection->team != 2 || word(0x19dc6) != 2
             || word(bays + 2U * bay) != 0)
             throw std::runtime_error("Paused Production bay reselection did not transfer team 2");
+        if (!selected->native_mode_six_panel || selected->native_mode_six_panel->stop_before_address != 0x326c6
+            || selected->native_mode_six_panel->bay_labels != std::array<std::uint16_t, 4>{0x93, 0x93, 0x93, 0x93})
+            throw std::runtime_error("Reselected Production team did not redraw vacant bays");
+        const auto vacant = host.deuteros_amiga_localized_initializer_title_surface(
+            "sv", Translator::from_language("sv"));
+        if (!vacant || std::ranges::count_if(vacant->text_overlays,
+                [](const auto& cell) { return cell.utf8 == "Ledig"; }) != 4)
+            throw std::runtime_error("Reselected Production bays lack Swedish labels");
+        send(Kind::mouse_button_up, 72, y);
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
+        const auto resumed_time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!resumed_time || !resumed_time->native_callback_action_wait || resumed_time->native_mode_six_panel)
+            throw std::runtime_error("Time after bay reselection unavailable");
+        send(Kind::mouse_button_up, 32, 24);
+        for (unsigned click = 0; click < 2; ++click) {
+            send(Kind::mouse_motion, 8, 64);
+            send(Kind::mouse_button_down, 8, 64);
+            send(Kind::mouse_button_up, 8, 64);
+        }
+        send(Kind::mouse_motion, 32, 96);
+        send(Kind::mouse_button_down, 32, 96);
+        const auto resumed_production = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!resumed_production || !resumed_production->native_production_entry || word(0x19dc6) != 2)
+            throw std::runtime_error("Production after bay reselection unavailable");
+        send(Kind::mouse_button_up, 32, 96);
+        unsigned project_slot = 0;
+        while (project_slot < 32 && word(0x19e12U + project_slot * 2U) != 6) ++project_slot;
+        if (project_slot == 32) throw std::runtime_error("Resumed orbital project absent");
+        const auto project_x = static_cast<std::uint16_t>(266U + (project_slot / 16U) * 16U);
+        const auto project_y = static_cast<std::uint16_t>(12U + (project_slot % 16U) * 8U);
+        send(Kind::mouse_motion, project_x, project_y);
+        send(Kind::mouse_button_down, project_x, project_y);
+        send(Kind::mouse_button_up, project_x, project_y);
+        if (word(0x19dc8) != ((progress << 8U) | 6U) || word(0x19dc6) != 2)
+            throw std::runtime_error("Production did not restore saved progress");
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
+        bool completed = false;
+        for (unsigned turn = 0; turn < 300 && !completed; ++turn) {
+            for (unsigned pulse = 0; pulse < 64; ++pulse) {
+                const auto tick = host.tick_deuteros_amiga_vblank(generation);
+                if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                    throw std::runtime_error("Resumed Production VBL: " + tick.error);
+            }
+            completed = (word(0x19daa) & 0xffU) != initial_counter;
+            if (!completed) {
+                send(Kind::mouse_button_up, 32, 24);
+                send(Kind::mouse_motion, 32, 24);
+                send(Kind::mouse_button_down, 32, 24);
+            }
+        }
+        if (!completed || word(0x19dc8) != 0 || word(0x19dc6) != 2)
+            throw std::runtime_error("Resumed Production did not complete");
+        const auto completed_count = word(0x19daa) & 0xffU;
+        if (completed_count != initial_counter + 1U || (word(0x19dee) & 0x0fU))
+            throw std::runtime_error("Resumed Production did not clear saved progress");
+        send(Kind::mouse_button_up, 32, 24);
+        for (unsigned click = 0; click < 2; ++click) {
+            send(Kind::mouse_motion, 8, 64);
+            send(Kind::mouse_button_down, 8, 64);
+            send(Kind::mouse_button_up, 8, 64);
+        }
+        send(Kind::mouse_motion, 32, 96);
+        send(Kind::mouse_button_down, 32, 96);
+        const auto fresh = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!fresh || !fresh->native_production_entry || word(0x19dc6) != 2)
+            throw std::runtime_error("Production after completion unavailable");
+        send(Kind::mouse_button_up, 32, 96);
+
+        // $24fa4 calls $25034, whose $25068 loop deducts sixteen words.
+        // $24f9c bypasses that call when restoring saved progress.
+        const auto resources_and_costs = [&]() {
+            const auto snapshot = host.native_runtime_memory_checkpoint();
+            if (!snapshot) throw std::runtime_error("Production resource snapshot unavailable");
+            const auto byte = [&](std::uint32_t at) {
+                const NativeRuntimeLocation location{NativeRuntimeAddressSpace::linear, std::nullopt, at};
+                const auto& cells = snapshot->initialized_bytes;
+                const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                    [](const auto& cell, const auto& key) { return cell.location < key; });
+                if (found == cells.end() || found->location != location)
+                    throw std::runtime_error("Production resource byte unavailable");
+                return static_cast<unsigned>(found->value);
+            };
+            const auto read_word = [&](std::uint32_t at) { return (byte(at) << 8U) | byte(at + 1U); };
+            std::array<unsigned, 16> available{}, costs{};
+            for (unsigned i = 0; i < 16; ++i) {
+                available[i] = read_word(0x19d86U + i * 2U);
+                costs[i] = read_word(0x19e54U + 5U * 0x28U + 4U + i * 2U);
+            }
+            return std::pair{available, costs};
+        };
+        const auto [available, costs] = resources_and_costs();
+        if (!std::ranges::any_of(costs, [](unsigned cost) { return cost != 0; }))
+            throw std::runtime_error("Orbital project has no resource cost");
+        send(Kind::mouse_motion, project_x, project_y);
+        send(Kind::mouse_button_down, project_x, project_y);
+        send(Kind::mouse_button_up, project_x, project_y);
+        const auto [remaining, unchanged_costs] = resources_and_costs();
+        if (word(0x19dc8) != 0x0106 || word(0x19dc6) != 2
+            || (word(0x19daa) & 0xffU) != completed_count || unchanged_costs != costs)
+            throw std::runtime_error("Fresh Production order did not start");
+        for (unsigned i = 0; i < 16; ++i)
+            if (available[i] < costs[i] || remaining[i] != available[i] - costs[i])
+                throw std::runtime_error("Fresh Production resource deduction differs at " + std::to_string(i));
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
+        bool fresh_completed = false;
+        for (unsigned turn = 0; turn < 300 && !fresh_completed; ++turn) {
+            for (unsigned pulse = 0; pulse < 64; ++pulse) {
+                const auto tick = host.tick_deuteros_amiga_vblank(generation);
+                if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                    throw std::runtime_error("Fresh Production VBL: " + tick.error);
+            }
+            fresh_completed = (word(0x19daa) & 0xffU) != completed_count;
+            if (!fresh_completed) {
+                send(Kind::mouse_button_up, 32, 24);
+                send(Kind::mouse_motion, 32, 24);
+                send(Kind::mouse_button_down, 32, 24);
+            }
+        }
+        // Time also runs $36858 resource production. The deduction is
+        // checked at order time, before those independent stock changes.
+        if (!fresh_completed || word(0x19dc8) != 0 || word(0x19dc6) != 2
+            || (word(0x19daa) & 0xffU) != completed_count + 1U) {
+            throw std::runtime_error("Fresh Production completion=" + std::to_string(fresh_completed)
+                + " progress=" + std::to_string(word(0x19dc8)) + " team=" + std::to_string(word(0x19dc6))
+                + " count=" + std::to_string(word(0x19daa) & 0xffU) + "/" + std::to_string(completed_count + 1U));
+        }
         return;
     }
     bool advanced = false, produced = false;

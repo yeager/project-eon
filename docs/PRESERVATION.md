@@ -21195,13 +21195,36 @@ The F3 map callback at $6faa returns immediately while the animation
 duration is nonzero. Otherwise it tests the low byte of $da27. An empty
 queue waits for button release through $09fa and returns to the saved
 map continuation. A nonempty queue installs $712a at $6f98, clears
-$6e98 and calls the graphics service at $6fd4. Rendering and subsequent
-queue selection remain pending at that call. The native projection
+$6e98 and calls the graphics service at $6fd4. The EGA panel and pool scan
+are bounded separately. The $7178 list renderer admits only verified
+bank-name references with localized presentation. The native projection
 does not infer command contents from the queue count.
 
 - 2200AD.EXE [$6faa,$6fc8), file offset 0x6eaa, SHA-256 70af6233b634f9343c1293cd206a9a208526f9920d10489ceb881b00c33f767e.
 - 2200AD.EXE [$6fc6,$6fdd), file offset 0x6ec6, SHA-256 35d2ffff89e560b37d3e8780447a99f0ccfaa298151cdee222745579bb193537.
 - 2200AD.EXE [$09fa,$0ae3), file offset 0x08fa, SHA-256 f206e8dc58ad3530d79210c4c8f782e24b40e43c80712bc80f6d6a13513e6e5d.
+- 2200AD.EXE [$7041,$712a), file offset 0x6f41, SHA-256 ca4d1e907883742221d1bda036ea78a74761b0f01fc8f2ee36be1b21ee11da2b.
+- 2200AD.EXE [$712a,$7178), file offset 0x702a, SHA-256 7dff0ef2c2e0f3856f9f425fa700285f5c8036aaae79f0d951ce946fc2df3041.
+- 2200AD.EXE [$75f3,$7601), file offset 0x74f3, SHA-256 712d77ac8beb474d152bd7e0ba9fa3b6e04c1837067ba5cbd5c2326352b121b8.
+
+The list input path admits the owned $7041 mouse poll and $712a selection
+boundary. Right-button return restores the saved EGA screen and waits for
+release. The bounded $70a3 preview renders admitted localized name, index,
+mode and category tokens. Unmapped tokens remain a boundary. The $7122 sound
+call is admitted only when $0121 makes $d0c9 return without video or sound
+effects. The $7116/$dd clear path uses the hash-bound All Done text.
+The enabled sound path remains a boundary.
+The nonempty list render and input tests use controlled pool records with
+original bank references.
+
+- 2200AD.EXE [$6e30,$6e70), offset 0x6d30, SHA-256 b07e0311d78fe655168ae2beb21d5abed982568ff0af48152aebcc3f5ac5e51a.
+- 2200AD.EXE [$709c,$7101), offset 0x6f9c, SHA-256 c35499dba5e24ebfc1027ec3f81484cd2e5c7bc194c0375475b0763d288d93ab.
+- 2200AD.EXE [$7101,$7120), offset 0x7001, SHA-256 29b47b5c6b5a5de29619ee914d984f9ae83b1d9553a64e34355c52d4de8fe192.
+- 2200AD.EXE [$7120,$7178), offset 0x7020, SHA-256 740e44b3b660b831163a937250f92f24355b473244a39fe346015f74fc23f698.
+- 2200AD.EXE [$d0c9,$d104), offset 0xcfc9, SHA-256 a224289d59fa43556581ff79941ab31935c66719d2bdb44f88d2d2d33932e565.
+- 2200AD.EXE [$cfd4,$cfdd), offset 0xced4, SHA-256 39706f64c8976677198b154f30cf43d5e35ef1974211ce3676f4909d4d716885.
+- 2200AD.EXE [$0124,$0131), offset 0x24, SHA-256 5d17daad68e9062dc6852ae76740db4afdcb81555ba9fb7d15d4e4aa8d088175.
+- BIN [$ec2,$eca) $dd text, SHA-256 84bdc489e845139a016b3e43dd2817d77a96658c911be4e9e2acdb5f305888a7.
 
 ### Deuteros Amiga paused Production bay reselection
 
@@ -21210,8 +21233,12 @@ at $212f4, beyond the original 16-entry dispatch profile. The bounded
 extension checks this individual word and its live copy. The $3249e
 entry and $31b46 numeric path lead to the $31cbc panel and $21692
 input map. The $22484 hover label and $327ac/$327da swap admit the
-returned second team in the first bay. The next $324f6 redraw remains
-an explicit boundary after selection. Other planet types, languages
+returned second team in the first bay. The $327da swap jumps to
+$324f6. For the Earth branch, $31bea draws four vacant bays and
+$326c6 returns to the input loop. The live test releases the button,
+returns through Time and Production, reselects the orbital project,
+and observes completion with its saved progress. The test uses German
+source labels and Swedish presentation. Other planet types, languages
 and bay states remain unverified here.
 
 - Disk 1 title stage [$212f4,$212f8), SHA-256 85c75f28909362a7ce6add3cbe091496d0be6d63c10b8cd5f91b2eb1b64975b6.
@@ -21219,6 +21246,8 @@ and bay states remain unverified here.
 - Title stage [$31cbc,$31dc8), SHA-256 24cc32def21733768f401fab91484cff455cd92c13ef941463716371bcd1b86b.
 - Title stage [$22484,$22512), SHA-256 396d4be76a908b3fa49f665210877d4e3f0ac9a433086dbbee1de715eb84f75d.
 - Title stage [$327ac,$327ee), SHA-256 1117832df237f137b1a5be56bfc043f007473db1dde2bca1d0766695d7b67281.
+- Title stage [$324f6,$326c8), SHA-256 598d3dd84496ea4c72b2fe81bf88a73c9c36d37612591be90a83c1336be08d9d.
+- Title stage [$31aec,$31dc8), SHA-256 47fd92187aa6c4bcbd27256a03f39904fb770b566bd2c1c0ca82162db8a8d3fc.
 - Disk 1 ADF English labels at 0x77f24, 0x77f31, 0x780d4 and German labels at 0x167fc, 0x1680d, 0x169c9 are mapped separately for presentation.
 
 The F3 nonempty queue saves the EGA screen and draws table rows $16
@@ -21227,7 +21256,7 @@ limits. The scan at $6fdd examines exactly $da27 records at $50-byte
 intervals from the far pointer at $112. Nonzero records contribute
 their offsets to the compact list at $6e99. It sets $6e93/$6e94
 and the word at $6e96 to one before calling $7178. The list
-presentation and subsequent selection remain a separate boundary.
+presentation admits only verified bank-name references.
 The projection admits at most 32 records and rejects overlapping
 code and record storage. This limit is a host bound.
 

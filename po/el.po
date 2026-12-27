@@ -1263,3 +1263,6 @@ msgstr "Υλικά"
 
 msgid "Equipment"
 msgstr "Εξοπλισμός"
+
+msgid "All Done"
+msgstr "Όλα έτοιμα"

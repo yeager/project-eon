@@ -5748,7 +5748,7 @@ int main(int argc, char** argv) {
         && english_dos_runtime->sound_blaster_driver && english_dos_runtime->covox_driver);
     assert(english_dos_runtime->static_game_data->celestial_labels.size() == 41);
     assert(english_dos_runtime->static_game_data->celestial_labels[4].text == "Earth ");
-        assert(english_dos_runtime->admitted_game_text.size() == 198);
+    assert(english_dos_runtime->admitted_game_text.size() == 199);
     for (const std::string_view month : {"jan", "feb", "mar", "apr", "may", "jun",
              "jul", "aug", "sep", "oct", "nov", "dec"}) {
         const auto id = "millennium.dos.file-panel." + std::string(month);

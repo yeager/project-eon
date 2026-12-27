@@ -11,6 +11,7 @@
 #include "engine/millennium_dos_base_status_remaining.hpp"
 #include "engine/millennium_dos_base_status_return.hpp"
 #include "engine/millennium_dos_command_queue_entry.hpp"
+#include "millennium_dos_command_queue_list_test.hpp"
 #include "engine/millennium_dos_base_status_last.hpp"
 #include "engine/millennium_dos_post_gx_index_setup_eon.hpp"
 #include "engine/millennium_dos_base_status_animation.hpp"
@@ -186,6 +187,7 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
                 (168U + row) * 80U + 26U + col}, 0);
     assert(memory.apply(setup).accepted);
     test_millennium_dos_command_queue_entry(game, memory);
+    test_millennium_dos_command_queue_list(game, bank, driver, vga.checkpoint());
     test_millennium_dos_command_queue_panel(game, driver, video_driver, memory, vga);
     const auto definitions = game_text_definitions();
     const auto def = std::ranges::find_if(definitions, [](const auto& d) {

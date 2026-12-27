@@ -1291,3 +1291,6 @@ msgstr "材料"
 
 msgid "Equipment"
 msgstr "设备"
+
+msgid "All Done"
+msgstr "全部完成"

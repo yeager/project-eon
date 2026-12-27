@@ -1252,3 +1252,6 @@ msgstr "المواد"
 
 msgid "Equipment"
 msgstr "المعدات"
+
+msgid "All Done"
+msgstr "تم كل شيء"

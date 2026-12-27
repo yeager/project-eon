@@ -36,10 +36,22 @@ after release when the initial state contains only one colony. The separate
 F2 list tests cover populated owned records, but a normal new-game route to
 that state still needs verification.
 
+The live F3 test opens an empty command queue and returns to the map after
+button release. Separate owned-state tests check the nonempty panel,
+compaction of active pool entries and the bounded list renderer. The native
+input path admits hover, selection and screen restoration. The bounded
+preview supports localized tokens already admitted by the game text catalog.
+Selection sound is admitted when the source service is disabled. Other
+preview and sound paths and a populated campaign queue test remain pending.
+
 The DOS command-list hit and colony record initialization now have
 source-bound tests against the English archive. The record test supplies an
 owned command, so reaching that command from a new game remains a separate
 verification step.
+
+The live kind-zero test verifies suspension and an unchanged object count.
+It does not create a colony ship. Reaching a populated command queue from
+a new game still requires verification through the completion path.
 
 The live DOS F10 test now follows the calendar and resource-status return
 back to map input, then clicks a source-selected map context. This verifies
@@ -77,6 +89,12 @@ the verified zero-status layout and empty-label path. The live empty-status
 route returns to Earth City and reopens Time after 64 host VBL pulses.
 Training also admits
 the sixth control through its palette and return path.
+The live interrupted Production test also reopens the Earth City bay panel
+and reselects the paused second team. It verifies the vacant-bay redraw,
+returns through Time and Production, and observes completion of the saved
+order. The extended live test starts another order, checks all 16 resource
+deductions and observes its completion. Other planet and team states remain
+unverified.
 The second Training control pair has a separate live test. Its input
 changes the second queue, and Time/VBL allocates the selected team
 without changing the Research team.

@@ -1302,3 +1302,6 @@ msgstr "Materialen"
 
 msgid "Equipment"
 msgstr "Uitrusting"
+
+msgid "All Done"
+msgstr "Alles klaar"

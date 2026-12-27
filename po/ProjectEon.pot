@@ -1512,3 +1512,6 @@ msgstr ""
 
 msgid "Equipment"
 msgstr ""
+
+msgid "All Done"
+msgstr ""

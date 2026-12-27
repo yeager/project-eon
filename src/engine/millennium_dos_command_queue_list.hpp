@@ -1,0 +1,641 @@
+#pragma once
+
+#include "engine/millennium_dos_command_queue_entry.hpp"
+#include "engine/millennium_dos_research_presentation.hpp"
+#include "engine/millennium_dos_int93_text_session.hpp"
+#include "engine/millennium_dos_f4_ega_screen_restore.hpp"
+#include "engine/millennium_dos_research_secondary_services.hpp"
+
+namespace eon {
+
+// $7178 prints each pool record's name. Only a name consisting of a
+// $7bd bank reference and terminator is admitted for localized presentation.
+struct MillenniumDosCommandQueueRow {
+    std::uint16_t record = 0, name = 0, bank_index = 0, bank_offset = 0, bank_size = 0;
+    std::uint16_t position = 0;
+    std::uint8_t colour = 0;
+};
+
+struct MillenniumDosCommandQueueList {
+    std::uint64_t generation = 0;
+    std::uint16_t cs = 0, pool = 0, bank = 0;
+    std::vector<MillenniumDosCommandQueueRow> rows;
+};
+
+namespace detail {
+[[nodiscard]] inline bool command_queue_code(std::span<const std::uint8_t> game,
+    const NativeRuntimeMemory& memory, std::uint16_t cs) {
+    if (!cs || game.size() != 54391 || to_hex(sha256(game))
+        != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return false;
+    for (const auto& [start, count] : {std::pair{0x6fddU, 0x43U}, {0x7178U, 0x52U},
+             {0x7041U, 0xe9U}, {0x712aU, 0x4eU}, {0x05e9U, 0x29U}, {0x07bdU, 0x19U}})
+        for (unsigned i = 0; i < count; ++i)
+            if (memory.read_dos_owned_byte(cs, static_cast<std::uint16_t>(start + i))
+                != game[start - 0x100U + i]) return false;
+    return true;
+}
+
+[[nodiscard]] inline std::optional<std::uint16_t> command_word(const NativeRuntimeMemory& memory,
+    std::uint16_t seg, unsigned at) {
+    if (at >= 0xffffU) return std::nullopt;
+    const auto lo = memory.read_dos_owned_byte(seg, static_cast<std::uint16_t>(at));
+    const auto hi = memory.read_dos_owned_byte(seg, static_cast<std::uint16_t>(at + 1U));
+    if (!lo || !hi) return std::nullopt;
+    return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
+}
+} // namespace detail
+
+[[nodiscard]] inline std::optional<MillenniumDosCommandQueueList>
+plan_millennium_dos_command_queue_list(std::span<const std::uint8_t> game,
+    std::span<const std::uint8_t> bank, const NativeRuntimeMemory& memory,
+    const MillenniumDosPostGxSequenceCheckpoint& prior, bool resumed = false) {
+    if (!prior.generation || !prior.eon_owned || prior.original_execution_observed
+        || !prior.map_navigation || prior.cx != 0x6faa
+        || (resumed ? (prior.next_instruction != 0x7041 || prior.next_target != 0x09fa)
+            : (prior.next_instruction != 0x7020 || prior.next_target != 0x7178))
+        || prior.remaining || prior.stream_call_depth
+        || !detail::command_queue_code(game, memory, prior.game_segment)
+        || bank.size() != 12494 || to_hex(sha256(bank))
+            != "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d") return std::nullopt;
+    const auto cs = prior.game_segment;
+    const auto count = detail::command_word(memory, cs, 0xda27);
+    const auto base = detail::command_word(memory, cs, 0x112);
+    const auto pool = detail::command_word(memory, cs, 0x114);
+    const auto data = detail::command_word(memory, cs, 0x116);
+    const auto selected = memory.read_dos_owned_byte(cs, 0x6e93);
+    if (!count || !*count || *count > 32 || base != 4 || !pool || !*pool || !data || !*data
+        || memory.read_dos_owned_byte(cs, 0x6e95) != *count
+        || !selected || (resumed ? (*selected != 0xff && *selected != 1 && *selected >= *count) : *selected != 1)
+        || (resumed && memory.read_dos_owned_byte(cs, 0xda1e) != 8)
+        || memory.read_dos_owned_byte(cs, 0x6e94) != 1) return std::nullopt;
+    MillenniumDosCommandQueueList out{prior.generation, cs, *pool, *data, {}};
+    for (unsigned i = 0; i < *count; ++i) {
+        const auto record = detail::command_word(memory, cs, 0x6e99U + 2U * i);
+        if (!record || *record < 4 || (*record - 4U) % 0x50U || (*record - 4U) / 0x50U >= 32)
+            return std::nullopt;
+        const auto byte = [&](unsigned at) {
+            return at <= 0xffffU ? memory.read_dos_owned_byte(*pool, static_cast<std::uint16_t>(at))
+                : std::optional<std::uint8_t>{};
+        };
+        const auto type = byte(*record), op = byte(*record + 1U);
+        const auto hi = byte(*record + 2U), lo = byte(*record + 3U), end = byte(*record + 4U);
+        const auto mode = byte(*record + 0x1aU);
+        if (!type || !*type || op != 0x1a || !hi || !lo || end != 0 || !mode) return std::nullopt;
+        const auto index = static_cast<std::uint16_t>((static_cast<unsigned>(*hi) << 8U) | *lo);
+        const unsigned table = 2U * index;
+        if (table + 1U >= bank.size()) return std::nullopt;
+        const auto offset = static_cast<std::uint16_t>(bank[table] | (static_cast<unsigned>(bank[table + 1U]) << 8U));
+        if (detail::command_word(memory, *data, table) != offset || offset >= bank.size()) return std::nullopt;
+        unsigned size = 0;
+        while (size < 64 && offset + size < bank.size() && bank[offset + size] >= 0x20
+            && bank[offset + size] < 0x80) ++size;
+        if (!size || size == 64 || offset + size >= bank.size() || bank[offset + size]) return std::nullopt;
+        for (unsigned n = 0; n <= size; ++n)
+            if (memory.read_dos_owned_byte(*data, static_cast<std::uint16_t>(offset + n)) != bank[offset + n])
+                return std::nullopt;
+        // $7184 starts DX=$0802. $718a increments DH before each row.
+        const unsigned n = i < 12 ? i : i - 12;
+        const unsigned row = i < 12 ? 9U + n : 8U + n % 13U;
+        const unsigned col = i < 12 ? 2U : 14U + 12U * (n / 13U);
+        out.rows.push_back({*record, static_cast<std::uint16_t>(*record + 1U), index, offset,
+            static_cast<std::uint16_t>(size), static_cast<std::uint16_t>((row << 8U) | col),
+            static_cast<std::uint8_t>(*mode == 2 ? 0x0a : *mode == 6 ? 0x0e : 0x0c)});
+    }
+    return out;
+}
+
+struct MillenniumDosCommandQueueRendered {
+    bool accepted = false;
+    std::string error;
+    std::optional<NativeRuntimeMemory> memory;
+    std::vector<MillenniumDosResearchTextPlacement> placements;
+    MillenniumDosPostGxSequenceCheckpoint checkpoint;
+};
+
+// Service $7178 using the same EGA text driver and stream executor as the
+// other panels. Publish only after every row and localized source is owned.
+[[nodiscard]] inline MillenniumDosCommandQueueRendered render_millennium_dos_command_queue_list(
+    std::span<const std::uint8_t> game, std::span<const std::uint8_t> bank,
+    std::span<const std::uint8_t> driver, const NativeRuntimeMemory& initial,
+    const MillenniumDosVirtualVgaEonCheckpoint& vga, std::uint16_t driver_segment,
+    const MillenniumDosPostGxSequenceCheckpoint& prior, std::span<const AdmittedGameText> admitted) {
+    MillenniumDosCommandQueueRendered out;
+    out.error = "Command queue list requires owned EGA text and localized names";
+    const auto list = plan_millennium_dos_command_queue_list(game, bank, initial, prior);
+    if (!list || !driver_segment || driver.size() != 2040 || to_hex(sha256(driver))
+        != "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20") return out;
+    const auto byte = [&](std::uint16_t seg, unsigned at) -> std::optional<std::uint8_t> {
+        if (at > 0xffffU) return std::nullopt;
+        return initial.read_dos_owned_byte(seg, static_cast<std::uint16_t>(at));
+    };
+    if (byte(0, 0x24c) != 0 || byte(0, 0x24d) != 0
+        || byte(0, 0x24e) != (driver_segment & 255U) || byte(0, 0x24f) != (driver_segment >> 8U)
+        || byte(prior.game_segment, 0xda05) != 4) return out;
+    for (unsigned i = 0; i < 31; ++i) if (byte(driver_segment, i) != driver[i]) return out;
+    try {
+        MillenniumDosInt93TextSession session(driver, MillenniumDosTextDriverKind::ega6,
+            {to_hex(sha256(driver)), driver_segment, driver_segment, 0});
+        for (const auto handler : session.profile().handler_offsets)
+            for (unsigned i = 0; i < 17 && handler + i < driver.size(); ++i)
+                if (byte(driver_segment, handler + i) != driver[handler + i]) return out;
+        auto memory = initial;
+        std::uint64_t call_sequence = 0;
+        const auto setup = [&](unsigned function, std::uint16_t ax) -> bool {
+            const auto handler = session.profile().handler_offsets[function];
+            const auto pos = static_cast<std::uint16_t>((ax >> 8U) * 640U + (ax & 255U) * 2U);
+            const auto call = session.observe_call({++call_sequence, driver_segment, handler,
+                static_cast<std::uint8_t>(function), static_cast<std::uint8_t>(ax),
+                static_cast<std::uint16_t>(function == 3 ? pos : 0)});
+            NativeRuntimeEffectBatch effects{"command-queue-text-setup-" + std::to_string(memory.revision()), true, {}};
+            const auto put = [&](std::uint16_t seg, std::uint16_t at, MemoryTransferElementWidth width,
+                                 std::uint16_t value) {
+                effects.effects.push_back({effects.effects.size() + 1U,
+                    {NativeRuntimeAddressSpace::dos_segmented, seg, at}, width,
+                    NativeRuntimeByteOrder::little_endian, value});
+            };
+            if (function == 5) put(prior.game_segment, 0x011f, MemoryTransferElementWidth::byte, ax);
+            if (function == 4) put(prior.game_segment, 0x011e, MemoryTransferElementWidth::byte, ax);
+            for (const auto& w : call.writes)
+                put(w.segment, w.offset, w.width_bytes == 1 ? MemoryTransferElementWidth::byte
+                    : MemoryTransferElementWidth::word, w.value);
+            return memory.apply(effects).accepted;
+        };
+        if (!setup(5, 0)) return out;
+        for (const auto& row : list->rows) {
+            const auto token = std::ranges::find_if(admitted, [&](const AdmittedGameText& t) {
+                return t.source_language == "en" && t.source_leaf == "2200AD4.BIN"
+                    && t.source_sha256 == "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d"
+                    && t.source_offset == row.bank_offset && t.source_size == row.bank_size;
+            });
+            if (token == admitted.end() || !setup(3, row.position) || !setup(4, row.colour)) return out;
+            NativeRuntimeEffectBatch mode{"command-queue-name-mode-" + std::to_string(memory.revision()), true, {{
+                1, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x05c8},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 0}}};
+            if (!memory.apply(mode).accepted) return out;
+            const auto pos = detail::command_word(memory, driver_segment, 0x20);
+            const auto fg = detail::command_word(memory, driver_segment, 0x688);
+            const auto bg = detail::command_word(memory, driver_segment, 0x68a);
+            if (!pos || !fg || !bg) return out;
+            const auto placement = capture_millennium_dos_research_text_placement(
+                memory, driver_segment, *token, *pos, *fg, *bg);
+            if (!placement) return out;
+            auto stream = prior;
+            stream.next_instruction = 0x067b; stream.next_target = 0x05f7;
+            stream.helper_segment = list->pool; stream.helper_offset = row.name;
+            stream.remaining = 1;
+            bool done = false;
+            for (unsigned step = 0; step < 72; ++step) {
+                if (!stream.stream_call_depth && stream.helper_segment == list->pool
+                    && stream.helper_offset == row.name + 3U) {
+                    if (memory.read_dos_owned_byte(list->pool, stream.helper_offset) != 0) return out;
+                    NativeRuntimeEffectBatch finish{"command-queue-name-return-" + std::to_string(memory.revision()), true, {
+                        {1, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x05ca},
+                            MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian,
+                            static_cast<std::uint16_t>(stream.helper_offset + 1U)},
+                        {2, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x05cc},
+                            MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, list->pool}}};
+                    if (!memory.apply(finish).accepted) return out;
+                    done = true; break;
+                }
+                const auto next = advance_millennium_dos_post_gx_stream(game, stream, memory, driver, driver_segment, &vga);
+                if (!next.accepted || next.checkpoint.next_instruction != 0x067b
+                    || next.checkpoint.next_target != 0x05f7) return out;
+                if (!next.effects.effects.empty() && !memory.apply(next.effects).accepted) return out;
+                stream = next.checkpoint;
+            }
+            if (!done) return out;
+            out.placements.push_back(*placement);
+        }
+        out.memory = std::move(memory);
+        out.checkpoint = prior; out.checkpoint.next_target = 0;
+        out.accepted = true; out.error.clear(); return out;
+    } catch (const std::exception&) { return out; }
+}
+
+// $7020 calls $75f3, which resets the hit action and tail-calls $0666
+// with bank index $2f. This stream contains positioning and space fills.
+[[nodiscard]] inline MillenniumDosCommandQueueRendered finish_millennium_dos_command_queue_panel(
+    std::span<const std::uint8_t> game, std::span<const std::uint8_t> bank,
+    std::span<const std::uint8_t> driver, const NativeRuntimeMemory& initial,
+    const MillenniumDosVirtualVgaEonCheckpoint& vga, std::uint16_t driver_segment,
+    const MillenniumDosPostGxSequenceCheckpoint& prior) {
+    MillenniumDosCommandQueueRendered out;
+    out.error = "Command queue panel return requires the owned cancel stream";
+    if (!prior.generation || !prior.eon_owned || prior.original_execution_observed || !prior.map_navigation
+        || prior.cx != 0x6faa || prior.next_instruction != 0x7020 || prior.next_target
+        || prior.remaining || prior.stream_call_depth || !detail::command_queue_code(game, initial, prior.game_segment)
+        || bank.size() != 12494 || to_hex(sha256(bank))
+            != "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d") return out;
+    const auto data = detail::command_word(initial, prior.game_segment, 0x116);
+    if (!data || !*data || detail::command_word(initial, *data, 0x5e)
+        != static_cast<std::uint16_t>(bank[0x5e] | (static_cast<unsigned>(bank[0x5f]) << 8U))) return out;
+    const auto start = static_cast<std::uint16_t>(bank[0x5e] | (static_cast<unsigned>(bank[0x5f]) << 8U));
+    if (static_cast<unsigned>(start) + 16U > bank.size() || bank[start + 15U] != 0) return out;
+    for (unsigned i = 0; i <= 15; ++i)
+        if (initial.read_dos_owned_byte(*data, static_cast<std::uint16_t>(start + i)) != bank[start + i]) return out;
+    for (const auto& [at, size] : {std::pair{0x75f3U, 0x0bU}, {0x0666U, 0x1cU}})
+        for (unsigned i = 0; i < size; ++i)
+            if (initial.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(at + i))
+                != game[at - 0x100U + i]) return out;
+    auto memory = initial;
+    using W = MemoryTransferElementWidth;
+    NativeRuntimeEffectBatch setup{"command-queue-panel-return-" + std::to_string(memory.revision()), true, {
+        {1, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0xda1e}, W::byte,
+            NativeRuntimeByteOrder::little_endian, 8},
+        {2, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x75a9}, W::byte,
+            NativeRuntimeByteOrder::little_endian, 0},
+        {3, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x75aa}, W::word,
+            NativeRuntimeByteOrder::little_endian, 0},
+        {4, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x05c8}, W::byte,
+            NativeRuntimeByteOrder::little_endian, 0}}};
+    if (!memory.apply(setup).accepted) return out;
+    auto stream = prior;
+    stream.next_instruction = 0x067b; stream.next_target = 0x05f7; stream.ax = 0x2f;
+    stream.helper_segment = *data; stream.helper_offset = start; stream.remaining = 1;
+    for (unsigned i = 0; i < 32; ++i) {
+        if (stream.helper_segment == *data && stream.helper_offset == start + 15U && !stream.stream_call_depth) {
+            NativeRuntimeEffectBatch finish{"command-queue-cancel-return-" + std::to_string(memory.revision()), true, {
+                {1, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x05ca}, W::word,
+                    NativeRuntimeByteOrder::little_endian, static_cast<std::uint16_t>(start + 16U)},
+                {2, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x05cc}, W::word,
+                    NativeRuntimeByteOrder::little_endian, *data}}};
+            if (!memory.apply(finish).accepted) return out;
+            out.memory = std::move(memory); out.checkpoint = prior;
+            out.checkpoint.next_instruction = 0x7028; out.checkpoint.next_target = 0x0b76;
+            out.accepted = true; out.error.clear(); return out;
+        }
+        const auto step = advance_millennium_dos_post_gx_stream(game, stream, memory, driver, driver_segment, &vga);
+        if (!step.accepted || step.checkpoint.next_instruction != 0x067b
+            || step.checkpoint.next_target != 0x05f7) return out;
+        if (!step.effects.effects.empty() && !memory.apply(step.effects).accepted) return out;
+        stream = step.checkpoint;
+    }
+    return out;
+}
+
+// $7041 reads buttons before hover. A change requests the actual preview
+// stream; the callback is only installed after that stream returns.
+struct MillenniumDosCommandQueueInput {
+    enum class Action { unchanged, preview, clear_preview, select, close } action = Action::unchanged;
+    std::uint8_t index = 0;
+    std::uint16_t instruction = 0, target = 0;
+};
+
+[[nodiscard]] inline std::optional<MillenniumDosCommandQueueInput>
+poll_millennium_dos_command_queue(const MillenniumDosCommandQueueList& list,
+    const NativeRuntimeMemory& memory, MillenniumDosMouseState mouse) {
+    if (!list.generation || !list.cs || list.rows.empty() || list.rows.size() > 32 || mouse.buttons > 3
+        || memory.read_dos_owned_byte(list.cs, 0x6e98) != 0
+        || detail::command_word(memory, list.cs, 0xda27) != list.rows.size()) return std::nullopt;
+    const auto selected = memory.read_dos_owned_byte(list.cs, 0x6e93);
+    if (!selected || (*selected != 0xff && *selected >= list.rows.size())) return std::nullopt;
+    using A = MillenniumDosCommandQueueInput::Action;
+    if (mouse.buttons & 1U) return MillenniumDosCommandQueueInput{A::select, *selected, 0x7122, 0xd0c9};
+    if (mouse.buttons & 2U) return MillenniumDosCommandQueueInput{A::close, *selected, 0x702c, 0};
+    unsigned index = 0xff;
+    if (mouse.y >= 64 && mouse.x >= 32) {
+        index = ((mouse.x / 16U - 2U) / 12U) * 13U + (mouse.y - 64U) / 8U;
+        if (index >= list.rows.size()) index = 0xff;
+    }
+    if (index == *selected) return MillenniumDosCommandQueueInput{A::unchanged, *selected, 0x7041, 0x09fa};
+    return MillenniumDosCommandQueueInput{index == 0xff ? A::clear_preview : A::preview,
+        static_cast<std::uint8_t>(index), static_cast<std::uint16_t>(index == 0xff ? 0x7116 : 0x70a3), 0x05f7};
+}
+
+// $709c/$710a change the index before drawing the preview. The clear
+// branch installs its callback before the stream, the other after it.
+[[nodiscard]] inline MillenniumDosPostGxSequenceResult
+begin_millennium_dos_command_queue_preview(const MillenniumDosCommandQueueList& list,
+    const NativeRuntimeMemory& memory, const MillenniumDosCommandQueueInput& input,
+    const MillenniumDosPostGxSequenceCheckpoint& prior) {
+    MillenniumDosPostGxSequenceResult out;
+    out.error = "Command queue preview requires an owned selection";
+    using A = MillenniumDosCommandQueueInput::Action;
+    const bool clear = input.action == A::clear_preview;
+    if (!list.generation || !list.cs || prior.generation != list.generation || prior.game_segment != list.cs
+        || !prior.eon_owned || prior.original_execution_observed || !prior.map_navigation || prior.cx != 0x6faa
+        || prior.next_instruction != 0x7041 || prior.next_target != 0x09fa || (!clear && input.action != A::preview)
+        || (clear ? input.index != 0xff : input.index >= list.rows.size())
+        || input.instruction != (clear ? 0x7116 : 0x70a3) || input.target != 0x05f7) return out;
+    using W = MemoryTransferElementWidth;
+    out.effects = {"millennium-command-preview-entry-" + std::to_string(memory.revision()), true, {
+        {1, {NativeRuntimeAddressSpace::dos_segmented, list.cs, 0x6e93}, W::byte,
+            NativeRuntimeByteOrder::little_endian, input.index}}};
+    if (clear) out.effects.effects.push_back({2, {NativeRuntimeAddressSpace::dos_segmented, list.cs, 0x6f98},
+        W::word, NativeRuntimeByteOrder::little_endian, 0x702c});
+    out.checkpoint = prior; out.checkpoint.next_instruction = input.instruction;
+    out.checkpoint.next_target = input.target;
+    out.accepted = true; out.error.clear(); return out;
+}
+
+[[nodiscard]] inline MillenniumDosPostGxSequenceResult
+finish_millennium_dos_command_queue_preview(const MillenniumDosCommandQueueList& list,
+    const NativeRuntimeMemory& memory, const MillenniumDosCommandQueueInput& input,
+    const MillenniumDosPostGxSequenceCheckpoint& prior) {
+    MillenniumDosPostGxSequenceResult out;
+    out.error = "Command queue preview return is detached";
+    using A = MillenniumDosCommandQueueInput::Action;
+    if (!list.generation || prior.generation != list.generation || prior.game_segment != list.cs
+        || !prior.eon_owned || prior.original_execution_observed || !prior.map_navigation
+        || prior.cx != 0x6faa || prior.next_instruction != input.instruction || prior.next_target != 0x05f7
+        || (input.action != A::preview && input.action != A::clear_preview)
+        || memory.read_dos_owned_byte(list.cs, 0x6e93) != input.index) return out;
+    const bool clear = input.action == A::clear_preview;
+    if (input.instruction != (clear ? 0x7116 : 0x70a3)
+        || (clear ? input.index != 0xff : input.index >= list.rows.size())
+        || detail::command_word(memory, list.cs, 0x6f98) != (clear ? 0x702c : 0x712a)) return out;
+    if (!clear) out.effects = {"millennium-command-preview-return-" + std::to_string(memory.revision()), true, {{
+        1, {NativeRuntimeAddressSpace::dos_segmented, list.cs, 0x6f98}, MemoryTransferElementWidth::word,
+        NativeRuntimeByteOrder::little_endian, 0x712a}}};
+    out.checkpoint = prior; out.checkpoint.next_instruction = 0x7041; out.checkpoint.next_target = 0x09fa;
+    out.accepted = true; out.error.clear(); return out;
+}
+
+// $7120 calls $d0c9 before tail-dispatching through $6f98. The selected
+// record then follows the $712a branch for its actual mode.
+[[nodiscard]] inline MillenniumDosPostGxSequenceResult
+dispatch_millennium_dos_command_queue_selection(std::span<const std::uint8_t> game,
+    const NativeRuntimeMemory& memory, const MillenniumDosCommandQueueList& list,
+    const MillenniumDosPostGxSequenceCheckpoint& prior) {
+    MillenniumDosPostGxSequenceResult out;
+    out.error = "Command queue selection requires its owned callback";
+    if (!list.generation || prior.generation != list.generation || prior.game_segment != list.cs
+        || !prior.eon_owned || prior.original_execution_observed || !prior.map_navigation || prior.cx != 0x6faa
+        || prior.next_instruction != 0x7125 || prior.next_target
+        || !detail::command_queue_code(game, memory, list.cs)) return out;
+    const auto selected = memory.read_dos_owned_byte(list.cs, 0x6e93);
+    if (!selected || *selected >= list.rows.size()
+        || detail::command_word(memory, list.cs, 0x6f98) != 0x712a) return out;
+    const auto record = detail::command_word(memory, list.cs, 0x6e99U + 2U * *selected);
+    if (!record || *record != list.rows[*selected].record) return out;
+    const auto mode = memory.read_dos_owned_byte(list.pool, static_cast<std::uint16_t>(*record + 0x1aU));
+    const auto category = memory.read_dos_owned_byte(list.pool, static_cast<std::uint16_t>(*record + 0x0eU));
+    if (!mode || !category) return out;
+    out.checkpoint = prior;
+    if (*mode == 2) {
+        bool found = false;
+        for (unsigned i = 0; i < 26; ++i) {
+            const auto item = detail::command_word(memory, list.cs, 0x27c4U + 2U * i);
+            if (!item || *item > 0xfffdU) return out;
+            const auto kind = memory.read_dos_owned_byte(list.cs, static_cast<std::uint16_t>(*item + 2U));
+            if (!kind) return out;
+            if (*kind == *category) {
+                out.checkpoint.ax = static_cast<std::uint16_t>(i);
+                out.checkpoint.next_instruction = 0x7167; out.checkpoint.next_target = 0x722b;
+                found = true; break;
+            }
+        }
+        if (!found) { out.checkpoint.next_instruction = 0x7161; out.checkpoint.next_target = 0; }
+    } else if (*mode == 4) {
+        out.checkpoint.next_instruction = 0x716e; out.checkpoint.next_target = 0;
+    } else {
+        out.checkpoint.next_instruction = 0x7172; out.checkpoint.next_target = 0x4bf7;
+    }
+    out.effects = {"millennium-command-queue-selection-" + std::to_string(memory.revision()), true, {{
+        1, {NativeRuntimeAddressSpace::dos_segmented, list.cs, 0xda2a}, MemoryTransferElementWidth::word,
+        NativeRuntimeByteOrder::little_endian, *record}}};
+    out.accepted = true; out.error.clear(); return out;
+}
+
+// $760f dispatches the F3 panel's $7041 callback through table entry 8.
+// Retain the outer F3 owner while polling the panel's own $09fa input.
+[[nodiscard]] inline MillenniumDosPostGxSequenceResult enter_millennium_dos_command_queue_input(
+    std::span<const std::uint8_t> game, std::span<const std::uint8_t> bank,
+    const NativeRuntimeMemory& memory, const MillenniumDosPostGxSequenceCheckpoint& prior) {
+    MillenniumDosPostGxSequenceResult out;
+    out.error = "Command queue input lacks the owned F3 dispatch";
+    if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
+        || prior.cx != 0x6faa || prior.next_instruction != 0x760f || prior.next_target != 0x7041
+        || prior.remaining || prior.stream_call_depth
+        || detail::command_word(memory, prior.game_segment, 0x75bf) != 0x7041
+        || detail::command_word(memory, prior.game_segment, 0x75aa) != 0
+        || detail::command_word(memory, prior.game_segment, 0x6f98) != 0x712a
+        || memory.read_dos_owned_byte(prior.game_segment, 0x6e98) != 0) return out;
+    auto next = prior;
+    next.map_navigation = true;
+    next.next_instruction = 0x7041;
+    next.next_target = 0x09fa;
+    if (!plan_millennium_dos_command_queue_list(game, bank, memory, next, true)) return out;
+    out.checkpoint = next; out.accepted = true; out.error.clear(); return out;
+}
+
+// Physical INT $33/3 is admitted here. The keyboard path remains a separate
+// boundary until its $09fa repeat and direction state can be serviced.
+[[nodiscard]] inline MillenniumDosPostGxSequenceResult advance_millennium_dos_command_queue_input(
+    std::span<const std::uint8_t> game, std::span<const std::uint8_t> bank,
+    const NativeRuntimeMemory& memory, const MillenniumDosPostGxSequenceCheckpoint& prior,
+    std::optional<MillenniumDosMouseState> mouse) {
+    MillenniumDosPostGxSequenceResult out;
+    out.error = "Command queue input requires owned physical mouse state";
+    if (!mouse || mouse->buttons > 3 || !prior.game_segment
+        || memory.read_dos_owned_byte(prior.game_segment, 0x07d9) != 1
+        || memory.read_dos_owned_byte(prior.game_segment, 0x07f9) != 0) return out;
+    const auto list = plan_millennium_dos_command_queue_list(game, bank, memory, prior, true);
+    if (!list) return out;
+    out.error = "Command queue selection is outside the owned list";
+    const auto input = poll_millennium_dos_command_queue(*list, memory, *mouse);
+    if (!input) return out;
+    using A = MillenniumDosCommandQueueInput::Action;
+    out.effects = {"millennium-command-queue-input-" + std::to_string(memory.revision()), true, {
+        {1, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x07de},
+            MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, mouse->x},
+        {2, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x07e0},
+            MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, mouse->y}}};
+    out.checkpoint = prior;
+    if (input->action == A::preview || input->action == A::clear_preview) {
+        const auto begin = begin_millennium_dos_command_queue_preview(*list, memory, *input, prior);
+        if (!begin.accepted) { out.error = begin.error; return out; }
+        out.effects.effects.push_back({3, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x6e93},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, input->index});
+        if (input->action == A::clear_preview)
+            out.effects.effects.push_back({4, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x6f98},
+                MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, 0x702c});
+        out.checkpoint = begin.checkpoint;
+    } else if (input->action == A::select) {
+        // $7122 invokes $d0c9 before the callback is dispatched.
+        out.checkpoint.ax = 0;
+        out.checkpoint.next_instruction = 0x7125;
+        out.checkpoint.next_target = 0xd0c9;
+    } else if (input->action == A::close) {
+        out.checkpoint.next_instruction = 0x702f;
+        out.checkpoint.next_target = 0x0bd7;
+    }
+    out.accepted = true; out.error.clear(); return out;
+}
+
+// $702f restores the screen saved by the earlier $6fd4 call. The caller
+// must hide the cursor before restoring and commit the EGA port sequence.
+[[nodiscard]] inline std::optional<NativeRuntimeEffectBatch>
+restore_millennium_dos_command_queue_screen(std::span<const std::uint8_t> game,
+    const NativeRuntimeMemory& memory, const MillenniumDosVirtualVgaEonCheckpoint& vga,
+    const MillenniumDosPostGxSequenceCheckpoint& prior, std::uint64_t saved_generation,
+    std::uint16_t saved_segment, std::uint16_t saved_offset, const std::string& saved_hash) {
+    if (!prior.generation || saved_generation != prior.generation || !saved_segment
+        || !prior.eon_owned || prior.original_execution_observed || !prior.map_navigation
+        || prior.cx != 0x6faa || prior.next_instruction != 0x702f || prior.next_target != 0x0bd7
+        || !vga.function_zero_complete || vga.current_mode != 0x0e || vga.original_bios_observed
+        || vga.generation != prior.generation || game.size() != 54391
+        || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57")
+        return std::nullopt;
+    constexpr unsigned required = (1U << 1U) | (1U << 3U) | (1U << 5U) | (1U << 8U);
+    const auto& gc = vga.ega_mode_graphics_controller_registers;
+    if ((vga.ega_mode_graphics_controller_known_mask & required) != required
+        || gc[1] || gc[3] || (gc[5] & 3U) || gc[8] != 0xff) return std::nullopt;
+    for (const auto& [start, count] : {std::pair{0x702cU, 0x15U}, {0x4bf7U, 0x70U},
+             {0x0bd7U, 8U}, {0x0b76U, 0x27U}, {0x0bdfU, 0x72U}, {0x0b0cU, 0x0fU}})
+        for (unsigned i = 0; i < count; ++i)
+            if (memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(start + i))
+                != game[start - 0x100U + i]) return std::nullopt;
+    if (detail::command_word(memory, prior.game_segment, 0x0107) != 0xa000
+        || detail::command_word(memory, prior.game_segment, 0x010a) != saved_offset
+        || detail::command_word(memory, prior.game_segment, 0x010c) != saved_segment
+        || memory.read_dos_owned_byte(prior.game_segment, 0xda05) != 4
+        || memory.read_dos_owned_byte(prior.game_segment, 0xda1e) != 8
+        || memory.read_dos_owned_byte(prior.game_segment, 0x07d8) != 0) return std::nullopt;
+    const auto hash = fingerprint_millennium_dos_secondary_screen(memory, saved_segment, saved_offset);
+    if (!hash || *hash != saved_hash) return std::nullopt;
+    return copy_millennium_dos_ega_saved_planes(memory, {saved_segment, saved_offset});
+}
+
+// Render the $70a3 preview only when every visible bank string has an
+// admitted localization. The $6e30 stream clears the previous preview.
+[[nodiscard]] inline MillenniumDosCommandQueueRendered render_millennium_dos_command_queue_preview(
+    std::span<const std::uint8_t> game, std::span<const std::uint8_t> bank,
+    std::span<const std::uint8_t> driver, const NativeRuntimeMemory& initial,
+    const MillenniumDosVirtualVgaEonCheckpoint& vga, std::uint16_t driver_segment,
+    const MillenniumDosPostGxSequenceCheckpoint& prior, std::span<const AdmittedGameText> admitted) {
+    MillenniumDosCommandQueueRendered out;
+    out.error = "Command queue preview requires owned localized streams";
+    const bool clear = prior.next_instruction == 0x7116;
+    if ((!clear && prior.next_instruction != 0x70a3) || prior.next_target != 0x05f7 || !driver_segment
+        || driver.size() != 2040 || to_hex(sha256(driver)) !=
+            "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20") return out;
+    auto poll = prior; poll.next_instruction = 0x7041; poll.next_target = 0x09fa;
+    const auto list = plan_millennium_dos_command_queue_list(game, bank, initial, poll, true);
+    const auto selected = initial.read_dos_owned_byte(prior.game_segment, 0x6e93);
+    if (!list || !selected || (clear ? *selected != 0xff : *selected >= list->rows.size())
+        || detail::command_word(initial, prior.game_segment, 0x6f98) != (clear ? 0x702c : 0x712a)
+        || detail::command_word(initial, 0, 0x024c) != 0
+        || detail::command_word(initial, 0, 0x024e) != driver_segment
+        || initial.read_dos_owned_byte(prior.game_segment, 0xda05) != 4) return out;
+    const auto token_for = [&](unsigned index) -> const AdmittedGameText* {
+        if (index * 2U + 1U >= bank.size()) return nullptr;
+        const auto offset = static_cast<unsigned>(bank[index*2U] | (bank[index*2U+1U] << 8U));
+        unsigned size=0;
+        while (size < 64 && offset+size < bank.size() && bank[offset+size] >= 0x20 && bank[offset+size] < 0x80)
+            ++size;
+        if (!size || size == 64 || offset+size >= bank.size() || bank[offset+size]) return nullptr;
+        for (unsigned i=0; i<=size; ++i)
+            if (initial.read_dos_owned_byte(list->bank, static_cast<std::uint16_t>(offset+i)) != bank[offset+i])
+                return nullptr;
+        for (const auto& token : admitted)
+            if (token.source_language == "en" && token.source_leaf == "2200AD4.BIN"
+                && token.source_sha256.compare("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d") == 0
+                && token.source_offset==offset && token.source_size==size) return &token;
+        return nullptr;
+    };
+    std::vector<const AdmittedGameText*> tokens;
+    if (clear) {
+        tokens.push_back(token_for(0xdd));
+    } else {
+        const auto& row = list->rows[*selected];
+        const auto mode = initial.read_dos_owned_byte(list->pool, static_cast<std::uint16_t>(row.record + 0x1a));
+        const auto category = initial.read_dos_owned_byte(list->pool, static_cast<std::uint16_t>(row.record + 0x0e));
+        if (!mode || !category) return out;
+        const unsigned category_index = (*category & 0x3fU) ? (*category & 0x3fU) : 0xb8U;
+        tokens = {token_for(row.bank_index), token_for(0x41U + *selected),
+            token_for(0x110U + *mode), token_for(category_index)};
+    }
+    if (std::ranges::find(tokens, nullptr) != tokens.end()) return out;
+    for (unsigned i=0; i<0x40; ++i)
+        if (initial.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(0x6e30U+i))
+            != game[0x6d30U+i]) return out;
+    try {
+        auto memory=initial;
+        MillenniumDosInt93TextSession session(driver, MillenniumDosTextDriverKind::ega6,
+            {to_hex(sha256(driver)), driver_segment, driver_segment, 0});
+        std::uint64_t calls=0;
+        const auto position = [&]() -> bool {
+            const auto call=session.observe_call({++calls, driver_segment, session.profile().handler_offsets[3],
+                3, 2, static_cast<std::uint16_t>(6U*640U+4U)});
+            NativeRuntimeEffectBatch effects{"command-preview-position-"+std::to_string(memory.revision()),true,{}};
+            for (const auto& w:call.writes)
+                effects.effects.push_back({effects.effects.size()+1U,
+                    {NativeRuntimeAddressSpace::dos_segmented,w.segment,w.offset},
+                    w.width_bytes==1?MemoryTransferElementWidth::byte:MemoryTransferElementWidth::word,
+                    NativeRuntimeByteOrder::little_endian,w.value});
+            return memory.apply(effects).accepted;
+        };
+        const auto stream = [&](std::uint16_t segment, std::uint16_t start, unsigned length) -> bool {
+            auto s=prior; s.next_instruction=0x067b; s.next_target=0x05f7;
+            s.helper_segment=segment; s.helper_offset=start; s.remaining=1;
+            for (unsigned n=0;n<160;++n) {
+                if (!s.stream_call_depth && s.helper_segment==segment && s.helper_offset==start+length) {
+                    if (memory.read_dos_owned_byte(segment,s.helper_offset)!=0) return false;
+                    using W=MemoryTransferElementWidth;
+                    NativeRuntimeEffectBatch done{"command-preview-stream-"+std::to_string(memory.revision()),true,{
+                        {1,{NativeRuntimeAddressSpace::dos_segmented,prior.game_segment,0x05ca},W::word,
+                            NativeRuntimeByteOrder::little_endian,static_cast<std::uint16_t>(s.helper_offset+1U)},
+                        {2,{NativeRuntimeAddressSpace::dos_segmented,prior.game_segment,0x05cc},W::word,
+                            NativeRuntimeByteOrder::little_endian,segment}}};
+                    return memory.apply(done).accepted;
+                }
+                const auto step=advance_millennium_dos_post_gx_stream(game,s,memory,driver,driver_segment,&vga);
+                if (!step.accepted || step.checkpoint.next_instruction!=0x067b
+                    || step.checkpoint.next_target!=0x05f7) return false;
+                if (!step.effects.effects.empty() && !memory.apply(step.effects).accepted) return false;
+                s=step.checkpoint;
+            }
+            return false;
+        };
+        if (!stream(prior.game_segment,0x6e30,0x3f)) return out;
+        for (unsigned index=0; index<tokens.size(); ++index) {
+            const auto* token=tokens[index];
+            if (index==1 && !position()) return out;
+            const auto pos=detail::command_word(memory,driver_segment,0x20);
+            const auto fg=detail::command_word(memory,driver_segment,0x688);
+            const auto bg=detail::command_word(memory,driver_segment,0x68a);
+            if (!pos || !fg || !bg) return out;
+            const auto placement=capture_millennium_dos_research_text_placement(
+                memory,driver_segment,*token,*pos,*fg,*bg);
+            if (!placement || !stream(list->bank,static_cast<std::uint16_t>(token->source_offset),
+                static_cast<unsigned>(token->source_size))) return out;
+            out.placements.push_back(*placement);
+        }
+        if (!clear) {
+            NativeRuntimeEffectBatch done{"command-preview-return-"+std::to_string(memory.revision()),true,{{
+                1,{NativeRuntimeAddressSpace::dos_segmented,prior.game_segment,0x6f98},MemoryTransferElementWidth::word,
+                NativeRuntimeByteOrder::little_endian,0x712a}}};
+            if (!memory.apply(done).accepted) return out;
+        }
+        out.memory=std::move(memory); out.checkpoint=prior;
+        out.checkpoint.next_instruction=0x7041; out.checkpoint.next_target=0x09fa;
+        out.accepted=true; out.error.clear(); return out;
+    } catch (const std::exception&) { return out; }
+}
+
+// $7122 calls $d0c9 with AX=0. When $0121 is nonzero, the
+// service returns without the video retrace or SIBM operation.
+[[nodiscard]] inline MillenniumDosPostGxSequenceResult
+return_millennium_dos_command_queue_sound(std::span<const std::uint8_t> game,
+    const NativeRuntimeMemory& memory, const MillenniumDosPostGxSequenceCheckpoint& prior) {
+    MillenniumDosPostGxSequenceResult out;
+    out.error = "Command queue selection requires its owned sound service";
+    if (!prior.generation || !prior.eon_owned || prior.original_execution_observed
+        || !prior.map_navigation || prior.cx != 0x6faa || prior.next_instruction != 0x7125
+        || prior.next_target != 0xd0c9 || prior.ax || !detail::command_queue_code(game, memory, prior.game_segment))
+        return out;
+    for (const auto& [start, count] : {std::pair{0xd0c9U, 0x3bU}, {0x0124U, 13U}})
+        for (unsigned i = 0; i < count; ++i)
+            if (memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(start + i))
+                != game[start - 0x100U + i]) return out;
+    const auto enabled = memory.read_dos_owned_byte(prior.game_segment, 0x0121);
+    if (!enabled || !*enabled || !detail::command_word(memory, prior.game_segment, 0xd0c7)) return out;
+    out.effects = {"command-queue-sound-return-" + std::to_string(memory.revision()), true, {{
+        1, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0xd0c7},
+        MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, 0}}};
+    out.checkpoint = prior; out.checkpoint.next_target = 0;
+    out.accepted = true; out.error.clear(); return out;
+}
+
+} // namespace eon

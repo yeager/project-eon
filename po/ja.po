@@ -1252,3 +1252,6 @@ msgstr "資材"
 
 msgid "Equipment"
 msgstr "装備"
+
+msgid "All Done"
+msgstr "すべて完了"

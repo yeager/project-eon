@@ -1302,3 +1302,6 @@ msgstr "Materialer"
 
 msgid "Equipment"
 msgstr "Utstyr"
+
+msgid "All Done"
+msgstr "Alt ferdig"

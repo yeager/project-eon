@@ -1290,3 +1290,6 @@ msgstr "Материалы"
 
 msgid "Equipment"
 msgstr "Оборудование"
+
+msgid "All Done"
+msgstr "Всё готово"

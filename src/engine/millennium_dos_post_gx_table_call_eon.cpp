@@ -4402,9 +4402,12 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_action(
         && sequence.f4_draw.call == MillenniumDosF4DrawCall::complete && *index == 9;
     const bool research_return = sequence.map_navigation && sequence.map_research_list
         && sequence.f4_draw.call == MillenniumDosF4DrawCall::complete && *index == 1;
+    const bool command_queue_return = sequence.map_navigation && sequence.cx == 0x6faa
+        && *index == 8 && byte(0x75a9) == 0 && byte(0x75aa) == 0 && byte(0x75ab) == 0
+        && byte(0x75bf) == 0x41 && byte(0x75c0) == 0x70;
     if (f4_return ? (byte(entry) != 0x77 || byte(entry + 1U) != 0xba)
         : research_return ? (byte(entry) != 0xce || byte(entry + 1U) != 0x9e)
-        : (byte(entry) != 0x10 || byte(entry + 1U) != 0x76)) return result;
+        : !command_queue_return && (byte(entry) != 0x10 || byte(entry + 1U) != 0x76)) return result;
     if (sequence.map_planet_panel && (byte(0x75a9) != 0 || byte(0x75aa) != 0x3c
             || byte(0x75ab) != 0x84 || sequence.planet_decimal_field != 2)) return result;
     if (sequence.map_resource_panel && (byte(0x75a9) != 0

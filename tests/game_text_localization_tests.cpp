@@ -337,6 +337,15 @@ int main() {
                 || (definition.source_language == "de" && definition.id == "deuteros.amiga.production.status-apprentice-german"
                     && definition.source_offset == 0x1632c && definition.source_size == 8
                     && definition.original_text == "Lehrling" && definition.canonical_english == "Apprentice")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.production.bay-artisan-german"
+                    && definition.source_offset == 0x167fc && definition.source_size == 12
+                    && definition.original_text == "Facharbeiter" && definition.canonical_english == "Artisan")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.production.bay-vacant-german"
+                    && definition.source_offset == 0x1680d && definition.source_size == 8
+                    && definition.original_text == "  Frei  " && definition.canonical_english == "Vacant")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.production.assign-to-production-german"
+                    && definition.source_offset == 0x169c9 && definition.source_size == 23
+                    && definition.original_text == "Der Produktion zuweisen" && definition.canonical_english == "Assign to Production")
                 || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.chart.any-factory-german"
                     && definition.source_offset == 0x166fc && definition.source_size == 16 && definition.original_text == "von jeder Fabrik");
             assert(recognized_translation);
@@ -453,7 +462,7 @@ int main() {
         eon::Game::millennium, eon::Platform::dos, "2200AD4.BIN",
         source_leaves.at("2200AD4.BIN"), "sv",
         eon::Translator::from_language("sv"));
-    assert(all_static_text.size() == 189);
+    assert(all_static_text.size() == 198);
     std::vector<eon::LocalizedGameText> all_celestial_text;
     std::copy_if(all_static_text.begin(), all_static_text.end(),
         std::back_inserter(all_celestial_text), [](const auto& text) {
@@ -467,7 +476,7 @@ int main() {
     const auto admitted_static_text = eon::admit_all_game_text_from_source(
         eon::Game::millennium, eon::Platform::dos, "2200AD4.BIN",
         source_leaves.at("2200AD4.BIN"));
-    assert(admitted_static_text.size() == 189);
+    assert(admitted_static_text.size() == 198);
     for (const auto& [id, offset, size] : std::array{
         std::tuple{"millennium.dos.control-log.craft", 0x14deU, 17U},
         std::tuple{"millennium.dos.control-log.colonies", 0x14f7U, 9U},

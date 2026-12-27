@@ -1263,3 +1263,6 @@ msgstr "Materiaalit"
 
 msgid "Equipment"
 msgstr "Laitteet"
+
+msgid "All Done"
+msgstr "Kaikki valmista"

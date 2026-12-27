@@ -99,7 +99,7 @@ begin_deuteros_amiga_action_button_wait(
     if (!applied.accepted) { result.error = applied.error; return result; }
     result.checkpoint = {planar.generation, planar.host_event_count, planar.prior_word,
         static_cast<std::uint16_t>(*input), 0x23f96,
-        DeuterosAmigaActionButtonPhase::waiting_release, true, false, std::nullopt};
+        DeuterosAmigaActionButtonPhase::waiting_release, true, false, std::nullopt, false, std::nullopt, false};
     result.checkpoint.initial_status_scan_counter = read(memory, 0x1bf30, 1);
     result.accepted = true;
     return result;
