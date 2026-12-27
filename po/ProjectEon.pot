@@ -1503,3 +1503,6 @@ msgstr ""
 
 msgid "Materials"
 msgstr ""
+
+msgid "Equipment"
+msgstr ""

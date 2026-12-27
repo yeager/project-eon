@@ -1282,3 +1282,6 @@ msgstr "격퇴"
 
 msgid "Materials"
 msgstr "자재"
+
+msgid "Equipment"
+msgstr "장비"

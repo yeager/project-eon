@@ -21166,3 +21166,15 @@ branches and reject detached callers.
 - 2200AD.EXE [$a211,$a248), file offset 0xa111, SHA-256 8294a6af00e52572dd13a4af7cbe6a5edd8d1f82231de69d03d0189eb4ca4a6a.
 - 2200AD.EXE [$863c,$86b4), file offset 0x853c, SHA-256 dc271ac96d4c8aad586a3b14d8ad960f12cb9d50449c4bdc17ea4e0982dc31ec.
 - 2200AD4.BIN [0x2980,0x2994), SHA-256 d108a67fab27ca7462bb56efe143e5cc29c7132b360bcddfcea36113d7950995.
+
+### Millennium DOS final base status selections
+
+$a22d selects $e0 plus the word at $da20+$ac, or $bf for zero,
+then $17a and the selection from $da20+$ae. The bounded path
+renders the resource and Equipment heading. The $a245 zero selection
+renders $bf and returns to the $863c energy tail. Other equipment
+streams remain pending. Tests exercise Hydrogen, Equipment and None,
+with missing localization and detached index rejection.
+
+- 2200AD.EXE [$a22d,$a248), file offset 0xa12d, SHA-256 70a800b7c3ff6b02fc2a70ec3ef4debefd395f78aa8ebc2feccb1ae8f3fb35cd.
+- 2200AD4.BIN [0x2994,0x29a8), SHA-256 80b1b6f3df0dace8010bd6a3f739818541d927351c3fc5ac4ad33fe12465751e.

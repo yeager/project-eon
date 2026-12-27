@@ -205,8 +205,8 @@ class CatalogTests(unittest.TestCase):
     def test_game_text_map_covers_both_original_celestial_tables(self) -> None:
         document = json.loads((ROOT / "docs" / "game-text-map.json").read_text(encoding="utf-8"))
         entries = document["entries"]
-        self.assertEqual(len(entries), 355)
-        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 247)
+        self.assertEqual(len(entries), 357)
+        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 248)
         date_labels = [entry for entry in entries if entry["id"].startswith("millennium.dos.home-order.date-")
                        or entry["id"] == "millennium.dos.home-order.eta"]
         self.assertEqual([(entry["source_offset"], entry["source_size"], entry["original_text"])
@@ -282,7 +282,9 @@ class CatalogTests(unittest.TestCase):
                           (0x16034, "Schulung", "Training"), (0x77849, "Research", "Research"),
                           (0x137db, "Recherche", "Research"), (0x16048, "Forschung", "Research")])
         resources = [entry for entry in entries if entry["id"].startswith("millennium.dos.resources.")]
-        self.assertEqual(len(resources), 16)
+        self.assertEqual(len(resources), 17)
+        material = next(entry for entry in resources if entry["id"] == "millennium.dos.resources.material")
+        self.assertEqual((material["source_offset"], material["original_text"]), (0xee6, "Material"))
         planet = [entry for entry in entries if entry["id"] in {
             "millennium.dos.planet.nodules", "millennium.dos.planet.atmosphere",
             "millennium.dos.planet.life-type", "millennium.dos.planet.capacity",

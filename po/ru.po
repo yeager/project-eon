@@ -1281,3 +1281,6 @@ msgstr "Отражена"
 
 msgid "Materials"
 msgstr "Материалы"
+
+msgid "Equipment"
+msgstr "Оборудование"

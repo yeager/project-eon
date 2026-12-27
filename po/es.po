@@ -1255,3 +1255,6 @@ msgstr "Rechazado"
 
 msgid "Materials"
 msgstr "Materiales"
+
+msgid "Equipment"
+msgstr "Equipo"

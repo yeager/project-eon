@@ -16,7 +16,7 @@ namespace eon {
     MillenniumDosBaseStatusIndexed out;
     out.error = "Base status requires the owned $a215 or $863c continuation";
     const bool number = prior.next_instruction == 0xa215 && prior.next_target == 0x06f6;
-    const bool energy = prior.next_instruction == 0x863c && !prior.next_target && prior.ax == 0x4d;
+    const bool energy = prior.next_instruction == 0x863c && !prior.next_target && (prior.ax == 0x4d || prior.ax == 0xbf);
     if ((!number && !energy) || !prior.generation || !prior.game_segment || !prior.eon_owned
         || prior.original_execution_observed || !prior.map_navigation || prior.cx != 0x85d4
         || prior.remaining || prior.stream_call_depth || !driver_segment

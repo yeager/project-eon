@@ -1292,3 +1292,6 @@ msgstr "Odparty"
 
 msgid "Materials"
 msgstr "Materiały"
+
+msgid "Equipment"
+msgstr "Wyposażenie"

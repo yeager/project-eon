@@ -1293,3 +1293,6 @@ msgstr "Afgeslagen"
 
 msgid "Materials"
 msgstr "Materialen"
+
+msgid "Equipment"
+msgstr "Uitrusting"

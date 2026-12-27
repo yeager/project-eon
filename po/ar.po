@@ -1243,3 +1243,6 @@ msgstr "تم صده"
 
 msgid "Materials"
 msgstr "المواد"
+
+msgid "Equipment"
+msgstr "المعدات"

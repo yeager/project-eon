@@ -1255,3 +1255,6 @@ msgstr "Respinto"
 
 msgid "Materials"
 msgstr "Materiali"
+
+msgid "Equipment"
+msgstr "Equipaggiamento"

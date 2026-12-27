@@ -1254,3 +1254,6 @@ msgstr "Αποκρούστηκε"
 
 msgid "Materials"
 msgstr "Υλικά"
+
+msgid "Equipment"
+msgstr "Εξοπλισμός"

@@ -1254,3 +1254,6 @@ msgstr "Torjuttu"
 
 msgid "Materials"
 msgstr "Materiaalit"
+
+msgid "Equipment"
+msgstr "Laitteet"

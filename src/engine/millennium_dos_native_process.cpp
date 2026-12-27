@@ -2073,10 +2073,28 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
     const MillenniumDosPostGxSequenceCheckpoint& checkpoint) {
     if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_
         && post_gx_sequence_->map_navigation && post_gx_sequence_->cx == 0x85d4
+        && post_gx_sequence_->next_target == 0x068a
+        && (post_gx_sequence_->next_instruction == 0xa22d
+            || (post_gx_sequence_->next_instruction == 0xa245 && post_gx_sequence_->ax == 0xbf))
+        && !post_gx_sequence_->remaining && !post_gx_sequence_->stream_call_depth
+        && checkpoint.generation == post_gx_sequence_->generation
+        && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned
+        && !checkpoint.original_execution_observed && checkpoint.map_navigation && checkpoint.cx == 0x85d4
+        && !checkpoint.remaining && !checkpoint.stream_call_depth
+        && ((post_gx_sequence_->next_instruction == 0xa22d && checkpoint.next_instruction == 0xa245
+                && checkpoint.next_target == 0x068a
+                && (checkpoint.ax == 0xbf || (checkpoint.ax >= 0x52 && checkpoint.ax <= 0x5b)))
+            || (post_gx_sequence_->next_instruction == 0xa245 && checkpoint.next_instruction == 0x863c
+                && !checkpoint.next_target && checkpoint.ax == 0xbf))) {
+        post_gx_sequence_ = checkpoint;
+        return;
+    }
+    if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_
+        && post_gx_sequence_->map_navigation && post_gx_sequence_->cx == 0x85d4
         && ((post_gx_sequence_->next_instruction == 0xa215 && post_gx_sequence_->next_target == 0x06f6
                 && post_gx_sequence_->ax && post_gx_sequence_->ax <= 999)
             || (post_gx_sequence_->next_instruction == 0x863c && !post_gx_sequence_->next_target
-                && post_gx_sequence_->ax == 0x4d))
+                && (post_gx_sequence_->ax == 0x4d || post_gx_sequence_->ax == 0xbf)))
         && !post_gx_sequence_->remaining && !post_gx_sequence_->stream_call_depth
         && checkpoint.generation == post_gx_sequence_->generation
         && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned

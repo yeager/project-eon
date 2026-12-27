@@ -1294,3 +1294,6 @@ msgstr "Tillbakaslaget"
 
 msgid "Materials"
 msgstr "Material"
+
+msgid "Equipment"
+msgstr "Utrustning"

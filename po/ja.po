@@ -1243,3 +1243,6 @@ msgstr "撃退"
 
 msgid "Materials"
 msgstr "資材"
+
+msgid "Equipment"
+msgstr "装備"

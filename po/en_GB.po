@@ -1255,3 +1255,6 @@ msgstr "Repulsed"
 
 msgid "Materials"
 msgstr "Materials"
+
+msgid "Equipment"
+msgstr "Equipment"

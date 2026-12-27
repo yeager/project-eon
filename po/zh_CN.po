@@ -1282,3 +1282,6 @@ msgstr "击退"
 
 msgid "Materials"
 msgstr "材料"
+
+msgid "Equipment"
+msgstr "设备"

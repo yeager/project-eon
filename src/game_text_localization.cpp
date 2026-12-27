@@ -10,6 +10,12 @@ namespace {
 
 constexpr std::array definitions{
     GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.base-status.followup.equipment", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x2999, 9,
+        "EQUIPMENT", "Equipment"},
+    GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.resources.material", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0xee6, 8,
+        "Material", "Material"},
+    GameTextDefinition{Game::millennium, Platform::dos,
         "millennium.dos.base-status.followup.materials", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x2985, 9,
         "MATERIALS", "Materials"},
     GameTextDefinition{Game::millennium, Platform::dos,

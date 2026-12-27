@@ -1243,3 +1243,6 @@ msgstr "विफल"
 
 msgid "Materials"
 msgstr "सामग्री"
+
+msgid "Equipment"
+msgstr "उपकरण"

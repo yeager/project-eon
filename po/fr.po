@@ -1255,3 +1255,6 @@ msgstr "Repoussée"
 
 msgid "Materials"
 msgstr "Matériaux"
+
+msgid "Equipment"
+msgstr "Équipement"

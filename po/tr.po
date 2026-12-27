@@ -1293,3 +1293,6 @@ msgstr "Püskürtüldü"
 
 msgid "Materials"
 msgstr "Malzemeler"
+
+msgid "Equipment"
+msgstr "Ekipman"

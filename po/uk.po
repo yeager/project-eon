@@ -1281,3 +1281,6 @@ msgstr "Відбито"
 
 msgid "Materials"
 msgstr "Матеріали"
+
+msgid "Equipment"
+msgstr "Обладнання"

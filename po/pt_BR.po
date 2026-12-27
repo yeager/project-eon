@@ -1294,3 +1294,6 @@ msgstr "Repelido"
 
 msgid "Materials"
 msgstr "Materiais"
+
+msgid "Equipment"
+msgstr "Equipamento"

@@ -1255,3 +1255,6 @@ msgstr "Abgewehrt"
 
 msgid "Materials"
 msgstr "Materialien"
+
+msgid "Equipment"
+msgstr "Ausrüstung"
