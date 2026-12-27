@@ -1251,3 +1251,6 @@ msgstr "Hyökkäys"
 
 msgid "Repulsed"
 msgstr "Torjuttu"
+
+msgid "Materials"
+msgstr "Materiaalit"

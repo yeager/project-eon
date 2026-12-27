@@ -1290,3 +1290,6 @@ msgstr "Saldırı"
 
 msgid "Repulsed"
 msgstr "Püskürtüldü"
+
+msgid "Materials"
+msgstr "Malzemeler"

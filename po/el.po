@@ -1251,3 +1251,6 @@ msgstr "Επίθεση"
 
 msgid "Repulsed"
 msgstr "Αποκρούστηκε"
+
+msgid "Materials"
+msgstr "Υλικά"

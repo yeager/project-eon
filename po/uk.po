@@ -1278,3 +1278,6 @@ msgstr "Атака"
 
 msgid "Repulsed"
 msgstr "Відбито"
+
+msgid "Materials"
+msgstr "Матеріали"

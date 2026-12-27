@@ -1252,3 +1252,6 @@ msgstr "Attack"
 
 msgid "Repulsed"
 msgstr "Repulsed"
+
+msgid "Materials"
+msgstr "Materials"

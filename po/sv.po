@@ -1291,3 +1291,6 @@ msgstr "Anfall"
 
 msgid "Repulsed"
 msgstr "Tillbakaslaget"
+
+msgid "Materials"
+msgstr "Material"

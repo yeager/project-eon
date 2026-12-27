@@ -1291,3 +1291,6 @@ msgstr "Ataque"
 
 msgid "Repulsed"
 msgstr "Repelido"
+
+msgid "Materials"
+msgstr "Materiais"

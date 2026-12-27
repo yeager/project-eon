@@ -3,6 +3,7 @@
   "default_source_language": "en",
   "contract": "player-visible game text in Original and Modern",
   "entries": [
+    {"id":"millennium.dos.base-status.followup.materials","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":10629,"source_size":9,"original_text":"MATERIALS","catalog_msgid":"Materials"},
     {"id":"millennium.dos.base-status.followup.casualties","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":10608,"source_size":10,"original_text":"CASUALTIES","catalog_msgid":"Casualties"},
     {"id":"millennium.dos.base-status.followup.attack","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":1576,"source_size":6,"original_text":"ATTACK","catalog_msgid":"Attack"},
     {"id":"millennium.dos.base-status.followup.repulsed","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":1585,"source_size":8,"original_text":"REPULSED","catalog_msgid":"Repulsed"},

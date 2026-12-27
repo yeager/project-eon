@@ -21152,3 +21152,17 @@ and reject detached callers and missing translations.
 - 2200AD.EXE [$863c,$8690), file offset 0x853c, SHA-256 36e6d60fbe6677d77b5456f36775fb809a3f3d9e2ffd88cdcd91283d03a63ef4.
 - 2200AD4.BIN [0x296b,0x2980), SHA-256 03d4b4a92963bd529472efb2472c2d3c5dc4ba3dade7b185506a49c9f87a88a5.
 - 2200AD4.BIN [0x0623,0x063a), SHA-256 9da13225257a6744f4e2046556722e37ecf2cdda5849a2ad4baf6cff15b479d5.
+
+### Millennium DOS base status numeric return and energy tail
+
+$a215 prints the restored word through $06f6 before selecting $179.
+The bounded path admits values through 999 and renders the Materials
+stream. The next $a22d indexed call remains pending. $a245 jumps to
+$863c. The existing source-zero energy calculation is applied through
+$86b3, leaving the caller's RET unresolved. Other energy sources and
+larger decimal values remain outside this path. Tests cover both
+branches and reject detached callers.
+
+- 2200AD.EXE [$a211,$a248), file offset 0xa111, SHA-256 8294a6af00e52572dd13a4af7cbe6a5edd8d1f82231de69d03d0189eb4ca4a6a.
+- 2200AD.EXE [$863c,$86b4), file offset 0x853c, SHA-256 dc271ac96d4c8aad586a3b14d8ad960f12cb9d50449c4bdc17ea4e0982dc31ec.
+- 2200AD4.BIN [0x2980,0x2994), SHA-256 d108a67fab27ca7462bb56efe143e5cc29c7132b360bcddfcea36113d7950995.

@@ -1290,3 +1290,6 @@ msgstr "Angrep"
 
 msgid "Repulsed"
 msgstr "Avvist"
+
+msgid "Materials"
+msgstr "Materialer"

@@ -1240,3 +1240,6 @@ msgstr "攻撃"
 
 msgid "Repulsed"
 msgstr "撃退"
+
+msgid "Materials"
+msgstr "資材"

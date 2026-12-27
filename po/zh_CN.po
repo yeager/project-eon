@@ -1279,3 +1279,6 @@ msgstr "攻击"
 
 msgid "Repulsed"
 msgstr "击退"
+
+msgid "Materials"
+msgstr "材料"

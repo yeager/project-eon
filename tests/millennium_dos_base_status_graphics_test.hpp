@@ -8,6 +8,7 @@
 #include "engine/millennium_dos_base_status_number.hpp"
 #include "engine/millennium_dos_base_status_indexed.hpp"
 #include "engine/millennium_dos_base_status_followup.hpp"
+#include "engine/millennium_dos_base_status_remaining.hpp"
 #include "engine/millennium_dos_post_gx_index_setup_eon.hpp"
 #include "engine/millennium_dos_base_status_animation.hpp"
 #include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
@@ -232,7 +233,7 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
         add({NativeRuntimeAddressSpace::dos_segmented, cs, 0x1374}, MemoryTransferElementWidth::word,
             static_cast<std::uint16_t>((month << 8U) | 7U));
         add({NativeRuntimeAddressSpace::dos_segmented, cs, 0x1376}, MemoryTransferElementWidth::word, month ? 2 : 0);
-        for (unsigned p = 0; p < 4; ++p) for (unsigned row = 48; row < 96; ++row)
+        for (unsigned p = 0; p < 4; ++p) for (unsigned row = 48; row < (month == 1 ? 120U : 96U); ++row)
             for (unsigned col = 0; col < 80; ++col)
                 add({NativeRuntimeAddressSpace::ega_planar, static_cast<std::uint16_t>(p), row * 80U + col},
                     MemoryTransferElementWidth::byte, 0);
@@ -257,6 +258,30 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
             assert(followup.checkpoint.ax == (month ? 2 : 0x4d));
             assert(!render_millennium_dos_base_status_followup(game, bank, driver,
                 *indexed.memory, *indexed.vga, ds, indexed.checkpoint, {}).accepted);
+            auto remaining_memory = *followup.memory;
+            if (!month) {
+                NativeRuntimeEffectBatch energy_setup{"base-status-energy-fixture", true, {}};
+                const auto put = [&](unsigned at, MemoryTransferElementWidth width, std::uint16_t value) {
+                    energy_setup.effects.push_back({energy_setup.effects.size() + 1U,
+                        {NativeRuntimeAddressSpace::dos_segmented, cs, at}, width,
+                        NativeRuntimeByteOrder::little_endian, value});
+                };
+                put(0x7bfc, MemoryTransferElementWidth::word, 10);
+                put(0x12e5, MemoryTransferElementWidth::byte, 0);
+                put(0x12f7, MemoryTransferElementWidth::byte, 0);
+                put(0x1306, MemoryTransferElementWidth::byte, 100);
+                assert(remaining_memory.apply(energy_setup).accepted);
+            }
+            const auto remaining = render_millennium_dos_base_status_remaining(game, bank, driver,
+                remaining_memory, *followup.vga, ds, followup.checkpoint, indexed_tokens);
+            if (!remaining.accepted) throw std::runtime_error(remaining.error);
+            assert(remaining.memory && remaining.vga && remaining.presentation);
+            assert(remaining.checkpoint.next_instruction == (month ? 0xa22d : 0x86b3));
+            assert(remaining.presentation->selected_text.size() == (month ? 1U : 0U));
+            if (month) assert(remaining.presentation->selected_text[0].text.id == "millennium.dos.base-status.followup.materials");
+            auto detached_remaining = followup.checkpoint; ++detached_remaining.cx;
+            assert(!render_millennium_dos_base_status_remaining(game, bank, driver,
+                remaining_memory, *followup.vga, ds, detached_remaining, indexed_tokens).accepted);
             auto detached_followup = indexed.checkpoint; ++detached_followup.ax;
             assert(!render_millennium_dos_base_status_followup(game, bank, driver,
                 *indexed.memory, *indexed.vga, ds, detached_followup, indexed_tokens).accepted);

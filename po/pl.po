@@ -1289,3 +1289,6 @@ msgstr "Atak"
 
 msgid "Repulsed"
 msgstr "Odparty"
+
+msgid "Materials"
+msgstr "Materiały"
