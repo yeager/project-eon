@@ -2043,12 +2043,11 @@ if(BUILD_TESTING)
             set_tests_properties(millennium-dos-ega-file-slot-missing-${slot}-real-media PROPERTIES
                 ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_FILE_SLOT_LOAD_MISSING=${slot}")
         endforeach()
-        if(DEFINED ENV{EON_TEST_SLOT_ROUNDTRIP})
-            add_test(NAME millennium-dos-ega-file-slot-roundtrip-real-media
-                COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
-            set_tests_properties(millennium-dos-ega-file-slot-roundtrip-real-media PROPERTIES
-                ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_FILE_SLOT_ROUNDTRIP=1")
-        endif()
+        add_test(NAME millennium-dos-ega-file-slot-roundtrip-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-file-slot-roundtrip-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_FILE_SLOT_ROUNDTRIP=1"
+            TIMEOUT 1200)
         if(DEFINED ENV{EON_TEST_STRICT_SLOT_SAVE})
             add_test(NAME millennium-dos-ega-file-slot-save-complete-real-media
                 COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")

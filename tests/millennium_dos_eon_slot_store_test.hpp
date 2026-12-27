@@ -5,6 +5,7 @@
 #include "engine/millennium_dos_file_panel_slot_request.hpp"
 #include "engine/millennium_dos_file_access_dos_return.hpp"
 #include <cassert>
+#include <cstdlib>
 
 namespace eon::test {
 inline void check_millennium_dos_eon_slot_store(std::span<const std::uint8_t> game) {
@@ -36,6 +37,39 @@ inline void check_millennium_dos_eon_slot_store(std::span<const std::uint8_t> ga
     assert(slots.capture(2, game, memory, 0x3000));
     const auto* bytes = slots.find(2);
     assert(bytes && bytes->size() == MillenniumDosSaveLayout::serialized_size && !slots.find(1));
+    const auto* scratch = std::getenv("EON_TEST_TMPDIR");
+    assert(scratch && *scratch);
+    std::filesystem::path directory;
+    for (unsigned attempt = 0; attempt < 100; ++attempt) {
+        directory = std::filesystem::path(scratch) / ("millennium-slot-files-" + std::to_string(attempt));
+        std::error_code ec;
+        if (std::filesystem::create_directory(directory, ec)) break;
+        directory.clear();
+    }
+    assert(!directory.empty());
+    MillenniumDosEonSlotFiles files(directory);
+    assert(!files.read(0) && !files.write(5, *bytes));
+    assert(files.write(2, *bytes) && files.read(2) == *bytes);
+    auto replacement = *bytes;
+    replacement.back() ^= 1U;
+    assert(files.write(2, replacement) && files.read(2) == replacement);
+    MillenniumDosEonSlotStore reloaded;
+    reloaded.configure_directory(directory);
+    assert(reloaded.find(2) && *reloaded.find(2) == replacement && !reloaded.find(1));
+    {
+        std::ofstream foreign(directory / "slot-3.eon-save", std::ios::binary);
+        foreign << "unrelated";
+    }
+    assert(!files.read(3) && !files.write(3, *bytes));
+    reloaded.configure_directory(directory);
+    assert(reloaded.has_unreadable_files());
+    {
+        std::fstream corrupt(directory / "slot-2.eon-save", std::ios::binary | std::ios::in | std::ios::out);
+        corrupt.seekp(-1, std::ios::end);
+        corrupt.put(static_cast<char>(replacement.back() ^ 0xffU));
+    }
+    assert(!files.read(2) && !files.write(2, *bytes));
+    std::filesystem::remove_all(directory);
     auto written = memory;
     MillenniumDosPostGxSequenceCheckpoint writer;
     writer.generation = 1;

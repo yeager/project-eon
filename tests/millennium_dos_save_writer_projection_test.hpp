@@ -5,6 +5,20 @@
 
 namespace eon::test {
 inline void check_millennium_dos_save_writer_projection(std::span<const std::uint8_t> game) {
+    // The new-game clear uses an exclusive end. The load and save
+    // transfers have different bounds, so the load cannot justify
+    // assigning the new-game padding bytes.
+    const auto source = [&](unsigned start, unsigned size) {
+        return to_hex(sha256(game.subspan(start - 0x100U, size)));
+    };
+    const auto immediate = [&](unsigned at) {
+        return static_cast<unsigned>(game[at - 0x100U])
+            | (static_cast<unsigned>(game[at - 0xffU]) << 8U);
+    };
+    assert(source(0xd152, 0x2a) == "b03cd652bde2aeb979a8cd3dda3deb407c34604901551bb3e27a1b471dda2832");
+    assert(immediate(0xd15a) == 0xdb48 && immediate(0xd15d) == 0xda02);
+    assert(source(0xc81a, 0x0f) == "427a8e4d5f13908d10635b44a570a8757b22b081d52062e1f1dd533964ad1992");
+    assert(source(0xc6f5, 0x12) == "744868c3b62bc16134edbbf5073e684a49f3a722ae13cc9d7de63e407111491d");
     NativeRuntimeMemory memory;
     NativeRuntimeEffectBatch seed{"save-writer-projection-fixture", true, {}};
     const auto value = [](unsigned at) { return static_cast<std::uint8_t>(at * 37U + 11U); };

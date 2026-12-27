@@ -1668,6 +1668,9 @@ struct MillenniumDosBdfByteObservation{std::uint16_t instruction_address=0,runti
 // adapter. Acquiring a launch re-hashes the outer archive before retaining it.
 class ReleaseRuntimeCoordinator {
 public:
+    void configure_millennium_dos_save_directory(std::filesystem::path directory) {
+        millennium_dos_eon_slots_.configure_directory(std::move(directory));
+    }
     [[nodiscard]] bool acquire(const ResolvedLaunchRequest& launch);
     void reset();
     [[nodiscard]] const std::optional<ResolvedLaunchRequest>& active() const { return active_; }

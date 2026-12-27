@@ -130,6 +130,19 @@ void test_millennium_dos_research_production_chain(std::span<const std::uint8_t>
         assert(first.apply(finished.effects).accepted);
         assert(first.read_dos_owned_byte(cs, 0xdb19) == 1);
         assert(first.read_dos_owned_byte(cs, 0xda29) == 1);
+        // $8908 calls $bcf4 with AX=1 after the kind-zero allocation.
+        // Exercise the same owned sound service used by the live return.
+        const auto sound = return_millennium_dos_research_completion_sound(game, first, finished);
+        assert(sound.accepted && sound.returned.return_instruction == 0x890b);
+        auto sound_memory = first;
+        assert(sound_memory.apply(sound.effects).accepted);
+        assert(sound_memory.read_dos_owned_byte(cs, 0xda41) == 1);
+        assert(sound_memory.read_dos_owned_byte(cs, 0xda46) == 2);
+        assert(sound_memory.read_dos_owned_byte(cs, 0xda4a) == 0x51);
+        assert(sound_memory.read_dos_owned_byte(cs, 0xda4b) == 1);
+        auto detached_sound = finished;
+        ++detached_sound.project;
+        assert(!return_millennium_dos_research_completion_sound(game, first, detached_sound).accepted);
         MillenniumDosPostGxSequenceCheckpoint prior;
         prior.generation = 1; prior.game_segment = cs; prior.eon_owned = true;
         prior.status_update_dispatch = true; prior.status_update_selector_one = true;

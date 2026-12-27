@@ -77,10 +77,12 @@ and status-update path. Selecting the supplied English reference slot
 now restores its bounded state through the loader and returns to the map
 under Eon's allocation and virtual-close policies. A separate original-media
 test exercises this selection. New-game save capture still rejects unknown
-state. Successful Eon session saves override the matching slot and display
+state. Successful Eon saves override the matching slot and display
 their own date and value. A real-media round trip covers loading the reference,
-saving to another slot and loading that session slot. Persistent saves,
-editing and complete simulation remain incomplete.
+saving to another slot and loading that slot. The desktop host persists valid
+writer output in checksummed Eon containers under its application settings
+directory. It refuses to overwrite an unrecognized or damaged container.
+New-game save capture, editing and complete simulation remain incomplete.
 
 The Millennium Amiga path verifies the complete first graphics unpack,
 palette transition and virtual boot-device operations up to its documented

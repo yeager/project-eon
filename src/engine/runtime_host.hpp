@@ -46,6 +46,7 @@ struct RuntimeHostSnapshot {
 // and does not broaden the recovered input contract.
 class RuntimeHost : private NativeSessionController {
 public:
+    using NativeSessionController::configure_millennium_dos_save_directory;
     // This is the intentionally narrow native-engine surface used by SDL and
     // the CLI. Private inheritance prevents a front end from bypassing the
     // host's modal gate, scheduler ownership or revocation interval through

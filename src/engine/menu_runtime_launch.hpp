@@ -28,6 +28,9 @@ struct RuntimeCandidateLaunchResult {
 // revocation; this class owns only the coordinator and its safe provenance.
 class LauncherRuntimeController {
 public:
+    void configure_millennium_dos_save_directory(std::filesystem::path directory) {
+        coordinator_.configure_millennium_dos_save_directory(std::move(directory));
+    }
     LauncherRuntimeController() = default;
     LauncherRuntimeController(const LauncherRuntimeController&) = delete;
     LauncherRuntimeController& operator=(const LauncherRuntimeController&) = delete;

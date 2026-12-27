@@ -4967,6 +4967,8 @@ int main(int argc, char** argv) {
     auto& active_release_language = launcher_route.release_language;
     auto& active_release_sha256 = launcher_route.release_sha256;
     eon::RuntimeHost runtime;
+    runtime.configure_millennium_dos_save_directory(
+        presentation_preferences_path.parent_path() / "saves" / "millennium-dos-en");
     // This status is limited to the same three media-safe admission classes
     // exposed by F10. It gives a rejected profile-card launch an immediate
     // visible result without retaining a path, leaf name, or parser error in

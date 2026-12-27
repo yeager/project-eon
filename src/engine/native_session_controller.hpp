@@ -54,6 +54,9 @@ enum class NativeSessionState {
 // coordinator, then the resulting recovered state is synchronized.
 class NativeSessionController {
 public:
+    void configure_millennium_dos_save_directory(std::filesystem::path directory) {
+        runtime_.configure_millennium_dos_save_directory(std::move(directory));
+    }
     [[nodiscard]] RuntimeCandidateLaunchResult launch_direct(const LaunchRequest& candidate,
         const std::vector<ReleaseArchive>& releases);
     [[nodiscard]] RuntimeCandidateLaunchResult launch_menu(const LauncherSessionState& session,

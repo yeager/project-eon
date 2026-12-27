@@ -38,6 +38,30 @@ void test_millennium_dos_post_gx_page_commands(std::span<const std::uint8_t> gam
     std::span<const std::uint8_t> driver);
 
 static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
+    struct SlotTestDirectory {
+        std::filesystem::path path;
+        ~SlotTestDirectory() {
+            if (!path.empty()) {
+                std::error_code ignored;
+                std::filesystem::remove_all(path, ignored);
+            }
+        }
+    } slot_directory;
+    if (std::getenv("EON_TEST_EGA_FILE_SLOT_ROUNDTRIP")) {
+        const auto* scratch = std::getenv("EON_TEST_TMPDIR");
+        if (!scratch || !*scratch) throw std::runtime_error("Slot round trip requires EON_TEST_TMPDIR");
+        for (unsigned attempt = 0; attempt < 100; ++attempt) {
+            const auto candidate = std::filesystem::path(scratch)
+                / ("millennium-live-slots-" + std::to_string(attempt));
+            std::error_code ec;
+            if (std::filesystem::create_directory(candidate, ec)) {
+                slot_directory.path = candidate;
+                break;
+            }
+        }
+        if (slot_directory.path.empty()) throw std::runtime_error("Cannot create slot round-trip directory");
+        ega_runtime.configure_millennium_dos_save_directory(slot_directory.path);
+    }
     // Drive the real admitted game through its panel and into the map loop.
     // A held button must be released before the panel can return.
     ega_runtime.set_millennium_dos_mouse_state(eon::MillenniumDosMouseState{320, 100, 0});
@@ -2718,7 +2742,11 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                         if (!bytes[at]) throw std::runtime_error("File load did not initialize its saved tail");
                     loaded = true;
                 }
-                saved |= sequence.next_instruction == 0xc974 && !sequence.next_target;
+                if (!saved && sequence.next_instruction == 0xc974 && !sequence.next_target) {
+                    if (round_trip && !eon::MillenniumDosEonSlotFiles(slot_directory.path).read(2))
+                        throw std::runtime_error("Live save did not persist its Eon slot");
+                    saved = true;
+                }
                 returned_to_status = selected && (missing_slot ? panel_restart && reinit_phase == 10 : (!test_load || loaded))
                     && (!round_trip || test_load || saved)
                     && sequence.next_instruction == 0xd3d8

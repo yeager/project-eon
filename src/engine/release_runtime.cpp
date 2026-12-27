@@ -18510,6 +18510,9 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 result.boundary_reached = true; return result;
                             }
                             const auto bs = static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
+                            if (millennium_dos_eon_slots_.has_unreadable_files()) {
+                                result.error = "An Eon Millennium save slot is damaged or unrecognized"; return result;
+                            }
                             MillenniumDosFilePanelSessionHeaders headers{};
                             for (unsigned slot = 1; slot <= headers.size(); ++slot) {
                                 const auto* bytes = millennium_dos_eon_slots_.find(static_cast<std::uint8_t>(slot));
@@ -19080,6 +19083,9 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 const auto slot = memory.read_dos_owned_byte(prior.game_segment, 0xda13);
                                 const auto* bytes = slot ? millennium_dos_eon_slots_.find(*slot) : nullptr;
                                 if (bytes) next = finish_millennium_dos_save_writer(*game, memory, prior, *bytes, true);
+                                if (next && !millennium_dos_eon_slots_.persist(*slot)) {
+                                    result.error = "Unable to persist the Eon Millennium save slot"; return result;
+                                }
                             } else {
                                 next = finish_millennium_dos_save_panel_return(*game, memory, prior);
                             }
