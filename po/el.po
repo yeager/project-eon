@@ -1234,6 +1234,12 @@ msgstr "άτομα...."
 msgid "left button / space"
 msgstr "αριστερό πλήκτρο / διάστημα"
 
+msgid "Artisan"
+msgstr "Τεχνίτης"
+
+msgid "Assign to Production"
+msgstr "Ανάθεση στην παραγωγή"
+
 msgid "Vacant"
 msgstr "Κενό"
 

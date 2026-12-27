@@ -1775,6 +1775,10 @@ if(BUILD_TESTING)
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
         add_test(NAME millennium-dos-ega-map-f4-real-media
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        add_test(NAME millennium-dos-ega-map-f3-empty-queue-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-map-f3-empty-queue-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_F3=1")
         set_tests_properties(millennium-dos-ega-map-f4-real-media PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_MAP_F4=1")
         add_test(NAME millennium-dos-ega-map-f4-right-cancel-real-media

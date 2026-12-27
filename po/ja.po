@@ -1223,6 +1223,12 @@ msgstr "人員...."
 msgid "left button / space"
 msgstr "左ボタン / スペース"
 
+msgid "Artisan"
+msgstr "職人"
+
+msgid "Assign to Production"
+msgstr "生産に割り当てる"
+
 msgid "Vacant"
 msgstr "空き"
 

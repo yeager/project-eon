@@ -175,6 +175,9 @@ public:
     [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
     execute_ega_colony_heading_rectangle(std::span<const std::uint8_t> driver, std::uint64_t generation);
     [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+    execute_ega_command_queue_rectangle(std::span<const std::uint8_t> driver,
+        std::uint64_t generation, bool body);
+    [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
     execute_ega_colony_body_rectangle(std::span<const std::uint8_t> driver, std::uint64_t generation);
     [[nodiscard]] MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
     execute_ega_file_panel_init_rectangle(std::span<const std::uint8_t> driver, std::uint64_t generation);

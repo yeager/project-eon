@@ -278,6 +278,13 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance(
     // from adjacent, unadmitted memory.
     if (outcome.selector_index < profile.target_addresses.size())
         outcome.dispatch_target = profile.target_addresses[outcome.selector_index];
+    // The Earth City personnel selector reaches the next source word after
+    // the original 16-entry profile. Admit only this hash-bound entry.
+    else if (outcome.selector_index == 17 && outcome.selector_identity == 18
+        && outcome.branch == DeuterosAmigaTitleHitMapBranch::lower
+        && stage_span_matches(original_stage_bytes, 0x212f4, 4,
+            "85c75f28909362a7ce6add3cbe091496d0be6d63c10b8cd5f91b2eb1b64975b6"))
+        outcome.dispatch_target = 0x3249e;
     outcome.selector_changed = outcome.selector_identity != *previous_identity;
     if (outcome.selector_changed) {
         outcome.stop_before_address = outcome.selector_identity == 0
@@ -372,6 +379,19 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance_pre_dispatch(
         "700466801210b7bc0f52f676f6a7103b53bf47bb562f54782639fe8614ab242f",
         "3bda88ddb810ba4b51b9882e91c6ffcd078ecd304d880f91bacf25d99c2fcf19"};
 
+    const bool personnel_entry = selection.selector_index == 17 && selection.selector_identity == 18
+        && selection.branch == DeuterosAmigaTitleHitMapBranch::lower
+        && selection.dispatch_target == 0x3249e
+        && stage_span_matches(original_stage_bytes, 0x212f4, 4,
+            "85c75f28909362a7ce6add3cbe091496d0be6d63c10b8cd5f91b2eb1b64975b6")
+        && stage_memory_matches(original_stage_bytes, 0x212f4, 4, memory);
+    if (selection.selector_index >= profile.target_addresses.size() && !personnel_entry)
+        return reject("Deuteros extended dispatch is unowned: index="
+            + std::to_string(selection.selector_index) + " identity="
+            + std::to_string(selection.selector_identity) + " target="
+            + (selection.dispatch_target ? std::to_string(*selection.dispatch_target) : "unowned")
+            + " live=" + (read_long(memory, 0x212f4)
+                ? std::to_string(*read_long(memory, 0x212f4)) : "unowned"));
     if (sequence == 0 || sequence != selection.sequence
         || sequence != last_sequence_ || sequence <= last_pre_dispatch_sequence_
         || !last_selection_outcome_ || *last_selection_outcome_ != selection
@@ -379,7 +399,7 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance_pre_dispatch(
         || selection.caller_indirect_call_address != 0x2238e
         || !selection.map_slot_valid || selection.selector_identity == 0
         || selection.selector_index == 0
-        || selection.selector_index >= profile.target_addresses.size()
+        || (!personnel_entry && selection.selector_index >= profile.target_addresses.size())
         || !selection.dispatch_target
         || profile.dispatch_call_address != 0x2238e
         || profile.caller_sha256
@@ -389,7 +409,7 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance_pre_dispatch(
         || profile.dispatch_table_address != 0x212b0
         || !stage_span_matches(original_stage_bytes, 0x212b0, 64,
             expected_action_table_sha)
-        || profile.target_addresses[selection.selector_index] != *selection.dispatch_target
+        || (!personnel_entry && profile.target_addresses[selection.selector_index] != *selection.dispatch_target)
         || stage_destination != stage_base || original_stage_bytes.size() != stage_size
         || to_hex(sha256(original_stage_bytes)) != expected_stage_sha
         || !stage_span_matches(original_stage_bytes, action_caller_address,

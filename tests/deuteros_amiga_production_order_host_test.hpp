@@ -162,6 +162,39 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host, bool i
             || (word(0x19daa) & 0xffU) != initial_counter)
             throw std::runtime_error("Production interruption did not save progress and return the team");
         send(Kind::mouse_button_up, 160, 157);
+        // Re-enter the actual planetary personnel panel through Earth City.
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
+        send(Kind::mouse_button_up, 32, 24);
+        for (unsigned click = 0; click < 2; ++click) {
+            send(Kind::mouse_motion, 8, 64);
+            send(Kind::mouse_button_down, 8, 64);
+            send(Kind::mouse_button_up, 8, 64);
+        }
+        send(Kind::mouse_motion, 32, 152);
+        send(Kind::mouse_button_down, 32, 152);
+        const auto panel = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!panel || !panel->native_mode_six_panel || panel->native_mode_six_panel->stop_before_address != 0x326c6
+            || word(0x19d1e) != 1 || word(0x19d20) != 0x9dc6)
+            throw std::runtime_error("Paused Production panel lacks its previous active-team pointer");
+        send(Kind::mouse_button_up, 32, 152);
+        const auto y = static_cast<std::uint16_t>(54U + bay * 28U);
+        send(Kind::mouse_motion, 72, y);
+        const auto hovered = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!hovered || !hovered->native_mode_six_bay_hit || !hovered->native_mode_six_bay_highlight
+            || hovered->native_mode_six_bay_hit->slot != bay + 1U)
+            throw std::runtime_error("Paused Production bay hover unavailable");
+        const auto localized = host.deuteros_amiga_localized_initializer_title_surface(
+            "sv", Translator::from_language("sv"));
+        if (!localized || !std::ranges::any_of(localized->text_overlays,
+                [](const auto& cell) { return cell.utf8 == "Tilldela produktion"; }))
+            throw std::runtime_error("Paused Production bay label lacks Swedish localization");
+        send(Kind::mouse_button_down, 72, y);
+        const auto selected = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!selected || !selected->native_mode_six_bay_selection
+            || selected->native_mode_six_bay_selection->team != 2 || word(0x19dc6) != 2
+            || word(bays + 2U * bay) != 0)
+            throw std::runtime_error("Paused Production bay reselection did not transfer team 2");
         return;
     }
     bool advanced = false, produced = false;

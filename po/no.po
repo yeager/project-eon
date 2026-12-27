@@ -1273,6 +1273,12 @@ msgstr "personell...."
 msgid "left button / space"
 msgstr "venstre knapp / mellomrom"
 
+msgid "Artisan"
+msgstr "Håndverker"
+
+msgid "Assign to Production"
+msgstr "Tildel til produksjon"
+
 msgid "Vacant"
 msgstr "Ledig"
 

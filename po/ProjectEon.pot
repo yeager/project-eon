@@ -1483,6 +1483,12 @@ msgstr ""
 msgid "left button / space"
 msgstr ""
 
+msgid "Artisan"
+msgstr ""
+
+msgid "Assign to Production"
+msgstr ""
+
 msgid "Vacant"
 msgstr ""
 

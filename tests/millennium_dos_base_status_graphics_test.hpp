@@ -10,12 +10,135 @@
 #include "engine/millennium_dos_base_status_followup.hpp"
 #include "engine/millennium_dos_base_status_remaining.hpp"
 #include "engine/millennium_dos_base_status_return.hpp"
+#include "engine/millennium_dos_command_queue_entry.hpp"
 #include "engine/millennium_dos_base_status_last.hpp"
 #include "engine/millennium_dos_post_gx_index_setup_eon.hpp"
 #include "engine/millennium_dos_base_status_animation.hpp"
 #include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
 #include <cassert>
 #include <stdexcept>
+
+#if defined(_MSC_VER)
+__declspec(noinline)
+#else
+__attribute__((noinline))
+#endif
+inline void test_millennium_dos_command_queue_entry(std::span<const std::uint8_t> game,
+    const eon::NativeRuntimeMemory& initial) {
+    using namespace eon;
+    constexpr std::uint16_t cs = 0x4000;
+    auto memory = initial;
+    const auto set = [&](std::uint16_t at, std::uint16_t value) {
+        NativeRuntimeEffectBatch batch{"f3-fixture-" + std::to_string(memory.revision()), true, {{1,
+            {NativeRuntimeAddressSpace::dos_segmented, cs, at}, MemoryTransferElementWidth::word,
+            NativeRuntimeByteOrder::little_endian, value}}};
+        assert(memory.apply(batch).accepted);
+    };
+    set(0x75aa, 0x6faa); set(0x07d8, 0); set(0x07d9, 1); set(0x07f9, 0);
+    set(0xa19e, 0); set(0xda27, 0);
+    MillenniumDosPostGxSequenceCheckpoint prior;
+    prior.generation = 1; prior.game_segment = cs; prior.eon_owned = true;
+    prior.cx = 0x6faa; prior.next_instruction = 0x76e8; prior.next_target = 0x6faa;
+    const auto empty = enter_millennium_dos_command_queue(game, memory, prior);
+    assert(empty.accepted && empty.checkpoint.next_instruction == 0x6fbe);
+    const auto held = wait_millennium_dos_command_queue(game, memory, empty.checkpoint,
+        MillenniumDosMouseState{20, 40, 1});
+    assert(held.accepted && held.checkpoint.next_instruction == 0x6fbe);
+    const auto released = wait_millennium_dos_command_queue(game, memory, empty.checkpoint,
+        MillenniumDosMouseState{20, 40, 0});
+    assert(released.accepted && released.checkpoint.next_instruction == 0x76e9);
+    assert(!wait_millennium_dos_command_queue(game, memory, empty.checkpoint, std::nullopt).accepted);
+    set(0xda27, 1);
+    const auto active = enter_millennium_dos_command_queue(game, memory, prior);
+    assert(active.accepted && active.checkpoint.next_instruction == 0x6fd7
+        && active.checkpoint.next_target == 0x4d2c && active.effects.effects.size() == 2);
+    set(0x112, 4); set(0x114, 0x7000); set(0xda27, 3);
+    NativeRuntimeEffectBatch pool{"f3-pool-fixture", true, {
+        {1, {NativeRuntimeAddressSpace::dos_segmented, 0x7000, 4}, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian, 0},
+        {2, {NativeRuntimeAddressSpace::dos_segmented, 0x7000, 0x54}, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian, 1},
+        {3, {NativeRuntimeAddressSpace::dos_segmented, 0x7000, 0xa4}, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian, 6}}};
+    assert(memory.apply(pool).accepted);
+    auto scanning = active.checkpoint;
+    scanning.next_instruction = 0x6fdd; scanning.next_target = 0;
+    const auto scan = scan_millennium_dos_command_queue(game, memory, scanning);
+    assert(scan.accepted && scan.checkpoint.next_instruction == 0x7020
+        && scan.checkpoint.next_target == 0x7178);
+    auto scanned = memory;
+    assert(scanned.apply(scan.effects).accepted);
+    assert(scanned.read_dos_owned_byte(cs, 0x6e95) == 3
+        && scanned.read_dos_owned_byte(cs, 0x6e99) == 0x54
+        && scanned.read_dos_owned_byte(cs, 0x6e9a) == 0
+        && scanned.read_dos_owned_byte(cs, 0x6e9b) == 0xa4
+        && scanned.read_dos_owned_byte(cs, 0x6e93) == 1
+        && scanned.read_dos_owned_byte(cs, 0x6e94) == 1
+        && scanned.read_dos_owned_byte(cs, 0x6e96) == 1);
+    set(0xda27, 33);
+    assert(!scan_millennium_dos_command_queue(game, memory, scanning).accepted);
+    set(0xda27, 3); set(0x114, cs);
+    assert(!scan_millennium_dos_command_queue(game, memory, scanning).accepted);
+    set(0x114, 0x7000);
+    set(0xa19e, 1);
+    const auto busy = enter_millennium_dos_command_queue(game, memory, prior);
+    assert(busy.accepted && busy.checkpoint.next_instruction == 0x76e9);
+    ++prior.cx;
+    assert(!enter_millennium_dos_command_queue(game, memory, prior).accepted);
+}
+
+#include "engine/millennium_dos_f4_ega_rectangle.hpp"
+
+#if defined(_MSC_VER)
+__declspec(noinline)
+#else
+__attribute__((noinline))
+#endif
+inline void test_millennium_dos_command_queue_panel(std::span<const std::uint8_t> game,
+    std::span<const std::uint8_t> text, std::span<const std::uint8_t> video,
+    const eon::NativeRuntimeMemory& initial, eon::MillenniumDosVirtualVgaEonCompatibilityService vga) {
+    using namespace eon;
+    constexpr std::uint16_t cs = 0x4000, ts = 0x6000, vs = 0x2300;
+    auto memory = initial;
+    NativeRuntimeEffectBatch setup{"f3-panel-fixture", true, {}};
+    const auto put = [&](NativeRuntimeLocation loc, std::uint8_t value) {
+        setup.effects.push_back({setup.effects.size() + 1U, loc, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian, value});
+    };
+    const auto byte = [&](std::uint16_t seg, unsigned at, std::uint8_t value) {
+        put({NativeRuntimeAddressSpace::dos_segmented, seg, at}, value);
+    };
+    const auto word = [&](std::uint16_t seg, unsigned at, std::uint16_t value) {
+        byte(seg, at, static_cast<std::uint8_t>(value));
+        byte(seg, at + 1U, static_cast<std::uint8_t>(value >> 8U));
+    };
+    for (unsigned i = 0; i < video.size(); ++i) byte(vs, i, video[i]);
+    word(cs, 0x010a, 0); word(cs, 0x010c, 0x8000);
+    byte(cs, 0x07d9, 1);
+    word(0, 0x0244, 0); word(0, 0x0246, vs);
+    for (unsigned p = 0; p < 4; ++p)
+        for (unsigned i = 0; i < 0x2f80; ++i)
+            put({NativeRuntimeAddressSpace::ega_planar, static_cast<std::uint16_t>(p), 0x0b40U + i}, 0);
+    assert(memory.apply(setup).accepted);
+    auto save = save_millennium_dos_f4_ega_screen(game, memory, vga.checkpoint(), cs, 0x6fd7, 0x4d2c, 0x16);
+    assert(save.accepted && save.queue_panel);
+    assert(vga.execute_ega_f4_screen_save(video, 1).accepted);
+    assert(memory.apply(save.effects).accepted);
+    save.effects = {};
+    for (const bool body : {false, true}) {
+        save.queue_body = body;
+        const auto rectangle = draw_millennium_dos_f4_ega_rectangle(game, memory, vga.checkpoint(),
+            cs, text, ts, video, vs, save);
+        assert(rectangle.accepted);
+        assert(rectangle.next_instruction == (body ? 0x6fdd : 0x6fd7));
+        assert(vga.execute_ega_command_queue_rectangle(video, 1, body).accepted);
+        assert(memory.apply(rectangle.effects).accepted);
+    }
+    assert(memory.read_dos_owned_byte(cs, 0x07e6) == 64);
+    assert(memory.read_dos_owned_byte(cs, 0x07e8) == 164);
+    assert(memory.read_byte({NativeRuntimeAddressSpace::ega_planar, 0, 36U * 80U + 1U}) == 255);
+    assert(memory.read_byte({NativeRuntimeAddressSpace::ega_planar, 0, 173U * 80U + 78U}) == 255);
+}
 
 inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> bank, std::span<const std::uint8_t> driver,
@@ -62,6 +185,8 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
             put({NativeRuntimeAddressSpace::ega_planar, static_cast<std::uint16_t>(p),
                 (168U + row) * 80U + 26U + col}, 0);
     assert(memory.apply(setup).accepted);
+    test_millennium_dos_command_queue_entry(game, memory);
+    test_millennium_dos_command_queue_panel(game, driver, video_driver, memory, vga);
     const auto definitions = game_text_definitions();
     const auto def = std::ranges::find_if(definitions, [](const auto& d) {
         return d.id == "millennium.dos.base-status.tracking";

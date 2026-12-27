@@ -1234,6 +1234,12 @@ msgstr "henkilöä...."
 msgid "left button / space"
 msgstr "vasen painike / välilyönti"
 
+msgid "Artisan"
+msgstr "Käsityöläinen"
+
+msgid "Assign to Production"
+msgstr "Määritä tuotantoon"
+
 msgid "Vacant"
 msgstr "Vapaa"
 

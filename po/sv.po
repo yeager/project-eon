@@ -1274,6 +1274,12 @@ msgstr "personal...."
 msgid "left button / space"
 msgstr "vänsterknapp / mellanslag"
 
+msgid "Artisan"
+msgstr "Hantverkare"
+
+msgid "Assign to Production"
+msgstr "Tilldela produktion"
+
 msgid "Vacant"
 msgstr "Ledig"
 

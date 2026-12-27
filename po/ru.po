@@ -1261,6 +1261,12 @@ msgstr "сотрудников...."
 msgid "left button / space"
 msgstr "левая кнопка / пробел"
 
+msgid "Artisan"
+msgstr "Ремесленник"
+
+msgid "Assign to Production"
+msgstr "Назначить на производство"
+
 msgid "Vacant"
 msgstr "Свободно"
 

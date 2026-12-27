@@ -1235,6 +1235,12 @@ msgstr "personnes...."
 msgid "left button / space"
 msgstr "bouton gauche / espace"
 
+msgid "Artisan"
+msgstr "Artisan"
+
+msgid "Assign to Production"
+msgstr "Affecter à la production"
+
 msgid "Vacant"
 msgstr "Libre"
 

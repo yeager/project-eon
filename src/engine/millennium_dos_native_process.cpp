@@ -2072,6 +2072,38 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_table_loop(
 void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
     const MillenniumDosPostGxSequenceCheckpoint& checkpoint) {
     if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_
+        && post_gx_sequence_->map_navigation && post_gx_sequence_->cx == 0x6faa
+        && !post_gx_sequence_->remaining && !post_gx_sequence_->stream_call_depth
+        && checkpoint.generation == post_gx_sequence_->generation
+        && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned
+        && !checkpoint.original_execution_observed && checkpoint.map_navigation && checkpoint.cx == 0x6faa
+        && !checkpoint.remaining && !checkpoint.stream_call_depth
+        && ((post_gx_sequence_->next_instruction == 0x6fd7 && post_gx_sequence_->next_target == 0x4d2c
+                && checkpoint.next_instruction == 0x6fdd && !checkpoint.next_target)
+            || (post_gx_sequence_->next_instruction == 0x6fdd && !post_gx_sequence_->next_target
+                && checkpoint.next_instruction == 0x7020 && checkpoint.next_target == 0x7178))) {
+        post_gx_sequence_ = checkpoint;
+        return;
+    }
+    if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_
+        && post_gx_sequence_->cx == 0x6faa && !post_gx_sequence_->remaining && !post_gx_sequence_->stream_call_depth
+        && checkpoint.generation == post_gx_sequence_->generation
+        && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned
+        && !checkpoint.original_execution_observed && checkpoint.map_navigation && checkpoint.cx == 0x6faa
+        && !checkpoint.remaining && !checkpoint.stream_call_depth
+        && ((post_gx_sequence_->next_instruction == 0x76e8 && post_gx_sequence_->next_target == 0x6faa
+                && !post_gx_sequence_->map_navigation && !post_gx_sequence_->status_action_video
+                && ((checkpoint.next_instruction == 0x76e9 && checkpoint.next_target == 0x0b76)
+                    || (checkpoint.next_instruction == 0x6fbe && checkpoint.next_target == 0x09fa)
+                    || (checkpoint.next_instruction == 0x6fd7 && checkpoint.next_target == 0x4d2c
+                        && checkpoint.ax == 0x16)))
+            || (post_gx_sequence_->map_navigation && post_gx_sequence_->next_instruction == 0x6fbe
+                && post_gx_sequence_->next_target == 0x09fa && checkpoint.next_instruction == 0x76e9
+                && checkpoint.next_target == 0x0b76))) {
+        post_gx_sequence_ = checkpoint;
+        return;
+    }
+    if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_
         && post_gx_sequence_->map_navigation && post_gx_sequence_->cx == 0x85d4
         && post_gx_sequence_->next_instruction == 0x86b3 && !post_gx_sequence_->next_target
         && !post_gx_sequence_->remaining && !post_gx_sequence_->stream_call_depth

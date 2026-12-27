@@ -1223,6 +1223,12 @@ msgstr "موظفًا...."
 msgid "left button / space"
 msgstr "الزر الأيسر / المسافة"
 
+msgid "Artisan"
+msgstr "حرفي"
+
+msgid "Assign to Production"
+msgstr "تعيين للإنتاج"
+
 msgid "Vacant"
 msgstr "شاغر"
 

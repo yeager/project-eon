@@ -1262,6 +1262,12 @@ msgstr "人员...."
 msgid "left button / space"
 msgstr "左键 / 空格"
 
+msgid "Artisan"
+msgstr "工匠"
+
+msgid "Assign to Production"
+msgstr "分配到生产"
+
 msgid "Vacant"
 msgstr "空闲"
 

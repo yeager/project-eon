@@ -85,6 +85,8 @@
 #include "engine/deuteros_amiga_news_wait_action_return_eon.hpp"
 #include "engine/deuteros_amiga_training_entry_eon.hpp"
 #include "engine/deuteros_amiga_production_entry_eon.hpp"
+#include "engine/deuteros_amiga_mode_six_panel_eon.hpp"
+#include "engine/deuteros_amiga_mode_six_bay_highlight_eon.hpp"
 #include "engine/deuteros_amiga_production_click_eon.hpp"
 #include "engine/deuteros_amiga_production_palette_eon.hpp"
 #include "engine/deuteros_amiga_production_first_view_eon.hpp"
@@ -342,6 +344,10 @@ struct DeuterosAmigaTitleDependencyChainCheckpoint {
     std::optional<DeuterosAmigaCallbackPostTextDispatchEonCheckpoint> native_callback_post_text_dispatch;
     std::optional<DeuterosAmigaCallbackSelectorReturnEonCheckpoint> native_callback_selector_return;
     std::optional<DeuterosAmigaCallbackButtonPrefixEonCheckpoint> native_callback_button_prefix;
+    std::optional<DeuterosAmigaModeSixPanelEon> native_mode_six_panel;
+    std::optional<DeuterosAmigaModeSixBayHitEon> native_mode_six_bay_hit;
+    std::optional<DeuterosAmigaModeSixBayHighlightEon> native_mode_six_bay_highlight;
+    std::optional<DeuterosAmigaBaySelectionEon> native_mode_six_bay_selection;
     std::optional<DeuterosAmigaCallbackActionEntryEonCheckpoint> native_callback_action_entry;
     std::optional<DeuterosAmigaCallbackActionPlanarEonCheckpoint> native_callback_action_planar;
     std::optional<DeuterosAmigaActionButtonEonCheckpoint> native_callback_action_wait;
@@ -2784,6 +2790,10 @@ private:
     std::optional<DeuterosAmigaNewsActionWaitEonResult> deuteros_amiga_news_action_wait_;
     std::optional<DeuterosAmigaTrainingEntryEonResult> deuteros_amiga_training_entry_;
     std::optional<DeuterosAmigaProductionEntryPrefixEon> deuteros_amiga_production_entry_;
+    std::optional<DeuterosAmigaModeSixPanelEon> deuteros_amiga_mode_six_panel_;
+    std::optional<DeuterosAmigaModeSixBayHitEon> deuteros_amiga_mode_six_bay_hit_;
+    std::optional<DeuterosAmigaModeSixBayHighlightEon> deuteros_amiga_mode_six_bay_highlight_;
+    std::optional<DeuterosAmigaBaySelectionEon> deuteros_amiga_mode_six_bay_selection_;
     std::optional<DeuterosAmigaProductionNativeHitEon> deuteros_amiga_production_native_hit_;
     std::optional<DeuterosAmigaProductionDeselectHighlightEon> deuteros_amiga_production_deselect_highlight_;
     std::optional<DeuterosAmigaProductionDeselectEon> deuteros_amiga_production_deselect_;

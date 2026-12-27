@@ -3231,6 +3231,45 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
     if (!status_selected || !status_polled || !status_returned || !status_visible_change)
         throw std::runtime_error("Fixed status action did not display and return");
 
+    if (std::getenv("EON_TEST_EGA_MAP_F3")) {
+        refresh_map();
+        constexpr unsigned rectangle = 0x2fbfU + 2U * 8U;
+        assert(word(rectangle + 6U) == 0x6faa);
+        std::optional<eon::MillenniumDosMouseState> point;
+        for (unsigned y = 0; y < 200 && !point; ++y)
+            for (unsigned x = 0; x < 80 && !point; ++x)
+                if (contains(rectangle, x, y))
+                    point = eon::MillenniumDosMouseState{
+                        static_cast<std::uint16_t>(x * 8U), static_cast<std::uint16_t>(y), 0};
+        assert(point);
+        ega_runtime.set_millennium_dos_mouse_state(*point);
+        bool hovered = false;
+        for (unsigned step = 0; step < 4096 && !hovered; ++step) {
+            const auto sequence = drive_map();
+            if (sequence.next_instruction != 0x760f) continue;
+            refresh_map();
+            hovered = bytes[0x75a9] == 0x32 && word(0x75aa) == 0x6faa
+                && word(0x07da) == point->x / 2U && word(0x07dc) == point->y;
+        }
+        if (!hovered) throw std::runtime_error("F3 rectangle did not hover");
+        point->buttons = 1;
+        ega_runtime.set_millennium_dos_mouse_state(*point);
+        bool waiting = false, released = false, returned = false;
+        for (unsigned step = 0; step < 8192 && !returned; ++step) {
+            const auto sequence = drive_map();
+            if (sequence.next_instruction == 0x6fbe && sequence.next_target == 0x09fa) {
+                if (waiting) {
+                    point->buttons = 0;
+                    ega_runtime.set_millennium_dos_mouse_state(*point);
+                    released = true;
+                }
+                waiting = true;
+            }
+            returned = released && sequence.next_instruction == 0x760f && !sequence.map_navigation;
+        }
+        if (!returned) throw std::runtime_error("F3 empty queue did not return after release");
+        return;
+    }
     if (std::getenv("EON_TEST_EGA_MAP_F2")) {
         refresh_map();
         constexpr unsigned rectangle = 0x2fbfU + 8U;

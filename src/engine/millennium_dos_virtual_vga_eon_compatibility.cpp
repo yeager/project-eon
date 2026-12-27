@@ -593,6 +593,22 @@ MillenniumDosVirtualVgaEonCompatibilityService::execute_ega_file_panel_init_rect
 }
 
 MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
+MillenniumDosVirtualVgaEonCompatibilityService::execute_ega_command_queue_rectangle(
+    const std::span<const std::uint8_t> driver, const std::uint64_t generation, const bool body) {
+    MillenniumDosVirtualVgaEonGraphicsControllerWriteResult result;
+    result.checkpoint = checkpoint_;
+    result.error = "Command queue rectangle exceeds the owned port count";
+    const std::uint64_t count = 17U + 6U * (body ? 114U : 24U);
+    if (checkpoint_.ega_graphics_controller_write_count > UINT64_MAX - 221U - count) return result;
+    result = execute_ega_panel_rectangle(driver, generation);
+    if (!result.accepted) return result;
+    checkpoint_.ega_graphics_controller_write_count -= 221U;
+    checkpoint_.ega_graphics_controller_write_count += count;
+    result.checkpoint = checkpoint_;
+    return result;
+}
+
+MillenniumDosVirtualVgaEonGraphicsControllerWriteResult
 MillenniumDosVirtualVgaEonCompatibilityService::execute_ega_colony_heading_rectangle(
     const std::span<const std::uint8_t> driver, const std::uint64_t generation) {
     MillenniumDosVirtualVgaEonGraphicsControllerWriteResult result;

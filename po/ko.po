@@ -1262,6 +1262,12 @@ msgstr "인원...."
 msgid "left button / space"
 msgstr "왼쪽 버튼 / 스페이스"
 
+msgid "Artisan"
+msgstr "장인"
+
+msgid "Assign to Production"
+msgstr "생산에 배정"
+
 msgid "Vacant"
 msgstr "비어 있음"
 

@@ -1272,6 +1272,12 @@ msgstr "pracowników...."
 msgid "left button / space"
 msgstr "lewy przycisk / spacja"
 
+msgid "Artisan"
+msgstr "Rzemieślnik"
+
+msgid "Assign to Production"
+msgstr "Przydziel do produkcji"
+
 msgid "Vacant"
 msgstr "Wolne"
 

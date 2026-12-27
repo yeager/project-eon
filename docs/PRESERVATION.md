@@ -21190,3 +21190,48 @@ for detached checkpoints.
 - 2200AD.EXE [$86aa,$86b4), file offset 0x85aa, SHA-256 1b572aece12752d50f8e8ba25115e3f43ad0122330bb4f88c178eadfb7f71608.
 - 2200AD.EXE [$0b76,$0b9d), file offset 0x0a76, SHA-256 ed95a3cd520888b74cc897f89d9d28c515250ab3105c97809ba530412117abfe.
 - 2200AD.EXE [$0bdf,$0be7), file offset 0x0adf, SHA-256 807d1d2a4f5c631e91a35cde9c7dfb2c63bc318a016c2b855494da7196a40c4a.
+
+The F3 map callback at $6faa returns immediately while the animation
+duration is nonzero. Otherwise it tests the low byte of $da27. An empty
+queue waits for button release through $09fa and returns to the saved
+map continuation. A nonempty queue installs $712a at $6f98, clears
+$6e98 and calls the graphics service at $6fd4. Rendering and subsequent
+queue selection remain pending at that call. The native projection
+does not infer command contents from the queue count.
+
+- 2200AD.EXE [$6faa,$6fc8), file offset 0x6eaa, SHA-256 70af6233b634f9343c1293cd206a9a208526f9920d10489ceb881b00c33f767e.
+- 2200AD.EXE [$6fc6,$6fdd), file offset 0x6ec6, SHA-256 35d2ffff89e560b37d3e8780447a99f0ccfaa298151cdee222745579bb193537.
+- 2200AD.EXE [$09fa,$0ae3), file offset 0x08fa, SHA-256 f206e8dc58ad3530d79210c4c8f782e24b40e43c80712bc80f6d6a13513e6e5d.
+
+### Deuteros Amiga paused Production bay reselection
+
+The Earth City lower selector $11 (identity $12) calls the source word
+at $212f4, beyond the original 16-entry dispatch profile. The bounded
+extension checks this individual word and its live copy. The $3249e
+entry and $31b46 numeric path lead to the $31cbc panel and $21692
+input map. The $22484 hover label and $327ac/$327da swap admit the
+returned second team in the first bay. The next $324f6 redraw remains
+an explicit boundary after selection. Other planet types, languages
+and bay states remain unverified here.
+
+- Disk 1 title stage [$212f4,$212f8), SHA-256 85c75f28909362a7ce6add3cbe091496d0be6d63c10b8cd5f91b2eb1b64975b6.
+- Title stage [$3249e,$324f6), SHA-256 325c0ca8f7c16e4bdf861edd9519f47dbd6ecadaeece5ba0688724a29e6da3ea.
+- Title stage [$31cbc,$31dc8), SHA-256 24cc32def21733768f401fab91484cff455cd92c13ef941463716371bcd1b86b.
+- Title stage [$22484,$22512), SHA-256 396d4be76a908b3fa49f665210877d4e3f0ac9a433086dbbee1de715eb84f75d.
+- Title stage [$327ac,$327ee), SHA-256 1117832df237f137b1a5be56bfc043f007473db1dde2bca1d0766695d7b67281.
+- Disk 1 ADF English labels at 0x77f24, 0x77f31, 0x780d4 and German labels at 0x167fc, 0x1680d, 0x169c9 are mapped separately for presentation.
+
+The F3 nonempty queue saves the EGA screen and draws table rows $16
+and $17 through $4d2c and $4d36. The second row changes the mouse
+limits. The scan at $6fdd examines exactly $da27 records at $50-byte
+intervals from the far pointer at $112. Nonzero records contribute
+their offsets to the compact list at $6e99. It sets $6e93/$6e94
+and the word at $6e96 to one before calling $7178. The list
+presentation and subsequent selection remain a separate boundary.
+The projection admits at most 32 records and rejects overlapping
+code and record storage. This limit is a host bound.
+
+- 2200AD.EXE [$6fd4,$6fdd), file offset 0x6ed4, SHA-256 763b53c9a3daedb09629ca6bd25355c4d1bb576aef0f920b71360dad5f1792b4.
+- 2200AD.EXE [$6fdd,$702c), file offset 0x6edd, SHA-256 ad111817f2450e905c6d2d6e7a015e1edff098d0b1894132c00b7612f6e6b551.
+- 2200AD.EXE [$4a8a,$4aa2), file offset 0x498a, SHA-256 d9a59d53e6c6bedc80dbdde59cc5375b77777899952b07caac08ec6da728b7ef.
+- 2200AD.EXE [$7178,$71ca), file offset 0x7078, SHA-256 1ccb3a814328d3c1b4f249c1e3d9bea7fa95cbfb5a02d85c968779b27f5d6edd.

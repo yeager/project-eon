@@ -1223,6 +1223,12 @@ msgstr "कर्मचारी...."
 msgid "left button / space"
 msgstr "बायाँ बटन / स्पेस"
 
+msgid "Artisan"
+msgstr "कारीगर"
+
+msgid "Assign to Production"
+msgstr "उत्पादन में नियुक्त करें"
+
 msgid "Vacant"
 msgstr "खाली"
 

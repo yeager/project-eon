@@ -1235,6 +1235,12 @@ msgstr "Mitarbeiter...."
 msgid "left button / space"
 msgstr "linke Taste / Leertaste"
 
+msgid "Artisan"
+msgstr "Handwerker"
+
+msgid "Assign to Production"
+msgstr "Der Produktion zuweisen"
+
 msgid "Vacant"
 msgstr "Frei"
 

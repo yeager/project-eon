@@ -86,7 +86,9 @@ advance_deuteros_amiga_earth_city_released_click(
         || !((selection.selector_identity == 4 && selection.selector_index == 7
                 && selection.dispatch_target == 0x20cfe)
             || (selection.selector_identity == 13 && selection.selector_index == 9
-                && selection.dispatch_target == 0x25128))
+                && selection.dispatch_target == 0x25128)
+            || (selection.selector_identity == 18 && selection.selector_index == 17
+                && selection.dispatch_target == 0x3249e))
         || !input.accepted || input.checkpoint.generation != released.generation
         || input.checkpoint.host_event_count <= released.host_event_count
         || input.disposition != Disposition::wrote_rawmouse_state

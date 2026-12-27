@@ -16,6 +16,7 @@ struct MillenniumDosF4EgaScreenSave {
     bool bulletin_panel = false;
     bool industry_panel = false;
     bool colony_panel = false;
+    bool queue_panel = false, queue_body = false;
 };
 
 // Only the screen-save portion of $4d2c → $0bd7/$4b70 is admitted here.
@@ -31,7 +32,8 @@ struct MillenniumDosF4EgaScreenSave {
     const bool completed = instruction == 0x9d22 && ax == 0x11;
     const bool industry = instruction == 0x752e && ax == 0x1d;
     const bool colony = instruction == 0x71ef && ax == 0x18;
-    if (!segment || (!bulletin && !research && !completed && !industry && !colony && (instruction != 0xba61 || ax != 5)) || target != 0x4d2c
+    const bool queue = instruction == 0x6fd7 && ax == 0x16;
+    if (!segment || (!bulletin && !research && !completed && !industry && !colony && !queue && (instruction != 0xba61 || ax != 5)) || target != 0x4d2c
         || !vga.function_zero_complete || vga.current_mode != 0x0e
         || vga.original_bios_observed || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57")
@@ -45,7 +47,7 @@ struct MillenniumDosF4EgaScreenSave {
         if (!lo || !hi) return std::nullopt;
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     };
-    const unsigned caller = colony ? 0x71ecU : industry ? 0x7529U : bulletin ? 0xbe2eU : research ? 0x802fU : completed ? 0x9d1cU : 0xba5eU;
+    const unsigned caller = queue ? 0x6fd4U : colony ? 0x71ecU : industry ? 0x7529U : bulletin ? 0xbe2eU : research ? 0x802fU : completed ? 0x9d1cU : 0xba5eU;
     for (const auto& [start, count] : {std::pair{caller, 6U}, {0x4d2cU, 10U},
              {0x0bd7U, 8U}, {0x4b70U, 0x1eU}, {0x4bbeU, 0x1fU}})
         for (unsigned i = 0; i < count; ++i)
@@ -78,6 +80,7 @@ struct MillenniumDosF4EgaScreenSave {
     out.bulletin_panel = bulletin;
     out.industry_panel = industry;
     out.colony_panel = colony;
+    out.queue_panel = queue;
     out.accepted = true;
     out.error.clear();
     return out;
