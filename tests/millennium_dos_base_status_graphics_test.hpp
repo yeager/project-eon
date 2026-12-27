@@ -9,6 +9,7 @@
 #include "engine/millennium_dos_base_status_indexed.hpp"
 #include "engine/millennium_dos_base_status_followup.hpp"
 #include "engine/millennium_dos_base_status_remaining.hpp"
+#include "engine/millennium_dos_base_status_return.hpp"
 #include "engine/millennium_dos_base_status_last.hpp"
 #include "engine/millennium_dos_post_gx_index_setup_eon.hpp"
 #include "engine/millennium_dos_base_status_animation.hpp"
@@ -288,6 +289,24 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
             assert(remaining.memory && remaining.vga && remaining.presentation);
             assert(remaining.checkpoint.next_instruction == (month ? 0xa22d : 0x86b3));
             assert(remaining.presentation->selected_text.size() == (month ? 1U : 0U));
+            if (!month) {
+                auto returned_memory = *remaining.memory;
+                NativeRuntimeEffectBatch caller{"base-status-return-caller", true, {{1,
+                    {NativeRuntimeAddressSpace::dos_segmented, cs, 0x75aa}, MemoryTransferElementWidth::word,
+                    NativeRuntimeByteOrder::little_endian, 0x85d4}}};
+                assert(returned_memory.apply(caller).accepted);
+                const auto returned = finish_millennium_dos_base_status(game, returned_memory, remaining.checkpoint);
+                if (!returned.accepted) throw std::runtime_error(returned.error);
+                assert(returned.checkpoint.next_instruction == 0x76e9
+                    && returned.checkpoint.next_target == 0x0b76 && returned.checkpoint.map_navigation);
+                auto detached = remaining.checkpoint; ++detached.cx;
+                assert(!finish_millennium_dos_base_status(game, returned_memory, detached).accepted);
+                NativeRuntimeEffectBatch wrong_caller{"base-status-wrong-caller", true, {{1,
+                    {NativeRuntimeAddressSpace::dos_segmented, cs, 0x75aa}, MemoryTransferElementWidth::word,
+                    NativeRuntimeByteOrder::little_endian, 0x834e}}};
+                assert(returned_memory.apply(wrong_caller).accepted);
+                assert(!finish_millennium_dos_base_status(game, returned_memory, remaining.checkpoint).accepted);
+            }
             if (month) assert(remaining.presentation->selected_text[0].text.id == "millennium.dos.base-status.followup.materials");
             if (month) {
                 assert(remaining.checkpoint.ax == 0xe1);

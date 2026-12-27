@@ -21178,3 +21178,15 @@ with missing localization and detached index rejection.
 
 - 2200AD.EXE [$a22d,$a248), file offset 0xa12d, SHA-256 70a800b7c3ff6b02fc2a70ec3ef4debefd395f78aa8ebc2feccb1ae8f3fb35cd.
 - 2200AD4.BIN [0x2994,0x29a8), SHA-256 80b1b6f3df0dace8010bd6a3f739818541d927351c3fc5ac4ad33fe12465751e.
+
+The Moon Base status energy tail at $86b3 returns to the continuation
+saved by $76da, not directly to the map input loop. The owned $76e9
+release wait and $76ec cursor show precede the $76ef return to $d3d8.
+The next game-state dispatch remains subject to its existing guards.
+This models the owned callback only and does not infer a new stack frame
+for detached checkpoints.
+
+- 2200AD.EXE [$76cf,$76f0), file offset 0x75cf, SHA-256 b0f19b507644cdc18733177dd6bab60f76ea0f9ea4f58d335f049648b64e8cb0.
+- 2200AD.EXE [$86aa,$86b4), file offset 0x85aa, SHA-256 1b572aece12752d50f8e8ba25115e3f43ad0122330bb4f88c178eadfb7f71608.
+- 2200AD.EXE [$0b76,$0b9d), file offset 0x0a76, SHA-256 ed95a3cd520888b74cc897f89d9d28c515250ab3105c97809ba530412117abfe.
+- 2200AD.EXE [$0bdf,$0be7), file offset 0x0adf, SHA-256 807d1d2a4f5c631e91a35cde9c7dfb2c63bc318a016c2b855494da7196a40c4a.
