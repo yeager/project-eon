@@ -21480,6 +21480,15 @@ aperture and each rectangle pixel. Other bulletin records remain unverified.
 - Title stage [$36858,$3697a), SHA-256 7cf2b5e7bf70c540fe604eb04d87e80014397bad2243484259099b491272aaf0.
 ### Millennium Atari ST second configuration read
 
+The second selector-$26 call admits Eon's Supexec callback dispatch.
+The verified branch at $2ab2a targets $2ab9c. The callback first
+pushes A6 on A7, so execution stops before that instruction until
+the supervisor stack and register are owned. No TOS return is inferred.
+
+- $2ab1c/14 SHA-256 `e0138afcef40098416e0ed5d67db73c2cd9086bc9bc4afd5a9d4cb9ee2694bb7`.
+- $2ab2a/2 SHA-256 `94126e00234da9f6a95d7d0d4065844653773c086fff50aced52a766e5f1205c`.
+- $2ab9c/18 SHA-256 `6c3b3497a80e66ddaeb5408422df37c45ad0c1e3bd283b8cb7c6f857152d81ee`.
+
 The second config's RTS at $2a5ec is now derived from the verified
 JSR at $2ab0a and the balanced nested helper frames. The return is
 $2ab10, followed by the $26 XBIOS trap at $2ab24. The runtime

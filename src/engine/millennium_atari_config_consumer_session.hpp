@@ -50,6 +50,7 @@ enum class MillenniumAtariConfigConsumerState : std::uint8_t {
     game_init_palette_rts_boundary,
     game_init_second_config_rts_boundary,
     game_init_post_second_config_xbios_38_boundary,
+    game_init_second_config_callback_stack_boundary,
     game_init_config_final_rts_boundary,
     game_init_post_config_gemdos_61_boundary,
     game_init_post_config_fopen_failure_spin,
@@ -440,6 +441,8 @@ struct MillenniumAtariConfigConsumerCheckpoint {
     bool game_init_second_config_return_derived=false;
     std::string game_init_second_config_caller_sha256;
     std::uint32_t game_init_second_config_xbios_pointer=0;
+    std::uint32_t game_init_second_config_callback_pc=0;
+    bool game_init_second_config_callback_dispatched=false;
     std::uint32_t game_init_second_config_xbios_result_d0=0;
     std::uint32_t game_init_second_config_xbios_cleanup_bytes=0;
     std::string game_init_second_config_xbios_return_sha256;
@@ -590,6 +593,10 @@ public:
         const NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariConfigConsumerResult observe_game_init_second_config_xbios_38(
         const MillenniumAtariXbiosSelector38Observation& observation);
+    // Eon dispatches the verified Supexec callback up to its first stack
+    // operand. No supervisor stack, register value, or return is invented.
+    [[nodiscard]] MillenniumAtariConfigConsumerResult dispatch_game_init_second_config_xbios_38(
+        const NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariConfigConsumerResult observe_game_init_config_final_rts(
         const MillenniumAtariGameInitSecondConfigRtsObservation& observation);
     [[nodiscard]] MillenniumAtariConfigConsumerResult observe_game_init_post_config_fopen(

@@ -36996,6 +36996,8 @@ MillenniumAtariConfigConsumerResult ReleaseRuntimeCoordinator::execute_millenniu
         auto memory = *native_runtime_memory_;
         const auto read = advance_millennium_atari_second_config_read(*millennium_atari_, next, memory);
         if (!read.accepted) return read;
+        const auto dispatch = next.dispatch_game_init_second_config_xbios_38(memory);
+        if (!dispatch.accepted) return dispatch;
         *native_runtime_memory_ = std::move(memory);
     }
     *millennium_atari_config_consumer_ = std::move(next);

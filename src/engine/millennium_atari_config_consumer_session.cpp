@@ -10,6 +10,35 @@
 namespace eon {
 
 MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::dispatch_game_init_second_config_xbios_38(
+    const NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    if (c.state != State::game_init_post_second_config_xbios_38_boundary
+        || !c.game_init_second_config_return_derived || c.xbios_trap_address != 0x2ab24
+        || c.xbios_selector != 0x26 || c.game_init_second_config_xbios_pointer != 0x2ab2a)
+        return {false, "Second config Supexec dispatch is unavailable"};
+    const auto matches = [&memory](std::uint32_t address, std::size_t count, const char* hash) {
+        const auto bytes = memory.read_linear_range(address, count);
+        return bytes && to_hex(sha256(*bytes)) == hash;
+    };
+    if (!matches(0x2ab1c, 14, "e0138afcef40098416e0ed5d67db73c2cd9086bc9bc4afd5a9d4cb9ee2694bb7")
+        || !matches(0x2ab2a, 2, "94126e00234da9f6a95d7d0d4065844653773c086fff50aced52a766e5f1205c")
+        || !matches(0x2ab9c, 18, "6c3b3497a80e66ddaeb5408422df37c45ad0c1e3bd283b8cb7c6f857152d81ee"))
+        return {false, "Second config Supexec caller or callback changed"};
+    const auto branch = memory.read_linear_range(c.game_init_second_config_xbios_pointer, 2);
+    if (!branch || (*branch)[0] != 0x60 || (*branch)[1] == 0
+        || static_cast<std::int32_t>(c.game_init_second_config_xbios_pointer + 2U)
+            + static_cast<std::int8_t>((*branch)[1]) != 0x2ab9c)
+        return {false, "Second config Supexec branch target changed"};
+    checkpoint_.state = State::game_init_second_config_callback_stack_boundary;
+    checkpoint_.game_init_second_config_callback_dispatched = true;
+    checkpoint_.game_init_second_config_callback_pc = 0x2ab9c;
+    ++checkpoint_.local_instruction_count;
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
 MillenniumAtariConfigConsumerSession::execute_game_init_second_config_rts(
     const NativeRuntimeMemory& memory) {
     using State = MillenniumAtariConfigConsumerState;
@@ -801,7 +830,7 @@ MillenniumAtariConfigConsumerResult MillenniumAtariConfigConsumerSession::observ
 MillenniumAtariConfigConsumerResult MillenniumAtariConfigConsumerSession::observe_game_init_second_config_fread(const MillenniumAtariGemdosSelector63Observation&o){if(!checkpoint_.game_init_second_config_open||checkpoint_.state!=MillenniumAtariConfigConsumerState::gemdos_selector_63_boundary||checkpoint_.gemdos_63_buffer!=0x2c24a||checkpoint_.gemdos_63_count!=0x7d42)return{false,"Second config Fread result is unavailable"};return observe_gemdos_selector_63(o);}
 MillenniumAtariConfigConsumerResult MillenniumAtariConfigConsumerSession::observe_game_init_second_config_fclose(const MillenniumAtariGemdosSelector62Observation&o){if(!checkpoint_.game_init_second_config_open||checkpoint_.state!=MillenniumAtariConfigConsumerState::gemdos_selector_62_boundary)return{false,"Second config Fclose result is unavailable"};if(o.generation!=checkpoint_.generation||o.sequence<=checkpoint_.last_sequence||o.trap_address!=0x2a5e6||o.selector!=0x3e)return{false,"Second config Fclose observation mismatch"};auto next=checkpoint_;next.state=MillenniumAtariConfigConsumerState::game_init_second_config_rts_boundary;next.last_sequence=o.sequence;next.gemdos_62_result_observed=true;next.gemdos_62_result_d0=o.result_d0;next.gemdos_62_stack_cleanup_bytes=4;next.gemdos_62_return_sha256="1653b046f59ffdf7cdcdae81914ab08b45f9fd09915e21b1c27ea8c6021e0b2f";next.game_init_second_config_rts_address=0x2a5ec;next.local_instruction_count+=3;checkpoint_=std::move(next);return{true,{}};}
 MillenniumAtariConfigConsumerResult MillenniumAtariConfigConsumerSession::observe_game_init_second_config_rts(const MillenniumAtariGameInitSecondConfigRtsObservation&o){if(checkpoint_.state!=MillenniumAtariConfigConsumerState::game_init_second_config_rts_boundary)return{false,"Second config RTS destination is unavailable"};if(o.generation!=checkpoint_.generation||o.sequence<=checkpoint_.last_sequence||o.instruction_address!=0x2a5ec||o.stack_address>0xfffffffbU||o.return_address!=0x2ab10)return{false,"Second config RTS observation mismatch"};auto next=checkpoint_;next.state=MillenniumAtariConfigConsumerState::game_init_post_second_config_xbios_38_boundary;next.last_sequence=o.sequence;next.game_init_second_config_rts_stack_address=o.stack_address;next.game_init_second_config_rts_return_address=o.return_address;next.game_init_second_config_caller_sha256="eea2683953b1fe18e3e7b88e1744fa10a9684444fe183d283efee9f54302c1a0";next.game_init_a3=0x2a64c;next.game_init_a4=0x2a66c;next.game_init_second_config_xbios_pointer=0x2ab2a;next.xbios_trap_address=0x2ab24;next.xbios_selector=0x26;next.local_instruction_count+=6;checkpoint_=std::move(next);return{true,{}};}
-MillenniumAtariConfigConsumerResult MillenniumAtariConfigConsumerSession::observe_game_init_second_config_xbios_38(const MillenniumAtariXbiosSelector38Observation&o){if(checkpoint_.state!=MillenniumAtariConfigConsumerState::game_init_post_second_config_xbios_38_boundary)return{false,"Second config XBIOS selector-38 result is unavailable"};if(o.generation!=checkpoint_.generation||o.sequence<=checkpoint_.last_sequence||o.trap_address!=0x2ab24||o.selector!=0x26)return{false,"Second config XBIOS selector-38 observation mismatch"};auto next=checkpoint_;next.state=MillenniumAtariConfigConsumerState::game_init_config_final_rts_boundary;next.last_sequence=o.sequence;next.game_init_second_config_xbios_result_d0=o.result_d0;next.game_init_second_config_xbios_cleanup_bytes=6;next.game_init_second_config_xbios_return_sha256="2b1d33a613d225ccb932ee7c7ad5efb29dcdd736ba28ad3c4b75162694bc09ed";next.game_init_config_final_rts_address=0x2ab28;next.local_instruction_count+=2;checkpoint_=std::move(next);return{true,{}};}
+MillenniumAtariConfigConsumerResult MillenniumAtariConfigConsumerSession::observe_game_init_second_config_xbios_38(const MillenniumAtariXbiosSelector38Observation&o){if(checkpoint_.state!=MillenniumAtariConfigConsumerState::game_init_post_second_config_xbios_38_boundary&&checkpoint_.state!=MillenniumAtariConfigConsumerState::game_init_second_config_callback_stack_boundary)return{false,"Second config XBIOS selector-38 result is unavailable"};if(o.generation!=checkpoint_.generation||o.sequence<=checkpoint_.last_sequence||o.trap_address!=0x2ab24||o.selector!=0x26)return{false,"Second config XBIOS selector-38 observation mismatch"};auto next=checkpoint_;next.state=MillenniumAtariConfigConsumerState::game_init_config_final_rts_boundary;next.last_sequence=o.sequence;next.game_init_second_config_xbios_result_d0=o.result_d0;next.game_init_second_config_xbios_cleanup_bytes=6;next.game_init_second_config_xbios_return_sha256="2b1d33a613d225ccb932ee7c7ad5efb29dcdd736ba28ad3c4b75162694bc09ed";next.game_init_config_final_rts_address=0x2ab28;next.local_instruction_count+=2;checkpoint_=std::move(next);return{true,{}};}
 // $77042 belongs to the separately hash-admitted staged PRG profile, not the
 // resident $2a500 image supplied to this session's constructor.  Validate its
 // typed entry/return here without demanding those nonresident bytes at launch.
