@@ -83,6 +83,9 @@ for _language in {"es", "fr", "it", "no", "pt_BR"}:
 for _language in INTENTIONALLY_IDENTICAL_TRANSLATIONS:
     INTENTIONALLY_IDENTICAL_TRANSLATIONS[_language].add("C.T.R.")
 INTENTIONALLY_IDENTICAL_TRANSLATIONS["fr"] |= {"Artisan", "Colonies", "Population"}
+for _language in INTENTIONALLY_IDENTICAL_TRANSLATIONS:
+    # The source's resource abbreviation is retained until its expansion is verified.
+    INTENTIONALLY_IDENTICAL_TRANSLATIONS[_language].add("MeH")
 # Model designations retain the source's spelling in every language.
 MODEL_DESIGNATIONS = {"MkI", "MkI0", *(f"Mk{i}" for i in range(2, 10))}
 PERSONAL_NAMES = {"Jackson", "Straker"}
@@ -205,8 +208,8 @@ class CatalogTests(unittest.TestCase):
     def test_game_text_map_covers_both_original_celestial_tables(self) -> None:
         document = json.loads((ROOT / "docs" / "game-text-map.json").read_text(encoding="utf-8"))
         entries = document["entries"]
-        self.assertEqual(len(entries), 398)
-        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 261)
+        self.assertEqual(len(entries), 401)
+        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 262)
         shuttle = [entry for entry in entries if entry["id"].startswith("deuteros.amiga.shuttle-view.")]
         self.assertEqual(len(shuttle), 23)
         self.assertEqual({entry["catalog_msgid"] for entry in shuttle},

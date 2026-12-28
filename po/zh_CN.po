@@ -954,6 +954,9 @@ msgstr "运行中"
 msgid "Idle"
 msgstr "空闲"
 
+msgid "MeH"
+msgstr "MeH"
+
 msgid "Suspended"
 msgstr "已暂停"
 

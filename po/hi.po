@@ -927,6 +927,9 @@ msgstr "कमी"
 msgid "Empty"
 msgstr "खाली"
 
+msgid "MeH"
+msgstr "MeH"
+
 msgid "Unknown"
 msgstr "अज्ञात"
 

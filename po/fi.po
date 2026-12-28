@@ -1296,3 +1296,6 @@ msgstr "Rahti:"
 
 msgid "free"
 msgstr "vapaa"
+
+msgid "MeH"
+msgstr "MeH"

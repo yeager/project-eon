@@ -1297,3 +1297,6 @@ msgstr "Carico:"
 
 msgid "free"
 msgstr "libero"
+
+msgid "MeH"
+msgstr "MeH"

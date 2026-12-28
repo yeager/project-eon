@@ -1297,3 +1297,6 @@ msgstr "Fracht:"
 
 msgid "free"
 msgstr "frei"
+
+msgid "MeH"
+msgstr "MeH"

@@ -1232,6 +1232,9 @@ msgstr "生産に割り当てる"
 msgid "Vacant"
 msgstr "空き"
 
+msgid "MeH"
+msgstr "MeH"
+
 msgid "Tracking:"
 msgstr "追跡:"
 

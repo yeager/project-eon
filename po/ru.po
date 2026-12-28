@@ -1323,3 +1323,6 @@ msgstr "Груз:"
 
 msgid "free"
 msgstr "свободно"
+
+msgid "MeH"
+msgstr "MeH"

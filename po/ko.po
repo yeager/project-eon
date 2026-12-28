@@ -966,6 +966,9 @@ msgstr "부족"
 msgid "Empty"
 msgstr "비어 있음"
 
+msgid "MeH"
+msgstr "MeH"
+
 msgid "Unknown"
 msgstr "알 수 없음"
 

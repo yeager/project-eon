@@ -1323,3 +1323,6 @@ msgstr "Вантаж:"
 
 msgid "free"
 msgstr "вільно"
+
+msgid "MeH"
+msgstr "MeH"

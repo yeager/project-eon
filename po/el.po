@@ -1296,3 +1296,6 @@ msgstr "Φορτίο:"
 
 msgid "free"
 msgstr "ελεύθερο"
+
+msgid "MeH"
+msgstr "MeH"
