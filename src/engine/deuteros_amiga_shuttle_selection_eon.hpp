@@ -2,6 +2,7 @@
 
 #include "engine/deuteros_amiga_callback_button_prefix_eon.hpp"
 #include "engine/deuteros_amiga_title_hit_selection_eon_compatibility_service.hpp"
+#include "engine/deuteros_amiga_shuttle_panel_graphics_eon.hpp"
 
 namespace eon {
 
@@ -74,9 +75,14 @@ struct DeuterosAmigaShuttleSelectionEon {
         for (unsigned i = 0; i < row->size(); ++i) add(destination + i, W::byte, (*row)[i]);
     const auto queued = next.apply(panel);
     if (!queued.accepted) return fail(queued.error);
+    if (read(next, address + 5U, 1) != 0x17)
+        return fail("Deuteros shuttle panel flags differ");
+    std::string graphics_error;
+    if (!draw_deuteros_amiga_shuttle_panel_graphics(button.generation, button.host_event_count, next, graphics_error))
+        return fail(graphics_error);
     memory = std::move(next);
     out.record_address = address;
-    out.stop_before_address = 0x30172;
+    out.stop_before_address = 0x301b2;
     out.accepted = true;
     return out;
 }

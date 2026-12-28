@@ -143,16 +143,16 @@ the subsequent unlock remain unverified. The Production grid can hover
 both completed shuttle components with localized labels.
 The live Research reentry path also accepts the Shuttle selection through
 the bounded hit service and reaches the source-bound panel preparation.
-The panel preparation queues both Shuttle rows before the first graphic
-draw. The Atari Production hover and dispatch also reach the bounded
+The live Shuttle path now draws both source-bound panel rectangles before
+the next panel service. The Atari Production hover and dispatch also reach the bounded
 graphics prefix while retaining the last complete screen.
 SpaceDock ordering remains a separate unverified path.
 An active Orbital Factory Section order can return its team to the bay with
 its partial progress retained.
 The Millennium MCGA command map now presents localized command annotations
 from the bounded native map state. The Millennium Atari path follows 28
-traced branches and copies the reset vector using the recovered
-self-modifying handler. Its subsequent
+traced branches, copies the reset vector and executes the recovered LEA.
+Its subsequent
 self-modifying execution remains under verification.
 Deuteros Atari ST reads the physical raw tracks in source order and
 advances state zero through pass 83 with source-bound sprite, descriptor,

@@ -10,7 +10,8 @@ from zipfile import ZipFile
 
 from unicorn import Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN
 from unicorn.m68k_const import (
-    UC_CPU_M68K_M68000, UC_M68K_REG_A7, UC_M68K_REG_PC, UC_M68K_REG_SR,
+    UC_CPU_M68K_M68000, UC_M68K_REG_A0, UC_M68K_REG_A7,
+    UC_M68K_REG_PC, UC_M68K_REG_SR,
 )
 
 from analyze_atari_st_prg import fat12_member
@@ -91,7 +92,23 @@ def main():
     assert hashlib.sha256(cpu.mem_read(pc, 4)).hexdigest() == (
         "44b0465f247302a36902878eb76729f5688d3a37184cb5080c7f9d4221a9cbbb"
     )
-    print("Verified 28 Millennium Atari trace branches and vector copy")
+    lea_cipher = read(0x2ab98)
+    cpu.reg_write(UC_M68K_REG_A7, 0xf57f6)
+    cpu.emu_start(pc, 0, count=1)
+    pc = cpu.reg_read(UC_M68K_REG_PC)
+    assert pc == 0x2accc and cpu.reg_read(UC_M68K_REG_A0) == 0x2ace8
+    cpu.reg_write(UC_M68K_REG_SR, 0x2700)
+    cpu.reg_write(UC_M68K_REG_A7, 0xf57f0)
+    write(0xf57f0, 0x2700, 2)
+    write(0xf57f2, pc)
+    cpu.emu_start(0x2ac92, 0x2acbc, count=40)
+    assert cpu.reg_read(UC_M68K_REG_PC) == 0x2acbc
+    assert read(0xf57e8) == 0x2ace8 and read(0x2acc8) == lea_cipher
+    assert read(0x2ab94) == pc
+    assert hashlib.sha256(cpu.mem_read(pc, 4)).hexdigest() == (
+        "23e3141170c981e1bb808a56f83af3216b0b064961811751fd42c088c278f03f"
+    )
+    print("Verified 28 Millennium Atari trace branches, vector copy and LEA")
 
 
 if __name__ == "__main__":

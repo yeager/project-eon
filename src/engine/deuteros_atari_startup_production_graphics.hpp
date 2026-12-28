@@ -215,6 +215,64 @@ public:
         return true;
     }
 
+    // On the observed empty record, $1ce32 selects $78 without a
+    // second string. $2c8e8 decodes resource $3c and copies it to
+    // the screen at an odd byte offset.
+    [[nodiscard]] static bool project_record_clear_and_panel(AtariReloadRam& ram) {
+        if (ram.callback_pending_ || ram.selection_<1 || ram.selection_>3
+            || !ram.read(0x11d1e,4) || ram.long_at(0x11d1e)!=0x11dc6
+            || !ram.read(0x11dc6,2) || ram.word(0x11dc6)
+            || !ram.read(0x16e40,4) || ram.long_at(0x16e40)!=0x71100
+            || !ram.read(0x2c056,4) || ram.long_at(0x2c056)!=0x71100
+            || !ram.read(0x178e4,4) || ram.long_at(0x178e4)!=0x144cc) return false;
+        auto next=ram;
+        constexpr const char* tables[]={
+            "962294ca51a4cc1f51de1d20d2e930e7794d47e557cf6be95dc0f3c5795b7e11",
+            "d66c348107e517e70ad71df7800e8e2437acf536410a0829c6636a9ed9390555",
+            "579b9e1ea34e64fdfe9d0859d812718a7fef411a8e49b0b48c4d6d1dfa869c44"};
+        constexpr const char* clears[]={
+            "a81c032627505085cbc64d00120e03d98edeff29a823fd8dd90e3c5dfc36ed66",
+            "a81c032627505085cbc64d00120e03d98edeff29a823fd8dd90e3c5dfc36ed66",
+            "a81c032627505085cbc64d00120e03d98edeff29a823fd8dd90e3c5dfc36ed66"};
+        constexpr std::uint32_t positions[]={0x14e56,0x14f05,0x14f1a};
+        const auto i=next.selection_-1;
+        if (!admit(next,0x1ce2e,0x2e,"4696748744d38ebccc812c96ca67dad782b37f7c4276508aa3479047c414110b")
+            || !admit(next,0x2c8e8,0xb2,"d0ce2edb1b105f0eb7442bf7e928afefb8f307e0aed44f974d0534a54504bccf")
+            || !admit(next,0x2cb88,0x36c,"10aa2dcbaaa33c9c8bdc1a6cfe996c55cc96822edb8f82147c0babd9e0993ba9")
+            || !admit(next,0x17a56,0x24,"db0a6165d146ea45e2f19d673c4038881057b8f8a34089166ad2cd3332032663")
+            || !admit(next,0x17b18,0x18,"49928151ba16d4d778fc25da6e56f22e55368e6631644cf00b2d2b34edacfd2a")
+            || !admit(next,0x17968,0xec,"28432a945418f5a53975c8489df08da118c1cfff2f2cf5c89f7fdd4734750ccc")
+            || !admit(next,0x17df2,0x18,"87f6568d4270e56cd6fd1e9487d5cd80fd10dfadd5dca5164575f2874133dfe9")
+            || !admit(next,0x17b64,0x46,"fc2b20d987358c2a4fde84835327aea241bc2785e22704241cec31f6c99b25d9")
+            || !admit(next,0x17ba0,0x92,"ce7b8130094465d86ac10f22355218b4d178434a71b77390b4ad9b3ab8bfc590")
+            || !admit(next,0x173d6,0x300,"97c9f0ceaa5f01ee3fe922f3ab3e628b791600f1338f9da8e1d45fb99b8d6297")
+            || !admit(next,0x17854,0x80,"b1b2d86ced14101641fe6e59b422bb7ac4ba44306a15c9e33b4397334dd349ee")
+            || !admit(next,0x144cc,0x200,tables[i])
+            || !admit(next,positions[i],19,clears[i])) return false;
+        if (0x144cc+static_cast<std::int16_t>(next.word(0x144cc+0x78*2))!=positions[i])
+            return false;
+        const auto clear=AtariStartupTextCommandProjection::string(
+            next.bytes_,next.owned_,0x78,next.selection_);
+        if (!clear) return false;
+        for(const auto& w:clear->writes) next.store(w.address,std::span(&w.value,1));
+        next.longword(0x178dc,clear->cursor); next.longword(0x178e0,clear->line_start);
+        next.longword(0x178d4,clear->foreground); next.longword(0x178d8,clear->background);
+        const std::array<std::uint8_t,1> direct{0}; next.store(0x178f4,direct);
+        if (!resource<1104>(next,{0x2c568,"8c71574e1ef92a0931ac4c1408798db6cb3d5d3bc36e157e7331e2ac9f2ef1df",
+                0x2d0aa,"d385d68b3fa7080f706f10a0fedd5cc04f03740cfc3ea76c38e795a7eb1c6ecf",
+                0x5772e,743,"7196d081d404ecc75c09aaf1637325f62f4f8ecdfd9d7bb10f28870c6b8ba315",
+                12,46,0,0,0x69400,224,true})) return false;
+        for(unsigned row=0;row<46;++row) for(unsigned group=0;group<3;++group)
+            for(unsigned byte=0;byte<8;++byte) {
+                const auto source=0x69400+row*224+group*8+(byte%4)*2+byte/4;
+                const auto dest=0x73301+row*160+group*8+(byte/4)*7+(byte%4)*2;
+                const auto value=next.bytes_[source];
+                next.store(dest,std::span(&value,1));
+            }
+        ram=std::move(next);
+        return true;
+    }
+
     // The following resources still have intervening source services.
     [[nodiscard]] static bool project_remaining_resources(AtariReloadRam& ram) {
         auto next=ram;

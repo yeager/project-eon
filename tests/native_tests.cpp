@@ -8150,9 +8150,31 @@ int main(int argc, char** argv) {
                 assert(eon::to_hex(eon::sha256(next_cipher))
                     == "2c6bf0251072ed0afe98b30ec827fc45673f3c8fba111124fae8d1cda6be9c58");
                 assert(driven.drive_active_native_session(1).accepted());
+                const auto lea = driven.millennium_atari_bootstrap_presentation();
+                assert(lea && lea->config_consumer.eon_trace_return_pc == 0x2accc
+                    && lea->config_consumer.last_sequence == terminal->config_consumer.last_sequence + 1);
+                const auto lea_memory = driven.native_runtime_memory_checkpoint();
+                assert(lea_memory);
+                const auto& lea_cells = lea_memory->initialized_bytes;
+                std::vector<std::uint8_t> lea_next, lea_cipher;
+                for (std::uint32_t i = 0; i < 4; ++i) {
+                    const auto code = lookup(lea_cells, 0x2accc + i);
+                    const auto cipher = lookup(lea_cells, 0x2ab98 + i);
+                    assert(code && cipher && lookup(lea_cells, 0x2acc8 + i) == next_cipher[i]);
+                    lea_next.push_back(*code);
+                    lea_cipher.push_back(*cipher);
+                    const auto shift = 8U * (3U - i);
+                    assert(lookup(lea_cells, 0xf57e8 + i) == ((0x2ace8U >> shift) & 0xffU));
+                    assert(lookup(lea_cells, 0xf57f2 + i) == ((0x2acccU >> shift) & 0xffU));
+                }
+                assert(eon::to_hex(eon::sha256(lea_next))
+                    == "23e3141170c981e1bb808a56f83af3216b0b064961811751fd42c088c278f03f");
+                assert(eon::to_hex(eon::sha256(lea_cipher))
+                    == "900c7ed5ba2be85c6bfef03b9dbd49e7eda08c0a570d49e034840beebbdabe57");
+                assert(driven.drive_active_native_session(1).accepted());
                 const auto stopped = driven.millennium_atari_bootstrap_presentation();
-                assert(stopped && stopped->config_consumer.eon_trace_return_pc == 0x2acc8
-                    && stopped->config_consumer.last_sequence == terminal->config_consumer.last_sequence);
+                assert(stopped && stopped->config_consumer.eon_trace_return_pc == 0x2accc
+                    && stopped->config_consumer.last_sequence == lea->config_consumer.last_sequence);
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

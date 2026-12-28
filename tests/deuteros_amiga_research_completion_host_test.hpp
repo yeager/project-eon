@@ -597,7 +597,8 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         send(Kind::mouse_button_down, 24, 128);
         const auto selected = heap_deuteros_amiga_checkpoint(host);
         if (!selected || !selected->native_earth_city_click
-            || selected->native_earth_city_click->dispatch.stop_before_address != 0x30172
+            || selected->native_earth_city_click->dispatch.stop_before_address != 0x301b2
+            || !selected->native_graphics_compatibility
             || (word_at(0x1be86) >> 8U) != 2 || word_at(0x19d32) != 0xa376
             || word_at(0x3f77e) != 2 || (word_at(0x3f7be) & 3U) != 3U)
             throw std::runtime_error("Deuteros shuttle selection did not enter its owned panel prefix");
@@ -605,6 +606,14 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             if (word_at(0x3f7c2U + 2U * i) != word_at(0x3fb7aU + 2U * i)
                 || word_at(0x3f7d0U + 2U * i) != word_at(0x3fb7aU + 2U * i))
                 throw std::runtime_error("Deuteros shuttle panel descriptor differs");
+        const auto display = selected->native_graphics_compatibility->display_base;
+        if (word_at(display + 154U * 40U + 20U) != 0x5fe0
+            || word_at(display + 154U * 40U + 20U + 0x1f40U) != 0x3f80
+            || word_at(display + 171U * 40U + 16U) != 0x000d
+            || word_at(display + 171U * 40U + 16U + 0x1f40U) != 0x040d
+            || word_at(0x410c8) != 8 || word_at(0x410ca) != 11
+            || word_at(0x410cc) != 1 || word_at(0x410ce) != 8)
+            throw std::runtime_error("Deuteros shuttle panel source graphics differ");
         return;
     }
     if (std::getenv("EON_TEST_EARTH_SHUTTLE_ACTION")) {

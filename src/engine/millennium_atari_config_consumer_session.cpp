@@ -345,6 +345,66 @@ MillenniumAtariConfigConsumerSession::execute_eon_second_trace_vector_copy(Nativ
 }
 
 MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::execute_eon_second_trace_lea(NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    if (c.state != State::game_init_second_config_trace_return_boundary
+        || !c.eon_illegal_trace_enabled || c.eon_supervisor_a7 != 0xf57f6
+        || c.eon_trace_return_pc != 0x2acc8
+        || c.last_sequence == std::numeric_limits<std::uint64_t>::max())
+        return {false, "Millennium Atari trace LEA is unavailable"};
+    const auto instruction = memory.read_linear_range(0x2acc8, 4);
+    const auto handler = memory.read_linear_range(0x2ac92, 0x2c);
+    const auto pointer = memory.read_linear_range(0x2ab94, 4);
+    const auto saved = memory.read_linear_range(0x2ab98, 4);
+    const auto vector = memory.read_linear_range(0x24, 4);
+    const auto stack_pc = memory.read_linear_range(0xf57f2, 4);
+    const auto target = memory.read_linear_range(0x2accc, 4);
+    const auto as_long = [](const auto& bytes) {
+        std::uint32_t value = 0;
+        for (const auto byte : bytes) value = (value << 8U) | byte;
+        return value;
+    };
+    if (!instruction || to_hex(sha256(*instruction)) != "44b0465f247302a36902878eb76729f5688d3a37184cb5080c7f9d4221a9cbbb"
+        || !handler || to_hex(sha256(*handler)) != "2a7961aeb579f4fc56fc04f8d0a3e272005cd32c15107db372ca11d94542d736"
+        || !pointer || as_long(*pointer) != 0x2acc8 || !saved
+        || to_hex(sha256(*saved)) != "2c6bf0251072ed0afe98b30ec827fc45673f3c8fba111124fae8d1cda6be9c58"
+        || !vector || as_long(*vector) != 0x2ac92 || !stack_pc || as_long(*stack_pc) != 0x2acc8
+        || !target || to_hex(sha256(*target)) != "900c7ed5ba2be85c6bfef03b9dbd49e7eda08c0a570d49e034840beebbdabe57")
+        return {false, "Millennium Atari trace LEA source changed"};
+    const auto displacement = static_cast<std::int16_t>(
+        (static_cast<std::uint16_t>((*instruction)[2]) << 8U) | (*instruction)[3]);
+    const auto a0 = static_cast<std::uint32_t>(0x2acca + displacement);
+    if (a0 != 0x2ace8) return {false, "Millennium Atari trace LEA target changed"};
+    // LEA sets A0 without changing flags. The trace handler restores the
+    // current ciphertext before reading the next key at PC-4, which is
+    // therefore the saved ciphertext in this adjacent-instruction case.
+    const auto inverted = ~as_long(*saved);
+    const auto decoded = as_long(*target) ^ ((inverted << 16U) | (inverted >> 16U));
+    NativeRuntimeEffectBatch batch{"millennium-atari-eon-trace-lea", true, {}};
+    const auto write = [&batch](std::uint32_t address, std::uint32_t value) {
+        batch.effects.push_back({batch.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, address},
+            MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, value});
+    };
+    write(0xf57e8, a0); // MOVEM saves the new A0 on the supervisor stack.
+    write(0xf57f2, 0x2accc);
+    write(0x2acc8, as_long(*saved));
+    write(0x2ab94, 0x2accc);
+    write(0x2ab98, as_long(*target));
+    write(0x2accc, decoded);
+    auto next = c;
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted) return {false, applied.error};
+    next.eon_trace_return_pc = 0x2accc;
+    next.game_init_second_config_callback_pc = 0x2accc;
+    next.local_instruction_count += 15;
+    ++next.last_sequence;
+    checkpoint_ = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
 MillenniumAtariConfigConsumerSession::execute_eon_second_trace_entry(NativeRuntimeMemory& memory) {
     using State = MillenniumAtariConfigConsumerState;
     const auto& c = checkpoint_;
