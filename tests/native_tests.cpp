@@ -7963,6 +7963,33 @@ int main(int argc, char** argv) {
                     assert(lookup(illegal_cells, 0x10 + i) == ((0x2ac58U >> shift) & 0xffU));
                     assert(lookup(illegal_cells, 0x2ab94 + i) == ((0x2ab94U >> shift) & 0xffU));
                 }
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto trace = driven.millennium_atari_bootstrap_presentation();
+                assert(trace
+                    && trace->config_consumer.state == eon::MillenniumAtariConfigConsumerState::game_init_second_config_trace_entry_boundary
+                    && trace->config_consumer.eon_illegal_trace_enabled
+                    && trace->config_consumer.eon_illegal_trace_pc == 0x2abe4
+                    && trace->config_consumer.eon_supervisor_a7 == 0xf57f6);
+                const auto trace_memory = driven.native_runtime_memory_checkpoint();
+                assert(trace_memory);
+                const auto& trace_cells = trace_memory->initialized_bytes;
+                std::vector<std::uint8_t> decoded_bytes, encrypted_bytes;
+                for (std::uint32_t i = 0; i < 4; ++i) {
+                    const auto decoded_byte = lookup(trace_cells, 0x2abe4 + i);
+                    const auto encrypted_byte = lookup(trace_cells, 0x2ab98 + i);
+                    assert(decoded_byte && encrypted_byte);
+                    decoded_bytes.push_back(*decoded_byte);
+                    encrypted_bytes.push_back(*encrypted_byte);
+                    const auto shift = 8U * (3U - i);
+                    assert(lookup(trace_cells, 0x20 + i) == ((0x2b1e2U >> shift) & 0xffU));
+                    assert(lookup(trace_cells, 0x24 + i) == ((0x2ac92U >> shift) & 0xffU));
+                    assert(lookup(trace_cells, 0x2ab94 + i) == ((0x2abe4U >> shift) & 0xffU));
+                    assert(lookup(trace_cells, 0xf57f2 + i) == ((0x2abe4U >> shift) & 0xffU));
+                    assert(!lookup(trace_cells, 0xf57ec + i));
+                }
+                assert(eon::to_hex(eon::sha256(decoded_bytes)) == "1276f94fab7a7ed9a8cd25469b4c4922dc2f29d811e90ea8966986692f56e75d");
+                assert(eon::to_hex(eon::sha256(encrypted_bytes)) == "3025427854cf8dfad214204eeaf93359c4b299dff46ecd176e5d26a39517fb32");
+                assert(!lookup(trace_cells, 0xf57f0) && !lookup(trace_cells, 0xf57f1));
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

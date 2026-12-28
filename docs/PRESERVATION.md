@@ -21767,3 +21767,17 @@ The handler installs $2ac58 at $10 and writes $2ab94 to $2ab94.
 Execution stops before the next ILLEGAL at $2abe2.
 
 - Runtime $2abae/$36 SHA-256 `9a413186e13bfbba16ab4daa81bb9cac0f0a10f2e7b178d2391c9b39ccae6b9d`.
+
+### Millennium Atari second illegal trace entry
+
+The second ILLEGAL at $2abe2 enters $2ac58. The handler saves D0/A0/A1,
+installs $2b1e2 and $2ac92 at the privilege and trace vectors, advances
+the saved PC by two, and sets T and IPL 7 in the saved SR. The preceding
+exception cleared T, so the BCHG/BEQ path at $2ac7e/$2ac88 is taken.
+The handler saves the encrypted long at $2ab98 and derives the XOR mask
+from the long at $2abe0 using NOT/SWAP. RTE resumes at $2abe4 with
+trace enabled. Unknown register and SR bytes remain unowned.
+
+- Runtime $2ac58/$66 SHA-256 `ee387cc700dcb99f2c29e079666642afb70e02f1710127382926ef62750244dd`.
+- Runtime $2abe0/$04 SHA-256 `e758f108493f0d7f88afc2de3690848d384aef4cae87b266c9a0ed3688b613d9`.
+- Runtime $2abe4/$04 before and after the XOR SHA-256 `3025427854cf8dfad214204eeaf93359c4b299dff46ecd176e5d26a39517fb32` and `1276f94fab7a7ed9a8cd25469b4c4922dc2f29d811e90ea8966986692f56e75d`.
