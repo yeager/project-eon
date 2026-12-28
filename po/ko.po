@@ -1300,3 +1300,6 @@ msgstr "셔틀 차체"
 
 msgid "Shuttle Drive Unit"
 msgstr "셔틀 추진 장치"
+
+msgid "New Shuttle"
+msgstr "새 셔틀"

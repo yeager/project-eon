@@ -1311,3 +1311,6 @@ msgstr "Shuttle-chassis"
 
 msgid "Shuttle Drive Unit"
 msgstr "Fremdriftsenhet for skyttelen"
+
+msgid "New Shuttle"
+msgstr "Ny skyttel"

@@ -1299,3 +1299,6 @@ msgstr "Шасси шаттла"
 
 msgid "Shuttle Drive Unit"
 msgstr "Двигательный блок шаттла"
+
+msgid "New Shuttle"
+msgstr "Новый шаттл"

@@ -1261,3 +1261,6 @@ msgstr "शटल चेसिस"
 
 msgid "Shuttle Drive Unit"
 msgstr "शटल प्रणोदन इकाई"
+
+msgid "New Shuttle"
+msgstr "नया शटल"

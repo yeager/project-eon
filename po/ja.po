@@ -1261,3 +1261,6 @@ msgstr "シャトルの船体"
 
 msgid "Shuttle Drive Unit"
 msgstr "シャトルの推進ユニット"
+
+msgid "New Shuttle"
+msgstr "新しいシャトル"

@@ -1261,3 +1261,6 @@ msgstr "هيكل المكوك"
 
 msgid "Shuttle Drive Unit"
 msgstr "وحدة دفع المكوك"
+
+msgid "New Shuttle"
+msgstr "مكوك جديد"

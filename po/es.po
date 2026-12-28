@@ -1273,3 +1273,6 @@ msgstr "Chasis del transbordador"
 
 msgid "Shuttle Drive Unit"
 msgstr "Unidad de propulsión del transbordador"
+
+msgid "New Shuttle"
+msgstr "Nueva lanzadera"

@@ -1,5 +1,6 @@
 #include "engine/release_runtime.hpp"
 #include "engine/deuteros_amiga_mode_six_redraw_eon.hpp"
+#include "engine/deuteros_amiga_new_shuttle_eon.hpp"
 #include "engine/deuteros_atari_native_runtime_implementation.hpp"
 #include "engine/millennium_amiga_display_owned_return.hpp"
 #include "engine/deuteros_amiga_research_hover_graphics_return_eon.hpp"
@@ -11559,7 +11560,27 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
         } else {
             using State = MillenniumAtariConfigConsumerState;
             const auto& c = millennium_atari_config_consumer_->checkpoint();
-            if (c.eon_2b55a_prefix_executed && c.state == State::a1_setup_boundary) {
+            if (c.eon_2b55a_epilogue_executed && c.state == State::xbios_selector_38_boundary) {
+                auto next = *millennium_atari_config_consumer_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.dispatch_eon_first_supexec(memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                *millennium_atari_config_consumer_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+            } else if (c.eon_2b55a_a1_loop_executed && c.state == State::loop_branch_boundary) {
+                auto next = *millennium_atari_config_consumer_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.execute_eon_2b55a_epilogue(memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                *millennium_atari_config_consumer_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+            } else if (c.eon_2b55a_prefix_executed && c.state == State::a1_setup_boundary) {
                 auto next = *millennium_atari_config_consumer_;
                 auto memory = *native_runtime_memory_;
                 const auto advanced = next.execute_eon_2b55a_a1_loop(memory);
@@ -26693,6 +26714,50 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         && !event.repeated && (event.kind == InputKind::mouse_motion
             || event.kind == InputKind::mouse_button_down || event.kind == InputKind::mouse_button_up)) {
         const auto& graphics = deuteros_amiga_graphics_eon_compatibility_->checkpoint();
+        if (!deuteros_amiga_mode_six_bay_selection_
+            && deuteros_amiga_new_shuttle_position(event.mouse_x, event.mouse_y)) {
+            if (event.kind == InputKind::mouse_motion) {
+                const auto hover = advance_deuteros_amiga_new_shuttle_hover(
+                    *deuteros_amiga_mode_six_panel_, graphics, event, result, memory);
+                if (!hover.accepted) result.title_hit_selection_boundary = hover.error;
+                else {
+                    const bool german = hover.text_key == "deuteros.amiga.new-shuttle-german";
+                    const bool french = hover.text_key == "deuteros.amiga.new-shuttle-french";
+                    const auto size = german ? 12U : french ? 16U : 11U;
+                    deuteros_amiga_callback_hover_text_eon_ = DeuterosAmigaHoverTextEonCheckpoint{
+                        hover.generation, deuteros_amiga_mode_six_panel_->selection_sequence,
+                        german ? 0x16faaU : french ? 0x146d7U : 0x78666U, size, hover.cursor,
+                        hover.cursor + size, 0x1fbae, hover.text_key, true, false};
+                    deuteros_amiga_mode_six_bay_hit_.reset();
+                    deuteros_amiga_mode_six_bay_highlight_.reset();
+                }
+            } else if (event.kind == InputKind::mouse_button_down && event.mouse_button == 1
+                && deuteros_amiga_callback_hover_text_eon_
+                && deuteros_amiga_is_new_shuttle_key(deuteros_amiga_callback_hover_text_eon_->text_key)) {
+                auto next = memory;
+                const auto button = advance_deuteros_amiga_callback_button_prefix_owned(active_runtime_generation_,
+                    0x222cc, result.checkpoint.host_event_count, next);
+                if (!button.accepted) result.title_hit_selection_boundary = button.error;
+                else {
+                    const auto action = advance_deuteros_amiga_new_shuttle(
+                        *deuteros_amiga_mode_six_panel_, button.checkpoint, event, result, next);
+                    if (!action.accepted) result.title_hit_selection_boundary = action.error;
+                    else {
+                        memory = std::move(next);
+                        deuteros_amiga_mode_six_panel_.reset();
+                        deuteros_amiga_mode_six_bay_hit_.reset();
+                        deuteros_amiga_mode_six_bay_highlight_.reset();
+                        deuteros_amiga_callback_hover_text_eon_.reset();
+                    }
+                }
+            }
+            *native_runtime_memory_ = std::move(memory);
+            deuteros_amiga_input_device_eon_compatibility_ = std::move(input_device);
+            return result;
+        }
+        if (event.kind == InputKind::mouse_motion && deuteros_amiga_callback_hover_text_eon_
+            && deuteros_amiga_is_new_shuttle_key(deuteros_amiga_callback_hover_text_eon_->text_key))
+            deuteros_amiga_callback_hover_text_eon_.reset();
         if (deuteros_amiga_mode_six_bay_selection_) {
             // The selected team is already redrawn. Wait for the real release.
         } else if (event.kind == InputKind::mouse_motion) {
@@ -35183,6 +35248,15 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
                     german ? 0x169c9 : 0x780d4, german ? 23 : 20,
                     offset % 40U * 8U, offset / 40U, 0, 15)) return std::nullopt;
         }
+        if (deuteros_amiga_callback_hover_text_eon_
+            && deuteros_amiga_is_new_shuttle_key(deuteros_amiga_callback_hover_text_eon_->text_key)) {
+            const auto& hover = *deuteros_amiga_callback_hover_text_eon_;
+            if (hover.cursor < graphics.display_base) return std::nullopt;
+            const auto offset = hover.cursor - graphics.display_base;
+            if (offset >= 0x1f40U || offset % 40U + 20U > 40U
+                || !add(hover.text_key, hover.source_offset, hover.source_size,
+                    offset % 40U * 8U, offset / 40U, 0, 15)) return std::nullopt;
+        }
         return surface;
     }
     if (active_ && session_snapshot_ && session_snapshot_->kind == RuntimeSessionKind::deuteros_amiga_title_stage
@@ -36260,6 +36334,10 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
             };
             if (deuteros_amiga_mode_six_panel_) {
                 if (!copy_rectangle(graphics.display_base + 16U * 40U + 3U, 37, 168)) return std::nullopt;
+                if (deuteros_amiga_callback_hover_text_eon_
+                    && deuteros_amiga_is_new_shuttle_key(deuteros_amiga_callback_hover_text_eon_->text_key)
+                    && !copy_rectangle(deuteros_amiga_callback_hover_text_eon_->cursor, 30, 8))
+                    return std::nullopt;
                 if (deuteros_amiga_mode_six_bay_highlight_
                     && !copy_rectangle(deuteros_amiga_mode_six_bay_highlight_->cursor, 30, 8))
                     return std::nullopt;

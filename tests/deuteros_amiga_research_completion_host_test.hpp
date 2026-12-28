@@ -515,6 +515,39 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         || (word_at(0x19daa) & 0xffU) != initial_orbital + 1U)
         throw std::runtime_error("Deuteros orbital Production did not complete");
     send(Kind::mouse_button_up, 32, 24);
+    for (unsigned click = 0; click < 2; ++click) {
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+    }
+    send(Kind::mouse_motion, 32, 96);
+    send(Kind::mouse_button_down, 32, 96);
+    send(Kind::mouse_button_up, 32, 96);
+    send(Kind::mouse_motion, 160, 157);
+    send(Kind::mouse_button_down, 160, 157);
+    if (word_at(0x19dc6) != 0)
+        throw std::runtime_error("Deuteros New Shuttle requires returned Production team");
+    send(Kind::mouse_button_up, 160, 157);
+    for (unsigned click = 0; click < 2; ++click) {
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+    }
+    send(Kind::mouse_motion, 32, 152);
+    send(Kind::mouse_button_down, 32, 152);
+    const auto shuttle_panel = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!shuttle_panel || !shuttle_panel->native_mode_six_panel)
+        throw std::runtime_error("Deuteros New Shuttle panel unavailable");
+    send(Kind::mouse_button_up, 32, 152);
+    const auto chassis_before = word_at(0x19da8) >> 8U;
+    const auto lower_before = word_at(0x1301e);
+    send(Kind::mouse_motion, 80, 16);
+    check_overlay(std::string(translator.translate("New Shuttle")));
+    send(Kind::mouse_button_down, 80, 16);
+    if (!chassis_before || (word_at(0x19da8) >> 8U) != chassis_before - 1U
+        || word_at(0x19e04) != 1 || (word_at(0x1a378) & 0xffU) != 1
+        || word_at(0x1301e) != (lower_before | 0x10U))
+        throw std::runtime_error("Deuteros New Shuttle did not consume chassis and unlock selection");
 }
 
 } // namespace eon::test

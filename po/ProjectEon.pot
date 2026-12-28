@@ -1521,3 +1521,6 @@ msgstr ""
 
 msgid "Shuttle Drive Unit"
 msgstr ""
+
+msgid "New Shuttle"
+msgstr ""

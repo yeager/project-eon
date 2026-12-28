@@ -1273,3 +1273,6 @@ msgstr "Châssis de navette"
 
 msgid "Shuttle Drive Unit"
 msgstr "Unité de propulsion de navette"
+
+msgid "New Shuttle"
+msgstr "Nouvelle navette"

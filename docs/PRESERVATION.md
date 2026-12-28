@@ -21529,6 +21529,36 @@ atomically. D0.W becomes 6 and DBF falls through with D7.W=$ffff
 to $2b600. The older observed epilogue is blocked on this Eon path
 until its addresses are corrected.
 
+The Eon epilogue executes the 28 bytes at $2b600, then the wrapper's
+MOVEM/RTS at $2b562. The latter span hashes to
+`7f09b538ef863cae65b4a16e1301251bde1fed37c1dba591dd4ec9f4b34106b1`.
+With A3=$2b0e6 the six writes clear $2b6b0..$2b6b3, set
+$2b6ad=$0f, clear $2b6b7, and set $2b6bc, $2b6b5 and $2b6ac
+to $ff. The saved register values are restored symbolically by the
+matching MOVEM; no original frame values are asserted. The return
+at $2aac8 calls $2aa68, whose 16-byte wrapper hashes to
+`c58568ac191d9764b05e7f1992ba29c5fd8630b9a57e07095198bea8ea75a400`.
+The next boundary is XBIOS #38 at $2aa72 with literal argument
+$2aa42. Its result and the execution of the supplied routine remain
+unobserved.
+
+Eon's first Supexec dispatch executes the verified callback at $2aa42.
+It reads the 200 Hz counter at $4ba, stores it at $2aa34, loads the
+VBL queue pointer from $456 and writes $2aa3a to queue slot 1.
+The callback at $2aa3a is registered for a later VBL and is not
+called by Supexec. Eon creates a private virtual eight-slot queue at
+$f6000 and a zero-epoch clock when this device is first initialized.
+Those values are compatibility policy, not observations of original TOS.
+The returned D0 is not consumed by the caller. The caller sets D7 to
+$2a640 and stops before JSR $2aa0c at $2aad4.
+
+- $2aa42/26 SHA-256 `bf3647c5a7d9979e1a58728581128b34b19575a0e266ade769a5877097fb2bf9`.
+- $2aa3a/8 SHA-256 `62db63aef97d106af047adbac22d59b287003e47c4ff43d2217a394c125e6d40`.
+- $2aac8/12 SHA-256 `640c16147e988b54b2a23d14ea55b7bdcd059c4e733a1bd0206a7f06f1ac3f18`.
+- TOS system variable meanings are documented in
+  [Atari ST Internals](https://www.atarimania.com/documents/Atari-ST-Internals.pdf)
+  and [A Hitchhiker's Guide to the BIOS](https://www.bitsavers.org/pdf/atari/ST/Atari_ST_GEM_Programming_1986/GEM_0087.pdf).
+
 The [TOS screen functions](https://freemint.github.io/tos.hyp/en/Screen_functions.html)
 document Cursconf and Setpalette. No original TOS execution is claimed.
 
@@ -21600,3 +21630,16 @@ and do not establish original TOS execution or later game input.
 - $2a634/12 SHA-256 `75325f4d2d8631e52f548dd60f3221ff9eb140a0c013c2ab7306131a1859ef43`.
 - $2a5aa/68 SHA-256 `a5b07aba3ae42fbba09508be482d9396e584480d5e0786fccece0f765545e056`.
 - $2aa0c/44 SHA-256 `eb3e58905d7b83fb818bb01402e12cae5391d997067d00e317996c48054df440`.
+### Deuteros Amiga New Shuttle action
+
+The bounded personnel action follows the first rectangle at $21692 through
+$32444. The source checks an empty shuttle slot and chassis stock before
+consuming one chassis and setting the Earth map's shuttle bit. It does not
+establish the subsequent shuttle redraw or SpaceDock assembly.
+
+The English, French and German label source spans are ADF $78666/11,
+$146d7/16 and $16faa/12 respectively. Including the trailing NUL, their
+SHA-256 values are
+`6c4b5d7a18b5ec6a8cf7f02499c6f530309dcd7f60d1c546f9a34c0ca42fd71b`,
+`f604a3500c8539c0021217d290748066202914330f9c2f77a64921c1f4ce372c`
+and `7fa44f9b9a7de947676049c546ceb3a86338e03c1a1758b38ce81f5de7417268`.

@@ -1312,3 +1312,6 @@ msgstr "Skyttelchassi"
 
 msgid "Shuttle Drive Unit"
 msgstr "Skyttelns drivenhet"
+
+msgid "New Shuttle"
+msgstr "Ny skyttel"

@@ -11,6 +11,109 @@
 namespace eon {
 
 MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::dispatch_eon_first_supexec(NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    if (!c.eon_2b55a_epilogue_executed || c.eon_first_supexec_dispatched
+        || c.state != State::xbios_selector_38_boundary || c.xbios_trap_address != 0x2aa72
+        || c.xbios_selector != 0x26 || c.selector_38_pointer_argument != 0x2aa42
+        || c.last_sequence == std::numeric_limits<std::uint64_t>::max())
+        return {false, "Millennium Atari first Supexec is unavailable"};
+    const auto matches = [&memory](std::uint32_t address, std::size_t count, const char* hash) {
+        const auto bytes = memory.read_linear_range(address, count);
+        return bytes && to_hex(sha256(*bytes)) == hash;
+    };
+    if (!matches(0x2aa42, 26, "bf3647c5a7d9979e1a58728581128b34b19575a0e266ade769a5877097fb2bf9")
+        || !matches(0x2aa3a, 8, "62db63aef97d106af047adbac22d59b287003e47c4ff43d2217a394c125e6d40")
+        || !matches(0x2aac8, 12, "640c16147e988b54b2a23d14ea55b7bdcd059c4e733a1bd0206a7f06f1ac3f18"))
+        return {false, "Millennium Atari Supexec callback or caller changed"};
+    // Eon creates its own virtual TOS clock and VBL queue at epoch zero.
+    // These are compatibility device values, never original machine data.
+    constexpr std::uint32_t queue = 0xf6000;
+    const auto vacant = [&memory](std::uint32_t address, std::uint32_t count) {
+        for (std::uint32_t i = 0; i < count; ++i)
+            if (memory.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, address + i})) return false;
+        return true;
+    };
+    if (!vacant(0x456, 4) || !vacant(0x4ba, 4) || !vacant(queue, 32))
+        return {false, "Millennium Atari virtual TOS clock or VBL queue is already owned"};
+    NativeRuntimeEffectBatch batch{"millennium-atari-eon-first-supexec", true, {}};
+    const auto write = [&batch](std::uint32_t address, std::uint32_t value) {
+        batch.effects.push_back({batch.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, address},
+            MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, value});
+    };
+    write(0x456, queue);
+    write(0x4ba, 0);
+    for (std::uint32_t slot = 0; slot < 8; ++slot) write(queue + slot * 4U, slot == 1 ? 0x2aa3a : 0);
+    // MOVE.L $4BA.W,D0; MOVE.L D0,$2AA34; MOVEA.L $456.W,A0;
+    // MOVE.L #$2AA3A,D0; ADDQ.L #4,A0; MOVE.L D0,(A0); RTS.
+    write(0x2aa34, 0);
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted) return {false, applied.error};
+    auto next = c;
+    next.eon_first_supexec_dispatched = true;
+    next.eon_vbl_queue_address = queue;
+    next.eon_clock_200hz = 0;
+    next.selector_38_stack_cleanup_bytes = 6;
+    next.caller_d7 = 0x2a640;
+    next.next_jsr_address = 0x2aad4;
+    next.next_jsr_target = 0x2aa0c;
+    next.state = State::jsr_2aa0c_boundary;
+    next.local_instruction_count += 10;
+    ++next.last_sequence;
+    checkpoint_ = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::execute_eon_2b55a_epilogue(NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    if (!c.eon_2b55a_a1_loop_executed || c.eon_2b55a_epilogue_executed
+        || c.state != State::loop_branch_boundary || c.loop_branch_target != 0x2b600
+        || c.loop_d7_value != 0xffff || c.callee_a3 != 0x2b0e6
+        || c.last_sequence == std::numeric_limits<std::uint64_t>::max())
+        return {false, "Millennium Atari $2b55a epilogue is unavailable"};
+    const auto matches = [&memory](std::uint32_t address, std::size_t count, const char* hash) {
+        const auto bytes = memory.read_linear_range(address, count);
+        return bytes && to_hex(sha256(*bytes)) == hash;
+    };
+    if (!matches(0x2b600, 28, "51ea54e46ad38380435c7a367889825fce566b4f33036fb5dd38846dafdf4ab7")
+        || !matches(0x2b562, 6, "7f09b538ef863cae65b4a16e1301251bde1fed37c1dba591dd4ec9f4b34106b1")
+        || !matches(0x2aac8, 6, "fd41f7c5a0cdb684768c3da230cb9ca56bac136abd2254b55090d6b1cf58da78")
+        || !matches(0x2aa68, 16, "c58568ac191d9764b05e7f1992ba29c5fd8630b9a57e07095198bea8ea75a400"))
+        return {false, "Millennium Atari $2b55a epilogue or caller changed"};
+    const auto a3 = c.callee_a3;
+    const NativeRuntimeEffectBatch batch{"millennium-atari-eon-2b55a-epilogue", true, {
+        {1, {NativeRuntimeAddressSpace::linear, std::nullopt, a3 + 0x5ca}, MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, 0},
+        {2, {NativeRuntimeAddressSpace::linear, std::nullopt, a3 + 0x5c7}, MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, 0x0f},
+        {3, {NativeRuntimeAddressSpace::linear, std::nullopt, a3 + 0x5d1}, MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, 0},
+        {4, {NativeRuntimeAddressSpace::linear, std::nullopt, a3 + 0x5d6}, MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, 0xff},
+        {5, {NativeRuntimeAddressSpace::linear, std::nullopt, a3 + 0x5cf}, MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, 0xff},
+        {6, {NativeRuntimeAddressSpace::linear, std::nullopt, a3 + 0x5c6}, MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, 0xff}}};
+    auto next = c;
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted) return {false, applied.error};
+    // The wrapper's MOVEM restores the same symbolic register values it
+    // saved. No frame values or original OS return values are fabricated.
+    next.eon_2b55a_epilogue_executed = true;
+    next.movem_instruction_address = 0x2b562;
+    next.movem_register_mask = 0x7fff;
+    next.rts_return_address = 0x2aac8;
+    next.next_jsr_address = 0x2aac8;
+    next.next_jsr_target = 0x2aa68;
+    next.selector_38_pointer_argument = 0x2aa42;
+    next.xbios_trap_address = 0x2aa72;
+    next.xbios_selector = 0x26;
+    next.state = State::xbios_selector_38_boundary;
+    next.local_instruction_count += 12;
+    ++next.last_sequence;
+    checkpoint_ = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
 MillenniumAtariConfigConsumerSession::execute_eon_2b55a_a1_loop(NativeRuntimeMemory& memory) {
     using State = MillenniumAtariConfigConsumerState;
     const auto& c = checkpoint_;

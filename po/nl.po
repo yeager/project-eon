@@ -1311,3 +1311,6 @@ msgstr "Shuttlechassis"
 
 msgid "Shuttle Drive Unit"
 msgstr "Aandrijfeenheid van de shuttle"
+
+msgid "New Shuttle"
+msgstr "Nieuwe shuttle"

@@ -7737,6 +7737,55 @@ int main(int argc, char** argv) {
                 assert(loop_long(0x2b62c) == 0x2bdca && loop_long(0x2b65c) == 0x2bdca
                     && loop_long(0x2b68c) == 0x2bdca);
                 assert(!driven.execute_millennium_atari_loop_epilogue().accepted);
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto epilogue = driven.millennium_atari_bootstrap_presentation();
+                assert(epilogue && epilogue->config_consumer.eon_2b55a_epilogue_executed
+                    && epilogue->config_consumer.state == eon::MillenniumAtariConfigConsumerState::xbios_selector_38_boundary
+                    && epilogue->config_consumer.rts_return_address == 0x2aac8
+                    && !epilogue->config_consumer.movem_frame_observed
+                    && epilogue->config_consumer.xbios_trap_address == 0x2aa72
+                    && epilogue->config_consumer.xbios_selector == 0x26
+                    && epilogue->config_consumer.selector_38_pointer_argument == 0x2aa42
+                    && !epilogue->config_consumer.selector_38_result_observed);
+                const auto epilogue_memory = driven.native_runtime_memory_checkpoint();
+                assert(epilogue_memory);
+                const auto epilogue_byte = [&](std::uint32_t at) -> std::optional<std::uint8_t> {
+                    const eon::NativeRuntimeLocation location{eon::NativeRuntimeAddressSpace::linear, std::nullopt, at};
+                    const auto& cells = epilogue_memory->initialized_bytes;
+                    const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                        [](const auto& cell, const auto& key) { return cell.location < key; });
+                    return found != cells.end() && found->location == location
+                        ? std::optional<std::uint8_t>{found->value} : std::nullopt;
+                };
+                for (std::uint32_t at = 0x2b6b0; at < 0x2b6b4; ++at) assert(epilogue_byte(at) == 0);
+                assert(epilogue_byte(0x2b6ad) == 0x0f && epilogue_byte(0x2b6b7) == 0
+                    && epilogue_byte(0x2b6bc) == 0xff && epilogue_byte(0x2b6b5) == 0xff
+                    && epilogue_byte(0x2b6ac) == 0xff);
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto supexec = driven.millennium_atari_bootstrap_presentation();
+                assert(supexec && supexec->config_consumer.eon_first_supexec_dispatched
+                    && !supexec->config_consumer.selector_38_result_observed
+                    && supexec->config_consumer.state == eon::MillenniumAtariConfigConsumerState::jsr_2aa0c_boundary
+                    && supexec->config_consumer.next_jsr_address == 0x2aad4
+                    && supexec->config_consumer.next_jsr_target == 0x2aa0c
+                    && supexec->config_consumer.eon_vbl_queue_address == 0xf6000
+                    && supexec->config_consumer.eon_clock_200hz == 0);
+                const auto supexec_memory = driven.native_runtime_memory_checkpoint();
+                assert(supexec_memory);
+                const auto supexec_long = [&](std::uint32_t at) {
+                    std::uint32_t value = 0;
+                    for (unsigned i = 0; i < 4; ++i) {
+                        const eon::NativeRuntimeLocation location{eon::NativeRuntimeAddressSpace::linear, std::nullopt, at + i};
+                        const auto& cells = supexec_memory->initialized_bytes;
+                        const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                            [](const auto& cell, const auto& key) { return cell.location < key; });
+                        assert(found != cells.end() && found->location == location);
+                        value = (value << 8U) | found->value;
+                    }
+                    return value;
+                };
+                assert(supexec_long(0x456) == 0xf6000 && supexec_long(0x4ba) == 0
+                    && supexec_long(0x2aa34) == 0 && supexec_long(0xf6004) == 0x2aa3a);
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count
@@ -8250,10 +8299,12 @@ int main(int argc, char** argv) {
             assert(opening_presentation->rgba_frame->size()
                 == static_cast<std::size_t>(eon::DeuterosAmigaFrame::width)
                     * eon::DeuterosAmigaFrame::height * 4U);
-            if (opening_presentation->admitted_game_text.size() != 115)
+            if (opening_presentation->admitted_game_text.size() != 118)
                 throw std::runtime_error("Deuteros opening text count: "
                     + std::to_string(opening_presentation->admitted_game_text.size()));
-            for (const auto key : {"deuteros.amiga.title.training-english",
+            for (const auto key : {"deuteros.amiga.new-shuttle",
+                     "deuteros.amiga.new-shuttle-french", "deuteros.amiga.new-shuttle-german",
+                     "deuteros.amiga.title.training-english",
                      "deuteros.amiga.title.training-french", "deuteros.amiga.title.training-german",
                      "deuteros.amiga.title.research-english", "deuteros.amiga.title.research-french",
                      "deuteros.amiga.title.research-german",
@@ -8371,7 +8422,7 @@ int main(int argc, char** argv) {
                 && title_boundary->local_prefix_executed
                 && title_boundary->graphics_setup_palette.size() == 20
                 && title_boundary->alternate_renderer_trace
-                && title_boundary->admitted_game_text.size() == 115);
+                && title_boundary->admitted_game_text.size() == 118);
             const auto title_prompt=eon::localize_admitted_game_text_by_id(
                 eon::Game::deuteros,eon::Platform::amiga,
                 title_boundary->admitted_game_text,
@@ -21965,11 +22016,11 @@ int main(int argc, char** argv) {
         catch(const std::runtime_error&){refused_invalid_planes=true;}
         assert(refused_invalid_planes);
     }
-    assert(live_opening.admitted_game_text().size() == 115);
+    assert(live_opening.admitted_game_text().size() == 118);
     const auto localized_deuteros_prompts = eon::localize_admitted_game_text_table(
         eon::Game::deuteros, eon::Platform::amiga,
         live_opening.admitted_game_text(), "sv", eon::Translator::from_language("sv"));
-    assert(localized_deuteros_prompts.size() == 115);
+    assert(localized_deuteros_prompts.size() == 118);
     const auto deuteros_prompt = [&](const std::string_view id) -> const eon::LocalizedGameText& {
         const auto found = std::ranges::find(localized_deuteros_prompts, id,
             &eon::LocalizedGameText::id);

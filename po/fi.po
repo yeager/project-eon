@@ -1272,3 +1272,6 @@ msgstr "Avaruussukkulan runko"
 
 msgid "Shuttle Drive Unit"
 msgstr "Avaruussukkulan moottoriyksikkö"
+
+msgid "New Shuttle"
+msgstr "Uusi sukkula"

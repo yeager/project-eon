@@ -280,6 +280,10 @@ struct MillenniumAtariConfigConsumerCheckpoint {
     bool eon_palette_pending = false;
     bool eon_2b55a_prefix_executed = false;
     bool eon_2b55a_a1_loop_executed = false;
+    bool eon_2b55a_epilogue_executed = false;
+    bool eon_first_supexec_dispatched = false;
+    std::uint32_t eon_vbl_queue_address = 0;
+    std::uint32_t eon_clock_200hz = 0;
     std::array<std::uint16_t, 16> eon_palette_words{};
     std::uint32_t line_a_returned_a0 = 0;
     std::uint32_t line_a_result_a3 = 0;
@@ -508,6 +512,10 @@ public:
     [[nodiscard]] NativeRuntimeEffectBatch make_eon_2b55a_prefix_effect_batch(
         std::string id) const;
     [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_2b55a_a1_loop(
+        NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_2b55a_epilogue(
+        NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult dispatch_eon_first_supexec(
         NativeRuntimeMemory& memory);
     MillenniumAtariConfigConsumerSession(std::uint64_t generation,
         const NativeRuntimeMemory& memory,

@@ -1312,3 +1312,6 @@ msgstr "Chassi do ônibus espacial"
 
 msgid "Shuttle Drive Unit"
 msgstr "Unidade de propulsão do ônibus espacial"
+
+msgid "New Shuttle"
+msgstr "Nova nave"

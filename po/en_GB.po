@@ -1273,3 +1273,6 @@ msgstr "Shuttle Chassis"
 
 msgid "Shuttle Drive Unit"
 msgstr "Shuttle Drive Unit"
+
+msgid "New Shuttle"
+msgstr "New Shuttle"

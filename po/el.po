@@ -1272,3 +1272,6 @@ msgstr "Σασί διαστημικού λεωφορείου"
 
 msgid "Shuttle Drive Unit"
 msgstr "Μονάδα προώθησης διαστημικού λεωφορείου"
+
+msgid "New Shuttle"
+msgstr "Νέο διαστημικό λεωφορείο"

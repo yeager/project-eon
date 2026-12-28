@@ -1311,3 +1311,6 @@ msgstr "Mekik şasisi"
 
 msgid "Shuttle Drive Unit"
 msgstr "Mekik itki birimi"
+
+msgid "New Shuttle"
+msgstr "Yeni mekik"

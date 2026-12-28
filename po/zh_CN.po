@@ -1300,3 +1300,6 @@ msgstr "穿梭机底盘"
 
 msgid "Shuttle Drive Unit"
 msgstr "穿梭机推进单元"
+
+msgid "New Shuttle"
+msgstr "新穿梭机"
