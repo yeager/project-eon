@@ -146,8 +146,10 @@ The live Research test reaches progress 100, updates bounded
 resource stocks, and returns to Production navigation.
 The Research reentry test also completes Shuttle Chassis and Shuttle
 Drive Unit through Time input. Production hover covers both completed
-components with source-bound graphics and localized labels. Their
-manufacture and the SpaceDock unlock remain separate verification gates.
+components with source-bound graphics and localized labels. A further
+live test trains both teams, orders Shuttle Chassis and advances Time
+until its stock count increases. Shuttle Drive Unit manufacture,
+SpaceDock assembly and its unlock remain unverified.
 The live title VBL path admits a source-bound clock prefix and its mode
 dispatch when its prerequisites hold. The mode-15 countdown can advance
 to the next service boundary. Full time advancement and subsequent

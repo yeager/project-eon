@@ -39,6 +39,7 @@ advance_deuteros_amiga_callback_button_prefix_owned(
         return value;
     };
     const auto input = read(0x1ffd4, 2), x = read(0x1ffc8, 2), y = read(0x1ffce, 2);
+    const auto production_identity = read(0x22292, 4);
     // The Research descriptor uses native coordinates outside the SDL
     // viewport. Admit that range only while its own descriptor is installed.
     const bool descriptor_position = research_descriptor_coordinates && x && y
@@ -48,7 +49,8 @@ advance_deuteros_amiga_callback_button_prefix_owned(
         && ((*x >= 336 && *x < 384 && *y >= 163 && *y < 179
                 && read(0x22292, 4) == 173 && read(0x2229e, 2) == 60)
             || (*x >= 548 && *x < 611 && *y >= 18 && *y < 146
-                && (read(0x22292, 4) == 0x55 || read(0x22292, 4) == 0x56) && read(0x2229e, 2) == 35));
+                && production_identity && *production_identity >= 0x53 && *production_identity <= 0x56
+                && read(0x2229e, 2) == 35));
     const bool training_position = training_coordinates && !research_descriptor_coordinates && !production_coordinates
         && x && y && *x >= 398 && *x < 462 && *y >= 120 && *y < 136
         && read(0x222b2, 4) == 0x215b6

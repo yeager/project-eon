@@ -9,7 +9,8 @@
 namespace eon::test {
 
 // Invoke after the genuine English Amiga Earth City input gate has opened.
-inline void check_deuteros_amiga_continuous_session(RuntimeHost& host, bool orbital_last = false) {
+inline void check_deuteros_amiga_continuous_session(
+    RuntimeHost& host, bool orbital_last = false, bool full_training = false) {
     using Kind = DeuterosAmigaInputDeviceEonHostEventKind;
     const auto send = [&host](Kind kind, std::uint16_t x, std::uint16_t y) {
         auto result = host.observe_deuteros_amiga_sdl_input_event({kind, 0,
@@ -34,7 +35,7 @@ inline void check_deuteros_amiga_continuous_session(RuntimeHost& host, bool orbi
         throw std::runtime_error("Deuteros continuous Training recruitment unavailable");
     // A single trainee leaves the original research increment rounded to zero.
     // Recruit through the actual input path so the named team's value changes.
-    for (unsigned i = 1; i < 32; ++i) {
+    for (unsigned i = 1; i < (full_training ? 100U : 32U); ++i) {
         send(Kind::mouse_button_up, 310, 128);
         send(Kind::mouse_button_down, 310, 128);
         state = host.deuteros_amiga_title_dependency_chain_checkpoint();
@@ -48,7 +49,7 @@ inline void check_deuteros_amiga_continuous_session(RuntimeHost& host, bool orbi
     // The second queue's first trainee establishes the team name. Allocate
     // further trainees so the resulting team's productivity byte is nonzero.
     // $22f28 adds the remaining count to record +2, capped at 200.
-    for (unsigned i = 1; orbital_last && i < 64; ++i) {
+    for (unsigned i = 1; (orbital_last || full_training) && i < (full_training ? 100U : 64U); ++i) {
         send(Kind::mouse_button_down, 215, 122);
         state = host.deuteros_amiga_title_dependency_chain_checkpoint();
         if (!state || !state->native_training_adjustment || !state->native_training_adjustment->changed)

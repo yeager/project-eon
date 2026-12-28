@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/deuteros_amiga_production_status_next_field_eon.hpp"
+#include "engine/deuteros_amiga_research_shuttle_names_eon.hpp"
 
 namespace eon {
 
@@ -14,10 +15,13 @@ advance_deuteros_amiga_production_status_known_text(const DeuterosAmigaProductio
     DeuterosAmigaProductionStatusKnownTextEon result;
     const auto reject = [&result](const char* error) { result.error = error; return result; };
     const bool orbital = field.table_index == 0x106 && read(memory, 0x19dc9, 1) == 6;
-    const bool german = orbital && read(memory, 0x1c5da, 2) == 0x0d22;
+    const auto project = read(memory, 0x19dc9, 1);
+    const bool shuttle = project && (*project == 3 || *project == 4) && field.table_index == 0x100U + *project;
+    const bool german = (orbital || shuttle) && read(memory, 0x1c5da, 2) == 0x0d22;
+    const auto shuttle_spec = deuteros_research_shuttle_name(project.value_or(3U), german, true);
     const std::uint32_t first_stream = read(memory, 0x1c5da, 2) == 0x0d22 ? 0x1cee9U : 0x1ce24U;
-    const auto source = german ? 0x1d91fU : 0x1d7bbU;
-    const auto size = orbital ? (german ? 10U : 8U) : 7U;
+    const auto source = shuttle ? shuttle_spec.address : german ? 0x1d91fU : 0x1d7bbU;
+    const auto size = shuttle ? shuttle_spec.size : orbital ? (german ? 10U : 8U) : 7U;
     if (!field.accepted || !field.eon_resolved || field.original_execution_observed
         || !position.accepted || !position.eon_applied || position.original_execution_observed
         || !field.generation || field.generation != graphics.generation || position.generation != field.generation
@@ -25,7 +29,8 @@ advance_deuteros_amiga_production_status_known_text(const DeuterosAmigaProductio
         || !field.host_event_count || position.host_event_count != field.host_event_count
         || position.stop_before_address != 0x24cec || position.stream_next != first_stream + 21U
         || field.stop_before_address != 0x24cf6
-        || !(orbital ? field.stream == source && (german || read(memory, 0x1c5da, 2) == 0x0c33)
+        || !(shuttle ? field.stream == source && (german || read(memory, 0x1c5da, 2) == 0x0c33)
+                      : orbital ? field.stream == source && (german || read(memory, 0x1c5da, 2) == 0x0c33)
                       : field.table_index == 0x101 && field.stream == 0x1d790
                         && read(memory, 0x19dc9, 1) == 1 && read(memory, 0x1c5da, 2) == 0x0c33)
         || read(memory, 0x19d1e, 4) != 0x19dc6 || read(memory, 0x1f97c, 4) != 0x1c482
@@ -40,7 +45,8 @@ advance_deuteros_amiga_production_status_known_text(const DeuterosAmigaProductio
         || !matches(memory, 0x1fbe6, 8, "bf29f469ea5c1961f937bbf8e9004a581799f25a6ee64742304bf3f499de263e")
         || !matches(memory, 0x1fc22, 0xe8, "462ee99cb31e7973684e15bb0df26b6858f98384b888ca30671fb3928706c548")
         || !matches(memory, 0x1f46e, 0x2f8, "78a226e56981c1853a2acab20513aa32966e5e45ec86fde0df8818fd99439438")
-        || !(orbital ? matches(memory, source, size + 1U, german
+        || !(shuttle ? matches(memory, source, size + 1U, shuttle_spec.hash)
+            : orbital ? matches(memory, source, size + 1U, german
                 ? "53a2d8e6b5f11ae6450faf0a233374132cb96c462b8fb9f0270b000e6dc7c97f"
                 : "6e49bf0b1024edc40db613ec98e769334d45dffc76f8ec3b169a6b3ba0e4731b")
             : matches(memory, 0x1d790, 7, "b764cdc0eab7137467211272fa539f1260d1bf2e71bcf6ff3bdc960f5c16aa14")))
@@ -91,10 +97,11 @@ advance_deuteros_amiga_production_status_known_text(const DeuterosAmigaProductio
     result.generation = field.generation;
     result.selection_sequence = field.selection_sequence;
     result.host_event_count = field.host_event_count;
-    result.text_key = orbital ? (german ? "deuteros.amiga.research.completed-orbital-factory-section-german"
+    result.text_key = shuttle ? shuttle_spec.key : orbital ? (german ? "deuteros.amiga.research.completed-orbital-factory-section-german"
                                        : "deuteros.amiga.research.completed-orbital-factory-section")
                               : "deuteros.amiga.production.status-unknown";
-    result.source_offset = orbital ? (german ? 0x1711dU : 0x787bbU) : 0x78790U;
+    result.source_offset = shuttle ? (german ? source - 0x6802U : source + 0x5b000U)
+        : orbital ? (german ? 0x1711dU : 0x787bbU) : 0x78790U;
     result.source_size = size;
     result.cursor_after = position.cursor + size;
     // The text service returns to $24cfc. The caller then loads the

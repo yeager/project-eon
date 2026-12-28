@@ -30,8 +30,9 @@ struct DeuterosResearchTeamCompletionEon {
         return reject("Deuteros Research team completion lacks its owned caller or source");
     const auto stage = (*stage_byte - 1U) & 0xffU;
     std::uint32_t stop = stage == 10 ? 0x2333cU : 0x2336cU;
-    if (stage == 5 && *team == 2) {
-        const auto counter = read(memory, 0x19dab, 1);
+    if ((stage == 5 && *team == 2) || ((stage == 2 || stage == 3) && (*team == 1 || *team == 2))) {
+        const auto counter_address = 0x19da6U + stage;
+        const auto counter = read(memory, counter_address, 1);
         if (!counter || *counter >= 0xc8
             || !matches(memory, 0x233ee, 0x20, "f3b8ae389a90e80ec3c5aff4d21f405b646b42a6e5c878318a44b9732d893632")
             || !matches(memory, 0x240dc, 0x7c, "7be24635ebb081fd46ca6d9119fdf2a73e93b7af4c2a6974b14f7bb6e1dc2995")
@@ -39,7 +40,7 @@ struct DeuterosResearchTeamCompletionEon {
             return reject("Deuteros Production completion counter or source differs");
         const auto applied = memory.apply({"deuteros-production-unit-completion-"
             + std::to_string(carry.generation) + "-" + std::to_string(carry.pulse), true, {
-            {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x19dab}, MemoryTransferElementWidth::byte,
+            {1, {NativeRuntimeAddressSpace::linear, std::nullopt, counter_address}, MemoryTransferElementWidth::byte,
                 NativeRuntimeByteOrder::big_endian, *counter + 1U},
             {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x19dcb}, MemoryTransferElementWidth::byte,
                 NativeRuntimeByteOrder::big_endian, 0},

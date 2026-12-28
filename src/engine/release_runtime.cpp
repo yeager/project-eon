@@ -27460,7 +27460,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         if (!gate.accepted || !resumed.accepted || resumed.resumed.stop_before_address != 0x223f0
             || hit.generation != active_runtime_generation_
             || !((hit.identity == 173 && hit.index == 60)
-                || ((hit.identity == 0x55 || hit.identity == 0x56) && hit.index == 35))
+                || ((hit.identity >= 0x53 && hit.identity <= 0x56) && hit.index == 35))
             || read(memory, 0x22292, 4) != hit.identity || read(memory, 0x2229e, 2) != hit.index
             || read(memory, 0x1ffc8, 2) != hit.native_x || read(memory, 0x1ffce, 2) != hit.native_y
             || read(memory, 0x222b2, 4) != 0x2165c || read(memory, 0x22d34, 2) != 4
@@ -28453,6 +28453,11 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             const auto entry = advance_deuteros_amiga_production_entry_prefix(
                 *selection, earth_click->button, earth_click->dispatch, memory);
             if (entry.accepted) {
+                // Production owns the display after leaving the personnel panel.
+                deuteros_amiga_mode_six_panel_.reset();
+                deuteros_amiga_mode_six_bay_selection_.reset();
+                deuteros_amiga_mode_six_bay_hit_.reset();
+                deuteros_amiga_mode_six_bay_highlight_.reset();
                 deuteros_amiga_production_entry_ = entry;
                 if (deuteros_amiga_graphics_eon_compatibility_) {
                     const auto palette = advance_deuteros_amiga_production_palette(entry,

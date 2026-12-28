@@ -30,11 +30,13 @@ advance_deuteros_amiga_production_order(
     using namespace deuteros_action_button_detail;
     DeuterosAmigaProductionDeselectEon out;
     const auto fail = [&out](std::string error) { out.error = std::move(error); return out; };
-    if (!hit.accepted || hit.index != 35 || (hit.identity != 0x55 && hit.identity != 0x56) || hit.action_target != 0x24e62
+    if (!hit.accepted || hit.index != 35 || hit.identity < 0x53 || hit.identity > 0x56 || hit.action_target != 0x24e62
         || !highlight.accepted || !highlight.eon_rendered || highlight.generation != entry.generation
         || highlight.host_event_count > hit.host_event_count
         || (highlight.source_offset != 0x77b44 && highlight.source_offset != 0x163a2
-            && highlight.source_offset != 0x77b5b && highlight.source_offset != 0x163c0)
+            && highlight.source_offset != 0x77b5b && highlight.source_offset != 0x163c0
+            && highlight.source_offset != 0x77b2f && highlight.source_offset != 0x16378
+            && highlight.source_offset != 0x77b36 && highlight.source_offset != 0x16388)
         || event.kind != DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_down
         || event.mouse_button != 1 || event.repeated || !input.accepted
         || input.disposition != DeuterosAmigaInputDeviceEonHostEventDisposition::wrote_rawmouse_state
@@ -60,7 +62,7 @@ advance_deuteros_amiga_production_order(
         return fail(button.error.empty() ? "Production order takes another button branch" : button.error);
     const auto project = read(next, 0x19e12U + hit.cell * 2U, 2);
     const auto team = read(next, 0x19dc6, 2);
-    if (!project || (*project != 5 && *project != 6) || hit.identity != 0x50U + *project
+    if (!project || *project < 3 || *project > 6 || hit.identity != 0x50U + *project
         || !team || !*team || *team > 170)
         return fail("Production order lacks its completed project or team");
     const auto record = 0x19e54U + (*project - 1U) * 0x28U;

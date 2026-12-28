@@ -22,7 +22,8 @@ struct DeuterosResearchCompletionReturnEon {
     if (!packed.accepted || packed.original_execution_observed || !packed.generation || !packed.pulse
         || packed.stop_before_address != 0x24e5a
         || !(packed.packed_address == 0x19dfa || (packed.packed_address == 0x19dee
-            && read(memory, 0x19dc6, 2) == 2))
+            && read(memory, 0x19dc6, 2) == 2) || (packed.packed_address == 0x19ded
+            && (read(memory, 0x19dc6, 2) == 1 || read(memory, 0x19dc6, 2) == 2)))
         || read(memory, packed.packed_address, 1) != packed.packed_value || read(memory, 0x19dc9, 1) != 0 || !mode
         || !matches(memory, 0x24e5a, 6, "116156b633d2e76c9035058f627fe3dc1ef6bbac98a8e95ef56b834a5c28a43d")
         || !matches(memory, 0x250cc, 0x5c, "3fa9a7a859bd7aba8b3b16d6523434fdbc1597a1fdeeb65ea5ec519892a196e9"))

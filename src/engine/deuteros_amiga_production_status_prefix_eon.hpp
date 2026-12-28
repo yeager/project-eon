@@ -33,7 +33,7 @@ advance_deuteros_amiga_production_status_prefix(const DeuterosAmigaProductionThi
         return reject("Deuteros Production status lacks its owned previous view or display");
     if (order && (!order->accepted || !order->eon_applied || order->original_execution_observed
         || order->generation != graphics.generation || !order->selection_sequence || !order->host_event_count
-        || order->stop_before_address != 0x24ca2 || (order->ordered_project != 5 && order->ordered_project != 6)
+        || order->stop_before_address != 0x24ca2 || order->ordered_project < 3 || order->ordered_project > 6
         || (order->ordered_team != 1 && order->ordered_team != 2)
         || read(memory, 0x19dc6, 2) != order->ordered_team || read(memory, 0x19dc9, 1) != order->ordered_project
         || ![&] {

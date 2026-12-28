@@ -21433,7 +21433,14 @@ and its later unlock are still unverified.
 
 The subsequent live test also enters Production and hovers both completed
 shuttle components. It checks the source-bound grid overlays and localized
-labels. Ordering and manufacturing these components remain unverified.
+labels.
+
+The extended live route trains both teams through input, selects team 2,
+orders Shuttle Chassis and advances Time until the stock count increases.
+The bounded order and status paths admit the source identities $53–$56
+with their matching grid records and owned button state. Leaving the
+personnel panel clears its host presentation state before Production.
+Shuttle Drive Unit manufacture and SpaceDock assembly remain unverified.
 
 - Descriptor stream $6cc24/318 SHA-256 `8ec96b8cea91b1ce191e01f3c2c627514b92b6b5c8ba7b7d59f5adc53f560d5a`.
 - Descriptor stream $6cd62/412 SHA-256 `6e05db96d89e6fc0a64f860ec6326f4dca6ee0398e92f7a0b00bbcdc090d62fd`.

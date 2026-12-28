@@ -26,7 +26,8 @@ advance_deuteros_amiga_production_status_progress_layout(
         return reject("Deuteros Production progress layout lacks its owned text/graphics");
     if (read(memory, 0x19d1e, 4) != 0x19dc6)
         return reject("Deuteros Production progress layout pointer differs");
-    if (read(memory, 0x19dc9, 1) != 1 && read(memory, 0x19dc9, 1) != 6)
+    const auto project = read(memory, 0x19dc9, 1);
+    if (!project || (*project != 1 && (*project < 3 || *project > 6)))
         return reject("Deuteros Production progress layout project differs");
     if (!read(memory, 0x19dc8, 1))
         return reject("Deuteros Production progress layout progress is zero");

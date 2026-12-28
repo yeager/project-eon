@@ -2987,7 +2987,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
                 eon::test::check_second_training_queue(host);
                 return 0;
             }
-            eon::test::check_deuteros_amiga_continuous_session(host);
+            eon::test::check_deuteros_amiga_continuous_session(host, false, research_reentry);
             eon::test::check_deuteros_amiga_research_completion_host(host, research_reentry);
             return 0;
         }

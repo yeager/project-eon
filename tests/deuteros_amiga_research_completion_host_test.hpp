@@ -123,17 +123,34 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             return text.utf8 == expected;
         })) throw std::runtime_error("Deuteros Production translation missing: " + expected);
     };
+    const auto production_team = word_at(0x19dc6);
+    if (!research_reentry || production_team) {
+    if (!research_reentry && production_team != 2)
+        throw std::runtime_error("Deuteros Production team 2 unavailable");
+    const auto bays = (word_at(0x19d2c) << 16U) | word_at(0x19d2e);
+    unsigned free_bay = 0;
+    while (free_bay < 4U && word_at(bays + 2U * free_bay)) ++free_bay;
+    if (free_bay == 4U) throw std::runtime_error("Deuteros Production has no free bay");
     send(Kind::mouse_motion, 160, 157);
     check_overlay("Skicka team till dockan");
     send(Kind::mouse_button_down, 160, 157);
-    if (word_at(0x19dc6) != 0 || word_at(0x19e0a) != 2 || word_at(0x19e4a) != 0)
-        throw std::runtime_error("Deuteros Production did not transfer team 2 to the first free bay");
+    if (word_at(0x19dc6) != 0 || word_at(bays + 2U * free_bay) != production_team
+        || word_at(0x19e4a) != 0)
+        throw std::runtime_error("Deuteros Production did not transfer its selected team to a free bay");
     const auto clicked = host.deuteros_amiga_title_dependency_chain_checkpoint();
     if (!clicked || !clicked->native_earth_city_input_gate
         || clicked->native_earth_city_input_gate->boundary != DeuterosAmigaEarthCityInputBoundary::waiting_for_release
         || word_at(0x1ffd8) >> 8U != 0)
         throw std::runtime_error("Deuteros Production click did not reach its release wait");
     send(Kind::mouse_button_up, 160, 157);
+    }
+    if (research_reentry) {
+        for (unsigned click = 0; click < 2; ++click) {
+            send(Kind::mouse_motion, 8, 64);
+            send(Kind::mouse_button_down, 8, 64);
+            send(Kind::mouse_button_up, 8, 64);
+        }
+    }
     if (!research_reentry) {
         send(Kind::mouse_motion, 32, 24);
         const auto motion = host.deuteros_amiga_title_dependency_chain_checkpoint();
@@ -239,12 +256,38 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         send(Kind::mouse_button_down, 8, 64);
         send(Kind::mouse_button_up, 8, 64);
     }
+    // Research has returned team 2 to its planetary bay. Select it through
+    // the personnel panel before placing the Production order.
+    if (word_at(0x19dc6) == 0) {
+    send(Kind::mouse_motion, 32, 152);
+    send(Kind::mouse_button_down, 32, 152);
+    const auto panel = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!panel || !panel->native_mode_six_panel)
+        throw std::runtime_error("Deuteros shuttle personnel panel unavailable");
+    send(Kind::mouse_button_up, 32, 152);
+    const auto bays = (word_at(0x19d2c) << 16U) | word_at(0x19d2e);
+    unsigned bay = 0;
+    while (bay < 4U && word_at(bays + 2U * bay) != 2) ++bay;
+    if (bay == 4U) throw std::runtime_error("Deuteros shuttle team 2 not in a bay");
+    const auto bay_y = static_cast<std::uint16_t>(54U + bay * 28U);
+    send(Kind::mouse_motion, 72, bay_y);
+    send(Kind::mouse_button_down, 72, bay_y);
+    const auto selected = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!selected || !selected->native_mode_six_bay_selection
+        || selected->native_mode_six_bay_selection->team != 2 || word_at(0x19dc6) != 2)
+        throw std::runtime_error("Deuteros shuttle team 2 selection unavailable");
+    send(Kind::mouse_button_up, 72, bay_y);
+    }
     send(Kind::mouse_motion, 32, 96);
     send(Kind::mouse_button_down, 32, 96);
     auto production_entry = host.deuteros_amiga_title_dependency_chain_checkpoint();
     if (!production_entry || !production_entry->native_production_entry)
         throw std::runtime_error("Deuteros shuttle Production entry unavailable");
+    if (word_at(0x19dc6) != 2) throw std::runtime_error("Deuteros shuttle Production lost team 2");
     send(Kind::mouse_button_up, 32, 96);
+    // Entering Production can retain the same selector as the first grid
+    // cell. Move through Deselect to force the original changed-selector draw.
+    send(Kind::mouse_motion, 160, 157);
     for (unsigned item : {3U, 4U}) {
         unsigned cell = 0;
         for (; cell < 32U && word_at(0x19e12U + cell * 2U) != item; ++cell) {}
@@ -259,6 +302,58 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             }))
             throw std::runtime_error("Deuteros shuttle Production label unavailable: " + std::to_string(item));
     }
+    unsigned chassis_cell = 0;
+    for (; chassis_cell < 32U && word_at(0x19e12U + chassis_cell * 2U) != 3U; ++chassis_cell) {}
+    if (chassis_cell == 32U) throw std::runtime_error("Deuteros chassis Production cell unavailable");
+    const auto chassis_x = static_cast<std::uint16_t>(266U + (chassis_cell / 16U) * 16U);
+    const auto chassis_y = static_cast<std::uint16_t>(12U + (chassis_cell % 16U) * 8U);
+    send(Kind::mouse_motion, chassis_x, chassis_y);
+    send(Kind::mouse_button_down, chassis_x, chassis_y);
+    const auto ordered = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!ordered || !ordered->native_production_status_known_text
+        || !ordered->native_production_status_known_text->accepted
+        || ordered->native_production_status_known_text->text_key
+            != "deuteros.amiga.research.completed-shuttle-chassis-german"
+        || word_at(0x19dc8) != 0x0103 || word_at(0x19dc6) != 2)
+        throw std::runtime_error("Deuteros chassis Production order unavailable");
+    send(Kind::mouse_button_up, chassis_x, chassis_y);
+    const auto initial_chassis = word_at(0x19da8) >> 8U;
+    send(Kind::mouse_motion, 8, 64);
+    send(Kind::mouse_button_down, 8, 64);
+    send(Kind::mouse_button_up, 8, 64);
+    send(Kind::mouse_motion, 32, 24);
+    send(Kind::mouse_button_down, 32, 24);
+    const auto time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!time || !time->native_callback_action_wait)
+        throw std::runtime_error("Deuteros chassis Production Time wait unavailable");
+    bool completed_chassis = false;
+    for (unsigned turn = 0; turn < 700U; ++turn) {
+        for (unsigned pulse = 0; pulse < 64U; ++pulse) {
+            const auto tick = host.tick_deuteros_amiga_vblank(generation);
+            if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                throw std::runtime_error("Deuteros chassis Production VBL: " + tick.error);
+        }
+        if ((word_at(0x19da8) >> 8U) != initial_chassis) {
+            completed_chassis = true;
+            break;
+        }
+        send(Kind::mouse_button_up, 32, 24);
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
+        send(Kind::mouse_button_up, 32, 24);
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
+    }
+    if (!completed_chassis || (word_at(0x19da8) >> 8U) != initial_chassis + 1U
+        || word_at(0x19dc8) != 0 || word_at(0x19dc6) != 2)
+        throw std::runtime_error("Deuteros chassis Production did not complete: initial="
+            + std::to_string(initial_chassis) + " stock=" + std::to_string(word_at(0x19da8) >> 8U)
+            + " progress=" + std::to_string(word_at(0x19dc8))
+            + " effort/fraction=" + std::to_string(word_at(0x19dca))
+            + " team=" + std::to_string(word_at(0x19dc6))
+            + " team_record=" + std::to_string(word_at(0x197ca))
+            + "/" + std::to_string(word_at(0x197cc)));
+    send(Kind::mouse_button_up, 32, 24);
 }
 
 } // namespace eon::test
