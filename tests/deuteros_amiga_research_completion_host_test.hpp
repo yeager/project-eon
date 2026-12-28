@@ -5,15 +5,25 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <memory>
 #include <stdexcept>
 #include <string>
 
 namespace eon::test {
 
+// The chain contains hundreds of optional receipts. Keep long-lived test
+// snapshots on the heap so the continuous route fits default thread stacks.
+inline std::unique_ptr<DeuterosAmigaTitleDependencyChainCheckpoint>
+heap_deuteros_amiga_checkpoint(const RuntimeHost& host) {
+    auto snapshot = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!snapshot) return {};
+    return std::make_unique<DeuterosAmigaTitleDependencyChainCheckpoint>(std::move(*snapshot));
+}
+
 // Continue the genuine Amiga session after the continuous Research test.
 inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, bool research_reentry = false) {
     using Kind = DeuterosAmigaInputDeviceEonHostEventKind;
-    const auto state = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto state = heap_deuteros_amiga_checkpoint(host);
     if (!state || !state->native_callback_action_wait)
         throw std::runtime_error("Deuteros completion lacks the Time input wait");
     const auto generation = state->native_callback_action_wait->generation;
@@ -35,7 +45,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     bool near_completion = false, localized_completion = false;
     const auto check_localization = [&] {
         if (!near_completion || localized_completion) return;
-        const auto current = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        const auto current = heap_deuteros_amiga_checkpoint(host);
         if (!current || !current->native_research_descriptor_service) return;
         const auto& descriptor = *current->native_research_descriptor_service;
         if (!descriptor.accepted || !descriptor.localized.id.starts_with(
@@ -114,7 +124,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     }
     send(Kind::mouse_motion, 32, 96);
     send(Kind::mouse_button_down, 32, 96);
-    const auto production = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto production = heap_deuteros_amiga_checkpoint(host);
     if (!production || !production->native_production_entry)
         throw std::runtime_error("Deuteros Production after Research completion unavailable");
     send(Kind::mouse_button_up, 32, 96);
@@ -138,7 +148,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     if (word_at(0x19dc6) != 0 || word_at(bays + 2U * free_bay) != production_team
         || word_at(0x19e4a) != 0)
         throw std::runtime_error("Deuteros Production did not transfer its selected team to a free bay");
-    const auto clicked = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto clicked = heap_deuteros_amiga_checkpoint(host);
     if (!clicked || !clicked->native_earth_city_input_gate
         || clicked->native_earth_city_input_gate->boundary != DeuterosAmigaEarthCityInputBoundary::waiting_for_release
         || word_at(0x1ffd8) >> 8U != 0)
@@ -154,12 +164,12 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     }
     if (!research_reentry) {
         send(Kind::mouse_motion, 32, 24);
-        const auto motion = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        const auto motion = heap_deuteros_amiga_checkpoint(host);
         if (!motion || !motion->native_earth_city_dispatch || !motion->native_earth_city_hover
             || motion->native_earth_city_hover->selection.dispatch_target != 0x23f60)
             throw std::runtime_error("Deuteros Production navigation did not select Time");
         send(Kind::mouse_button_down, 32, 24);
-        const auto time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        const auto time = heap_deuteros_amiga_checkpoint(host);
         if (!time || !time->native_callback_action_wait || time->native_production_entry)
             throw std::runtime_error("Deuteros Production to Time navigation unavailable");
         send(Kind::mouse_button_up, 32, 24);
@@ -169,7 +179,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         return;
     }
     send(Kind::mouse_motion, 64, 136);
-    const auto motion = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto motion = heap_deuteros_amiga_checkpoint(host);
     if (!motion || !motion->native_earth_city_dispatch || !motion->native_earth_city_hover)
         throw std::runtime_error(std::string("Production navigation motion: dispatch=")
             + (motion && motion->native_earth_city_dispatch ? "yes" : "no") + " hover="
@@ -177,7 +187,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     if (motion->native_earth_city_hover->selection.selector_index != 16)
         throw std::runtime_error("Deuteros Production navigation did not select Research");
     send(Kind::mouse_button_down, 64, 136);
-    const auto research = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto research = heap_deuteros_amiga_checkpoint(host);
     if (!research || !research->native_research_entry || !research->native_research_input_wait
         || !research->native_research_action_return || !research->native_research_named_team_status
         || research->native_production_entry || word_at(0x1c5da) != 0x0d22)
@@ -191,7 +201,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     check_overlay(std::string(translator.translate("Methane")));
     send(Kind::mouse_button_up, 64, 136);
     send(Kind::mouse_motion, 266, 68);
-    const auto grid = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto grid = heap_deuteros_amiga_checkpoint(host);
     if (!grid || !grid->native_research_descriptor_motion || grid->native_research_descriptor_motion->hit.cell != 6)
         throw std::runtime_error("Deuteros completed Research reentry grid unavailable");
     // Both shuttle components are initially available. Select and advance
@@ -199,12 +209,12 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     for (unsigned item : {3U, 4U}) {
         const auto y = static_cast<std::uint16_t>(20U + (item - 1U) * 8U);
         send(Kind::mouse_motion, 266, y);
-        auto selection = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        auto selection = heap_deuteros_amiga_checkpoint(host);
         if (!selection || !selection->native_research_descriptor_motion
             || selection->native_research_descriptor_motion->hit.cell != item - 1U)
             throw std::runtime_error("Deuteros shuttle Research grid differs");
         send(Kind::mouse_button_down, 266, y);
-        selection = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        selection = heap_deuteros_amiga_checkpoint(host);
         if (!selection || !selection->native_research_descriptor_service
             || !selection->native_research_descriptor_service->accepted)
             throw std::runtime_error("Deuteros shuttle Research selection unavailable: "
@@ -216,7 +226,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         send(Kind::mouse_button_up, 8, 64);
         send(Kind::mouse_motion, 32, 24);
         send(Kind::mouse_button_down, 32, 24);
-        selection = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        selection = heap_deuteros_amiga_checkpoint(host);
         if (!selection || !selection->native_callback_action_wait)
             throw std::runtime_error("Deuteros shuttle Research Time unavailable");
         unsigned turns = 0;
@@ -245,7 +255,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         }
         send(Kind::mouse_motion, 64, 136);
         send(Kind::mouse_button_down, 64, 136);
-        selection = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        selection = heap_deuteros_amiga_checkpoint(host);
         if (!selection || !selection->native_research_entry)
             throw std::runtime_error("Deuteros shuttle Research reentry unavailable");
         send(Kind::mouse_button_up, 64, 136);
@@ -262,7 +272,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     if (word_at(0x19dc6) == 0) {
     send(Kind::mouse_motion, 32, 152);
     send(Kind::mouse_button_down, 32, 152);
-    const auto panel = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto panel = heap_deuteros_amiga_checkpoint(host);
     if (!panel || !panel->native_mode_six_panel)
         throw std::runtime_error("Deuteros shuttle personnel panel unavailable");
     send(Kind::mouse_button_up, 32, 152);
@@ -273,7 +283,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     const auto bay_y = static_cast<std::uint16_t>(54U + bay * 28U);
     send(Kind::mouse_motion, 72, bay_y);
     send(Kind::mouse_button_down, 72, bay_y);
-    const auto selected = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto selected = heap_deuteros_amiga_checkpoint(host);
     if (!selected || !selected->native_mode_six_bay_selection
         || selected->native_mode_six_bay_selection->team != 2 || word_at(0x19dc6) != 2)
         throw std::runtime_error("Deuteros shuttle team 2 selection unavailable");
@@ -281,7 +291,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     }
     send(Kind::mouse_motion, 32, 96);
     send(Kind::mouse_button_down, 32, 96);
-    auto production_entry = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    auto production_entry = heap_deuteros_amiga_checkpoint(host);
     if (!production_entry || !production_entry->native_production_entry)
         throw std::runtime_error("Deuteros shuttle Production entry unavailable");
     if (word_at(0x19dc6) != 2) throw std::runtime_error("Deuteros shuttle Production lost team 2");
@@ -310,7 +320,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     const auto chassis_y = static_cast<std::uint16_t>(12U + (chassis_cell % 16U) * 8U);
     send(Kind::mouse_motion, chassis_x, chassis_y);
     send(Kind::mouse_button_down, chassis_x, chassis_y);
-    const auto ordered = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto ordered = heap_deuteros_amiga_checkpoint(host);
     if (!ordered || !ordered->native_production_status_known_text
         || !ordered->native_production_status_known_text->accepted
         || ordered->native_production_status_known_text->text_key
@@ -324,7 +334,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     send(Kind::mouse_button_up, 8, 64);
     send(Kind::mouse_motion, 32, 24);
     send(Kind::mouse_button_down, 32, 24);
-    const auto time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto time = heap_deuteros_amiga_checkpoint(host);
     if (!time || !time->native_callback_action_wait)
         throw std::runtime_error("Deuteros chassis Production Time wait unavailable");
     bool completed_chassis = false;
@@ -364,7 +374,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     }
     send(Kind::mouse_motion, 32, 96);
     send(Kind::mouse_button_down, 32, 96);
-    const auto drive_entry = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto drive_entry = heap_deuteros_amiga_checkpoint(host);
     if (!drive_entry || !drive_entry->native_production_entry
         || !drive_entry->native_production_status_layout_return
         || drive_entry->native_production_status_layout_return->status_word != 2)
@@ -378,7 +388,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     const auto initial_drive = word_at(0x19da8) & 0xffU;
     send(Kind::mouse_motion, drive_x, drive_y);
     send(Kind::mouse_button_down, drive_x, drive_y);
-    const auto drive_order = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto drive_order = heap_deuteros_amiga_checkpoint(host);
     if (!drive_order || !drive_order->native_production_status_known_text
         || !drive_order->native_production_status_known_text->accepted
         || drive_order->native_production_status_known_text->text_key
@@ -392,7 +402,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     send(Kind::mouse_button_up, 8, 64);
     send(Kind::mouse_motion, 32, 24);
     send(Kind::mouse_button_down, 32, 24);
-    const auto drive_time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto drive_time = heap_deuteros_amiga_checkpoint(host);
     if (!drive_time || !drive_time->native_callback_action_wait)
         throw std::runtime_error("Deuteros shuttle Drive Time wait unavailable");
     bool completed_drive = false;
@@ -424,13 +434,13 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     }
     send(Kind::mouse_motion, 64, 136);
     send(Kind::mouse_button_down, 64, 136);
-    const auto orbital_research = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto orbital_research = heap_deuteros_amiga_checkpoint(host);
     if (!orbital_research || !orbital_research->native_research_entry)
         throw std::runtime_error("Deuteros orbital Research reentry unavailable");
     send(Kind::mouse_button_up, 64, 136);
     send(Kind::mouse_motion, 266, 60);
     send(Kind::mouse_button_down, 266, 60);
-    const auto orbital_selection = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto orbital_selection = heap_deuteros_amiga_checkpoint(host);
     if (!orbital_selection || !orbital_selection->native_research_descriptor_service
         || !orbital_selection->native_research_descriptor_service->accepted
         || !orbital_selection->native_research_descriptor_service->localized.id.starts_with(
@@ -442,7 +452,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     send(Kind::mouse_button_up, 8, 64);
     send(Kind::mouse_motion, 32, 24);
     send(Kind::mouse_button_down, 32, 24);
-    const auto orbital_time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto orbital_time = heap_deuteros_amiga_checkpoint(host);
     if (!orbital_time || !orbital_time->native_callback_action_wait)
         throw std::runtime_error("Deuteros orbital Research Time unavailable");
     bool researched_orbital = false;
@@ -471,7 +481,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     }
     send(Kind::mouse_motion, 32, 96);
     send(Kind::mouse_button_down, 32, 96);
-    const auto orbital_entry = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto orbital_entry = heap_deuteros_amiga_checkpoint(host);
     if (!orbital_entry || !orbital_entry->native_production_entry)
         throw std::runtime_error("Deuteros orbital Production reentry unavailable");
     send(Kind::mouse_button_up, 32, 96);
@@ -492,7 +502,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     send(Kind::mouse_button_up, 8, 64);
     send(Kind::mouse_motion, 32, 24);
     send(Kind::mouse_button_down, 32, 24);
-    const auto orbital_build_time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto orbital_build_time = heap_deuteros_amiga_checkpoint(host);
     if (!orbital_build_time || !orbital_build_time->native_callback_action_wait)
         throw std::runtime_error("Deuteros orbital Production Time unavailable");
     bool built_orbital = false;
@@ -536,7 +546,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     }
     send(Kind::mouse_motion, 32, 152);
     send(Kind::mouse_button_down, 32, 152);
-    const auto shuttle_panel = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto shuttle_panel = heap_deuteros_amiga_checkpoint(host);
     if (!shuttle_panel || !shuttle_panel->native_mode_six_panel)
         throw std::runtime_error("Deuteros New Shuttle panel unavailable");
     send(Kind::mouse_button_up, 32, 152);
@@ -549,7 +559,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         || word_at(0x19e04) != 1 || (word_at(0x1a378) & 0xffU) != 1
         || word_at(0x1301e) != (lower_before | 0x10U))
         throw std::runtime_error("Deuteros New Shuttle did not consume chassis and unlock selection");
-    const auto earth = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto earth = heap_deuteros_amiga_checkpoint(host);
     if (!earth || !earth->native_earth_city_callback_return
         || !earth->native_earth_city_input_gate
         || earth->native_earth_city_input_gate->generation != generation
@@ -567,7 +577,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     send(Kind::mouse_button_up, 80, 16);
     if (std::getenv("EON_TEST_EARTH_SHUTTLE_ACTION")) {
         send(Kind::mouse_button_down, 80, 16);
-        const auto shuttle = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        const auto shuttle = heap_deuteros_amiga_checkpoint(host);
         if (!shuttle || !shuttle->native_earth_city_click
             || shuttle->native_earth_city_click->dispatch.action_target != 0x332f4
             || shuttle->native_earth_city_click->dispatch.stop_before_address != 0x33386)
@@ -599,7 +609,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                 if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
                     throw std::runtime_error("Earth display VBL failed: " + tick.error);
             }
-            const auto waiting = host.deuteros_amiga_title_dependency_chain_checkpoint();
+            const auto waiting = heap_deuteros_amiga_checkpoint(host);
             if (!waiting || !waiting->native_earth_city_click
                 || waiting->native_earth_city_click->dispatch.stop_before_address != 0x33386)
                 throw std::runtime_error("Earth display before final pulse: stop="
@@ -608,7 +618,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                     + " elapsed=" + std::to_string(static_cast<std::uint16_t>(
                         clock(*host.native_runtime_memory_checkpoint()) - before_clock)));
             const auto tick = host.tick_deuteros_amiga_vblank(generation);
-            const auto rendered = host.deuteros_amiga_title_dependency_chain_checkpoint();
+            const auto rendered = heap_deuteros_amiga_checkpoint(host);
             const auto snapshot = host.native_runtime_memory_checkpoint();
             if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied || !rendered
                 || !rendered->native_earth_city_click
@@ -619,16 +629,22 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             for (unsigned i = 0; i < 0x7d00; ++i)
                 changed |= get_byte(*snapshot, graphics.display_base + i) != before[i];
             if (!changed) throw std::runtime_error("Earth display produced no visible change");
+            const auto returned_tick = host.tick_deuteros_amiga_vblank(generation);
+            const auto returned = host.deuteros_amiga_title_dependency_chain_checkpoint();
+            if (returned_tick.status != DeuterosAmigaVblankTickStatus::tick_applied || !returned
+                || !returned->native_earth_city_click
+                || returned->native_earth_city_click->dispatch.stop_before_address != 0x324f6)
+                throw std::runtime_error("Earth shuttle return: " + returned_tick.error);
         }
         return;
     }
     send(Kind::mouse_motion, 32, 24);
-    const auto hovered_time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto hovered_time = heap_deuteros_amiga_checkpoint(host);
     if (!hovered_time || !hovered_time->native_earth_city_hover
         || hovered_time->native_earth_city_hover->selection.selector_index != 1)
         throw std::runtime_error("Deuteros New Shuttle Earth City Time hover unavailable");
     send(Kind::mouse_button_down, 32, 24);
-    const auto earth_time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    const auto earth_time = heap_deuteros_amiga_checkpoint(host);
     if (!earth_time || !earth_time->native_callback_action_wait
         || earth_time->native_callback_action_wait->generation != generation
         || earth_time->native_callback_action_wait->phase != DeuterosAmigaActionButtonPhase::waiting_release)

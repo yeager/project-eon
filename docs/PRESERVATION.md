@@ -22099,7 +22099,10 @@ return at $31e5a and the $1f452 wait after more than $28 ticks of the
 owned VBL counter. The empty-record branch at $33394 reaches the forward
 zoom at $2f7e8 and publishes its final frame before $2f872. The live
 original-ADF test checks the wait and a change to the owned display.
-The remaining palette and return service is unverified.
+The next VBL projects the bounded return from $2f872 through the
+Earth City callback and stops at $324f6. The test checks this boundary
+after the visible change. The following viewport and input service remain
+unverified.
 
 For Atari startup, the index-five foreground stream following $17224
 begins with two adjacent credit labels in each admitted language.

@@ -4,6 +4,7 @@
 #include "engine/deuteros_amiga_earth_zoom_callback_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_action_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_display_eon.hpp"
+#include "engine/deuteros_amiga_earth_shuttle_return_eon.hpp"
 #include "engine/deuteros_atari_native_runtime_implementation.hpp"
 #include "engine/millennium_amiga_display_owned_return.hpp"
 #include "engine/deuteros_amiga_research_hover_graphics_return_eon.hpp"
@@ -34029,6 +34030,18 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
             }
             if (deuteros_amiga_earth_city_click_ && deuteros_amiga_graphics_eon_compatibility_) {
                 auto& click = *deuteros_amiga_earth_city_click_;
+                if (click.dispatch.action_target == 0x332f4 && click.dispatch.stop_before_address == 0x2f872
+                    && click.button.generation == expected_generation && click.button.eon_applied) {
+                    auto branch = *native_runtime_memory_;
+                    const auto returned = advance_deuteros_amiga_earth_shuttle_return(expected_generation,
+                        click.button.host_event_count, click.dispatch.stop_before_address,
+                        deuteros_amiga_graphics_eon_compatibility_->checkpoint(), branch);
+                    if (returned.accepted) {
+                        *native_runtime_memory_ = std::move(branch);
+                        click.dispatch.stop_before_address = returned.stop_before_address;
+                        result.stop_before_address = returned.stop_before_address;
+                    } else result.error = returned.error;
+                }
                 if (click.dispatch.action_target == 0x332f4 && click.dispatch.stop_before_address == 0x33386
                     && click.button.generation == expected_generation && click.button.eon_applied) {
                     const auto elapsed = static_cast<std::uint16_t>(
