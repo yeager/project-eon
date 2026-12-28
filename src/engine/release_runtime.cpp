@@ -19334,6 +19334,79 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->cx == 0x74c7
+                            && ((process->post_gx_sequence->next_instruction == 0x74cd
+                                    && !process->post_gx_sequence->next_target)
+                                || (process->post_gx_sequence->next_instruction == 0x74d0
+                                    && process->post_gx_sequence->next_target == 0x0666)
+                                || (process->post_gx_sequence->next_instruction == 0x74d3
+                                    && !process->post_gx_sequence->next_target)
+                                || (process->post_gx_sequence->next_instruction == 0x74de
+                                    && process->post_gx_sequence->next_target == 0x75f3))) {
+                            if (!native_runtime_memory_ || !active_media_ || !millennium_dos_
+                                || !process->startup_allocations_eon_checkpoint
+                                || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                result.error = "File confirmation lacks owned text state"; return result;
+                            }
+                            const auto& sequence = *process->post_gx_sequence;
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto bank = active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !bank || !driver || !text.mode_file_int93_vector_installed_by_eon
+                                || millennium_dos_virtual_vga_eon_compatibility_->checkpoint().current_mode != 0x13
+                                || !detail::save_panel_code(*native_runtime_memory_, sequence.game_segment, *game,
+                                    {{0x74cd,0x17},{0x75f3,0x0b}})) {
+                                result.error = "File confirmation source is detached"; return result;
+                            }
+                            const auto bs = detail::file_panel_input_word(*native_runtime_memory_, sequence.game_segment, 0x116);
+                            if (!bs) { result.error = "File confirmation lacks bank pointer"; return result; }
+                            auto next = sequence;
+                            auto memory = *native_runtime_memory_;
+                            auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
+                            if (sequence.next_instruction == 0x74cd) {
+                                next.next_instruction = 0x74d0; next.next_target = 0x0666; next.ax = 0x1a2;
+                            } else if (sequence.next_instruction == 0x74d3) {
+                                NativeRuntimeEffectBatch effects{"millennium-file-confirm-list-" + std::to_string(memory.revision()), true, {}};
+                                const auto put = [&](unsigned at, MemoryTransferElementWidth width, unsigned value) {
+                                    effects.effects.push_back({effects.effects.size()+1U,
+                                        {NativeRuntimeAddressSpace::dos_segmented, sequence.game_segment, at}, width,
+                                        NativeRuntimeByteOrder::little_endian, value});
+                                };
+                                put(0x75a6, MemoryTransferElementWidth::word, 0x74e4);
+                                put(0xda1e, MemoryTransferElementWidth::byte, 0);
+                                put(0x75a9, MemoryTransferElementWidth::byte, 0);
+                                put(0x75aa, MemoryTransferElementWidth::word, 0);
+                                if (!memory.apply(effects).accepted) { result.error = "File confirmation list is unowned"; return result; }
+                                next.next_instruction = 0x74de; next.next_target = 0x75f3; next.ax = 0x2f;
+                            } else {
+                                const bool heading = sequence.next_instruction == 0x74d0;
+                                if (sequence.ax != (heading ? 0x1a2 : 0x2f)) {
+                                    result.error = "File confirmation text index differs"; return result;
+                                }
+                                auto drawn = execute_millennium_dos_research_panel_text(*game, *bank, *driver,
+                                    memory, vga, sequence.game_segment, *bs, text.mode_file_int93_handler_segment,
+                                    sequence.ax, sequence.generation, millennium_dos_->admitted_game_text);
+                                if (!drawn.accepted || !drawn.memory || !drawn.vga) {
+                                    result.error = drawn.error; return result;
+                                }
+                                memory = std::move(*drawn.memory); vga = std::move(*drawn.vga);
+                                if (heading) {
+                                    auto view = millennium_dos_research_presentation(sequence.generation, drawn.placements);
+                                    if (!view) { result.error = "File confirmation lacks localized presentation"; return result; }
+                                    millennium_dos_research_presentation_ = std::move(*view);
+                                    next.next_instruction = 0x74d3; next.next_target = 0;
+                                } else {
+                                    next.next_instruction = 0x74e1; next.next_target = 0x0bdf;
+                                    next.status_video_segment = 0xa000;
+                                }
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->cx == 0x74c7
                             && ((process->post_gx_sequence->next_instruction == 0x76e8
                                     && process->post_gx_sequence->next_target == 0x74c7)
                                 || (process->post_gx_sequence->next_instruction == 0x74ca
@@ -21951,6 +22024,9 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 && process->post_gx_sequence->next_target == 0x4d36)
                             || (process->post_gx_sequence->map_navigation
                                 && process->post_gx_sequence->next_instruction == 0x76ec
+                                && process->post_gx_sequence->next_target == 0x0bdf)
+                            || (process->post_gx_sequence->cx == 0x74c7
+                                && process->post_gx_sequence->next_instruction == 0x74e1
                                 && process->post_gx_sequence->next_target == 0x0bdf)
                             || (process->post_gx_sequence->file_slot_redraw_phase == 8
                                 && process->post_gx_sequence->next_instruction == 0x74a7

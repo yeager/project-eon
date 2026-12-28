@@ -2502,6 +2502,18 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned
         && !checkpoint.original_execution_observed) {
         const auto& prior = *post_gx_sequence_;
+        const bool file_confirm = prior.cx == 0x74c7 && checkpoint.cx == prior.cx
+            && ((prior.next_instruction == 0x74cd && !prior.next_target
+                    && checkpoint.next_instruction == 0x74d0 && checkpoint.next_target == 0x0666 && checkpoint.ax == 0x1a2)
+                || (prior.next_instruction == 0x74d0 && prior.next_target == 0x0666 && prior.ax == 0x1a2
+                    && checkpoint.next_instruction == 0x74d3 && !checkpoint.next_target)
+                || (prior.next_instruction == 0x74d3 && !prior.next_target
+                    && checkpoint.next_instruction == 0x74de && checkpoint.next_target == 0x75f3 && checkpoint.ax == 0x2f)
+                || (prior.next_instruction == 0x74de && prior.next_target == 0x75f3 && prior.ax == 0x2f
+                    && checkpoint.next_instruction == 0x74e1 && checkpoint.next_target == 0x0bdf)
+                || (prior.next_instruction == 0x74e1 && prior.next_target == 0x0bdf
+                    && checkpoint.next_instruction == 0x76e9 && checkpoint.next_target == 0x0b76));
+        if (file_confirm) { post_gx_sequence_ = checkpoint; return; }
         const bool file_restore_call = prior.cx == 0x74c7 && checkpoint.cx == 0x74c7
             && checkpoint.map_navigation == prior.map_navigation
             && ((prior.next_instruction == 0x76e8 && prior.next_target == 0x74c7

@@ -2431,7 +2431,11 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_map_local_navigation(
         }
     } else if (sequence.map_navigation && sequence.next_instruction == 0x76e9
         && sequence.next_target == 0x0b76) {
-        if (!owned(0x76e9, 7) || !owned(0x0b76, 0x27) || read(0x07d8) != 0) return result;
+        const bool confirm_cursor = sequence.cx == 0x74c7 && read(0x75a6) == 0xe4
+            && read(0x75a7) == 0x74 && read(0x07d8) == 1
+            && owned(0x74cd, 0x17) && owned(0x75f3, 0x0b);
+        if (!owned(0x76e9, 7) || !owned(0x0b76, 0x27) || (read(0x07d8) != 0 && !confirm_cursor))
+            return result;
         const auto keyboard = read(0x07f9);
         if (!keyboard || *keyboard > 1) return result;
         bool held;
@@ -3930,7 +3934,9 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
         && sequence.next_instruction == 0x8230 && sequence.next_target == 0x0bdf;
     const bool slot_show = sequence.file_slot_redraw_phase == 8
         && sequence.next_instruction == 0x74a7 && sequence.next_target == 0x0bdf;
-    const bool show = slot_show || (sequence.map_navigation && (energy_show || analysis_show || planet_show || resource_show
+    const bool file_confirm_show = sequence.cx == 0x74c7
+        && sequence.next_instruction == 0x74e1 && sequence.next_target == 0x0bdf;
+    const bool show = slot_show || file_confirm_show || (sequence.map_navigation && (energy_show || analysis_show || planet_show || resource_show
         || (sequence.next_instruction == 0x76ec && sequence.next_target == 0x0bdf)));
     result.error += " ip=" + std::to_string(sequence.next_instruction)
         + " video_segment=" + std::to_string(sequence.status_video_segment)
@@ -3972,6 +3978,9 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
             next.map_energy_panel = false;
             next.energy_phase = next.energy_number_stage = 0;
             next.next_instruction = 0x76e9; next.next_target = 0x0b76;
+        } else if (file_confirm_show) {
+            next.map_navigation = true;
+            next.next_instruction = 0x76e9; next.next_target = 0x0b76;
         } else if (planet_show || resource_show) {
             // $8514 tail-jumps to cursor show. Its RET consumes $76e9.
             next.next_instruction = 0x76e9; next.next_target = 0x0b76;
@@ -4003,7 +4012,13 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
             if (byte(0x0ecdU + i) != game[0x0dcdU + i]) return result;
     if (byte(0xda05) != (mcga ? 1 : 4) || byte(0x07d9) != 1 || word(0x0107) != 0xa000) return result;
     if (show && !slot_show) {
-        for (unsigned i = 0; i < 7; ++i)
+        if (file_confirm_show) {
+            for (const auto& [start, count] : {std::pair{0x74cdU,0x17U},{0x75f3U,0x0bU}})
+                for (unsigned i=0;i<count;++i)
+                    if (byte(start+i)!=game[start-0x100U+i]) return result;
+            if (word(0x75a6)!=0x74e4 || byte(0xda1e)!=0 || byte(0x75a9)!=0 || word(0x75aa)!=0)
+                return result;
+        } else for (unsigned i = 0; i < 7; ++i)
             if (byte(0x76ecU + i) != game[0x76ecU - 0x100U + i]) return result;
         if (analysis_show)
             for (unsigned i = 0; i < 3; ++i)

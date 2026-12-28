@@ -9043,7 +9043,12 @@ int main(int argc, char** argv) {
                         if (native->menu_phase == eon::DeuterosAtariMenuPhase::source_boundary
                             && native->stop_before_address != 0x1722a
                             && native->stop_before_address != 0x17236
-                            && native->stop_before_address != 0x172ee) {
+                            && native->stop_before_address != 0x172ee
+                            && native->stop_before_address != 0x1c10c
+                            && native->stop_before_address != 0x1c110
+                            && native->stop_before_address != 0x1c12a
+                            && native->stop_before_address != 0x18342
+                            && native->stop_before_address != 0x1a4f8) {
                             const SDL_FRect panel{330.0F, 250.0F, 620.0F, 70.0F};
                             SDL_SetRenderDrawColor(renderer, 12, 16, 24, 255);
                             SDL_RenderFillRect(renderer, &panel);

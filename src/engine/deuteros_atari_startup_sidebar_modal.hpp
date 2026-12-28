@@ -1,0 +1,194 @@
+#pragma once
+
+#include "engine/deuteros_atari_startup_map_to_cursor.hpp"
+
+namespace eon {
+
+// The first sidebar action enters a modal selection loop. This receipt stops
+// at the button waits; the subsequent selection and simulation are separate.
+class AtariStartupSidebarModalProjection {
+public:
+    [[nodiscard]] static bool enter(AtariReloadRam& ram) {
+        if (!ram.startup_foreground_services_projected_ || !ram.startup_foreground_idle_poll_projected_
+            || !ram.startup_cursor_projected_ || ram.callback_pending_
+            || !value(ram,0x1a3f6,4,26) || !value(ram,0x1a402,2,1)
+            || !value(ram,0x17fce,2,1) || !value(ram,0x18888,2,7)
+            || !value(ram,0x1885d,1,0) || !value(ram,0x14396,1,0)
+            || !value(ram,0x1a422,1,0) || !value(ram,0x2a498,2,4)
+            || !value(ram,0x17fd3,1,1) || !value(ram,0x17fd4,1,0)
+            || !value(ram,0x2c056,4,0x71100)
+            || !ram.read(0x17fc2,2) || !ram.read(0x17fc8,2)
+            || ram.word(0x17fc2)>=33 || ram.word(0x17fc8)<16 || ram.word(0x17fc8)>=32)
+            return false;
+        auto next=ram;
+        const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
+            if (a>next.bytes_.size() || n>next.bytes_.size()-a
+                || to_hex(sha256(std::span(next.bytes_).subspan(a,n)))!=hash) return false;
+            std::fill_n(next.owned_.begin()+a,n,1);
+            return true;
+        };
+        if (!admit(0x1c0d0,0xc4,"c8c307e439b104d5a287ad1386d7e7e6e5138aead0f28de3ed55692c1fa2260e")
+            || !admit(0x18e10,0x34,"f48c20665aa7f667391fe4526a321ec404d0a216cf9a1045283756ed32bbe39c")
+            || !admit(0x18adc,0x1e,"959f0cd98e327c0074930c7d9a8026f5b4cb9dc88e839186991f30a0eacd3075")
+            || !admit(0x1be1a,0x10,"22fa15d3a094b9a5afd1aa5d1e2ec6f63a7afc19bedde83fb843a8d722522d65")
+            || !admit(0x18b6a,0x20,"972b54c64d95b17049337ffb96e7a5c98b32f332e4b8e29d59ef6f83578591bb")
+            || !admit(0x2ca14,0x68,"783695901b19841b0d8e816d1a2119a9e5475bc27d39dd74f2fdca3e13030bdf")
+            || !admit(0x2caf0,0x34,"41aa87ddc4b2652c9d219c70882285878f9d2e77bc52f9cccacabf8e79190bd4")
+            || !admit(0x2d052,4,"ab399877f8e8c99dc72876599a963437387b5445a197d0b28e61f34072636678")
+            || !admit(0x52472,0x200,"a18db1593b037641377c690477cae64465d33cbe7375ef56ffd0d1e29729557a")
+            || !admit(0x18582,0x18,"689f812e5eff42a18f96c0c14c105e0706386c4e93de1642d940fd8a8451fb36")
+            || !next.read(0x183f8,256) || !next.read(0x18604,4)
+            || !next.read(0x18848,2) || !next.read(0x1c0ce,2)) return false;
+        if (!sound_17(next)) return false;
+        const auto old=next.long_at(0x18604);
+        if (old<0x71100 || old>0x78e00-15*160-16) return false;
+        // $18582 disables the cursor and restores its saved 16-row area.
+        for (unsigned r=0;r<16;++r)
+            next.store(old+r*160,std::span(next.bytes_).subspan(0x183f8+r*16,16));
+        const std::array<std::uint8_t,1> zero{0},one{1};
+        next.store(0x17fd3,zero); next.store(0x17fd4,one);
+        next.startup_cursor_projected_=false;
+        next.word_at(0x1a41e,next.word(0x17fc2)+15);
+        next.word_at(0x1a420,next.word(0x17fc8));
+        next.word_at(0x18894,0); next.longword(0x1a406,0);
+        next.store(0x1a422,zero); next.store(0x18b69,zero);
+        next.word_at(0x1c0ce,7);
+        // $18e10 clears selection 7 using the source tile at (0,64).
+        for (unsigned r=0;r<16;++r) for (unsigned col=0;col<3;++col)
+            for (unsigned plane=0;plane<4;++plane) {
+                const auto dst=0x71100U+(64+r)*160+(col/2)*8+(col&1U)+plane*2;
+                const auto src=0x52472U+r*112+col*4+plane;
+                next.store(dst,std::span(next.bytes_).subspan(src,1));
+            }
+        next.word_at(0x18888,1);
+        next.word_at(0x18842,next.word(0x18848));
+        next.word_at(0x18848,0x38); next.word_at(0x1884a,0x3c);
+        next.longword(0x1884c,0x64); next.word_at(0x2807c,0);
+        ram=std::move(next);
+        return true;
+    }
+
+    // $1c10c waits for the first left-button release. $1be1a returns
+    // immediately while $1885d is clear, and $1c110 polls for the next press.
+    [[nodiscard]] static bool release(AtariReloadRam& ram) {
+        if (!value(ram,0x17fce,2,0) || !value(ram,0x18888,2,1)
+            || !value(ram,0x1885d,1,0) || ram.callback_pending_) return false;
+        ram.word_at(0x2807c,0);
+        return true;
+    }
+
+    [[nodiscard]] static bool next_press(AtariReloadRam& ram) {
+        if (!value(ram,0x17fce,2,1) || !value(ram,0x18888,2,1)
+            || !value(ram,0x1885d,1,0) || ram.callback_pending_) return false;
+        ram.word_at(0x2807c,0);
+        return true;
+    }
+
+    [[nodiscard]] static bool position(AtariReloadRam& ram,unsigned x,unsigned y) {
+        if (x>638 || y<7 || y>191 || ram.callback_pending_) return false;
+        ram.word_at(0x17fc2,x); ram.word_at(0x17fc8,y);
+        return true;
+    }
+
+    // $1c12a restores the previous selection and cursor before transferring
+    // to $18342. The transfer's mouse and foreground services remain pending.
+    [[nodiscard]] static bool confirm_prefix(AtariReloadRam& ram) {
+        if (!value(ram,0x18888,2,1) || !value(ram,0x1c0ce,2,7)
+            || !value(ram,0x17fce,2,1) || !value(ram,0x17fd3,1,0)
+            || !value(ram,0x17fd4,1,1) || !ram.read(0x17fc8,2)
+            || ram.word(0x17fc8)<7 || ram.word(0x17fc8)>191
+            || ram.callback_pending_) return false;
+        auto next=ram;
+        const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
+            if (a>next.bytes_.size() || n>next.bytes_.size()-a
+                || to_hex(sha256(std::span(next.bytes_).subspan(a,n)))!=hash) return false;
+            std::fill_n(next.owned_.begin()+a,n,1);
+            return true;
+        };
+        if (!admit(0x18ab6,0x28,"d071ea84dfcd4f70f77d5db4e0a25ae184ba70ed6a5d8c22cb8761bbe9cfe43d")
+            || !admit(0x4fa72,0x200,"5f0d4d006f06e430a5c3a60fbe396f24123e14625f37a46b7dc25a11d969552e"))
+            return false;
+        // $18e10 clears selection 1 with the tile at (0,16).
+        for (unsigned r=0;r<16;++r) for (unsigned col=0;col<3;++col)
+            for (unsigned plane=0;plane<4;++plane) {
+                const auto dst=0x71100U+(16+r)*160+(col/2)*8+(col&1U)+plane*2;
+                const auto src=0x4fa72U+r*112+col*4+plane;
+                next.store(dst,std::span(next.bytes_).subspan(src,1));
+            }
+        next.word_at(0x18888,7); next.word_at(0x17fc2,74);
+        next.word_at(0x18890,0); next.word_at(0x1884a,0xf690);
+        next.longword(0x1884c,1); next.word_at(0x18848,next.word(0x18842));
+        AtariStartupCursorState cursor{74,static_cast<std::uint16_t>(next.word(0x17fc8)),0x18502,0,1};
+        if (!AtariStartupCursorProjection::project(next,cursor)) return false;
+        const std::array<std::uint8_t,2> flags{cursor.drawn,0};
+        next.store(0x17fd3,flags);
+        ram=std::move(next);
+        return true;
+    }
+
+    // $18342 with direction zero leaves the in-range cursor unchanged.
+    // The callback returns to the caller at $1a4f8.
+    [[nodiscard]] static bool stationary_mouse(AtariReloadRam& ram) {
+        if (ram.callback_pending_ || !value(ram,0x17fce,2,1) || !ram.read(0x17fc2,2)
+            || !ram.read(0x17fc8,2) || ram.word(0x17fc2)!=74
+            || ram.word(0x17fc8)<7 || ram.word(0x17fc8)>191) return false;
+        auto next=ram;
+        const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
+            if (a>next.bytes_.size() || n>next.bytes_.size()-a
+                || to_hex(sha256(std::span(next.bytes_).subspan(a,n)))!=hash) return false;
+            std::fill_n(next.owned_.begin()+a,n,1);
+            return true;
+        };
+        if (!admit(0x18342,0x9a,"e6d80b3f87b9af013957c4fee9792983df2641c0c7be958b42e179b6e5cf2aaf")
+            || !admit(0x182fe,2,"96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7")
+            || !admit(0x17fc4,4,"707a79c644f654b3f559c09c12b5f1d6b627c40edc538a8c8f84f71067112b63")
+            || !admit(0x17fca,4,"fcc5a3242a95cfc719e5277a2c16f61d1b592bc938ab829c6f8b8b8062251744")
+            || !admit(0x17fdc,1,"6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d")
+            || !admit(0x17fe4,4,"ebcf1446c367781a0b2cf2d62fea693c95bff86f1c866392f6e933f1c5b4f757")
+            || !admit(0x17fd0,2,"fa61e3dec3439589f4784c893bf321d0084f04c572c7af2b68e3f3360a35b486"))
+            return false;
+        // The zero direction-table entry and nonzero $17fd0 leave
+        // coordinates and the left-button word unchanged.
+        if (!value(next,0x17fe4,1,0xff) || !value(next,0x17fe6,2,2)
+            || !value(next,0x17fdc,1,0) || next.word(0x182fe)!=0 || next.word(0x17fd0)==0
+            || next.word(0x17fc6)!=640 || next.word(0x17fcc)!=199) return false;
+        ram=std::move(next);
+        return true;
+    }
+
+private:
+    static bool value(const AtariReloadRam& ram,std::uint32_t a,unsigned n,std::uint32_t expected) {
+        if (!ram.read(a,n)) return false;
+        const auto actual=n==1 ? ram.bytes_[a] : n==2 ? ram.word(a) : ram.long_at(a);
+        return actual==expected;
+    }
+
+    // $2a49c with $2a498=4 requests sound $17. Only the two channel
+    // descriptors of its negative header are projected here.
+    static bool sound_17(AtariReloadRam& ram) {
+        if (!value(ram,0x298a6,1,0) || !value(ram,0x298a8,2,0xf0)
+            || !value(ram,0x29f12,4,0x2a866) || !value(ram,0x29f94,1,0)) return false;
+        const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
+            if (a>ram.bytes_.size() || n>ram.bytes_.size()-a
+                || to_hex(sha256(std::span(ram.bytes_).subspan(a,n)))!=hash) return false;
+            std::fill_n(ram.owned_.begin()+a,n,1);
+            return true;
+        };
+        if (!admit(0x2a49c,0x28,"629024781335cfa6d0496d3f65a5b8265921b544beedb79c7e62c5876778f30c")
+            || !admit(0x29fe2,0x194,"173d8abf63354a5be8d0a0b4f00dc18f22acf5a2b25196d0e34d7e693fdb3740")
+            || !admit(0x2a9d6,16,"4eccf414a4f0ebe4c0dee0d05b2c16ea500551f3165c77c29f8b5a7d668544ea")
+            || !admit(0x2b1f6,36,"7a97d61006e4bb2321b62f096ff4f2f9d1920857fc8cbec12c170a3a850d5cac")
+            || !admit(0x2b180,36,"afa2bc99a982d7d287ea2538df16ec59a05bc6cad63234778ca5c93464065f31"))
+            return false;
+        for (unsigned ch=4;ch<6;++ch) {
+            const auto source=ch==4 ? 0x2b1f8U : 0x2b182U;
+            const auto dest=0x298d2U+ch*0xa0U;
+            ram.longword(0x298b2U+ch*4,0);
+            ram.store(dest,std::span(ram.bytes_).subspan(source,34));
+            ram.longword(0x298b2U+ch*4,dest);
+        }
+        return true;
+    }
+};
+
+} // namespace eon

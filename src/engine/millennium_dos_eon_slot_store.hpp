@@ -44,8 +44,10 @@ public:
     // both succeed. Failed writes leave the previously published slot intact.
     [[nodiscard]] bool stage(std::uint8_t slot, std::span<const std::uint8_t> game,
         const NativeRuntimeMemory& memory, std::uint16_t cs) {
-        if (slot < 1 || slot > slots_.size()) return false;
+        // Every new request supersedes the previous pending write, even
+        // when the new slot or its writer state is invalid.
         staged_.reset();
+        if (slot < 1 || slot > slots_.size()) return false;
         auto bytes = project_millennium_dos_save_writer(game, memory, cs);
         if (!bytes) return false;
         staged_ = StagedSlot{slot, std::move(*bytes)};

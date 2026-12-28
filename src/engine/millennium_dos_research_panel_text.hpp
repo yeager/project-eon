@@ -20,7 +20,7 @@ execute_millennium_dos_research_panel_text(
     if (!generation || !game_segment || !bank_segment || !driver_segment
         || (index != 0x42 && index != 0x43 && index != 0x45 && index != 0x46 && index != 0x47
             && index != 0x100 && index != 0x121 && index != 0x123 && index != 0x128 && index != 0xd6 && index != 0xbf && index != 0x129
-            && index != 0x12e && index != 0x184 && index != 0x185)
+            && index != 0x12e && index != 0x184 && index != 0x185 && index != 0x1a2 && index != 0x2f)
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
         || bank.size() != 12494 || to_hex(sha256(bank))
@@ -124,6 +124,22 @@ execute_millennium_dos_research_panel_text(
                     || memory.read_dos_owned_byte(bank_segment, static_cast<std::uint16_t>(p + 2U)) != bank[p + 2U]
                     || !self(self, static_cast<std::uint16_t>((static_cast<unsigned>(bank[p + 1U]) << 8U) | bank[p + 2U]), depth + 1U))
                     return false;
+                p += 3U;
+                continue;
+            }
+            // $653 repeats the next glyph CX times. Only the MCGA file
+            // confirmation's bounded blank run is admitted here.
+            if (*c == 0x12 && index == 0x2f && vga.checkpoint().current_mode == 0x13) {
+                if (p + 2U >= bank.size() || memory.read_dos_owned_byte(bank_segment,
+                    static_cast<std::uint16_t>(p + 1U)) != bank[p + 1U]
+                    || memory.read_dos_owned_byte(bank_segment, static_cast<std::uint16_t>(p + 2U)) != bank[p + 2U]
+                    || bank[p + 1U] != 14 || bank[p + 2U] != ' ') return false;
+                for (unsigned i = 0; i < bank[p + 1U]; ++i) {
+                    const auto glyph = step_millennium_dos_mcga_analysis_text(game, driver, memory,
+                        vga.checkpoint(), game_segment, driver_segment, 1, bank[p + 2U]);
+                    if (!glyph.accepted || (!glyph.effects.effects.empty() && !memory.apply(glyph.effects).accepted))
+                        return false;
+                }
                 p += 3U;
                 continue;
             }

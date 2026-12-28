@@ -22088,6 +22088,16 @@ $4d36/$4c36/$0a and $4bf7/$4af7/$70 have SHA-256
 `08a6a72501adecd0559841549c1246f1ce9c78b8d53dfacf2b39023a014c01b8`
 and `9a89005c1cc6630afd95e4fce3ac5e33f6bcb1ad765ff24241e46208aa375253`.
 
+The MCGA file-panel restore continues through $74cd, the localized
+$0666 text call at $74d0, the $74e4 list pointer and the $75f3
+cursor service. A live original-media test hovers and selects No,
+stopping at the $7500 callback. The callback remains unverified.
+The source windows $74cd/$73cd/$17, $74e4/$73e4/$18 and
+$75f3/$74f3/$0b have SHA-256
+`323e1a4e397abe04ae2599cf568c5a101e611b00ff3a036380cb90d5e7392a7d`,
+`b013be210d4b87d6915a956d72b0e2f18da47a40125d3b630f28a7c0f2677916`
+and `361796657e250ae90e28d7f1919500d63da22191d8fc5a2176d1838af8d30bb6`.
+
 The Amiga Earth secondary action admits selector $f4/$56 and the
 mode-three descriptor at $3f92e. Its bounded shuttle action follows the
 clear branches and palette queue up to $33386. A live original-ADF test
@@ -22112,3 +22122,24 @@ position and colors. The runtime validates the source text against the
 admitted localization tokens and exposes the 8-by-8 cell geometry to the
 SDL presentation. The owned source bytes remain unchanged. The later
 foreground services and active sidebar actions remain separate boundaries.
+
+The Atari first sidebar click uses action selector 1 at $1a402,
+dispatching through $19418 to $1c0d0. The bounded modal projection
+restores the cursor, clears selection 7 via $18e10/$2ca14, sets
+selection 1 and initializes the $18adc timer. The $2a49c request
+copies sound $17 channel descriptors from $2b1f8/$2b182.
+The source waits for the first left release at $1c10c and then polls
+at $1c110. A second left press reaches $1c12a, which restores selection
+7 and the cursor at (74,y), then reaches $18342. The restored 192-byte
+selection footprint has SHA-256
+a5d3c8ce976f25a2eb4d4324a28963d6b59c5490959b3f0ceea6dd6f861c364f.
+The zero-direction mouse service at $18342 preserves in-range coordinates
+and the left-button word and returns to $1a4f8. Other directions remain
+outside this bounded projection.
+The $1be1a path is bounded
+to the observed clear $1885d state. PSG synthesis and other modal
+branches remain unprojected.
+The source CPU check in tools/verify_deuteros_atari_sidebar_modal.py
+uses the original disk for all three languages. The 192-byte cleared
+selection footprint has SHA-256
+80671d880e162559c3c05515c1a24ade7b75808ad4c808a68242799f3dbef967.

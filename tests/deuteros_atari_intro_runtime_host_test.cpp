@@ -311,5 +311,61 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
             && !right.observe_deuteros_atari_console_key('C'));
         right.finish_source_revocation();
     }
+    // The first active sidebar action enters a modal selection loop.
+    // Exercise its source waits and cursor restoration with actual media.
+    for (unsigned language=1;language<=3;++language) {
+        RuntimeHost modal;
+        assert(modal.launch_direct(request,scanner.releases()).accepted());
+        assert(modal.drive_active_native_session().error.empty());
+        assert(modal.begin_deuteros_atari_native());
+        const auto tick=[&] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(25));
+            assert(modal.drive_active_native_session().error.empty());
+            return modal.deuteros_atari_native_snapshot();
+        };
+        for(unsigned n=0;n<100 && modal.deuteros_atari_native_snapshot()->sequence<83;++n)
+            assert(tick());
+        assert(modal.observe_deuteros_atari_mouse_buttons(false,true));
+        assert(tick()->sequence==84);
+        assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+        assert(tick()->sequence==85);
+        assert(modal.observe_deuteros_atari_mouse_buttons(false,true));
+        assert(tick()->sequence==86);
+        assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+        unsigned attempts=0;
+        while(modal.deuteros_atari_native_snapshot()->stop_before_address!=0xb000 && attempts++<769)
+            assert(tick());
+        assert(modal.deuteros_atari_native_snapshot()->stop_before_address==0xb000);
+        assert(tick()->menu_phase==DeuterosAtariMenuPhase::language);
+        assert(modal.observe_deuteros_atari_key(language+1));
+        assert(tick()->menu_phase==DeuterosAtariMenuPhase::disk_prompt);
+        assert(modal.select_deuteros_atari_disk2());
+        assert(modal.observe_deuteros_atari_key(0));
+        assert(modal.observe_deuteros_atari_key(0x1c));
+        attempts=0;
+        while(modal.deuteros_atari_native_snapshot()->stop_before_address!=0x1722a && attempts++<50)
+            assert(tick());
+        assert(modal.deuteros_atari_native_snapshot()->stop_before_address==0x1722a);
+        assert(modal.observe_deuteros_atari_mouse_position(0,16));
+        const auto hovered=tick();
+        assert(hovered && hovered->stop_before_address==0x17236 && hovered->sidebar_text);
+        assert(tick()->stop_before_address==0x1722a);
+        assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+        const auto pressed=tick();
+        assert(pressed && pressed->stop_before_address==0x1c10c
+            && pressed->presentation_revision>hovered->presentation_revision);
+        assert(tick()->stop_before_address==0x1c10c);
+        assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+        assert(tick()->stop_before_address==0x1c110);
+        assert(modal.observe_deuteros_atari_mouse_position(400,96));
+        assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+        assert(tick()->stop_before_address==0x1c12a);
+        const auto confirmed=tick();
+        assert(confirmed && confirmed->stop_before_address==0x18342
+            && confirmed->presentation_revision>pressed->presentation_revision);
+        assert(tick()->stop_before_address==0x1a4f8);
+        modal.begin_source_revocation();
+        modal.finish_source_revocation();
+    }
     return 0;
 }

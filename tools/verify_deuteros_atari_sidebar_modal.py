@@ -1,0 +1,91 @@
+"""Verify the bounded initial Atari sidebar modal with original media."""
+import argparse
+import hashlib,zipfile
+from unicorn import Uc,UC_ARCH_M68K,UC_MODE_BIG_ENDIAN,UC_HOOK_CODE
+from unicorn.m68k_const import *
+from verify_deuteros_atari_vbl_prefix import intro_from_archive
+
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument("disk1")
+p=parser.parse_args().disk1
+intro=intro_from_archive(p)
+with zipfile.ZipFile(p) as z: disk=z.read(z.namelist()[0])
+menu=bytearray()
+for t in range(0x10e00//0x1200,(0x10e00+0x5200+0x11ff)//0x1200):
+    o=((t%80)*2+t//80)*0x1200
+    menu.extend(disk[o:o+0x1200])
+for lang in range(3):
+    c=Uc(UC_ARCH_M68K,UC_MODE_BIG_ENDIAN)
+    c.ctl_set_cpu_model(UC_CPU_M68K_M68000)
+    c.mem_map(0,0x100000); c.mem_write(0xb000,bytes(intro))
+    if lang: c.mem_write(0x144cc,bytes(menu[(lang-1)*0x2880:lang*0x2880]))
+    def put(a,v,n): c.mem_write(a,v.to_bytes(n,'big'))
+    def get(a,n): return int.from_bytes(c.mem_read(a,n),'big')
+    for a,v,n in ((0x178e4,0x144cc,4),(0x17904,0x173d6,4),(0x17908,1,4),
+        (0x16e40,0x71100,4),(0x178f6,0,1),(0x79ffc,0x90000,4)):
+        put(a,v,n)
+    c.reg_write(UC_M68K_REG_SR,0x2700)
+    c.reg_write(UC_M68K_REG_A7,0x79ffc)
+    c.reg_write(UC_M68K_REG_D0,0x153)
+    stop=[0]; trace=[]
+    def hook(m,a,_size,_data):
+        if a==0x17b90: m.reg_write(UC_M68K_REG_PC,0x17b9a)
+        elif a==0x17b86: m.reg_write(UC_M68K_REG_PC,0x17b8c)
+        elif a==0x29fe2 and not stop[0]:
+            sp=m.reg_read(UC_M68K_REG_A7)
+            target=int.from_bytes(m.mem_read(sp,4),'big')
+            m.reg_write(UC_M68K_REG_A7,sp+4); m.reg_write(UC_M68K_REG_PC,target)
+        elif stop[0] and a in (0x1c0d0,0x18e10,0x18adc,0x1be1a,0x1c0ee,0x1c0f6,0x1c10c,0x1c110,0x1c12a,0x1c150,0x1c188,0x1c192,0x18342,0x18bfc,0x16e78,0x1a4f8):
+            trace.append(hex(a))
+            if a in (0x1c10c,0x1c188): m.mem_write(0x17fce,bytes(2))
+            if ((stop[0]==1 and a==0x1c110) or (stop[0]==2 and a==0x1c12a)
+                or (stop[0]==3 and a==0x18342) or (stop[0]==4 and a==0x1a4f8)
+                or a==0x16e78): m.emu_stop()
+    c.hook_add(UC_HOOK_CODE,hook)
+    c.emu_start(0x17b30,0x90000,count=3000000)
+    assert c.reg_read(UC_M68K_REG_PC)==0x90000
+    def call():
+        c.reg_write(UC_M68K_REG_A7,0x79ffc); put(0x79ffc,0x90000,4)
+        c.emu_start(0x1a424,0x90000,count=1000000)
+    for a,v,n in ((0x17fc2,0,2),(0x17fc8,16,2),(0x17fce,0,2),
+        (0x1a3f6,0,4),(0x1a416,0,4),(0x1a422,0,1),(0x2a49a,3,2),
+        (0xb01a,0xb008,4),(0x13e86,1,1),(0x13e88,0,4),(0x13e8c,0,4),
+        (0x17fd3,0,2),(0x17fd6,0x18502,4),(0x2c056,0x71100,4),
+        (0x18888,7,2),(0x18848,0,2),(0x18842,0,2),(0x1884a,0xf690,2),
+        (0x1884c,1,4),(0x1885d,0,1),(0x29f12,0x2a866,4),(0x29f94,0,1),
+        (0x298a6,0,1),(0x298a8,0xf0,2)):
+        put(a,v,n)
+    call(); assert c.reg_read(UC_M68K_REG_PC)==0x90000 and get(0x1a3f6,4)==26
+    put(0x17fce,1,2); stop[0]=1
+    call(); assert c.reg_read(UC_M68K_REG_PC)==0x1c110
+    assert trace[-1]=='0x1c110' and '0x18e10' in trace and '0x18adc' in trace
+    assert get(0x11d54,4)==6000 and get(0x11d58,2)==0
+    assert get(0x18888,2)==1 and get(0x1a402,2)==1 and get(0x17fd4,1)==1
+    assert get(0x1c0ce,2)==7 and get(0x18888,2)==1
+    assert get(0x18842,2)==0 and get(0x18848,2)==0x38
+    assert get(0x1884a,2)==0x3c and get(0x1884c,4)==0x64
+    assert get(0x2807c,2)==0 and get(0x298a8,2)==0xf0
+    for dest,src in ((0x29b52,0x2b1f6),(0x29bf2,0x2b180)):
+        assert c.mem_read(dest,34)==c.mem_read(src+2,34)
+    tile=bytes(c.mem_read(0x71100+64*160+r*160+(col//2)*8+(col&1)+plane*2,1)[0]
+        for r in range(16) for col in range(3) for plane in range(4))
+    assert hashlib.sha256(tile).hexdigest()=="80671d880e162559c3c05515c1a24ade7b75808ad4c808a68242799f3dbef967"
+    stop[0]=2; trace.clear(); put(0x17fce,1,2)
+    c.emu_start(0x1c110,0x90000,count=100000)
+    assert c.reg_read(UC_M68K_REG_PC)==0x1c12a
+    assert trace==["0x1c110","0x1be1a","0x1c12a"]
+    stop[0]=3; trace.clear(); put(0x17fc2,400,2); put(0x17fc8,96,2)
+    c.emu_start(0x1c12a,0x90000,count=100000)
+    assert c.reg_read(UC_M68K_REG_PC)==0x18342
+    assert get(0x18888,2)==7 and get(0x17fc2,2)==74 and get(0x17fc8,2)==96
+    assert get(0x18890,2)==0 and get(0x1884a,2)==0xf690 and get(0x1884c,4)==1
+    assert get(0x18848,2)==0 and get(0x17fd3,2)==0x100
+    tile=bytes(c.mem_read(0x71100+(16+r)*160+(col//2)*8+(col&1)+plane*2,1)[0]
+        for r in range(16) for col in range(3) for plane in range(4))
+    assert hashlib.sha256(tile).hexdigest()=="a5d3c8ce976f25a2eb4d4324a28963d6b59c5490959b3f0ceea6dd6f861c364f"
+    stop[0]=4; trace.clear()
+    c.emu_start(0x18342,0x90000,count=100000)
+    assert c.reg_read(UC_M68K_REG_PC)==0x1a4f8
+    assert (get(0x17fc2,2),get(0x17fc8,2),get(0x17fce,2))==(74,96,1)
+    assert (get(0x17fe4,1),get(0x17fe6,2),get(0x17fd0,2))==(255,2,50)
+    print("Verified sidebar modal for language",lang+1)

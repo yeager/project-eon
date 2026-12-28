@@ -65,6 +65,11 @@ inline void check_millennium_dos_eon_slot_store(std::span<const std::uint8_t> ga
     assert(!staged_slots.commit_staged(2));
     assert(staged_slots.commit_staged(1) && !staged_slots.staged(1));
     assert(staged_slots.find(1) && *staged_slots.find(1) == *bytes && files.read(1) == *bytes);
+    assert(staged_slots.stage(2, game, memory, 0x3000));
+    assert(!staged_slots.stage(0, game, memory, 0x3000));
+    assert(!staged_slots.staged(2) && !staged_slots.commit_staged(2));
+    assert(staged_slots.find(2) && *staged_slots.find(2) == replacement
+        && files.read(2) == replacement);
     {
         std::ofstream foreign(directory / "slot-1.eon-save", std::ios::binary | std::ios::trunc);
         foreign << "unrelated";

@@ -79,6 +79,7 @@ private:
     friend class AtariStartupNumericProjection;
     friend class AtariStartupClockSeedProjection;
     friend class AtariStartupMapToCursorProjection;
+    friend class AtariStartupSidebarModalProjection;
     friend class AtariStartupCursorEnableProjection;
     friend class AtariReloadVblInitialServices;
     friend class AtariReloadVblNextServices;

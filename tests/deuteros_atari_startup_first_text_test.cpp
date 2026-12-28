@@ -13,6 +13,7 @@
 #include "engine/deuteros_atari_startup_clock_seed.hpp"
 #include "engine/deuteros_atari_startup_clock_map.hpp"
 #include "engine/deuteros_atari_startup_map_to_cursor.hpp"
+#include "engine/deuteros_atari_startup_sidebar_modal.hpp"
 #include "engine/deuteros_atari_startup_map_continuation.hpp"
 #include "engine/deuteros_atari_startup_post_resource_prefix.hpp"
 #include "data/zip_archive.hpp"
@@ -404,6 +405,43 @@ int main(int argc,char** argv) {
                 assert(resume && !*resume);
                 assert(!eon::AtariStartupMapToCursorProjection::project_foreground_console_key(pause_case,'C',false));
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(wired,true));
+                auto modal=wired;
+                assert(eon::AtariStartupCursorProjection::project_move(modal,0,16));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(modal));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(modal,true));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(modal,true));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_clock_tick(modal));
+                assert(eon::AtariStartupSidebarModalProjection::enter(modal));
+                assert(!eon::AtariStartupSidebarModalProjection::enter(modal));
+                std::vector<std::uint8_t> highlight;
+                for(unsigned r=0;r<16;++r) for(unsigned col=0;col<3;++col)
+                    for(unsigned plane=0;plane<4;++plane) {
+                        const auto pixel=modal.read(0x71100+(64+r)*160+(col/2)*8+(col&1U)+plane*2,1);
+                        assert(pixel); highlight.push_back((*pixel)[0]);
+                    }
+                assert(eon::to_hex(eon::sha256(highlight))==
+                    "80671d880e162559c3c05515c1a24ade7b75808ad4c808a68242799f3dbef967");
+                assert(!eon::AtariStartupSidebarModalProjection::release(modal));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(modal,false));
+                assert(eon::AtariStartupSidebarModalProjection::release(modal));
+                assert(eon::AtariStartupSidebarModalProjection::position(modal,400,96));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(modal,true));
+                assert(eon::AtariStartupSidebarModalProjection::next_press(modal));
+                assert(eon::AtariStartupSidebarModalProjection::confirm_prefix(modal));
+                const auto selection_state=modal.read(0x18888,2), cursor_state=modal.read(0x17fd3,2);
+                assert(selection_state && (*selection_state)[0]==0 && (*selection_state)[1]==7
+                    && cursor_state && (*cursor_state)[0]==1 && (*cursor_state)[1]==0);
+                highlight.clear();
+                for(unsigned r=0;r<16;++r) for(unsigned col=0;col<3;++col)
+                    for(unsigned plane=0;plane<4;++plane) {
+                        const auto pixel=modal.read(0x71100+(16+r)*160+(col/2)*8+(col&1U)+plane*2,1);
+                        assert(pixel); highlight.push_back((*pixel)[0]);
+                    }
+                assert(eon::to_hex(eon::sha256(highlight))==
+                    "a5d3c8ce976f25a2eb4d4324a28963d6b59c5490959b3f0ceea6dd6f861c364f");
+                assert(eon::AtariStartupSidebarModalProjection::stationary_mouse(modal));
+                const auto mouse_x=modal.read(0x17fc2,2),mouse_y=modal.read(0x17fc8,2);
+                assert(mouse_x && (*mouse_x)[1]==74 && mouse_y && (*mouse_y)[1]==96);
                 assert(!eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(wired,true));
                 auto moved=wired;
                 const auto old_save=moved.read(0x183f8,256);

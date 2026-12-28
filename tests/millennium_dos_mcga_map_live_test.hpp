@@ -324,7 +324,7 @@ static void check_millennium_dos_mcga_map_live(
                     if(!slot || !action) throw std::runtime_error("MCGA file action is not reachable");
                     hover(*slot,action);
                     slot->buttons=1; runtime.set_millennium_dos_mouse_state(*slot);
-                    bool selected_slot=false,restored=false,back=false;
+                    bool selected_slot=false,restored=false,back=false,checked=false;
                     for(unsigned i=0;i<16384 && !back;++i) {
                         drive();
                         const auto c=runtime.millennium_dos_native_process_checkpoint();
@@ -336,7 +336,7 @@ static void check_millennium_dos_mcga_map_live(
                         }
                         restored |= selected_slot && ip==(restore ? 0x74cdU : 0x7455U);
                         back=restored && ip==0x760f && target==0x7610;
-                        if(restore && restored) {
+                        if(restore && restored && !checked) {
                             const auto mem=runtime.native_runtime_memory_checkpoint();
                             if(!mem) throw std::runtime_error("MCGA restored screen lacks owned memory");
                             std::vector<std::optional<std::uint8_t>> aperture(65536), buffer(65536), code(65536);
@@ -359,12 +359,41 @@ static void check_millennium_dos_mcga_map_live(
                             for(unsigned p=0;p<0xbe00;++p)
                                 if(!buffer[offset+p] || aperture[0x2d00+p]!=buffer[offset+p])
                                     throw std::runtime_error("MCGA restored aperture differs from saved screen");
-                            back=true;
+                            checked=true;
                         }
                     }
                     if(!back) throw std::runtime_error("MCGA file action did not return ip="
                         +std::to_string(ip)+" target="+std::to_string(target)
                         +" selected="+std::to_string(selected_slot)+" restore="+std::to_string(restored));
+                    if(restore) {
+                        refresh();
+                        if(!checked || word(0x75a6)!=0x74e4)
+                            throw std::runtime_error("MCGA confirmation list was not installed");
+                        std::optional<MillenniumDosMouseState> no;
+                        unsigned no_action=0;
+                        for(unsigned y=8;y<188 && !no;++y) for(unsigned x=0;x<80 && !no;++x) {
+                            if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                                || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                            const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
+                            if(hit!=rects.end() && word(*hit+6)==0x7500) {
+                                no=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),
+                                    static_cast<std::uint16_t>(y),0};
+                                no_action=bytes[*hit+4].value_or(0);
+                            }
+                        }
+                        if(!no || !no_action) throw std::runtime_error("MCGA confirmation choice is unreachable");
+                        hover(*no,no_action);
+                        no->buttons=1; runtime.set_millennium_dos_mouse_state(*no);
+                        bool chosen=false;
+                        for(unsigned i=0;i<8192 && !chosen;++i) {
+                            drive();
+                            const auto c=runtime.millennium_dos_native_process_checkpoint();
+                            chosen=c && c->post_gx_sequence && c->post_gx_sequence->next_instruction==0x76dc
+                                && c->post_gx_sequence->next_target==0x0bd7 && c->post_gx_sequence->cx==0x7500;
+                        }
+                        no->buttons=0; runtime.set_millennium_dos_mouse_state(*no);
+                        if(!chosen) throw std::runtime_error("MCGA confirmation choice did not dispatch");
+                    }
                 }
             }
             return;
