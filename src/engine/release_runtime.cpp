@@ -147,6 +147,7 @@
 #include "engine/millennium_dos_research_completion.hpp"
 #include "engine/millennium_dos_research_kind_one_production.hpp"
 #include "engine/millennium_dos_research_kind_two.hpp"
+#include "engine/millennium_dos_research_kind_seven.hpp"
 #include "engine/millennium_dos_research_kind_two_return.hpp"
 #include "engine/millennium_dos_research_secondary_clock.hpp"
 #include "engine/millennium_dos_research_kind_one_return.hpp"
@@ -17773,6 +17774,24 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         second = advance_millennium_dos_research_secondary_clock(
                                             *game, memory, prior.generation, prior.game_segment);
                                         if (second.accepted) apply(second.effects);
+                                    }
+                                    if (!second.accepted) {
+                                        const auto kind_seven = plan_millennium_dos_research_kind_seven(
+                                            *game, memory, prior.generation, prior.game_segment);
+                                        if (kind_seven.accepted) {
+                                            apply(kind_seven.effects);
+                                            if (kind_seven.next_instruction == 0x890b) {
+                                                const auto sound = return_millennium_dos_research_completion_sound(
+                                                    *game, memory, kind_seven);
+                                                if (!sound.accepted) { result.error = sound.error; return result; }
+                                                apply(sound.effects);
+                                                const auto dispatch = finish_millennium_dos_research_secondary_dispatch(
+                                                    *game, memory, kind_seven, sound.returned);
+                                                if (!dispatch.accepted) { result.error = dispatch.error; return result; }
+                                                apply(dispatch.effects);
+                                            }
+                                            second = kind_seven;
+                                        }
                                     }
                                     if (!second.accepted) {
                                         const auto kind_zero = plan_millennium_dos_kind_zero_production(

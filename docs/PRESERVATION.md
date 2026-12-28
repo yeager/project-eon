@@ -21857,3 +21857,14 @@ The loaded-hour test also repeats F9 until the secondary project's fraction
 carries into its progress byte. The loaded save owns allocated objects, so the
 ordinary clock return enters the existing object-scan continuation when
 $da27 is nonzero. The test stops at that progress boundary.
+
+Kind 7 completion at $8a9b updates the base byte at +$7e up to 200.
+The bounded test covers the 99-to-100 carry, 199-to-200 increment,
+saturation and altered-code rejection. It uses a test fixture at the
+completion boundary. The original-slot live test establishes secondary
+progress, and has yet to demonstrate this full completion in play.
+
+- Runtime $8846/127 SHA-256 `12312afc84636876c25c8395127df5c53b777cb93ba2d1ca2e0da76f5f6e6ba1`.
+- Runtime $88a5/119 SHA-256 `c701153a2de9d27687591dbe3ca28cf2425b63467574565df923d3a0455ce7cc`.
+- Runtime $891c/16 SHA-256 `9aa4153c01e2b96e9d78b6ac7507ef78c3c3a37284901e928ac08fbe1e40793f`.
+- Runtime $8a9b/17 SHA-256 `fc12e319f10b5ba87b45c6da5aad6f1282db978d3e343bfb8f60c26d39280a68`.

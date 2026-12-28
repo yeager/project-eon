@@ -1,4 +1,5 @@
 #include "engine/millennium_dos_research_completion.hpp"
+#include "engine/millennium_dos_research_kind_seven.hpp"
 #include "engine/millennium_dos_research_kind_one_production.hpp"
 #include "engine/millennium_dos_research_kind_one_return.hpp"
 #include "engine/millennium_dos_object_scan.hpp"
@@ -24,6 +25,44 @@ void test_millennium_dos_research_completion(std::span<const std::uint8_t> game)
         put(cs, at, static_cast<std::uint8_t>(value));
         put(cs, at + 1U, static_cast<std::uint8_t>(value >> 8U));
     };
+    {
+        // The bundled slot selects kind 7 at $00c5. The 99% carry and
+        // saturation are explicit boundary fixtures, not a live save.
+        NativeRuntimeMemory seven;
+        setup = {"test-research-kind-seven-source", true, {}};
+        for (const auto& [start, count] : {std::pair{0x8846U, 0x5fU}, {0x86b6U, 0x11U},
+                 {0x88a5U, 0x77U}, {0x891cU, 0x10U}, {0x8a9bU, 0x11U}})
+            for (unsigned i = 0; i < count; ++i) put(cs, start + i, game[start - 0x100U + i]);
+        constexpr unsigned at = 0x28e0;
+        word(0x1302, 0xc5); word(0x12dc, 100); word(0xda22, 0x12cc); word(0x86b4, 1);
+        put(cs, 0x1300, 0); put(cs, 0x1301, 0); put(cs, 0x1306, 99);
+        put(cs, at, 7); put(cs, at + 6U, 99); put(cs, at + 0x18U, 240); put(cs, at + 0x19U, 100);
+        put(cs, 0x134a, 199); put(cs, 0xdb19, 1); put(cs, 0xdb1a, 2); put(cs, 0xdb1b, 0);
+        assert(seven.apply(setup).accepted);
+        const auto carry = plan_millennium_dos_research_kind_seven(game, seven, 1, cs);
+        assert(carry.accepted && carry.next_instruction == 0x890b && carry.next_target == 0xbcf4);
+        auto success = seven;
+        assert(success.apply(carry.effects).accepted);
+        assert(success.read_dos_owned_byte(cs, at + 6U) == 100);
+        assert(success.read_dos_owned_byte(cs, at + 0x19U) == 84);
+        assert(success.read_dos_owned_byte(cs, 0x134a) == 200);
+        assert(success.read_dos_owned_byte(cs, 0xdb19) == 0x81);
+        assert(success.read_dos_owned_byte(cs, 0xda29) == 3);
+        assert(!plan_millennium_dos_research_kind_seven(game, success, 1, cs).accepted);
+        setup = {"test-research-kind-seven-saturation", true, {}};
+        put(cs, 0x134a, 200);
+        assert(seven.apply(setup).accepted);
+        const auto saturated = plan_millennium_dos_research_kind_seven(game, seven, 1, cs);
+        assert(saturated.accepted && saturated.next_instruction == 0x86e2 && !saturated.next_target);
+        assert(seven.apply(saturated.effects).accepted);
+        assert(seven.read_dos_owned_byte(cs, 0x1300) == 6 && seven.read_dos_owned_byte(cs, 0x1301) == 6);
+        assert(seven.read_dos_owned_byte(cs, at + 6U) == 99);
+        assert(seven.read_dos_owned_byte(cs, 0xdb19) == 1);
+        setup = {"test-research-kind-seven-corrupt", true, {}};
+        put(cs, 0x8a9b, static_cast<std::uint8_t>(game[0x899b] ^ 1U));
+        assert(seven.apply(setup).accepted);
+        assert(!plan_millennium_dos_research_kind_seven(game, seven, 1, cs).accepted);
+    }
     {
         NativeRuntimeMemory assignment_memory;
         setup = {"test-resource-assignment-source", true, {}};
