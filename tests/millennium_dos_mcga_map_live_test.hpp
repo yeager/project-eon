@@ -516,6 +516,42 @@ static void check_millennium_dos_mcga_map_live(
                 if(physical>=0xa2d00 && physical<0xaeb00) restored_screen[physical-0xa2d00]=cell.value;
             }
             assert(restored_screen==source);
+            bool map_ready=false;
+            for(unsigned i=0;i<8192 && !map_ready;++i) {
+                drive();
+                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                if(c && c->post_gx_sequence && c->post_gx_sequence->next_instruction==0x760f) {
+                    refresh(); map_ready=word(0x07e6)==8 && word(0x07e8)==0xbc;
+                }
+            }
+            assert(map_ready);
+            const auto time_again=point_for([&](auto hit){return hit && word(*hit+6)==0x7384;});
+            const auto outside_again=point_for([](auto hit){return !hit;});
+            assert(time_again && outside_again);
+            const auto time_hit=std::ranges::find_if(rects,[&](auto at) {
+                return contains(at,time_again->x/8U,time_again->y);
+            });
+            assert(time_hit!=rects.end());
+            hover(*outside_again,0); hover(*time_again,bytes[*time_hit+4].value());
+            auto second_click=*time_again; second_click.buttons=1;
+            runtime.set_millennium_dos_mouse_state(second_click);
+            bool second_entered=false,second_tick=false,second_return=false;
+            for(unsigned i=0;i<8192 && !second_return;++i) {
+                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                if(c && c->post_gx_sequence) {
+                    const auto& q=*c->post_gx_sequence;
+                    second_entered |= q.map_function_ten && q.next_instruction==0x73cc;
+                    if(q.map_function_ten && q.next_instruction==0x73cc && q.next_target==0x7bcb) {
+                        assert(runtime.deliver_millennium_dos_int1c(generation,++delivery).accepted);
+                        second_tick=true;
+                        second_click.buttons=0; runtime.set_millennium_dos_mouse_state(second_click);
+                    }
+                    second_return=second_entered && !q.map_function_ten && q.next_instruction==0x760f;
+                }
+                if(!second_return) drive();
+            }
+            assert(second_entered && second_tick && second_return);
+            refresh(); assert(bytes[0x283f]==100);
             return;
         }
         const auto hour=point_for([&](auto hit){return hit && word(*hit+6)==0x7339;});
