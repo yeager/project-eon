@@ -1005,6 +1005,9 @@ msgstr "Grazer"
 msgid "Waverider"
 msgstr "Waverider"
 
+msgid "Fighter"
+msgstr "战斗机"
+
 msgid "Carrack"
 msgstr "Carrack"
 
@@ -1330,3 +1333,6 @@ msgstr "空闲"
 
 msgid "Solar generator"
 msgstr "太阳能发电机"
+
+msgid "© 1991 I. R. Bird"
+msgstr "© 1991 I. R. Bird"

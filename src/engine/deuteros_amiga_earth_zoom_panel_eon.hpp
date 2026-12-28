@@ -12,7 +12,7 @@ struct DeuterosAmigaEarthZoomPanelEon {
     std::array<std::uint16_t, 4> bay_labels{};
 };
 
-// The Earth branch has four empty bays. $31b74 falls through $318e2
+// $31b74 falls through $318e2
 // and $319d6 to $31cbc, then $2d53c and $326be. $32460 jumps to
 // $20cee; stop before its actual indirect callback at $20d62.
 [[nodiscard]] inline DeuterosAmigaEarthZoomPanelEon
@@ -42,8 +42,7 @@ project_deuteros_amiga_earth_zoom_panel(const DeuterosAmigaEarthZoomTextEon& tex
         || read(memory, 0x1c482U + 0x9fU * 2U, 2) != control - 0x1c482U
         || read(memory, 0x19d28, 4) != 0x19e04 || read(memory, 0x19e04, 2) != 1
         || read(memory, 0x19e06, 1) != 1 || read(memory, 0x19e08, 1) != 0
-        || read(memory, 0x19d2c, 4) != 0x19e0a || read(memory, 0x19e0a, 4) != 0
-        || read(memory, 0x19e0e, 4) != 0 || read(memory, 0x19d30, 4) != 0x1a376
+        || read(memory, 0x19d2c, 4) != 0x19e0a || read(memory, 0x19d30, 4) != 0x1a376
         || read(memory, 0x1a376, 2) != 0 || read(memory, 0x1a0ae, 1) >= 100
         || read(memory, 0x31870, 1) != 0 || read(memory, 0x31874, 1) != 0
         || read(memory, 0x3186c, 2) != 0x83 || read(memory, 0x1c33a, 1) != 1
@@ -109,24 +108,87 @@ project_deuteros_amiga_earth_zoom_panel(const DeuterosAmigaEarthZoomTextEon& tex
             work[i] = (*fill)[p]; written[i] = true;
         }
     for (const unsigned y : {32U, 60U, 88U, 116U}) put(*tile, 16, 4, 0, y);
-    const auto draw = [&](unsigned y0, std::span<const std::uint8_t> chars) {
+    const auto draw = [&](unsigned y0, std::span<const std::uint8_t> chars, unsigned fg = 0, unsigned bg = 3) {
         for (unsigned col = 0; col < chars.size(); ++col) {
             if (chars[col] < 32 || chars[col] > 126) return false;
             for (unsigned y = 0; y < 8; ++y) for (unsigned p = 0; p < 4; ++p) {
                 const auto bits = (*font)[(chars[col] - 32U) * 8U + y];
                 const auto i = p * 6720U + (y0 + y) * 56U + col;
                 work[i] =
-                    ((*colors)[3U * 8U + p * 2U + 1U] & static_cast<std::uint8_t>(~bits))
-                    | ((*colors)[p * 2U + 1U] & bits);
+                    ((*colors)[bg * 8U + p * 2U + 1U] & static_cast<std::uint8_t>(~bits))
+                    | ((*colors)[fg * 8U + p * 2U + 1U] & bits);
                 written[i] = true;
             }
         }
         return true;
     };
     constexpr std::array<std::uint8_t, 8> blank{' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '};
-    for (const unsigned row : {2U, 9U, 16U, 23U})
-        if (!draw((row + 2U) * 4U, *vacant) || !draw(row * 4U, blank) || !draw((row + 4U) * 4U, blank))
-            return fail("Earth zoom bay text exceeds its admitted geometry");
+    std::array<std::uint16_t, 4> bay_labels{};
+    for (unsigned slot = 0; slot < 4; ++slot) {
+        const unsigned row = 2U + slot * 7U;
+        const auto team = read(memory, 0x19e0aU + slot * 2U, 2);
+        if (!team) return fail("Earth zoom bay is unowned");
+        bay_labels[slot] = *team ? 0x92 : 0x93;
+        if (!*team) {
+            if (!draw((row + 2U) * 4U, *vacant) || !draw(row * 4U, blank) || !draw((row + 4U) * 4U, blank))
+                return fail("Earth zoom bay text exceeds its admitted geometry");
+            continue;
+        }
+        // $31bea/$31c36 and $240ce admit the first two Artisan records.
+        // Other skill branches and names remain separate boundaries.
+        if ((!en && !de) || *team > 2) return fail("Earth zoom occupied bay language or team unsupported");
+        const auto artisan_stream = de ? 0x1cffaU : 0x1cf20U;
+        if (!matches(memory, 0x24082, 0x54,
+                "e6de3e1b1edb93211c54e08719c5417bbad51bf60c28535d82073b3777d66a41"))
+            return fail("Earth zoom occupied name service differs");
+        if (!matches(memory, 0x240ce, 14, "dc95b1e696ac8eeeede405afafd66bf19f6546464e5a466ce98b0a512197b0f1"))
+            return fail("Earth zoom occupied name return differs");
+        if (read(memory, 0x1c482U + 0x92U * 2U, 2) != artisan_stream - 0x1c482U)
+            return fail("Earth zoom occupied label index differs");
+        if (!matches(memory, artisan_stream, de ? 16 : 13, de
+                ? "93f10d7f3d6b7c6191b2c8fcc76217b31d6ba73351e664525d387bf196b555ed"
+                : "fcf149cd749f99fb570280c3ec02ff7d3f5005dd5708df5b6070007f3884d606"))
+            return fail("Earth zoom occupied label differs");
+        const auto record = 0x197c2U + (*team - 1U) * 8U;
+        const auto flags = read(memory, record, 1), name_index = read(memory, record + 1U, 1);
+        const auto value = read(memory, record + 2U, 1);
+        if (!flags || (*flags & 0xc0U) != 0x40U || !name_index || (*name_index != 2 && *name_index != 3)
+            || !value || *value > 200U) return fail("Earth zoom occupied bay record differs");
+        const bool second = *name_index == 3;
+        const auto name_address = second ? 0x40cccU : 0x40cc5U;
+        if (read(memory, 0x40b66U + *name_index * 2U, 2) != name_address - 0x40b66U
+            || !matches(memory, name_address, 7, second
+                ? "6083842237a80f78b09e0f744d96585c671fd4fd6d0aff2273309090e1bb86f8"
+                : "ea18dc118bf0a337edf7875eacb0b132366adade87c2daea245d5234698e997e")
+            || !matches(memory, 0x1fede, 16, "0c83d6d907159b6becdacff3091408f725e8c78da5b53672cb34a7edfb2ab35a")
+            || !matches(memory, 0x1feee, 16, "8f393244625f11de8cb4a7d9c6da6fd905b8a72bc5322f5162c4618fae94ff82"))
+            return fail("Earth zoom occupied bay name differs");
+        const auto packed = memory.read_linear_range(name_address, 7);
+        const auto lower = memory.read_linear_range(0x1fede, 16), upper = memory.read_linear_range(0x1feee, 16);
+        const auto artisan = memory.read_linear_range(artisan_stream + 4U, de ? 12 : 8);
+        if (!packed || !lower || !upper || !artisan) return fail("Earth zoom occupied bay text is unowned");
+        std::array<std::uint8_t, 8> name{};
+        unsigned length = 0; bool alternate = false, terminated = false;
+        for (const auto byte : *packed) {
+            for (const auto nibble : {unsigned(byte >> 4U), unsigned(byte & 15U)}) {
+                if (!nibble) { terminated = true; break; }
+                if (nibble == 1) { alternate = !alternate; continue; }
+                const auto glyph = (alternate ? *upper : *lower)[nibble] - (length ? 0 : 32);
+                if (glyph < 32 || glyph > 126 || length >= name.size()) return fail("Earth zoom name exceeds its row");
+                name[length++] = static_cast<std::uint8_t>(glyph);
+            }
+            if (terminated) break;
+        }
+        std::array<std::uint8_t, 8> digits{' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '};
+        auto n = *value;
+        for (unsigned i = 3; i > 0; --i) {
+            digits[i - 1U] = static_cast<std::uint8_t>('0' + n % 10U);
+            n /= 10U; if (!n) break;
+        }
+        if (!terminated || length != name.size() || !draw(row * 4U, *artisan, 15, 8)
+            || !draw((row + 2U) * 4U, name, 15, 8) || !draw((row + 4U) * 4U, digits, 15, 8))
+            return fail("Earth zoom occupied bay text exceeds its row");
+    }
     const auto composite = [&](const std::vector<std::uint8_t>& image, unsigned width, unsigned height, unsigned y0) {
         const unsigned row = ((width + 3U) / 4U) * 2U;
         put(image, width, height, 28, 0);
@@ -161,12 +223,14 @@ project_deuteros_amiga_earth_zoom_panel(const DeuterosAmigaEarthZoomTextEon& tex
     add(0x410cc, W::word, 6); add(0x410ce, W::word, 40); add(0x4161e, W::word, 116);
     add(0x1faec, W::word, 27); add(0x1f96c, W::longword, 0x1f964);
     add(0x1f970, W::longword, 0x1f904); add(0x1f974, W::longword, 0x26cac);
+    // $325d0 installs the secondary Earth City hit table used by $2263a.
+    add(0x222b6, W::longword, 0x21850);
     add(0x222b2, W::longword, 0x216ec); add(0x22d34, W::word, 6);
     const auto applied = memory.apply(effects);
     if (!applied.accepted) return fail(applied.error);
     out.generation = text.generation; out.host_event_count = text.host_event_count;
     out.stop_before_address = 0x20d62; out.installed_map = 0x216ec; out.installed_callback = 0x20d62;
-    out.bay_labels = {0x93, 0x93, 0x93, 0x93}; out.eon_rendered = out.accepted = true;
+    out.bay_labels = bay_labels; out.eon_rendered = out.accepted = true;
     return out;
 }
 

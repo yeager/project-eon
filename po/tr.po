@@ -1013,6 +1013,9 @@ msgstr "Grazer"
 msgid "Waverider"
 msgstr "Waverider"
 
+msgid "Fighter"
+msgstr "Avcı"
+
 msgid "Carrack"
 msgstr "Carrack"
 
@@ -1341,3 +1344,6 @@ msgstr "MeH"
 
 msgid "Solar generator"
 msgstr "Güneş jeneratörü"
+
+msgid "© 1991 I. R. Bird"
+msgstr "© 1991 I. R. Bird"

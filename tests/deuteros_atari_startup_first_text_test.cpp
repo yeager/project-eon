@@ -3,6 +3,7 @@
 #include "engine/deuteros_atari_reload_vbl_initial_services.hpp"
 #include "engine/deuteros_atari_reload_vbl_next_services.hpp"
 #include "engine/deuteros_atari_startup_vbl_sound.hpp"
+#include "engine/deuteros_atari_startup_vbl_return.hpp"
 #include "engine/deuteros_atari_startup_second_resource.hpp"
 #include "engine/deuteros_atari_startup_score.hpp"
 #include "engine/deuteros_atari_startup_palette.hpp"
@@ -143,6 +144,28 @@ int main(int argc,char** argv) {
         }
         assert(!eon::AtariStartupVblSoundProjection::project(live));
         assert(!eon::AtariStartupFirstTextProjection::project_compressed_pass(live));
+        assert(eon::AtariStartupVblReturnProjection::project(live)==0x18fc6);
+        const auto blink=live.read(0x17fce,4);
+        assert(blink && (*blink)[0]==0 && (*blink)[1]==0
+            && (*blink)[2]==0 && (*blink)[3]==0x19);
+        assert(!eon::AtariStartupVblReturnProjection::project(live));
+        assert(eon::AtariStartupFirstTextProjection::project_compressed_pass(live));
+        auto continued=live;
+        assert(eon::AtariStartupScoreProjection::prepare(continued));
+        assert(eon::AtariStartupSpriteDrawProjection::project(continued));
+        assert(eon::AtariStartupScoreProjection::project(continued));
+        assert(eon::AtariStartupSpriteDrawProjection::project_repeat(continued));
+        const auto continued_palette=eon::AtariStartupPaletteProjection::project(continued);
+        assert(continued_palette);
+        eon::AtariStartupSetpaletteService continued_service;
+        std::array<std::uint16_t,16> continued_colors{};
+        assert(continued_service.request(continued,*continued_palette));
+        assert(continued_service.on_vbl(continued,continued_colors));
+        assert(eon::AtariStartupResource1eProjection::project(continued));
+        assert(eon::AtariStartupSoundPrefixProjection::project(continued));
+        for (const auto input:{0U,0x36U,0x37U})
+            assert(eon::AtariStartupSoundDispatchProjection::project_next(continued,input));
+        assert(eon::AtariStartupSoundDispatchProjection::project_counter(continued));
         auto split=*ram;
         assert(!eon::AtariStartupFirstTextProjection::project_compressed_pass(split));
         const auto first=eon::AtariStartupFirstTextProjection::project_string_pass(split);
@@ -281,6 +304,25 @@ int main(int argc,char** argv) {
             if(clock==12) {
                 assert(mapped && mapped->stop_before_address==0x17224);
                 assert(!eon::AtariStartupClockMapProjection::project_map(wired));
+            } else if(clock==4) {
+                assert(mapped && mapped->stop_before_address==0x17224);
+                const auto foreground=eon::AtariStartupMapToCursorProjection::project_foreground_text(wired);
+                assert(foreground && !foreground->writes.empty());
+                assert(!eon::AtariStartupMapToCursorProjection::project_foreground_text(wired));
+                // Independent source execution at the first delivered VBL.
+                constexpr const char* boards[]={
+                    "85907293d8168ebac8d4b06e52a129c982e603033c57afbbde05e4080319d4ca",
+                    "633289734392118652c9630c2fabc027e90635481acb19b6165e3b7914ab447c",
+                    "3a7a981085c0f30b7e272ceaf5383688bfae16584c4704a7378f6b71ddf32737"};
+                constexpr const char* tiles[]={
+                    "091abd3506b245e36d6c797fecff46484e9d570040e7b25a8912342915969bf9",
+                    "4a895088a97c167c05f8de63eb5b6d8b5cb682268c5ef3d067ccabc7f076f060",
+                    "6aea90fb5259f71e4a437b3d2855f179dff9169ba97aed0593f82e8a71c35eb0"};
+                constexpr std::uint16_t seeds[]={0x7930,0xde1d,0x46be};
+                assert(eon::AtariStartupTestClock::hash(wired,0x13f8c,0x14078)==boards[selection-1]);
+                assert(eon::AtariStartupTestClock::hash(wired,0x140a2,0x14142)==tiles[selection-1]);
+                const auto final_seed=wired.read(0x17064,2);
+                assert(final_seed && ((unsigned((*final_seed)[0])<<8U)|(*final_seed)[1])==seeds[selection-1]);
             } else if(clock==0 || clock==0xfffffffcU) {
                 // No fabricated clock or unowned RNG bytes on failure.
                 assert(!mapped);

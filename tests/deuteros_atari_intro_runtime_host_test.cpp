@@ -1,4 +1,5 @@
 #include "engine/runtime_host.hpp"
+#include "data/zip_archive.hpp"
 #include "platform/game_data.hpp"
 
 #include <algorithm>
@@ -26,6 +27,22 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
                 && r.sha256 == "c6856d0a7ccda925289c60f0675e7aaed616f8a0289c74698e87e1ee11e6c653";
         });
     if (release == scanner.releases().end()) return 77;
+    const auto disk = extract_verified_asset_by_sha256(
+        root / "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip",
+        "a9318feb83ff34b79f5a5ea1e5ffcb45828e4432ac75a859f55c3de97d724c93",
+        "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee");
+    assert(disk);
+    const auto credits = admit_all_game_text_from_source(Game::deuteros, Platform::atari_st,
+        "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", *disk);
+    unsigned credit_count = 0;
+    for (const auto& credit : credits) {
+        if (!credit.id.starts_with("deuteros.atari.start.credit-")) continue;
+        ++credit_count;
+        const auto localized = localize_admitted_game_text(Game::deuteros, Platform::atari_st,
+            credit, "sv", Translator::from_language("sv"));
+        assert(localized.id == credit.id && localized.original_bytes_preserved);
+    }
+    assert(credit_count == 6);
     RuntimeHost host;
     assert(!host.deuteros_atari_native_snapshot());
     assert(!host.begin_deuteros_atari_native());
@@ -204,7 +221,25 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
             && sound_boundary->vbl_projection
             && sound_boundary->vbl_projection->stop_before_address == 0x18a2c);
         const auto input_boundary = tick();
-        assert(input_boundary && input_boundary->stop_before_address == 0x18a2c);
+        assert(input_boundary && input_boundary->stop_before_address == 0x18fc6);
+        const auto compressed = tick();
+        assert(compressed && compressed->stop_before_address == 0x18fd6);
+        const auto score = tick();
+        assert(score && score->stop_before_address == 0x29fe2);
+        const auto palette = tick();
+        assert(palette && palette->stop_before_address == 0x29fe2
+            && palette->startup_palette_delivered);
+        for (const auto address : {0x18eaaU, 0x18f58U, 0x171e4U, 0x26466U}) {
+            const auto next = tick();
+            if (!next || next->stop_before_address != address)
+                std::fprintf(stderr, "Atari startup expected %x, got %x\n", address,
+                    next ? next->stop_before_address : 0U);
+            assert(next && next->stop_before_address == address);
+        }
+        const auto map = tick();
+        assert(map && map->stop_before_address == 0x17224);
+        const auto map_text = tick();
+        assert(map_text && map_text->stop_before_address == 0x1722a);
         right.begin_source_revocation();
         assert(!right.observe_deuteros_atari_key(0) && !right.select_deuteros_atari_disk2());
         right.finish_source_revocation();

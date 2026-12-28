@@ -555,9 +555,14 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         || word_at(0x222b2) != 2 || word_at(0x222b4) != 0x16ec)
         throw std::runtime_error("Deuteros New Shuttle did not return to Earth City");
     const auto earth_surface = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
+    unsigned occupied_bays = 0;
+    for (unsigned slot = 0; slot < 4; ++slot) occupied_bays += word_at(0x19e0aU + slot * 2U) != 0;
     if (!earth_surface || std::ranges::count_if(earth_surface->text_overlays,
-            [](const auto& cell) { return cell.utf8 == "Ledig"; }) != 4)
+            [](const auto& cell) { return cell.utf8 == "Ledig"; }) != 4 - occupied_bays)
         throw std::runtime_error("Deuteros New Shuttle Earth bays lack localized labels");
+    if (std::ranges::count_if(earth_surface->text_overlays,
+            [](const auto& cell) { return cell.utf8 == "Hantverkare"; }) != occupied_bays)
+        throw std::runtime_error("Deuteros New Shuttle occupied bays lack localized labels");
     send(Kind::mouse_button_up, 80, 16);
     send(Kind::mouse_motion, 32, 24);
     const auto hovered_time = host.deuteros_amiga_title_dependency_chain_checkpoint();

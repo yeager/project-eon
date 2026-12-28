@@ -966,6 +966,9 @@ msgstr "Grazer"
 msgid "Waverider"
 msgstr "Waverider"
 
+msgid "Fighter"
+msgstr "लड़ाकू"
+
 msgid "Carrack"
 msgstr "Carrack"
 
@@ -1291,3 +1294,6 @@ msgstr "खाली"
 
 msgid "Solar generator"
 msgstr "सौर जनरेटर"
+
+msgid "© 1991 I. R. Bird"
+msgstr "© 1991 I. R. Bird"

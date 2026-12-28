@@ -85,6 +85,7 @@ private:
     friend class AtariStartupTimerInitialization;
     friend class AtariStartupPreludeSoundProjection;
     friend class AtariStartupVblSoundProjection;
+    friend class AtariStartupVblReturnProjection;
 #ifdef EON_ATARI_RAM_TEST_CLOCK
     friend class AtariStartupTestClock;
 #endif
@@ -166,6 +167,7 @@ private:
     bool startup_sound_counter_projected_ = false;
     bool startup_tail_projected_ = false, startup_score_repeat_projected_ = false;
     bool startup_numeric_projected_ = false;
+    bool startup_foreground_text_projected_ = false;
     bool startup_cursor_projected_ = false;
     bool startup_map_prefix_projected_ = false;
     bool startup_random_seeded_ = false, startup_random_table_prepared_ = false;

@@ -41,6 +41,8 @@ inline void check_deuteros_amiga_earth_zoom_return(std::span<const std::uint8_t>
         {0x1f78e, 0xc8}, {0x1f8ec, 0x80}, {0x1da32, 11}, {0x1c6e6, 2},
         {0x74e32, 451}, {0x41faa + 4 * 0xb9, 4}, {0x41faa + 4 * 0x6e, 4}}}) source(at, size);
     source(0x2f926, 0x1c); source(0x2d3c0, 0x1e); source(0x3fbf8, 0xb8);
+    source(0x24082, 0x5a); source(0x40b66, 10); source(0x40cc5, 14);
+    source(0x1fede, 32); source(0x1cf20, 13);
     source(0x3f752, 1); source(0x3f7be, 2); source(0x3f894, 14);
     const auto number = [&](std::uint32_t at, std::uint32_t value, unsigned size) {
         for (unsigned i = 0; i < size; ++i)
@@ -66,6 +68,7 @@ inline void check_deuteros_amiga_earth_zoom_return(std::span<const std::uint8_t>
     number(0x19e0a, 0, 4); number(0x19e0e, 0, 4); number(0x19d30, 0x1a376, 4);
     number(0x31874, 0, 1); number(0x222aa, 0x20d62, 4);
     number(0x1c482 + 0x93 * 2, 0x1cf2d - 0x1c482, 2);
+    number(0x1c482 + 0x92 * 2, 0x1cf20 - 0x1c482, 2);
     number(0x1c482 + 0x9f * 2, 0x1d002 - 0x1c482, 2);
     require(memory.apply(seed).accepted, "Earth zoom return fixture rejected");
     DeuterosAmigaEarthZoomPixelsEon pixels;
@@ -95,9 +98,29 @@ inline void check_deuteros_amiga_earth_zoom_return(std::span<const std::uint8_t>
     const auto panel = project_deuteros_amiga_earth_zoom_panel(text, graphics, memory);
     require(panel.accepted && panel.stop_before_address == 0x20d62 && panel.installed_map == 0x216ec,
         "Earth zoom panel rejected");
+    require(memory.read_linear_range(0x222b6, 4)
+        == std::optional{std::vector<std::uint8_t>{0, 2, 0x18, 0x50}},
+        "Earth zoom secondary hit table was not installed");
     require(to_hex(sha256(*memory.read_linear_range(display, 0x7d00))) ==
         "9273d216b4897f180dd1b7f45565ac6eb1f676ef9d4c3ebb9fa35569ff9b4bb1",
         "Earth zoom panel display differs");
+    auto occupied = initial;
+    const auto occupied_prefix = project_deuteros_amiga_earth_zoom_return_prefix(pixels, graphics, occupied);
+    const auto occupied_text = project_deuteros_amiga_earth_zoom_text(occupied_prefix, graphics, occupied);
+    require(occupied_text.accepted, "Earth zoom occupied text rejected");
+    require(occupied.apply({"earth-zoom-occupied-fixture", true, {
+        {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x19e0a}, MemoryTransferElementWidth::word,
+            NativeRuntimeByteOrder::big_endian, 1},
+        {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x197c2}, MemoryTransferElementWidth::word,
+            NativeRuntimeByteOrder::big_endian, 0x4102},
+        {3, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x197c4}, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::big_endian, 21}}}).accepted, "Earth zoom occupied fixture rejected");
+    const auto occupied_panel = project_deuteros_amiga_earth_zoom_panel(occupied_text, graphics, occupied);
+    if (!occupied_panel.accepted) throw std::runtime_error(occupied_panel.error);
+    require(occupied_panel.bay_labels == std::array<std::uint16_t, 4>{0x92, 0x93, 0x93, 0x93},
+        "Earth zoom occupied labels differ");
+    require(occupied.read_linear_range(display, 0x7d00) != memory.read_linear_range(display, 0x7d00),
+        "Earth zoom occupied panel did not change");
     auto detached = panel; detached.original_execution_observed = true;
     const auto before = memory.revision();
     require(!advance_deuteros_amiga_earth_zoom_callback_selector(detached, memory).accepted
@@ -126,6 +149,20 @@ inline void check_deuteros_amiga_earth_zoom_return(std::span<const std::uint8_t>
         require(local_prefix.accepted, "Earth zoom localized prefix rejected");
         const auto local_text = project_deuteros_amiga_earth_zoom_text(local_prefix, graphics, localized);
         require(local_text.accepted && local_text.text_key == language.key, "Earth zoom localized text rejected");
+        if (language.source == 0x15c80) {
+            auto occupied = localized;
+            require(occupied.apply({"earth-zoom-german-occupied-fixture", true, {
+                {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x19e0a}, MemoryTransferElementWidth::word,
+                    NativeRuntimeByteOrder::big_endian, 2},
+                {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x197ca}, MemoryTransferElementWidth::word,
+                    NativeRuntimeByteOrder::big_endian, 0x4103},
+                {3, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x197cc}, MemoryTransferElementWidth::byte,
+                    NativeRuntimeByteOrder::big_endian, 21}}}).accepted, "Earth zoom German occupied fixture rejected");
+            const auto occupied_panel = project_deuteros_amiga_earth_zoom_panel(local_text, graphics, occupied);
+            if (!occupied_panel.accepted) throw std::runtime_error(occupied_panel.error);
+            require(occupied_panel.bay_labels == std::array<std::uint16_t, 4>{0x92, 0x93, 0x93, 0x93},
+                "Earth zoom German occupied labels differ");
+        }
         const auto local_panel = project_deuteros_amiga_earth_zoom_panel(local_text, graphics, localized);
         require(local_panel.accepted, "Earth zoom localized panel rejected");
         require(to_hex(sha256(*localized.read_linear_range(display, 0x7d00))) == language.display_hash,

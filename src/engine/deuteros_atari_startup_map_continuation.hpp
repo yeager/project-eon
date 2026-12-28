@@ -26,7 +26,9 @@ public:
         auto next=ram;
         std::size_t count=0;
         const auto random=[&]() -> std::optional<std::uint32_t> {
-            if (++count>8192) return std::nullopt;
+            // Some first-VBL clock/language combinations require more than
+            // 8192 source random calls in a block.
+            if (++count>65536) return std::nullopt;
             const auto result=AtariStartupRandomProjection::step(next,0);
             return result ? std::optional(result->d0) : std::nullopt;
         };

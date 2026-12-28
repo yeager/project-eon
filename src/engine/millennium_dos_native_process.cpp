@@ -3828,7 +3828,10 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                         && ((checkpoint.bulletin_record_phase == 1 && checkpoint.next_instruction == 0x067b
                                 && checkpoint.next_target == 0x05f7 && checkpoint.helper_segment)
                             || (!checkpoint.bulletin_record_phase && checkpoint.next_instruction == 0xbea2
-                                && !checkpoint.next_target))));
+                                && !checkpoint.next_target)
+                            || (!checkpoint.bulletin_record_phase && checkpoint.next_instruction == 0xbea0
+                                && !checkpoint.next_target && !checkpoint.remaining
+                                && !checkpoint.helper_segment && !checkpoint.stream_call_depth))));
         const bool bulletin_row_suffix = prior.next_instruction == 0x067b && prior.next_target == 0x05f7
                     && prior.bulletin_record_phase == 1 && checkpoint.bulletin_record_phase == 2
                     && checkpoint.bulletin_record_row == prior.bulletin_record_row

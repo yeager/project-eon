@@ -1302,6 +1302,9 @@ msgstr ""
 msgid "Waverider"
 msgstr ""
 
+msgid "Fighter"
+msgstr ""
+
 msgid "Carrack"
 msgstr ""
 
@@ -1550,4 +1553,7 @@ msgid "New Shuttle"
 msgstr ""
 
 msgid "Solar generator"
+msgstr ""
+
+msgid "© 1991 I. R. Bird"
 msgstr ""

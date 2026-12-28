@@ -21119,6 +21119,18 @@ the active voices' non-duration-boundary branch. The test checks the ordered
 seven bus writes and the copied voice tables. Audio synthesis, duration
 transitions, input processing and interrupt return remain unowned.
 
+The bounded first VBL now continues from $18a2c through the cursor blink
+words and the callback's RTS at $18a5a. The Eon VBL dispatcher resumes the
+retained foreground at $18fc6, which then runs the compressed text pass.
+The live host test checks this return and the following score boundary.
+The independent 68000 suffix test covers both flag branches and countdown
+expiry using explicit input words. This establishes the bounded callback
+return, with Eon-owned dispatcher scheduling. It does not establish
+historical timing or subsequent input and gameplay.
+
+- Resident [$18a2c,$18a5c), SHA-256 `91cd47a217057a9faeacf974467619ae919181bdcec570402ddae9bc56e136f1`.
+- Resident [$17fce,$17fd2), SHA-256 `1fc244af2b96d0169a177e2559af29e0484744e4b8501d1044d76c9f7b3cf307`.
+
 - Resident [$29fe2,$2a176), SHA-256 173d8abf63354a5be8d0a0b4f00dc18f22acf5a2b25196d0e34d7e693fdb3740.
 - Resident [$2a182,$2a19a), SHA-256 f2b6a0f68dea5e9bde170a33cf7d83b88ef8d5bcdb4bcd4e8b35890c3f858914.
 - Resident [$2a296,$2a322), SHA-256 e06fdc6447edb43fb6bd447269e51e2c3d786b3c52786067fa0a7b7fcc431949.
@@ -21267,6 +21279,22 @@ and bay states remain unverified here.
 - Title stage [$327ac,$327ee), SHA-256 1117832df237f137b1a5be56bfc043f007473db1dde2bca1d0766695d7b67281.
 - Title stage [$324f6,$326c8), SHA-256 598d3dd84496ea4c72b2fe81bf88a73c9c36d37612591be90a83c1336be08d9d.
 - Title stage [$31aec,$31dc8), SHA-256 47fd92187aa6c4bcbd27256a03f39904fb770b566bd2c1c0ca82162db8a8d3fc.
+
+The Earth zoom panel also visits occupied bay words at $19e0a..$19e11.
+The $31bea loop chooses its empty branch only for a zero word. Its
+occupied branch resolves the team record at $197c2 + (team-1)*8,
+selects the Artisan label for flags masked to $40, and calls the indexed
+name and numeric services. The bounded projection admits English and German source
+with the first two team records and the Jackson/Straker packed names.
+Other occupied records and languages remain explicit boundaries. The
+presentation overlay selects each label from its live bay word.
+
+- Title stage [$31bea,$31cbc), SHA-256 `0a3c15673900f9d797857cb88e3da0bbac2eb1292bb9ba58870be359be047090`.
+- Title stage [$31c36,$31c74), SHA-256 `300a822fb2081580fab7c746199e539820342c3b831720c73cd809d63b446003`.
+- Title stage [$24082,$240dc), SHA-256 `79c8313ff8d48d56cd3322b1663b667b5cf0aa8f620944e1f850b7c0908fd90a`.
+- Title stage [$1cf20,$1cf2d), SHA-256 `fcf149cd749f99fb570280c3ec02ff7d3f5005dd5708df5b6070007f3884d606`.
+- Selected German workspace [$1cffa,$1d00a), SHA-256 `93f10d7f3d6b7c6191b2c8fcc76217b31d6ba73351e664525d387bf196b555ed`.
+- Title stage [$40b6a,$40b6e), SHA-256 `15c2229450e3827893ad35ec96e8db772aaca340f41b11a0a9e49837b76cf731`.
 - Disk 1 ADF English labels at 0x77f24, 0x77f31, 0x780d4 and German labels at 0x167fc, 0x1680d, 0x169c9 are mapped separately for presentation.
 
 The F3 nonempty queue saves the EGA screen and draws table rows $16
@@ -21916,3 +21944,50 @@ French completed and shuttle project details remain outside this admission.
 - French Research detail stream at runtime $1ce2d, 0x2d bytes, SHA-256 `7f05c522282345c7154a47f82a89be3b1a5d3179e9e26e50057ef591c7493d29`.
 - French item 5 at ADF $13b2e, 13 bytes plus terminator, SHA-256 `a96039d24a0134a6c99ab9def6f1d7a3b5409a51c65208c8d415be314a583398`.
 - French item 6 at ADF $13b3c, 22 bytes plus terminator, SHA-256 `29b9f2b4b5b52c0029d7471d87ba1d2bb6d8104d8302630deb3690f63881b067`.
+
+The Atari first VBL returns from $18a2c to the retained foreground at
+$18fc6. The bounded startup then reaches $26466 with the source clock at
+4 under Eon's first-VBL scheduling policy. The map generator reaches
+$17224 for all three languages. The French path needs more than 8192
+random calls in one block. The per-block safety bound is 65536.
+The original-media test compares board, tile and seed results with
+independent 68000 execution in `tools/verify_deuteros_atari_first_vbl_map.py`.
+The $17224 call to $17b18 uses index 5 from the preceding comparison.
+The bounded text step updates the owned screen bytes and text registers
+through $1722a for all three languages. The six-byte call at $17224 has
+SHA-256 `670af3e6b94a3bcfbb0358cce81529fecf3cef51cca202d721900dadeb073191`.
+The following graphics services and interactive map input remain unverified.
+
+The loaded Millennium EGA kind-seven completion can display and dismiss
+the busy bulletin. Its nested $1a stream resolves the solar generator
+and Mark suffix through the indexed name table. The $ff0a far stream
+uses the owned pointer and the conditional second call at $be97.
+The live original-slot test checks the rendered labels and return to the
+map. Complex MCGA rows and other unproven streams remain outside this
+admission.
+
+- EXE offsets $bd3c/0x73 SHA-256 `113bcfbf6e215b89f3a161ebf3902c2b25c3e4e04861d6c93f33c0b1d890bfe3`.
+- EXE offsets $566/0x1c, $4f7/0x1b and $6bd/0x19 SHA-256 `8dc7586f3809a14f3ed6acd601cd42486841adb9d9cb09d3e9b1ed727329e485`, `a9207fe179c81b61b1d5a23f67d3daa04144444f3c3bd25c9af3290113515466` and `709c8ff973e28a29f4244350b16b692f8d7630a5d003fd57f0aa79357a49bc76`.
+- BIN offsets $669/9, $67b/9 and $684/9 SHA-256 `b48c6c915850aee5fa8754a2f4fe650ec20867c3d29b2d5129d57e0b88412637`, `1c40df15d97cfe67031609e5707af67167944f70072a5f091eab17de5139f952` and `970d0fca722c1eedb6bfb7bbe4143b984ae28f7a67bdc9156047ce3f12a4af33`.
+- BIN offsets $65c/9 and $5de/9 SHA-256 `624f52c97bf34b76634d037250dab3187e0f463008739c72871193384af79e05` and `18704020f3af93011f2cdf1ed3eaa1452550415155205ab1dc0dc24ad61ca5d5`.
+
+The French Amiga Research turn admits the first and subsequent glyphs
+from the selected French stream at $1caf8, SHA-256
+`1923d07a55c3b51386b28eb992b6ea36ac255ef92c6cadf21754ca0ab7c4f6a7`.
+After the second Research release, the live host test selects Time through
+department identity $1a, index 1 and target $23f60. It checks release,
+press and selector resumption with the French status overlay.
+
+The Earth City panel also installs the secondary hit table at $222b6.
+At native coordinates (176,22), the $216ec descriptor redirects through
+that table to $21850, slot 3, selector $f4/$56 and target $332f4.
+The bounded test covers changed and unchanged selector identities.
+The actual $332f4 action remains a separate boundary.
+
+- Earth descriptor $216ec/38 SHA-256 `61e2add25a54dff564a6ab8d8154ee55afca153f8ea16995f3132e408cbf7476`.
+- Secondary table $21850/74 SHA-256 `ac1edece119b2559f08dbfa6d9183a6cbb3105d7f7f1395929c68ccf26da5e5e`.
+- Selector table $21408/4 SHA-256 `58b1c52534e68d00d89a8b36363d6ae00cee84cfb26223aad0a7d5fad3a1058f`.
+
+The Atari index-5 credit stream has separate English, French and German
+source identities. The credit and language labels are registered for
+localization. The presentation overlay for these labels remains pending.

@@ -166,6 +166,51 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance(
         if (hit.next_pc == 0x225ce) {
             const auto pointer = read_long(memory, 0x222b2);
             const auto mode = read_word(memory, 0x3f77e);
+            // Earth City slot 2 redirects through $222b6 at $2263a.
+            // The secondary table's slot 3 selects the $f4/$56 action.
+            if (pointer == std::optional<std::uint32_t>{0x216ec} && mode
+                && read_long(memory, 0x222b6) == std::optional<std::uint32_t>{0x21850}
+                && *x >= 160 && *x < 208 && *y >= 16 && *y < 32
+                && stage_span_matches(original_stage_bytes, 0x216ec, 38,
+                    "61e2add25a54dff564a6ab8d8154ee55afca153f8ea16995f3132e408cbf7476")
+                && stage_memory_matches(original_stage_bytes, 0x216ec, 38, memory)
+                && stage_span_matches(original_stage_bytes, 0x21850, 74,
+                    "ac1edece119b2559f08dbfa6d9183a6cbb3105d7f7f1395929c68ccf26da5e5e")
+                && stage_memory_matches(original_stage_bytes, 0x21850, 74, memory)
+                && stage_span_matches(original_stage_bytes, 0x21408, 4,
+                    "58b1c52534e68d00d89a8b36363d6ae00cee84cfb26223aad0a7d5fad3a1058f")
+                && stage_memory_matches(original_stage_bytes, 0x21408, 4, memory)) {
+                DeuterosAmigaTitleHitSelectionOutcome outcome;
+                outcome.sequence = sequence;
+                outcome.branch = DeuterosAmigaTitleHitMapBranch::lower;
+                outcome.mouse_x = *x; outcome.mouse_y = *y;
+                outcome.previous_selector_identity = *previous_identity;
+                outcome.map_slot = 3; outcome.map_slot_valid = true;
+                outcome.selector_index = 0x56; outcome.selector_identity = 0xf4;
+                outcome.dispatch_target = 0x332f4;
+                outcome.selector_changed = *previous_identity != 0xf4;
+                outcome.cursor_mode_write_instruction_address = 0x225d4;
+                outcome.map_slot_write_instruction_address = 0x22624;
+                outcome.selector_index_write_instruction_address = 0x2264c;
+                if (outcome.selector_changed) outcome.selector_identity_write_instruction_address = 0x2265e;
+                outcome.stop_before_address = outcome.selector_changed ? 0x22484 : 0x2265c;
+                NativeRuntimeEffectBatch effects{"deuteros-earth-secondary-hit-"
+                    + std::to_string(generation_) + "-" + std::to_string(sequence), true, {}};
+                const auto add = [&effects](std::uint32_t address, MemoryTransferElementWidth width,
+                                          std::uint32_t value) {
+                    effects.effects.push_back({effects.effects.size() + 1U,
+                        {NativeRuntimeAddressSpace::linear, std::nullopt, address}, width,
+                        NativeRuntimeByteOrder::big_endian, value});
+                };
+                using W = MemoryTransferElementWidth;
+                add(0x20a13, W::byte, 0); add(0x3f77c, W::word, *mode);
+                add(0x222a0, W::word, 3); add(0x2229e, W::word, 0x56);
+                if (outcome.selector_changed) add(0x22292, W::longword, 0xf4);
+                const auto applied = memory.apply(effects);
+                if (!applied.accepted) return reject(applied.error);
+                last_sequence_ = sequence; last_selection_outcome_ = outcome;
+                return {true, {}, outcome};
+            }
             if (!pointer || *pointer != 0 || !mode)
                 return reject("Deuteros title descriptor pointer is nonzero or mode is unowned");
             null_descriptor_mode = mode;

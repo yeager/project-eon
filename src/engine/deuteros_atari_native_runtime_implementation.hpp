@@ -24,6 +24,7 @@
 #include "engine/deuteros_atari_reload_vbl_initial_services.hpp"
 #include "engine/deuteros_atari_reload_vbl_next_services.hpp"
 #include "engine/deuteros_atari_startup_vbl_sound.hpp"
+#include "engine/deuteros_atari_startup_vbl_return.hpp"
 #include "engine/deuteros_atari_startup_first_text.hpp"
 #include "engine/deuteros_atari_startup_second_resource.hpp"
 #include "engine/deuteros_atari_startup_score.hpp"
@@ -362,6 +363,26 @@ bool DeuterosAtariNativeRuntime::advance() {
             return true;
         }
         if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && snapshot_->vbl_projection
+            && snapshot_->stop_before_address == 0x18a2c) {
+            auto next = *state_->reload_ram;
+            const auto resumed = AtariStartupVblReturnProjection::project(next);
+            if (!resumed || *resumed != snapshot_->vbl_projection->foreground_resume_address) return false;
+            state_->reload_ram = std::move(next);
+            snapshot_->stop_before_address = *resumed;
+            snapshot_->vbl_projection->stop_before_address = *resumed;
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && snapshot_->vbl_projection
+            && snapshot_->stop_before_address == 0x18fc6) {
+            auto next = *state_->reload_ram;
+            if (!AtariStartupFirstTextProjection::project_compressed_pass(next)) return false;
+            state_->reload_ram = std::move(next);
+            snapshot_->stop_before_address = 0x18fd6;
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
             && state_->reload_ram && snapshot_->stop_before_address == 0x18fd6) {
             auto next = *state_->reload_ram;
             auto service = state_->startup_setpalette;
@@ -445,6 +466,14 @@ bool DeuterosAtariNativeRuntime::advance() {
             }
             state_->reload_ram = std::move(next);
             snapshot_->stop_before_address = cursor->stop_before_address;
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && snapshot_->stop_before_address == 0x17224) {
+            auto next=*state_->reload_ram;
+            if (!AtariStartupMapToCursorProjection::project_foreground_text(next)) return false;
+            state_->reload_ram=std::move(next);
+            snapshot_->stop_before_address=0x1722a;
             return true;
         }
         return false;

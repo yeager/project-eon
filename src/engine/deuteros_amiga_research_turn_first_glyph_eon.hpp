@@ -24,6 +24,7 @@ struct DeuterosResearchTurnFirstGlyphEon {
     const auto reject = [&result](std::string error) { result.error = std::move(error); return result; };
     const auto language = read(memory, 0x1c5da, 2);
     const bool german = language == 0x0d22;
+    const bool french = language == 0x0d0c;
     if (!entry.accepted || entry.original_execution_observed || entry.status_pointer != 0x19dfc
         || !position.accepted || position.original_execution_observed || position.stop_before_address != 0x252ea
         || !color.accepted || color.original_execution_observed || color.stop_before_address != 0x252f4
@@ -34,7 +35,7 @@ struct DeuterosResearchTurnFirstGlyphEon {
         || read(memory, 0x1f970, 4) != color.background || read(memory, 0x1f96c, 4) != color.foreground
         || read(memory, 0x1f974, 4) != position.cursor || read(memory, 0x1f168, 4) != graphics.display_base
         || !graphics.generation || graphics.display_byte_count != 0x7d00
-        || (language != 0x0c33 && !german)
+        || (language != 0x0c33 && !german && !french)
         || !matches(memory, 0x252f4, 0x40, "cb2f39592ba4713063df05a7e96cd1fc9470346f5f3ecda27c97545407e67458")
         || !matches(memory, 0x1fb9a, 0x18, "173ecec3e880b6b6d9022567622548e25629dd23d671f6f8f9e46fe700edcbbb")
         || !matches(memory, 0x1fa00, 0x12, "9f647b677590d35a9302198a015e7145f03ce561a89eacdcfea24360aa40567c")
@@ -46,8 +47,9 @@ struct DeuterosResearchTurnFirstGlyphEon {
     const auto table_word = read(memory, 0x1c516, 2);
     if (!table_word) return reject("Deuteros Research glyph table is unowned");
     const auto target = static_cast<std::int64_t>(0x1c482) + static_cast<std::int16_t>(*table_word);
-    const std::uint32_t stream = german ? 0x1caf3U : 0x1cab0U;
-    if (target != stream || !matches(memory, stream, german ? 6U : 8U, german
+    const std::uint32_t stream = french ? 0x1caf8U : german ? 0x1caf3U : 0x1cab0U;
+    if (target != stream || !matches(memory, stream, (german || french) ? 6U : 8U, french
+        ? "1923d07a55c3b51386b28eb992b6ea36ac255ef92c6cadf21754ca0ab7c4f6a7" : german
         ? "b3e03e4d213aa524b60f8e06e58afbc8b8fde8f04e9e1b56eaac845824f8fa43"
         : "660b9f53eff81bb17051d3f9ca222391e178a0cb344bdc14ca2f22488c65ae10"))
         return reject("Deuteros Research glyph stream differs");
@@ -84,7 +86,8 @@ struct DeuterosResearchTurnFirstGlyphEon {
     result.stream = stream; result.next_stream = stream + 1U; result.glyph = *glyph;
     result.cursor = position.cursor; result.cursor_after = position.cursor + 1U;
     result.stop_before_address = 0x1fac6;
-    result.text_key = german ? "deuteros.amiga.production.status-none-german" : "deuteros.amiga.production.status-none";
+    result.text_key = french ? "deuteros.amiga.production.status-none-french"
+        : german ? "deuteros.amiga.production.status-none-german" : "deuteros.amiga.production.status-none";
     result.accepted = true;
     return result;
 }

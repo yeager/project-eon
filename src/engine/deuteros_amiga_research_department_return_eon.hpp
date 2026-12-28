@@ -37,7 +37,7 @@ advance_deuteros_research_department_return(const DeuterosAmigaInputDeviceEonHos
         const auto tested = ((*old_x - 548U) / 32U) * 16U + (*old_y - 26U) / 8U;
         empty_grid = tested < 32 && read(memory, 0x19e54U + tested * 0x28U + 2U, 1) == 0;
     }
-    const bool department = (identity == 4 && index == 7) || (identity == 31 && index == 6)
+    const bool department = (identity == 26 && index == 1) || (identity == 4 && index == 7) || (identity == 31 && index == 6)
         || (identity == 13 && index == 9) || (identity == 10 && index == 15)
         || (identity == 12 && index == 16);
     // A previous title-map miss has its own receipt. A miss can leave the
@@ -81,7 +81,8 @@ advance_deuteros_research_department_return(const DeuterosAmigaInputDeviceEonHos
     const auto selected = next_hit.advance(next_hit.last_sequence() + 1U, 0x223f0, profile, stage, destination, next);
     if (!selected.accepted || !selected.outcome) return reject(selected.error);
     const auto& s = *selected.outcome;
-    const bool admitted = (s.selector_identity == 4 && s.selector_index == 7 && s.dispatch_target == 0x20cfe)
+    const bool admitted = (s.selector_identity == 26 && s.selector_index == 1 && s.dispatch_target == 0x23f60)
+        || (s.selector_identity == 4 && s.selector_index == 7 && s.dispatch_target == 0x20cfe)
         || (s.selector_identity == 31 && s.selector_index == 6 && s.dispatch_target == 0x39632)
         || (s.selector_identity == 13 && s.selector_index == 9 && s.dispatch_target == 0x25128)
         || (s.selector_identity == 10 && s.selector_index == 15 && s.dispatch_target == 0x242d0)

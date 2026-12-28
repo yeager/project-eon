@@ -1942,6 +1942,37 @@ int test_deuteros_amiga_title_hit_selection(const std::filesystem::path& root) {
             && lower.outcome->caller_indirect_call_address == 0x2238e);
     }
 
+    // $216ec slot 2 redirects to $21850 through the $222b6 value installed
+    // by $325d0. Its slot 3 selects $f4/$56.
+    {
+        auto memory = seed_memory(true);
+        eon::NativeRuntimeEffectBatch source{"deuteros-earth-secondary-source", true, {}};
+        for (const auto& [address, size] : std::array<std::pair<std::uint32_t, unsigned>, 3>{{
+                {0x216ec, 38}, {0x21850, 74}, {0x21408, 4}}}) {
+            for (unsigned i = 0; i < size; ++i) {
+                source.effects.push_back({source.effects.size() + 1U,
+                    {eon::NativeRuntimeAddressSpace::linear, std::nullopt, address + i},
+                    eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::big_endian,
+                    stage[address + i - plan.title_stage.destination]});
+            }
+        }
+        assert(memory.apply(source).accepted);
+        assert(set_word(memory, "earth-secondary-x", 0x1ffc8, 176).accepted);
+        assert(set_word(memory, "earth-secondary-y", 0x1ffce, 22).accepted);
+        assert(set_word(memory, "earth-secondary-pointer-hi", 0x222b2, 2).accepted);
+        assert(set_word(memory, "earth-secondary-pointer-lo", 0x222b4, 0x16ec).accepted);
+        assert(set_word(memory, "earth-secondary-redirect-hi", 0x222b6, 2).accepted);
+        assert(set_word(memory, "earth-secondary-redirect-lo", 0x222b8, 0x1850).accepted);
+        assert(set_word(memory, "earth-secondary-mode", 0x3f77e, 3).accepted);
+        eon::DeuterosAmigaTitleHitSelectionEonCompatibilityService service(17);
+        const auto result = service.advance(1, 0x223f0, profile, stage, plan.title_stage.destination, memory);
+        assert(result.accepted && result.outcome && result.outcome->map_slot == 3
+            && result.outcome->selector_index == 0x56 && result.outcome->selector_identity == 0xf4
+            && result.outcome->dispatch_target == 0x332f4 && result.outcome->stop_before_address == 0x22484
+            && read_word(memory, 0x222a0) == 3 && read_word(memory, 0x2229e) == 0x56
+            && read_long(memory, 0x22292) == 0xf4 && read_word(memory, 0x3f77c) == 3);
+    }
+
     // Isolated owned-state fixture for the null descriptor branch. This does
     // not assert that the original title initializes the pointer to zero.
     {
@@ -5764,7 +5795,7 @@ int main(int argc, char** argv) {
         && english_dos_runtime->sound_blaster_driver && english_dos_runtime->covox_driver);
     assert(english_dos_runtime->static_game_data->celestial_labels.size() == 41);
     assert(english_dos_runtime->static_game_data->celestial_labels[4].text == "Earth ");
-    assert(english_dos_runtime->admitted_game_text.size() == 201);
+    assert(english_dos_runtime->admitted_game_text.size() == 202);
     for (const std::string_view month : {"jan", "feb", "mar", "apr", "may", "jun",
              "jul", "aug", "sep", "oct", "nov", "dec"}) {
         const auto id = "millennium.dos.file-panel." + std::string(month);

@@ -2865,14 +2865,32 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                         refresh_map();
                         if (bytes[0x134a] != 1 || !(bytes[0xdb19].value_or(0) & 0x80)
                             || bytes[0x1306] != 100) throw std::runtime_error("Loaded kind-seven completion differs");
-                        bool returned = false, bulletin = false;
-                        for (unsigned step = 0; step < 8192 && !returned && !bulletin; ++step) {
+                        bool returned = false, bulletin = false, acknowledged = false, rendered = false;
+                        for (unsigned step = 0; step < 32768 && !returned; ++step) {
                             const auto q = drive_map();
                             returned = q.next_instruction == 0x760f && q.next_target == 0x7610;
-                            bulletin = q.busy_bulletin_active && q.next_instruction == 0xbe3c;
+                            bulletin |= q.busy_bulletin_active && q.next_instruction == 0xbe3c;
+                            if (q.busy_bulletin_active && q.next_instruction == 0x73f4
+                                && q.busy_bulletin_wait_phase == 2 && !acknowledged) {
+                                const auto view = ega_runtime.millennium_dos_f4_label_presentation();
+                                if (view) {
+                                    bool solar = false, orbit = false, research = false;
+                                    for (const auto& cell : view->selected_text) {
+                                        solar |= cell.complete && cell.text.id == "millennium.dos.solar-generator.name";
+                                        orbit |= cell.complete && cell.text.id == "millennium.dos.f5.orbit-achieved";
+                                        research |= cell.complete && cell.text.id == "millennium.dos.f5.research-complete";
+                                    }
+                                    rendered = solar && orbit && research;
+                                }
+                                blank->buttons = 1; ega_runtime.set_millennium_dos_mouse_state(*blank);
+                            }
+                            if (q.busy_bulletin_active && q.next_instruction == 0x73fe) {
+                                acknowledged = true;
+                                blank->buttons = 0; ega_runtime.set_millennium_dos_mouse_state(*blank);
+                            }
                         }
-                        if (!returned && !bulletin)
-                            throw std::runtime_error("Completed research did not reach map or busy bulletin");
+                        if (!returned || !bulletin || !rendered || !acknowledged)
+                            throw std::runtime_error("Completed research did not display and dismiss its busy bulletin");
                         refresh_map();
                         if (bytes[record + 6U] != 100 || bytes[0x1306] != 100 || bytes[0x134a] != 1)
                             throw std::runtime_error("Completed research changed on return to map");

@@ -186,6 +186,52 @@
 #include <utility>
 #include <vector>
 
+static void test_french_time_after_research(eon::RuntimeHost& host, const eon::Translator& translator) {
+    using Kind = eon::DeuterosAmigaInputDeviceEonHostEventKind;
+    {
+        const auto state = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!state || !state->native_research_action_return || !state->native_research_input_wait
+            || state->native_research_input_wait->waiting_for_release
+            || state->native_research_input_wait->stop_before_address != 0x223f0)
+            throw std::runtime_error("French Research second release gate: action="
+                + std::to_string(state && state->native_research_action_return.has_value()) + " wait="
+                + std::to_string(state && state->native_research_input_wait
+                    ? state->native_research_input_wait->stop_before_address : 0));
+    }
+    const auto motion = host.observe_deuteros_amiga_sdl_input_event({Kind::mouse_motion,
+        0, 0, 0, 8, 18, false});
+    const auto click = host.observe_deuteros_amiga_sdl_input_event({Kind::mouse_button_down,
+        0, 1, 0x4000, 8, 18, false});
+    const auto time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!motion.accepted || motion.title_hit_selection_boundary
+        || !click.accepted || click.title_hit_selection_boundary || !time || !time->native_callback_action_wait)
+        throw std::runtime_error(std::string("French Time after Research: ")
+            + "motion=" + motion.title_hit_selection_boundary.value_or(motion.error)
+            + " click=" + click.title_hit_selection_boundary.value_or(click.error));
+    const auto release = host.observe_deuteros_amiga_sdl_input_event({Kind::mouse_button_up,
+        0, 1, 0, 8, 18, false});
+    const auto press = host.observe_deuteros_amiga_sdl_input_event({Kind::mouse_button_down,
+        0, 1, 0x4000, 8, 18, false});
+    if (!release.accepted || release.title_hit_selection_boundary || !press.accepted || press.title_hit_selection_boundary)
+        throw std::runtime_error("French Time repeated action: "
+            + press.title_hit_selection_boundary.value_or(press.error));
+    const auto final_release = host.observe_deuteros_amiga_sdl_input_event({Kind::mouse_button_up,
+        0, 1, 0, 8, 18, false});
+    if (!final_release.accepted || final_release.title_hit_selection_boundary)
+        throw std::runtime_error("French Time final release: "
+            + final_release.title_hit_selection_boundary.value_or(final_release.error));
+    const auto timed = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!timed || !timed->native_callback_action_resume || !timed->native_callback_action_input_return
+        || !timed->native_callback_action_input_return->selector_resumed
+        || (timed->native_callback_action_return && (!timed->native_callback_action_label
+            || !timed->native_callback_action_label->text_key.ends_with("-french"))))
+        throw std::runtime_error("French Time return after Research is missing");
+    const auto surface = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
+    if (!surface || !std::ranges::any_of(surface->text_overlays, [&](const auto& text) {
+        return text.utf8 == translator.translate("None");
+    })) throw std::runtime_error("French Time Research status overlay is missing");
+}
+
 static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& root, const bool english_only,
     const bool training_only = false, const bool research_only = false, const bool production_only = false,
     const bool slot_six_only = false, const bool time_button_only = false, const bool continuous_only = false,
@@ -3016,6 +3062,13 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
                 assert(next_presentation && std::ranges::any_of(next_presentation->text_overlays, [&](const auto& text) {
                     return text.utf8 == translator.translate("Hydrogen Methanol Fuel");
                 }));
+                const auto second_release = host.observe_deuteros_amiga_sdl_input_event({
+                    eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_up,
+                    0, 1, 0, 266, 52, false});
+                if (!second_release.accepted || second_release.title_hit_selection_boundary)
+                    throw std::runtime_error("French Research second release: "
+                        + second_release.title_hit_selection_boundary.value_or(second_release.error));
+                test_french_time_after_research(host, translator);
             }
             return 0;
         }

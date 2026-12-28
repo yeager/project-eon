@@ -22,8 +22,10 @@ namespace deuteros_research_turn_glyph_detail {
     const auto reject = [&result](std::string error) { result.error = std::move(error); return result; };
     const auto language = read(memory, 0x1c5da, 2);
     const bool german = language == 0x0d22;
-    const std::uint32_t source = german ? 0x1caf3U : 0x1cab0U, size = german ? 5U : 8U;
-    if ((language != 0x0c33 && !german) || stream != source || next_stream <= source
+    const bool french = language == 0x0d0c;
+    const std::uint32_t source = french ? 0x1caf8U : german ? 0x1caf3U : 0x1cab0U;
+    const std::uint32_t size = (german || french) ? 5U : 8U;
+    if ((language != 0x0c33 && !german && !french) || stream != source || next_stream <= source
         || next_stream > source + size || stop != 0x1fac6 || !graphics.generation
         || graphics.display_byte_count != 0x7d00
         || static_cast<std::uint64_t>(graphics.display_base) + 0x7d00U > 0x1000000U
@@ -32,7 +34,8 @@ namespace deuteros_research_turn_glyph_detail {
         || read(memory, 0x1f98c, 1) != 0 || read(memory, 0x1f98e, 1) != 0
         || read(memory, 0x1f99c, 4) != 0x1f46e || read(memory, 0x1f9a0, 4) != 1
         || read(memory, 0x1f970, 4) != 0x1f8ec || read(memory, 0x1f96c, 4) != 0x1f964
-        || !matches(memory, source, size + 1U, german
+        || !matches(memory, source, size + 1U, french
+            ? "1923d07a55c3b51386b28eb992b6ea36ac255ef92c6cadf21754ca0ab7c4f6a7" : german
             ? "b3e03e4d213aa524b60f8e06e58afbc8b8fde8f04e9e1b56eaac845824f8fa43"
             : "559e443c79aaffcfa4fdc6bf3623dd5eb69ab0153896533511de9638e3dee985")
         || !matches(memory, 0x1fa00, 0xbc, "d352d7f90052423ad8792cf2d0a5c849d1d830c10f1bbb7df9ce7e2c46467874")
@@ -47,7 +50,8 @@ namespace deuteros_research_turn_glyph_detail {
         return reject("Deuteros Research glyph continuation byte is unsupported");
     result.stream = source; result.next_stream = next_stream + 1U; result.glyph = *glyph;
     result.cursor = result.cursor_after = cursor_after;
-    result.text_key = german ? "deuteros.amiga.production.status-none-german" : "deuteros.amiga.production.status-none";
+    result.text_key = french ? "deuteros.amiga.production.status-none-french"
+        : german ? "deuteros.amiga.production.status-none-german" : "deuteros.amiga.production.status-none";
     if (!*glyph) {
         result.terminated = result.accepted = true;
         result.stop_before_address = 0x1fa26;

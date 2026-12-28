@@ -88,7 +88,7 @@ for _language in INTENTIONALLY_IDENTICAL_TRANSLATIONS:
     INTENTIONALLY_IDENTICAL_TRANSLATIONS[_language].add("MeH")
 # Model designations retain the source's spelling in every language.
 MODEL_DESIGNATIONS = {"MkI", "MkI0", *(f"Mk{i}" for i in range(2, 10))}
-PERSONAL_NAMES = {"Jackson", "Straker"}
+PERSONAL_NAMES = {"Jackson", "Straker", "© 1991 I. R. Bird"}
 for _language in {"de", "es", "pt_BR", "sv"}:
     # Material is the standard spelling in these catalogues.
     INTENTIONALLY_IDENTICAL_TRANSLATIONS[_language].add("Material")
@@ -208,8 +208,8 @@ class CatalogTests(unittest.TestCase):
     def test_game_text_map_covers_both_original_celestial_tables(self) -> None:
         document = json.loads((ROOT / "docs" / "game-text-map.json").read_text(encoding="utf-8"))
         entries = document["entries"]
-        self.assertEqual(len(entries), 412)
-        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 263)
+        self.assertEqual(len(entries), 419)
+        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 265)
         solar = [entry for entry in entries if entry["id"].startswith("millennium.dos.solar-generator.")]
         self.assertEqual([(entry["source_offset"], entry["source_size"], entry["original_text"],
                            entry["catalog_msgid"]) for entry in solar],

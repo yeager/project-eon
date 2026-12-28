@@ -223,6 +223,7 @@
 #include "engine/millennium_dos_f4_keyboard_poll.hpp"
 #include "engine/millennium_dos_research_keyboard.hpp"
 #include "engine/millennium_dos_f5_bulletin_prefix.hpp"
+#include "engine/millennium_dos_busy_bulletin_complex.hpp"
 #include "engine/millennium_dos_f5_inner_rectangle.hpp"
 #include "engine/millennium_dos_f5_inner_text.hpp"
 #include "engine/millennium_dos_f5_inner_stream.hpp"
@@ -22455,6 +22456,34 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             }
                             const unsigned row = sequence.next_instruction == 0xbe3c ? 0U
                                 : static_cast<unsigned>(sequence.bulletin_record_row) + 1U;
+                            if (row < 8 && millennium_dos_virtual_vga_eon_compatibility_->checkpoint().current_mode == 0x0e) {
+                                const auto word = [&](unsigned at) -> std::optional<std::uint16_t> {
+                                    const auto lo = native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, at);
+                                    const auto hi = native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, at + 1);
+                                    if (!lo || !hi) return std::nullopt;
+                                    return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
+                                };
+                                const auto kind = word(0xda46U + row * 6U), name = word(0xda48U + row * 6U);
+                                if (kind == 1 || (kind == 2 && (name == 0x669 || name == 0x67b || name == 0x684))) {
+                                    const auto bank = active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                                    if (!bank) { result.error = "Complex bulletin lacks admitted bank"; return result; }
+                                    auto draw = draw_millennium_dos_complex_bulletin_row(*game, *bank, *driver, sequence,
+                                        *native_runtime_memory_, millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),
+                                        text.mode_file_int93_handler_segment, millennium_dos_->admitted_game_text, row);
+                                    if (!draw.accepted || !draw.memory) { result.error = draw.error; return result; }
+                                    try { millennium_dos_native_process_->commit_eon_post_gx_sequence(draw.checkpoint); }
+                                    catch (const std::exception& e) { result.error = e.what(); return result; }
+                                    if (sequence.next_instruction == 0xbe3c) {
+                                        millennium_dos_bulletin_records_.emplace();
+                                        millennium_dos_bulletin_records_->generation = sequence.generation;
+                                    }
+                                    if (millennium_dos_bulletin_records_)
+                                        for (auto& cell : draw.cells)
+                                            millennium_dos_bulletin_records_->selected_text.push_back(std::move(cell));
+                                    *native_runtime_memory_ = std::move(*draw.memory);
+                                    result.boundary_reached = true; return result;
+                                }
+                            }
                             auto next = sequence;
                             std::optional<std::array<MillenniumDosF4LabelPresentation::SelectedText, 2>> cells;
                             MillenniumDosPostGxSequenceResult step;
@@ -35554,12 +35583,29 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
                                  : "deuteros.amiga.earth-shuttle.resource-label",
                 french ? 0x14aed : german ? 0x173c4 : 0x78a39, 3, 88, 172, 0, 15))
             return std::nullopt;
-        for (const unsigned y : {68U, 96U, 124U, 152U})
-            if (!add(french ? "deuteros.amiga.production.bay-vacant-french"
-                            : german ? "deuteros.amiga.production.bay-vacant-german"
-                                     : "deuteros.amiga.production.bay-vacant",
-                    french ? 0x13f79 : german ? 0x1680d : 0x77f31, 8, 80, y, 3, 0))
-                return std::nullopt;
+        for (unsigned slot = 0; slot < 4; ++slot) {
+            const auto team = deuteros_action_button_detail::read(*native_runtime_memory_, 0x19e0aU + slot * 2U, 2);
+            if (!team) return std::nullopt;
+            const unsigned y = 68U + slot * 28U;
+            if (!*team) {
+                if (!add(french ? "deuteros.amiga.production.bay-vacant-french"
+                                : german ? "deuteros.amiga.production.bay-vacant-german"
+                                         : "deuteros.amiga.production.bay-vacant",
+                        french ? 0x13f79 : german ? 0x1680d : 0x77f31, 8, 80, y, 3, 0))
+                    return std::nullopt;
+                continue;
+            }
+            // The occupied projection currently admits the two English/German
+            // Artisan records. Use the same source identities as Research.
+            if (french || *team > 2) return std::nullopt;
+            const auto name = deuteros_action_button_detail::read(*native_runtime_memory_,
+                0x197c3U + (*team - 1U) * 8U, 1);
+            if (!name || (*name != 2 && *name != 3)
+                || !add(german ? "deuteros.amiga.production.bay-artisan-german" : "deuteros.amiga.production.bay-artisan",
+                    german ? 0x167fc : 0x77f24, german ? 12 : 8, 80, y - 8U, 8, 15)
+                || !add(*name == 2 ? "deuteros.amiga.research.status-jackson" : "deuteros.amiga.research.status-straker",
+                    *name == 2 ? 0x9bcc5 : 0x9bccc, 7, 80, y, 8, 15)) return std::nullopt;
+        }
         if (deuteros_amiga_callback_hover_text_eon_) {
             const auto& hover = *deuteros_amiga_callback_hover_text_eon_;
             if (hover.cursor < graphics.display_base) return std::nullopt;

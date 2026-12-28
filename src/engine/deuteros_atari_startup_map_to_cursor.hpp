@@ -2,6 +2,7 @@
 
 #include "engine/deuteros_atari_startup_clock_seed.hpp"
 #include "engine/deuteros_atari_startup_cursor.hpp"
+#include "engine/deuteros_atari_startup_text_commands.hpp"
 #include "engine/deuteros_atari_startup_map_continuation.hpp"
 #include "engine/deuteros_atari_startup_post_resource_prefix.hpp"
 
@@ -18,6 +19,28 @@ struct AtariStartupMapCursorReceipt {
 // independently observed source screen. The text and input remain pending.
 class AtariStartupMapToCursorProjection {
 public:
+    // $17224 calls $17b18 with D0=5 after the comparison at $17208.
+    // The following graphics and input services remain outside this receipt.
+    [[nodiscard]] static std::optional<AtariStartupTextCommandReceipt> project_foreground_text(AtariReloadRam& ram) {
+        const auto code=ram.read(0x17224,6);
+        if (!ram.startup_cursor_projected_ || ram.startup_foreground_text_projected_
+            || ram.callback_pending_ || !code
+            || to_hex(sha256(*code))!="670af3e6b94a3bcfbb0358cce81529fecf3cef51cca202d721900dadeb073191")
+            return std::nullopt;
+        const auto text=AtariStartupTextCommandProjection::string(
+            ram.bytes_,ram.owned_,5,ram.selection_);
+        if (!text) return std::nullopt;
+        auto next=ram;
+        for (const auto& w:text->writes) {
+            const std::array<std::uint8_t,1> value{w.value}; next.store(w.address,value);
+        }
+        next.longword(0x178dc,text->cursor); next.longword(0x178e0,text->line_start);
+        next.longword(0x178d4,text->foreground); next.longword(0x178d8,text->background);
+        next.startup_foreground_text_projected_=true;
+        ram=std::move(next);
+        return text;
+    }
+
     [[nodiscard]] static std::optional<AtariStartupMapCursorReceipt> project(AtariReloadRam& ram) {
         if(!ram.startup_numeric_projected_ || !ram.startup_random_seeded_
             || ram.startup_map_blocks_completed_!=8 || ram.startup_cursor_projected_
