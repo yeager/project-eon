@@ -140,7 +140,27 @@ def main():
     assert hashlib.sha256(cpu.mem_read(pc, 4)).hexdigest() == (
         "88328163994d9a69e81ff5f49f5fd56de3cd1d9e38b8c8f77d8a5b02f1f20fd3"
     )
-    print("Verified 28 Millennium Atari trace branches, vector copy, MOVEA and LEAs")
+    from unicorn.m68k_const import UC_M68K_REG_D0
+    assert pc == 0x2acd6
+    assert hashlib.sha256(cpu.mem_read(0x2acd8, 4)).hexdigest() == (
+        "eb29c0b3527e3776bfc40d6956aefb66c193969d5e07157aaa0c59204aee3c62"
+    )
+    previous_cipher = read(0x2ab98)
+    cpu.reg_write(UC_M68K_REG_A7, 0xf57f6)
+    cpu.emu_start(pc, 0, count=1)
+    pc = cpu.reg_read(UC_M68K_REG_PC)
+    assert pc == 0x2acd8 and cpu.reg_read(UC_M68K_REG_D0) == 7
+    cpu.reg_write(UC_M68K_REG_SR, 0x2700)
+    cpu.reg_write(UC_M68K_REG_A7, 0xf57f0)
+    write(0xf57f0, 0x2700, 2)
+    write(0xf57f2, pc)
+    cpu.emu_start(0x2ac92, 0x2acbc, count=40)
+    assert read(0xf57e4) == 7 and read(0x2acd6, 2) == previous_cipher >> 16
+    assert read(0x2ab94) == pc
+    assert hashlib.sha256(cpu.mem_read(pc, 4)).hexdigest() == (
+        "6302a58ccd51bff411d5949b0ae81b419dcb96a8f08bdbc1c05a700c63da88fc"
+    )
+    print("Verified 28 Millennium Atari trace branches, vector copy, MOVEA, LEAs and MOVEQ")
 
 
 if __name__ == "__main__":

@@ -505,6 +505,24 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(tick()->stop_before_address==0x1722a);
         assert(tick()->stop_before_address==0x17236);
         assert(tick()->stop_before_address==0x1722a);
+        // Production can be reopened after the cursor and world have advanced.
+        assert(modal.observe_deuteros_atari_mouse_position(20,96));
+        const auto reopen_hover=tick();
+        assert(reopen_hover && reopen_hover->stop_before_address==0x17236);
+        assert(tick()->stop_before_address==0x1722a);
+        assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+        for (const auto pc:{0x1cdb4U,0x1cdd2U,0x1cdf6U,0x1ce2eU,
+                0x1ce5cU,0x1cef0U,0x1d268U,0x1d29aU,0x1a552U}) {
+            const auto stage=tick();
+            assert(stage && stage->stop_before_address==pc);
+        }
+        const auto reopened_production=tick();
+        assert(reopened_production && reopened_production->stop_before_address==0x16e78
+            && reopened_production->frame.rgba!=reopen_hover->frame.rgba
+            && reopened_production->menu_text.back().id==production_frame->menu_text.back().id);
+        assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+        assert(tick()->stop_before_address==0x17230);
+        assert(tick()->stop_before_address==0x1722a);
         assert(modal.observe_deuteros_atari_mouse_position(16,24));
         const auto advance_hover=tick();
         assert(advance_hover && advance_hover->stop_before_address==0x17236

@@ -8181,6 +8181,11 @@ int main(int argc, char** argv) {
                 assert(lea_a4 && lea_a4->config_consumer.eon_trace_return_pc == 0x2acd6
                     && lea_a4->config_consumer.eon_trace_a4 == 0x2ab9c
                     && lea_a4->config_consumer.last_sequence == movea->config_consumer.last_sequence + 1);
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto moveq = driven.millennium_atari_bootstrap_presentation();
+                assert(moveq && moveq->config_consumer.eon_trace_return_pc == 0x2acd8
+                    && moveq->config_consumer.eon_trace_d0 == 7
+                    && moveq->config_consumer.last_sequence == lea_a4->config_consumer.last_sequence + 1);
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

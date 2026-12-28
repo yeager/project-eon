@@ -1,6 +1,6 @@
 #pragma once
 #include "engine/deuteros_amiga_shuttle_panel_return_eon.hpp"
-#include "engine/deuteros_amiga_shuttle_record_prefix.hpp"
+#include "engine/deuteros_amiga_shuttle_draw_prefix_eon.hpp"
 
 #include "engine/deuteros_amiga_callback_button_prefix_eon.hpp"
 #include "engine/deuteros_amiga_title_hit_selection_eon_compatibility_service.hpp"
@@ -87,9 +87,9 @@ struct DeuterosAmigaShuttleSelectionEon {
     if (!panel_return) return fail("Deuteros shuttle panel return is detached");
     auto stop = panel_return->next_address;
     if (stop == 0x3021a) {
-        const auto record_prefix = shuttle_record_prefix(next, address);
-        if (!record_prefix) return fail("Deuteros shuttle record prefix is not owned");
-        stop = record_prefix->next;
+        const auto draw_prefix = deuteros_shuttle_draw_prefix_eon(next, address);
+        if (!draw_prefix) return fail("Deuteros shuttle draw prefix is not owned");
+        stop = draw_prefix->next;
     }
     memory = std::move(next);
     out.record_address = address;

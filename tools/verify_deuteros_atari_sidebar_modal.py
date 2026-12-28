@@ -33,6 +33,13 @@ for lang in range(3):
             writes.update(range(address,address+size))
     c.hook_add(UC_HOOK_MEM_WRITE,write_hook)
     def hook(m,a,_size,_data):
+        if a==0x2c120:
+            # XBIOS Setpalette is a host service in this CPU fixture.
+            m.reg_write(UC_M68K_REG_PC,0x2c122)
+            return
+        if stop[0]==16 and a==0x16e78:
+            m.emu_stop()
+            return
         if stop[0]==15 and a==0x188f4:
             m.emu_stop()
             return
@@ -41,7 +48,7 @@ for lang in range(3):
             return
         if a==0x17b90: m.reg_write(UC_M68K_REG_PC,0x17b9a)
         elif a==0x17b86: m.reg_write(UC_M68K_REG_PC,0x17b8c)
-        elif a==0x29fe2 and not stop[0]:
+        elif a==0x29fe2 and stop[0] in (0,16):
             sp=m.reg_read(UC_M68K_REG_A7)
             target=int.from_bytes(m.mem_read(sp,4),'big')
             m.reg_write(UC_M68K_REG_A7,sp+4); m.reg_write(UC_M68K_REG_PC,target)
@@ -335,4 +342,19 @@ for lang in range(3):
     stop[0]=5; c.emu_start(0x1a4f8,0x90000,count=1000000)
     assert c.reg_read(UC_M68K_REG_PC)==0x16e78
     assert get(0x13e88,4)==0x80000000 and get(0x13e8c,4)==0xf1
+    stop[0]=0; put(0x17fce,0,2)
+    c.emu_start(0x16e78,0x90000,count=100000)
+    assert c.reg_read(UC_M68K_REG_PC)==0x90000
+    put(0x11d1e,0x11dc6,4)
+    for visit in range(2):
+        put(0x17fc2,20,2); put(0x17fc8,96,2)
+        stop[0]=0; call()
+        assert get(0x1a402,2)==9 and get(0x1a3f6,4)==13
+        put(0x17fce,1,2); stop[0]=16; call()
+        assert c.reg_read(UC_M68K_REG_PC)==0x16e78
+        assert get(0x11dc6,2)==0 and get(0x1d208,2)==13
+        assert get(0x1aea6,2)==4 and get(0x13e86,1)==1
+        stop[0]=0; put(0x17fce,0,2)
+        c.emu_start(0x16e78,0x90000,count=100000)
+        assert c.reg_read(UC_M68K_REG_PC)==0x90000
     print("Verified sidebar modal for language",lang+1)

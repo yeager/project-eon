@@ -22668,6 +22668,20 @@ remain separate boundaries. The CPU verifier
 `tools/verify_shuttle_record.py` checks both branches against the
 original instructions with five input words.
 
+The bounded shuttle draw prefix advances the new-shuttle caller with
+$D7.w=0. At $3023c it combines the mask with $D6, rotates $D3.w
+and decrements its low byte in $D0 before stopping at $30244.
+The $3023c–$30257 source window has SHA-256
+`fdc492ae3416f59af52ca3adc86257f796f1c07dc483bb327234a2c00d8bb608`.
+When neither mask bit is set, the loop instead reaches $30258 with
+$D5.w=$400 and $D7.w=$ffff. The $30252–$3025d window has SHA-256
+`809384a980665c32e7e2e18745e1c39bf9b5a9d49f1d08b69fa513e751508fe7`.
+The native prefix stops before the register save and drawing call at
+$41f32, or before the post-loop record accesses. It does not publish
+the drawing or claim an observed original execution. The optional
+`tools/verify_shuttle_draw_prefix.py` checks six masks using the original
+instructions and test-allocated register state.
+
 The Atari Advance Time return can be followed by another Advance Time
 entry and another Earth status visit. The source verifier exercises the
 second $1c0d0 entry, 15 VBLs and $1be1a, then the $1c12a/$1a4f8
@@ -22676,3 +22690,20 @@ e12aca96891e0b38379be5d61b52d272b081e6e53f0d6c8e024fc3e4e6575df1)
 retains the prior Earth descriptor $80000000/$f1 at $13e88/$13e8c.
 The projection admits that exact descriptor or the cold zero pair.
 Other descriptor states remain outside this path.
+
+The Millennium Atari trace continuation executes MOVEQ at $2acd6,
+leaving D0=7 and advancing to $2acd8. The trace handler saves D0
+at $f57e4 and restores the previous ciphertext before using the
+overlapping key. The four decoded bytes at $2acd8 hash to
+`6302a58ccd51bff411d5949b0ae81b419dcb96a8f08bdbc1c05a700c63da88fc`.
+The original-CPU verifier checks the register and restored ciphertext.
+The next instruction remains a separate execution boundary.
+
+The Atari Production panel can be reopened after Advance Time. The
+source CPU verifier dispatches $1d25c twice and reaches $16e78 on both
+visits, retaining the empty record at $11dc6 and mode $d at $1d208.
+The $1d25c window ($12 bytes) hashes to
+ec412257b542d4f3365250874698a20d41b93127a5b0102ea3e56531b730df09.
+The verifier models the XBIOS palette trap at $2c120 as a host service.
+The native host test exercises the repeated visible panel and release.
+No populated Production order is established by this path.
