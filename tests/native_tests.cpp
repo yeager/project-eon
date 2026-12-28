@@ -1757,6 +1757,7 @@ int test_millennium_dos_title_runtime(const std::filesystem::path& root);
 int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::path& root);
 int test_deuteros_amiga_exec_runtime(const std::filesystem::path& root);
 int test_deuteros_amiga_shuttle_view_labels(const std::filesystem::path& root);
+int test_deuteros_amiga_earth_zoom_pixels(const std::filesystem::path& root);
 int test_deuteros_amiga_research_reentry(const std::filesystem::path& root);
 int test_deuteros_amiga_production_order(const std::filesystem::path& root);
 int test_deuteros_amiga_production_interrupt(const std::filesystem::path& root);
@@ -2174,6 +2175,8 @@ int main(int argc, char** argv) {
         return test_deuteros_amiga_exec_runtime(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-shuttle-view-labels")
         return test_deuteros_amiga_shuttle_view_labels(argv[2]);
+    if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-earth-zoom-pixels")
+        return test_deuteros_amiga_earth_zoom_pixels(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-research-reentry")
         return test_deuteros_amiga_research_reentry(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-production-order")

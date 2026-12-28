@@ -1630,6 +1630,13 @@ if(BUILD_TESTING)
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
             SKIP_RETURN_CODE 77
             TIMEOUT 120)
+        add_test(NAME deuteros-amiga-earth-zoom-pixels-real-media
+            COMMAND eon-native-tests --deuteros-amiga-earth-zoom-pixels
+                "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(deuteros-amiga-earth-zoom-pixels-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 120)
         set_tests_properties(deuteros-amiga-native-exec-compatibility PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
             SKIP_RETURN_CODE 77

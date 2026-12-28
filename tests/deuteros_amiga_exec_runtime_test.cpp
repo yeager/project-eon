@@ -60,6 +60,8 @@
 #include "deuteros_amiga_research_unqualified_test.hpp"
 #include <tuple>
 #include "engine/deuteros_amiga_department_hover_text_eon.hpp"
+#include "engine/deuteros_amiga_earth_zoom_eon.hpp"
+#include "deuteros_amiga_earth_zoom_pixels_test.hpp"
 #include "data/amiga_adf.hpp"
 #include "data/deuteros_amiga_loader.hpp"
 #include "data/sha256.hpp"
@@ -4460,6 +4462,20 @@ int test_deuteros_amiga_production_interrupt(const std::filesystem::path& root) 
 
 int test_deuteros_amiga_research_reentry(const std::filesystem::path& root) {
     return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, false, true, true);
+}
+
+int test_deuteros_amiga_earth_zoom_pixels(const std::filesystem::path& root) {
+    const auto releases = eon::find_release_archives(root);
+    const auto release = std::ranges::find_if(releases, [](const auto& item) {
+        return item.game == eon::Game::deuteros && item.platform == eon::Platform::amiga
+            && item.language == "en";
+    });
+    if (release == releases.end()) return 77;
+    const auto media = eon::VerifiedReleaseMedia::open(*release);
+    const auto disk = media.borrow("6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38");
+    if (!disk) return 77;
+    eon::test::check_deuteros_amiga_earth_zoom_pixels(*disk);
+    return 0;
 }
 
 int test_deuteros_amiga_shuttle_view_labels(const std::filesystem::path& root) {

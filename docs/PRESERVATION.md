@@ -21745,6 +21745,19 @@ against the owned source table. Subsequent campaign effects remain unverified.
 
 - Runtime $4d76/$a1 SHA-256 `923d9fbf4c6d14fbf0eca6db52a98e24ab8ab522f405c2576753e5fdc70af17a`.
 
+### Deuteros Amiga Earth City zoom pixels
+
+The bounded $2f88e projection reconstructs the scratch and display transfers
+using the three source-selected RLE streams. Its pixel test compares both
+0x7d00-byte buffers with independently checked source execution results.
+The projection is not yet a live New Shuttle return. The following
+$325b8/$31aec UI draws and $20cee callback remain separate boundaries.
+
+- Runtime $2f88e/$b4 SHA-256 `4ae51d920ca1326da7becbbf8e290f713d6f17f3f9594cdcd7539b7aa1606015`.
+- ADF $d0582/6303 SHA-256 `0e996dcf5a3f8f2aa3e1de00b51eb9f832d7fa8c9995f2ae4bd66d4bc339e071`.
+- ADF $9ff10/2272 SHA-256 `5f6b3702ac56c7992142db83dec8366aacaa704c615b7e254af843f9e94dfc50`.
+- ADF $9e940/1152 SHA-256 `4dddf0c6780f091edd65387aa3818ac8c5ccc54a537124d0c65d68198f450ff1`.
+
 ### Millennium Atari second Supexec register save
 
 The second callback at $2aba2 stores D0-D7/A0-A7 at $2ab2c.
