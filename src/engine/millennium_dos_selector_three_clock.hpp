@@ -26,15 +26,18 @@ struct MillenniumDosSelectorThreeClock {
 // and the base loop. Stop before any sound or production dispatch.
 [[nodiscard]] inline MillenniumDosSelectorThreeClock
 advance_millennium_dos_selector_three_clock(std::span<const std::uint8_t> game,
-    const MillenniumDosPostGxSequenceCheckpoint& prior, const NativeRuntimeMemory& initial) {
+    const MillenniumDosPostGxSequenceCheckpoint& prior, const NativeRuntimeMemory& initial,
+    std::optional<std::uint16_t> resumed_da20 = std::nullopt) {
     MillenniumDosSelectorThreeClock out;
     out.error = "Selector-three clock requires the owned inactive cursor return";
     const bool restored = prior.next_instruction == 0x7b8c && prior.next_target == 0x86c7
         && prior.status_sprite_restore_phase == 4;
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
         || !prior.status_update_dispatch || prior.status_update_selector_one
-        || (!restored && (prior.next_instruction != 0x7b89 || prior.next_target != 0x6bc2
-            || prior.status_sprite_restore_phase))
+        || (resumed_da20 ? (prior.next_instruction != 0x8846 || prior.next_target
+                || prior.status_sprite_restore_phase)
+            : (!restored && (prior.next_instruction != 0x7b89 || prior.next_target != 0x6bc2
+                || prior.status_sprite_restore_phase)))
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return out;
     const auto cs = prior.game_segment;
@@ -63,13 +66,17 @@ advance_millennium_dos_selector_three_clock(std::span<const std::uint8_t> game,
                  {0x86b6U, 0x11U}, {0x86c7U, 0x10cU}, {0x87d4U, 0xf1U}})
             for (unsigned i = 0; i < count; ++i)
                 if (byte(start + i) != game[start - 0x100U + i]) return out;
-        if (byte(0xda1d) != 3 || byte(0xda09) != (restored ? 1 : 0)) return out;
+        if (byte(0xda1d) != 3 || (!resumed_da20 && byte(0xda09) != (restored ? 1 : 0))) return out;
         if (restored)
             for (unsigned i = 0; i < 3; ++i)
                 if (byte(0x7b8cU + i) != game[0x7a8cU + i]) return out;
-        out.saved_da20 = word(0xda20);
-        put_word(0x86b4, 24); put_word(0xda35, 0);
-        put_word(0xda20, 0x12cc); put_word(0xda22, 0x12cc);
+        out.saved_da20 = resumed_da20 ? *resumed_da20 : word(0xda20);
+        if (!resumed_da20) {
+            put_word(0x86b4, 24); put_word(0xda35, 0);
+            put_word(0xda20, 0x12cc); put_word(0xda22, 0x12cc);
+        } else if (word(0x86b4) != 24 || word(0xda20) != 0x12cc || word(0xda22) != 0x12cc) {
+            return out;
+        }
         out.checkpoint = prior; out.checkpoint.next_target = 0;
         out.checkpoint.status_sprite_restore_phase = 0;
         const auto finish = [&](MillenniumDosSelectorThreeClockBoundary boundary,
@@ -92,7 +99,7 @@ advance_millennium_dos_selector_three_clock(std::span<const std::uint8_t> game,
         };
         const auto valid_project = [](unsigned p) { return p && (p - 1U) % 0x1cU == 0 && (p - 1U) / 0x1cU < 23; };
         const auto first = word(0x12fa);
-        if (first) {
+        if (first && !resumed_da20) {
             if (!valid_project(first)) return out;
             const unsigned record = 0x281bU + first;
             const auto progress = byte(record + 7U);

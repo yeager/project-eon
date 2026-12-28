@@ -2370,11 +2370,14 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             || (from(0x7b8c, 0x86c7) && prior.status_sprite_restore_phase == 4);
         const bool clock = clock_call && !checkpoint.status_sprite_restore_phase && (to(0x7b8f, 0xa144)
             || to(0x8823, 0xbcf4) || to(0x88a5, 0) || to(0x87d0, 0xbcf4));
+        const bool resumed_clock = from(0x8823, 0xbcf4)
+            && (to(0x7b8f, 0xa144) || to(0x88a5, 0) || to(0x87d0, 0xbcf4))
+            && !checkpoint.status_sprite_restore_phase;
         const bool position = from(0x7b8f, 0xa144) && (to(0x7b92, 0xb29f) || to(0xa19a, 0xd451));
         const bool scan = from(0x7b92, 0xb29f) && (to(0xb2b4, 0) || to(0x7b95, 0xc3f7));
         const bool assign = from(0x7b95, 0xc3f7) && to(0x7b98, 0xbf3f);
         const bool finish = from(0x7b98, 0xbf3f) && to(0x7be2, 0);
-        if (animation || cursor_restore || clock || position || scan || assign || finish) {
+        if (animation || cursor_restore || clock || resumed_clock || position || scan || assign || finish) {
             post_gx_sequence_ = checkpoint;
             return;
         }
@@ -4060,6 +4063,10 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                     && checkpoint.next_instruction == 0x7391 && !checkpoint.next_target)
                 || (prior.next_instruction == 0x7391 && checkpoint.next_instruction == 0x7948
                     && !checkpoint.next_target && checkpoint.ax == 1)
+                || (prior.next_instruction == 0x7391 && checkpoint.next_instruction == 0x7948
+                    && !checkpoint.next_target && checkpoint.ax < 9)
+                || (prior.next_instruction == 0x7391 && checkpoint.next_instruction == 0x73c9
+                    && checkpoint.next_target == 0x4140)
                 || (prior.next_instruction == 0x799a && !prior.status_sprite_restore_phase
                     && checkpoint.next_instruction == 0x73c9
                     && checkpoint.next_target == 0x4140)

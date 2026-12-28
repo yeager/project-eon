@@ -21345,6 +21345,9 @@ starts at $49cdb. The next command at $49662 is a separate boundary.
 
 - First stage [$4991a,$4992e), SHA-256 `238104c5aa33b1a7bcd9842137d5aed8977166308d6636ac5e3ebb30677bc211`.
 
+The next channel commands at $49cdf select the table at $4a077 and
+period $00f0. The positive branch stops at $4966a.
+
 - First stage [$498b8,$498ce), SHA-256 `23312a50d98231e8da674a0407bc30776612ca9e84d4966b050fd721b5e3f4e4`.
 
 The following $e5 and $82 commands use the display mode word $000a.

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cstdlib>
 #include <filesystem>
 #include <iostream>
 #include <optional>
@@ -386,6 +387,54 @@ static void check_millennium_dos_mcga_map_live(
         refresh();
         const auto initial_progress=bytes[0x283f];
         assert(initial_progress && *initial_progress<100 && word(0x12fa)==0x1d);
+        if (std::getenv("EON_TEST_MCGA_TIME_COMPLETION")) {
+            const auto time=point_for([&](auto hit){return hit && word(*hit+6)==0x7384;});
+            const auto outside=point_for([](auto hit){return !hit;});
+            assert(time && outside);
+            const auto hit=std::ranges::find_if(rects,[&](auto at) {
+                return contains(at,time->x/8U,time->y);
+            });
+            assert(hit!=rects.end());
+            hover(*outside,0); hover(*time,bytes[*hit+4].value());
+            const auto generation=runtime.active_runtime_generation();
+            const auto init=runtime.initialize_millennium_dos_int1c_bios(generation,0);
+            assert(init.accepted);
+            auto click=*time; click.buttons=1; runtime.set_millennium_dos_mouse_state(click);
+            bool entered=false,completion=false,finished=false;
+            std::uint64_t delivery=0;
+            for(unsigned i=0;i<8192 && !finished;++i) {
+                drive();
+                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                if(!c || !c->post_gx_sequence) continue;
+                const auto& q=*c->post_gx_sequence;
+                entered |= q.map_function_ten && q.next_instruction==0x73cc;
+                if(q.map_function_ten && q.next_instruction==0x73cc && q.next_target==0x7bcb) {
+                    const auto tick=runtime.deliver_millennium_dos_int1c(generation,++delivery);
+                    assert(tick.accepted);
+                }
+                completion |= q.next_instruction==0x8823 && q.next_target==0xbcf4;
+                if(entered && completion && q.next_instruction!=0x8823) {
+                    refresh();
+                    finished=bytes[0x283f]==100 && bytes[0x12ff]==100;
+                }
+            }
+            click.buttons=0; runtime.set_millennium_dos_mouse_state(click);
+            assert(entered && completion && finished && delivery);
+            // The MCGA bulletin's screen save and drawing are separate
+            // operations. Stop before the unimplemented $4d2c service.
+            bool bulletin=false;
+            for(unsigned i=0;i<8192 && !bulletin;++i) {
+                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                if(c && c->post_gx_sequence && c->post_gx_sequence->next_instruction==0xbe31
+                    && c->post_gx_sequence->next_target==0x4d2c
+                    && c->post_gx_sequence->busy_bulletin_active) {
+                    bulletin=true; break;
+                }
+                drive();
+            }
+            assert(bulletin);
+            return;
+        }
         const auto hour=point_for([&](auto hit){return hit && word(*hit+6)==0x7339;});
         const auto outside=point_for([](auto hit){return !hit;});
         assert(hour && outside);

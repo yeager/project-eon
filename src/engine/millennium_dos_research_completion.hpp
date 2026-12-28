@@ -265,7 +265,8 @@ struct MillenniumDosResearchTimerEntry {
 // Resume after the caller has serviced $bcf4 and returned to $8823.
 [[nodiscard]] inline MillenniumDosResearchCompletion finish_millennium_dos_research_completion(
     std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
-    const MillenniumDosResearchCompletion& request, const MillenniumDosResearchSoundReturn& sound_return) {
+    const MillenniumDosResearchCompletion& request, const MillenniumDosResearchSoundReturn& sound_return,
+    const bool scaled_clock_completion = false) {
     MillenniumDosResearchCompletion out;
     out.error = "Research completion requires the completed sound and owned project state";
     if (!request.accepted || !request.generation || !request.segment
@@ -294,9 +295,17 @@ struct MillenniumDosResearchTimerEntry {
     const bool increment_item_count = item && static_cast<std::uint8_t>(static_cast<std::uint8_t>(*item) - 8U) < 0x26U;
     const auto kind = byte(cs, record), flags = byte(cs, record + 1U);
     const bool increment_group_count = kind && static_cast<std::uint8_t>(*kind - 7U) < 9U;
+    const auto progress = byte(cs, record + 7U);
+    const auto rate = byte(cs, record + 0x18U);
+    // The 24-unit clock can cross 100 from below 99. Its caller has
+    // already proved the carry and updated the fractional byte.
+    const bool reaches_completion = progress && (scaled_clock_completion
+        ? rate && flags && !(*flags & 0x40U) && *progress < 100
+            && static_cast<unsigned>(*progress) + (static_cast<unsigned>(*rate) * 24U + 255U) / 256U >= 100U
+        : *progress == 99);
     if (word(cs, 0x12fa) != request.project || word(cs, 0xda22) != 0x12cc
         || !kind || !flags || (*flags & 0x40U) || !item
-        || byte(cs, record + 7U) != 99 || (increment_item_count && !word(cs, 0xdb08))
+        || !reaches_completion || (increment_item_count && !word(cs, 0xdb08))
         || (!increment_item_count && increment_group_count && !word(cs, 0x280a))) return out;
     out.effects = {"millennium-research-completed-" + std::to_string(request.generation)
         + "-" + std::to_string(memory.revision()), true, {}};

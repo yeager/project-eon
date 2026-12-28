@@ -1941,12 +1941,17 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_map_local_navigation(
         out.ax = 2; out.next_instruction = 0x7948; out.next_target = 0;
     } else if (sequence.next_instruction == 0x76e8 && sequence.next_target == 0x7384
         && sequence.cx == 0x7384 && !sequence.status_action_video && !sequence.map_navigation) {
-        // F10 may unwind the two levels established by the admitted F8 route.
+        // F10 can run on the global map or unwind the two F8 levels.
+        const auto group = read(0xda06), redraw = read(0xda09);
+        const bool direct = group && *group < 2 && redraw && *redraw <= 1;
+        const bool nested = read(0xda39) == 0x11 && owned(0x7b47, 0x2b)
+            && owned(0x7acf, 4) && read(0x7acf) == 3 && read(0x7ad0) == 1
+            && read(0x7ad1) == 2 && read(0x7ad2) == 0x89;
         if (!owned(0x7384, 0x48) || !owned(0x731a, 0x1d) || !owned(0x7a9d, 0x0e)
-            || read(0xa19e) != 0 || read(0xa19f) != 0 || read(0xda39) != 0
-            || read(0xda06) != 9 || read(0xda0a) != 3 || read(0x6e2f) != 0
-            || read(0xdb4b) != 0 || read(0xdb4c) != 1 || read(0xdb4d) != 2
-            || read(0xdb4e) != 0x89) return result;
+            || read(0xa19e) != 0 || read(0xa19f) != 0 || (!nested && read(0xda39) != 0)
+            || read(0x6e2f) != 0 || (!nested && !direct && (group != 9 || read(0xda0a) != 3
+                || read(0xdb4b) != 0 || read(0xdb4c) != 1 || read(0xdb4d) != 2
+                || read(0xdb4e) != 0x89))) return result;
         const auto enabled = read(0x0121);
         if (!enabled) return result;
         result.effects = {"millennium-map-f10-start-" + std::to_string(sequence.generation)
@@ -1960,6 +1965,49 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_map_local_navigation(
         out.next_target = *enabled ? 0x91 : 0;
     } else if (sequence.map_navigation && sequence.map_function_ten
         && sequence.next_instruction == 0x7391 && !sequence.next_target) {
+        const auto group = read(0xda06), redraw = read(0xda09);
+        if (read(0xda39) == 0x11) {
+            if (!owned(0x738c, 0x40) || !owned(0x731a, 0x1d) || !owned(0x7b47, 0x2b)
+                || !owned(0x7acf, 4) || read(0x7acf) != 3 || read(0x7ad0) != 1
+                || read(0x7ad1) != 2 || read(0x7ad2) != 0x89 || read(0x6e2f) != 0) return result;
+            result.effects = {"millennium-map-f10-nested-" + std::to_string(sequence.generation)
+                + "-" + std::to_string(memory.revision()), true, {}};
+            const auto store = [&](std::uint16_t offset, std::uint8_t value) {
+                result.effects.effects.push_back({result.effects.effects.size() + 1U,
+                    {NativeRuntimeAddressSpace::dos_segmented, sequence.game_segment, offset},
+                    MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, value});
+            };
+            // $73aa calls $7b47, then $731a twice under the F10
+            // suppressed-draw mode. The final selector is the second entry.
+            store(0xda30, 0); store(0xdad7, 0); store(0x6e2f, 0); store(0xda39, 0);
+            store(0xdb4b, 0); store(0xdb4c, 1); store(0xdb4d, 2); store(0xdb4e, 0x89);
+            store(0xda0a, 1); store(0xda06, 1); store(0xda09, 1);
+            out.ax = 1; out.next_instruction = 0x7948; out.next_target = 0;
+            result.accepted = true; result.error.clear(); return result;
+        }
+        if (group && *group < 2) {
+            if (!owned(0x738c, 0x40) || !owned(0x7a9d, 0x0e) || read(0xda39) != 0
+                || !redraw || *redraw > 1 || read(0x6e2f) != 0) return result;
+            result.effects = {"millennium-map-f10-direct-" + std::to_string(sequence.generation)
+                + "-" + std::to_string(memory.revision()), true, {}};
+            const auto store = [&](std::uint16_t offset, std::uint8_t value) {
+                result.effects.effects.push_back({result.effects.effects.size() + 1U,
+                    {NativeRuntimeAddressSpace::dos_segmented, sequence.game_segment, offset},
+                    MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, value});
+            };
+            store(0xda30, 0); store(0xdad7, 0); store(0x6e2f, 0);
+            if (!*redraw) {
+                const auto depth = read(0xda0a);
+                if (!depth || *depth > 3) return result;
+                const auto selector = read(static_cast<std::uint16_t>(0xdb4bU + *depth));
+                if (!selector || *selector >= 9) return result;
+                store(0xda09, 1);
+                out.ax = *selector; out.next_instruction = 0x7948; out.next_target = 0;
+            } else {
+                out.next_instruction = 0x73c9; out.next_target = 0x4140;
+            }
+            result.accepted = true; result.error.clear(); return result;
+        }
         if (!owned(0x738c, 0x40) || !owned(0x731a, 0x1d) || !owned(0x7a9d, 0x0e)
             || read(0xda06) != 9 || read(0xda0a) != 3 || read(0xda39) != 0
             || read(0x6e2f) != 0 || read(0xdb4b) != 0 || read(0xdb4c) != 1
@@ -2092,8 +2140,9 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_map_local_navigation(
         && sequence.next_instruction == 0x73f1 && sequence.next_target == 0xbe28) {
         // $be28 starts by calling $52f9. The renderer must finish before
         // $be2b can inspect the nested bulletin state.
+        const auto mode = memory.read_dos_owned_byte(sequence.game_segment, 0xda05);
         if (!millennium_dos_busy_bulletin_code_owned(game, sequence, memory)
-            || memory.read_dos_owned_byte(sequence.game_segment, 0xda05) != 4) return result;
+            || (mode != 4 && mode != 1)) return result;
         result.checkpoint = sequence;
         result.checkpoint.busy_bulletin_active = true;
         result.checkpoint.next_instruction = 0xbe2b;

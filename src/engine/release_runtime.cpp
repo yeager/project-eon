@@ -11340,6 +11340,47 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                 result.boundary_reached=true;
             } catch (const std::exception& error) { result.error=error.what(); }
             return result;
+        } else if (state==MillenniumAmigaBootstrapRelocatorState::first_stage_palette_second_commands_complete) {
+            if (!native_runtime_memory_) { result.error="Missing second dispatch memory"; return result; }
+            const auto read=[this](std::uint32_t address) {
+                return native_runtime_memory_->read_byte({NativeRuntimeAddressSpace::linear,std::nullopt,address});
+            };
+            const auto stage=millennium_amiga_relocator_->first_stage_bytes();
+            for (const auto& [start,length]:{std::pair{0x8662U,8U},{0x87f6U,0x86U},{0x8f94U,2U},{0x8cdfU,3U}}) {
+                for (std::uint32_t i=0;i<length;++i) {
+                    if (read(0x41000U+start+i)!=stage[start+i]) {
+                        result.error="Second dispatch source is not owned"; return result;
+                    }
+                }
+            }
+            const auto high=read(0x49980), low=read(0x49981);
+            if (!high || !low || read(0x499dc)!=0 || read(0x499dd)!=4 || read(0x499de)!=0x9b
+                || read(0x499df)!=0x4e || read(0x499e2)!=0 || read(0x499e3)!=0) {
+                result.error="Second dispatch state is detached"; return result;
+            }
+            std::array<std::uint8_t,3> commands{};
+            for (unsigned i=0;i<commands.size();++i) {
+                const auto byte=read(0x49cdfU+i);
+                if (!byte) { result.error="Second dispatch command is not owned"; return result; }
+                commands[i]=*byte;
+            }
+            try {
+                auto next=*millennium_amiga_relocator_;
+                const auto prefix=next.execute_palette_second_dispatch(0x49cdf,commands,
+                    static_cast<std::uint16_t>((unsigned(*high)<<8U)|*low));
+                auto memory=*native_runtime_memory_;
+                const auto applied=memory.apply({"millennium-amiga-palette-second-dispatch-"
+                    +std::to_string(millennium_amiga_relocator_generation_),true,{
+                    {1,{NativeRuntimeAddressSpace::linear,std::nullopt,0x499dc},
+                        MemoryTransferElementWidth::longword,NativeRuntimeByteOrder::big_endian,prefix.channel_table},
+                    {2,{NativeRuntimeAddressSpace::linear,std::nullopt,0x499e0},
+                        MemoryTransferElementWidth::word,NativeRuntimeByteOrder::big_endian,prefix.period}}});
+                if (!applied.accepted) { result.error=applied.error; return result; }
+                *native_runtime_memory_=std::move(memory);
+                *millennium_amiga_relocator_=std::move(next);
+                result.boundary_reached=true;
+            } catch (const std::exception& error) { result.error=error.what(); }
+            return result;
         } else {
             // Further interrupt handling remains an explicit boundary.
             return result;
@@ -17153,6 +17194,46 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             result.boundary_reached = true;
                             return result;
                         }
+                        if (process->post_gx_sequence && process->post_gx_sequence->status_update_dispatch
+                            && !process->post_gx_sequence->status_update_selector_one
+                            && process->post_gx_sequence->next_instruction == 0x8823
+                            && process->post_gx_sequence->next_target == 0xbcf4) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Selector-three completion lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Selector-three completion lacks admitted game"; return result; }
+                            const auto& prior = *process->post_gx_sequence;
+                            const auto lo = native_runtime_memory_->read_dos_owned_byte(prior.game_segment, 0x12fa);
+                            const auto hi = native_runtime_memory_->read_dos_owned_byte(prior.game_segment, 0x12fb);
+                            if (!lo || !hi) { result.error = "Selector-three project is unowned"; return result; }
+                            try {
+                                auto memory = *native_runtime_memory_;
+                                MillenniumDosResearchCompletion request;
+                                request.accepted = true; request.generation = prior.generation;
+                                request.segment = prior.game_segment; request.project = *lo | (*hi << 8U);
+                                request.next_instruction = 0x8823; request.next_target = 0xbcf4;
+                                const auto sound = return_millennium_dos_research_completion_sound(*game, memory, request);
+                                if (!sound.accepted) { result.error = sound.error; return result; }
+                                auto applied = memory.apply(sound.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                const auto completed = finish_millennium_dos_research_completion(
+                                    *game, memory, request, sound.returned, true);
+                                if (!completed.accepted) { result.error = completed.error; return result; }
+                                applied = memory.apply(completed.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                auto resume = prior;
+                                resume.next_instruction = 0x8846; resume.next_target = 0;
+                                const auto step = advance_millennium_dos_selector_three_clock(
+                                    *game, resume, memory, prior.research_timer_saved_da20);
+                                if (!step.accepted || !step.memory) { result.error = step.error; return result; }
+                                auto checkpoint = step.checkpoint;
+                                checkpoint.research_timer_saved_da20 = 0;
+                                millennium_dos_native_process_->commit_eon_post_gx_sequence(checkpoint);
+                                *native_runtime_memory_ = std::move(*step.memory);
+                            } catch (const std::exception& exception) { result.error = exception.what(); return result; }
+                            result.boundary_reached = true; return result;
+                        }
                         if (process->post_gx_sequence && !process->post_gx_sequence->status_update_selector_one
                             && ((process->post_gx_sequence->next_instruction == 0x7be1
                                     && process->post_gx_sequence->next_target == 0x7b86)
@@ -22365,7 +22446,29 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 const auto driver = active_media_->borrow("bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228");
                                 if (!game || !driver) { result.error = "MCGA sprite lacks admitted media"; return result; }
                                 auto runner = *millennium_dos_compatibility_runner_;
-                                const auto scratch = runner.allocate_title_paragraphs(0x100);
+                                // The function-six stack is temporary and the
+                                // previous sprite call has returned before the
+                                // next sequence is admitted. Reuse its owned
+                                // allocation instead of leaking a block per
+                                // sprite during repeated game redraws.
+                                MillenniumDosParagraphAllocationResult scratch;
+                                const auto& prior = millennium_dos_native_process_->post_gx_mcga_prefix();
+                                if (prior) {
+                                    const auto arena = runner.title_paragraph_arena_checkpoint();
+                                    for (const auto& allocation : arena.allocations) {
+                                        if (allocation.generation == prior->generation
+                                            && allocation.segment == prior->setup.initial_registers.ss
+                                            && allocation.paragraph_count == 0x100) {
+                                            scratch.allocation = allocation;
+                                            break;
+                                        }
+                                    }
+                                    if (!scratch.allocation) {
+                                        result.error = "MCGA sprite lost its owned scratch"; return result;
+                                    }
+                                } else {
+                                    scratch = runner.allocate_title_paragraphs(0x100);
+                                }
                                 if (!scratch.allocation) { result.error = scratch.error; return result; }
                                 try {
                                     const auto prefix = execute_millennium_dos_post_gx_mcga_sprite_prefix(
