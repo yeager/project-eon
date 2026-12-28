@@ -116,8 +116,8 @@ display-timing policy. Deuteros shuttle-view labels have source-verified
 localization entries. The English Earth City New Shuttle path now returns to
 the interactive Earth City map and accepts Time input in a live host test.
 French and German Earth panels also have source-bound display comparisons.
-The French live path reaches the Earth City hover. French shuttle input and
-subsequent campaign play remain unverified.
+The French live path reaches Earth City again through Time. French shuttle
+input and subsequent campaign play remain unverified.
 The live English DOS Moon Base test draws eight vacant slots and returns
 to the map. A separate live test clicks a vacant slot and returns to base
 input. The map can also enter the base-status path through its EGA text

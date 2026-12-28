@@ -21775,11 +21775,11 @@ remaining unverified.
   `1c1b7dc5e6d92803d6df257bc36bb46458b4c60a957ab05068ff0d307caf3e75` and
   `6eea065011d162f297548dfcac4a2f0a4a4943a767c0fd6242aaa2d41374f25a`.
 
-The French live selector now retains its source-selected workspace through
-the title initializer and Earth City hover. The hover uses $1c7e6, with
-source text at ADF $13764 and an unchanged original display under localized
-overlays. The test stops at that hover. Later French actions require further
-verification.
+The French live selector retains its source-selected workspace through the
+title initializer and Earth City hover. The hover uses $1c7e6, with source
+text at ADF $13764 and an unchanged original display under localized overlays.
+A separate live test presses Time, checks its French action return and opens
+Earth City again. French shuttle input requires further verification.
 
 - ADF $15958/4 packed Earth text SHA-256 `b24bec2147aa0f14b4d0b6f4f10072f5051e84e9425c51f1dc07aed094e79fd0`.
 

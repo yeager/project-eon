@@ -191,7 +191,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
     const bool slot_six_only = false, const bool time_button_only = false, const bool continuous_only = false,
     const bool research_reentry = false, const bool second_queue_only = false,
     const bool production_order_only = false, const bool production_interrupt_only = false,
-    const bool french_live = false) {
+    const bool french_live = false, const bool french_time = false) {
     const auto releases = eon::find_release_archives(root);
     const auto release = std::ranges::find_if(releases, [](const auto& item) {
         return item.game == eon::Game::deuteros
@@ -2729,8 +2729,8 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
         }
         const auto unchanged_earth = host.deuteros_amiga_title_planar_surface();
         assert(unchanged_earth && unchanged_earth->rgba == earth_surface->rgba);
-        // This probe ends at the first owned French hover.
-        if (french_live) return 0;
+        // The first French probe ends at the first owned hover.
+        if (french_live && !french_time) return 0;
         const eon::DeuterosAmigaInputDeviceEonHostEvent pointer_event{
             eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion,
             0, 0, 0, 32, 24, false};
@@ -2901,6 +2901,27 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
             throw std::runtime_error("Deuteros action wait: "
                 + left.title_hit_selection_boundary.value_or("missing planar/wait checkpoint"));
         test_deuteros_amiga_action_wait(host);
+
+        if (french_live) {
+            const auto returned = host.deuteros_amiga_title_dependency_chain_checkpoint();
+            if (!returned || !returned->native_callback_action_return
+                || returned->native_callback_action_return->stream_address != 0x1d18e
+                || !returned->native_callback_action_label
+                || !returned->native_callback_action_label->text_key.ends_with("-french"))
+                throw std::runtime_error("Deuteros French Time return unavailable");
+            const auto motion = host.observe_deuteros_amiga_sdl_input_event({
+                eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion,
+                0, 0, 0, 32, 72, false});
+            const auto click = host.observe_deuteros_amiga_sdl_input_event({
+                eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_down,
+                0, 1, 0x4000, 32, 72, false});
+            const auto city = host.deuteros_amiga_title_dependency_chain_checkpoint();
+            if (!motion.accepted || motion.title_hit_selection_boundary || !click.accepted
+                || click.title_hit_selection_boundary || !city || !city->native_earth_city_input_gate)
+                throw std::runtime_error("Deuteros French Earth City: "
+                    + click.title_hit_selection_boundary.value_or(click.error));
+            return 0;
+        }
 
         const auto second_earth_hover = host.observe_deuteros_amiga_sdl_input_event({
             eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion,
@@ -4473,6 +4494,11 @@ int test_deuteros_amiga_research_reentry(const std::filesystem::path& root) {
 int test_deuteros_amiga_french_earth_city(const std::filesystem::path& root) {
     return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, false,
         false, false, false, false, false, true);
+}
+
+int test_deuteros_amiga_french_time_return(const std::filesystem::path& root) {
+    return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, false,
+        false, false, false, false, false, true, true);
 }
 
 int test_deuteros_amiga_earth_zoom_pixels(const std::filesystem::path& root) {

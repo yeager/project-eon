@@ -34,7 +34,7 @@ namespace deuteros_earth_city_command_detail {
         return bytes && to_hex(sha256(*bytes)) == hash;
     };
     const auto stream_address = candidate.command_stream_address;
-    if ((stream_address != 0x1d807 && stream_address != 0x1d6b7)
+    if ((stream_address != 0x1d807 && stream_address != 0x1d6b7 && stream_address != 0x1d7bb)
         || candidate.command_stream_bytes != 14
         || candidate.command_stream_sha256 !=
             "1bb8a19fd070dac741690775d84b202d24ab418433b235e2a44d90f97792a869"

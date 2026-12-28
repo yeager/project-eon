@@ -25,7 +25,7 @@ advance_deuteros_amiga_earth_city_planar(
     DeuterosAmigaEarthCityPlanarEonResult result;
     if (!text.eon_rendered || text.original_execution_observed || !text.generation
         || text.generation != graphics.generation || text.stop_before_address != 0x20e80
-        || (text.source != 0x1ecb6 && text.source != 0x1ecb9)
+        || (text.source != 0x1ecb6 && text.source != 0x1ecb9 && text.source != 0x1ecb5)
         || text.text_key != "deuteros.amiga.title.the-sun" || text.original_text != "THE SUN") {
         result.error = "Deuteros Earth City planar path lacks its owned title text";
         return result;

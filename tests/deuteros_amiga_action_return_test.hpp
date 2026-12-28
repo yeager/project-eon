@@ -19,11 +19,12 @@ inline void test_deuteros_amiga_action_return(eon::RuntimeHost& host) {
         && returned.stop_before_address == 0x1ff08);
     assert(chain->native_callback_action_packed_text);
     const auto& packed = *chain->native_callback_action_packed_text;
+    const std::uint32_t glyph_count = french ? 5U : 4U;
     assert(packed.eon_rendered && !packed.original_execution_observed
-        && packed.position == returned.cursor && packed.cursor_after == returned.cursor + 4
-        && packed.continuation_cursor == returned.cursor + 5 && packed.glyph_count == 4
-        && packed.source_offset == 98776 && packed.source_size == 4
-        && packed.text_key == "deuteros.amiga.title.earth"
+        && packed.position == returned.cursor && packed.cursor_after == returned.cursor + glyph_count
+        && packed.continuation_cursor == returned.cursor + glyph_count + 1U && packed.glyph_count == glyph_count
+        && packed.source_offset == (french ? 0x15958U : 98776U) && packed.source_size == 4
+        && packed.text_key == (french ? "deuteros.amiga.title.earth-french" : "deuteros.amiga.title.earth")
         && packed.stop_before_address == 0x1fb9a && packed.next_index >= 0xf0 && packed.next_index <= 0xf2);
     assert(chain->native_callback_action_label);
     const auto& label = *chain->native_callback_action_label;
@@ -34,10 +35,10 @@ inline void test_deuteros_amiga_action_return(eon::RuntimeHost& host) {
     for (const auto& language : {"en", "sv"}) {
         const auto translator = Translator::from_language(language);
         const auto localized = host.deuteros_amiga_localized_initializer_title_surface(language, translator);
-        assert(localized && localized->text_overlays.size() == (std::string_view(language) == "sv" ? 2U : 1U));
+        assert(localized && localized->text_overlays.size() == (french || std::string_view(language) == "sv" ? 2U : 1U));
         const auto& overlay = localized->text_overlays.front();
         assert(overlay.utf8 == (std::string_view(language) == "sv" ? "Jorden" : "Earth")
-            && overlay.width == 32 && overlay.height == 8);
+            && overlay.width == glyph_count * 8U && overlay.height == 8);
     }
     const auto unchanged = host.deuteros_amiga_title_planar_surface();
     assert(unchanged && unchanged->rgba == original_surface->rgba && unchanged->text_overlays.empty());
@@ -62,13 +63,14 @@ inline void test_deuteros_amiga_action_return(eon::RuntimeHost& host) {
     };
     assert(longword(0x1be88) == (0x80000000U | read(0x19d48)));
     assert(longword(0x1be8c) == 0xf0U + (read(0x19d1a) == 0 ? 1U + (read(0x19d48) != 0 ? 1U : 0U) : 0U));
-    for (std::uint32_t column = 0; column < 5; ++column)
+    for (std::uint32_t column = 0; column <= glyph_count; ++column)
         for (std::uint32_t row = 0; row < 8; ++row)
             for (std::uint32_t plane = 0; plane < 4; ++plane)
                 {
-                    constexpr std::array<std::uint8_t, 5> glyphs{'E', 'r', 'd', 'e', ' '};
-                    const auto bits = column < glyphs.size()
-                        ? read(0x1f46eU + (glyphs[column] - 0x20U) * 8U + row) : 0U;
+                    constexpr std::array<std::uint8_t, 6> french_glyphs{'T', 'e', 'r', 'r', 'e', ' '};
+                    constexpr std::array<std::uint8_t, 5> german_glyphs{'E', 'r', 'd', 'e', ' '};
+                    const auto glyph = french ? french_glyphs[column] : german_glyphs[column];
+                    const auto bits = read(0x1f46eU + (glyph - 0x20U) * 8U + row);
                     const auto background = read(0x1f8edU + plane * 2U);
                     const auto foreground = read(0x1f965U + plane * 2U);
                     const auto expected = (background & static_cast<std::uint8_t>(~bits)) | (foreground & bits);
