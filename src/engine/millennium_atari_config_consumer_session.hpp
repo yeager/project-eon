@@ -63,6 +63,7 @@ enum class MillenniumAtariConfigConsumerState : std::uint8_t {
     game_init_bit7_set_boundary,
     game_init_second_source_boundary,
     revoked,
+    game_init_second_config_callback_movem_boundary,
 };
 
 enum class MillenniumAtariObservedPrivilege : std::uint8_t { user, supervisor };
@@ -293,6 +294,11 @@ struct MillenniumAtariConfigConsumerCheckpoint {
     std::uint32_t eon_display_revision = 0;
     std::uint32_t eon_palette_fade_pass = 0;
     bool eon_game_init_palette_complete = false;
+    bool eon_second_config_read = false;
+    bool eon_second_callback_stack_owned = false;
+    std::uint32_t eon_supervisor_a7 = 0;
+    std::uint32_t eon_callback_a6 = 0;
+    std::uint32_t eon_callback_saved_a6 = 0;
     std::uint32_t eon_vbl_queue_address = 0;
     std::uint32_t eon_clock_200hz = 0;
     std::array<std::uint16_t, 16> eon_palette_words{};
@@ -535,6 +541,10 @@ public:
     [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_game_init_decode(
         NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_game_init_palette(
+        NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult admit_eon_second_config_read(
+        const NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_second_supexec_stack(
         NativeRuntimeMemory& memory);
     MillenniumAtariConfigConsumerSession(std::uint64_t generation,
         const NativeRuntimeMemory& memory,

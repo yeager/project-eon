@@ -7873,6 +7873,46 @@ int main(int argc, char** argv) {
                         && palette_stage->config_consumer.next_jsr_address == 0x2ab0a
                         && palette_stage->config_consumer.caller_d7 == 0x2a634);
                 }
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto second = driven.millennium_atari_bootstrap_presentation();
+                assert(second && second->config_consumer.eon_second_config_read
+                    && second->config_consumer.state == eon::MillenniumAtariConfigConsumerState::game_init_second_config_callback_stack_boundary
+                    && second->config_consumer.gemdos_63_result_d0 == 18428
+                    && !second->config_consumer.gemdos_61_result_observed
+                    && !second->config_consumer.gemdos_63_result_observed
+                    && !second->config_consumer.gemdos_62_result_observed);
+                const auto second_memory = driven.native_runtime_memory_checkpoint();
+                assert(second_memory);
+                std::vector<std::uint8_t> second_payload;
+                for (std::uint32_t i = 0; i < 18428; ++i) {
+                    const eon::NativeRuntimeLocation location{eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0x2c24a + i};
+                    const auto& cells = second_memory->initialized_bytes;
+                    const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                        [](const auto& cell, const auto& key) { return cell.location < key; });
+                    assert(found != cells.end() && found->location == location);
+                    second_payload.push_back(found->value);
+                }
+                assert(eon::to_hex(eon::sha256(second_payload)) == "de0a95d3e4659a305b3e55b3417a7648127b41866de0a0ca344a81c66979dbc0");
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto callback = driven.millennium_atari_bootstrap_presentation();
+                assert(callback && callback->config_consumer.eon_second_callback_stack_owned
+                    && callback->config_consumer.state == eon::MillenniumAtariConfigConsumerState::game_init_second_config_callback_movem_boundary
+                    && callback->config_consumer.game_init_second_config_callback_pc == 0x2aba2
+                    && callback->config_consumer.eon_supervisor_a7 == 0xf57f8
+                    && callback->config_consumer.eon_callback_saved_a6 == 0xffc66
+                    && callback->config_consumer.eon_callback_a6 == 0x2ab2c);
+                const auto callback_memory = driven.native_runtime_memory_checkpoint();
+                assert(callback_memory);
+                std::uint32_t saved_a6 = 0;
+                for (std::uint32_t i = 0; i < 4; ++i) {
+                    const eon::NativeRuntimeLocation location{eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0xf57f8 + i};
+                    const auto& cells = callback_memory->initialized_bytes;
+                    const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                        [](const auto& cell, const auto& key) { return cell.location < key; });
+                    assert(found != cells.end() && found->location == location);
+                    saved_a6 = (saved_a6 << 8U) | found->value;
+                }
+                assert(saved_a6 == 0xffc66);
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

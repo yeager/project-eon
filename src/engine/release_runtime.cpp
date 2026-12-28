@@ -11562,7 +11562,25 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
         } else {
             using State = MillenniumAtariConfigConsumerState;
             const auto& c = millennium_atari_config_consumer_->checkpoint();
-            if (c.eon_game_init_decoded && !c.eon_game_init_palette_complete
+            if (c.eon_game_init_palette_complete && !c.eon_second_config_read
+                && c.state == State::jsr_2aa0c_boundary && c.game_init_second_config_open) {
+                const auto advanced = execute_millennium_atari_jsr_2aa0c();
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+            } else if (c.eon_second_config_read
+                && c.state == State::game_init_second_config_callback_stack_boundary) {
+                auto next = *millennium_atari_config_consumer_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.execute_eon_second_supexec_stack(memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                *millennium_atari_config_consumer_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+            } else if (c.eon_game_init_decoded && !c.eon_game_init_palette_complete
                 && (c.state == State::game_init_complete
                     || c.state == State::game_init_palette_outer_recurrence_boundary
                     || c.state == State::game_init_palette_terminal_xbios_selector_6_boundary)) {
@@ -37300,6 +37318,8 @@ MillenniumAtariConfigConsumerResult ReleaseRuntimeCoordinator::execute_millenniu
         if (!read.accepted) return read;
         const auto dispatch = next.dispatch_game_init_second_config_xbios_38(memory);
         if (!dispatch.accepted) return dispatch;
+        const auto admitted = next.admit_eon_second_config_read(memory);
+        if (!admitted.accepted) return admitted;
         *native_runtime_memory_ = std::move(memory);
     }
     *millennium_atari_config_consumer_ = std::move(next);

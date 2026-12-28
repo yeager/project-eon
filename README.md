@@ -108,6 +108,13 @@ returns to the map. A separate original-executable test covers successful
 kind-one allocation with a supplied empty object pool. A live kind-zero
 decision reaches suspension without creating an object. Live allocation
 and complete campaigns remain unverified.
+
+The MCGA completed-Research list now accepts a mouse selection and restores
+the screen before writing the selected index. The Atari Millennium bootstrap
+also presents its decoded frame with source-bound palette passes under an Eon
+display-timing policy. Deuteros shuttle-view labels have source-verified
+localization entries. The shuttle view and subsequent gameplay still require
+live integration.
 The live English DOS Moon Base test draws eight vacant slots and returns
 to the map. A separate live test clicks a vacant slot and returns to base
 input. The map can also enter the base-status path through its EGA text

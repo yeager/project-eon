@@ -11,6 +11,67 @@
 namespace eon {
 
 MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::admit_eon_second_config_read(const NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    if (!c.eon_game_init_palette_complete || c.eon_second_config_read
+        || c.state != State::game_init_second_config_callback_stack_boundary
+        || !c.game_init_second_config_callback_dispatched || !c.game_init_second_config_return_derived
+        || !c.gemdos_61_result_observed || !c.gemdos_63_result_observed || !c.gemdos_62_result_observed
+        || c.gemdos_61_result_d0 != 1 || c.gemdos_63_result_d0 != 18428 || c.gemdos_62_result_d0 != 0
+        || c.game_init_second_config_callback_pc != 0x2ab9c)
+        return {false, "Millennium Atari second Eon read is unavailable"};
+    const auto data = memory.read_linear_range(0x2c24a, 18428);
+    if (!data || to_hex(sha256(*data)) != "de0a95d3e4659a305b3e55b3417a7648127b41866de0a0ca344a81c66979dbc0")
+        return {false, "Millennium Atari second Eon read does not match the disk"};
+    checkpoint_.eon_second_config_read = true;
+    // The compatibility service supplied these results. No original TOS
+    // result was observed.
+    checkpoint_.gemdos_61_result_observed = false;
+    checkpoint_.gemdos_63_result_observed = false;
+    checkpoint_.gemdos_62_result_observed = false;
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::execute_eon_second_supexec_stack(NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    if (!c.eon_second_config_read || c.eon_second_callback_stack_owned
+        || c.state != State::game_init_second_config_callback_stack_boundary
+        || c.game_init_second_config_callback_pc != 0x2ab9c || c.game_init_a6 != 0xffc66
+        || c.last_sequence == std::numeric_limits<std::uint64_t>::max())
+        return {false, "Millennium Atari second Supexec stack is unavailable"};
+    const auto code = memory.read_linear_range(0x2ab9c, 10);
+    const auto movem = memory.read_linear_range(0x2aba2, 4);
+    if (!code || to_hex(sha256(*code)) != "bf2df1c7cbf0afe41c691100b3535ca99427b2aeab780d6af53b061d0d52dee1"
+        || !movem || to_hex(sha256(*movem)) != "2e7b0e9804e8e67ad7e7a9e220bf58fcc129d53515cf1724904a7af4c5a4ac3f")
+        return {false, "Millennium Atari second Supexec callback changed"};
+    // Eon owns a separate supervisor stack. The opaque return slot at
+    // $f57fc is left unknown. A6 is the carried, source-derived register.
+    constexpr std::uint32_t saved_at = 0xf57f8;
+    for (std::uint32_t i = 0; i < 8; ++i)
+        if (memory.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, saved_at + i}))
+            return {false, "Millennium Atari second Supexec stack is already owned"};
+    const NativeRuntimeEffectBatch batch{"millennium-atari-eon-second-supexec-stack", true, {{1,
+        {NativeRuntimeAddressSpace::linear, std::nullopt, saved_at},
+        MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, c.game_init_a6}}};
+    auto next = c;
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted) return {false, applied.error};
+    next.eon_second_callback_stack_owned = true;
+    next.eon_supervisor_a7 = saved_at;
+    next.eon_callback_saved_a6 = c.game_init_a6;
+    next.eon_callback_a6 = 0x2ab2c;
+    next.game_init_second_config_callback_pc = 0x2aba2;
+    next.state = State::game_init_second_config_callback_movem_boundary;
+    next.local_instruction_count += 2;
+    ++next.last_sequence;
+    checkpoint_ = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
 MillenniumAtariConfigConsumerSession::execute_eon_game_init_palette(NativeRuntimeMemory& memory) {
     using State = MillenniumAtariConfigConsumerState;
     const auto& c = checkpoint_;
@@ -41,6 +102,7 @@ MillenniumAtariConfigConsumerSession::execute_eon_game_init_palette(NativeRuntim
             return {false, "Millennium Atari terminal palette changed"};
         next.eon_palette_pending = false;
         next.eon_game_init_palette_complete = true;
+        next.game_init_palette_rts_return_address = 0x2ab04;
         next.game_init_second_config_open = true;
         next.caller_d7 = 0x2a634;
         next.next_jsr_address = 0x2ab0a;

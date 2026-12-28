@@ -21609,6 +21609,19 @@ and the seventh to
 - $2b448/128 SHA-256 `3a422e521a489d846bd07f3127bccd2bfcadf39fd1d21b5674dd857accb48565`.
 - $2a66c/96 SHA-256 `a2263d35c251e787a9a5705a5277bcf641321817f825e7689081280fbd157dfe`.
 
+The host-driven continuation at $2ab0a now reads the second configuration
+MILL22D.INF through the private read-only service. The 18428 bytes at
+$2c24a hash to `de0a95d3e4659a305b3e55b3417a7648127b41866de0a0ca344a81c66979dbc0`.
+The Eon handle is closed, and no original GEMDOS return is observed.
+The Supexec branch at $2ab2a targets $2ab9c. Eon supplies a separate
+supervisor stack and preserves the source-derived A6=$ffc66. The callback
+pushes A6 at $f57f8 and loads A6=$2ab2c. Execution stops before the
+MOVEM at $2aba2 because the complete register frame is not owned.
+The supervisor return slot remains unknown.
+
+- $2ab9c/10 SHA-256 `bf2df1c7cbf0afe41c691100b3535ca99427b2aeab780d6af53b061d0d52dee1`.
+- $2aba2/4 SHA-256 `2e7b0e9804e8e67ad7e7a9e220bf58fcc129d53515cf1724904a7af4c5a4ac3f`.
+
 The Eon read-only service now admits the first Fopen/Fread/Fclose
 sequence for the exact Equinox MILL22C.INF. Its 9597 bytes hash to
 `a28a49eea33a14210193bbe6e36abf95700ac6789681bf1a9eac5d09a0999055`.
