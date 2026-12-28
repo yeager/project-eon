@@ -67,6 +67,7 @@ enum class MillenniumAtariConfigConsumerState : std::uint8_t {
     game_init_second_config_vector_read_boundary,
     game_init_second_config_illegal_boundary,
     game_init_second_config_trace_entry_boundary,
+    game_init_second_config_trace_return_boundary,
 };
 
 enum class MillenniumAtariObservedPrivilege : std::uint8_t { user, supervisor };
@@ -307,6 +308,7 @@ struct MillenniumAtariConfigConsumerCheckpoint {
     std::uint32_t eon_illegal_callback_a0 = 0;
     bool eon_illegal_trace_enabled = false;
     std::uint32_t eon_illegal_trace_pc = 0;
+    std::uint32_t eon_trace_return_pc = 0;
     std::uint32_t eon_vbl_queue_address = 0;
     std::uint32_t eon_clock_200hz = 0;
     std::array<std::uint16_t, 16> eon_palette_words{};
@@ -559,6 +561,8 @@ public:
     [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_second_illegal_handler(
         NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_second_trace_entry(
+        NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_second_trace_return(
         NativeRuntimeMemory& memory);
     MillenniumAtariConfigConsumerSession(std::uint64_t generation,
         const NativeRuntimeMemory& memory,

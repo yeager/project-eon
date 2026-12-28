@@ -7993,6 +7993,26 @@ int main(int argc, char** argv) {
                 assert(eon::to_hex(eon::sha256(decoded_bytes)) == "1276f94fab7a7ed9a8cd25469b4c4922dc2f29d811e90ea8966986692f56e75d");
                 assert(eon::to_hex(eon::sha256(encrypted_bytes)) == "3025427854cf8dfad214204eeaf93359c4b299dff46ecd176e5d26a39517fb32");
                 assert(!lookup(trace_cells, 0xf57f0) && !lookup(trace_cells, 0xf57f1));
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto returned = driven.millennium_atari_bootstrap_presentation();
+                assert(returned
+                    && returned->config_consumer.state == eon::MillenniumAtariConfigConsumerState::game_init_second_config_trace_return_boundary
+                    && returned->config_consumer.eon_trace_return_pc == 0x2abf4
+                    && returned->config_consumer.eon_illegal_trace_enabled
+                    && returned->config_consumer.eon_supervisor_a7 == 0xf57f6);
+                const auto return_memory = driven.native_runtime_memory_checkpoint();
+                assert(return_memory);
+                const auto& return_cells = return_memory->initialized_bytes;
+                std::vector<std::uint8_t> restored_bytes;
+                for (std::uint32_t i = 0; i < 4; ++i) {
+                    const auto byte = lookup(return_cells, 0x2abe4 + i);
+                    assert(byte && byte == lookup(trace_cells, 0x2ab98 + i));
+                    restored_bytes.push_back(*byte);
+                    const auto shift = 8U * (3U - i);
+                    assert(lookup(return_cells, 0xf57f2 + i) == ((0x2abf4U >> shift) & 0xffU));
+                }
+                assert(eon::to_hex(eon::sha256(restored_bytes)) == "3025427854cf8dfad214204eeaf93359c4b299dff46ecd176e5d26a39517fb32");
+                assert(!lookup(return_cells, 0xf57f0) && !lookup(return_cells, 0xf57f1));
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

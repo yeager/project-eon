@@ -21794,3 +21794,15 @@ trace enabled. Unknown register and SR bytes remain unowned.
 - Runtime $2ac58/$66 SHA-256 `ee387cc700dcb99f2c29e079666642afb70e02f1710127382926ef62750244dd`.
 - Runtime $2abe0/$04 SHA-256 `e758f108493f0d7f88afc2de3690848d384aef4cae87b266c9a0ed3688b613d9`.
 - Runtime $2abe4/$04 before and after the XOR SHA-256 `3025427854cf8dfad214204eeaf93359c4b299dff46ecd176e5d26a39517fb32` and `1276f94fab7a7ed9a8cd25469b4c4922dc2f29d811e90ea8966986692f56e75d`.
+
+### Millennium Atari trace return
+
+The decrypted BRA.W at $2abe4 branches to $2abf4. The trace vector
+$24 enters $2ac92, which clears the live IPL, restores the encrypted
+long at $2abe4, and returns with the stacked SR and branch destination.
+The stacked SR remains opaque, with T and IPL 7 known from the preceding
+handler. The next instruction at $2abf4 is ADDX.B -(A7),-(A2);
+A2 is unowned and the memory access is a preservation boundary.
+
+- Runtime $2ac92/$2c SHA-256 `2a7961aeb579f4fc56fc04f8d0a3e272005cd32c15107db372ca11d94542d736`.
+- Runtime $2abf4/$02 SHA-256 `f7480835e50af8454bb2ad39bc1f016bb22fee571341de356c1c3a708899dd89`.
