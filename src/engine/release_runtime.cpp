@@ -194,6 +194,8 @@
 #include "engine/millennium_dos_research_object_map_select.hpp"
 #include "engine/millennium_dos_command_list_hit.hpp"
 #include "engine/millennium_dos_command_icon_conversion.hpp"
+#include "engine/millennium_dos_command_icon_mcga_draw.hpp"
+#include "engine/millennium_dos_command_map_return.hpp"
 #include "engine/millennium_dos_research_object_map_draw.hpp"
 #include "engine/millennium_dos_energy_render.hpp"
 #include "engine/millennium_dos_energy_return_eon.hpp"
@@ -13995,7 +13997,63 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
                             result.boundary_reached = true; return result;
                         }
+                        if (process->post_gx_sequence && process->post_gx_sequence->command_icon_phase == 6) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Command map return lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Command map return lacks admitted game"; return result; }
+                            const auto step = advance_millennium_dos_command_map_return(
+                                *game, *process->post_gx_sequence, *native_runtime_memory_);
+                            if (!step.accepted) { result.error = step.error; return result; }
+                            auto memory = *native_runtime_memory_;
+                            const auto applied = memory.apply(step.effects);
+                            if (!applied.accepted) { result.error = applied.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->command_icon_phase == 5) {
+                            if (!process->post_gx_record_render || !millennium_dos_video_driver_eon_compatibility_
+                                || !native_runtime_memory_ || !active_media_) {
+                                result.error = "Command MCGA blit lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
+                            const auto driver = active_media_->borrow(
+                                "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228");
+                            if (!game || !driver) { result.error = "Command MCGA blit lacks admitted media"; return result; }
+                            const auto step = draw_millennium_dos_command_icon_mcga(*game, *driver,
+                                video.load_segment, *process->post_gx_sequence,
+                                *process->post_gx_record_render, *native_runtime_memory_);
+                            if (!step.accepted) { result.error = step.error; return result; }
+                            auto memory = *native_runtime_memory_;
+                            const auto applied = memory.apply(step.effects);
+                            if (!applied.accepted) { result.error = applied.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
                         if (process->post_gx_sequence && process->post_gx_sequence->command_icon_phase == 4) {
+                            if (process->post_gx_sequence->cx == 0x6faa) {
+                                if (!process->post_gx_record_render || !native_runtime_memory_ || !active_media_) {
+                                    result.error = "Command MCGA conversion lacks owned state"; return result;
+                                }
+                                const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                                if (!game) { result.error = "Command MCGA conversion lacks admitted game"; return result; }
+                                const auto step = finish_millennium_dos_command_icon_mcga_conversion(
+                                    *game, *process->post_gx_sequence, *process->post_gx_record_render, *native_runtime_memory_);
+                                if (!step.accepted) { result.error = step.error; return result; }
+                                auto memory = *native_runtime_memory_;
+                                const auto applied = memory.apply(step.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
+                                catch (const std::exception& e) { result.error = e.what(); return result; }
+                                *native_runtime_memory_ = std::move(memory);
+                                result.boundary_reached = true; return result;
+                            }
                             result.error = "Command graphic conversion requires the owned $47c6 service";
                             return result;
                         }

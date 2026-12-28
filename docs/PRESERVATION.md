@@ -17213,8 +17213,48 @@ $117c2. The descriptor range SHA-256 is
 `e5fa86d863f367b89108b44b23ea6b051f772ee32636442cc4dc9f5de35c44d7`.
 The source fixture's 320 numeric writes at this step hash to
 `259fa28556cb0d1cc6aefd84b96a0ff3a85c195916b10d799b7e3f07543a0275`.
-Populated descriptors, counter underflow and phases beyond 100
-remain explicit boundaries.
+Populated descriptors remain an explicit boundary.
+
+The source fixture's first production underflow occurs at step 118.
+$1b2da replaces two marked counters with unmarked values and skips
+their sum updates. Subsequent carries decrement an unmarked counter
+or reinitialize it through $1b2f4 when it reaches zero.
+Both branches require owned $17066 table inputs. In the source fixture
+the seed changes from $7bc to $7280 at step 118. The 320 numeric
+writes hash to 55647dc410807e1258bcfc00134c439ca71467b8704858b797cdc64481299a41.
+The projection remains bounded before phase 200 and at unowned RNG reads.
+
+The MCGA command icon continues through $47c6, the $5b82 conversion
+and the $1b/$1032 transparent blit, returning at $ae87/$ae28.
+The live original-media test compares the resulting pixels with the
+source-bound overlay. It uses the video driver's load segment and
+requires owned source and destination bytes.
+The following 2200AD.EXE windows are identified by file offset,
+length and SHA-256
+
+* $46c6/$1a — a06019816ae676d547fdd00f9aeff8a7549ba828b1aa9bb376a7ed616878be99
+* $47e9/$0c — 6ca9d47ee4f3b3877d5a84b96db69e424832972f7bb94489c8d95c83dd7e5bf7
+* $5a6c/$1a — b64203721ffefebef235f2db38aedf3177ab6c6442b34c78cf65d3fe70ac46ee
+* $5a82/$13 — 01842f758ed7e8fab9545b226da2399310e10d2b95e124917beb06c02c684d57
+* $ad28/$12 — 6dc90a90743f3ce3f23280da94446c12567b694f395bf8606e9b97f877221c9c
+
+MCGA.BIN windows $666/$1b, $1032/$83 and $68/$2 hash to
+31abe7cebe0a9fca4b7efca96e5d76636b878c28e59999e3b473df21e0dcf182,
+e7d39060aaab9e49b953451671af9d891cfc63c6f32abec43e2c3e0a16acc9b2
+and eb38e7b79df8f2f7551519f2ecf8aede22d5ae84078193ccc77d3912ad2bf789.
+The map return restores the mouse limits and copies three type-one hit
+records from the owned source table, reaching the first $74 icon call at
+$afbd/$5b1f. The original-media test checks the copied records and limits.
+The 2200AD.EXE return windows, given as runtime address, file offset,
+length and SHA-256, are
+
+* $ae28 / $ad28 / $12 — 6dc90a90743f3ce3f23280da94446c12567b694f395bf8606e9b97f877221c9c
+* $0b1b / $0a1b / $20 — 32e80657d136412190decb62b77cfeb08ab2cabdcc7a306bc395297fb9e987c1
+* $af6e / $ae6e / $59 — 09a15debbcd8482a1c4b02ffea39df33c30cbd309df0379940cbc208fcce53a1
+* $adac / $acac / $09 — f63eedce682d5b31bb7dccc7342971a68eca23b8cd84ba2ebeed24780499e333
+* $ade5 / $ace5 / $40 — 1bbd8c5b4d073b7914f7a4c401bc5c8225708b08407868099c1573d92976f609
+
+Further icon calls and subsequent map input remain separate boundaries.
 ### Deuteros Amiga bootstrap counter cell
 
 The bootstrap load at ADF $2c00, length $1600, maps to $12800.

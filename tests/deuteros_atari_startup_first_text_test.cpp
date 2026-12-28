@@ -421,7 +421,11 @@ int main(int argc,char** argv) {
                 if (selection==1) {
                     auto world=modal;
                     eon::AtariStartupTestClock::source_world_clock(world);
-                    for (unsigned step=1;step<=100;++step) {
+                    unsigned first_underflow=0;
+                    for (unsigned step=1;step<=160;++step) {
+                        const auto before=world.read(0x17064,2);
+                        assert(before);
+                        const auto old_seed=((*before)[0]<<8U)|(*before)[1];
                         for (unsigned vbl=0;vbl<15;++vbl)
                             assert(eon::AtariStartupSidebarModalProjection::timer_tick(world));
                         const bool serviced=step==1
@@ -431,9 +435,18 @@ int main(int argc,char** argv) {
                             : step==4 ? eon::AtariStartupSidebarModalProjection::service_fourth_time_step(world)
                             : eon::AtariStartupSidebarModalProjection::service_following_time_step(world);
                         assert(serviced);
+                        const auto after=world.read(0x17064,2);
+                        assert(after);
+                        const auto new_seed=((*after)[0]<<8U)|(*after)[1];
+                        if (step>2 && old_seed!=new_seed && !first_underflow) first_underflow=step;
+                        if (first_underflow && step>=first_underflow+2) {
+                            assert(first_underflow>100);
+                            break;
+                        }
                     }
                     const auto phase=world.read(0x13f30,1),event=world.read(0x1885e,1);
-                    assert(phase && (*phase)[0]==100 && event && (*event)[0]==0);
+                    assert(first_underflow && phase && (*phase)[0]==first_underflow+2
+                        && event && (*event)[0]==0);
                 }
                 std::vector<std::uint8_t> highlight;
                 for(unsigned r=0;r<16;++r) for(unsigned col=0;col<3;++col)

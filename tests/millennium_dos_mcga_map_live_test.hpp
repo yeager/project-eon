@@ -589,6 +589,78 @@ static void check_millennium_dos_mcga_map_live(
                                         icon=category && q.next_instruction==0xae84 && q.next_target==0x5b0f;
                                     }
                                     if (!icon) throw std::runtime_error("MCGA command map icon did not reach category return");
+                                    if (std::getenv("EON_TEST_MCGA_QUEUE_CONVERT")) {
+                                        bool converted=false;
+                                        unsigned stop=0, target=0;
+                                        for(unsigned i=0;i<8192 && !converted;++i) {
+                                            drive();
+                                            const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                            if(!c || !c->post_gx_sequence) continue;
+                                            const auto& q=*c->post_gx_sequence;
+                                            stop=q.next_instruction; target=q.next_target;
+                                            converted=q.command_icon_phase==5 && stop==0x5b82
+                                                && target==0x124 && q.ax==0x1b;
+                                        }
+                                        if(!converted) throw std::runtime_error("MCGA command conversion stopped ip="
+                                            +std::to_string(stop)+" target="+std::to_string(target));
+                                        refresh();
+                                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                        if(!c || !c->post_gx_record_render)
+                                            throw std::runtime_error("MCGA command conversion lost render");
+                                        const auto descriptor=0x55b0U+6U*c->post_gx_record_render->index;
+                                        if(bytes[0x4350]!=0 || word(0x435c)!=word(descriptor)
+                                            || word(0x435a)!=word(descriptor+2U))
+                                            throw std::runtime_error("MCGA command conversion descriptor differs");
+                                        const auto x=word(0x435c).value(), y=word(0x435a).value();
+                                        const auto width=c->post_gx_record_render->height;
+                                        const auto height=c->post_gx_record_render->width;
+                                        const auto segment=c->post_gx_record_render->decoded_segment;
+                                        const auto before=runtime.native_runtime_memory_checkpoint(); assert(before);
+                                        std::vector<int> sprite(65536,-1);
+                                        for(const auto& cell:before->initialized_bytes)
+                                            if(cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented
+                                                && cell.location.segment==segment && cell.location.offset<sprite.size())
+                                                sprite[cell.location.offset]=cell.value;
+                                        bool blitted=false;
+                                        for(unsigned i=0;i<8192 && !blitted;++i) {
+                                            drive();
+                                            const auto p=runtime.millennium_dos_native_process_checkpoint();
+                                            blitted=p && p->post_gx_sequence
+                                                && p->post_gx_sequence->command_icon_phase==6
+                                                && p->post_gx_sequence->next_instruction==0xae87
+                                                && p->post_gx_sequence->next_target==0xae28;
+                                        }
+                                        if(!blitted) throw std::runtime_error("MCGA command sprite did not return");
+                                        const auto after=runtime.native_runtime_memory_checkpoint(); assert(after);
+                                        std::vector<int> aperture(65536,-1);
+                                        for(const auto& cell:after->initialized_bytes)
+                                            if(cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented
+                                                && cell.location.segment==0xa000 && cell.location.offset<aperture.size())
+                                                aperture[cell.location.offset]=cell.value;
+                                        unsigned checked_pixels=0;
+                                        for(unsigned r=0;r<height;++r) for(unsigned col=0;col<width && x+col<320;++col) {
+                                            const auto value=sprite[r*width+col];
+                                            if(value<=0) continue;
+                                            assert(aperture[(y+r)*320U+x+col]==value);
+                                            ++checked_pixels;
+                                        }
+                                        assert(checked_pixels);
+                                        if(std::getenv("EON_TEST_MCGA_QUEUE_MAP_RETURN")) {
+                                            drive();
+                                            const auto p=runtime.millennium_dos_native_process_checkpoint();
+                                            if(!p || !p->post_gx_sequence || p->post_gx_sequence->command_icon_phase!=7
+                                                || p->post_gx_sequence->next_instruction!=0xafbd
+                                                || p->post_gx_sequence->next_target!=0x5b1f
+                                                || p->post_gx_sequence->ax!=0x74)
+                                                throw std::runtime_error("MCGA command map did not reach first icon");
+                                            refresh();
+                                            assert(word(0x07e2)==0 && word(0x07e4)==0x26e
+                                                && word(0x07e6)==0x88 && word(0x07e8)==0xbc);
+                                            assert(word(0x75a6)==0xadb5 && bytes[0x75a8]==3);
+                                            assert(std::equal(bytes.begin()+0xadb5,bytes.begin()+0xadb5+24,
+                                                bytes.begin()+0xade5));
+                                        }
+                                    }
                                     std::fprintf(stderr,"MCGA command map icon reached category return\n");
                                 }
                                 std::fprintf(stderr,"MCGA original command queue selected map restore\n");

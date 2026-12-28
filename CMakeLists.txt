@@ -1840,6 +1840,16 @@ if(BUILD_TESTING)
         set_tests_properties(millennium-dos-mcga-command-queue-icon-real-media PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_RESEARCH_RETURN=1;EON_TEST_MCGA_FILE_PANEL_SELECTION=1;EON_TEST_MCGA_QUEUE=1;EON_TEST_MCGA_QUEUE_PREVIEW=1;EON_TEST_MCGA_QUEUE_SELECTION=1;EON_TEST_MCGA_QUEUE_ICON=1"
             TIMEOUT 1200)
+        add_test(NAME millennium-dos-mcga-command-queue-conversion-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-mcga-command-queue-conversion-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_RESEARCH_RETURN=1;EON_TEST_MCGA_FILE_PANEL_SELECTION=1;EON_TEST_MCGA_QUEUE=1;EON_TEST_MCGA_QUEUE_PREVIEW=1;EON_TEST_MCGA_QUEUE_SELECTION=1;EON_TEST_MCGA_QUEUE_ICON=1;EON_TEST_MCGA_QUEUE_CONVERT=1"
+            TIMEOUT 1200)
+        add_test(NAME millennium-dos-mcga-command-map-return-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-mcga-command-map-return-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_RESEARCH_RETURN=1;EON_TEST_MCGA_FILE_PANEL_SELECTION=1;EON_TEST_MCGA_QUEUE=1;EON_TEST_MCGA_QUEUE_PREVIEW=1;EON_TEST_MCGA_QUEUE_SELECTION=1;EON_TEST_MCGA_QUEUE_ICON=1;EON_TEST_MCGA_QUEUE_CONVERT=1;EON_TEST_MCGA_QUEUE_MAP_RETURN=1"
+            TIMEOUT 1200)
         add_test(NAME millennium-dos-mcga-file-panel-restore-real-media
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
         set_tests_properties(millennium-dos-mcga-file-panel-restore-real-media PROPERTIES

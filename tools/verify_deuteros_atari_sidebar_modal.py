@@ -219,6 +219,47 @@ for lang in range(3):
         "259fa28556cb0d1cc6aefd84b96a0ff3a85c195916b10d799b7e3f07543a0275")
     assert hashlib.sha256(c.mem_read(0x117c2,170*8)).hexdigest()==(
         "e5fa86d863f367b89108b44b23ea6b051f772ee32636442cc4dc9f5de35c44d7")
+    for step in range(101,126):
+        for i in range(15):
+            vbl_timer()
+            assert get(0x1885d,1)==(1 if i==14 else 0)
+        assert get(0x1885e,1)==0
+        seed=[get(0x17064,2)]; clock=get(0x18850,4)
+        expected=[]; sums=[]
+        def random_value():
+            index=seed[0]&0xfffe
+            if index>=0x8000: index-=0x10000
+            value=(get(0x196b4+index,2)+clock)&0xffffffff
+            seed[0]=(seed[0]+value)&0xffff
+            return value
+        for i in range(8):
+            counter=get(0x11d70+2*i,2)
+            coeff=get(0x14398+2*i,1); multiplier=get(0x14399+2*i,1)
+            total=get(0x11d86+2*i,2)
+            if step%2==0:
+                if counter&0x8000:
+                    remaining=counter&0x7fff
+                    if remaining>=coeff:
+                        counter=(remaining-coeff)|0x8000
+                        total=min(50000,total+coeff)
+                    else:
+                        counter=(random_value()&7)*multiplier
+                elif counter>1:
+                    counter-=1
+                else:
+                    counter=(((random_value()&0x7fff)*multiplier)|0x8032)&0xffff
+            expected.append(counter); sums.append(total)
+        writes.clear(); stop[0]=13
+        c.reg_write(UC_M68K_REG_A7,0x79ffc); put(0x79ffc,0x90000,4)
+        c.emu_start(0x1be1a,0x90000,count=1000000)
+        assert c.reg_read(UC_M68K_REG_PC)==0x90000 and get(0x13f30,1)==step
+        assert get(0x17064,2)==seed[0] and get(0x1885d,1)==0
+        assert [get(0x11d70+2*i,2) for i in range(8)]==expected
+        assert [get(0x11d86+2*i,2) for i in range(8)]==sums
+        if step==118:
+            assert seed[0]==0x7280 and len(writes)==320
+            assert hashlib.sha256(bytes(c.mem_read(a,1)[0] for a in sorted(writes))).hexdigest()==(
+                "55647dc410807e1258bcfc00134c439ca71467b8704858b797cdc64481299a41")
     c.mem_write(0,saved_ram)
     c.context_restore(saved_cpu)
     writes.clear()

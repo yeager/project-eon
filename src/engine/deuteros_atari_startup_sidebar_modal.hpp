@@ -157,14 +157,13 @@ public:
     }
 
     [[nodiscard]] static bool service_following_time_step(AtariReloadRam& ram) {
-        if (!ram.read(0x13f30,1) || ram.bytes_[0x13f30]<4 || ram.bytes_[0x13f30]>=100
+        if (!ram.read(0x13f30,1) || ram.bytes_[0x13f30]<4 || ram.bytes_[0x13f30]>=200
             || !value(ram,0x1885d,1,1) || !value(ram,0xb7f6,1,1)
             || !value(ram,0x1b450,1,1) || !value(ram,0x2807a,2,8)
             || !ram.read(0x1885e,1) || ram.bytes_[0x1885e]>1
             || !ram.read(0x11d54,0x100) || ram.callback_pending_) return false;
         const auto phase=ram.bytes_[0x13f30];
         const bool carry=(phase&1U)!=0;
-        const unsigned prior_carries=(phase-2U)/2U;
         if (!value(ram,0x11d81,1,carry ? 0x80 : 0)
             || !value(ram,0x11d83,1,carry ? 0x80 : 0)) return false;
         auto next=ram;
@@ -189,12 +188,29 @@ public:
         for (unsigned i=0;i<8;++i) {
             const auto at=0x11d70U+2U*i, sum=0x11d86U+2U*i;
             const auto counter=next.word(at);
-            const auto coefficient=next.word(0x14398U+2U*i)>>8U;
-            if (!(counter&0x8000U) || (counter&0x7fffU)<coefficient
-                || next.word(sum)!=coefficient*prior_carries) return false;
-            if (carry) {
-                next.word_at(at,((counter&0x7fffU)-coefficient)|0x8000U);
-                next.word_at(sum,std::min<unsigned>(50000,next.word(sum)+coefficient));
+            const auto source=next.word(0x14398U+2U*i);
+            const unsigned coefficient=source>>8U, multiplier=source&0xffU;
+            if (next.word(sum)>50000) return false;
+            if (!carry) continue;
+            if (counter&0x8000U) {
+                const unsigned remaining=counter&0x7fffU;
+                if (remaining>=coefficient) {
+                    next.word_at(at,(remaining-coefficient)|0x8000U);
+                    next.word_at(sum,std::min<unsigned>(50000,next.word(sum)+coefficient));
+                } else {
+                    // $1b2da initializes an unmarked counter and skips
+                    // the sum on underflow. The RNG table read must be owned.
+                    const auto random=AtariStartupRandomProjection::step(next,coefficient);
+                    if (!random) return false;
+                    next.word_at(at,(random->d0&7U)*multiplier);
+                }
+            } else if (counter>1) {
+                next.word_at(at,counter-1U);
+            } else {
+                // $1b2f4 reinitializes the marked counter.
+                const auto random=AtariStartupRandomProjection::step(next,0);
+                if (!random) return false;
+                next.word_at(at,((random->d0&0x7fffU)*multiplier)|0x8032U);
             }
         }
         const std::array<std::uint8_t,1> fraction{static_cast<std::uint8_t>(carry ? 0 : 0x80)},

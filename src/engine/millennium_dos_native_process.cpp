@@ -2487,7 +2487,21 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             && prior.next_target == 0x5b1f && post_gx_record_render_->index == prior.ax
             && checkpoint.command_icon_phase == 4 && checkpoint.next_instruction == 0x5b6c
             && checkpoint.next_target == 0x47c6 && checkpoint.ax == prior.ax;
-        if ((category || base || wrapper || conversion) && checkpoint.cx == prior.cx
+        const bool mcga_conversion = state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared
+            && prior.cx == 0x6faa && prior.command_icon_phase == 4 && prior.next_instruction == 0x5b6c
+            && prior.next_target == 0x47c6 && checkpoint.command_icon_phase == 5
+            && checkpoint.next_instruction == 0x5b82 && checkpoint.next_target == 0x0124
+            && checkpoint.ax == 0x1b;
+        const bool mcga_blit = state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared
+            && prior.cx == 0x6faa && prior.command_icon_phase == 5 && prior.next_instruction == 0x5b82
+            && prior.next_target == 0x124 && prior.ax == 0x1b && checkpoint.command_icon_phase == 6
+            && checkpoint.next_instruction == 0xae87 && checkpoint.next_target == 0xae28;
+        const bool mcga_map_return = state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared
+            && prior.cx == 0x6faa && prior.command_icon_phase == 6 && prior.next_instruction == 0xae87
+            && prior.next_target == 0xae28 && checkpoint.command_icon_phase == 7
+            && checkpoint.next_instruction == 0xafbd && checkpoint.next_target == 0x5b1f && checkpoint.ax == 0x74;
+        if ((category || base || wrapper || conversion || mcga_conversion || mcga_blit || mcga_map_return)
+            && checkpoint.cx == prior.cx
             && (category || (checkpoint.command_icon_object == prior.command_icon_object
                 && checkpoint.command_icon_selector == prior.command_icon_selector))) {
             post_gx_sequence_ = checkpoint;
