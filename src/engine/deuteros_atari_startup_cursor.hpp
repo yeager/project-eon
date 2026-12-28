@@ -34,8 +34,10 @@ public:
             return std::nullopt;
         const unsigned half_x=state.x>>1U, shift=half_x & 15U;
         const unsigned column=(half_x & 0xfff0U)>>1U, row=state.y-7U;
-        if (column+16>160) return std::nullopt;
         const auto dest=0x71100U+row*160U+column;
+        // The source can span a scanline at the right edge. Admit only
+        // rectangles wholly inside the owned screen allocation.
+        if (dest+15U*160U+16U>0x78e00U) return std::nullopt;
         const auto image=*ram.read(0x18502,0x3e);
         std::array<std::uint8_t,256> saved{}, composed{};
         for (unsigned r=0;r<16;++r) {
@@ -72,7 +74,7 @@ public:
     // VBL $185da erases the previous saved rectangle before $1859c
     // draws at the current IKBD position. Only in-screen rectangles are admitted.
     [[nodiscard]] static bool project_move(AtariReloadRam& ram,std::uint16_t x,std::uint16_t y) {
-        if (!ram.startup_cursor_projected_ || ram.callback_pending_ || x<226 || x>607
+        if (!ram.startup_cursor_projected_ || ram.callback_pending_ || x>639
             || y<7 || y>191 || !ram.read(0x17fd3,2) || !ram.read(0x17fd6,4)
             || !ram.read(0x18600,8) || !ram.read(0x183f8,256)
             || ram.bytes_[0x17fd3]!=1 || ram.bytes_[0x17fd4]!=0

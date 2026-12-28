@@ -252,7 +252,22 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(tick()->stop_before_address == 0x1722a);
         // The next stationary pass must also accept the new X coordinate.
         assert(tick()->stop_before_address == 0x17236);
-        assert(tick()->stop_before_address == 0x1722a);
+        const auto initial_foreground=tick();
+        assert(initial_foreground && initial_foreground->stop_before_address == 0x1722a);
+        assert(right.observe_deuteros_atari_mouse_position(34,32));
+        assert(right.observe_deuteros_atari_mouse_buttons(true,false));
+        assert(!right.observe_deuteros_atari_mouse_buttons(false,true));
+        const auto sidebar=tick();
+        assert(sidebar && sidebar->stop_before_address==0x17236
+            && sidebar->presentation_revision>initial_foreground->presentation_revision
+            && sidebar->frame.rgba!=initial_foreground->frame.rgba);
+        assert(tick()->stop_before_address==0x1722a);
+        assert(right.observe_deuteros_atari_mouse_buttons(false,false));
+        assert(right.observe_deuteros_atari_mouse_position(320,96));
+        assert(tick()->stop_before_address==0x17236);
+        assert(tick()->stop_before_address==0x1722a);
+        assert(!right.observe_deuteros_atari_mouse_position(0,16));
+        assert(!right.observe_deuteros_atari_mouse_position(226,186));
         assert(right.observe_deuteros_atari_console_key('x'));
         assert(!right.observe_deuteros_atari_console_key('C'));
         assert(tick()->stop_before_address == 0x17236);

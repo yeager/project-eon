@@ -110,6 +110,20 @@ int main(int argc,char** argv) {
             "b3507f0b1b8a59d7c49639a46d06ca73a2395a00fcdace2145b0427586a1f800"};
         const auto moved_screen=source_cursor_case.read(0x71100,32000);
         assert(moved_screen && eon::to_hex(eon::sha256(*moved_screen))==moved_hashes[selection-1]);
+        constexpr const char* edge_hashes[][2]={
+            {"7330689671daf09f352a7d7473cb752c6054c50815d9b5936816f3e8b4d61d8b",
+             "64fc0d3e19277176a5edaeeb36eba196e2f9bc4238440aa5216b94bb6e535930"},
+            {"ff7100b07271b4369b452a6c759df1849f35e8f41543b7a02e104832025bb396",
+             "ea19402956e7619f1d20949a0ce4fe6b6053031be4ddff33202cff0f242b4f36"},
+            {"eedfb25f7d9cee3389b88b15f6ace3aedc6e73845678e6929b4afa7f628294fc",
+             "37737df97bc17a7d15196e998709d748d063062e0519f13b859dead213438e18"}};
+        assert(eon::AtariStartupCursorProjection::project_move(source_cursor_case,638,190));
+        auto edge=source_cursor_case.read(0x71100,32000);
+        assert(edge && eon::to_hex(eon::sha256(*edge))==edge_hashes[selection-1][0]);
+        assert(eon::AtariStartupCursorProjection::project_move(source_cursor_case,0,7));
+        edge=source_cursor_case.read(0x71100,32000);
+        assert(edge && eon::to_hex(eon::sha256(*edge))==edge_hashes[selection-1][1]);
+
 
 
         const auto cursor_flags=ram->read(0x17fd3,2);
@@ -363,7 +377,7 @@ int main(int argc,char** argv) {
                 const auto old_save=moved.read(0x183f8,256);
                 assert(old_save);
                 const std::vector<std::uint8_t> saved(old_save->begin(),old_save->end());
-                assert(!eon::AtariStartupCursorProjection::project_move(moved,224,7));
+                assert(!eon::AtariStartupCursorProjection::project_move(moved,640,7));
                 assert(eon::AtariStartupCursorProjection::project_move(moved,400,7));
                 const auto new_save=moved.read(0x183f8,256), destination=moved.read(0x18604,4);
                 assert(new_save && destination);
@@ -377,6 +391,21 @@ int main(int argc,char** argv) {
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(moved,true));
                 const auto mx=moved.read(0x170fa,2), mt=moved.read(0x170f6,4);
                 assert(mx && (*mx)[0]==1 && (*mx)[1]==144 && mt && longword(*mt)==0);
+                auto sidebar=wired;
+                assert(eon::AtariStartupCursorProjection::project_move(sidebar,34,32));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(sidebar,true));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(sidebar));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(sidebar,true));
+                const auto press_x=sidebar.read(0x1a41e,2), press_y=sidebar.read(0x1a420,2);
+                const auto hover=sidebar.read(0x1a404,2), hover_action=sidebar.read(0x1a402,2);
+                assert(press_x && (*press_x)[1]==49 && press_y && (*press_y)[1]==32);
+                assert(hover && (*hover)[1]==3 && hover_action && (*hover_action)[1]==0);
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(sidebar,false));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(sidebar));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(sidebar,true));
+                assert(!eon::AtariStartupMapToCursorProjection::foreground_position_supported(0,79));
+                assert(!eon::AtariStartupMapToCursorProjection::foreground_position_supported(113,186));
+                assert(!eon::AtariStartupMapToCursorProjection::foreground_position_supported(638,191));
                 auto repeated=wired;
                 for (unsigned tick=1;tick<=3;++tick) {
                     assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(repeated));

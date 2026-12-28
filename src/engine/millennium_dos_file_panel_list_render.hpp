@@ -2,6 +2,7 @@
 
 #include "engine/millennium_dos_file_panel_reference_slots.hpp"
 #include "engine/millennium_dos_research_executor.hpp"
+#include "engine/millennium_dos_mcga_analysis_text.hpp"
 
 namespace eon {
 
@@ -26,6 +27,7 @@ struct MillenniumDosFilePanelListRender {
     const std::array<std::optional<std::array<std::uint8_t, 4>>, 4>& slot_headers = {}) {
     MillenniumDosFilePanelListRender out;
     out.error = "File list requires the owned reference scan and EGA text state";
+    const bool mcga=initial_vga.checkpoint().current_mode==0x13;
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
         || !prior.map_navigation
         || !millennium_dos_file_panel_owned_caller(initial_memory, prior.game_segment, game, prior.cx)
@@ -35,8 +37,10 @@ struct MillenniumDosFilePanelListRender {
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
         || bank.size() != 12494 || to_hex(sha256(bank))
             != "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d"
-        || driver.size() != 2040 || to_hex(sha256(driver))
-            != "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20"
+        || (mcga ? (driver.size()!=1024 || to_hex(sha256(driver))
+            !="c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318")
+            : (driver.size()!=2040 || to_hex(sha256(driver))
+            !="063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20"))
         || save.sha256() != "a9b3d77534d3d575012f9553bfed9520edf92a83af408c977e7f0fd226a470e7"
         || initial_vga.checkpoint().generation != prior.generation) return out;
     const auto cs = prior.game_segment;
@@ -88,6 +92,12 @@ struct MillenniumDosFilePanelListRender {
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     };
     const auto glyph = [&](std::uint8_t c) {
+        if (mcga) {
+            const auto g=step_millennium_dos_mcga_analysis_text(game,driver,memory,vga.checkpoint(),
+                cs,driver_segment,1,c);
+            if (!g.accepted) { out.error=g.error; return false; }
+            return apply(g.effects,{});
+        }
         const auto g = draw_millennium_dos_analysis_digit(game, driver, memory, vga.checkpoint(), cs, driver_segment, c, false, true);
         if (!g.accepted) { out.error = g.error; return false; }
         return apply(g.effects, g.ports);
@@ -122,11 +132,37 @@ struct MillenniumDosFilePanelListRender {
             if (!*c) return put(0x05ca, W::word, static_cast<std::uint16_t>(p + 1U)) && put(0x05cc, W::word, bank_segment);
             const auto& range = admission.ranges.front();
             if (range.offset == p && range.text) {
-                const auto cursor = word(driver_segment, 0x20), fg = word(driver_segment, 0x688), bg = word(driver_segment, 0x68a);
+                const auto cursor = word(driver_segment, 0x20);
+                const auto fg=mcga ? std::optional<std::uint16_t>{
+                    memory.read_dos_owned_byte(driver_segment,0x24)} : word(driver_segment,0x688);
+                const auto bg=mcga ? std::optional<std::uint16_t>{
+                    memory.read_dos_owned_byte(driver_segment,0x25)} : word(driver_segment,0x68a);
                 if (!cursor || !fg || !bg) return false;
-                auto placement = capture_millennium_dos_research_text_placement(memory, driver_segment, *range.text, *cursor, *fg, *bg);
+                auto placement = mcga
+                    ? capture_millennium_dos_mcga_research_text_placement(memory,*range.text,*cursor,
+                        static_cast<std::uint8_t>(*fg),static_cast<std::uint8_t>(*bg))
+                    : capture_millennium_dos_research_text_placement(memory,driver_segment,*range.text,*cursor,*fg,*bg);
                 if (!placement) return false;
                 placements.push_back(std::move(*placement));
+            }
+            if (mcga) {
+                unsigned length=1;
+                std::uint8_t ah=1;
+                std::uint16_t argument=*c;
+                if (*c==0x10 || *c==0x11 || *c==0x16) {
+                    length=*c==0x16 ? 3U : 2U;
+                    if (p+length>bank.size()) return false;
+                    for(unsigned i=1;i<length;++i)
+                        if(memory.read_dos_owned_byte(bank_segment,static_cast<std::uint16_t>(p+i))!=bank[p+i]) return false;
+                    ah=*c==0x16 ? 3 : *c==0x10 ? 4 : 5;
+                    argument=bank[p+1U];
+                    if(length==3) argument|=static_cast<std::uint16_t>(bank[p+2U]<<8U);
+                } else if (*c<0x20) return false;
+                const auto step=step_millennium_dos_mcga_analysis_text(game,driver,memory,vga.checkpoint(),
+                    cs,driver_segment,ah,argument);
+                if(!step.accepted || !apply(step.effects,{})) { out.error=step.error; return false; }
+                p+=length;
+                continue;
             }
             if (*c != 0x10 && *c < 0x20) return false;
             const auto step = step_millennium_dos_f4_selected_text(game, bank, driver, memory, vga.checkpoint(),
@@ -138,11 +174,21 @@ struct MillenniumDosFilePanelListRender {
         return false;
     };
     for (unsigned slot = 0; slot < 4; ++slot) {
-        const auto position = position_millennium_dos_f4_selected_text(game, driver, memory, cs, driver_segment,
-            static_cast<std::uint16_t>(0x0804U + slot * 0x100U), false, false, false, true);
-        if (!position.accepted || !apply(position.effects, position.ports)) { out.error = position.error; return out; }
-        const auto color = set_millennium_dos_analysis_color(game, driver, memory, cs, driver_segment, false, 15);
-        if (!color.accepted || !apply(color.effects, color.ports)) { out.error = color.error; return out; }
+        const auto at=static_cast<std::uint16_t>(0x0804U+slot*0x100U);
+        if(mcga) {
+            const auto position=step_millennium_dos_mcga_analysis_text(game,driver,memory,vga.checkpoint(),
+                cs,driver_segment,3,at);
+            if(!position.accepted || !apply(position.effects,{})) { out.error=position.error; return out; }
+            const auto color=step_millennium_dos_mcga_analysis_text(game,driver,memory,vga.checkpoint(),
+                cs,driver_segment,4,15);
+            if(!color.accepted || !apply(color.effects,{})) { out.error=color.error; return out; }
+        } else {
+            const auto position=position_millennium_dos_f4_selected_text(game,driver,memory,cs,driver_segment,
+                at,false,false,false,true);
+            if(!position.accepted || !apply(position.effects,position.ports)) { out.error=position.error; return out; }
+            const auto color=set_millennium_dos_analysis_color(game,driver,memory,cs,driver_segment,false,15);
+            if(!color.accepted || !apply(color.effects,color.ports)) { out.error=color.error; return out; }
+        }
         const auto entry = word(cs, 0xc642U + slot * 4U);
         const auto value = word(cs, 0xc644U + slot * 4U);
         if (!entry || !value) return out;

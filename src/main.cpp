@@ -6945,15 +6945,26 @@ int main(int argc, char** argv) {
                         && point.x>=160.0F && point.x<1120.0F && point.y>=0.0F && point.y<720.0F) {
                         const auto x=static_cast<unsigned>((point.x-160.0F)/3.0F)*2U;
                         const auto y=static_cast<unsigned>(point.y/3.6F);
-                        if (x>=226 && x<=607 && y>=7 && y<=191)
-                            static_cast<void>(runtime.observe_deuteros_atari_mouse_position(
-                                static_cast<std::uint16_t>(x),static_cast<std::uint16_t>(y)));
+                        static_cast<void>(runtime.observe_deuteros_atari_mouse_position(
+                            static_cast<std::uint16_t>(x),static_cast<std::uint16_t>(y)));
                     }
                 }
                 if ((event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP)
                     && event.button.which != SDL_TOUCH_MOUSEID
                     && (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT)) {
+                    SDL_FPoint point{};
+                    bool position_supported=false;
+                    if (SDL_RenderCoordinatesFromWindow(renderer,event.button.x,event.button.y,&point.x,&point.y)
+                        && point.x>=160.0F && point.x<1120.0F && point.y>=0.0F && point.y<720.0F) {
+                        const auto x=static_cast<unsigned>((point.x-160.0F)/3.0F)*2U;
+                        const auto y=static_cast<unsigned>(point.y/3.6F);
+                        position_supported=runtime.observe_deuteros_atari_mouse_position(
+                            static_cast<std::uint16_t>(x),static_cast<std::uint16_t>(y));
+                    }
                     const bool down = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+                    const auto native=runtime.deuteros_atari_native_snapshot();
+                    if (down && native && native->menu_phase==eon::DeuterosAtariMenuPhase::source_boundary
+                        && !position_supported) continue;
                     if (event.button.button == SDL_BUTTON_LEFT) deuteros_atari_left_held = down;
                     else deuteros_atari_right_held = down;
                     static_cast<void>(runtime.observe_deuteros_atari_mouse_buttons(

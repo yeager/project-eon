@@ -41,14 +41,43 @@ public:
         return text;
     }
 
+    // Source branches with no action or text dispatch in the initial state.
+    [[nodiscard]] static bool foreground_position_supported(unsigned x,unsigned y) {
+        if (x>639 || y<7 || y>191) return false;
+        const unsigned destination=0x71100U+(y-7U)*160U+(((x>>1U)&0xfff0U)>>1U);
+        if (destination+15U*160U+16U>0x78e00U) return false;
+        // $1a680 requires an initialized sidebar table. The bottom strip
+        // $1a71e dispatches text index 26. Both remain separate boundaries.
+        if (x<82 && y>=79) return false;
+        if (x<82 && y>=16) {
+            const unsigned index=((y-16U)>>4U)*2U+(x+15U>=48U ? 1U : 0U);
+            // The initial source word at $b008 is $0071. Its set bits
+            // dispatch text/actions through $1a5da.
+            if (0x71U & (1U<<index)) return false;
+        }
+        if (x>=113 && x<=302 && y>=186) return false;
+        return true;
+    }
+
+    [[nodiscard]] static bool project_foreground_left_state(AtariReloadRam& ram,bool left) {
+        if (ram.callback_pending_) return false;
+        auto next=ram;
+        if (!next.read(0x17fce,2)) {
+            if (to_hex(sha256(std::span(next.bytes_).subspan(0x17fce,2)))!=
+                "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7") return false;
+        } else if (next.word(0x17fce)>1) return false;
+        next.word_at(0x17fce,left ? 1 : 0);
+        ram=std::move(next);
+        return true;
+    }
+
     // First pass only. Cursor coordinates (320,96) take the outside
     // branch at $1a572. The null $1a416 pointer and unchanged $1a3f6
     // cause $1a664 to return. $1bfc0 then returns with no pending work.
     [[nodiscard]] static bool project_foreground_idle_services(AtariReloadRam& ram) {
         if (!ram.startup_foreground_text_projected_ || ram.startup_foreground_services_projected_
             || ram.callback_pending_ || !ram.read(0x17fc2,2) || !ram.read(0x17fc8,2)
-            || ram.word(0x17fc2)<226 || ram.word(0x17fc2)>607
-            || ram.word(0x17fc8)<7 || ram.word(0x17fc8)>191
+            || !foreground_position_supported(ram.word(0x17fc2),ram.word(0x17fc8))
             || !ram.read(0x1a3f6,4) || ram.long_at(0x1a3f6)!=0
             || !ram.read(0x1a422,1)) return false;
         auto next=ram;
@@ -68,12 +97,39 @@ public:
             || !next.read(0x2a49a,2)
             || !admit(0x1bfc0,0x10,"ced5157946c51607c1b1c0999ee0b064d760398dd5ae57622a2619cf61e09c71")
             || !admit(0x1ad26,0x14,"e7a73f7b446927b8a0e57a6411bf203f60177764380d68719f046aa109bc1be1")
-            || !admit(0x17fce,2,"96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7")
+            || (!next.read(0x17fce,2)
+                ? !admit(0x17fce,2,"96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7")
+                : next.word(0x17fce)>1)
             || !admit(0x1885c,2,"96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7"))
             return false;
+        const auto x=next.word(0x17fc2), y=next.word(0x17fc8);
         const std::array<std::uint8_t,1> clear{0};
+        if (next.word(0x17fce)) {
+            if (!admit(0x1a430,0x3c,"792c3410ff824953b1bdcfd8a8cf99f382884d9d6d0f94d6903e9b7e83d23e9c")
+                || !admit(0x1a46c,0x10,"b15b37f7dc636819cb358bd5e526918ea0c0122562443de8aa1b26933da924f8")
+                || !admit(0x18b68,1,"6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"))
+                return false;
+            next.word_at(0x1a41e,x+15U); next.word_at(0x1a420,y);
+            if (x<82) {
+                next.word_at(0x18894,0); next.longword(0x1a406,0);
+            }
+        }
         next.store(0x1a422,clear); next.store(0x18b69,clear);
-        next.word_at(0x2a498,next.word(0x2a49a)); // $1a746 copies the owned $2a49a word.
+        if (x<82) {
+            if (!admit(0x1a576,0x2c,"958fa568cf90b5c06ce992c99a4e1d08fffcffdf4fe19a69f9872f1d18b23545")
+                || !admit(0x1a5a2,0x38,"ed77ca2d7845ca7a30198a6d39fe5e591876ec7710a48f5adc09c1111d5ba5bc")
+                || !admit(0x1963c,6,"018b3160cfa4dfe3b5d17e0d75858bc6b29310b0218cec79d36c974377f59d77")
+                || !next.read(0xb01a,4) || next.long_at(0xb01a)!=0xb008
+                || !admit(0xb008,2,"0c85b39d1274655a177d66ec7ccffed81b45d06c4105d61207f36ff51c542499")) return false;
+            next.word_at(0x2a498,4);
+            if (y>=16) {
+                next.word_at(0x1a404,((y-16U)>>4U)*2U+(x+15U>=48U ? 1U : 0U));
+                next.word_at(0x1a402,0);
+            }
+        } else {
+            // $1a746 copies the owned $2a49a word after $1a6fe.
+            next.word_at(0x2a498,next.word(0x2a49a));
+        }
         next.startup_foreground_services_projected_=true;
         ram=std::move(next);
         return true;
@@ -85,7 +141,8 @@ public:
     [[nodiscard]] static bool project_foreground_idle_poll(AtariReloadRam& ram, bool no_key_pending) {
         if (!no_key_pending || !ram.startup_foreground_services_projected_
             || ram.startup_foreground_idle_poll_projected_ || ram.callback_pending_
-            || !ram.read(0x17fc2,2) || ram.word(0x17fc2)<226 || ram.word(0x17fc2)>607
+            || !ram.read(0x17fc2,2) || !ram.read(0x17fc8,2)
+            || !foreground_position_supported(ram.word(0x17fc2),ram.word(0x17fc8))
             || !ram.read(0x13f36,1) || ram.bytes_[0x13f36]!=0) return false;
         auto next=ram;
         const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
@@ -97,11 +154,12 @@ public:
         if (!admit(0x17236,0x1e,"05d552652ba5ad6ca74f72c4df6893aa9392ba26bd9a255e94b315ce3f26d3da") || !admit(0x17254,8,"a8d31be05585045a0f255f2e4ea57b9149af06a489c2a93418d5bf8a3d58c847")
             || !admit(0x1727c,0xa,"d3bda61ef1063ba2325c3de377585a490506b01b865d254a81cb9d9abdc17d18") || !admit(0x172d0,0x10,"be64dcd36d0517fbe5b9c5f5b813576762347086ea9fe2293c16487737fad3ce")
             || !admit(0x172fe,4,"ab007f83a4ed9c48cd9cef99d2816acd116fc92faefda3979104dae93f5df158") || !admit(0x1879a,0x14,"3cf9c20e2290eb9368afd0ab784dd2d47945cdc5bd62e63c07c78120a98cd372")
-            || (!next.read(0x170fa,2) ? !admit(0x170fa,2,"96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7")
-                : next.word(0x170fa)<226 || next.word(0x170fa)>607)
-            || !admit(0x17fbc,1,"6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"))
+            || (!next.read(0x170fa,2) && !admit(0x170fa,2,"96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7")) || !admit(0x17fbc,1,"6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"))
             return false;
         // $17236 compares X with $170fa. A change clears the timer.
+        if (next.word(0x170fa)==next.word(0x17fc2) && !next.read(0x170f6,4)
+            && !admit(0x170f6,4,"df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"))
+            return false;
         if (next.word(0x170fa)!=next.word(0x17fc2)) {
             next.word_at(0x170fa,next.word(0x17fc2));
             next.longword(0x170f6,0);

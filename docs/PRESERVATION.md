@@ -22034,12 +22034,17 @@ through $1865a, then $1859c draws at the new coordinates. Source
 ranges $185da/38 and $1865a/60 have SHA-256
 `a105053ad51c76d995d28bb71cc5dd98d3fd4cf32092d401573d8bc377c26591` and
 `95cadc94cdac0652ac0313c7bf76546b7b0a7656ad4d96d3e07c18fb3f9454ef`.
-The SDL bridge admits only the bounded map-area rectangle with
-x=$00e2..$025f and y=7..191. The source cursor and screen checks are
-in `tools/verify_deuteros_atari_foreground_cursor.py`. Sidebar actions,
-mouse buttons, edge clipping, animation and timeout remain separate
-boundaries. The complete foreground screen has not been independently
-compared at the final source checkpoint.
+The SDL bridge admits source positions whose cursor save rectangle
+fits the screen. The right edge can span scanlines in source memory.
+The initial sidebar mask at $b008 is $0071. Its inactive entries and
+the map area outside the bottom action strip are bounded here.
+Left-button state reaches $17fce and the $1a430 branch records
+$x+15 and y at $1a41e/$1a420. Active sidebar entries dispatch text
+and sound at $1a5da. The bottom strip dispatches index 26, and the
+right button enters $1a524. These actions remain separate boundaries.
+The source checks in `tools/verify_deuteros_atari_foreground_cursor.py`
+cover edge cursor restoration, inactive sidebar entries and button
+branches. Full foreground screen parity remains unverified.
 
 The Millennium MCGA complex bulletin renderer uses the mode-$13 driver
 identity `c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318`.
