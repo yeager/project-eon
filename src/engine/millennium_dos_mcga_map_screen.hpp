@@ -116,6 +116,53 @@ namespace eon {
     out.accepted=true; out.error.clear(); return out;
 }
 
+// $be2e calls $4d2c for the busy bulletin. Its $4b70 subcall
+// saves the same linear aperture before any rectangle drawing.
+[[nodiscard]] inline MillenniumDosResearchScreenSaveReceipt save_millennium_dos_mcga_busy_bulletin_screen(
+    std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& prior,
+    NativeRuntimeMemory& memory, const MillenniumDosVirtualVgaEonCheckpoint& vga) {
+    MillenniumDosResearchScreenSaveReceipt out;
+    out.error="MCGA bulletin save requires the owned $be31 caller and linear aperture";
+    if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
+        || !prior.map_navigation || !prior.busy_bulletin_active || prior.ax!=0x15
+        || prior.next_instruction!=0xbe31 || prior.next_target!=0x4d2c
+        || !vga.function_zero_complete || vga.current_mode!=0x13 || vga.original_bios_observed
+        || vga.generation!=prior.generation || game.size()!=54391 || to_hex(sha256(game))
+            !="427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return out;
+    const auto byte=[&](std::uint16_t at) { return memory.read_dos_owned_byte(prior.game_segment,at); };
+    const auto word=[&](std::uint16_t at)->std::optional<std::uint16_t> {
+        const auto lo=byte(at), hi=byte(static_cast<std::uint16_t>(at+1U));
+        if (!lo || !hi) return std::nullopt;
+        return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi)<<8U));
+    };
+    for (const auto& [start,count] : {std::pair{0xbe2eU,6U},{0x4d2cU,10U},
+             {0x0bd7U,8U},{0x4b70U,0x4eU},{0x4bbeU,0x1fU}})
+        for (unsigned i=0;i<count;++i)
+            if (byte(static_cast<std::uint16_t>(start+i))!=game[start-0x100U+i]) return out;
+    const auto offset=word(0x010a), segment=word(0x010c);
+    if (!offset || !segment || !*segment || *offset>0x4200U || word(0x0107)!=0xa000
+        || byte(0xda05)!=1 || byte(0x07d8)!=0) return out;
+    const auto physical=static_cast<std::uint32_t>(*segment)*16U+*offset;
+    const auto code=static_cast<std::uint32_t>(prior.game_segment)*16U;
+    if (physical+0xbe00U>0xa0000U || (physical<code+0x10000U && physical+0xbe00U>code)) return out;
+    const MillenniumDosResearchSavedScreen saved{prior.generation,*segment,*offset};
+    const auto copy=copy_millennium_dos_mcga_map_screen(memory,saved,false);
+    if (!copy) return out;
+    auto scratch=memory;
+    if (!scratch.apply(*copy).accepted) return out;
+    std::vector<std::uint8_t> bytes;
+    bytes.reserve(0xbe00);
+    for (unsigned i=0;i<0xbe00U;++i) {
+        const auto value=scratch.read_dos_owned_byte(*segment,static_cast<std::uint16_t>(*offset+i));
+        if (!value) return out;
+        bytes.push_back(*value);
+    }
+    out.sha256=to_hex(sha256(bytes)); out.saved=saved; out.checkpoint=prior;
+    out.checkpoint.next_instruction=0x4d33; out.checkpoint.next_target=0;
+    memory=std::move(scratch);
+    out.accepted=true; out.error.clear(); return out;
+}
+
 [[nodiscard]] inline MillenniumDosF4EgaScreenRestore restore_millennium_dos_mcga_map_target_screen(
     std::span<const std::uint8_t> game, const MillenniumDosMapTargetStack& stack,
     const NativeRuntimeMemory& memory, const MillenniumDosVirtualVgaEonCheckpoint& vga,

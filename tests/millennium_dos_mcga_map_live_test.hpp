@@ -420,19 +420,40 @@ static void check_millennium_dos_mcga_map_live(
             }
             click.buttons=0; runtime.set_millennium_dos_mouse_state(click);
             assert(entered && completion && finished && delivery);
-            // The MCGA bulletin's screen save and drawing are separate
-            // operations. Stop before the unimplemented $4d2c service.
-            bool bulletin=false;
-            for(unsigned i=0;i<8192 && !bulletin;++i) {
+            // The MCGA bulletin's linear screen save precedes rectangle
+            // drawing. Stop at the owned $4d33 continuation.
+            bool bulletin=false,screen_saved=false;
+            for(unsigned i=0;i<8192 && !screen_saved;++i) {
                 const auto c=runtime.millennium_dos_native_process_checkpoint();
-                if(c && c->post_gx_sequence && c->post_gx_sequence->next_instruction==0xbe31
-                    && c->post_gx_sequence->next_target==0x4d2c
-                    && c->post_gx_sequence->busy_bulletin_active) {
-                    bulletin=true; break;
+                if(c && c->post_gx_sequence && c->post_gx_sequence->busy_bulletin_active) {
+                    const auto& q=*c->post_gx_sequence;
+                    bulletin |= q.next_instruction==0xbe31 && q.next_target==0x4d2c;
+                    screen_saved=bulletin && q.next_instruction==0x4d33 && !q.next_target;
                 }
+                if (screen_saved) break;
                 drive();
             }
-            assert(bulletin);
+            assert(bulletin && screen_saved);
+            refresh();
+            const auto offset=word(0x010a),segment=word(0x010c);
+            assert(offset && segment && *offset<=0x4200);
+            const auto memory=runtime.native_runtime_memory_checkpoint(); assert(memory);
+            std::vector<std::optional<std::uint8_t>> source(0xbe00),saved(0xbe00);
+            const auto display=runtime.native_runtime_display_cells(); assert(display);
+            for(const auto& cell:*display) {
+                const auto& at=cell.location;
+                if(at.address_space!=NativeRuntimeAddressSpace::linear
+                    && at.address_space!=NativeRuntimeAddressSpace::dos_segmented) continue;
+                const auto physical=at.offset+(at.segment ? std::uint64_t(*at.segment)*16U : 0U);
+                if(physical>=0xa2d00 && physical<0xaeb00) source[physical-0xa2d00]=cell.value;
+            }
+            for(const auto& cell:memory->initialized_bytes) {
+                if(cell.location.address_space!=NativeRuntimeAddressSpace::dos_segmented) continue;
+                const auto at=cell.location.offset;
+                if(cell.location.segment==*segment && at>=*offset && at<*offset+0xbe00)
+                    saved[at-*offset]=cell.value;
+            }
+            assert(std::ranges::all_of(source,[](auto v){return v.has_value();}) && source==saved);
             return;
         }
         const auto hour=point_for([&](auto hit){return hit && word(*hit+6)==0x7339;});

@@ -21347,6 +21347,10 @@ starts at $49cdb. The next command at $49662 is a separate boundary.
 
 The next channel commands at $49cdf select the table at $4a077 and
 period $00f0. The positive branch stops at $4966a.
+The $21 command stores its byte at $499c6 and adds the owned offsets.
+The pointer read at $49676 remains pending.
+
+- First stage [$4966a,$49676), SHA-256 `a9c9789295a17c0c44de312ee6a737887643059a1898759a86013a2d299372a9`.
 
 - First stage [$498b8,$498ce), SHA-256 `23312a50d98231e8da674a0407bc30776612ca9e84d4966b050fd721b5e3f4e4`.
 

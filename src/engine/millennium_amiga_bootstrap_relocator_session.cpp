@@ -237,6 +237,8 @@ MillenniumAmigaBootstrapRelocatorSession::boundary() const {
         return {0x49662,0,0};
     case MillenniumAmigaBootstrapRelocatorState::first_stage_palette_second_dispatch_complete:
         return {0x4966a,0,0};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_palette_positive_command_complete:
+        return {0x49676,0,0};
     }
     throw std::runtime_error("Invalid Millennium Amiga bootstrap relocator state");
 }
@@ -285,6 +287,18 @@ MillenniumAmigaBootstrapRelocatorSession::execute_palette_wait_interrupt(
     palette_wait_interrupt_execution_=*interrupt;
     state_=MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_palette_wait_interrupt_call;
     return *interrupt;
+}
+
+MillenniumAmigaPalettePositiveCommand
+MillenniumAmigaBootstrapRelocatorSession::execute_palette_positive_command(
+    const std::uint8_t command,const std::uint8_t offset,const std::uint8_t channel_offset) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_second_dispatch_complete)
+        throw std::runtime_error("Detached Millennium Amiga positive palette command");
+    const auto prefix=millennium_amiga_palette_positive_command(first_stage_bytes_,0x4966a,
+        command,offset,channel_offset);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga positive palette command");
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_positive_command_complete;
+    return *prefix;
 }
 
 MillenniumAmigaPaletteSecondDispatch

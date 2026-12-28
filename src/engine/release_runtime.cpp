@@ -11381,6 +11381,36 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                 result.boundary_reached=true;
             } catch (const std::exception& error) { result.error=error.what(); }
             return result;
+        } else if (state==MillenniumAmigaBootstrapRelocatorState::first_stage_palette_second_dispatch_complete) {
+            if (!native_runtime_memory_) { result.error="Missing positive palette command memory"; return result; }
+            const auto read=[this](std::uint32_t address) {
+                return native_runtime_memory_->read_byte({NativeRuntimeAddressSpace::linear,std::nullopt,address});
+            };
+            const auto stage=millennium_amiga_relocator_->first_stage_bytes();
+            for (std::uint32_t i=0x866a;i<0x8676;++i) {
+                if (read(0x41000U+i)!=stage[i]) {
+                    result.error="Positive palette command code is not owned"; return result;
+                }
+            }
+            const auto command=read(0x49ce1), offset=read(0x4998d), channel_offset=read(0x499c7);
+            if (!command || !offset || !channel_offset || !read(0x499c6)
+                || read(0x499dc)!=0 || read(0x499dd)!=4 || read(0x499de)!=0xa0 || read(0x499df)!=0x77) {
+                result.error="Positive palette command state is detached"; return result;
+            }
+            try {
+                auto next=*millennium_amiga_relocator_;
+                const auto prefix=next.execute_palette_positive_command(*command,*offset,*channel_offset);
+                auto memory=*native_runtime_memory_;
+                const auto applied=memory.apply({"millennium-amiga-palette-positive-command-"
+                    +std::to_string(millennium_amiga_relocator_generation_),true,{{1,
+                    {NativeRuntimeAddressSpace::linear,std::nullopt,prefix.command_slot},
+                    MemoryTransferElementWidth::byte,NativeRuntimeByteOrder::big_endian,prefix.command}}});
+                if (!applied.accepted) { result.error=applied.error; return result; }
+                *native_runtime_memory_=std::move(memory);
+                *millennium_amiga_relocator_=std::move(next);
+                result.boundary_reached=true;
+            } catch (const std::exception& error) { result.error=error.what(); }
+            return result;
         } else {
             // Further interrupt handling remains an explicit boundary.
             return result;
@@ -19365,6 +19395,23 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             }
                             const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
                             const auto& text = *process->startup_allocations_eon_checkpoint;
+                            if (process->post_gx_sequence->busy_bulletin_active
+                                && process->post_gx_sequence->next_instruction == 0xbe31
+                                && video.driver_kind == MillenniumDosVideoDriverKind::mcga) {
+                                const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                                if (!game) { result.error = "MCGA bulletin lacks admitted game"; return result; }
+                                auto memory = *native_runtime_memory_;
+                                const auto saved = save_millennium_dos_mcga_busy_bulletin_screen(
+                                    *game, *process->post_gx_sequence, memory,
+                                    millennium_dos_virtual_vga_eon_compatibility_->checkpoint());
+                                if (!saved.accepted) { result.error = saved.error; return result; }
+                                try { millennium_dos_native_process_->commit_eon_post_gx_sequence(saved.checkpoint); }
+                                catch (const std::exception& e) { result.error = e.what(); return result; }
+                                *native_runtime_memory_ = std::move(memory);
+                                millennium_dos_research_saved_screen_ = MillenniumDosResearchSavedScreen{
+                                    saved.saved.generation, saved.saved.segment, saved.saved.offset, saved.sha256, false};
+                                result.boundary_reached = true; return result;
+                            }
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             const auto video_bytes = active_media_->borrow(
                                 "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");

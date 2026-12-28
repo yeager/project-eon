@@ -2921,6 +2921,18 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         return;
     }
     if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared
+        && post_gx_sequence_ && post_gx_sequence_->next_instruction == 0xbe31
+        && post_gx_sequence_->next_target == 0x4d2c && post_gx_sequence_->ax == 0x15
+        && post_gx_sequence_->busy_bulletin_active && post_gx_sequence_->map_navigation
+        && checkpoint.next_instruction == 0x4d33 && !checkpoint.next_target
+        && checkpoint.busy_bulletin_active && checkpoint.map_navigation && checkpoint.ax == 0x15
+        && checkpoint.generation == post_gx_sequence_->generation
+        && checkpoint.game_segment == post_gx_sequence_->game_segment
+        && checkpoint.eon_owned && !checkpoint.original_execution_observed) {
+        post_gx_sequence_ = checkpoint;
+        return;
+    }
+    if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared
         && post_gx_sequence_ && post_gx_sequence_->next_instruction == 0x9d22
         && post_gx_sequence_->next_target == 0x4d2c && post_gx_sequence_->ax == 0x11
         && checkpoint.next_instruction == 0x4d33 && !checkpoint.next_target

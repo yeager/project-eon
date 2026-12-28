@@ -30,9 +30,9 @@ The MCGA original-media test also reaches Moon Base and opens the initial
 Research panel. It checks the hidden cursor return, DAC updates and the
 source-bound text pixels. The live test also selects the second project
 through Moon Base, returns to the global map and advances it with Time.
-The separate F10 test reaches 100% for that project and enters the
-completion bulletin. The MCGA bulletin screen save and restore and
-subsequent campaign play remain unverified.
+The separate F10 test reaches 100% for that project and saves the MCGA
+completion bulletin's linear screen aperture. Bulletin drawing and restore
+and subsequent campaign play remain unverified.
 
 The DOS EGA F4 list supports source-bound hover previews, cancellation and
 selection highlighting. Cancellation restores the saved planes. Selecting a

@@ -7572,6 +7572,16 @@ int main(int argc, char** argv) {
                     && count_byte(*dispatch2_memory,0x499dd)==4 && count_byte(*dispatch2_memory,0x499de)==0xa0
                     && count_byte(*dispatch2_memory,0x499df)==0x77 && count_byte(*dispatch2_memory,0x499e0)==0
                     && count_byte(*dispatch2_memory,0x499e1)==0xf0);
+                const auto positive_result=all_release_runtime.drive_active_native_session(1);
+                if (!positive_result.accepted())
+                    std::cerr << "Millennium Amiga positive command: " << positive_result.error << '\n';
+                assert(positive_result.accepted());
+                const auto positive_boundary=all_release_runtime.millennium_amiga_bootstrap_relocator_checkpoint();
+                assert(positive_boundary && positive_boundary->state
+                    ==eon::MillenniumAmigaBootstrapRelocatorState::first_stage_palette_positive_command_complete
+                    && positive_boundary->boundary.instruction_address==0x49676);
+                const auto positive_memory=all_release_runtime.native_runtime_memory_checkpoint();
+                assert(positive_memory && count_byte(*positive_memory,0x499c6)==0x21);
                 assert(!all_release_runtime.drive_active_native_session(1).accepted());
                 }
             }else{
