@@ -81,7 +81,8 @@ public:
             || !admit(next,clears[i],19,"a81c032627505085cbc64d00120e03d98edeff29a823fd8dd90e3c5dfc36ed66")
             || !admit(next,sources[i],i==0 ? 9 : 6,strings[i])) return std::nullopt;
         const auto relative=[&](unsigned index) {
-            return 0x144ccU+static_cast<std::int16_t>(next.word(0x144cc+index*2));
+            return static_cast<std::uint32_t>(0x144cc
+                + static_cast<std::int16_t>(next.word(0x144cc+index*2)));
         };
         if (relative(0x78)!=clears[i] || relative(0x4a)!=sources[i]) return std::nullopt;
         auto clear=AtariStartupTextCommandProjection::string(next.bytes_,next.owned_,0x78,next.selection_);
@@ -158,6 +159,58 @@ public:
                 0x2d21e,"32622dd35acf678d029d34dc161b289b3ed09127b0114fce548ecfe562d41084",
                 0x5f07a,939,"aff52397d7cb6f789499453a7607e3ad72ada051bdd5c2cfc46fd2e770a7ad4d",
                 32,29,12,153,0,160,false})) return false;
+        ram=std::move(next);
+        return true;
+    }
+
+    // $1cdf6 skips the optional effect on the observed zero flag. The
+    // $1ccb4 pass has one active list entry in this initial state. Its
+    // $1795e writer composites a glyph over the already drawn screen.
+    [[nodiscard]] static bool project_record_marker(AtariReloadRam& ram) {
+        if (ram.callback_pending_ || !ram.read(0x11d1e,4) || ram.long_at(0x11d1e)!=0x11dc6
+            || !ram.read(0x11dc6,2) || ram.word(0x11dc6)!=0
+            || !ram.read(0x16e40,4) || ram.long_at(0x16e40)!=0x71100
+            || !ram.read(0x178f4,1) || ram.bytes_[0x178f4]
+            || !ram.read(0x178f6,1) || ram.bytes_[0x178f6]
+            || !ram.read(0x17904,8) || ram.long_at(0x17904)!=0x173d6
+            || ram.long_at(0x17908)!=1) return false;
+        auto next=ram;
+        if (!admit(next,0x1cdf6,0x18,"758c88868805f01954742bd06dc19c0c0d056545b3581f3f1299708acd881c84")
+            || !admit(next,0x1cf9f,1,"6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d")
+            || !admit(next,0x1ce0e,0x24,"9d633b09a62d1e4493c851e91768f6e0a35e3e97b5f4e0116cf6507b845c6020")
+            || !admit(next,0x1ccb4,0x80,"75154cecbbfb15c48d7548284c77919b457e63e8ea02f63b7839e38ee3525a27")
+            || !admit(next,0x1cc74,2,"ac4436c33d10cbaa9630d9b3fb4126cae5aad8125350ef34d2c7d27ecc938b9c")
+            || !admit(next,0x11e12,64,"1a2a07ea5731313c488cd126d0c118542516cf35a507f9e8ae4a81ea92e3f267")
+            || !admit(next,0x11e7c,4,"c627357294a35a7d8640cf0b1592a88d95ce0162b5f648ec15bb1cdd8fd4dd60")
+            || !admit(next,0x117ba,8,"af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc")
+            || !admit(next,0x18be2,0x1a,"756379a2295dc115e9b6805d022bda4a17de319c5b073bbcc0c9cee97ec2865c")
+            || !admit(next,0x17920,0x1a,"ef41d0bf9bb3970b1758a67a29df2de16442f4b840012be36cadabb6fefc9d1e")
+            || !admit(next,0x17a56,0x12,"dc05504ec1a86304649447d99661a0b6f83b7056edb6f1dce55f9c3d424d7938")
+            || !admit(next,0x17a68,0x44,"c4099f38e050b5af569f08c442f41f92449935d00a940ac4ba36fca8b3c25dc6")
+            || !admit(next,0x1795e,0x10,"e834046063979e7c9e880e1d8baa5ca4336e805b0be2e85d70cbe86c1f236ad8")
+            || !admit(next,0x17b64,0x46,"fc2b20d987358c2a4fde84835327aea241bc2785e22704241cec31f6c99b25d9")
+            || !admit(next,0x17c32,0x7a,"5cc358df0269b3a46b7a2dfbdeeaa339af982020f0c856098e6260ecc6660b01")
+            || !admit(next,0x173d6,0x300,"97c9f0ceaa5f01ee3fe922f3ab3e628b791600f1338f9da8e1d45fb99b8d6297")
+            || !admit(next,0x17854,0x80,"b1b2d86ced14101641fe6e59b422bb7ac4ba44306a15c9e33b4397334dd349ee")
+            || next.word(0x11e12)!=2 || next.word(0x1cc74)!=0x2305
+            || next.bytes_[0x18be2]!=0x5b || next.bytes_[0x18be3]) return false;
+        // $1cd12 compares the selected record's low three bits against
+        // byte 3 of the active entry. Only the observed $d color is owned.
+        if (next.bytes_[0x117ba] || next.bytes_[0x11e7f]!=1) return false;
+        constexpr std::uint32_t cursor=0x71e09, foreground=0x178bc;
+        for(unsigned row=0;row<8;++row) for(unsigned plane=0;plane<4;++plane) {
+            const auto at=cursor+row*160+plane*2;
+            if (!next.read(at,1)) return false;
+            const auto mask=next.bytes_[0x173d6+(0x5b-0x20)*8+row];
+            const auto value=static_cast<std::uint8_t>((next.bytes_[at]&~mask)
+                | (next.bytes_[foreground+plane*2+1]&mask));
+            next.store(at,std::span(&value,1));
+        }
+        next.word_at(0x17a54,0x2305);
+        next.longword(0x178d4,foreground);
+        next.longword(0x178dc,0x71e10);
+        const std::array<std::uint8_t,1> mode{1};
+        next.store(0x178f4,mode);
         ram=std::move(next);
         return true;
     }
@@ -278,20 +331,22 @@ private:
             || ram.long_at(r.descriptor+6)!=r.base || ram.word(r.descriptor+12)!=r.stride
             || ram.word(r.source)!=r.width
             || ram.word(r.source+2)!=(r.rows|(r.planar ? 0x8000U : 0U))
-            || Size!=r.width*r.rows*2 || (r.planar && r.width%4)) return false;
+            || r.width>UINT16_MAX || r.rows>0x7fffU
+            || Size!=static_cast<std::size_t>(r.width)*r.rows*2U || (r.planar && r.width%4)) return false;
         const auto decoded=AtariStartupPlanarRle::decode<Size>(*ram.read(r.source,r.encoded_size));
         if (!decoded) return false;
         const auto base=(r.base ? r.base : 0x71100U)+r.y*r.stride+r.x*8U;
         if (base>=ram.bytes_.size() || (r.rows-1)*r.stride+r.width*2>ram.bytes_.size()-base)
             return false;
-        ram.word_at(0x2c046,r.width);
-        ram.word_at(0x2c048,r.rows|(r.planar ? 0x8000U : 0U));
+        ram.word_at(0x2c046,static_cast<std::uint16_t>(r.width));
+        ram.word_at(0x2c048,static_cast<std::uint16_t>(r.rows|(r.planar ? 0x8000U : 0U)));
         if (!r.planar) {
             for (unsigned row=0;row<r.rows;++row)
                 ram.store(base+row*r.stride,std::span(*decoded).subspan(row*r.width*2,r.width*2));
         } else {
             const auto groups=r.width/4;
-            ram.word_at(0x2c04a,groups); ram.word_at(0x2c04c,r.rows);
+            ram.word_at(0x2c04a,static_cast<std::uint16_t>(groups));
+            ram.word_at(0x2c04c,static_cast<std::uint16_t>(r.rows));
             for (unsigned plane=0;plane<4;++plane)
                 for (unsigned row=0;row<r.rows;++row)
                     for (unsigned col=0;col<groups;++col) {

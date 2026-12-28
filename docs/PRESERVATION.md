@@ -22535,3 +22535,14 @@ writes 22800 distinct bytes through this stage, with SHA-256
 063dd22bd31590c4263204353c9f17daec8f4cf5a05e86e72933ea3a5bd74f0d.
 The conditional service at $1cdf6 and subsequent text remain separate.
 The native runtime retains the previous complete presentation.
+
+The initial Production record pass at $1cdf6 skips the optional effect
+when $1cf9f is zero. $1ccb4 scans 32 words at $11e12; the observed
+entry selects record $11e7c and position $2305. The comparison at
+$1cd12 selects color $d. The positive $178f4 mode at $1795e uses
+the transparent $17c32 glyph writer without a $29fe2 sound call.
+The source CPU test uses a nonzero background to verify transparency.
+Its 32 output bytes at $71e09 + row*160 + plane*2 have SHA-256
+9002d2565ca568a421663c27ec2cab540805c723e29f026995d024e41c057d0f.
+The cursor advances to $71e10 and execution stops before $1ce2e.
+Other record states and the following text service remain separate.

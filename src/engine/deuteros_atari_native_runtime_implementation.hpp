@@ -602,6 +602,13 @@ bool DeuterosAtariNativeRuntime::advance() {
             return true;
         }
         if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && snapshot_->stop_before_address==0x1cdf6) {
+            if (!AtariStartupProductionGraphicsProjection::project_record_marker(*state_->reload_ram))
+                return false;
+            snapshot_->stop_before_address=0x1ce2e;
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
             && state_->reload_ram && snapshot_->stop_before_address==0x1a4f8) {
             if (!state_->menu_machine || snapshot_->presentation_revision==UINT64_MAX) return false;
             const auto selection=state_->menu_machine->selection_25d8;
