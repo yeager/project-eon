@@ -26,6 +26,9 @@ advance_deuteros_amiga_hover_text(const DeuterosAmigaHoverHighlightEonCheckpoint
     const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
     using namespace deuteros_action_button_detail;
     DeuterosAmigaHoverTextEonResult result;
+    const bool french = read(memory, 0x1c5da, 2) == 0x0d0c;
+    const std::uint32_t source = french ? 0x1c7e6U : 0x1c7e2U;
+    const std::uint32_t size = french ? 11U : 9U;
     if (!previous.eon_applied || !previous.generation || previous.generation != graphics.generation
         || previous.selection_sequence != selection.sequence || selection.selector_identity != 4
         || previous.stop_before_address != 0x2248c || previous.stream != 0x1c7c3
@@ -40,22 +43,24 @@ advance_deuteros_amiga_hover_text(const DeuterosAmigaHoverHighlightEonCheckpoint
         || !matches(memory, 0x1fbe6, 8, "bf29f469ea5c1961f937bbf8e9004a581799f25a6ee64742304bf3f499de263e")
         || !matches(memory, 0x1fc22, 0xe8, "462ee99cb31e7973684e15bb0df26b6858f98384b888ca30671fb3928706c548")
         || !matches(memory, 0x1f46e, 0x2f8, "78a226e56981c1853a2acab20513aa32966e5e45ec86fde0df8818fd99439438")
-        || !matches(memory, 0x1c7e2, 10, "105f770919190e9f86db5ba67fd30d16b50ca172ad0afda77baaa303aa9ba9f1")) {
+        || !matches(memory, source, size + 1U, french
+            ? "9214f21bd6123c49ae9391a263f0961ec5bee1a9a4760243918f92bc2ef6475a"
+            : "105f770919190e9f86db5ba67fd30d16b50ca172ad0afda77baaa303aa9ba9f1")) {
         result.error = "Deuteros hover text lacks owned source, glyphs or display state";
         return result;
     }
     const auto offset = read(memory, 0x1c48a, 2);
-    const auto text = memory.read_linear_range(0x1c7e2, 9);
+    const auto text = memory.read_linear_range(source, size);
     const auto font = memory.read_linear_range(0x1f46e, 0x2f8);
     const auto bg = memory.read_linear_range(0x1f8ec, 8);
     const auto fg = memory.read_linear_range(0x1f964, 8);
-    if (!offset || static_cast<std::int64_t>(0x1c482) + static_cast<std::int16_t>(*offset) != 0x1c7e2
+    if (!offset || static_cast<std::int64_t>(0x1c482) + static_cast<std::int16_t>(*offset) != source
         || !text || !font || !bg || !fg || previous.cursor < graphics.display_base) {
         result.error = "Deuteros hover text dispatch or palette is unowned";
         return result;
     }
     const auto display_offset = previous.cursor - graphics.display_base;
-    if (display_offset >= 0x1f40U || display_offset % 0x28U + 9U > 0x28U
+    if (display_offset >= 0x1f40U || display_offset % 0x28U + size > 0x28U
         || display_offset / 0x28U + 8U > 200U) {
         result.error = "Deuteros hover text exceeds the owned display";
         return result;
@@ -68,7 +73,7 @@ advance_deuteros_amiga_hover_text(const DeuterosAmigaHoverHighlightEonCheckpoint
             NativeRuntimeByteOrder::big_endian, value});
     };
     add(0x1f98c, MemoryTransferElementWidth::byte, 0);
-    for (std::uint32_t column = 0; column < 9; ++column) {
+    for (std::uint32_t column = 0; column < size; ++column) {
         const auto ch = (*text)[column];
         if (ch < 0x20U || ch > 0x7eU) {
             result.error = "Deuteros hover text has an unsupported glyph";
@@ -86,11 +91,12 @@ advance_deuteros_amiga_hover_text(const DeuterosAmigaHoverHighlightEonCheckpoint
                 add(address, MemoryTransferElementWidth::byte, static_cast<std::uint32_t>(pixel));
             }
     }
-    add(0x1f974, MemoryTransferElementWidth::longword, previous.cursor + 9U);
+    add(0x1f974, MemoryTransferElementWidth::longword, previous.cursor + size);
     const auto applied = memory.apply(effects);
     if (!applied.accepted) { result.error = applied.error; return result; }
-    result.checkpoint = {previous.generation, selection.sequence, 0x15fe0, 9, previous.cursor,
-        previous.cursor + 9U, 0x1fbae, "deuteros.amiga.title.earth-city", true, false};
+    result.checkpoint = {previous.generation, selection.sequence, french ? 0x13764U : 0x15fe0U, size, previous.cursor,
+        previous.cursor + size, 0x1fbae, french ? "deuteros.amiga.title.earth-city-french"
+            : "deuteros.amiga.title.earth-city", true, false};
     result.accepted = true;
     return result;
 }

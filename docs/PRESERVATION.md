@@ -21775,6 +21775,14 @@ remaining unverified.
   `1c1b7dc5e6d92803d6df257bc36bb46458b4c60a957ab05068ff0d307caf3e75` and
   `6eea065011d162f297548dfcac4a2f0a4a4943a767c0fd6242aaa2d41374f25a`.
 
+The French live selector now retains its source-selected workspace through
+the title initializer and Earth City hover. The hover uses $1c7e6, with
+source text at ADF $13764 and an unchanged original display under localized
+overlays. The test stops at that hover. Later French actions require further
+verification.
+
+- ADF $15958/4 packed Earth text SHA-256 `b24bec2147aa0f14b4d0b6f4f10072f5051e84e9425c51f1dc07aed094e79fd0`.
+
 ### Millennium Atari second Supexec register save
 
 The second callback at $2aba2 stores D0-D7/A0-A7 at $2ab2c.
@@ -21844,3 +21852,8 @@ $87d4 fraction update. Slot I's first project is already at 100%, so this
 test establishes the clock arithmetic and preserved completion state. The
 admitted project offsets are restricted to the 23 source-table records at
 $281c, each 0x1c bytes long.
+
+The loaded-hour test also repeats F9 until the secondary project's fraction
+carries into its progress byte. The loaded save owns allocated objects, so the
+ordinary clock return enters the existing object-scan continuation when
+$da27 is nonzero. The test stops at that progress boundary.

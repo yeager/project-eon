@@ -1637,6 +1637,12 @@ if(BUILD_TESTING)
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
             SKIP_RETURN_CODE 77
             TIMEOUT 120)
+        add_test(NAME deuteros-amiga-french-earth-city-real-media
+            COMMAND eon-native-tests --deuteros-amiga-french-earth-city "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(deuteros-amiga-french-earth-city-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 1200)
         set_tests_properties(deuteros-amiga-native-exec-compatibility PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
             SKIP_RETURN_CODE 77

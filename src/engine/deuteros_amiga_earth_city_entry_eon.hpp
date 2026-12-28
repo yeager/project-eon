@@ -27,9 +27,11 @@ advance_deuteros_amiga_earth_city_entry(const DeuterosAmigaHoverTextEonCheckpoin
     std::span<const std::uint8_t> original_stage, NativeRuntimeMemory& memory) {
     using namespace deuteros_action_button_detail;
     DeuterosAmigaEarthCityEntryEonResult result;
+    const bool french = read(memory, 0x1c5da, 2) == 0x0d0c;
     if (!hover.eon_rendered || hover.original_execution_observed || !hover.generation
-        || hover.selection_sequence != selection.sequence || hover.source_offset != 0x15fe0
-        || hover.source_size != 9 || hover.text_key != "deuteros.amiga.title.earth-city"
+        || hover.selection_sequence != selection.sequence || hover.source_offset != (french ? 0x13764U : 0x15fe0U)
+        || hover.source_size != (french ? 11U : 9U) || hover.text_key != (french
+            ? "deuteros.amiga.title.earth-city-french" : "deuteros.amiga.title.earth-city")
         || hover.stop_before_address != 0x1fbae || !button.eon_applied
         || button.original_execution_observed || button.generation != hover.generation
         || !button.host_event_count || button.stop_before_address != 0x22354
@@ -40,7 +42,9 @@ advance_deuteros_amiga_earth_city_entry(const DeuterosAmigaHoverTextEonCheckpoin
         || dispatch.sequence != selection.sequence || dispatch.action_target != 0x20cfe
         || read(memory, 0x1ffd4, 2) != button.input_word || read(memory, 0x22292, 4) != 4
         || read(memory, 0x2229e, 2) != 7 || read(memory, 0x3f7be, 2) != dispatch.flags_after
-        || !matches(memory, 0x1c7e2, 10, "105f770919190e9f86db5ba67fd30d16b50ca172ad0afda77baaa303aa9ba9f1")) {
+        || !matches(memory, french ? 0x1c7e6U : 0x1c7e2U, french ? 12U : 10U, french
+            ? "9214f21bd6123c49ae9391a263f0961ec5bee1a9a4760243918f92bc2ef6475a"
+            : "105f770919190e9f86db5ba67fd30d16b50ca172ad0afda77baaa303aa9ba9f1")) {
         result.error = "Deuteros Earth City entry lacks its owned hover, button or dispatch";
         return result;
     }

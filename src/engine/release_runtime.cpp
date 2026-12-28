@@ -17875,14 +17875,25 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     }
                                     auto returned = prior;
                                     returned.next_instruction = 0x86e2; returned.next_target = 0;
-                                    const auto status = finish_millennium_dos_status_selector_one_after_events(
-                                        *game, returned, memory, prior.research_timer_saved_da20);
+                                    const auto allocated_lo = memory.read_dos_owned_byte(prior.game_segment, 0xda27);
+                                    const auto allocated_hi = memory.read_dos_owned_byte(prior.game_segment, 0xda28);
+                                    if (!allocated_lo || !allocated_hi) {
+                                        result.error = "Research allocation count is unowned"; return result;
+                                    }
+                                    const bool allocated = (*allocated_lo | *allocated_hi) != 0;
+                                    const auto status = allocated
+                                        ? finish_millennium_dos_status_before_object_scan(*game, returned, memory,
+                                            prior.research_timer_saved_da20)
+                                        : finish_millennium_dos_status_selector_one_after_events(*game, returned, memory,
+                                            prior.research_timer_saved_da20);
                                     if (!status.accepted) { result.error = status.error; return result; }
                                     apply(status.effects);
                                     checkpoint = status.checkpoint;
-                                    checkpoint.research_timer_phase = 0;
-                                    checkpoint.research_timer_saved_da20 = checkpoint.research_timer_project = 0;
-                                    checkpoint.status_sprite_restore_phase = 0;
+                                    checkpoint.research_timer_phase = allocated ? 6 : 0;
+                                    if (!allocated) {
+                                        checkpoint.research_timer_saved_da20 = checkpoint.research_timer_project = 0;
+                                        checkpoint.status_sprite_restore_phase = 0;
+                                    }
                                 } else if (prior.research_timer_phase == 4) {
                                     // A full slot table remains a separate return boundary.
                                     if (prior.next_instruction != 0x89a4 || prior.next_target != 0x8b09) {
@@ -28357,7 +28368,23 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                     "184e3ca30b9465af20315d48b2482d28746b2dc750dc48fedb38c579f94082e2")
                                 && matches_hash(return_memory, 0x1d0b5, 14,
                                     "0759c155d502195c74bef8b0ab33f630d38fbcd5b94fb9e5e6a63e36068d007f");
-                            const bool live_selected = live_german || live_english;
+                            const bool live_french = deuteros_amiga_trackdisk_eon_checkpoint_
+                                && deuteros_amiga_trackdisk_eon_checkpoint_->generation == active_runtime_generation_
+                                && deuteros_amiga_trackdisk_eon_checkpoint_->title_load_copy_staged_by_eon
+                                && !deuteros_amiga_trackdisk_eon_checkpoint_->title_load_original_copy_observed
+                                && deuteros_amiga_trackdisk_eon_checkpoint_->title_load_selector_value == 2
+                                && deuteros_amiga_trackdisk_eon_checkpoint_->title_load_copy_source_address == 0x26cc0
+                                && deuteros_amiga_trackdisk_eon_checkpoint_->title_load_copy_destination_address == 0x1c482
+                                && deuteros_amiga_trackdisk_eon_checkpoint_->title_load_copy_bytes == 0x2880
+                                && deuteros_amiga_trackdisk_eon_checkpoint_->title_load_copy_sha256 ==
+                                    "8a52f3c9e825611e2e62d7c441942c9834eafb756521a35972b30e56f680df93"
+                                && matches_hash(return_memory, 0x1c5da, 2,
+                                    "b669f1eb3408b4c95222011b39c647d66cca62304c8b6819f165a56310cf152c")
+                                && matches_hash(return_memory, 0x279cc, 14,
+                                    "0759c155d502195c74bef8b0ab33f630d38fbcd5b94fb9e5e6a63e36068d007f")
+                                && matches_hash(return_memory, 0x1d18e, 14,
+                                    "0759c155d502195c74bef8b0ab33f630d38fbcd5b94fb9e5e6a63e36068d007f");
+                            const bool live_selected = live_german || live_english || live_french;
                             if (!live_selected && (!deuteros_amiga_title_initializer_eon_memory_
                                 || !deuteros_amiga_title_initializer_eon_checkpoint_
                                 || !DeuterosAmigaTitleInitializerEonCompatibilityService::transfer_outer_dispatch_word(
@@ -31384,7 +31411,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_title_load_selector(
                 active_table_word = word_value;
                 active_table_word_sha256 = to_hex(sha256(*table_word));
                 active_table_target = static_cast<std::uint32_t>(target);
-                if (active_table_target == 0x1d807U) {
+                if (active_table_target == 0x1d807U || active_table_target == 0x1d7bbU) {
                     constexpr std::string_view command_stream_sha256 =
                         "1bb8a19fd070dac741690775d84b202d24ab418433b235e2a44d90f97792a869";
                     const auto stream = memory.read_linear_range(active_table_target, 14);

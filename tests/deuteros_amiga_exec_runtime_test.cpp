@@ -190,7 +190,8 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
     const bool training_only = false, const bool research_only = false, const bool production_only = false,
     const bool slot_six_only = false, const bool time_button_only = false, const bool continuous_only = false,
     const bool research_reentry = false, const bool second_queue_only = false,
-    const bool production_order_only = false, const bool production_interrupt_only = false) {
+    const bool production_order_only = false, const bool production_interrupt_only = false,
+    const bool french_live = false) {
     const auto releases = eon::find_release_archives(root);
     const auto release = std::ranges::find_if(releases, [](const auto& item) {
         return item.game == eon::Game::deuteros
@@ -1537,24 +1538,26 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
         && key_up.checkpoint.rawkey_queue_write_count == 19);
     const auto select_german = host.observe_deuteros_amiga_sdl_input_event({
         eon::DeuterosAmigaInputDeviceEonHostEventKind::physical_key_down,
-        32, 0, 0, 0, 0, false}); // SDL physical 3 -> rawkey -> ASCII '3'.
+        static_cast<std::uint16_t>(french_live ? 31 : 32), 0, 0, 0, 0, false});
     if (!select_german.accepted) throw std::runtime_error(
         "Deuteros language selection: " + select_german.error);
     const auto selected = host.deuteros_amiga_title_dependency_chain_checkpoint();
     // The live compressed title is now rendered. The presentation checks
     // below verify English's native surface and localized overlays.
     assert(selected && selected->native_language_input
-        && selected->native_language_input->selected_word == 3
+        && selected->native_language_input->selected_word == (french_live ? 2 : 3)
         && selected->native_language_input->stop_before_address == 0x389da
         && !selected->native_language_input->original_input_observed
         && selected->native_trackdisk_compatibility
         && selected->native_trackdisk_compatibility->title_load_copy_staged_by_eon
-        && selected->native_trackdisk_compatibility->title_load_copy_source_address == 0x29540
+        && selected->native_trackdisk_compatibility->title_load_copy_source_address
+            == (french_live ? 0x26cc0U : 0x29540U)
         && selected->native_trackdisk_compatibility->title_load_copy_destination_address == 0x1c482);
-    const auto news_report_copy = eon::capture_deuteros_amiga_news_report_copy(
-        *selected->native_trackdisk_compatibility, news_report_copy_memory);
-    if (!news_report_copy.accepted) throw std::runtime_error(news_report_copy.error);
-    {
+    eon::DeuterosAmigaNewsReportCopyEonEvidence news_report_copy;
+    if (!french_live) {
+        news_report_copy = eon::capture_deuteros_amiga_news_report_copy(
+            *selected->native_trackdisk_compatibility, news_report_copy_memory);
+        if (!news_report_copy.accepted) throw std::runtime_error(news_report_copy.error);
         auto damaged_copy = news_report_copy_memory;
         const auto byte = damaged_copy.read_linear_range(0x29860, 1);
         assert(byte);
@@ -1659,7 +1662,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
     assert(selected->native_post_initializer_command && selected->native_post_initializer_command->eon_rendered
         && !selected->native_post_initializer_command->original_execution_observed
         && selected->native_post_initializer_command->generation == selected->native_post_descriptors->generation
-        && selected->native_post_initializer_command->stream == 0x1d807
+        && selected->native_post_initializer_command->stream == (french_live ? 0x1d7bbU : 0x1d807U)
         && selected->native_post_initializer_command->position
             == dependency->native_graphics_compatibility->display_base + 0xbf
         && selected->native_post_initializer_command->next_d0 == 0xa0
@@ -1667,7 +1670,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
     assert(selected->native_compressed_title_text && selected->native_compressed_title_text->eon_rendered
         && !selected->native_compressed_title_text->original_execution_observed
         && selected->native_compressed_title_text->generation == selected->native_post_initializer_command->generation
-        && selected->native_compressed_title_text->source == 0x1ecb6
+        && selected->native_compressed_title_text->source == (french_live ? 0x1ecb5U : 0x1ecb6U)
         && selected->native_compressed_title_text->text_key == "deuteros.amiga.title.the-sun"
         && selected->native_compressed_title_text->original_text == "THE SUN"
         && selected->native_compressed_title_text->cursor_after
@@ -2101,7 +2104,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
             {eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0x12fec},
             eon::MemoryTransferElementWidth::longword, eon::NativeRuntimeByteOrder::big_endian,
             read_owned(0x12fec, 4)}}}).accepted);
-        test_deuteros_amiga_earth_city_planar(*earth_candidate_fixture,
+        if (!french_live) test_deuteros_amiga_earth_city_planar(*earth_candidate_fixture,
             *dependency->native_graphics_compatibility, earth_planar,
             original_stage, action_profile,
             eon::parse_deuteros_amiga_title_callback_registration_profile(original_disk, load_plan),
@@ -2722,10 +2725,12 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
             const auto localized = host.deuteros_amiga_localized_initializer_title_surface(language, translator);
             assert(localized && localized->text_overlays.size() == 1
                 && localized->text_overlays.front().utf8 == translator.translate("Earth City")
-                && localized->text_overlays.front().width == 72);
+                && localized->text_overlays.front().width == (french_live ? 88 : 72));
         }
         const auto unchanged_earth = host.deuteros_amiga_title_planar_surface();
         assert(unchanged_earth && unchanged_earth->rgba == earth_surface->rgba);
+        // This probe ends at the first owned French hover.
+        if (french_live) return 0;
         const eon::DeuterosAmigaInputDeviceEonHostEvent pointer_event{
             eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion,
             0, 0, 0, 32, 24, false};
@@ -4465,6 +4470,11 @@ int test_deuteros_amiga_research_reentry(const std::filesystem::path& root) {
     return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, false, true, true);
 }
 
+int test_deuteros_amiga_french_earth_city(const std::filesystem::path& root) {
+    return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, false,
+        false, false, false, false, false, true);
+}
+
 int test_deuteros_amiga_earth_zoom_pixels(const std::filesystem::path& root) {
     const auto releases = eon::find_release_archives(root);
     const auto release = std::ranges::find_if(releases, [](const auto& item) {
@@ -4491,7 +4501,12 @@ int test_deuteros_amiga_shuttle_view_labels(const std::filesystem::path& root) {
     const auto disk = media.borrow("6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38");
     if (!disk) return 77;
     std::size_t count = 0, resource_labels = 0, bay_labels = 0, french_actions = 0, french_earth = 0;
+    std::size_t french_packed_earth = 0;
     for (const auto& definition : eon::game_text_definitions()) {
+        if (definition.id == "deuteros.amiga.title.earth-french") {
+            if (!eon::verify_game_text_source(definition, *disk)) return 1;
+            ++french_packed_earth;
+        }
         if (definition.id == "deuteros.amiga.title.earth-city-french") {
             if (!eon::verify_game_text_source(definition, *disk)) return 1;
             ++french_earth;
@@ -4516,7 +4531,7 @@ int test_deuteros_amiga_shuttle_view_labels(const std::filesystem::path& root) {
         ++count;
     }
     return count == 23 && resource_labels == 3 && bay_labels == 3 && french_actions == 3
-        && french_earth == 1 ? 0 : 1;
+        && french_earth == 1 && french_packed_earth == 1 ? 0 : 1;
 }
 
 int test_deuteros_amiga_exec_runtime(const std::filesystem::path& root) {

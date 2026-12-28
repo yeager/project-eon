@@ -57,6 +57,17 @@ advance(const DeuterosAmigaActionPackedTextEonCheckpoint& previous,
             "618bc9d1d9538f9cb8b58d0f515e6a57375eed6ec772292cbccd24730804dd42",
             "5a9470ff8baa240c25f993bc5868ee0eea6776c0254d6aa17e5f9a2aa9438f81"}
     }};
+    static constexpr std::array<Label, 3> french_labels{{
+        {0x1d742, 0x27f80, 0x146c0, 8, "deuteros.amiga.action.orbital-french",
+            "07504f7ae35085f4fa48411546c58182ce822b883633e68e1395e0bbb3968f6e",
+            "4c90a75eca13d0d30af775db8d60546e4e68949f2d2d94b7d52c0a9fa4d06aa9"},
+        {0x1d74b, 0x27f89, 0x146c9, 5, "deuteros.amiga.action.city-french",
+            "0ebd25a341eadf08648721ee9bb9c672ff33fc82b54a6e5aae88b401e3745dd5",
+            "7323367547e6460922266144e34a6b72ca1bab214674cab5b9471e595a00aa89"},
+        {0x1d751, 0x27f8f, 0x146cf, 7, "deuteros.amiga.action.colony-french",
+            "46ed9e82fa92fb2370a2e1c1c315e9d1b3a667f2119fa2069d3118ad246f6eac",
+            "a7f336cbd74672f285ba51560e81b6518877635537dec214c13ad811ef2e10ad"}
+    }};
     const auto value = read(memory, 0x1be88, 4), detail = read(memory, 0x1be8c, 4);
     if (!previous.eon_rendered || !previous.generation || !previous.host_event_count
         || previous.generation != graphics.generation || previous.stop_before_address != 0x1fb9a
@@ -78,12 +89,14 @@ advance(const DeuterosAmigaActionPackedTextEonCheckpoint& previous,
     }
     const auto outer_word = read(memory, 0x1c5da, 2);
     if (outer_word != std::optional<std::uint32_t>{0x0c33}
-        && outer_word != std::optional<std::uint32_t>{0x0d22}) {
+        && outer_word != std::optional<std::uint32_t>{0x0d22}
+        && outer_word != std::optional<std::uint32_t>{0x0d0c}) {
         result.error = "Deuteros action label lacks its owned language selector";
         return result;
     }
     const bool english = outer_word == std::optional<std::uint32_t>{0x0c33};
-    const auto& label = (english ? english_labels : labels)[previous.next_index - 0xf0];
+    const bool french = outer_word == std::optional<std::uint32_t>{0x0d0c};
+    const auto& label = (english ? english_labels : french ? french_labels : labels)[previous.next_index - 0xf0];
     const auto table = 0x1c482U + previous.next_index * 2U;
     const auto word = read(memory, table, 2);
     const auto buffer = english ? std::optional<std::vector<std::uint8_t>>{}

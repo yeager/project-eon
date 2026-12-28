@@ -2815,65 +2815,97 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                         + " callback=" + std::to_string(word(0x75aa).value_or(65535))
                         + " action=" + std::to_string(bytes[0x75a9].value_or(255)));
                 };
-                hover_time(*blank, false); hover_time(*time, true);
-                time->buttons = 1; ega_runtime.set_millennium_dos_mouse_state(*time);
-                bool entered = false, delivered = false;
-                unsigned waits = 0, deliveries = 0;
-                eon::MillenniumDosPostGxSequenceCheckpoint last{};
-                const auto generation = ega_runtime.active_runtime_generation();
-                const auto driver = ega_runtime.millennium_dos_int1c_driver_state();
-                if (!generation || !driver) throw std::runtime_error("Loaded save has no timer driver");
-                if (!driver->bios_initialized) {
-                    const auto init = ega_runtime.initialize_millennium_dos_int1c_bios(generation, 0);
-                    if (!init.accepted) throw std::runtime_error(init.error);
-                }
-                for (unsigned step = 0; step < 32768 && !delivered; ++step) {
-                    const auto q = drive_map();
-                    last = q;
-                    if (q.next_instruction == 0x76e8 && q.next_target == 0x7339) {
-                        entered = true;
+                bool secondary_advanced = false;
+                for (unsigned hour_step = 0; hour_step < 3 && !secondary_advanced; ++hour_step) {
+                    if (hour_step) {
+                        bool idle = false;
+                        for (unsigned step = 0; step < 8192 && !idle; ++step) {
+                            const auto q = drive_map();
+                            idle = q.next_instruction == 0x760f && q.next_target == 0x7610;
+                        }
+                        if (!idle) throw std::runtime_error("Loaded Research did not return to map input");
                     }
-                    if (q.next_instruction == 0x73cc) ++waits;
-                    if (entered && q.next_instruction == 0x73cc && q.next_target == 0x7bcb
-                        && q.map_function_nine) {
-                        const auto tick = ega_runtime.deliver_millennium_dos_int1c(generation, ++total_delivery);
-                        if (!tick.accepted) throw std::runtime_error(tick.error);
-                        ++deliveries;
-                        if (tick.callback && tick.callback != 0x4fc4)
-                            throw std::runtime_error("Loaded save dispatched an unexpected Time callback");
-                        delivered = tick.callback == 0x4fc4;
+                    time->buttons = 0;
+                    hover_time(*blank, false); hover_time(*time, true);
+                    time->buttons = 1; ega_runtime.set_millennium_dos_mouse_state(*time);
+                    bool entered = false, delivered = false;
+                    unsigned waits = 0, deliveries = 0;
+                    eon::MillenniumDosPostGxSequenceCheckpoint last{};
+                    const auto generation = ega_runtime.active_runtime_generation();
+                    const auto driver = ega_runtime.millennium_dos_int1c_driver_state();
+                    if (!generation || !driver) throw std::runtime_error("Loaded save has no timer driver");
+                    if (!driver->bios_initialized) {
+                        const auto init = ega_runtime.initialize_millennium_dos_int1c_bios(generation, 0);
+                        if (!init.accepted) throw std::runtime_error(init.error);
                     }
-                    if (delivered && q.next_instruction == 0x73d2) {
-                        time->buttons = 0; ega_runtime.set_millennium_dos_mouse_state(*time);
+                    for (unsigned step = 0; step < 32768 && !delivered; ++step) {
+                        const auto q = drive_map();
+                        last = q;
+                        if (q.next_instruction == 0x76e8 && q.next_target == 0x7339) {
+                            entered = true;
+                        }
+                        if (q.next_instruction == 0x73cc) ++waits;
+                        if (entered && q.next_instruction == 0x73cc && q.next_target == 0x7bcb
+                            && q.map_function_nine) {
+                            const auto tick = ega_runtime.deliver_millennium_dos_int1c(generation, ++total_delivery);
+                            if (!tick.accepted) throw std::runtime_error(tick.error);
+                            ++deliveries;
+                            if (tick.callback && tick.callback != 0x4fc4)
+                                throw std::runtime_error("Loaded save dispatched an unexpected Time callback");
+                            delivered = tick.callback == 0x4fc4;
+                        }
+                        if (delivered && q.next_instruction == 0x73d2) {
+                            time->buttons = 0; ega_runtime.set_millennium_dos_mouse_state(*time);
+                        }
                     }
+                    if (!delivered) throw std::runtime_error("Loaded save did not deliver an hour tick entered="
+                        + std::to_string(entered) + " waits=" + std::to_string(waits)
+                        + " deliveries=" + std::to_string(deliveries) + " ip=" + std::to_string(last.next_instruction)
+                        + " target=" + std::to_string(last.next_target) + " f9=" + std::to_string(last.map_function_nine));
+                    refresh_map();
+                    const auto project = word(0x12fa);
+                    if (!project || *project < 1 || (*project - 1U) % 0x1cU
+                        || (*project - 1U) / 0x1cU >= 23) throw std::runtime_error("Loaded project offset differs");
+                    const unsigned record = 0x281bU + *project;
+                    const auto progress = bytes[record + 7U], flags = bytes[record + 1U];
+                    const auto rate = bytes[record + 0x18U], fraction = bytes[record + 0x19U];
+                    if (!progress || !flags || !rate || !fraction)
+                        throw std::runtime_error("Loaded project lacks an ordinary clock step");
+                    const unsigned sum = (*progress && !(*flags & 0x40U) ? *rate : 0U) + *fraction;
+                    if (*progress == 99 && sum > 255U)
+                        throw std::runtime_error("Loaded project requires completion sound service");
+                    bool advanced = false;
+                    for (unsigned step = 0; step < 4096 && !advanced; ++step) {
+                        const auto q = drive_map();
+                        advanced = q.research_timer_phase == 2 && q.next_instruction == 0x8846;
+                    }
+                    if (!advanced) throw std::runtime_error("Loaded project did not complete its clock step");
+                    refresh_map();
+                    if (bytes[record + 0x19U] != static_cast<std::uint8_t>(sum)
+                        || bytes[record + 7U] != static_cast<std::uint8_t>(*progress + (*progress < 100 && sum > 255U ? 1U : 0U)))
+                        throw std::runtime_error("Loaded project clock differs from source arithmetic");
+                    const auto second = word(0x1302);
+                    if (!second || !*second || (*second - 1U) % 0x1cU
+                        || (*second - 1U) / 0x1cU >= 23) throw std::runtime_error("Loaded secondary project differs");
+                    const unsigned second_record = 0x281bU + *second;
+                    const auto second_progress = bytes[second_record + 6U];
+                    const auto second_rate = bytes[second_record + 0x18U];
+                    const auto second_fraction = bytes[second_record + 0x19U];
+                    if (!second_progress || !second_rate || !second_fraction || *second_progress >= 99
+                        || bytes[0x1306] != *second_progress)
+                        throw std::runtime_error("Loaded secondary project is not an ordinary clock step");
+                    const unsigned second_sum = static_cast<unsigned>(*second_rate) + *second_fraction;
+                    time->buttons = 0; ega_runtime.set_millennium_dos_mouse_state(*time);
+                    (void)drive_map(); // $8846 processes the independently selected second event.
+                    refresh_map();
+                    if (bytes[second_record + 0x19U] != static_cast<std::uint8_t>(second_sum)
+                        || bytes[second_record + 6U] != static_cast<std::uint8_t>(*second_progress + (second_sum > 255U ? 1U : 0U))
+                        || bytes[0x1306] != bytes[second_record + 6U])
+                        throw std::runtime_error("Loaded secondary clock differs from source arithmetic");
+                    secondary_advanced = second_sum > 255U;
                 }
-                if (!delivered) throw std::runtime_error("Loaded save did not deliver an hour tick entered="
-                    + std::to_string(entered) + " waits=" + std::to_string(waits)
-                    + " deliveries=" + std::to_string(deliveries) + " ip=" + std::to_string(last.next_instruction)
-                    + " target=" + std::to_string(last.next_target) + " f9=" + std::to_string(last.map_function_nine));
-                refresh_map();
-                const auto project = word(0x12fa);
-                if (!project || *project < 1 || (*project - 1U) % 0x1cU
-                    || (*project - 1U) / 0x1cU >= 23) throw std::runtime_error("Loaded project offset differs");
-                const unsigned record = 0x281bU + *project;
-                const auto progress = bytes[record + 7U], flags = bytes[record + 1U];
-                const auto rate = bytes[record + 0x18U], fraction = bytes[record + 0x19U];
-                if (!progress || !flags || !rate || !fraction)
-                    throw std::runtime_error("Loaded project lacks an ordinary clock step");
-                const unsigned sum = (*progress && !(*flags & 0x40U) ? *rate : 0U) + *fraction;
-                if (*progress == 99 && sum > 255U)
-                    throw std::runtime_error("Loaded project requires completion sound service");
-                bool advanced = false;
-                for (unsigned step = 0; step < 4096 && !advanced; ++step) {
-                    const auto q = drive_map();
-                    advanced = q.research_timer_phase == 2 && q.next_instruction == 0x8846;
-                }
-                if (!advanced) throw std::runtime_error("Loaded project did not complete its clock step");
-                refresh_map();
-                if (bytes[record + 0x19U] != static_cast<std::uint8_t>(sum)
-                    || bytes[record + 7U] != static_cast<std::uint8_t>(*progress + (*progress < 100 && sum > 255U ? 1U : 0U)))
-                    throw std::runtime_error("Loaded project clock differs from source arithmetic");
-                std::clog << "Loaded original slot I completed a real Research clock step\n";
+                if (!secondary_advanced) throw std::runtime_error("Loaded secondary project did not advance");
+                std::clog << "Loaded original slot I advanced a real secondary Research project\n";
                 return;
             }
             if (test_load && loaded && std::getenv("EON_TEST_EGA_LOADED_RESEARCH")) {

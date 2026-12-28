@@ -13,8 +13,9 @@ inline void test_deuteros_amiga_action_return(eon::RuntimeHost& host) {
     assert(chain && memory && chain->native_callback_action_return);
     const auto& returned = *chain->native_callback_action_return;
     const bool english = returned.stream_address == 0x1d0b5;
+    const bool french = returned.stream_address == 0x1d18e;
     assert(returned.eon_applied && !returned.original_execution_observed
-        && (english || returned.stream_address == 0x1d1a4) && returned.blank_count == 18
+        && (english || french || returned.stream_address == 0x1d1a4) && returned.blank_count == 18
         && returned.stop_before_address == 0x1ff08);
     assert(chain->native_callback_action_packed_text);
     const auto& packed = *chain->native_callback_action_packed_text;
@@ -49,11 +50,11 @@ inline void test_deuteros_amiga_action_return(eon::RuntimeHost& host) {
         return cell->value;
     };
     assert(read(0x1be86) == 1 && read(0x1c5da) == (english ? 0x0c : 0x0d)
-        && read(0x1c5db) == (english ? 0x33 : 0x22));
-    // The German entry is copied from disk; English uses its resident stream.
+        && read(0x1c5db) == (english ? 0x33 : french ? 0x0c : 0x22));
+    // Selected entries are copied from disk; English uses its resident stream.
     if (!english)
         for (std::uint32_t i = 0; i < 14; ++i)
-            assert(read(returned.stream_address + i) == read(0x2a262U + i));
+            assert(read(returned.stream_address + i) == read((french ? 0x279ccU : 0x2a262U) + i));
     const auto longword = [&](std::uint32_t address) {
         std::uint32_t value = 0;
         for (std::uint32_t i = 0; i < 4; ++i) value = (value << 8U) | read(address + i);

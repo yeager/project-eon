@@ -30,7 +30,8 @@ advance_deuteros_amiga_action_return(const DeuterosAmigaActionResumeEonCheckpoin
     const auto offset = read(memory, 0x1c5da, 2);
     const bool english = offset == std::optional<std::uint32_t>{0x0c33};
     const std::uint32_t stream_address = english ? 0x1d0b5U
-        : offset == std::optional<std::uint32_t>{0x0d22} ? 0x1d1a4U : 0U;
+        : offset == std::optional<std::uint32_t>{0x0d22} ? 0x1d1a4U
+        : offset == std::optional<std::uint32_t>{0x0d0c} ? 0x1d18eU : 0U;
     const auto mode = read(memory, 0x1be86, 1);
     if (!stream_address || !previous.eon_applied || !previous.generation || !previous.host_event_count
         || previous.generation != graphics.generation || previous.stop_before_address != 0x22390

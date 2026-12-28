@@ -822,6 +822,9 @@ constexpr std::array definitions{
         "deuteros.amiga.title.earth", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 98776, 4,
         "ERDE", "Earth", "de"},
     GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.title.earth-french", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x15958, 4,
+        "TERRE", "Earth", "fr"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
         "deuteros.amiga.title.moon", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 98780, 3,
         "MOND", "Moon", "de"},
     GameTextDefinition{Game::deuteros, Platform::amiga,
@@ -1351,17 +1354,20 @@ bool game_text_range_matches(const GameTextDefinition& definition,
     }
     if (definition.id == "deuteros.amiga.title.the-sun"
         || definition.id == "deuteros.amiga.title.earth"
+        || definition.id == "deuteros.amiga.title.earth-french"
         || definition.id == "deuteros.amiga.title.moon") {
         // The title uses nibbles and two alternating lookup tables. Decode
         // only this hash-bound source range using the original lookup bytes.
         constexpr std::size_t lower = 0x7aede, upper = 0x7aeee;
         const bool earth = definition.id == "deuteros.amiga.title.earth";
+        const bool french = definition.id == "deuteros.amiga.title.earth-french";
         const bool moon = definition.id == "deuteros.amiga.title.moon";
-        const std::size_t offset = moon ? 0x181dc : earth ? 0x181d8 : 0x184b4;
-        const std::size_t size = moon ? 3 : earth ? 4 : 5;
+        const std::size_t offset = french ? 0x15958 : moon ? 0x181dc : earth ? 0x181d8 : 0x184b4;
+        const std::size_t size = moon ? 3 : (earth || french) ? 4 : 5;
         if (definition.source_offset != offset || definition.source_size != size
             || source_bytes.size() < upper + 16
-            || to_hex(sha256(source_bytes.subspan(offset, size))) != (moon
+            || to_hex(sha256(source_bytes.subspan(offset, size))) != (french
+                ? "b24bec2147aa0f14b4d0b6f4f10072f5051e84e9425c51f1dc07aed094e79fd0" : moon
                 ? "375dbf72e359a6cde19cb4dc60a806aae2ec4dda4e6764ae3db7f411fd7f7be4" : earth
                 ? "77e283c1c169fccaa266bb776f02f20f277782330ed2ed01d290b521c071b7be"
                 : "8090d5d4a5801ab1dcc06e9a009cf4c37d15a85b0d6a2cd82e850464dd960557")
@@ -1375,7 +1381,8 @@ bool game_text_range_matches(const GameTextDefinition& definition,
         for (std::size_t i = 0; i < size * 2; ++i) {
             const auto byte = source_bytes[definition.source_offset + i / 2];
             const auto nibble = (i & 1U) ? byte & 15U : byte >> 4U;
-            if (nibble == 0) return i == (moon ? 5U : earth ? 6U : 9U) && decoded == definition.original_text;
+            if (nibble == 0) return (french || i == (moon ? 5U : earth ? 6U : 9U))
+                && decoded == definition.original_text;
             if (nibble == 1) { table = table == lower ? upper : lower; continue; }
             const auto value = source_bytes[table + nibble];
             if (value < 0x20 || value > 0x7e) return false;
