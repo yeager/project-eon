@@ -29,9 +29,51 @@ public:
             || !admit(0x1888e,2,z2) || !admit(0x1885e,1,z1)
             || !admit(0xb792,100,"30bc96aab67785cfcdfe19f9ea3e6010afbdff4f1a3e4b19e4e437e4a2511b41"))
             return false;
+        // $18898 advances this clock before the timer callback. The
+        // production RNG reads it separately from $170f6.
+        if (!next.read(0x18850,4)) return false;
+        next.longword(0x18850,next.long_at(0x18850)+4U);
         const auto timer=AtariVblTimerScoreProjection::project(0x18962,next.bytes_,next.owned_);
         if (!timer) return false;
         for (const auto& w:timer->writes) next.store(w.address,std::span(&w.value,1));
+        ram=std::move(next);
+        return true;
+    }
+
+    [[nodiscard]] static bool service_second_time_step(AtariReloadRam& ram) {
+        if (!value(ram,0x1885d,1,1) || !value(ram,0xb7f6,1,1)
+            || !value(ram,0x13f30,1,1) || !value(ram,0x1b450,1,1)
+            || !value(ram,0x2807a,2,8) || ram.callback_pending_) return false;
+        auto next=ram;
+        const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
+            if (a>next.bytes_.size() || n>next.bytes_.size()-a
+                || to_hex(sha256(std::span(next.bytes_).subspan(a,n)))!=hash) return false;
+            std::fill_n(next.owned_.begin()+a,n,1);
+            return true;
+        };
+        if (!admit(0x1b240,0x164,"c3ceb9e8db1d7b61888abc067771e08f28b9fd1f8e9bc9c91fae20d1dead5099")
+            || !admit(0x11d54,0x100,"62f4563f5ca717f91e29e86b4502b4fd1ad6f7446f079bd96b189a9143312460")
+            || !admit(0x14398,32,"e72f6f004b666643f7dae2c05c73861becbf8a91bfc501a1f7c533d3f5db8efa")
+            || !value(next,0x11d6e,2,0xff) || !value(next,0x11d6d,1,1)
+            || !value(next,0x11d81,1,0x80) || !value(next,0x11d83,1,0x80))
+            return false;
+        // $1b2f4 selects the random branch for eight zero counters.
+        // The upper eight bits of $11d6e are clear, so those slots skip.
+        for (unsigned i=0;i<8;++i) {
+            const auto at=0x11d70U+2U*i;
+            if (!value(next,at,2,0)) return false;
+            const auto random=AtariStartupRandomProjection::step(next,0);
+            if (!random) return false;
+            const auto multiplier=next.word(0x14398U+2U*i)&0xffU;
+            const auto counter=static_cast<std::uint16_t>(
+                ((random->d0&0x7fffU)*multiplier)|0x8032U);
+            next.word_at(at,counter);
+        }
+        const std::array<std::uint8_t,1> zero{0};
+        next.store(0x11d81,zero); next.store(0x11d83,zero);
+        const std::array<std::uint8_t,1> two{2}; next.store(0x13f30,two);
+        if (!AtariStartupNumericProjection::refresh(next)) return false;
+        next.store(0x1885d,zero);
         ram=std::move(next);
         return true;
     }

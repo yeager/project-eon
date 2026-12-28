@@ -358,6 +358,15 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(advanced && advanced->stop_before_address==0x1c10c
             && advanced->presentation_revision>pressed->presentation_revision
             && advanced->frame.rgba!=pressed->frame.rgba);
+        for (unsigned i=0;i<14;++i) {
+            const auto waiting=tick();
+            assert(waiting && waiting->stop_before_address==0x1c10c
+                && waiting->presentation_revision==advanced->presentation_revision);
+        }
+        const auto produced=tick();
+        assert(produced && produced->stop_before_address==0x1c10c
+            && produced->presentation_revision>advanced->presentation_revision
+            && produced->frame.rgba!=advanced->frame.rgba);
         assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
         assert(tick()->stop_before_address==0x1c110);
         assert(modal.observe_deuteros_atari_mouse_position(400,96));

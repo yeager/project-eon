@@ -22217,5 +22217,20 @@ in the source fixture. The original source CPU check runs all three
 languages and restores its fixture after this step.
 
 The native projection admits the initial inactive-world state only.
-Subsequent production carries, active records and later world steps
-remain explicit boundaries.
+The next production carry is described below. Active records and
+later world steps remain explicit boundaries.
+
+The second inactive-world step follows 15 further VBL timer ticks.
+The $18898 prefix increments the separate $18850 clock by four per
+tick. At $1b240 both production fractions carry. The low eight
+bits of $11d6e select eight initially zero counters, each initialized
+through $17066 and the source coefficient at $14398. The remaining
+eight slots skip. The bounded projection requires owned RNG inputs
+and checks the initial production data before writing.
+The source CPU fixture ends with $13f30=2 and $17064=$7bc.
+Its 16 counter bytes hash to
+a14a4c86ebca742429bdc9c1f0bda37cf6dfbc3f3f6f6c81862e1ef51819d006.
+The 320 numeric screen writes hash to
+2523c68161e38e8d735d4ebccf63c8c932bb303cf31f0481b7e58f6bab3ad4a6.
+These hashes describe the source fixture's seed and clock. Further
+production states and unowned random table addresses remain bounded.

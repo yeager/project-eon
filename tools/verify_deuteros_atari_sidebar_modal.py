@@ -17,7 +17,7 @@ for t in range(0x10e00//0x1200,(0x10e00+0x5200+0x11ff)//0x1200):
 for lang in range(3):
     c=Uc(UC_ARCH_M68K,UC_MODE_BIG_ENDIAN)
     c.ctl_set_cpu_model(UC_CPU_M68K_M68000)
-    c.mem_map(0,0x100000); c.mem_write(0xb000,bytes(intro))
+    c.mem_map(0,0x100000); c.mem_map(0xff0000,0x10000); c.mem_write(0xb000,bytes(intro))
     if lang: c.mem_write(0x144cc,bytes(menu[(lang-1)*0x2880:lang*0x2880]))
     def put(a,v,n): c.mem_write(a,v.to_bytes(n,'big'))
     def get(a,n): return int.from_bytes(c.mem_read(a,n),'big')
@@ -33,6 +33,9 @@ for lang in range(3):
             writes.update(range(address,address+size))
     c.hook_add(UC_HOOK_MEM_WRITE,write_hook)
     def hook(m,a,_size,_data):
+        if stop[0]==15 and a==0x188f4:
+            m.emu_stop()
+            return
         if stop[0]==11 and a==0x18a16:
             m.emu_stop()
             return
@@ -84,8 +87,16 @@ for lang in range(3):
     stop[0]=11
     old_clock=get(0x170f6,4)
     old_score=get(0xb78e,4)
-    c.emu_start(0x18962,0x90000,count=100000)
-    assert c.reg_read(UC_M68K_REG_PC)==0x18a16
+    def vbl_timer():
+        stop[0]=15
+        clock=get(0x18850,4)
+        c.emu_start(0x18898,0x90000,count=1000)
+        assert c.reg_read(UC_M68K_REG_PC)==0x188f4
+        assert get(0x18850,4)==(clock+4)&0xffffffff
+        stop[0]=11
+        c.emu_start(0x18962,0x90000,count=100000)
+        assert c.reg_read(UC_M68K_REG_PC)==0x18a16
+    vbl_timer()
     assert get(0x170f6,4)==(old_clock+4)&0xffffffff
     assert get(0x1885d,1)==1 and get(0x18848,2)==0
     assert get(0xb78e,4)==(old_score+100)&0xffffffff
@@ -99,6 +110,34 @@ for lang in range(3):
     assert len(writes)==320
     assert hashlib.sha256(bytes(c.mem_read(a,1)[0] for a in sorted(writes))).hexdigest()==(
         "8cce12929952d33a4fc8b50be017f02f1c23b3c5d144632a57befb5f81583a40")
+    for i in range(15):
+        vbl_timer()
+        assert get(0x1885d,1)==(1 if i==14 else 0)
+    seed=get(0x17064,2)
+    clock=get(0x18850,4)
+    counters=[]
+    # The coefficient is the low byte of each source word.
+    for i in range(8):
+        index=seed&0xfffe
+        if index>=0x8000: index-=0x10000
+        random=(get(0x196b4+index,2)+clock)&0xffffffff
+        seed=(seed+random)&0xffff
+        counters.append((((random&0x7fff)*get(0x14399+2*i,1))|0x8032)&0xffff)
+    writes.clear()
+    stop[0]=13
+    c.reg_write(UC_M68K_REG_A7,0x79ffc); put(0x79ffc,0x90000,4)
+    c.emu_start(0x1be1a,0x90000,count=1000000)
+    assert c.reg_read(UC_M68K_REG_PC)==0x90000
+    assert (get(0x11d81,1),get(0x11d83,1),get(0x13f30,1))==(0,0,2)
+    assert get(0x1885d,1)==0
+    assert get(0x17064,2)==seed
+    assert [get(0x11d70+2*i,2) for i in range(8)]==counters
+    assert get(0x17064,2)==0x7bc and get(0x18850,4)==0x40
+    assert hashlib.sha256(c.mem_read(0x11d70,16)).hexdigest()==(
+        "a14a4c86ebca742429bdc9c1f0bda37cf6dfbc3f3f6f6c81862e1ef51819d006")
+    assert len(writes)==320
+    assert hashlib.sha256(bytes(c.mem_read(a,1)[0] for a in sorted(writes))).hexdigest()==(
+        "2523c68161e38e8d735d4ebccf63c8c932bb303cf31f0481b7e58f6bab3ad4a6")
     c.mem_write(0,saved_ram)
     c.context_restore(saved_cpu)
     writes.clear()
