@@ -183,7 +183,7 @@ public:
             } else {
                 // Restore the pre-glyph pixels in horizontal runs. This also
                 // preserves detailed backgrounds behind translated text.
-                std::array<std::vector<SDL_FRect>, 16> runs;
+                std::array<std::vector<SDL_FRect>, 256> runs;
                 for (unsigned y = 0; y < label.height; ++y) {
                     unsigned x = 0;
                     while (x < slice.width) {

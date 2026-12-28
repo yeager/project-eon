@@ -181,8 +181,13 @@ int main(int argc, char** argv) {
         assert(r==0x11 && g==0x22 && b==0x33 && a==255);
         assert(SDL_ReadSurfacePixel(surface,43,0,&r,&g,&b,&a));
         assert(r==0x44 && g==0x55 && b==0x66 && a==255);
-        patches[0].background_indices[0] = 16;
-        assert(!overlay.draw(renderer,viewport,640,200,fonts_directory,patches));
+        // MCGA preimages can use the entire 256-entry palette.
+        patches[0].background_indices[0] = 255;
+        patches[0].background_palette[255] = 0x778899ff;
+        assert(overlay.draw(renderer,viewport,640,200,fonts_directory,patches));
+        assert(SDL_RenderPresent(renderer));
+        assert(SDL_ReadSurfacePixel(surface,40,0,&r,&g,&b,&a));
+        assert(r==0x77 && g==0x88 && b==0x99 && a==255);
         patches[0].background_indices.pop_back();
         assert(!overlay.draw(renderer,viewport,640,200,fonts_directory,patches));
         labels[0].x=639;
