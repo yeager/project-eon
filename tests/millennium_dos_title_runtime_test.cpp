@@ -1621,6 +1621,15 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                             + " expected=" + std::to_string(project)
                                             + " progress=" + std::to_string(bytes[0x1306].value_or(0xff))
                                             + " allocations=" + std::to_string(word(0xda27).value_or(0xffff)));
+                                    // The original resource check at $7c68 selects
+                                    // shortage mode 2 before the timer can advance
+                                    // this project. These are live owned values.
+                                    if (word(0x1300) != 0x0201 || bytes[0x7c65] != 1
+                                        || word(0x12dc) != 100)
+                                        throw std::runtime_error("Kind-zero shortage state changed");
+                                    for (unsigned column = 0; column < 16; ++column)
+                                        if (word(0x130a + 2 * column) != 0)
+                                            throw std::runtime_error("Kind-zero resource limit changed");
                                     return;
                                 }
                                 bool ticked = false, released = false, map_return = false;
