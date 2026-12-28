@@ -7935,6 +7935,34 @@ int main(int argc, char** argv) {
                         assert(found->value == ((value >> (8U * (3U - i % 4U))) & 0xffU));
                     }
                 }
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto illegal = driven.millennium_atari_bootstrap_presentation();
+                assert(illegal
+                    && illegal->config_consumer.state == eon::MillenniumAtariConfigConsumerState::game_init_second_config_illegal_boundary
+                    && illegal->config_consumer.game_init_second_config_callback_pc == 0x2abe2
+                    && illegal->config_consumer.eon_supervisor_a7 == 0xf57f6
+                    && illegal->config_consumer.eon_illegal_vector_original_unknown
+                    && illegal->config_consumer.eon_illegal_vector_target == 0x2ac58
+                    && illegal->config_consumer.eon_illegal_callback_a0 == 0x2ab94);
+                const auto illegal_memory = driven.native_runtime_memory_checkpoint();
+                assert(illegal_memory);
+                const auto lookup = [](const auto& cells, std::uint32_t address) -> std::optional<std::uint8_t> {
+                    const eon::NativeRuntimeLocation location{eon::NativeRuntimeAddressSpace::linear, std::nullopt, address};
+                    const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                        [](const auto& cell, const auto& key) { return cell.location < key; });
+                    if (found == cells.end() || found->location != location) return std::nullopt;
+                    return found->value;
+                };
+                const auto& illegal_cells = illegal_memory->initialized_bytes;
+                for (std::uint32_t i = 0; i < 32; ++i)
+                    assert(lookup(illegal_cells, 0x2ab6c + i) == lookup(moved_cells, 0x08 + i));
+                assert(!lookup(illegal_cells, 0xf57f6) && !lookup(illegal_cells, 0xf57f7));
+                for (std::uint32_t i = 0; i < 4; ++i) {
+                    const auto shift = 8U * (3U - i);
+                    assert(lookup(illegal_cells, 0xf57f8 + i) == ((0x2abbeU >> shift) & 0xffU));
+                    assert(lookup(illegal_cells, 0x10 + i) == ((0x2ac58U >> shift) & 0xffU));
+                    assert(lookup(illegal_cells, 0x2ab94 + i) == ((0x2ab94U >> shift) & 0xffU));
+                }
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

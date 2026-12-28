@@ -21755,3 +21755,15 @@ The MOVEM A7 slot at $2ab68 contains the pre-pop $f57f8. The first
 The next boundary is $2abae, which reads the unowned TOS vector at $10.
 
 - Runtime $2aba2/$0c SHA-256 `6161655ee5fdf36f73ffe48d682125c260046f471b52b97a94a8ff2b98c7e3dd`.
+
+### Millennium Atari second illegal handler
+
+At $2abae the original TOS illegal vector at $10 is read into D0.
+The source installs $2abc0 and executes ILLEGAL at $2abbe. The handler
+restores the opaque vector, reads $08-$27, and stores the owned bytes
+at $2ab6c while revoking unknown bytes. The 68000 exception frame
+contains the faulting PC and an unknown SR on the Eon supervisor stack.
+The handler installs $2ac58 at $10 and writes $2ab94 to $2ab94.
+Execution stops before the next ILLEGAL at $2abe2.
+
+- Runtime $2abae/$36 SHA-256 `9a413186e13bfbba16ab4daa81bb9cac0f0a10f2e7b178d2391c9b39ccae6b9d`.

@@ -113,6 +113,61 @@ MillenniumAtariConfigConsumerSession::execute_eon_second_supexec_movem(NativeRun
 }
 
 MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::execute_eon_second_illegal_handler(NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    if (c.state != State::game_init_second_config_vector_read_boundary
+        || c.game_init_second_config_callback_pc != 0x2abae || c.eon_callback_a6 != 0x2ab6c
+        || c.eon_supervisor_a7 != 0xf57fc
+        || c.last_sequence == std::numeric_limits<std::uint64_t>::max())
+        return {false, "Millennium Atari second illegal handler is unavailable"};
+    const auto code = memory.read_linear_range(0x2abae, 0x36);
+    if (!code || to_hex(sha256(*code)) != "9a413186e13bfbba16ab4daa81bb9cac0f0a10f2e7b178d2391c9b39ccae6b9d")
+        return {false, "Millennium Atari second illegal handler source changed"};
+    const auto byte_at = [&memory](std::uint32_t address) {
+        return memory.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, address});
+    };
+    // The original TOS illegal vector is opaque. It is saved in D0, replaced
+    // by the PEA target, then restored at $2abc0 before the vector table read.
+    for (std::uint32_t i = 0; i < 4; ++i)
+        if (byte_at(0x10 + i))
+            return {false, "Millennium Atari original illegal vector is already owned"};
+    NativeRuntimeEffectBatch batch{"millennium-atari-eon-second-illegal-handler", true, {}};
+    const auto write = [&batch](std::uint32_t address, MemoryTransferElementWidth width, std::uint32_t value) {
+        batch.effects.push_back({batch.effects.size() + 1,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, address},
+            width, NativeRuntimeByteOrder::big_endian, value});
+    };
+    // $2abc6 reads the restored $08-$27 vector table. Preserve each
+    // owned byte and revoke the corresponding destination byte otherwise.
+    for (std::uint32_t i = 0; i < 32; ++i) {
+        const auto value = byte_at(0x08 + i);
+        if (value) write(0x2ab6c + i, MemoryTransferElementWidth::byte, *value);
+        else batch.invalidate_linear_ranges.push_back({0x2ab6c + i, 1});
+    }
+    // The 68000 illegal exception stacks the faulting PC and an opaque SR
+    // on the Eon supervisor stack. The handler installs the next vector and
+    // writes its callback pointer before the next ILLEGAL at $2abe2.
+    batch.invalidate_linear_ranges.push_back({0xf57f6, 2});
+    write(0xf57f8, MemoryTransferElementWidth::longword, 0x2abbe);
+    write(0x10, MemoryTransferElementWidth::longword, 0x2ac58);
+    write(0x2ab94, MemoryTransferElementWidth::longword, 0x2ab94);
+    auto next = c;
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted) return {false, applied.error};
+    next.eon_illegal_vector_original_unknown = true;
+    next.eon_illegal_vector_target = 0x2ac58;
+    next.eon_illegal_callback_a0 = 0x2ab94;
+    next.eon_supervisor_a7 -= 6;
+    next.game_init_second_config_callback_pc = 0x2abe2;
+    next.state = State::game_init_second_config_illegal_boundary;
+    next.local_instruction_count += 11;
+    ++next.last_sequence;
+    checkpoint_ = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
 MillenniumAtariConfigConsumerSession::execute_eon_game_init_palette(NativeRuntimeMemory& memory) {
     using State = MillenniumAtariConfigConsumerState;
     const auto& c = checkpoint_;
