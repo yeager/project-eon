@@ -1,4 +1,5 @@
 #include "platform/game_data.hpp"
+#include "engine/millennium_atari_display.hpp"
 #include "engine/millennium_amiga_viewport_io_return.hpp"
 #include "engine/millennium_amiga_next_call_prefix.hpp"
 #include "engine/millennium_amiga_next_callee_prefix.hpp"
@@ -1755,6 +1756,7 @@ int test_deuteros_title_initializer_eon_prefix(const std::filesystem::path& dire
 int test_millennium_dos_title_runtime(const std::filesystem::path& root);
 int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::path& root);
 int test_deuteros_amiga_exec_runtime(const std::filesystem::path& root);
+int test_deuteros_amiga_shuttle_view_labels(const std::filesystem::path& root);
 int test_deuteros_amiga_research_reentry(const std::filesystem::path& root);
 int test_deuteros_amiga_production_order(const std::filesystem::path& root);
 int test_deuteros_amiga_production_interrupt(const std::filesystem::path& root);
@@ -2170,6 +2172,8 @@ int main(int argc, char** argv) {
         return test_millennium_dos_sdl_framebuffer_policy();
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-exec-runtime")
         return test_deuteros_amiga_exec_runtime(argv[2]);
+    if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-shuttle-view-labels")
+        return test_deuteros_amiga_shuttle_view_labels(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-research-reentry")
         return test_deuteros_amiga_research_reentry(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-production-order")
@@ -7847,6 +7851,28 @@ int main(int argc, char** argv) {
                 }
                 assert(eon::to_hex(eon::sha256(screen_bytes))
                     == "2f91c7b62180c45f4a994c3b24a814cbc46e4ab5cbf9fda19e1a4cdd6447aecd");
+                assert(!eon::present_millennium_atari_display(decoded->config_consumer, *screen_memory));
+                for (unsigned pass = 1; pass <= 9; ++pass) {
+                    assert(driven.drive_active_native_session(1).accepted());
+                    const auto palette_stage = driven.millennium_atari_bootstrap_presentation();
+                    assert(palette_stage && palette_stage->config_consumer.eon_display_revision == pass);
+                    if (pass == 3 || pass == 8) {
+                        std::vector<std::uint8_t> palette_bytes;
+                        for (const auto word : palette_stage->config_consumer.eon_active_palette) {
+                            palette_bytes.push_back(static_cast<std::uint8_t>(word >> 8U));
+                            palette_bytes.push_back(static_cast<std::uint8_t>(word));
+                        }
+                        assert(eon::to_hex(eon::sha256(palette_bytes)) == (pass == 3
+                            ? "781d27b37db66577cc73b3c2dbfaa2c89c1dee7f40ccae2a6dcc4effe8daf63e"
+                            : "19e71f573ee6cec84d629becc821360b8384766ca6f9a308f7c2b0d67922cb02"));
+                        const auto frame = eon::present_millennium_atari_display(palette_stage->config_consumer, *screen_memory);
+                        assert(frame && frame->width == 320 && frame->height == 200 && frame->rgba.size() == 256000);
+                    }
+                    if (pass == 9) assert(palette_stage->config_consumer.eon_game_init_palette_complete
+                        && palette_stage->config_consumer.state == eon::MillenniumAtariConfigConsumerState::jsr_2aa0c_boundary
+                        && palette_stage->config_consumer.next_jsr_address == 0x2ab0a
+                        && palette_stage->config_consumer.caller_d7 == 0x2a634);
+                }
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

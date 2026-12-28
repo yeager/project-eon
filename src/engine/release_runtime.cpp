@@ -11562,7 +11562,20 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
         } else {
             using State = MillenniumAtariConfigConsumerState;
             const auto& c = millennium_atari_config_consumer_->checkpoint();
-            if (c.eon_first_config_read && c.state == State::jsr_2b2be_boundary) {
+            if (c.eon_game_init_decoded && !c.eon_game_init_palette_complete
+                && (c.state == State::game_init_complete
+                    || c.state == State::game_init_palette_outer_recurrence_boundary
+                    || c.state == State::game_init_palette_terminal_xbios_selector_6_boundary)) {
+                auto next = *millennium_atari_config_consumer_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.execute_eon_game_init_palette(memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                *millennium_atari_config_consumer_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+            } else if (c.eon_first_config_read && c.state == State::jsr_2b2be_boundary) {
                 auto next = *millennium_atari_config_consumer_;
                 auto memory = *native_runtime_memory_;
                 const auto advanced = next.execute_eon_game_init_decode(memory);
@@ -17086,11 +17099,14 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto& sequence = *process->post_gx_sequence;
                             const auto& text = *process->startup_allocations_eon_checkpoint;
                             const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
+                            const bool mcga = video.driver_kind == MillenniumDosVideoDriverKind::mcga;
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             const auto tb = active_media_->borrow(text.mode_file_sha256);
-                            const auto vb = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                            const auto vb = active_media_->borrow(mcga
+                                ? "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228"
+                                : "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
                             if (!game || !tb || !vb || !text.mode_file_int93_vector_installed_by_eon
-                                || video.driver_kind != MillenniumDosVideoDriverKind::ega640
+                                || (!mcga && video.driver_kind != MillenniumDosVideoDriverKind::ega640)
                                 || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
                                 || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment) {
                                 result.error = "Secondary selection lacks admitted drivers"; return result;
@@ -17100,6 +17116,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto selection = select_millennium_dos_secondary_event(*game, memory,
                                 sequence.generation, sequence.game_segment, 0x4bf7, 0x9f1d);
                             if (!selection.accepted) {
+                                if (mcga) { result.error = selection.error; return result; }
                                 const auto special = select_millennium_dos_secondary_special(*game, memory,
                                     sequence.generation, sequence.game_segment, 0x4bf7, 0x9f1d);
                                 if (special.accepted) {
@@ -18170,15 +18187,17 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto& sequence = *process->post_gx_sequence;
                             const auto& sound = *process->sibm_startup_eon_checkpoint;
                             const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
+                            const bool mcga = video.driver_kind == MillenniumDosVideoDriverKind::mcga;
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             const auto video_bytes = active_media_->borrow(
-                                "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                                mcga ? "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228"
+                                     : "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
                             const auto sound_bytes = active_media_->borrow(sound.driver_sha256);
                             if (!game || !video_bytes || !sound_bytes || sound.generation != sequence.generation
                                 || !sound.int08_vector_installed_eon_owned || !video.exact_leaf_hash_admitted
                                 || !video.driver_bytes_loaded || !video.eon_owned_vector_installed
                                 || video.vector_segment != video.load_segment
-                                || video.driver_kind != MillenniumDosVideoDriverKind::ega640
+                                || (!mcga && video.driver_kind != MillenniumDosVideoDriverKind::ega640)
                                 || sequence.research_secondary_saved_generation != sequence.generation) {
                                 result.error = "Research secondary restore lacks admitted drivers or save receipt"; return result;
                             }
@@ -18247,8 +18266,10 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 {sequence.research_secondary_saved_segment, sequence.research_secondary_saved_offset},
                                 sequence.research_secondary_saved_generation);
                             if (!restored.accepted) { result.error = restored.error; return result; }
-                            const auto ports = vga.execute_ega_f4_screen_restore(*video_bytes, sequence.generation);
-                            if (!ports.accepted) { result.error = ports.error; return result; }
+                            if (!mcga) {
+                                const auto ports = vga.execute_ega_f4_screen_restore(*video_bytes, sequence.generation);
+                                if (!ports.accepted) { result.error = ports.error; return result; }
+                            }
                             const auto restored_effects = memory.apply(restored.effects);
                             if (!restored_effects.accepted) { result.error = restored_effects.error; return result; }
                             auto next = sequence;

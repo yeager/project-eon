@@ -1313,3 +1313,24 @@ msgstr "Jednostka napędowa promu"
 
 msgid "New Shuttle"
 msgstr "Nowy wahadłowiec"
+
+msgid "Shuttle Craft"
+msgstr "Prom kosmiczny"
+
+msgid "In Ground Bay"
+msgstr "W hangarze naziemnym"
+
+msgid "Fuel:"
+msgstr "Paliwo:"
+
+msgid "Crew:"
+msgstr "Załoga:"
+
+msgid "Not Installed"
+msgstr "Nie zainstalowano"
+
+msgid "Cargo:"
+msgstr "Ładunek:"
+
+msgid "free"
+msgstr "wolne"

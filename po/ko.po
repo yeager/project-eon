@@ -1303,3 +1303,24 @@ msgstr "셔틀 추진 장치"
 
 msgid "New Shuttle"
 msgstr "새 셔틀"
+
+msgid "Shuttle Craft"
+msgstr "왕복선"
+
+msgid "In Ground Bay"
+msgstr "지상 격납고 안"
+
+msgid "Fuel:"
+msgstr "연료:"
+
+msgid "Crew:"
+msgstr "승무원:"
+
+msgid "Not Installed"
+msgstr "설치 안 됨"
+
+msgid "Cargo:"
+msgstr "화물:"
+
+msgid "free"
+msgstr "비어 있음"

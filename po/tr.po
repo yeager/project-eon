@@ -1314,3 +1314,24 @@ msgstr "Mekik itki birimi"
 
 msgid "New Shuttle"
 msgstr "Yeni mekik"
+
+msgid "Shuttle Craft"
+msgstr "Mekik aracı"
+
+msgid "In Ground Bay"
+msgstr "Yer hangarında"
+
+msgid "Fuel:"
+msgstr "Yakıt:"
+
+msgid "Crew:"
+msgstr "Mürettebat:"
+
+msgid "Not Installed"
+msgstr "Kurulu değil"
+
+msgid "Cargo:"
+msgstr "Kargo yükü:"
+
+msgid "free"
+msgstr "boş"

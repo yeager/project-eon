@@ -1315,3 +1315,24 @@ msgstr "Skyttelns drivenhet"
 
 msgid "New Shuttle"
 msgstr "Ny skyttel"
+
+msgid "Shuttle Craft"
+msgstr "Skyttelfarkost"
+
+msgid "In Ground Bay"
+msgstr "I markhangaren"
+
+msgid "Fuel:"
+msgstr "Bränsle:"
+
+msgid "Crew:"
+msgstr "Besättning:"
+
+msgid "Not Installed"
+msgstr "Inte installerad"
+
+msgid "Cargo:"
+msgstr "Last:"
+
+msgid "free"
+msgstr "ledig"

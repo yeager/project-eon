@@ -289,6 +289,10 @@ struct MillenniumAtariConfigConsumerCheckpoint {
     std::uint32_t eon_game_init_packet_count = 0;
     std::uint32_t eon_game_init_source_bytes = 0;
     std::uint32_t eon_game_init_screen_words = 0;
+    std::array<std::uint16_t, 16> eon_active_palette{};
+    std::uint32_t eon_display_revision = 0;
+    std::uint32_t eon_palette_fade_pass = 0;
+    bool eon_game_init_palette_complete = false;
     std::uint32_t eon_vbl_queue_address = 0;
     std::uint32_t eon_clock_200hz = 0;
     std::array<std::uint16_t, 16> eon_palette_words{};
@@ -529,6 +533,8 @@ public:
     [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_first_config_read(
         std::span<const std::uint8_t> payload, NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_game_init_decode(
+        NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_game_init_palette(
         NativeRuntimeMemory& memory);
     MillenniumAtariConfigConsumerSession(std::uint64_t generation,
         const NativeRuntimeMemory& memory,

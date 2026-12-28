@@ -1314,3 +1314,24 @@ msgstr "Fremdriftsenhet for skyttelen"
 
 msgid "New Shuttle"
 msgstr "Ny skyttel"
+
+msgid "Shuttle Craft"
+msgstr "Skyttelfartøy"
+
+msgid "In Ground Bay"
+msgstr "I bakkehangaren"
+
+msgid "Fuel:"
+msgstr "Drivstoff:"
+
+msgid "Crew:"
+msgstr "Mannskap:"
+
+msgid "Not Installed"
+msgstr "Ikke installert"
+
+msgid "Cargo:"
+msgstr "Last:"
+
+msgid "free"
+msgstr "ledig"

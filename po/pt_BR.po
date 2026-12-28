@@ -1315,3 +1315,24 @@ msgstr "Unidade de propulsão do ônibus espacial"
 
 msgid "New Shuttle"
 msgstr "Nova nave"
+
+msgid "Shuttle Craft"
+msgstr "Nave de transporte"
+
+msgid "In Ground Bay"
+msgstr "No hangar terrestre"
+
+msgid "Fuel:"
+msgstr "Combustível:"
+
+msgid "Crew:"
+msgstr "Tripulação:"
+
+msgid "Not Installed"
+msgstr "Não instalado"
+
+msgid "Cargo:"
+msgstr "Carga:"
+
+msgid "free"
+msgstr "livre"

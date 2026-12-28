@@ -1276,3 +1276,24 @@ msgstr "Shuttle Drive Unit"
 
 msgid "New Shuttle"
 msgstr "New Shuttle"
+
+msgid "Shuttle Craft"
+msgstr "Shuttle Craft"
+
+msgid "In Ground Bay"
+msgstr "In Ground Bay"
+
+msgid "Fuel:"
+msgstr "Fuel:"
+
+msgid "Crew:"
+msgstr "Crew:"
+
+msgid "Not Installed"
+msgstr "Not Installed"
+
+msgid "Cargo:"
+msgstr "Cargo:"
+
+msgid "free"
+msgstr "free"

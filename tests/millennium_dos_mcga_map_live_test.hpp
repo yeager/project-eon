@@ -836,6 +836,49 @@ static void check_millennium_dos_mcga_map_live(
                         }
                         assert(top && side && bottom && interior && top==bytes[0x4cd9]
                             && side==bytes[0x4cd1] && bottom==bytes[0x4cd9]);
+                        if (std::getenv("EON_TEST_MCGA_COMPLETED_SELECTION")) {
+                            bool input=false;
+                            for(unsigned i=0;i<8192 && !input;++i) {
+                                drive();
+                                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                input=c && c->post_gx_sequence
+                                    && c->post_gx_sequence->next_instruction==0x760f
+                                    && c->post_gx_sequence->next_target==0x9f03;
+                            }
+                            assert(input);
+                            MillenniumDosMouseState p{48,72,0};
+                            runtime.set_millennium_dos_mouse_state(p);
+                            bool hovered=false;
+                            for(unsigned i=0;i<8192 && !hovered;++i) {
+                                drive();
+                                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                if(!c || !c->post_gx_sequence
+                                    || c->post_gx_sequence->next_instruction!=0x760f
+                                    || c->post_gx_sequence->next_target!=0x9f03) continue;
+                                refresh(); hovered=word(0x9726)==1;
+                            }
+                            assert(hovered);
+                            const auto kind=bytes[0x9a22]; assert(kind && *kind<0x17);
+                            const auto translated=bytes[0x9cb8+*kind]; assert(translated);
+                            const unsigned expected=static_cast<unsigned>(*translated)*0x1c+1;
+                            p.buttons=1; runtime.set_millennium_dos_mouse_state(p);
+                            bool clicked=false, assigned=false;
+                            for(unsigned i=0;i<8192 && !assigned;++i) {
+                                drive();
+                                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                if(!c || !c->post_gx_sequence) continue;
+                                const auto& q=*c->post_gx_sequence;
+                                if(q.next_instruction==0x9f1a && q.next_target==0x9ebc) {
+                                    clicked=true; p.buttons=0; runtime.set_millennium_dos_mouse_state(p);
+                                }
+                                if(clicked && q.next_instruction==0x9f1d) {
+                                    drive(); refresh();
+                                    assigned=word(0x1302)==expected && word(0x1300)==0;
+                                    assert(assigned);
+                                }
+                            }
+                            assert(assigned);
+                        }
                     }
                 }
             }

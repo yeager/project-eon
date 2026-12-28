@@ -1264,3 +1264,24 @@ msgstr "وحدة دفع المكوك"
 
 msgid "New Shuttle"
 msgstr "مكوك جديد"
+
+msgid "Shuttle Craft"
+msgstr "مركبة نقل"
+
+msgid "In Ground Bay"
+msgstr "في حظيرة الأرض"
+
+msgid "Fuel:"
+msgstr "الوقود:"
+
+msgid "Crew:"
+msgstr "الطاقم:"
+
+msgid "Not Installed"
+msgstr "غير مثبت"
+
+msgid "Cargo:"
+msgstr "الشحن:"
+
+msgid "free"
+msgstr "خالٍ"

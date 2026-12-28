@@ -1302,3 +1302,24 @@ msgstr "Двигательный блок шаттла"
 
 msgid "New Shuttle"
 msgstr "Новый шаттл"
+
+msgid "Shuttle Craft"
+msgstr "Челнок"
+
+msgid "In Ground Bay"
+msgstr "В наземном ангаре"
+
+msgid "Fuel:"
+msgstr "Топливо:"
+
+msgid "Crew:"
+msgstr "Экипаж:"
+
+msgid "Not Installed"
+msgstr "Не установлено"
+
+msgid "Cargo:"
+msgstr "Груз:"
+
+msgid "free"
+msgstr "свободно"

@@ -15,23 +15,24 @@ struct MillenniumDosSecondaryCursorHide {
 
 // $9ebc calls $0bd7 first. Restore the saved EGA cursor bytes before
 // beginning the bounds and sound stages. The caller commits VGA ports too.
-[[nodiscard]] inline MillenniumDosSecondaryCursorHide hide_millennium_dos_secondary_cursor(
+[[nodiscard]] static inline MillenniumDosSecondaryCursorHide hide_millennium_dos_secondary_cursor(
     std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
     const MillenniumDosVirtualVgaEonCheckpoint& vga, std::uint64_t generation, std::uint16_t cs,
     const MillenniumDosSecondaryInputDispatch& input) {
     MillenniumDosSecondaryCursorHide out;
-    out.error = "Secondary cursor hide requires the owned $9ebc caller and EGA cursor";
+    out.error = "Secondary cursor hide requires the owned $9ebc caller and display cursor";
+    const bool mcga = vga.current_mode == 0x13;
     if (!generation || !cs || !input.accepted || input.target != 0x9ebc
         || (input.return_instruction != 0x9f1a && input.return_instruction != 0x9fee)
         || !vga.function_zero_complete || vga.original_bios_observed || vga.generation != generation
-        || vga.current_mode != 0x0e
-        || vga.ega_mode_register_profile != MillenniumDosVirtualVgaEonModeRegisterProfile::ega_mode_0e_reference_defaults
+        || (!mcga && (vga.current_mode != 0x0e
+            || vga.ega_mode_register_profile != MillenniumDosVirtualVgaEonModeRegisterProfile::ega_mode_0e_reference_defaults))
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return out;
     constexpr unsigned required = 0x12aU;
     const auto& gc = vga.ega_mode_graphics_controller_registers;
-    if ((vga.ega_mode_graphics_controller_known_mask & required) != required
-        || gc[1] || gc[3] || (gc[5] & 3U) || gc[8] != 0xff) return out;
+    if (!mcga && ((vga.ega_mode_graphics_controller_known_mask & required) != required
+        || gc[1] || gc[3] || (gc[5] & 3U) || gc[8] != 0xff)) return out;
     const auto byte = [&](unsigned at) -> std::optional<std::uint8_t> {
         if (at > 0xffffU) return std::nullopt;
         return memory.read_dos_owned_byte(cs, static_cast<std::uint16_t>(at));
@@ -50,9 +51,26 @@ struct MillenniumDosSecondaryCursorHide {
     const auto visible = byte(0x07d8);
     if (!visible || *visible > 1 || byte(0x07d9) != 1 || byte(0x07f9) != 0
         || !millennium_dos_secondary_hide_state_owned(memory, cs)
-        || byte(0xda05) != 4 || word(0x0107) != 0xa000 || word(0x07d6) != 0x08ea) return out;
+        || byte(0xda05) != (mcga ? 1 : 4) || word(0x0107) != 0xa000 || word(0x07d6) != 0x08ea) return out;
     if (*visible) {
         const auto x = word(0x07da), y = word(0x07dc);
+        if (mcga) {
+            if (!x || !y || *x >= 320 || *y >= 200) return out;
+            const unsigned dest = *y * 320U + *x;
+            if (dest + 15U * 320U + 7U > 0xffffU) return out;
+            out.effects = {"millennium-mcga-secondary-cursor-hide-" + std::to_string(generation)
+                + "-" + std::to_string(memory.revision()), true, {}};
+            const auto put = [&](NativeRuntimeLocation at, std::uint8_t value) {
+                out.effects.effects.push_back({out.effects.effects.size() + 1U, at,
+                    MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, value});
+            };
+            for (unsigned row = 0; row < 16; ++row) for (unsigned col = 0; col < 8; ++col) {
+                const auto saved = byte(0x07faU + row * 8U + col);
+                if (!saved) { out.effects = {}; return out; }
+                put({NativeRuntimeAddressSpace::dos_segmented, 0xa000, dest + row * 320U + col}, *saved);
+            }
+            put({NativeRuntimeAddressSpace::dos_segmented, cs, 0x07d8}, 0);
+        } else {
         if (!x || !y || *x >= 1280 || *y >= 200) return out;
         const unsigned dest = *y * 80U + (*x >> 2U);
         if (dest + 15U * 80U + 2U >= 0x10000U) return out;
@@ -71,6 +89,7 @@ struct MillenniumDosSecondaryCursorHide {
             }
         put({NativeRuntimeAddressSpace::dos_segmented, cs, 0x07d8}, 0);
         out.requires_vga_port_commit = true;
+        }
     }
     out.next_instruction = 0x9ebf; out.target = 0x0b0c;
     out.accepted = true; out.error.clear(); return out;

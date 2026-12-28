@@ -1275,3 +1275,24 @@ msgstr "Μονάδα προώθησης διαστημικού λεωφορεί�
 
 msgid "New Shuttle"
 msgstr "Νέο διαστημικό λεωφορείο"
+
+msgid "Shuttle Craft"
+msgstr "Σκάφος μεταφοράς"
+
+msgid "In Ground Bay"
+msgstr "Στο επίγειο υπόστεγο"
+
+msgid "Fuel:"
+msgstr "Καύσιμα:"
+
+msgid "Crew:"
+msgstr "Πλήρωμα:"
+
+msgid "Not Installed"
+msgstr "Δεν εγκαταστάθηκε"
+
+msgid "Cargo:"
+msgstr "Φορτίο:"
+
+msgid "free"
+msgstr "ελεύθερο"

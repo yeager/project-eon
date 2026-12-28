@@ -34,7 +34,7 @@ namespace eon {
 // $d104(2) leaves $d0c7 unchanged on its first call.
 // The display interrupt is serviced through the owned EGA driver. SIBM's
 // selector $0e receives BX=0; an active slot zero is outside this service.
-[[nodiscard]] inline std::optional<MillenniumDosSecondarySoundReturn>
+[[nodiscard]] static inline std::optional<MillenniumDosSecondarySoundReturn>
 service_millennium_dos_secondary_hide_sound(std::span<const std::uint8_t> game,
     const NativeRuntimeMemory& memory, const MillenniumDosSecondaryHideSoundCall& call,
     std::span<const std::uint8_t> video, std::uint16_t video_segment,
@@ -45,10 +45,11 @@ service_millennium_dos_secondary_hide_sound(std::span<const std::uint8_t> game,
         if (error) *error = std::move(reason);
         return std::nullopt;
     };
+    const bool mcga = vga.current_mode == 0x13;
     if (!call.accepted || !call.generation || !call.segment || call.ax != 2
         || call.target != 0xd104 || call.return_instruction != 0x9ec8
         || !video_segment || !sound_segment || vga.generation != call.generation
-        || !vga.function_zero_complete || vga.original_bios_observed || vga.current_mode != 0x0e
+        || !vga.function_zero_complete || vga.original_bios_observed || (!mcga && vga.current_mode != 0x0e)
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
         || sound.size() != 2871 || to_hex(sha256(sound))
@@ -80,18 +81,23 @@ service_millennium_dos_secondary_hide_sound(std::span<const std::uint8_t> game,
             || word(0, 0x0254) != 0 || word(0, 0x0256) != sound_segment)
             return reject("Secondary sound interrupt vectors differ");
         try {
-            const auto profile = parse_millennium_dos_video_driver(video, MillenniumDosVideoDriverKind::ega640);
-            for (const auto& [start, count] : {std::pair{0x0127U, 3U}, {0x0d37U, 13U}})
+            const auto kind = mcga ? MillenniumDosVideoDriverKind::mcga : MillenniumDosVideoDriverKind::ega640;
+            const auto profile = parse_millennium_dos_video_driver(video, kind);
+            for (const auto& [start, count] : {std::pair{0x0127U, 3U}, {mcga ? 0x0908U : 0x0d37U, mcga ? 10U : 13U}})
                 for (unsigned i = 0; i < count; ++i)
                     if (start + i >= video.size() || byte(video_segment, start + i) != video[start + i])
                         return reject("Secondary video driver differs at " + std::to_string(start + i));
             for (unsigned index = 0; index < *calls; ++index) {
-                MillenniumDosVideoFunction13InterruptSession retrace(
-                    video, MillenniumDosVideoDriverKind::ega640, video_segment);
+                MillenniumDosVideoFunction13InterruptSession retrace(video, kind, video_segment);
                 retrace.observe_interrupt_request({1, 0x0127, 0x0013, 0x0129, call.segment, 0x0202});
                 retrace.observe_port_read({2, profile.function_thirteen_first_poll_address, 0x03da, 0});
                 retrace.observe_port_read({3, profile.function_thirteen_second_poll_address, 0x03da, 8});
-                retrace.execute_iret(4, 0x0012);
+                if (mcga) {
+                    const auto flag = byte(video_segment, 0x1e5);
+                    if (!flag || *flag) return reject("Secondary MCGA retrace flag differs");
+                    retrace.observe_mcga_postlude_byte({4, 0x001a, video_segment, 0x01e5, *flag});
+                }
+                retrace.execute_iret(mcga ? 5 : 4, mcga ? 0x0020 : 0x0012);
                 if (!retrace.outcome()) return reject("Secondary retrace has no owned return");
             }
         } catch (const std::exception& e) { return reject(std::string("Secondary retrace: ") + e.what()); }

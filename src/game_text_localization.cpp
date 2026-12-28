@@ -936,6 +936,75 @@ constexpr std::array definitions{
         "deuteros.amiga.title.production-german", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 90194, 10,
         "Produktion", "Production", "de"},
     GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.craft", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x7746c, 13,
+        "Shuttle Craft", "Shuttle Craft"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.ground", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x7846b, 14,
+        "In Ground Bay ", "In Ground Bay"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.ground-french", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x144e3, 14,
+        "En Soute Sol  ", "In Ground Bay", "fr"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.ground-german", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x16db1, 14,
+        "In Bodenhangar", "In Ground Bay", "de"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.earth", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x799da, 4,
+        "EARTH", "Earth"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.fuel", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x78381, 5,
+        "Fuel:", "Fuel:"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.fuel-french", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x143eb, 5,
+        "Carb.", "Fuel:", "fr"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.fuel-german", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x16cbc, 9,
+        "Treibstf:", "Fuel:", "de"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.crew", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x78398, 6,
+        "Crew: ", "Crew:"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.crew-french", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x14403, 10,
+        "Equipage: ", "Crew:", "fr"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.crew-german", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x16cd6, 6,
+        "Crew: ", "Crew:", "de"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.not-installed", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x78441, 13,
+        "Not Installed", "Not Installed"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.not-installed-french", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x144bc, 12,
+        "Non install}", "Not Installed", "fr"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.not-installed-german", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x16d86, 14,
+        "Nicht installt", "Not Installed", "de"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.cargo", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x783ca, 6,
+        "Cargo:", "Cargo:"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.cargo-french", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x1443f, 6,
+        "Cargo:", "Cargo:", "fr"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.cargo-german", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x16d03, 7,
+        "Fracht:", "Cargo:", "de"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.free", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x77b0c, 4,
+        "free", "free"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.free-french", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x13acf, 5,
+        "libre", "free", "fr"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.free-german", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x1634a, 4,
+        "frei", "free", "de"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.eta", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x78779, 4,
+        "ETA:", "ETA:"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.eta-french", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x14803, 4,
+        "HEA:", "ETA:", "fr"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.shuttle-view.eta-german", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x170d2, 4,
+        "GAZ:", "ETA:", "de"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
         "deuteros.amiga.new-shuttle", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x78666, 11,
         "New Shuttle", "New Shuttle"},
     GameTextDefinition{Game::deuteros, Platform::amiga,
@@ -1147,6 +1216,30 @@ LocalizedGameText localize_definition(const GameTextDefinition& definition,
 
 bool game_text_range_matches(const GameTextDefinition& definition,
     const std::span<const std::uint8_t> source_bytes) {
+    if (definition.id == "deuteros.amiga.shuttle-view.earth") {
+        constexpr std::size_t offset = 0x799da, lower = 0x7aede, upper = 0x7aeee;
+        if (definition.source_offset != offset || definition.source_size != 4
+            || source_bytes.size() < upper + 16
+            || to_hex(sha256(source_bytes.subspan(offset, 4))) !=
+                "bd4971c53e6d56e2f85e7147bb6d02360c0b018d6862a6e46c2c787ba273c0d5"
+            || to_hex(sha256(source_bytes.subspan(lower, 16))) !=
+                "0c83d6d907159b6becdacff3091408f725e8c78da5b53672cb34a7edfb2ab35a"
+            || to_hex(sha256(source_bytes.subspan(upper, 16))) !=
+                "8f393244625f11de8cb4a7d9c6da6fd905b8a72bc5322f5162c4618fae94ff82")
+            return false;
+        auto table = lower;
+        std::string decoded;
+        for (std::size_t i = 0; i < 8; ++i) {
+            const auto byte = source_bytes[offset + i / 2];
+            const auto nibble = (i & 1U) ? byte & 15U : byte >> 4U;
+            if (!nibble) return decoded == definition.original_text;
+            if (nibble == 1) { table = table == lower ? upper : lower; continue; }
+            const auto value = source_bytes[table + nibble];
+            if (value < 0x20 || value > 0x7e) return false;
+            decoded.push_back(value == 0x20 ? ' ' : static_cast<char>(value - 0x20));
+        }
+        return false;
+    }
     if (definition.id == "deuteros.amiga.research.shuttle-chassis"
         || definition.id == "deuteros.amiga.research.shuttle-drive-unit") {
         // These two original names use the title's text substitution table.

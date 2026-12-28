@@ -1276,3 +1276,24 @@ msgstr "Unità di propulsione della navetta"
 
 msgid "New Shuttle"
 msgstr "Nuova navetta"
+
+msgid "Shuttle Craft"
+msgstr "Navetta spaziale"
+
+msgid "In Ground Bay"
+msgstr "Nell’hangar a terra"
+
+msgid "Fuel:"
+msgstr "Carburante:"
+
+msgid "Crew:"
+msgstr "Equipaggio:"
+
+msgid "Not Installed"
+msgstr "Non installato"
+
+msgid "Cargo:"
+msgstr "Carico:"
+
+msgid "free"
+msgstr "libero"

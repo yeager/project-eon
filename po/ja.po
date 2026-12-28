@@ -1264,3 +1264,24 @@ msgstr "シャトルの推進ユニット"
 
 msgid "New Shuttle"
 msgstr "新しいシャトル"
+
+msgid "Shuttle Craft"
+msgstr "シャトル機"
+
+msgid "In Ground Bay"
+msgstr "地上格納庫内"
+
+msgid "Fuel:"
+msgstr "燃料："
+
+msgid "Crew:"
+msgstr "乗員："
+
+msgid "Not Installed"
+msgstr "未搭載"
+
+msgid "Cargo:"
+msgstr "積荷："
+
+msgid "free"
+msgstr "空き"

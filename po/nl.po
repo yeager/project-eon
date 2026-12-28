@@ -1314,3 +1314,24 @@ msgstr "Aandrijfeenheid van de shuttle"
 
 msgid "New Shuttle"
 msgstr "Nieuwe shuttle"
+
+msgid "Shuttle Craft"
+msgstr "Shuttlevliegtuig"
+
+msgid "In Ground Bay"
+msgstr "In grondhangar"
+
+msgid "Fuel:"
+msgstr "Brandstof:"
+
+msgid "Crew:"
+msgstr "Bemanning:"
+
+msgid "Not Installed"
+msgstr "Niet geïnstalleerd"
+
+msgid "Cargo:"
+msgstr "Vracht:"
+
+msgid "free"
+msgstr "vrij"

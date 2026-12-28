@@ -3,6 +3,27 @@
 # messages below localize its presentation in both Original and Modern mode.
 msgid ""
 msgstr ""
+
+msgid "Shuttle Craft"
+msgstr ""
+
+msgid "In Ground Bay"
+msgstr ""
+
+msgid "Fuel:"
+msgstr ""
+
+msgid "Crew:"
+msgstr ""
+
+msgid "Not Installed"
+msgstr ""
+
+msgid "Cargo:"
+msgstr ""
+
+msgid "free"
+msgstr ""
 msgid "Save failed."
 msgstr ""
 

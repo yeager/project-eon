@@ -1303,3 +1303,24 @@ msgstr "穿梭机推进单元"
 
 msgid "New Shuttle"
 msgstr "新穿梭机"
+
+msgid "Shuttle Craft"
+msgstr "穿梭艇"
+
+msgid "In Ground Bay"
+msgstr "在地面机库"
+
+msgid "Fuel:"
+msgstr "燃料："
+
+msgid "Crew:"
+msgstr "乘员："
+
+msgid "Not Installed"
+msgstr "未安装"
+
+msgid "Cargo:"
+msgstr "货物："
+
+msgid "free"
+msgstr "空闲"

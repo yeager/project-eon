@@ -21584,6 +21584,31 @@ Execution stops before the caller's return continuation at $2b3c6.
 This proves the decoded image in native memory. It does not establish
 SDL presentation or interactive gameplay.
 
+The Eon display path now follows the caller at $2aaf2 and palette routine
+$2b448. A5 after the decoder is $ffd06, so the first clear writes 32 bytes
+past the visible screen. The routine saves A3=$2a64c on the stack, copies
+96 bytes from $2a66c to $2b3c8, and performs seven passes of byte addition
+and carry into the 16 words at $2b428. The seven Setpalette calls use
+$2b428. The final selector-$06 call uses the saved A3 as its pointer.
+Its six-byte cleanup consumes the selector and saved A3, leaving the
+original JSR return $2ab04 for RTS. The caller then selects MILL22D.INF
+and reaches JSR $2aa0c at $2ab0a.
+The terminal 32-byte palette at $2a64c hashes to
+`77b4492c7cf619c9046e54e4a75c2956d78ddae0d00f6c5edac68b0a3473d5b6`.
+
+Eon commits each pending palette at the next host-driven display step.
+This is a display timing policy. The registered VBL callback has not
+been executed and original CPU timing is not claimed. SDL presents the
+owned 320x200 ST screen with the committed palette and nearest scaling.
+The first committed palette is black. The second fade palette hashes to
+`781d27b37db66577cc73b3c2dbfaa2c89c1dee7f40ccae2a6dcc4effe8daf63e`
+and the seventh to
+`19e71f573ee6cec84d629becc821360b8384766ca6f9a308f7c2b0d67922cb02`.
+
+- $2aaf2/18 SHA-256 `155575e295ad1e7831c0eef9809316db6f68321beb0661c03b7c14bb141f793e`.
+- $2b448/128 SHA-256 `3a422e521a489d846bd07f3127bccd2bfcadf39fd1d21b5674dd857accb48565`.
+- $2a66c/96 SHA-256 `a2263d35c251e787a9a5705a5277bcf641321817f825e7689081280fbd157dfe`.
+
 The Eon read-only service now admits the first Fopen/Fread/Fclose
 sequence for the exact Equinox MILL22C.INF. Its 9597 bytes hash to
 `a28a49eea33a14210193bbe6e36abf95700ac6789681bf1a9eac5d09a0999055`.
@@ -21701,6 +21726,8 @@ after a real mouse selection. The $9d22 screen save and $4d76 outline
 use the admitted MCGA driver. Direct frame stores use the source's
 40-byte stride, while video function 7 uses 320-byte rows. Overlapping
 stores are resolved in source order before applying the final bytes.
-Selection and allocation from the completed list remain unverified.
+The live selection test now follows hover, click, cursor hide, sound and
+screen restore through the write to $1302. The selected index is checked
+against the owned source table. Subsequent campaign effects remain unverified.
 
 - Runtime $4d76/$a1 SHA-256 `923d9fbf4c6d14fbf0eca6db52a98e24ab8ab522f405c2576753e5fdc70af17a`.

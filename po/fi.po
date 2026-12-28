@@ -1275,3 +1275,24 @@ msgstr "Avaruussukkulan moottoriyksikkö"
 
 msgid "New Shuttle"
 msgstr "Uusi sukkula"
+
+msgid "Shuttle Craft"
+msgstr "Sukkula-alus"
+
+msgid "In Ground Bay"
+msgstr "Maatukikohdan hallissa"
+
+msgid "Fuel:"
+msgstr "Polttoaine:"
+
+msgid "Crew:"
+msgstr "Miehistö:"
+
+msgid "Not Installed"
+msgstr "Ei asennettu"
+
+msgid "Cargo:"
+msgstr "Rahti:"
+
+msgid "free"
+msgstr "vapaa"

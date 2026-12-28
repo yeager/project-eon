@@ -1623,6 +1623,13 @@ if(BUILD_TESTING)
         add_test(NAME deuteros-amiga-native-exec-compatibility
             COMMAND eon-native-tests --deuteros-amiga-exec-runtime
                 "${EON_DIRECT_DATA_DIR}")
+        add_test(NAME deuteros-amiga-shuttle-view-labels-real-media
+            COMMAND eon-native-tests --deuteros-amiga-shuttle-view-labels
+                "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(deuteros-amiga-shuttle-view-labels-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 120)
         set_tests_properties(deuteros-amiga-native-exec-compatibility PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
             SKIP_RETURN_CODE 77
@@ -1777,6 +1784,11 @@ if(BUILD_TESTING)
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
         set_tests_properties(millennium-dos-mcga-completed-list-real-media PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_RESEARCH_RETURN=1;EON_TEST_MCGA_TIME_COMPLETION=1;EON_TEST_MCGA_REPEAT_RESEARCH=1;EON_TEST_MCGA_PRODUCTION_PREFIX=1;EON_TEST_MCGA_COMPLETED_LIST=1"
+            TIMEOUT 1200)
+        add_test(NAME millennium-dos-mcga-completed-selection-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-mcga-completed-selection-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_RESEARCH_RETURN=1;EON_TEST_MCGA_TIME_COMPLETION=1;EON_TEST_MCGA_REPEAT_RESEARCH=1;EON_TEST_MCGA_PRODUCTION_PREFIX=1;EON_TEST_MCGA_COMPLETED_LIST=1;EON_TEST_MCGA_COMPLETED_SELECTION=1"
             TIMEOUT 1200)
         add_test(NAME millennium-dos-ega-map-start-real-media
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")

@@ -1276,3 +1276,24 @@ msgstr "Shuttle-Antriebseinheit"
 
 msgid "New Shuttle"
 msgstr "Neues Schiff"
+
+msgid "Shuttle Craft"
+msgstr "Shuttle-Fähre"
+
+msgid "In Ground Bay"
+msgstr "Im Bodenhangar"
+
+msgid "Fuel:"
+msgstr "Treibstoff:"
+
+msgid "Crew:"
+msgstr "Besatzung:"
+
+msgid "Not Installed"
+msgstr "Nicht installiert"
+
+msgid "Cargo:"
+msgstr "Fracht:"
+
+msgid "free"
+msgstr "frei"

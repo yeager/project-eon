@@ -1276,3 +1276,24 @@ msgstr "Unidad de propulsión del transbordador"
 
 msgid "New Shuttle"
 msgstr "Nueva lanzadera"
+
+msgid "Shuttle Craft"
+msgstr "Nave lanzadera"
+
+msgid "In Ground Bay"
+msgstr "En hangar terrestre"
+
+msgid "Fuel:"
+msgstr "Combustible:"
+
+msgid "Crew:"
+msgstr "Tripulación:"
+
+msgid "Not Installed"
+msgstr "No instalado"
+
+msgid "Cargo:"
+msgstr "Carga:"
+
+msgid "free"
+msgstr "libre"

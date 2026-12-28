@@ -1264,3 +1264,24 @@ msgstr "शटल प्रणोदन इकाई"
 
 msgid "New Shuttle"
 msgstr "नया शटल"
+
+msgid "Shuttle Craft"
+msgstr "शटल यान"
+
+msgid "In Ground Bay"
+msgstr "भूमि हैंगर में"
+
+msgid "Fuel:"
+msgstr "ईंधन:"
+
+msgid "Crew:"
+msgstr "चालक दल:"
+
+msgid "Not Installed"
+msgstr "स्थापित नहीं"
+
+msgid "Cargo:"
+msgstr "माल:"
+
+msgid "free"
+msgstr "खाली"

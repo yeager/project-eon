@@ -11,6 +11,113 @@
 namespace eon {
 
 MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::execute_eon_game_init_palette(NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    const bool start = c.state == State::game_init_complete && c.eon_palette_fade_pass == 0;
+    const bool fade = c.state == State::game_init_palette_outer_recurrence_boundary
+        && c.eon_palette_fade_pass > 0 && c.eon_palette_fade_pass <= 7;
+    const bool finish = c.state == State::game_init_palette_terminal_xbios_selector_6_boundary
+        && c.eon_palette_fade_pass == 7;
+    if (!c.eon_game_init_decoded || c.eon_game_init_palette_complete || (!start && !fade && !finish)
+        || !c.eon_palette_pending || c.last_sequence == std::numeric_limits<std::uint64_t>::max())
+        return {false, "Millennium Atari palette transition is unavailable"};
+    const auto matches = [&memory](std::uint32_t address, std::size_t count, const char* hash) {
+        const auto bytes = memory.read_linear_range(address, count);
+        return bytes && to_hex(sha256(*bytes)) == hash;
+    };
+    if (!matches(0x2b448, 128, "3a422e521a489d846bd07f3127bccd2bfcadf39fd1d21b5674dd857accb48565")
+        || !matches(0x2aaf2, 18, "155575e295ad1e7831c0eef9809316db6f68321beb0661c03b7c14bb141f793e")
+        || !matches(0x2a66c, 96, "a2263d35c251e787a9a5705a5277bcf641321817f825e7689081280fbd157dfe"))
+        return {false, "Millennium Atari palette code or source changed"};
+    auto next = c;
+    // Eon commits the pending palette at the next host-driven display step.
+    // This does not claim execution of the registered original VBL callback.
+    next.eon_active_palette = c.eon_palette_words;
+    ++next.eon_display_revision;
+    ++next.last_sequence;
+    if (finish) {
+        if (!matches(0x2a64c, 32, "77b4492c7cf619c9046e54e4a75c2956d78ddae0d00f6c5edac68b0a3473d5b6"))
+            return {false, "Millennium Atari terminal palette changed"};
+        next.eon_palette_pending = false;
+        next.eon_game_init_palette_complete = true;
+        next.game_init_second_config_open = true;
+        next.caller_d7 = 0x2a634;
+        next.next_jsr_address = 0x2ab0a;
+        next.next_jsr_target = 0x2aa0c;
+        next.state = State::jsr_2aa0c_boundary;
+        checkpoint_ = std::move(next);
+        return {true, {}};
+    }
+    if (fade && c.eon_palette_fade_pass == 7) {
+        const auto terminal = memory.read_linear_range(0x2a64c, 32);
+        if (!terminal || to_hex(sha256(*terminal)) != "77b4492c7cf619c9046e54e4a75c2956d78ddae0d00f6c5edac68b0a3473d5b6")
+            return {false, "Millennium Atari terminal palette changed"};
+        for (std::size_t i = 0; i < 16; ++i)
+            next.eon_palette_words[i] = static_cast<std::uint16_t>(((*terminal)[i*2] << 8U) | (*terminal)[i*2+1]);
+        next.selector_6_pointer_argument = 0x2a64c;
+        next.xbios_trap_address = 0x2b4c2;
+        next.state = State::game_init_palette_terminal_xbios_selector_6_boundary;
+        checkpoint_ = std::move(next);
+        return {true, {}};
+    }
+    if (start && (!matches(0x2b428, 32, "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925")
+        || !matches(0x2b3c8, 96, "2ea9ab9198d1638007400cd2c3bef1cc745b864b76011a0e1bc52180ac6452d4")
+        || c.caller_a5 != 0xffd06))
+        return {false, "Millennium Atari palette initial state changed"};
+    const auto source = memory.read_linear_range(start ? 0x2a66c : 0x2b3c8, 96);
+    const auto destination = memory.read_linear_range(0x2b428, 32);
+    if (!source || !destination) return {false, "Millennium Atari palette work area is not owned"};
+    std::array<std::uint8_t,96> work{};
+    std::array<std::uint16_t,16> palette{};
+    std::copy(source->begin(), source->end(), work.begin());
+    for (std::size_t i = 0; i < 16; ++i) {
+        palette[i] = static_cast<std::uint16_t>(((*destination)[2*i] << 8U) | (*destination)[2*i+1]);
+        if (!start && palette[i] != c.eon_palette_words[i])
+            return {false, "Millennium Atari palette work words changed"};
+    }
+    NativeRuntimeEffectBatch batch{"millennium-atari-eon-palette-" + std::to_string(c.eon_palette_fade_pass + 1U), true, {}};
+    const auto write = [&batch](std::uint32_t address, MemoryTransferElementWidth width, std::uint32_t value) {
+        batch.effects.push_back({batch.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, address}, width, NativeRuntimeByteOrder::big_endian, value});
+    };
+    using Width = MemoryTransferElementWidth;
+    if (start) {
+        // The clear uses the carried A5, which is six bytes beyond the
+        // visible screen. The saved A3 supplies the terminal Setpalette pointer.
+        for (std::uint32_t i = 0; i < 8; ++i) write(c.caller_a5 + i * 4U, Width::longword, 0);
+    }
+    std::array<bool,16> changed{};
+    for (std::uint32_t group = 0; group < 16; ++group) {
+        for (std::uint32_t lane = 0; lane < 3; ++lane) {
+            const auto offset = group * 6U + lane * 2U;
+            const auto sum = static_cast<std::uint16_t>(work[offset] + work[offset + 1U]);
+            if (sum > 0xffU) {
+                palette[group] = static_cast<std::uint16_t>(palette[group] + (0x100U >> (lane * 4U)));
+                changed[group] = true;
+            }
+            work[offset] = static_cast<std::uint8_t>(sum);
+        }
+    }
+    // Publish the final value of each destination once. The native memory
+    // batch rejects overlapping writes within a transaction.
+    for (std::uint32_t i = 0; i < 96; ++i)
+        if (start || (i & 1U) == 0) write(0x2b3c8 + i, Width::byte, work[i]);
+    for (std::uint32_t i = 0; i < 16; ++i)
+        if (changed[i]) write(0x2b428 + i * 2U, Width::word, palette[i]);
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted) return {false, applied.error};
+    next.eon_palette_words = palette;
+    ++next.eon_palette_fade_pass;
+    next.selector_6_pointer_argument = 0x2b428;
+    next.xbios_trap_address = 0x2b4ac;
+    next.xbios_selector = 6;
+    next.state = State::game_init_palette_outer_recurrence_boundary;
+    checkpoint_ = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
 MillenniumAtariConfigConsumerSession::execute_eon_game_init_decode(NativeRuntimeMemory& memory) {
     using State = MillenniumAtariConfigConsumerState;
     const auto& c = checkpoint_;

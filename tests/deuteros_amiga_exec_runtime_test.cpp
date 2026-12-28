@@ -644,7 +644,12 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
     }
     test_deuteros_amiga_load_view_links(original_disk);
     std::size_t training_text_count = 0;
+    std::size_t shuttle_view_text_count = 0;
     for (const auto& definition : eon::game_text_definitions()) {
+        if (definition.id.starts_with("deuteros.amiga.shuttle-view.")) {
+            assert(eon::verify_game_text_source(definition, *disk_asset));
+            ++shuttle_view_text_count;
+        }
         if (definition.id.starts_with("deuteros.amiga.training.")) {
             assert(eon::verify_game_text_source(definition, *disk_asset));
             ++training_text_count;
@@ -655,6 +660,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
             assert(eon::verify_game_text_source(definition, *disk_asset));
     }
     assert(training_text_count == 6);
+    assert(shuttle_view_text_count == 23);
     test_deuteros_amiga_news_english_report(original_disk);
     test_deuteros_amiga_english_post_language_dispatch(original_disk);
     test_deuteros_amiga_english_initializer_text(original_disk);
@@ -4454,6 +4460,28 @@ int test_deuteros_amiga_production_interrupt(const std::filesystem::path& root) 
 
 int test_deuteros_amiga_research_reentry(const std::filesystem::path& root) {
     return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, false, true, true);
+}
+
+int test_deuteros_amiga_shuttle_view_labels(const std::filesystem::path& root) {
+    const auto releases = eon::find_release_archives(root);
+    const auto release = std::ranges::find_if(releases, [](const auto& item) {
+        return item.game == eon::Game::deuteros && item.platform == eon::Platform::amiga
+            && item.language == "en";
+    });
+    if (release == releases.end()) return 77;
+    const auto media = eon::VerifiedReleaseMedia::open(*release);
+    const auto disk = media.borrow("6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38");
+    if (!disk) return 77;
+    std::size_t count = 0;
+    for (const auto& definition : eon::game_text_definitions()) {
+        if (!definition.id.starts_with("deuteros.amiga.shuttle-view.")) continue;
+        if (!eon::verify_game_text_source(definition, *disk)) {
+            std::cerr << "Shuttle text source mismatch: " << definition.id << '\n';
+            return 1;
+        }
+        ++count;
+    }
+    return count == 23 ? 0 : 1;
 }
 
 int test_deuteros_amiga_exec_runtime(const std::filesystem::path& root) {
