@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -282,6 +283,8 @@ struct MillenniumAtariConfigConsumerCheckpoint {
     bool eon_2b55a_a1_loop_executed = false;
     bool eon_2b55a_epilogue_executed = false;
     bool eon_first_supexec_dispatched = false;
+    bool eon_first_fopen_prefix_executed = false;
+    bool eon_first_config_read = false;
     std::uint32_t eon_vbl_queue_address = 0;
     std::uint32_t eon_clock_200hz = 0;
     std::array<std::uint16_t, 16> eon_palette_words{};
@@ -517,6 +520,10 @@ public:
         NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariConfigConsumerResult dispatch_eon_first_supexec(
         NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_first_fopen_prefix(
+        const NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_first_config_read(
+        std::span<const std::uint8_t> payload, NativeRuntimeMemory& memory);
     MillenniumAtariConfigConsumerSession(std::uint64_t generation,
         const NativeRuntimeMemory& memory,
         const MillenniumAtariReadOnlyGemdosCheckpoint& gemdos,

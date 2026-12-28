@@ -77,6 +77,9 @@ public:
     [[nodiscard]] std::span<const std::uint8_t> second_config_payload() const {
         return second_config_payload_;
     }
+    [[nodiscard]] std::span<const std::uint8_t> first_config_payload() const {
+        return first_config_payload_;
+    }
 
 private:
     MillenniumAtariPrgLoadSession prg_load_;
@@ -100,6 +103,7 @@ private:
     std::optional<MillenniumAtariReadOnlyGemdosSession> read_only_gemdos_;
     std::vector<std::uint8_t> post_config_payload_;
     std::vector<std::uint8_t> second_config_payload_;
+    std::vector<std::uint8_t> first_config_payload_;
 };
 
 } // namespace eon

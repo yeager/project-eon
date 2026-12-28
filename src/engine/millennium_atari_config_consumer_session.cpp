@@ -11,6 +11,115 @@
 namespace eon {
 
 MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::execute_eon_first_config_read(
+    std::span<const std::uint8_t> payload, NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    if (!c.eon_first_fopen_prefix_executed || c.eon_first_config_read
+        || c.state != State::gemdos_selector_61_boundary || c.gemdos_trap_address != 0x2a5b4
+        || c.gemdos_selector != 0x3d || c.gemdos_open_mode != 2 || c.gemdos_filename_pointer != 0x2a640
+        || c.last_sequence > std::numeric_limits<std::uint64_t>::max() - 3U
+        || payload.size() != 9597 || to_hex(sha256(payload)) !=
+            "a28a49eea33a14210193bbe6e36abf95700ac6789681bf1a9eac5d09a0999055")
+        return {false, "Millennium Atari first read-only config is unavailable"};
+    const auto matches = [&memory](std::uint32_t address, std::size_t count, const char* hash) {
+        const auto bytes = memory.read_linear_range(address, count);
+        return bytes && to_hex(sha256(*bytes)) == hash;
+    };
+    if (!matches(0x2a640, 12, "0767c1675356ee7f288dcca2e719156e419d83ed17bf61eeb6307bc6ecb6e07e")
+        || !matches(0x2a5aa, 0x44, "a5b07aba3ae42fbba09508be482d9396e584480d5e0786fccece0f765545e056")
+        || !matches(0x2aa12, 28, "1c9c5c0421ae427b95b370d93a501b7afe1d5e5e17f9e55edec6053a7cb970be")
+        || !matches(0x2aada, 18, "b57a65f987273c544a3b4bb8826792332a01aa3fe3ba019798bbb437ba2eca1f"))
+        return {false, "Millennium Atari first config resident code changed"};
+    const auto screen = memory.read_linear_range(0x2a50e, 4);
+    if (!screen) return {false, "Millennium Atari display pointer is not owned"};
+    const auto screen_address = (static_cast<std::uint32_t>((*screen)[0]) << 24U)
+        | (static_cast<std::uint32_t>((*screen)[1]) << 16U)
+        | (static_cast<std::uint32_t>((*screen)[2]) << 8U) | (*screen)[3];
+    if (screen_address != c.eon_display_base || screen_address != 0xf8000)
+        return {false, "Millennium Atari display pointer changed"};
+
+    // A private read-only handle serves only the hash-verified FAT payload.
+    // The short read is the file size, bounded by the requested $7D42 bytes.
+    constexpr std::uint16_t handle = 1;
+    NativeRuntimeEffectBatch batch{"millennium-atari-eon-first-config-read", true, {}};
+    batch.effects.reserve(payload.size() + 1U);
+    batch.effects.push_back({1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x2a5fa},
+        MemoryTransferElementWidth::word, NativeRuntimeByteOrder::big_endian, handle});
+    for (std::size_t i = 0; i < payload.size(); ++i)
+        batch.effects.push_back({i + 2U, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x2c24aULL + i},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, payload[i]});
+    auto next = c;
+    next.eon_first_config_read = true;
+    next.gemdos_61_result_d0 = handle;
+    next.gemdos_handle_store_address = 0x2a5fa;
+    next.gemdos_stack_cleanup_bytes = 8;
+    next.fopen_branch_address = 0x2aa12;
+    next.fopen_branch_target = 0x2aa1c;
+    next.fopen_positive_d0 = 0x7d42;
+    next.fopen_positive_d1 = 0x2c24a;
+    next.gemdos_63_trap_address = 0x2a5d0;
+    next.gemdos_63_selector = 0x3f;
+    next.gemdos_63_handle = handle;
+    next.gemdos_63_buffer = 0x2c24a;
+    next.gemdos_63_count = 0x7d42;
+    next.gemdos_63_result_d0 = static_cast<std::int32_t>(payload.size());
+    next.gemdos_63_stack_cleanup_bytes = 12;
+    next.gemdos_62_trap_address = 0x2a5e6;
+    next.gemdos_62_selector = 0x3e;
+    next.gemdos_62_handle = handle;
+    next.gemdos_62_result_d0 = 0;
+    next.gemdos_62_stack_cleanup_bytes = 4;
+    next.fread_prefix_a4 = 0x2c24c;
+    next.fread_prefix_d6 = static_cast<std::uint16_t>((payload[2] << 8U) | payload[3]);
+    next.fread_prefix_d7 = static_cast<std::uint16_t>((payload[4] << 8U) | payload[5]);
+    next.caller_a5 = screen_address;
+    next.next_jsr_address = 0x2aaec;
+    next.next_jsr_target = 0x2b2be;
+    next.state = State::jsr_2b2be_boundary;
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted) return {false, applied.error};
+    next.last_sequence += 3U;
+    next.local_instruction_count += 29;
+    checkpoint_ = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::execute_eon_first_fopen_prefix(const NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    if (!c.eon_first_supexec_dispatched || c.eon_first_fopen_prefix_executed
+        || c.state != State::jsr_2aa0c_boundary || c.next_jsr_address != 0x2aad4
+        || c.next_jsr_target != 0x2aa0c || c.caller_d7 != 0x2a640
+        || c.last_sequence == std::numeric_limits<std::uint64_t>::max())
+        return {false, "Millennium Atari first Fopen prefix is unavailable"};
+    const auto matches = [&memory](std::uint32_t address, std::size_t count, const char* hash) {
+        const auto bytes = memory.read_linear_range(address, count);
+        return bytes && to_hex(sha256(*bytes)) == hash;
+    };
+    if (!matches(0x2aa0c, 6, "25939d2a8a98420749b181f742081cc576f302cffd0bea5b8008765af3b5d9f0")
+        || !matches(0x2a5aa, 12, "bdfb77219a19903ee730f3361af0958841aae3570ef3ed0d2ea60c3b56a3491e")
+        || !matches(0x2a640, 12, "0767c1675356ee7f288dcca2e719156e419d83ed17bf61eeb6307bc6ecb6e07e"))
+        return {false, "Millennium Atari Fopen caller, helper or filename changed"};
+    auto next = c;
+    // The JSR at $2AA0C enters the helper with D7 holding the literal
+    // filename pointer. The helper pushes mode 2, D7 and GEMDOS $3D.
+    next.eon_first_fopen_prefix_executed = true;
+    next.next_jsr_address = 0x2aa0c;
+    next.next_jsr_target = 0x2a5aa;
+    next.gemdos_trap_address = 0x2a5b4;
+    next.gemdos_selector = 0x3d;
+    next.gemdos_open_mode = 2;
+    next.gemdos_filename_pointer = c.caller_d7;
+    next.state = State::gemdos_selector_61_boundary;
+    next.local_instruction_count += 4;
+    ++next.last_sequence;
+    checkpoint_ = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
 MillenniumAtariConfigConsumerSession::dispatch_eon_first_supexec(NativeRuntimeMemory& memory) {
     using State = MillenniumAtariConfigConsumerState;
     const auto& c = checkpoint_;

@@ -7786,6 +7786,46 @@ int main(int argc, char** argv) {
                 };
                 assert(supexec_long(0x456) == 0xf6000 && supexec_long(0x4ba) == 0
                     && supexec_long(0x2aa34) == 0 && supexec_long(0xf6004) == 0x2aa3a);
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto fopen = driven.millennium_atari_bootstrap_presentation();
+                assert(fopen && fopen->config_consumer.eon_first_fopen_prefix_executed
+                    && fopen->config_consumer.state == eon::MillenniumAtariConfigConsumerState::gemdos_selector_61_boundary
+                    && fopen->config_consumer.gemdos_trap_address == 0x2a5b4
+                    && fopen->config_consumer.gemdos_selector == 0x3d
+                    && fopen->config_consumer.gemdos_open_mode == 2
+                    && fopen->config_consumer.gemdos_filename_pointer == 0x2a640);
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto read = driven.millennium_atari_bootstrap_presentation();
+                assert(read && read->config_consumer.eon_first_config_read
+                    && read->config_consumer.state == eon::MillenniumAtariConfigConsumerState::jsr_2b2be_boundary
+                    && read->config_consumer.next_jsr_target == 0x2b2be
+                    && read->config_consumer.gemdos_63_result_d0 == 9597
+                    && !read->config_consumer.gemdos_61_result_observed
+                    && !read->config_consumer.gemdos_63_result_observed
+                    && !read->config_consumer.gemdos_62_result_observed
+                    && read->config_consumer.fread_prefix_d6 == 80
+                    && read->config_consumer.fread_prefix_d7 == 0x80c8
+                    && read->config_consumer.caller_a5 == 0xf8000);
+                const auto read_memory = driven.native_runtime_memory_checkpoint();
+                assert(read_memory);
+                const auto read_byte = [&](std::uint32_t at) -> std::optional<std::uint8_t> {
+                    const eon::NativeRuntimeLocation location{eon::NativeRuntimeAddressSpace::linear, std::nullopt, at};
+                    const auto& cells = read_memory->initialized_bytes;
+                    const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                        [](const auto& cell, const auto& key) { return cell.location < key; });
+                    return found != cells.end() && found->location == location
+                        ? std::optional<std::uint8_t>{found->value} : std::nullopt;
+                };
+                assert(read_byte(0x2c24a) == 0x25 && read_byte(0x2c24b) == 0x7b
+                    && read_byte(0x2c250) == 0x44 && read_byte(0x2c24a + 9596));
+                std::vector<std::uint8_t> read_payload;
+                for (std::uint32_t i = 0; i < 9597; ++i) {
+                    const auto byte = read_byte(0x2c24a + i);
+                    assert(byte);
+                    read_payload.push_back(*byte);
+                }
+                assert(eon::to_hex(eon::sha256(read_payload))
+                    == "a28a49eea33a14210193bbe6e36abf95700ac6789681bf1a9eac5d09a0999055");
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

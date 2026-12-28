@@ -11560,7 +11560,31 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
         } else {
             using State = MillenniumAtariConfigConsumerState;
             const auto& c = millennium_atari_config_consumer_->checkpoint();
-            if (c.eon_2b55a_epilogue_executed && c.state == State::xbios_selector_38_boundary) {
+            if (c.eon_first_fopen_prefix_executed && !c.eon_first_config_read
+                && c.state == State::gemdos_selector_61_boundary) {
+                if (!millennium_atari_) {
+                    result.error = "Millennium Atari first config source is unavailable";
+                    return result;
+                }
+                auto next = *millennium_atari_config_consumer_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.execute_eon_first_config_read(
+                    millennium_atari_->first_config_payload(), memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                *millennium_atari_config_consumer_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+            } else if (c.eon_first_supexec_dispatched && !c.eon_first_fopen_prefix_executed
+                && c.state == State::jsr_2aa0c_boundary) {
+                const auto advanced = millennium_atari_config_consumer_->execute_eon_first_fopen_prefix(
+                    *native_runtime_memory_);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+            } else if (c.eon_2b55a_epilogue_executed && c.state == State::xbios_selector_38_boundary) {
                 auto next = *millennium_atari_config_consumer_;
                 auto memory = *native_runtime_memory_;
                 const auto advanced = next.dispatch_eon_first_supexec(memory);

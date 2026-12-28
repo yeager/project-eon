@@ -21559,6 +21559,31 @@ $2a640 and stops before JSR $2aa0c at $2aad4.
   [Atari ST Internals](https://www.atarimania.com/documents/Atari-ST-Internals.pdf)
   and [A Hitchhiker's Guide to the BIOS](https://www.bitsavers.org/pdf/atari/ST/Atari_ST_GEM_Programming_1986/GEM_0087.pdf).
 
+The first Eon Supexec return now follows JSR $2aa0c to $2a5aa.
+The helper pushes mode 2, the carried D7 pointer $2a640 and selector
+$3d, stopping at TRAP #1 $2a5b4. The 12 bytes at $2a640 identify
+MILL22C.INF. The Fopen result remains a boundary. This is a different
+file from the later MILL22D.INF request.
+
+- $2aa0c/6 SHA-256 `25939d2a8a98420749b181f742081cc576f302cffd0bea5b8008765af3b5d9f0`.
+- $2a5aa/12 SHA-256 `bdfb77219a19903ee730f3361af0958841aae3570ef3ed0d2ea60c3b56a3491e`.
+- $2a640/12 SHA-256 `0767c1675356ee7f288dcca2e719156e419d83ed17bf61eeb6307bc6ecb6e07e`.
+
+The Eon read-only service now admits the first Fopen/Fread/Fclose
+sequence for the exact Equinox MILL22C.INF. Its 9597 bytes hash to
+`a28a49eea33a14210193bbe6e36abf95700ac6789681bf1a9eac5d09a0999055`.
+The private compatibility handle is 1. The requested $7d42 bytes
+produce a short read of 9597 at $2c24a, and the handle is closed.
+These results are Eon service results. No original GEMDOS return is
+observed. The helper cleans up eight stack bytes after Fopen, twelve
+after Fread and four after Fclose. The caller reads words $0050 and
+$80c8 from $2c24c/$2c24e and restores its owned display pointer
+$f8000 into A5. The next boundary is JSR $2b2be at $2aaec.
+
+- $2aa12/28 SHA-256 `1c9c5c0421ae427b95b370d93a501b7afe1d5e5e17f9e55edec6053a7cb970be`.
+- $2a5aa/68 SHA-256 `a5b07aba3ae42fbba09508be482d9396e584480d5e0786fccece0f765545e056`.
+- $2aada/18 SHA-256 `b57a65f987273c544a3b4bb8826792332a01aa3fe3ba019798bbb437ba2eca1f`.
+
 The [TOS screen functions](https://freemint.github.io/tos.hyp/en/Screen_functions.html)
 document Cursconf and Setpalette. No original TOS execution is claimed.
 

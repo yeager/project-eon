@@ -81,6 +81,14 @@ MillenniumAtariBootstrapSession::MillenniumAtariBootstrapSession(
     if (second_config_payload_.size() != 18428U || to_hex(sha256(second_config_payload_))
         != "de0a95d3e4659a305b3e55b3417a7648127b41866de0a0ca344a81c66979dbc0")
         throw std::runtime_error("Millennium Atari second config changed");
+
+    const auto* first_config = disk.find("MILL22C.INF");
+    if (!first_config || first_config->directory() || first_config->size != 9597U)
+        throw std::runtime_error("Millennium Atari first config is unavailable");
+    first_config_payload_ = disk.read(*first_config);
+    if (first_config_payload_.size() != 9597U || to_hex(sha256(first_config_payload_))
+        != "a28a49eea33a14210193bbe6e36abf95700ac6789681bf1a9eac5d09a0999055")
+        throw std::runtime_error("Millennium Atari first config changed");
 }
 
 NativeRuntimeEffectBatch MillenniumAtariBootstrapSession::make_second_config_fread_effect_batch(
