@@ -23,10 +23,11 @@ advance_deuteros_research_status_none(const DeuterosAmigaResearchStatusZeroRetur
     const auto reject = [&result](std::string error) { result.error = std::move(error); return result; };
     const auto language = read(memory, 0x1c5da, 2);
     const bool german = language == 0x0d22;
+    const bool french = language == 0x0d0c;
     if (!previous.accepted || !previous.eon_applied || previous.original_execution_observed
         || !previous.generation || previous.generation != graphics.generation || !previous.selection_sequence
         || previous.stop_before_address != 0x2532e || previous.descriptor
-        || (language != 0x0c33 && !german) || read(memory, 0x19dfc, 2) != 0
+        || (language != 0x0c33 && !german && !french) || read(memory, 0x19dfc, 2) != 0
         || read(memory, 0x1f974, 4) != previous.cursor || read(memory, 0x1f168, 4) != graphics.display_base
         || graphics.display_byte_count != 0x7d00)
         return reject("Deuteros Research None caller or display: language="
@@ -44,9 +45,10 @@ advance_deuteros_research_status_none(const DeuterosAmigaResearchStatusZeroRetur
     const auto word = read(memory, 0x1c516, 2);
     if (!word) return reject("Deuteros Research None table $1c516 is unowned");
     const auto target = static_cast<std::int64_t>(0x1c482) + static_cast<std::int16_t>(*word);
-    const std::uint32_t source = german ? 0x1caf3U : 0x1cab0U;
-    const std::uint32_t size = german ? 5U : 8U;
-    if (target != source || !matches(memory, source, german ? 6U : 8U, german
+    const std::uint32_t source = french ? 0x1caf8U : german ? 0x1caf3U : 0x1cab0U;
+    const std::uint32_t size = (german || french) ? 5U : 8U;
+    if (target != source || !matches(memory, source, (german || french) ? 6U : 8U, french
+        ? "1923d07a55c3b51386b28eb992b6ea36ac255ef92c6cadf21754ca0ab7c4f6a7" : german
         ? "b3e03e4d213aa524b60f8e06e58afbc8b8fde8f04e9e1b56eaac845824f8fa43"
         : "660b9f53eff81bb17051d3f9ca222391e178a0cb344bdc14ca2f22488c65ae10"))
         return reject("Deuteros Research None text differs: target=" + std::to_string(target)
@@ -79,8 +81,9 @@ advance_deuteros_research_status_none(const DeuterosAmigaResearchStatusZeroRetur
     if (!applied.accepted) { result.error = applied.error; return result; }
     result.generation = previous.generation; result.selection_sequence = previous.selection_sequence;
     result.position = previous.cursor; result.cursor_after = previous.cursor + size;
-    result.source_offset = german ? 0x162f1U : 0x77ab0U; result.source_size = size;
-    result.text_key = german ? "deuteros.amiga.production.status-none-german" : "deuteros.amiga.production.status-none";
+    result.source_offset = french ? 0x13a76U : german ? 0x162f1U : 0x77ab0U; result.source_size = size;
+    result.text_key = french ? "deuteros.amiga.production.status-none-french"
+        : german ? "deuteros.amiga.production.status-none-german" : "deuteros.amiga.production.status-none";
     result.accepted = true; result.error.clear();
     return result;
 }

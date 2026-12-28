@@ -191,7 +191,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
     const bool slot_six_only = false, const bool time_button_only = false, const bool continuous_only = false,
     const bool research_reentry = false, const bool second_queue_only = false,
     const bool production_order_only = false, const bool production_interrupt_only = false,
-    const bool french_live = false, const bool french_time = false) {
+    const bool french_live = false, const bool french_time = false, const bool french_research = false) {
     const auto releases = eon::find_release_archives(root);
     const auto release = std::ranges::find_if(releases, [](const auto& item) {
         return item.game == eon::Game::deuteros
@@ -2920,6 +2920,103 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
                 || click.title_hit_selection_boundary || !city || !city->native_earth_city_input_gate)
                 throw std::runtime_error("Deuteros French Earth City: "
                     + click.title_hit_selection_boundary.value_or(click.error));
+            if (french_research) {
+                const auto release = host.observe_deuteros_amiga_sdl_input_event({
+                    eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_up,
+                    0, 1, 0, 32, 72, false});
+                if (!release.accepted || release.title_hit_selection_boundary)
+                    throw std::runtime_error("French Earth City release: "
+                        + release.title_hit_selection_boundary.value_or(release.error));
+                const auto research = host.observe_deuteros_amiga_sdl_input_event({
+                    eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion,
+                    0, 0, 0, 64, 136, false});
+                const auto hovered = host.deuteros_amiga_title_dependency_chain_checkpoint();
+                if (!research.accepted || research.title_hit_selection_boundary || !hovered
+                    || !hovered->native_earth_city_hover
+                    || hovered->native_earth_city_hover->selection.selector_identity != 12)
+                    throw std::runtime_error("French Research hover: "
+                        + research.title_hit_selection_boundary.value_or(research.error));
+                const auto original = host.deuteros_amiga_title_planar_surface();
+                const auto translator = eon::Translator::from_language("sv");
+                const auto localized = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
+                assert(original && localized && localized->text_overlays.size() == 1
+                    && localized->text_overlays.front().utf8 == translator.translate("Research"));
+                const auto unchanged = host.deuteros_amiga_title_planar_surface();
+                assert(unchanged && unchanged->rgba == original->rgba);
+                const auto click_research = host.observe_deuteros_amiga_sdl_input_event({
+                    eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_down,
+                    0, 1, 0x4000, 64, 136, false});
+                const auto entered = host.deuteros_amiga_title_dependency_chain_checkpoint();
+                if (!click_research.accepted || click_research.title_hit_selection_boundary
+                    || !entered || !entered->native_research_click || !entered->native_research_entry)
+                    throw std::runtime_error("French Research click: "
+                        + click_research.title_hit_selection_boundary.value_or(click_research.error));
+                const auto release_research = host.observe_deuteros_amiga_sdl_input_event({
+                    eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_up,
+                    0, 1, 0, 64, 136, false});
+                const auto released = host.deuteros_amiga_title_dependency_chain_checkpoint();
+                if (!release_research.accepted || release_research.title_hit_selection_boundary
+                    || !released || !released->native_research_input_wait
+                    || released->native_research_input_wait->waiting_for_release
+                    || released->native_research_input_wait->stop_before_address != 0x223f0)
+                    throw std::runtime_error("French Research release: "
+                        + release_research.title_hit_selection_boundary.value_or(release_research.error));
+                const auto grid_motion = host.observe_deuteros_amiga_sdl_input_event({
+                    eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion,
+                    0, 0, 0, 266, 60, false});
+                const auto grid = host.deuteros_amiga_title_dependency_chain_checkpoint();
+                if (!grid_motion.accepted || grid_motion.title_hit_selection_boundary || !grid
+                    || !grid->native_research_descriptor_motion)
+                    throw std::runtime_error("French Research grid motion: "
+                        + grid_motion.title_hit_selection_boundary.value_or(grid_motion.error));
+                const auto grid_click = host.observe_deuteros_amiga_sdl_input_event({
+                    eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_down,
+                    0, 1, 0x4000, 266, 60, false});
+                const auto project = host.deuteros_amiga_title_dependency_chain_checkpoint();
+                if (!grid_click.accepted || grid_click.title_hit_selection_boundary || !project
+                    || !project->native_research_descriptor_service
+                    || !project->native_research_descriptor_service->accepted
+                    || project->native_research_descriptor_service->record != 0x19f1c
+                    || project->native_research_descriptor_service->localized.id
+                        != "deuteros.amiga.research.orbital-factory-section-french")
+                    throw std::runtime_error("French Research grid click: "
+                        + grid_click.title_hit_selection_boundary.value_or(grid_click.error));
+                const auto before = host.deuteros_amiga_title_planar_surface();
+                const auto presentation = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
+                assert(before && presentation);
+                assert(std::ranges::any_of(presentation->text_overlays, [&](const auto& text) {
+                    return text.utf8 == translator.translate("Orbital Factory Section");
+                }));
+                const auto after = host.deuteros_amiga_title_planar_surface();
+                assert(after && before->rgba == after->rgba);
+                const auto grid_release = host.observe_deuteros_amiga_sdl_input_event({
+                    eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_up,
+                    0, 1, 0, 266, 60, false});
+                const auto returned_grid = host.deuteros_amiga_title_dependency_chain_checkpoint();
+                if (!grid_release.accepted || grid_release.title_hit_selection_boundary
+                    || !returned_grid || !returned_grid->native_research_input_wait
+                    || returned_grid->native_research_input_wait->waiting_for_release
+                    || returned_grid->native_research_input_wait->stop_before_address != 0x223f0)
+                    throw std::runtime_error("French Research project release: "
+                        + grid_release.title_hit_selection_boundary.value_or(grid_release.error));
+                const auto next_motion = host.observe_deuteros_amiga_sdl_input_event({
+                    eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion,
+                    0, 0, 0, 266, 52, false});
+                const auto next_click = host.observe_deuteros_amiga_sdl_input_event({
+                    eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_down,
+                    0, 1, 0x4000, 266, 52, false});
+                const auto next_project = host.deuteros_amiga_title_dependency_chain_checkpoint();
+                if (!next_motion.accepted || next_motion.title_hit_selection_boundary
+                    || !next_click.accepted || next_click.title_hit_selection_boundary || !next_project
+                    || !next_project->native_research_descriptor_service
+                    || next_project->native_research_descriptor_service->record != 0x19ef4)
+                    throw std::runtime_error("French Research second project: "
+                        + next_click.title_hit_selection_boundary.value_or(next_click.error));
+                const auto next_presentation = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
+                assert(next_presentation && std::ranges::any_of(next_presentation->text_overlays, [&](const auto& text) {
+                    return text.utf8 == translator.translate("Hydrogen Methanol Fuel");
+                }));
+            }
             return 0;
         }
 
@@ -4499,6 +4596,11 @@ int test_deuteros_amiga_french_earth_city(const std::filesystem::path& root) {
 int test_deuteros_amiga_french_time_return(const std::filesystem::path& root) {
     return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, false,
         false, false, false, false, false, true, true);
+}
+
+int test_deuteros_amiga_french_research(const std::filesystem::path& root) {
+    return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, false,
+        false, false, false, false, false, true, true, true);
 }
 
 int test_deuteros_amiga_earth_zoom_pixels(const std::filesystem::path& root) {

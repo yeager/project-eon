@@ -2779,6 +2779,110 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             if (!returned_to_status) throw std::runtime_error("File save slot did not return to status");
             if (missing_slot && (!failure || !error_rectangle || !error_text || !close || !input || !panel_restart))
                 throw std::runtime_error("Missing file slot did not display and dismiss its not-found message: " + slot_trace);
+            if (test_load && loaded && std::getenv("EON_TEST_EGA_ORIGINAL_SAVE_DAY")) {
+                bool completed = false;
+                const auto generation = ega_runtime.active_runtime_generation();
+                const auto driver = ega_runtime.millennium_dos_int1c_driver_state();
+                if (!generation || !driver) throw std::runtime_error("Loaded save has no timer driver");
+                if (!driver->bios_initialized) {
+                    const auto init = ega_runtime.initialize_millennium_dos_int1c_bios(generation, 0);
+                    if (!init.accepted) throw std::runtime_error(init.error);
+                }
+                for (unsigned day = 0; day < 5 && !completed; ++day) {
+                    bool idle = false;
+                    eon::MillenniumDosPostGxSequenceCheckpoint last{};
+                    for (unsigned step = 0; step < 8192 && !idle; ++step) {
+                        const auto q = drive_map();
+                        last = q;
+                        idle = q.next_instruction == 0x760f && q.next_target == 0x7610;
+                    }
+                    if (!idle) throw std::runtime_error("Loaded day did not return to map input day="
+                        + std::to_string(day) + " ip=" + std::to_string(last.next_instruction)
+                        + " target=" + std::to_string(last.next_target)
+                        + " selector_one=" + std::to_string(last.status_update_selector_one));
+                    refresh_map();
+                    std::optional<eon::MillenniumDosMouseState> calendar, blank;
+                    for (unsigned y = 8; y < 188 && (!calendar || !blank); ++y)
+                        for (unsigned x = 0; x < 80 && (!calendar || !blank); ++x) {
+                            if (x * 8U < word(0x07e2).value_or(0) || x * 8U > word(0x07e4).value_or(0xffff)
+                                || y < word(0x07e6).value_or(0) || y > word(0x07e8).value_or(0xffff)) continue;
+                            const auto hit = std::find_if(rectangles.begin(), rectangles.end(),
+                                [&](unsigned r) { return contains(r, x, y); });
+                            const eon::MillenniumDosMouseState point{static_cast<std::uint16_t>(x * 8U),
+                                static_cast<std::uint16_t>(y), 0};
+                            if (hit == rectangles.end()) blank = point;
+                            else if (word(*hit + 6U) == 0x7384) calendar = point;
+                        }
+                    if (!calendar || !blank) throw std::runtime_error("Loaded save has no calendar target");
+                    const auto hover = [&](eon::MillenniumDosMouseState point, bool selected) {
+                        ega_runtime.set_millennium_dos_mouse_state(point);
+                        for (unsigned step = 0; step < 4096; ++step) {
+                            if (drive_map().next_instruction != 0x760f) continue;
+                            refresh_map();
+                            if (word(0x07da) == point.x / 2U && word(0x07dc) == point.y
+                                && (selected ? word(0x75aa) == 0x7384 : bytes[0x75a9] == 0)) return;
+                        }
+                        throw std::runtime_error("Loaded calendar hover failed");
+                    };
+                    hover(*blank, false); hover(*calendar, true);
+                    calendar->buttons = 1; ega_runtime.set_millennium_dos_mouse_state(*calendar);
+                    bool entered = false, delivered = false;
+                    for (unsigned step = 0; step < 32768 && !delivered; ++step) {
+                        const auto q = drive_map();
+                        entered |= q.next_instruction == 0x76e8 && q.next_target == 0x7384;
+                        if (entered && q.map_function_ten && q.next_instruction == 0x73cc && q.next_target == 0x7bcb) {
+                            const auto tick = ega_runtime.deliver_millennium_dos_int1c(generation, ++total_delivery);
+                            if (!tick.accepted) throw std::runtime_error(tick.error);
+                            if (tick.callback && tick.callback != 0x4fbb)
+                                throw std::runtime_error("Loaded calendar dispatched an unexpected callback");
+                            delivered = tick.callback == 0x4fbb;
+                        }
+                    }
+                    if (!delivered) throw std::runtime_error("Loaded calendar did not deliver a day");
+                    calendar->buttons = 0; ega_runtime.set_millennium_dos_mouse_state(*calendar);
+                    refresh_map();
+                    const auto project = word(0x1302);
+                    if (!project || *project != 0xc5) throw std::runtime_error("Loaded secondary selection differs");
+                    const unsigned record = 0x281bU + *project;
+                    const auto progress = bytes[record + 6U], rate = bytes[record + 0x18U];
+                    const auto fraction = bytes[record + 0x19U];
+                    if (!progress || !rate || !fraction || *progress >= 100)
+                        throw std::runtime_error("Loaded secondary day has no pending work");
+                    const unsigned sum = static_cast<unsigned>(*rate) * 24U + *fraction;
+                    const unsigned expected = std::min(100U, static_cast<unsigned>(*progress) + (sum >> 8U));
+                    bool clocked = false;
+                    for (unsigned step = 0; step < 8192 && !clocked; ++step) {
+                        const auto q = drive_map();
+                        clocked = q.next_instruction == 0x88a5 || (q.next_instruction == 0x7b8f && q.next_target == 0xa144);
+                    }
+                    if (!clocked) throw std::runtime_error("Loaded calendar did not clock Research");
+                    refresh_map();
+                    if (bytes[record + 0x19U] != static_cast<std::uint8_t>(sum)
+                        || bytes[record + 6U] != expected || bytes[0x1306] != expected)
+                        throw std::runtime_error("Loaded daily secondary clock differs");
+                    if (expected == 100) {
+                        (void)drive_map(); // Service the completion and resume the status pass.
+                        refresh_map();
+                        if (bytes[0x134a] != 1 || !(bytes[0xdb19].value_or(0) & 0x80)
+                            || bytes[0x1306] != 100) throw std::runtime_error("Loaded kind-seven completion differs");
+                        bool returned = false, bulletin = false;
+                        for (unsigned step = 0; step < 8192 && !returned && !bulletin; ++step) {
+                            const auto q = drive_map();
+                            returned = q.next_instruction == 0x760f && q.next_target == 0x7610;
+                            bulletin = q.busy_bulletin_active && q.next_instruction == 0xbe3c;
+                        }
+                        if (!returned && !bulletin)
+                            throw std::runtime_error("Completed research did not reach map or busy bulletin");
+                        refresh_map();
+                        if (bytes[record + 6U] != 100 || bytes[0x1306] != 100 || bytes[0x134a] != 1)
+                            throw std::runtime_error("Completed research changed on return to map");
+                        completed = true;
+                    }
+                }
+                if (!completed) throw std::runtime_error("Loaded secondary did not complete in five days");
+                std::clog << "Loaded original slot I completed kind-seven Research through real calendar input\n";
+                return;
+            }
             if (test_load && loaded && std::getenv("EON_TEST_EGA_ORIGINAL_SAVE_HOUR")) {
                 bool ready = false;
                 for (unsigned step = 0; step < 8192 && !ready; ++step) {

@@ -762,6 +762,7 @@ bool ReleaseRuntimeCoordinator::acquire(const ResolvedLaunchRequest& launch) {
 }
 
 void ReleaseRuntimeCoordinator::reset() {
+    millennium_dos_eon_slots_.discard_staged();
     active_runtime_generation_ = 0;
     millennium_dos_int1c_last_delivery_ = 0;
     millennium_dos_int1c_bios_owned_ = false;
@@ -17554,6 +17555,46 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->status_update_dispatch
                             && !process->post_gx_sequence->status_update_selector_one
+                            && process->post_gx_sequence->next_instruction == 0x88a5
+                            && !process->post_gx_sequence->next_target) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Selector-three secondary completion lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Selector-three secondary completion lacks admitted game"; return result; }
+                            const auto& prior = *process->post_gx_sequence;
+                            try {
+                                auto memory = *native_runtime_memory_;
+                                const auto request = plan_millennium_dos_research_kind_seven(
+                                    *game, memory, prior.generation, prior.game_segment, true);
+                                if (!request.accepted) { result.boundary_reached = true; return result; }
+                                auto applied = memory.apply(request.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                if (request.next_instruction == 0x890b) {
+                                    const auto sound = return_millennium_dos_research_completion_sound(*game, memory, request);
+                                    if (!sound.accepted) { result.error = sound.error; return result; }
+                                    applied = memory.apply(sound.effects);
+                                    if (!applied.accepted) { result.error = applied.error; return result; }
+                                    const auto dispatch = finish_millennium_dos_research_secondary_dispatch(
+                                        *game, memory, request, sound.returned);
+                                    if (!dispatch.accepted) { result.error = dispatch.error; return result; }
+                                    applied = memory.apply(dispatch.effects);
+                                    if (!applied.accepted) { result.error = applied.error; return result; }
+                                }
+                                auto resume = prior;
+                                resume.next_instruction = 0x8846; resume.next_target = 0;
+                                const auto step = advance_millennium_dos_selector_three_clock(
+                                    *game, resume, memory, prior.research_timer_saved_da20, true);
+                                if (!step.accepted || !step.memory) { result.error = step.error; return result; }
+                                auto checkpoint = step.checkpoint;
+                                checkpoint.research_timer_saved_da20 = 0;
+                                millennium_dos_native_process_->commit_eon_post_gx_sequence(checkpoint);
+                                *native_runtime_memory_ = std::move(*step.memory);
+                            } catch (const std::exception& exception) { result.error = exception.what(); return result; }
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->status_update_dispatch
+                            && !process->post_gx_sequence->status_update_selector_one
                             && process->post_gx_sequence->next_instruction == 0x8823
                             && process->post_gx_sequence->next_target == 0xbcf4) {
                             if (!native_runtime_memory_ || !active_media_) {
@@ -17590,6 +17631,21 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 millennium_dos_native_process_->commit_eon_post_gx_sequence(checkpoint);
                                 *native_runtime_memory_ = std::move(*step.memory);
                             } catch (const std::exception& exception) { result.error = exception.what(); return result; }
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && !process->post_gx_sequence->status_update_selector_one
+                            && process->post_gx_sequence->next_instruction == 0xb2b4
+                            && !process->post_gx_sequence->next_target) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Resource scan lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Resource scan lacks admitted game"; return result; }
+                            const auto scan = finish_millennium_dos_resource_status_stationary_scan(
+                                *game, *process->post_gx_sequence, *native_runtime_memory_);
+                            if (!scan.accepted) { result.boundary_reached = true; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(scan.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && !process->post_gx_sequence->status_update_selector_one
@@ -17662,7 +17718,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     const auto activity = memory.read_dos_owned_byte(prior.game_segment, 0xda42);
                                     const auto lo = memory.read_dos_owned_byte(prior.game_segment, 0xda43);
                                     const auto hi = memory.read_dos_owned_byte(prior.game_segment, 0xda44);
-                                    if (activity == 0x80 && (lo != 0xff || hi != 3) && (lo != 0 || hi != 0)) {
+                                    if (activity == 0x80 && (lo != 0xff || hi != 3) && (lo != 0 || hi != 0)
+                                        && (!lo || !hi || *hi || (*lo & ~0x90U))) {
                                         result.boundary_reached = true; return result;
                                     }
                                     auto step = finish_millennium_dos_status_resource_assignment(*game, prior, memory);
@@ -20167,9 +20224,9 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             std::optional<MillenniumDosPostGxSequenceCheckpoint> next;
                             if (prior.next_instruction == 0xc6ea) {
                                 const auto slot = memory.read_dos_owned_byte(prior.game_segment, 0xda13);
-                                const auto* bytes = slot ? millennium_dos_eon_slots_.find(*slot) : nullptr;
+                                const auto* bytes = slot ? millennium_dos_eon_slots_.staged(*slot) : nullptr;
                                 if (bytes) next = finish_millennium_dos_save_writer(*game, memory, prior, *bytes, true);
-                                if (next && !millennium_dos_eon_slots_.persist(*slot)) {
+                                if (next && !millennium_dos_eon_slots_.commit_staged(*slot)) {
                                     result.error = "Unable to persist the Eon Millennium save slot"; return result;
                                 }
                             } else {
@@ -20464,7 +20521,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const bool reference_slot = *slot == 1 && millennium_dos_
                                 && millennium_dos_->initial_save.has_value();
                             const bool missing = load && !slots.find(*slot) && !reference_slot;
-                            if (!load && !slots.capture(*slot, *game, memory, prior.game_segment)) {
+                            if (!load && !slots.stage(*slot, *game, memory, prior.game_segment)) {
                                 std::optional<MillenniumDosSaveWriterMissingByte> unowned;
                                 (void)inspect_millennium_dos_save_writer(*game, memory, prior.game_segment, &unowned);
                                 result.error = "File slot save requires a complete owned writer state";

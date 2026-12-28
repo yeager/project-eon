@@ -21359,6 +21359,24 @@ an explicit boundary.
 
 - First stage [$49676,$4967a), SHA-256 `4e4fddf0a7ed869b98ecdfe7a74c7743e82e5398cb121db7f0410896254aff96`.
 
+At $4967a the byte read through A2 is not owned. The channel record
+at $499c4 selects the longword at $499e6, which is zero in both the
+loaded first stage and the live bounded path. The next instructions
+would store the postincremented A2 at $499ea and copy the channel
+attribute from $499ee to $499ef. These effects remain uncommitted
+because the preceding bus read at address zero has no established owner.
+The OpenGraphics capability and virtual chip-memory budget do not
+establish low-memory contents or the Amiga overlay state. The supplied
+Kickstart archives do not establish the running chip-RAM byte either.
+The separate $4983e path writes $22(A0) after resolving a signed offset
+from the table at $49f82 and adding A3. The observed $b2/$86/$21 command
+sequence does not take this $a0–$af path for the current channel.
+It therefore cannot supply a pointer on this route.
+
+- First stage [$4967a,$49688), SHA-256 `08bdc2d39f3618d9da60bb8148a6f14f69c6852259fa71d17ef108d27f0f2ca8`.
+- First stage [$49688,$496a0), SHA-256 `a19222be8ebe576898eac2dd5190caa36d2f3af41b0a4d104f5f44ab5cb9dc5a`.
+- First stage [$499e6,$499ea), SHA-256 `df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119`.
+
 - First stage [$498b8,$498ce), SHA-256 `23312a50d98231e8da674a0407bc30776612ca9e84d4966b050fd721b5e3f4e4`.
 
 The following $e5 and $82 commands use the display mode word $000a.
@@ -21868,3 +21886,33 @@ progress, and has yet to demonstrate this full completion in play.
 - Runtime $88a5/119 SHA-256 `c701153a2de9d27687591dbe3ca28cf2425b63467574565df923d3a0455ce7cc`.
 - Runtime $891c/16 SHA-256 `9aa4153c01e2b96e9d78b6ac7507ef78c3c3a37284901e928ac08fbe1e40793f`.
 - Runtime $8a9b/17 SHA-256 `fc12e319f10b5ba87b45c6da5aad6f1282db978d3e343bfb8f60c26d39280a68`.
+
+The loaded DOS slot also reaches kind-7 completion through four F10 day
+callbacks. The scaled clock has already written 100% at $88a5; the
+completion service must not add the fraction a second time. The live test
+checks the completion flag and continuation to map input or the busy
+bulletin boundary. Full bulletin presentation on this route remains unverified.
+The stationary scan admits only bounded, owned type-one objects with zero
+position offsets. Its source windows are pinned below.
+
+- Runtime $b29f/0x15 SHA-256 `6385f16e0a61916f2ce10aa9ad50189bcbeb79b9a853f056bdc246921c438407`.
+- Runtime $b2c9/0x32 SHA-256 `7eab010e7646f8823f764b4121e0ec7f5e0d11e6f30dee62977ece9c3c79d653`.
+- Runtime $b390/3 SHA-256 `179ebc93c336ce6ceec734dde7fca493ed4c157d3274a73f750f345352a45506`.
+- Runtime $7b98/0x2a SHA-256 `dcfc2fd2fffbbc1213418c5610dcc18b739a9c9ad208fc138aa8ef01d337e2df`.
+- Runtime $bf3f/8 SHA-256 `3555a80d0d1394032d76b6a4c7aebf736ee040079e7697616d67d5753bb6da73`.
+- Runtime $c0c4/0x10 SHA-256 `da206babf6d6ff6c5c0154e00c07a900d3170985eb1e110e9321ff5f917214d5`.
+- Runtime $c1c7/0x25 SHA-256 `0187cb5b6fd5875c350a7dae37d45c70eb3d4ff743f473c1a97ef1eccbbe091e`.
+- Runtime $bf47/0x15 SHA-256 `71c0665476454930cec5ea34b4cee6e820f191b75e5759241a7b3e0af9533a97`.
+
+Eon save writes remain staged until the checked writer return and successful
+file persistence. A rejected file write leaves the published slot unchanged.
+Live saving still requires a fully owned writer state.
+
+The French Deuteros live path returns from Time, opens Earth City and
+selects Research. The grid test selects item 6, releases the button and
+selects item 5. It checks localized details and unchanged original pixels.
+French completed and shuttle project details remain outside this admission.
+
+- French Research detail stream at runtime $1ce2d, 0x2d bytes, SHA-256 `7f05c522282345c7154a47f82a89be3b1a5d3179e9e26e50057ef591c7493d29`.
+- French item 5 at ADF $13b2e, 13 bytes plus terminator, SHA-256 `a96039d24a0134a6c99ab9def6f1d7a3b5409a51c65208c8d415be314a583398`.
+- French item 6 at ADF $13b3c, 22 bytes plus terminator, SHA-256 `29b9f2b4b5b52c0029d7471d87ba1d2bb6d8104d8302630deb3690f63881b067`.

@@ -26,30 +26,37 @@ advance_deuteros_research_descriptor_service(const DeuterosResearchDescriptorTex
     const auto reject = [&result](std::string error) { result.error = std::move(error); return result; };
     const auto item = detail.record >= 0x19e54U && (detail.record - 0x19e54U) % 0x28U == 0
         ? (detail.record - 0x19e54U) / 0x28U + 1U : 0U;
+    const bool french = detail.stream == 0x1ce2d;
     const bool shuttle = item == 3 || item == 4;
     const auto shuttle_name = deuteros_research_shuttle_name(item, detail.stream == 0x1ce33,
         read(memory, detail.record + 2U, 1).value_or(0) >= 100U);
     const bool german = detail.stream == 0x1ce33;
     const auto progress = read(memory, detail.record + 2U, 1);
     const bool completed = progress && *progress >= 100U;
-    const auto name_address = shuttle ? shuttle_name.address : completed ? (german ? (item == 5 ? 0x1d912U : 0x1d91fU)
+    if (french && (shuttle || completed)) return reject("French Research detail is outside the admitted incomplete projects");
+    const auto name_address = french ? (item == 5 ? 0x1cbb0U : 0x1cbbeU)
+        : shuttle ? shuttle_name.address : completed ? (german ? (item == 5 ? 0x1d912U : 0x1d91fU)
                                                   : (item == 5 ? 0x1d7b2U : 0x1d7bbU))
         : german ? (item == 5 ? 0x1cba4U : 0x1cbc2U) : (item == 5 ? 0x1cb44U : 0x1cb5bU);
-    const auto name_size = shuttle ? shuttle_name.size : completed ? (german ? (item == 5 ? 12U : 10U) : 8U)
+    const auto name_size = french ? (item == 5 ? 13U : 22U)
+        : shuttle ? shuttle_name.size : completed ? (german ? (item == 5 ? 12U : 10U) : 8U)
         : german ? (item == 5 ? 29U : 24U) : (item == 5 ? 22U : 23U);
     if (!title.accepted || title.original_execution_observed || !detail.accepted
         || !title.generation || title.generation != graphics.generation || title.generation != detail.generation
         || !title.host_event_count || title.host_event_count != detail.host_event_count
-        || title.next_control != (german ? 0x1ce4dU : 0x1cd9cU) || (!shuttle && item != 5 && item != 6)
+        || title.next_control != (german ? 0x1ce4dU : french ? 0x1ce43U : 0x1cd9cU) || (!shuttle && item != 5 && item != 6)
         || read(memory, 0x1f974, 4) != title.cursor_after || read(memory, 0x1f96c, 4) != 0x1f954
         || read(memory, 0x1f98c, 1) != 1 || read(memory, 0x1f98e, 1) != 0
         || read(memory, 0x1f97c, 4) != 0x1c482 || read(memory, 0x1f99c, 4) != 0x1f46e
         || read(memory, 0x1f9a0, 4) != 1 || read(memory, 0x1f970, 4) != 0x1f8ec
-        || read(memory, 0x1fe54, 1) != 0 || read(memory, 0x1c5da, 2) != (german ? 0x0d22U : 0x0c33U)
+        || read(memory, 0x1fe54, 1) != 0 || read(memory, 0x1c5da, 2) != (german ? 0x0d22U : french ? 0x0d0cU : 0x0c33U)
         || read(memory, 0x1f168, 4) != graphics.display_base || graphics.display_byte_count != 0x7d00
         || read(memory, 0x19d24, 4) != 0x19dfc
         || !matches(memory, title.next_control, 6, "5b0d44300de23db82f4ebba5bd79c2798d31d283e67f65f29a52b40f3629899d")
-        || !matches(memory, name_address, name_size + 1U, shuttle ? shuttle_name.hash : completed ? (german
+        || !matches(memory, name_address, name_size + 1U, french
+            ? (item == 5 ? "a96039d24a0134a6c99ab9def6f1d7a3b5409a51c65208c8d415be314a583398"
+                         : "29b9f2b4b5b52c0029d7471d87ba1d2bb6d8104d8302630deb3690f63881b067")
+            : shuttle ? shuttle_name.hash : completed ? (german
             ? (item == 5 ? "66403109a1fea2e8954737a2425ae273677cd64fe7b671cc4563fa6a300d9aec"
                          : "53a2d8e6b5f11ae6450faf0a233374132cb96c462b8fb9f0270b000e6dc7c97f")
             : (item == 5 ? "954115fc2327e2cea2a143df39abace3cda426a30e1e2f18b72a7f24186956f0"
@@ -93,12 +100,14 @@ advance_deuteros_research_descriptor_service(const DeuterosResearchDescriptorTex
     } catch (const std::exception& error) { return reject(error.what()); }
     if (localized.id != (shuttle ? std::string(shuttle_name.key) : completed ? (item == 5 ? "deuteros.amiga.research.completed-hydrogen-methanol-fuel"
                                                : "deuteros.amiga.research.completed-orbital-factory-section")
-            + std::string(german ? "-german" : "") : german
+            + std::string(german ? "-german" : "") : french
+            ? (item == 5 ? "deuteros.amiga.research.hydrogen-methanol-fuel-french"
+                         : "deuteros.amiga.research.orbital-factory-section-french") : german
             ? (item == 5 ? "deuteros.amiga.research.hydrogen-methanol-fuel-german"
                          : "deuteros.amiga.research.orbital-factory-section-german")
             : (item == 5 ? "deuteros.amiga.research.hydrogen-methanol-fuel"
                          : "deuteros.amiga.research.orbital-factory-section"))
-        || localized.source_offset != (german ? name_address - 0x6802U : name_address + 0x5b000U))
+        || localized.source_offset != (french ? name_address - 0x9082U : german ? name_address - 0x6802U : name_address + 0x5b000U))
         return reject("Deuteros Research detail name is not localized");
     const auto cursor = (graphics.display_base & 0xffff0000U)
         | ((graphics.display_base + 7U * 0xa0U + 7U) & 0xffffU);
@@ -210,7 +219,7 @@ advance_deuteros_research_descriptor_status_detail(const DeuterosAmigaResearchSt
     const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
     using namespace deuteros_action_button_detail;
     DeuterosAmigaResearchDescriptorDetailEon result;
-    const bool german = read(memory, 0x1c5da, 2) == 0x0d22;
+    const auto stream = deuteros_research_descriptor_stream(memory);
     result.error = "Deuteros Research status detail lacks its owned caller or controls";
     if (!blit.accepted || !blit.eon_copied || blit.original_execution_observed
         || !blit.generation || blit.generation != graphics.generation || !blit.selection_sequence
@@ -223,8 +232,7 @@ advance_deuteros_research_descriptor_status_detail(const DeuterosAmigaResearchSt
         || !matches(memory, 0x252c2, 4, "fafdf397a8d320e90d7df2ebdbc9df7e786b47b5ec285322589409257a764976")
         || !matches(memory, 0x253ae, 0x10, "fef623842326050bdc2180f2d9c22592f78160e62323fa95ddd907fba478f105")
         || !matches(memory, 0x254f8, 0x46, "a28d3cd37e712af82d0bac74d9f7e081489b14484c192af449fdb095458ed1ff")
-        || !(german ? matches(memory, 0x1ce33, 0x2d, "dccc418d2f8831e9a1fd1db168c4c0487f8aaf1fb2eb6aef269219acb8839567")
-                    : matches(memory, 0x1cd88, 8, "b7b6e7fc67f5178407501b432ae7f77c77f3adcddf584bb9bcb186e173339976")))
+        || !matches_deuteros_research_descriptor_stream(memory, stream, false))
         return result;
     const auto cursor = (graphics.display_base & 0xffff0000U)
         | ((graphics.display_base + 5U * 0xa0U + 7U) & 0xffffU);
@@ -241,7 +249,7 @@ advance_deuteros_research_descriptor_status_detail(const DeuterosAmigaResearchSt
             NativeRuntimeByteOrder::big_endian, 0x1f8ec}}});
     if (!applied.accepted) { result.error = applied.error; return result; }
     result.generation = blit.generation; result.host_event_count = blit.selection_sequence;
-    result.record = blit.selected_record; result.stream = german ? 0x1ce33U : 0x1cd88U;
+    result.record = blit.selected_record; result.stream = stream;
     result.next_glyph = result.stream + 7U;
     result.cursor = cursor; result.foreground = 0x1f954; result.stop_before_address = 0x1fa08;
     result.status_call = result.accepted = true; result.error.clear();

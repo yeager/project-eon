@@ -56,6 +56,24 @@ inline void check_millennium_dos_eon_slot_store(std::span<const std::uint8_t> ga
     MillenniumDosEonSlotStore reloaded;
     reloaded.configure_directory(directory);
     assert(reloaded.find(2) && *reloaded.find(2) == replacement && !reloaded.find(1));
+    assert(files.write(1, replacement));
+    MillenniumDosEonSlotStore staged_slots;
+    staged_slots.configure_directory(directory);
+    assert(staged_slots.stage(1, game, memory, 0x3000));
+    assert(staged_slots.find(1) && *staged_slots.find(1) == replacement);
+    assert(staged_slots.staged(1) && *staged_slots.staged(1) == *bytes);
+    assert(!staged_slots.commit_staged(2));
+    assert(staged_slots.commit_staged(1) && !staged_slots.staged(1));
+    assert(staged_slots.find(1) && *staged_slots.find(1) == *bytes && files.read(1) == *bytes);
+    {
+        std::ofstream foreign(directory / "slot-1.eon-save", std::ios::binary | std::ios::trunc);
+        foreign << "unrelated";
+    }
+    assert(staged_slots.stage(1, game, memory, 0x3000));
+    assert(!staged_slots.commit_staged(1));
+    assert(staged_slots.find(1) && *staged_slots.find(1) == *bytes);
+    staged_slots.discard_staged();
+    assert(!staged_slots.staged(1) && !staged_slots.commit_staged(1));
     {
         std::ofstream foreign(directory / "slot-3.eon-save", std::ios::binary);
         foreign << "unrelated";

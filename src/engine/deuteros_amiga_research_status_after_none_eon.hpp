@@ -24,9 +24,12 @@ struct DeuterosResearchAfterNoneEon {
     result.error = "Deuteros Research status comparison lacks its owned caller or state";
     const auto language = read(memory, 0x1c5da, 2);
     const bool german = language == 0x0d22;
+    const bool french = language == 0x0d0c;
     if (!previous.accepted || !previous.generation || previous.generation != graphics.generation
-        || !previous.selection_sequence || (language != 0x0c33 && !german)
-        || previous.source_size != (german ? 5U : 8U)
+        || !previous.selection_sequence || (language != 0x0c33 && !german && !french)
+        || previous.source_size != ((german || french) ? 5U : 8U)
+        || (french && (previous.source_offset != 0x13a76U
+            || previous.text_key != "deuteros.amiga.production.status-none-french"))
         || previous.cursor_after != previous.position + previous.source_size
         || read(memory, 0x1f974, 4) != previous.cursor_after
         || read(memory, 0x19d24, 4) != 0x19dfc || read(memory, 0x19dff, 1) != 0

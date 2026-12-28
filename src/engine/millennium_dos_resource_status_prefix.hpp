@@ -91,4 +91,46 @@ begin_millennium_dos_resource_status_object_scan(std::span<const std::uint8_t> g
     out.accepted = true; out.error.clear(); return out;
 }
 
+// The selector-three $b29f caller resumes at $7b95 after the same
+// $b2b4 scan. Admit the stationary type-one objects of the bundled slot.
+[[nodiscard]] inline MillenniumDosResourceStatusPrefix
+finish_millennium_dos_resource_status_stationary_scan(std::span<const std::uint8_t> game,
+    const MillenniumDosPostGxSequenceCheckpoint& prior, const NativeRuntimeMemory& memory) {
+    MillenniumDosResourceStatusPrefix out;
+    out.error = "Resource scan requires owned stationary type-one objects";
+    if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
+        || !prior.status_update_dispatch || prior.status_update_selector_one
+        || prior.next_instruction != 0xb2b4 || prior.next_target || game.size() != 54391
+        || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return out;
+    const auto byte = [&](std::uint16_t seg, unsigned at) -> std::optional<std::uint8_t> {
+        if (at > 0xffffU) return std::nullopt;
+        return memory.read_dos_owned_byte(seg, static_cast<std::uint16_t>(at));
+    };
+    const auto word = [&](std::uint16_t seg, unsigned at) -> std::optional<std::uint16_t> {
+        const auto lo = byte(seg, at), hi = byte(seg, at + 1U);
+        if (!lo || !hi) return std::nullopt;
+        return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
+    };
+    const auto cs = prior.game_segment;
+    for (const auto& [start, count] : {std::pair{0xb29fU, 0x15U}, {0xb2c9U, 0x32U}, {0xb390U, 3U}})
+        for (unsigned i = 0; i < count; ++i)
+            if (byte(cs, start + i) != game[start - 0x100U + i]) return out;
+    const auto base = word(cs, 0x0112), pool = word(cs, 0x0114), count = word(cs, 0xda27);
+    if (!base || !pool || !*pool || !count || !*count || *count > 32 || prior.cx != *count
+        || byte(cs, 0xda1d) != 3 || word(cs, 0xb28c) != 1 || word(cs, 0xb28e) != 0) return out;
+    unsigned remaining = *count;
+    for (unsigned i = 0; i < 32 && remaining; ++i) {
+        const auto bits = byte(cs, 0x93bbU + i / 8U);
+        const unsigned at = static_cast<unsigned>(*base) + i * 0x50U;
+        const auto type = byte(*pool, at);
+        if (!bits || !type || ((*bits & (0x80U >> (i % 8U))) != 0) != (*type != 0)) return out;
+        if (!*type) continue;
+        if (*type != 1 || word(*pool, at + 0x10U) != 0 || word(*pool, at + 0x12U) != 0) return out;
+        --remaining;
+    }
+    if (remaining) return out;
+    out.checkpoint = prior; out.checkpoint.next_instruction = 0x7b95; out.checkpoint.next_target = 0xc3f7;
+    out.accepted = true; out.error.clear(); return out;
+}
+
 } // namespace eon

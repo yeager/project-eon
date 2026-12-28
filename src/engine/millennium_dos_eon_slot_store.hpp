@@ -14,6 +14,7 @@ public:
     void configure_directory(std::filesystem::path directory) {
         files_.emplace(std::move(directory));
         slots_ = {};
+        discard_staged();
         for (unsigned slot = 1; slot <= slots_.size(); ++slot)
             slots_[slot - 1U] = files_->read(slot);
     }
@@ -39,6 +40,31 @@ public:
         return true;
     }
 
+    // Keep a writer request private until its checked return and file write
+    // both succeed. Failed writes leave the previously published slot intact.
+    [[nodiscard]] bool stage(std::uint8_t slot, std::span<const std::uint8_t> game,
+        const NativeRuntimeMemory& memory, std::uint16_t cs) {
+        if (slot < 1 || slot > slots_.size()) return false;
+        staged_.reset();
+        auto bytes = project_millennium_dos_save_writer(game, memory, cs);
+        if (!bytes) return false;
+        staged_ = StagedSlot{slot, std::move(*bytes)};
+        return true;
+    }
+
+    [[nodiscard]] const std::vector<std::uint8_t>* staged(std::uint8_t slot) const {
+        return staged_ && staged_->slot == slot ? &staged_->bytes : nullptr;
+    }
+
+    [[nodiscard]] bool commit_staged(std::uint8_t slot) {
+        if (!staged(slot) || (files_ && !files_->write(slot, staged_->bytes))) return false;
+        slots_[slot - 1U] = std::move(staged_->bytes);
+        staged_.reset();
+        return true;
+    }
+
+    void discard_staged() { staged_.reset(); }
+
     [[nodiscard]] const std::vector<std::uint8_t>* find(std::uint8_t slot) const {
         if (slot < 1 || slot > slots_.size() || !slots_[slot - 1U]) return nullptr;
         return &*slots_[slot - 1U];
@@ -57,7 +83,12 @@ public:
     }
 
 private:
+    struct StagedSlot {
+        std::uint8_t slot;
+        std::vector<std::uint8_t> bytes;
+    };
     std::array<std::optional<std::vector<std::uint8_t>>, 4> slots_;
+    std::optional<StagedSlot> staged_;
     std::optional<MillenniumDosEonSlotFiles> files_;
 };
 

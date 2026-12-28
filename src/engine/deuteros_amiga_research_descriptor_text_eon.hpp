@@ -22,18 +22,18 @@ advance_deuteros_research_descriptor_text(const DeuterosAmigaResearchDescriptorD
     DeuterosResearchDescriptorTextEon result;
     const auto reject = [&result](std::string error) { result.error = std::move(error); return result; };
     const bool german = detail.stream == 0x1ce33;
-    const auto text_size = german ? 19U : 13U;
+    const bool french = detail.stream == 0x1ce2d;
+    const auto text_size = german ? 19U : french ? 15U : 13U;
     if (!detail.accepted || detail.original_execution_observed || !detail.generation
         || detail.generation != graphics.generation || !detail.host_event_count
-        || (!german && detail.stream != 0x1cd88) || detail.next_glyph != detail.stream + 7U
+        || (!german && !french && detail.stream != 0x1cd88) || detail.next_glyph != detail.stream + 7U
         || detail.stop_before_address != 0x1fa08 || detail.foreground != 0x1f954
         || read(memory, 0x1f974, 4) != detail.cursor || read(memory, 0x1f96c, 4) != detail.foreground
         || read(memory, 0x1f970, 4) != 0x1f8ec || read(memory, 0x1f98c, 1) != 1
         || read(memory, 0x1f98e, 1) != 0 || read(memory, 0x1f99c, 4) != 0x1f46e
         || read(memory, 0x1f9a0, 4) != 1 || read(memory, 0x1f168, 4) != graphics.display_base
         || graphics.display_byte_count != 0x7d00
-        || !(german ? matches(memory, detail.stream, 0x2d, "dccc418d2f8831e9a1fd1db168c4c0487f8aaf1fb2eb6aef269219acb8839567")
-                    : matches(memory, detail.stream, 0x16, "592af7b58b104a99ff339a2d86bae7b99b97e1ae0e7d3830c9029ccc3bafb80f"))
+        || !matches_deuteros_research_descriptor_stream(memory, detail.stream, true)
         || !matches(memory, 0x1fc9c, 0x6e, "4a9f28164b9d07b6c1b4e273adfa832040c190c3046877b043b2e37bcb391501")
         || !matches(memory, 0x1fa08, 0x62, "eef748a4a38c62cd56594222d2cc9c1c433a2e284e2180bb8a243ae4e280815d"))
         return reject("Deuteros Research descriptor text lacks its owned stream or renderer");
@@ -53,8 +53,9 @@ advance_deuteros_research_descriptor_text(const DeuterosAmigaResearchDescriptorD
         localized = localize_game_text(Game::deuteros, Platform::amiga,
             deuteros_research_marker_disk_hash, original, selected_language, translator);
     } catch (const std::exception& error) { return reject(error.what()); }
-    if (localized.id != (german ? "deuteros.amiga.research.item-analysis-german" : "deuteros.amiga.research.item-analysis")
-        || localized.source_offset != (german ? 0x16638U : 490895U)
+    if (localized.id != (german ? "deuteros.amiga.research.item-analysis-german" : french
+            ? "deuteros.amiga.research.item-analysis-french" : "deuteros.amiga.research.item-analysis")
+        || localized.source_offset != (german ? 0x16638U : french ? 0x13db2U : 490895U)
         || localized.source_size != text_size || read(memory, detail.next_glyph + text_size, 1) != 0x16)
         return reject("Deuteros Research descriptor text localization differs");
     NativeRuntimeEffectBatch batch{"deuteros-research-descriptor-text-" + std::to_string(detail.generation)

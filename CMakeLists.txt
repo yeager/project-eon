@@ -1649,6 +1649,12 @@ if(BUILD_TESTING)
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
             SKIP_RETURN_CODE 77
             TIMEOUT 1200)
+        add_test(NAME deuteros-amiga-french-research-real-media
+            COMMAND eon-native-tests --deuteros-amiga-french-research "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(deuteros-amiga-french-research-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 1200)
         set_tests_properties(deuteros-amiga-native-exec-compatibility PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
             SKIP_RETURN_CODE 77
@@ -2183,6 +2189,11 @@ if(BUILD_TESTING)
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
         set_tests_properties(millennium-dos-ega-loaded-research-hour-real-media PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_FILE_SLOT_LOAD=1;EON_TEST_EGA_LOADED_RESEARCH=1;EON_TEST_EGA_ORIGINAL_SAVE_HOUR=1"
+            TIMEOUT 1200)
+        add_test(NAME millennium-dos-ega-loaded-research-completion-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-loaded-research-completion-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_FILE_SLOT_LOAD=1;EON_TEST_EGA_ORIGINAL_SAVE_DAY=1"
             TIMEOUT 1200)
         add_test(NAME millennium-dos-kind-one-return-real-media
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")

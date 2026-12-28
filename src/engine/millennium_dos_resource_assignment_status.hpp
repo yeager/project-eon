@@ -125,9 +125,41 @@ finish_millennium_dos_status_resource_assignment(std::span<const std::uint8_t> g
             if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return out;
     const auto activity = byte(0xda42), lo = byte(0xda43), hi = byte(0xda44);
     const auto a = byte(0xda45), b = byte(0xdb15), counter = byte(0xdb46), reset = byte(0xdb12);
+    out.error = "Resource status activity or counters are unowned or unsupported";
     if (byte(0xda1d) != 3 || !activity || !lo || !hi || !a || !b || !counter || !reset
-        || (*activity == 0x80 && !((*lo == 0xff && *hi == 3) || (*lo == 0 && *hi == 0)))) return out;
-    const bool empty_active = *activity == 0x80 && *lo == 0 && *hi == 0;
+        || (*activity == 0x80 && !((*lo == 0xff && *hi == 3) || (!*hi && !(*lo & ~0x90U))))) return out;
+    const bool empty_active = *activity == 0x80 && !*hi && !(*lo & ~0x90U);
+    if (empty_active && (*lo & 0x10U)) {
+        out.error = "Resource status bit-four handler is not inert";
+        // Bit 4 calls $c0c4. Its first comparison returns zero unless
+        // byte [$12cc+$19] is 3. No handler effects occur on this branch.
+        for (unsigned i = 0; i < 0x10U; ++i)
+            if (byte(static_cast<std::uint16_t>(0xc0c4U + i)) != game[0xbfc4U + i]) return out;
+        if (byte(0xbf33) != 0xc4 || byte(0xbf34) != 0xc0 || !byte(0x12e5) || byte(0x12e5) == 3)
+            return out;
+    }
+    if (empty_active && (*lo & 0x80U)) {
+        out.error = "Resource status bit-seven handler is not inert";
+        // Bit 7 calls $c1c7, which scans the pool for object state 2.
+        for (unsigned i = 0; i < 0x25U; ++i)
+            if (byte(static_cast<std::uint16_t>(0xc1c7U + i)) != game[0xc0c7U + i]) return out;
+        if (byte(0xbf39) != 0xc7 || byte(0xbf3a) != 0xc1) return out;
+        const auto count_lo = byte(0xda27), count_hi = byte(0xda28);
+        const auto base_lo = byte(0x0112), base_hi = byte(0x0113);
+        const auto pool_lo = byte(0x0114), pool_hi = byte(0x0115);
+        if (!count_lo || !count_hi || !base_lo || !base_hi || !pool_lo || !pool_hi) return out;
+        const unsigned count = *count_lo | (static_cast<unsigned>(*count_hi) << 8U);
+        const auto base = static_cast<std::uint16_t>(*base_lo | (static_cast<unsigned>(*base_hi) << 8U));
+        const auto pool = static_cast<std::uint16_t>(*pool_lo | (static_cast<unsigned>(*pool_hi) << 8U));
+        if (count > 32 || !pool) return out;
+        for (unsigned i = 0; i < count; ++i) {
+            const unsigned at = base + i * 0x50U;
+            if (at + 0x1aU > 0xffffU) return out;
+            const auto type = initial.read_dos_owned_byte(pool, static_cast<std::uint16_t>(at));
+            const auto state = initial.read_dos_owned_byte(pool, static_cast<std::uint16_t>(at + 0x1aU));
+            if (!type || !state || (*type && *state == 2)) return out;
+        }
+    }
     if (empty_active)
         for (unsigned i = 0; i < 0x15U; ++i)
             if (byte(static_cast<std::uint16_t>(0xbf47U + i)) != game[0xbe47U + i]) return out;

@@ -27,12 +27,12 @@ struct MillenniumDosSelectorThreeClock {
 [[nodiscard]] inline MillenniumDosSelectorThreeClock
 advance_millennium_dos_selector_three_clock(std::span<const std::uint8_t> game,
     const MillenniumDosPostGxSequenceCheckpoint& prior, const NativeRuntimeMemory& initial,
-    std::optional<std::uint16_t> resumed_da20 = std::nullopt) {
+    std::optional<std::uint16_t> resumed_da20 = std::nullopt, bool second_completed = false) {
     MillenniumDosSelectorThreeClock out;
     out.error = "Selector-three clock requires the owned inactive cursor return";
     const bool restored = prior.next_instruction == 0x7b8c && prior.next_target == 0x86c7
         && prior.status_sprite_restore_phase == 4;
-    if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
+    if ((second_completed && !resumed_da20) || !prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
         || !prior.status_update_dispatch || prior.status_update_selector_one
         || (resumed_da20 ? (prior.next_instruction != 0x8846 || prior.next_target
                 || prior.status_sprite_restore_phase)
@@ -119,7 +119,7 @@ advance_millennium_dos_selector_three_clock(std::span<const std::uint8_t> game,
             }
         }
         const auto second = word(0x1302);
-        if (second && (!byte(0x1300) || byte(0x1301) >= 3)) {
+        if (!second_completed && second && (!byte(0x1300) || byte(0x1301) >= 3)) {
             if (!valid_project(second)) return out;
             if (word(0x12dc) < 7) put_word(0x1300, 0x0701);
             else {

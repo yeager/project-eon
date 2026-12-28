@@ -9,7 +9,7 @@ namespace eon {
 // The successful path sets the kind bit before the $8908 sound call.
 [[nodiscard]] inline MillenniumDosResearchCompletion plan_millennium_dos_research_kind_seven(
     std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
-    std::uint64_t generation, std::uint16_t cs) {
+    std::uint64_t generation, std::uint16_t cs, bool scaled_clock_completion = false) {
     MillenniumDosResearchCompletion out;
     out.error = "Kind-seven Research requires the owned second-event carry and base counter";
     if (!generation || !cs || game.size() != 54391 || to_hex(sha256(game))
@@ -31,15 +31,16 @@ namespace eon {
     const auto workers = word(0x12dc), project = word(0x1302), base = word(0xda22);
     if (!active || !mode || (*active && *mode < 3) || !workers || *workers < 7
         || !project || !*project || (*project - 1U) % 0x1cU || (*project - 1U) / 0x1cU >= 23
-        || !base || *base != 0x12cc || word(0x86b4) != 1
-        || word(0x891cU + 14U) != 0x8a9b || byte(0x1306) != 99) return out;
+        || !base || *base != 0x12cc || word(0x86b4) != (scaled_clock_completion ? 24 : 1)
+        || word(0x891cU + 14U) != 0x8a9b || byte(0x1306) != (scaled_clock_completion ? 100 : 99)) return out;
     const unsigned record = 0x281bU + *project;
     const auto rate = byte(record + 0x18U), fraction = byte(record + 0x19U);
     const auto counter = byte(*base + 0x7eU);
-    if (byte(record) != 7 || byte(record + 6U) != 99 || !rate || !fraction || !counter)
+    if (byte(record) != 7 || byte(record + 6U) != (scaled_clock_completion ? 100 : 99)
+        || !rate || !fraction || !counter)
         return out;
     const unsigned sum = static_cast<unsigned>(*rate) + *fraction;
-    if (sum <= 255) return out;
+    if (!scaled_clock_completion && sum <= 255) return out;
     std::array<std::uint8_t, 3> flags{};
     unsigned count = 0;
     for (unsigned i = 0; i < flags.size(); ++i) {
@@ -55,7 +56,8 @@ namespace eon {
             NativeRuntimeByteOrder::little_endian, value});
     };
     using W = MemoryTransferElementWidth;
-    put(record + 0x19U, W::byte, static_cast<std::uint8_t>(sum));
+    // At $88a5 the scaled clock has already written the fraction and 100%.
+    if (!scaled_clock_completion) put(record + 0x19U, W::byte, static_cast<std::uint8_t>(sum));
     if (*counter >= 200) {
         put(record + 6U, W::byte, 99); put(0x1306, W::byte, 99); put(0x1300, W::word, 0x0606);
         out.next_instruction = 0x86e2;

@@ -48,7 +48,8 @@ advance_deuteros_amiga_research_status_zero_return_eon(const DeuterosAmigaResear
     const auto word = read(memory, 0x1c482U + 0x80U * 2U, 2);
     if (!word) return reject("Deuteros Research zero return stream table is unowned");
     const auto target = static_cast<std::int64_t>(0x1c482) + static_cast<std::int16_t>(*word);
-    if ((target != 0x1ce7f && target != 0x1cf52)
+    const bool french = read(memory, 0x1c5da, 2) == 0x0d0c;
+    if ((target != 0x1ce7f && target != 0x1cf52 && !(french && target == 0x1cf47))
         || !matches(memory, static_cast<std::uint32_t>(target), 3,
             "c1642c92374a3be5d8837e87b7ad7807fd3846e3cdf422daa5d27a1463504046"))
         return reject("Deuteros Research zero return stream differs");
