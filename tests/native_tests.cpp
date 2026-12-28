@@ -1,4 +1,5 @@
 #include "platform/game_data.hpp"
+#include "engine/millennium_amiga_bootstrap_frame.hpp"
 #include "deuteros_amiga_earth_shuttle_action_test.hpp"
 #include "engine/millennium_atari_display.hpp"
 #include "engine/millennium_amiga_viewport_io_return.hpp"
@@ -5797,7 +5798,7 @@ int main(int argc, char** argv) {
         && english_dos_runtime->sound_blaster_driver && english_dos_runtime->covox_driver);
     assert(english_dos_runtime->static_game_data->celestial_labels.size() == 41);
     assert(english_dos_runtime->static_game_data->celestial_labels[4].text == "Earth ");
-    assert(english_dos_runtime->admitted_game_text.size() == 202);
+    assert(english_dos_runtime->admitted_game_text.size() == 204);
     for (const std::string_view month : {"jan", "feb", "mar", "apr", "may", "jun",
              "jul", "aug", "sep", "oct", "nov", "dec"}) {
         const auto id = "millennium.dos.file-panel." + std::string(month);
@@ -7642,6 +7643,20 @@ int main(int argc, char** argv) {
                     ==eon::MillenniumAmigaBootstrapRelocatorState::first_stage_palette_pointer_load_complete
                     && pointer_boundary->boundary.instruction_address==0x4967a && before_pointer
                     && all_release_runtime.native_runtime_memory_diagnostics()->checksum==before_pointer->checksum);
+                const auto frame_memory=all_release_runtime.native_runtime_memory_checkpoint();
+                assert(frame_memory);
+                const auto display=eon::decode_millennium_amiga_bootstrap_frame(*frame_memory);
+                assert(display && display->rgba.size()==320U*200U*4U
+                    && display->rgba_sha256=="d56ec8aba223889bcc91f302bd507425a6674416e3c248a8b9267cdd8cc3a40f");
+                auto damaged_display=*frame_memory;
+                bool damaged_palette=false;
+                for (auto& cell:damaged_display.initialized_bytes) {
+                    if (cell.location.address_space==eon::NativeRuntimeAddressSpace::linear
+                        && !cell.location.segment && cell.location.offset==0x41f50) {
+                        cell.value^=1; damaged_palette=true; break;
+                    }
+                }
+                assert(damaged_palette && !eon::decode_millennium_amiga_bootstrap_frame(damaged_display));
                 assert(count_byte(*positive_memory,0x499e6)==0 && count_byte(*positive_memory,0x499e7)==0
                     && count_byte(*positive_memory,0x499e8)==0 && count_byte(*positive_memory,0x499e9)==0);
                 assert(!all_release_runtime.drive_active_native_session(1).accepted());

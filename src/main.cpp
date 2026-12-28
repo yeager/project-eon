@@ -36,6 +36,7 @@
 #include "engine/millennium_atari_bootstrap_session.hpp"
 #include "engine/millennium_atari_display.hpp"
 #include "engine/millennium_amiga_bootstrap_session.hpp"
+#include "engine/millennium_amiga_bootstrap_frame.hpp"
 #include "data/amiga_adf.hpp"
 #include "data/atari_st_prg.hpp"
 #include "data/atari_st_stx.hpp"
@@ -5350,6 +5351,8 @@ int main(int argc, char** argv) {
     SDL_Texture* preview_texture = nullptr;
     SDL_Texture* deuteros_atari_native_texture = nullptr;
     SDL_Texture* millennium_atari_native_texture = nullptr;
+    SDL_Texture* millennium_amiga_native_texture = nullptr;
+    bool millennium_amiga_frame_rejected = false;
     std::uint32_t millennium_atari_display_revision = 0;
     eon::SdlLocalizedTextOverlay deuteros_atari_wait_overlay;
     bool deuteros_atari_wait_overlay_failed = false;
@@ -5928,6 +5931,9 @@ int main(int argc, char** argv) {
         if (preview_texture) SDL_DestroyTexture(preview_texture);
         SDL_DestroyTexture(deuteros_atari_native_texture);
         SDL_DestroyTexture(millennium_atari_native_texture);
+        SDL_DestroyTexture(millennium_amiga_native_texture);
+        millennium_amiga_native_texture = nullptr;
+        millennium_amiga_frame_rejected = false;
         millennium_atari_native_texture = nullptr;
         millennium_atari_display_revision = 0;
         deuteros_atari_wait_overlay.clear();
@@ -8858,6 +8864,32 @@ int main(int argc, char** argv) {
             } else if (selected == eon::Game::millennium && active_platform
                 && *active_platform != eon::Platform::dos) {
                 bool atari_display_presented = false;
+                bool amiga_display_presented = false;
+                if (*active_platform == eon::Platform::amiga) {
+                    if (!millennium_amiga_native_texture && !millennium_amiga_frame_rejected) {
+                        const auto checkpoint = runtime.millennium_amiga_bootstrap_relocator_checkpoint();
+                        if (checkpoint && checkpoint->state >= eon::MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_palette_wait_interrupt_call) {
+                            const auto memory = runtime.native_runtime_memory_checkpoint();
+                            const auto frame = memory ? eon::decode_millennium_amiga_bootstrap_frame(*memory)
+                                                      : std::nullopt;
+                            if (!frame) millennium_amiga_frame_rejected = true;
+                            if (frame) {
+                                auto* texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                                    SDL_TEXTUREACCESS_STREAMING, 320, 200);
+                                if (texture && SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST)
+                                    && SDL_UpdateTexture(texture, nullptr, frame->rgba.data(), 320 * 4))
+                                    millennium_amiga_native_texture = texture;
+                                else
+                                    SDL_DestroyTexture(texture);
+                            }
+                        }
+                    }
+                    if (millennium_amiga_native_texture) {
+                        const SDL_FRect bounds{160.0F, 0.0F, 960.0F, 720.0F};
+                        amiga_display_presented = SDL_RenderTexture(renderer, millennium_amiga_native_texture,
+                            nullptr, &bounds);
+                    }
+                }
                 if (*active_platform == eon::Platform::atari_st) {
                     const auto bootstrap = runtime.millennium_atari_bootstrap_presentation();
                     if (bootstrap && bootstrap->config_consumer.eon_display_revision) {
@@ -8885,7 +8917,7 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
-                if (!atari_display_presented) {
+                if (!atari_display_presented && !amiga_display_presented) {
                 draw_text(renderer, 64, 220,
                     tr("VERIFIED NATIVE MILLENNIUM DATA - NO DOS RESOURCE SUBSTITUTION"));
                 draw_text(renderer, 64, 244,
@@ -9721,6 +9753,7 @@ int main(int argc, char** argv) {
     SDL_DestroyTexture(preview_texture);
     SDL_DestroyTexture(deuteros_atari_native_texture);
     SDL_DestroyTexture(millennium_atari_native_texture);
+    SDL_DestroyTexture(millennium_amiga_native_texture);
     deuteros_atari_wait_overlay.clear();
     SDL_DestroyTexture(modern_preview_texture);
     SDL_DestroyTexture(deuteros_title_planar_texture);

@@ -28,7 +28,7 @@ struct MillenniumDosCommandIconContinuation {
 }
 
 [[nodiscard]] inline std::optional<std::pair<std::uint16_t, std::uint16_t>>
-millennium_dos_command_icon_selector(const NativeRuntimeMemory& memory, std::uint16_t cs) {
+millennium_dos_command_icon_selector(const NativeRuntimeMemory& memory, std::uint16_t cs, bool direct_name=false) {
     const auto byte = [&](std::uint16_t seg, std::uint16_t at) {
         return memory.read_dos_owned_byte(seg, at);
     };
@@ -39,7 +39,8 @@ millennium_dos_command_icon_selector(const NativeRuntimeMemory& memory, std::uin
     };
     const auto object = word(0xda2a), pool = word(0x0114);
     if (word(0x0112) != 4 || !object || *object < 4 || (*object - 4U) % 0x50U
-        || (*object - 4U) / 0x50U >= 32 || !pool || !*pool || byte(*pool, *object) != 6)
+        || (*object - 4U) / 0x50U >= 32 || !pool || !*pool
+        || byte(*pool, *object) != (direct_name ? 1 : 6))
         return std::nullopt;
     const auto state = byte(*pool, static_cast<std::uint16_t>(*object + 0x1aU));
     const auto category = byte(*pool, static_cast<std::uint16_t>(*object + 0x0eU));
@@ -55,13 +56,14 @@ begin_millennium_dos_command_icon_continuation(std::span<const std::uint8_t> gam
     MillenniumDosCommandIconContinuation out;
     out.error = "Command icon continuation requires the owned unchanged EGA return";
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
-        || !prior.map_navigation || prior.cx != 0xaf50 || prior.next_instruction != 0xae40
+        || !prior.map_navigation || (prior.cx != 0xaf50 && prior.cx != 0x6faa) || prior.next_instruction != 0xae40
         || prior.next_target != 0x5b1f || prior.ax != 0x71 || prior.remaining
         || returned.generation != prior.generation || returned.game_segment != prior.game_segment
         || !returned.eon_owned || returned.original_execution_observed || returned.value_changed
-        || returned.next_instruction != 0x5b94 || returned.ax != 3 || returned.previous_value != 3
+        || returned.next_instruction != 0x5b94
+        || returned.ax != (prior.cx==0x6faa ? 1 : 3) || returned.previous_value != returned.ax
         || !millennium_dos_command_icon_code_owned(game, memory, prior.game_segment)) return out;
-    const auto selected = millennium_dos_command_icon_selector(memory, prior.game_segment);
+    const auto selected = millennium_dos_command_icon_selector(memory, prior.game_segment,prior.cx==0x6faa);
     if (!selected) return out;
     out.object = selected->first;
     out.selector = selected->second;
@@ -85,14 +87,15 @@ finish_millennium_dos_command_icon_category_base(std::span<const std::uint8_t> g
     out.error = "Command category base requires its saved selector and owned EGA return";
     const auto& s = prior.checkpoint;
     if (!prior.accepted || !s.generation || !s.game_segment || !s.eon_owned || s.original_execution_observed
-        || !s.map_navigation || s.cx != 0xaf50 || s.next_instruction != 0xae75
+        || !s.map_navigation || (s.cx != 0xaf50 && s.cx != 0x6faa) || s.next_instruction != 0xae75
         || s.next_target != 0x5b1f || s.ax != 0x65 || s.remaining || s.command_icon_phase != 1
         || s.command_icon_object != prior.object || s.command_icon_selector != prior.selector
         || returned.generation != s.generation || returned.game_segment != s.game_segment
         || !returned.eon_owned || returned.original_execution_observed || returned.value_changed
-        || returned.next_instruction != 0x5b94 || returned.ax != 3 || returned.previous_value != 3
+        || returned.next_instruction != 0x5b94 || returned.ax != (s.cx==0x6faa ? 1 : 3)
+        || returned.previous_value != returned.ax
         || !millennium_dos_command_icon_code_owned(game, memory, s.game_segment)) return out;
-    const auto selected = millennium_dos_command_icon_selector(memory, s.game_segment);
+    const auto selected = millennium_dos_command_icon_selector(memory, s.game_segment,s.cx==0x6faa);
     if (!selected || selected->first != prior.object || selected->second != prior.selector) return out;
     out = prior;
     // $ae78 restores AX, $ae79 clamps it to nine, $ae81 adds $5a.

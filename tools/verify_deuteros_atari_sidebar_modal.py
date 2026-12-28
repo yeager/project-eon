@@ -196,6 +196,29 @@ for lang in range(3):
     # The seconds flag can remain set while the foreground redraw flag
     # is clear. $1ad26 tests only the latter on returning to idle.
     assert get(0x1885c,1)==1 and get(0x1885d,1)==0
+    for step in range(7,101):
+        for i in range(15):
+            vbl_timer()
+            assert get(0x1885d,1)==(1 if i==14 else 0)
+        assert get(0x1885e,1)==(1 if step==100 else 0)
+        counters_before=[get(0x11d70+2*i,2) for i in range(8)]
+        sums_before=[get(0x11d86+2*i,2) for i in range(8)]
+        writes.clear(); stop[0]=13
+        c.reg_write(UC_M68K_REG_A7,0x79ffc); put(0x79ffc,0x90000,4)
+        c.emu_start(0x1be1a,0x90000,count=1000000)
+        assert c.reg_read(UC_M68K_REG_PC)==0x90000 and get(0x13f30,1)==step
+        assert get(0x1885d,1)==0 and get(0x1885e,1)==0 and get(0x17064,2)==seed_before
+        carry=step%2==0
+        assert [get(0x11d70+2*i,2) for i in range(8)]==[
+            ((old-coeff)&0x7fff)|0x8000 if carry else old
+            for old,coeff in zip(counters_before,coefficients)]
+        assert [get(0x11d86+2*i,2) for i in range(8)]==[
+            old+(coeff if carry else 0) for old,coeff in zip(sums_before,coefficients)]
+    assert len(writes)==320
+    assert hashlib.sha256(bytes(c.mem_read(a,1)[0] for a in sorted(writes))).hexdigest()==(
+        "259fa28556cb0d1cc6aefd84b96a0ff3a85c195916b10d799b7e3f07543a0275")
+    assert hashlib.sha256(c.mem_read(0x117c2,170*8)).hexdigest()==(
+        "e5fa86d863f367b89108b44b23ea6b051f772ee32636442cc4dc9f5de35c44d7")
     c.mem_write(0,saved_ram)
     c.context_restore(saved_cpu)
     writes.clear()

@@ -25,6 +25,10 @@ class AtariStartupTestClock {
 public:
     static void set(AtariReloadRam& ram,std::uint32_t clock) { ram.longword(0x18850,clock); }
     static void source_mouse_timer(AtariReloadRam& ram) { ram.word_at(0x17fd0,50); }
+    // Match the source CPU fixture's initial RNG seed and clock.
+    static void source_world_clock(AtariReloadRam& ram) {
+        ram.word_at(0x17064,0); ram.longword(0x18850,0); ram.word_at(0x1888e,0);
+    }
     static std::string hash(const AtariReloadRam& ram,unsigned start,unsigned end) {
         return to_hex(sha256(std::span(ram.bytes_).subspan(start,end-start)));
     }
@@ -414,6 +418,23 @@ int main(int argc,char** argv) {
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_clock_tick(modal));
                 assert(eon::AtariStartupSidebarModalProjection::enter(modal));
                 assert(!eon::AtariStartupSidebarModalProjection::enter(modal));
+                if (selection==1) {
+                    auto world=modal;
+                    eon::AtariStartupTestClock::source_world_clock(world);
+                    for (unsigned step=1;step<=100;++step) {
+                        for (unsigned vbl=0;vbl<15;++vbl)
+                            assert(eon::AtariStartupSidebarModalProjection::timer_tick(world));
+                        const bool serviced=step==1
+                            ? eon::AtariStartupSidebarModalProjection::service_first_time_step(world)
+                            : step==2 ? eon::AtariStartupSidebarModalProjection::service_second_time_step(world)
+                            : step==3 ? eon::AtariStartupSidebarModalProjection::service_third_time_step(world)
+                            : step==4 ? eon::AtariStartupSidebarModalProjection::service_fourth_time_step(world)
+                            : eon::AtariStartupSidebarModalProjection::service_following_time_step(world);
+                        assert(serviced);
+                    }
+                    const auto phase=world.read(0x13f30,1),event=world.read(0x1885e,1);
+                    assert(phase && (*phase)[0]==100 && event && (*event)[0]==0);
+                }
                 std::vector<std::uint8_t> highlight;
                 for(unsigned r=0;r<16;++r) for(unsigned col=0;col<3;++col)
                     for(unsigned plane=0;plane<4;++plane) {

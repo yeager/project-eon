@@ -17180,6 +17180,41 @@ the word at $499b2 from 1 to 0. The runtime stops at $4965e before
 any custom-chip write. The source windows $495e0/6 and $49634/6 have
 SHA-256 `3f3bb9734d1b7f95cf9640ccc2c51162cc4f9220f75a3151a3fea64b79b04c8b`
 and `43d3bdee3d37e3cbafe2f514b6013f6d7b1d1e704944461f26ab4602047e2c6b`.
+
+The SDL host now presents the owned Millennium Amiga four-plane allocation
+after the final Eon LoadRGB4 return. The four 8,000-byte plane pointers
+are checked against the graphics initialization stores at $418d4 and
+$41866. The 32-byte final palette at $41f50 hashes to
+`a8004e9584b70bf87b1bcee223327472ef360bbdad2685e9a924dcd75108a55b`.
+The 320×200 RGBA conversion hashes to
+`d56ec8aba223889bcc91f302bd507425a6674416e3c248a8b9267cdd8cc3a40f`.
+The decoder requires the verified unpacked-plane hash and rejects missing
+or altered bytes. The presentation uses the Eon graphics-service policy.
+Subsequent display changes and interactive gameplay remain unverified.
+
+The MCGA command queue's type-one direct-name selection now reaches
+the icon category return at $ae84/$5b0f. The same source-bound icon
+continuation admits the queue caller's CX=$6faa. The $ae3a window
+(file offset $ad3a, length $4d) hashes to
+`c63d55404f9947166d8e157a0bf979a118ca72505a0fda21442ab3e2a583a80b`.
+The $5b0f window (offset $5a0f, length $10) hashes to
+`ba43debb43af59e135b0612022a99d501b5de30f3002e384676a4852f0fb03ba`.
+
+The following inactive Atari world steps alternate fractional carries.
+For phase $13f30 the number of completed carries is
+floor((phase - 2) / 2), starting at phase 4. Each carry subtracts
+the high-byte source coefficient from the corresponding initialized
+counter and adds it to its sum. The projection checks all prior sums
+and stops before a counter underflow.
+
+At the source fixture's 100th step, the timer sets $1885e.
+$1b8de clears it and scans 170 empty eight-byte descriptors at
+$117c2. The descriptor range SHA-256 is
+`e5fa86d863f367b89108b44b23ea6b051f772ee32636442cc4dc9f5de35c44d7`.
+The source fixture's 320 numeric writes at this step hash to
+`259fa28556cb0d1cc6aefd84b96a0ff3a85c195916b10d799b7e3f07543a0275`.
+Populated descriptors, counter underflow and phases beyond 100
+remain explicit boundaries.
 ### Deuteros Amiga bootstrap counter cell
 
 The bootstrap load at ADF $2c00, length $1600, maps to $12800.

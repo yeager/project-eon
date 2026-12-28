@@ -169,7 +169,7 @@ MillenniumDosPostGxIndexSetupResult MillenniumDosPostGxIndexSetupEon::execute_se
     const bool base_view = previous.map_navigation && previous.cx == 0x8528
         && previous.next_instruction == 0x852e && previous.next_target == 0x5b1f
         && previous.ax == 0x0f && !previous.remaining;
-    const bool command_icon = previous.map_navigation && previous.cx == 0xaf50
+    const bool command_icon = previous.map_navigation && (previous.cx == 0xaf50 || previous.cx==0x6faa)
         && !previous.remaining && ((previous.command_icon_phase == 1
             && previous.next_instruction == 0xae75 && previous.next_target == 0x5b1f && previous.ax == 0x65)
             || (previous.command_icon_phase == 3 && previous.next_instruction == 0x5b15

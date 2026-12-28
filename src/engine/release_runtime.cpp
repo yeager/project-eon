@@ -13087,9 +13087,9 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         if (process->post_gx_sequence && process->post_gx_ega_return && native_runtime_memory_
                             && active_media_ && (process->post_gx_sequence->command_icon_phase == 1
                                 || (process->post_gx_sequence->next_instruction == 0xae40
-                                    && process->post_gx_sequence->cx == 0xaf50
+                                    && (process->post_gx_sequence->cx == 0xaf50 || process->post_gx_sequence->cx == 0x6faa)
                                     && millennium_dos_command_icon_selector(*native_runtime_memory_,
-                                        process->post_gx_sequence->game_segment)))) {
+                                        process->post_gx_sequence->game_segment,process->post_gx_sequence->cx==0x6faa)))) {
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Command icon lacks admitted game"; return result; }
                             const auto& sequence = *process->post_gx_sequence;

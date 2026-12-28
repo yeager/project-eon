@@ -577,6 +577,20 @@ static void check_millennium_dos_mcga_map_live(
                                     restored=redraw && q.next_instruction==0xaf71 && q.next_target==0xae3a;
                                 }
                                 if (!restored) throw std::runtime_error("MCGA command queue did not return to map redraw");
+                                if (std::getenv("EON_TEST_MCGA_QUEUE_ICON")) {
+                                    bool icon=false, called=false, category=false;
+                                    for(unsigned i=0;i<8192 && !icon;++i) {
+                                        drive();
+                                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                        if(!c || !c->post_gx_sequence) continue;
+                                        const auto& q=*c->post_gx_sequence;
+                                        called |= q.next_instruction==0xae40 && q.next_target==0x5b1f;
+                                        category |= called && q.next_instruction==0xae75 && q.next_target==0x5b1f;
+                                        icon=category && q.next_instruction==0xae84 && q.next_target==0x5b0f;
+                                    }
+                                    if (!icon) throw std::runtime_error("MCGA command map icon did not reach category return");
+                                    std::fprintf(stderr,"MCGA command map icon reached category return\n");
+                                }
                                 std::fprintf(stderr,"MCGA original command queue selected map restore\n");
                             }
                         }

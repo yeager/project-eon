@@ -2466,8 +2466,9 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         const auto& prior = *post_gx_sequence_;
         const bool returned = state_ == MillenniumDosNativeProcessState::startup_post_gx_ega_returned
             && post_gx_ega_return_ && !post_gx_ega_return_->value_changed
-            && post_gx_ega_return_->next_instruction == 0x5b94 && post_gx_ega_return_->ax == 3;
-        const bool category = returned && prior.cx == 0xaf50 && prior.next_instruction == 0xae40
+            && post_gx_ega_return_->next_instruction == 0x5b94
+            && post_gx_ega_return_->ax == (prior.cx==0x6faa ? 1 : 3);
+        const bool category = returned && (prior.cx == 0xaf50 || prior.cx==0x6faa) && prior.next_instruction == 0xae40
             && prior.next_target == 0x5b1f && prior.ax == 0x71 && !prior.command_icon_phase
             && checkpoint.command_icon_phase == 1 && checkpoint.command_icon_object >= 4
             && (checkpoint.command_icon_object - 4U) % 0x50U == 0

@@ -156,13 +156,15 @@ public:
         return true;
     }
 
-    [[nodiscard]] static bool service_fifth_or_sixth_time_step(AtariReloadRam& ram) {
-        if (!ram.read(0x13f30,1) || (ram.bytes_[0x13f30]!=4 && ram.bytes_[0x13f30]!=5)
+    [[nodiscard]] static bool service_following_time_step(AtariReloadRam& ram) {
+        if (!ram.read(0x13f30,1) || ram.bytes_[0x13f30]<4 || ram.bytes_[0x13f30]>=100
             || !value(ram,0x1885d,1,1) || !value(ram,0xb7f6,1,1)
             || !value(ram,0x1b450,1,1) || !value(ram,0x2807a,2,8)
+            || !ram.read(0x1885e,1) || ram.bytes_[0x1885e]>1
             || !ram.read(0x11d54,0x100) || ram.callback_pending_) return false;
         const auto phase=ram.bytes_[0x13f30];
-        const bool carry=phase==5;
+        const bool carry=(phase&1U)!=0;
+        const unsigned prior_carries=(phase-2U)/2U;
         if (!value(ram,0x11d81,1,carry ? 0x80 : 0)
             || !value(ram,0x11d83,1,carry ? 0x80 : 0)) return false;
         auto next=ram;
@@ -189,15 +191,23 @@ public:
             const auto counter=next.word(at);
             const auto coefficient=next.word(0x14398U+2U*i)>>8U;
             if (!(counter&0x8000U) || (counter&0x7fffU)<coefficient
-                || next.word(sum)!=coefficient) return false;
+                || next.word(sum)!=coefficient*prior_carries) return false;
             if (carry) {
                 next.word_at(at,((counter&0x7fffU)-coefficient)|0x8000U);
-                next.word_at(sum,coefficient*2U);
+                next.word_at(sum,std::min<unsigned>(50000,next.word(sum)+coefficient));
             }
         }
         const std::array<std::uint8_t,1> fraction{static_cast<std::uint8_t>(carry ? 0 : 0x80)},
             step{static_cast<std::uint8_t>(phase+1)},zero{0};
         next.store(0x11d81,fraction); next.store(0x11d83,fraction); next.store(0x13f30,step);
+        if (next.bytes_[0x1885e]) {
+            // $1b8de clears the seconds event and skips all 170 zero
+            // descriptors. A populated descriptor needs its own service.
+            if (!admit(0x1b8de,0x6c,"a17633605d407ea17823e645910d684137bda79f6f99d6b5c80b4a4b8b76b3f4")
+                || !admit(0x117c2,170*8,"e5fa86d863f367b89108b44b23ea6b051f772ee32636442cc4dc9f5de35c44d7"))
+                return false;
+            next.store(0x1885e,zero);
+        }
         if (!AtariStartupNumericProjection::refresh(next)) return false;
         next.store(0x1885d,zero);
         ram=std::move(next);
