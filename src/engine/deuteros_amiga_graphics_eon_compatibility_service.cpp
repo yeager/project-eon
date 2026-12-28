@@ -13,7 +13,6 @@ namespace {
 
 constexpr std::uint32_t amiga_address_limit = 0x01000000U;
 constexpr std::uint32_t allocation_size = 0x8000U;
-constexpr std::uint32_t library_header_size = 0x100U;
 constexpr std::uint32_t display_size = 0x7d00U;
 constexpr std::uint32_t allocation_search_begin = 0x00ff0000U;
 constexpr std::uint32_t allocation_search_limit = 0x00800000U;
@@ -89,11 +88,14 @@ DeuterosAmigaGraphicsEonCompatibilityService(
         throw std::runtime_error("Deuteros graphics setup counter is not initialized in owned memory");
     }
 
+    // The admitted boot bitmap bridge uses the 512 KiB chip-memory policy.
+    // The bridge must subsequently establish and verify this View link.
+    constexpr std::uint32_t display = 0x8ab00;
     const auto allocation = reserve_range(memory.checkpoint());
     checkpoint_.generation = generation;
     checkpoint_.allocation_base = allocation;
     checkpoint_.library_token = allocation;
-    checkpoint_.display_base = allocation + library_header_size;
+    checkpoint_.display_base = display;
     checkpoint_.display_byte_count = display_size;
     checkpoint_.allocation_byte_count = allocation_size;
     checkpoint_.stop_before_address = 0x40498;
@@ -115,24 +117,24 @@ DeuterosAmigaGraphicsEonCompatibilityService(
             NativeRuntimeByteOrder::big_endian, value});
     };
 
-    // The range is Eon-managed storage, not original RAM or a copied media
-    // image. Zero-initializing the full reservation makes overlap and later
-    // allocation checks explicit in NativeRuntimeMemory.
+    // Reserve the private library token and sprite registry separately from
+    // the boot View's display buffer.
     for (std::uint32_t offset = 0; offset < allocation_size; ++offset) {
         add(allocation + offset, MemoryTransferElementWidth::byte, 0);
     }
 
     // Eon's OpenLibrary result is a capability token. The title's local
-    // instructions then store it, copy the Eon display base and exact original
-    // palette words, derive the end pointer, and perform their verified clear.
+    // instructions copy the boot display base and exact original palette.
     add(setup.nonzero_result_destination_address,
         MemoryTransferElementWidth::longword, checkpoint_.library_token);
     add(0x1ed70, MemoryTransferElementWidth::word, incremented_counter);
-    add(setup.external_display_base_source_address,
-        MemoryTransferElementWidth::longword, checkpoint_.display_base);
     for (const auto address : setup.external_display_base_destinations) {
         add(address, MemoryTransferElementWidth::longword, checkpoint_.display_base);
     }
+    // The caller's verified $1f182 clear initializes the display independently
+    // of the private graphics-library token reservation.
+    for (std::uint32_t offset = 0; offset < display_size; offset += 4)
+        add(display + offset, MemoryTransferElementWidth::longword, 0);
     add(setup.palette_count_address, MemoryTransferElementWidth::word,
         setup.palette_count);
     add(setup.palette_pointer_address, MemoryTransferElementWidth::longword,

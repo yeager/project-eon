@@ -113,7 +113,8 @@ public:
         if (!ram.startup_foreground_text_projected_ || ram.startup_foreground_services_projected_
             || ram.callback_pending_ || !ram.read(0x17fc2,2) || !ram.read(0x17fc8,2)
             || !foreground_position_supported(ram.word(0x17fc2),ram.word(0x17fc8))
-            || !ram.read(0x1a3f6,4) || (ram.long_at(0x1a3f6)!=0 && ram.long_at(0x1a3f6)!=26 && ram.long_at(0x1a3f6)!=13)
+            || !ram.read(0x1a3f6,4) || (ram.long_at(0x1a3f6)!=0 && ram.long_at(0x1a3f6)!=26
+                && ram.long_at(0x1a3f6)!=13 && ram.long_at(0x1a3f6)!=173)
             || !ram.read(0x1a422,1)) return false;
         auto next=ram;
         const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
@@ -197,8 +198,19 @@ public:
             // $1a746 copies the owned $2a49a word after $1a6fe.
             next.word_at(0x2a498,next.word(0x2a49a));
         }
+        // The Production descriptor compares X+15 against $150..$17f
+        // and Y against $a3..$b2. The first entry selects action 60.
+        const bool send_team=x>=321 && x<=368 && y>=163 && y<=178
+            && next.read(0x1a416,4) && next.long_at(0x1a416)==0x197c0;
+        if (send_team) {
+            if (!next.read(0x1d208,2) || next.word(0x1d208)!=13
+                || !admit(0x197c0,0x1a,"b3b67f49b3526dd29210529e27d953bcf4a24e2e1c48a6320be8cfc4798a1320")
+                || !admit(0x1a740,0x4a,"4d5f36e70f9ddd331fd77c73b908754e13aaeda747ca366f8232852cb8ea96cc"))
+                return false;
+            next.word_at(0x1a404,0); next.word_at(0x1a402,60);
+        }
         const bool active=x<33 && y>=16 && y<32;
-        const unsigned action=production ? 13U : active ? 26U : 0U;
+        const unsigned action=send_team ? 173U : production ? 13U : active ? 26U : 0U;
         if (next.long_at(0x1a3f6)!=action) {
             if (!admit(0x1a5da,0x24,"67886ef599a38eb5751e939dd626b502050b33cf7f994e67aa4402003d472a0a"))
                 return false;
@@ -223,11 +235,17 @@ public:
                 "3126af41ec013c9a828df999894d29cfbd68046fe80a75bf996e599697749191",
                 "53aad5ebbf88a304840c55ca3caaccc191b2ffcbe4cd8867e7f9d825ae0c10b0",
                 "a3a0d2f9dc0e1fc8bf85e41f99d4b65d8c936147af160bb15e6f5eca403e7307"};
+            constexpr unsigned send_sources[]={0x15108,0x151e1,0x151eb};
+            constexpr const char* send_hashes[]={
+                "4b7e963fcdf5bde333643ecb70525abed1ef3746d9b4bd8fc624105ecfabf88a",
+                "91ee84e5a0faa7dbef9fa9c187aa66f9756f05653468b0b9b712237e394e51c4",
+                "7003cf1849bfbc556cbf607c7d3d3e7512dd2c4a48c47e7254000e1b2ae9c10e"};
             if (next.selection_<1 || next.selection_>3
                 || !admit(0x1480c,0x80,empty_hash[lang])
                 || !admit(labels[lang],0x80,label_hash[lang])
                 || !admit(advance[lang],0x80,advance_hash[lang])
-                || (production && !admit(production_sources[lang],0x80,production_hashes[lang]))) return false;
+                || (production && !admit(production_sources[lang],0x80,production_hashes[lang]))
+                || (send_team && !admit(send_sources[lang],0x80,send_hashes[lang]))) return false;
             next.longword(0x1a3f6,action);
             if (!action) next.word_at(0x1a402,0);
             if (action && !project_sidebar_sound_42(next)) return false;

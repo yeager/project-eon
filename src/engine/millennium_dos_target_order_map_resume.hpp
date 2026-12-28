@@ -15,8 +15,11 @@ resume_millennium_dos_target_order_map(std::span<const std::uint8_t> game,
     out.error = "Target order map resume requires its owned callback frame";
     const auto words = stack.words();
     const auto& callback = stack.checkpoint();
-    if (words.size() != 3 || words[0] != 0xd3d8 || words[1] != 0x76e9 || words[2] != 0
-        || callback.next_instruction != 0xb88e || callback.next_target != 0x4bf7
+    const bool target = words.size() == 3 && words[2] == 0
+        && callback.next_instruction == 0xb88e && callback.next_target == 0x4bf7;
+    const bool home = words.size() == 2 && callback.next_instruction == 0x76e8
+        && callback.next_target == 0xb145;
+    if ((!target && !home) || words[0] != 0xd3d8 || words[1] != 0x76e9
         || !prior.generation || prior.generation != callback.generation
         || prior.game_segment != callback.game_segment || !prior.game_segment
         || !prior.eon_owned || prior.original_execution_observed || !prior.map_navigation
@@ -99,7 +102,9 @@ finish_millennium_dos_target_order_map_resume(std::span<const std::uint8_t> game
     if (!prior.generation || prior.generation != callback.generation || prior.game_segment != callback.game_segment
         || !prior.eon_owned || prior.original_execution_observed || !prior.map_navigation
         || !prior.target_order_map_resume || prior.next_instruction != 0x76ef || prior.next_target
-        || words.size() != 3 || words[0] != 0xd3d8 || words[1] != 0x76e9 || words[2] != 0
+        || !((words.size() == 3 && words[2] == 0)
+            || (words.size() == 2 && callback.next_instruction == 0x76e8 && callback.next_target == 0xb145))
+        || words[0] != 0xd3d8 || words[1] != 0x76e9
         || memory.read_dos_owned_byte(prior.game_segment, 0x7d8) != 1
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return out;

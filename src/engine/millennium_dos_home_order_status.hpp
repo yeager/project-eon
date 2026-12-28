@@ -23,7 +23,7 @@ render_millennium_dos_home_order_status_prefix(std::span<const std::uint8_t> gam
     out.error = "Home order status requires the owned type-six return";
     if (!caller.generation || !caller.game_segment || !caller.eon_owned || caller.original_execution_observed
         || !caller.map_navigation || caller.next_instruction != 0xaed8 || caller.next_target
-        || caller.ax != 0x47 || caller.helper_segment || caller.helper_offset || caller.remaining
+        || (caller.ax != 0x47 && caller.ax != 0x42) || caller.helper_segment || caller.helper_offset || caller.remaining
         || caller.stream_call_depth || game.size() != 54391 || bank.size() != 12494
         || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
         || to_hex(sha256(bank)) != "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d")
@@ -45,9 +45,10 @@ render_millennium_dos_home_order_status_prefix(std::span<const std::uint8_t> gam
     const auto pool = word(cs, 0x0114), bank_segment = word(cs, 0x0116);
     if (word(cs, 0x0112) != 4 || !pool || !*pool || !bank_segment || !*bank_segment
         || word(cs, 0xda2a) != caller.si || caller.si < 4 || (caller.si - 4U) % 0x50U
-        || (caller.si - 4U) / 0x50U >= 32 || byte(*pool, caller.si) != 6
+        || (caller.si - 4U) / 0x50U >= 32 || (byte(*pool, caller.si) != 6 && byte(*pool, caller.si) != 1)
         || word(*pool, caller.si + 0x1aU) != 14 || word(*pool, caller.si + 0x10U) != 45
-        || word(*pool, caller.si + 0x12U) != 0 || word(cs, 0x05ca) != caller.si + 0x0aU
+        || word(*pool, caller.si + 0x12U) != 0
+        || word(cs, 0x05ca) != caller.si + (caller.ax == 0x42 ? 0x0bU : 0x0aU)
         || word(cs, 0x05cc) != *pool || byte(cs, 0x05c8) != 0) return out;
     // These are the only two streams admitted for this call. Verify the
     // table entries and every command/operand against the original bank.

@@ -312,6 +312,7 @@ struct MillenniumAtariConfigConsumerCheckpoint {
     std::uint32_t eon_trace_a1 = 0;
     std::uint32_t eon_trace_a4 = 0;
     std::uint32_t eon_trace_d0 = 0;
+    std::uint32_t eon_trace_d1 = 0, eon_trace_a0 = 0;
     std::uint32_t eon_vbl_queue_address = 0;
     std::uint32_t eon_clock_200hz = 0;
     std::array<std::uint16_t, 16> eon_palette_words{};
@@ -578,6 +579,8 @@ public:
     [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_second_trace_lea_a4(
         NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_second_trace_moveq(
+        NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_second_trace_data(
         NativeRuntimeMemory& memory);
     MillenniumAtariConfigConsumerSession(std::uint64_t generation,
         const NativeRuntimeMemory& memory,

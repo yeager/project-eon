@@ -45,6 +45,15 @@ bool is_millennium_dos_home_order_text_transition(
             && std::all_of(s.stream_return_frames.begin(), s.stream_return_frames.end(),
                 [](std::uint32_t frame) { return frame == 0; });
     };
+    // The host enters the object-name stream after the first $0666 return
+    // and the $aebd indexed-call setup in one step. The bank offset is
+    // checked by begin_millennium_dos_home_order_name before this commit.
+    if (prior.next_instruction == 0xaebd && !prior.next_target && prior.ax == 0x3b
+        && object(prior.si) && category(prior.cx) && no_stream(prior)
+        && next.next_instruction == 0x067b && next.next_target == 0x05f7
+        && next.si == prior.si && next.cx == prior.cx && next.remaining == 1
+        && next.helper_segment && (next.ax == 0x42 || next.ax == 0x47)
+        && next.helper_offset == (next.ax == 0x42 ? 0x5cf : 0x5fb)) return true;
     if (prior.next_instruction == 0x76e8 && prior.next_target == 0xb145 && prior.cx == 0xb145)
         if (no_stream(prior) && no_stream(next) && next.map_navigation
             && ((next.next_instruction == 0xaebd && next.next_target == 0x0666
@@ -231,12 +240,12 @@ bool is_millennium_dos_home_order_text_transition(
     // The host services the complete type-six object stream on a private
     // memory copy, including its nested bank call. No intermediate cursor
     // is committed to the native process.
-    if (prior.next_instruction == 0xaecf && !prior.next_target && prior.ax == 0x47
+    if (prior.next_instruction == 0xaecf && !prior.next_target && (prior.ax == 0x47 || prior.ax == 0x42)
         && no_stream(prior) && no_stream(next) && next.ax == prior.ax
         && next.next_instruction == 0xaed8 && !next.next_target) return true;
     // $aed8 loads BX=$6a and calls $0666. The host completes the
     // source-bound stream and its nested bank call before this return.
-    if (prior.next_instruction == 0xaed8 && !prior.next_target && prior.ax == 0x47
+    if (prior.next_instruction == 0xaed8 && !prior.next_target && (prior.ax == 0x47 || prior.ax == 0x42)
         && no_stream(prior) && no_stream(next) && next.ax == 0x6a
         && next.next_instruction == 0xaede && !next.next_target) return true;
     // $aede restores the saved state word ($0e for this type-six order),

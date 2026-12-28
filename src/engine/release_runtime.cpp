@@ -11769,6 +11769,17 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                     return result;
                 }
             } else if (c.state == State::game_init_second_config_trace_return_boundary
+                && c.eon_trace_return_pc == 0x2acd8) {
+                auto next = *millennium_atari_config_consumer_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.execute_eon_second_trace_data(memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                *millennium_atari_config_consumer_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+            } else if (c.state == State::game_init_second_config_trace_return_boundary
                 && c.eon_trace_return_pc == 0x2acd6) {
                 auto next = *millennium_atari_config_consumer_;
                 auto memory = *native_runtime_memory_;
@@ -16658,6 +16669,11 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             }
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Home order lacks admitted game"; return result; }
+                            auto map_stack = millennium_dos_map_target_stack_;
+                            if (!map_stack || !map_stack->admit_home_dispatch(*process->post_gx_sequence,
+                                *native_runtime_memory_)) {
+                                result.error = "Home order lacks its owned map dispatch frame"; return result;
+                            }
                             auto memory = *native_runtime_memory_;
                             const auto order = begin_millennium_dos_command_home_order(
                                 *game, memory, *process->post_gx_sequence);
@@ -16680,7 +16696,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     const auto pool = static_cast<std::uint16_t>(pool_lo && pool_hi ?
                                         (*pool_lo | (static_cast<unsigned>(*pool_hi) << 8U)) : 0U);
                                     if (!pool) { result.error = "Existing home order lacks pool"; return result; }
-                                    if (memory.read_dos_owned_byte(pool, init.checkpoint.si) == 6) {
+                                    if (memory.read_dos_owned_byte(pool, init.checkpoint.si) == 6
+                                        || memory.read_dos_owned_byte(pool, init.checkpoint.si) == 1) {
                                         caller_frame = MillenniumDosHomeOrderCallerFrame::begin_existing(
                                             *game, memory, init.checkpoint);
                                         if (!caller_frame) { result.error = "Existing home call frame detached"; return result; }
@@ -16702,7 +16719,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 const auto pool = static_cast<std::uint16_t>(*pool_lo | (static_cast<unsigned>(*pool_hi) << 8U));
                                 const auto type = memory.read_dos_owned_byte(pool, order.object);
                                 if (!type) { result.error = "Home order lacks its object"; return result; }
-                                if (*type == 6) {
+                                if (*type == 6 || *type == 1) {
                                     caller_frame = MillenniumDosHomeOrderCallerFrame::begin(*game, memory, order);
                                     if (!caller_frame) { result.error = "Home order call frame is detached"; return result; }
                                 }
@@ -16713,6 +16730,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }
                             *native_runtime_memory_ = std::move(memory);
+                            millennium_dos_map_target_stack_ = std::move(map_stack);
                             millennium_dos_home_order_caller_frame_ = std::move(caller_frame);
                             millennium_dos_home_order_object_presentation_.reset();
                             result.boundary_reached = true; return result;
@@ -22485,6 +22503,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         || process->post_gx_sequence->cx == 0x79fa
                                         || process->post_gx_sequence->cx == 0x6f9a
                                         || process->post_gx_sequence->cx == 0x6faa
+                                        || process->post_gx_sequence->cx == 0xb145
                                         || process->post_gx_sequence->cx == 0x7500
                                         || process->post_gx_sequence->cx == 0x7e42
                                         || process->post_gx_sequence->cx == 0x834e

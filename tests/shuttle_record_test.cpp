@@ -1,6 +1,6 @@
 #include "data/amiga_adf.hpp"
 #include "data/zip_archive.hpp"
-#include "engine/deuteros_amiga_shuttle_draw_prefix_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_record_return_eon.hpp"
 #include <cassert>
 #include <filesystem>
 
@@ -21,15 +21,19 @@ int main(int argc, char** argv) {
         batch.effects.push_back({batch.effects.size()+1,{eon::NativeRuntimeAddressSpace::linear,std::nullopt,at},
             eon::MemoryTransferElementWidth::byte,eon::NativeRuntimeByteOrder::big_endian,value});
     };
-    for (auto [addr,len] : {std::pair{0x3021aU,0x44U},std::pair{0x20a74U,4U}})
+    for (auto [addr,len] : {std::pair{0x3021aU,0x60U},std::pair{0x20a74U,4U}})
         for(unsigned i=0;i<len;++i) add(addr+i,stage[addr+i-0x13000]);
     add(0x1a38c,0x40); add(0x1a38d,0);
+    add(0x1a379,0); add(0x1a37a,0); add(0x1a37b,0x17);
     assert(memory.apply(batch).accepted);
     auto result=eon::shuttle_record_prefix(memory,0x1a376);
     assert(result && result->draw && result->a2==0x1a38e && result->next==0x3023c);
     auto draw=eon::deuteros_shuttle_draw_prefix_eon(memory,0x1a376);
     assert(draw && draw->draw && draw->next==0x30244 && draw->d0_word==0
         && draw->d3_word==1 && draw->d6_word==0x8300 && draw->d7_word==0);
+    assert(eon::finish_deuteros_shuttle_record_eon(memory,0x1a376,"finish"));
+    const auto flags=memory.read_linear_range(0x222a6,2);
+    assert(flags && (*flags)[0]==0x83 && (*flags)[1]==0x17);
     eon::NativeRuntimeEffectBatch clear{"clear-word",true,{}};
     clear.effects.push_back({1,{eon::NativeRuntimeAddressSpace::linear,std::nullopt,0x1a38c},
         eon::MemoryTransferElementWidth::word,eon::NativeRuntimeByteOrder::big_endian,0x1234});

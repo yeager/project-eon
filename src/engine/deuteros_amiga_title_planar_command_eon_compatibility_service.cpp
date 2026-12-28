@@ -785,13 +785,13 @@ DeuterosAmigaTitlePlanarCommandEonCompatibilityService::advance(
         return reject("Deuteros planar command stream is not the admitted opcode-$20 source");
     }
 
+    // The title display is the boot View's plane buffer, independently of
+    // the Eon-private library token allocation.
     if (graphics.allocation_base > 0x00ffffffU - 0x8000U
-        || graphics.display_base == 0 || graphics.display_byte_count != 0x7d00
-        || graphics.allocation_byte_count != 0x8000
-        || graphics.display_base != graphics.allocation_base + 0x100U
-        || static_cast<std::uint64_t>(graphics.display_base) + graphics.display_byte_count
-            > static_cast<std::uint64_t>(graphics.allocation_base)
-                + graphics.allocation_byte_count
+        || (graphics.display_base != 0xab00 && graphics.display_base != 0x8ab00)
+        || graphics.display_byte_count != 0x7d00 || graphics.allocation_byte_count != 0x8000
+        || read_be32(detached_branch_memory, 0x12e42) != graphics.display_base
+        || read_be32(detached_branch_memory, 0x1f168) != graphics.display_base
         || graphics.display_base > std::numeric_limits<std::uint32_t>::max() - 0x6200U) {
         return reject("Deuteros planar command display allocation is not the bounded generation-owned range");
     }

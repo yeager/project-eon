@@ -555,7 +555,7 @@ bool DeuterosAtariNativeRuntime::advance() {
                 && !AtariStartupMapToCursorProjection::project_foreground_repeat_services(next)) return false;
             const auto action=next.read(0x1a3f6,4);
             if (!action) return false;
-            const bool sidebar_active=(*action)[3]==26 || (*action)[3]==13;
+            const bool sidebar_active=(*action)[3]==26 || (*action)[3]==13 || (*action)[3]==173;
             std::optional<AdmittedGameText> sidebar;
             if (sidebar_active) {
                 if (!state_->menu_machine) return false;
@@ -563,7 +563,8 @@ bool DeuterosAtariNativeRuntime::advance() {
                 if (selection<1 || selection>3) return false;
                 const std::string_view language=selection==1 ? "en" : selection==2 ? "fr" : "de";
                 const auto token=std::find_if(state_->menu_tokens.begin(),state_->menu_tokens.end(),
-                    [&](const auto& t) { return t.id.starts_with((*action)[3]==13 ? "deuteros.atari.sidebar.production-" : "deuteros.atari.sidebar.advance-time-")
+                    [&](const auto& t) { return t.id.starts_with((*action)[3]==173 ? "deuteros.atari.sidebar.send-team-to-bay-"
+                        : (*action)[3]==13 ? "deuteros.atari.sidebar.production-" : "deuteros.atari.sidebar.advance-time-")
                         && t.source_language==language; });
                 if (token==state_->menu_tokens.end()) return false;
                 sidebar=*token;

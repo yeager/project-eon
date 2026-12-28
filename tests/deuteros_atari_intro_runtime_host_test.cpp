@@ -505,6 +505,17 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(tick()->stop_before_address==0x1722a);
         assert(tick()->stop_before_address==0x17236);
         assert(tick()->stop_before_address==0x1722a);
+        assert(modal.observe_deuteros_atari_mouse_position(330,168));
+        const auto send_team_hover=tick();
+        assert(send_team_hover && send_team_hover->stop_before_address==0x17236
+            && send_team_hover->sidebar_text
+            && send_team_hover->sidebar_text->id.starts_with("deuteros.atari.sidebar.send-team-to-bay-"));
+        assert(tick()->stop_before_address==0x1722a);
+        const auto send_team_idle=tick();
+        assert(send_team_idle && send_team_idle->stop_before_address==0x17236
+            && send_team_idle->sidebar_text
+            && send_team_idle->sidebar_text->id==send_team_hover->sidebar_text->id);
+        assert(tick()->stop_before_address==0x1722a);
         // Production can be reopened after the cursor and world have advanced.
         assert(modal.observe_deuteros_atari_mouse_position(20,96));
         const auto reopen_hover=tick();

@@ -25,7 +25,7 @@ struct SourceExpectation {
 };
 
 bool matches_additional_source(const eon::GameTextDefinition& definition) {
-    constexpr std::array<SourceExpectation, 55> sources{{
+    constexpr std::array<SourceExpectation, 58> sources{{
         {"deuteros.atari.sidebar.production-en", eon::Platform::atari_st, 0xaa97, 10, "Production", "Production", "en"},
         {"deuteros.atari.sidebar.production-fr", eon::Platform::atari_st, 0x21fe5, 10, "Production", "Production", "fr"},
         {"deuteros.atari.sidebar.production-de", eon::Platform::atari_st, 0x26c52, 10, "Produktion", "Production", "de"},
@@ -62,6 +62,9 @@ bool matches_additional_source(const eon::GameTextDefinition& definition) {
         {"deuteros.atari.start.credit-language-fr", eon::Platform::atari_st, 0x21f8a, 8, "francais", "French", "fr"},
         {"deuteros.atari.start.credit-de", eon::Platform::atari_st, 0x26bf1, 19, "@1991 i.r.bird v1 (", "© 1991 I. R. Bird", "de"},
         {"deuteros.atari.start.credit-language-de", eon::Platform::atari_st, 0x26c04, 7, "deutsch", "German", "de"},
+        {"deuteros.atari.sidebar.send-team-to-bay-en", eon::Platform::atari_st, 0xb308, 16, "Send Team To Bay", "Send Team To Bay", "en"},
+        {"deuteros.atari.sidebar.send-team-to-bay-fr", eon::Platform::atari_st, 0x22915, 26, "D}placer Equipe vers Soute", "Send Team To Bay", "fr"},
+        {"deuteros.atari.sidebar.send-team-to-bay-de", eon::Platform::atari_st, 0x2759f, 24, "Team zum Hangar schicken", "Send Team To Bay", "de"},
         {"deuteros.atari.production.none-en", eon::Platform::atari_st, 0xacf5, 4, "None", "None", "en"},
         {"deuteros.atari.production.none-fr", eon::Platform::atari_st, 0x22271, 5, "Néant", "None", "fr"},
         {"deuteros.atari.production.none-de", eon::Platform::atari_st, 0x26eeb, 5, "Keine", "None", "de"},

@@ -46,7 +46,7 @@ advance_millennium_dos_home_order_eta_tail(std::span<const std::uint8_t> game,
     const auto pool = word(cs, 0x0114), bank_segment = word(cs, 0x0116), object = word(cs, 0xda2a);
     if (word(cs, 0x0112) != 4 || !pool || !*pool || !bank_segment || !*bank_segment || !object
         || *object < 4 || (*object - 4U) % 0x50U || (*object - 4U) / 0x50U >= 32
-        || caller.si != *object + 0x14U || byte(*pool, *object) != 6
+        || caller.si != *object + 0x14U || (byte(*pool, *object) != 6 && byte(*pool, *object) != 1)
         || word(*pool, *object + 0x10U) != 45 || word(*pool, *object + 0x12U) != 0
         || byte(cs, 0x05c8) != 0 || byte(cs, 0x06db) != 0
         || word(cs, 0x05ca) != 0x7b1 || word(cs, 0x05cc) != *bank_segment) return out;

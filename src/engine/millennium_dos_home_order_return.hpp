@@ -18,7 +18,7 @@ public:
         const auto hi = memory.read_dos_owned_byte(prior.game_segment, 0x115);
         if (!lo || !hi) return std::nullopt;
         const auto pool = static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
-        if (!pool || memory.read_dos_owned_byte(pool, prior.si) != 6) return std::nullopt;
+        if (!pool || (memory.read_dos_owned_byte(pool, prior.si) != 6 && memory.read_dos_owned_byte(pool, prior.si) != 1)) return std::nullopt;
         const auto displacement = static_cast<std::uint16_t>(game[0xb26cU - 0x100U]
             | (static_cast<unsigned>(game[0xb26dU - 0x100U]) << 8U));
         if (game[0xb26bU - 0x100U] != 0xe8
@@ -35,7 +35,7 @@ public:
         const auto hi = memory.read_dos_owned_byte(prior.game_segment, 0x115);
         if (!lo || !hi) return std::nullopt;
         const auto pool = static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
-        if (!pool || memory.read_dos_owned_byte(pool, order.object) != 6) return std::nullopt;
+        if (!pool || (memory.read_dos_owned_byte(pool, order.object) != 6 && memory.read_dos_owned_byte(pool, order.object) != 1)) return std::nullopt;
         // $b269 push CS / pop DS; $b26b CALL $ae89 pushes $b26e.
         const auto displacement = static_cast<std::uint16_t>(game[0xb26cU - 0x100U]
             | (static_cast<unsigned>(game[0xb26dU - 0x100U]) << 8U));
@@ -96,7 +96,7 @@ finish_millennium_dos_home_order_return(std::span<const std::uint8_t> game,
             if (byte(cs, start + i) != game[start - 0x100U + i]) return out;
     const auto pool = word(cs, 0x114), bank_segment = word(cs, 0x116);
     if (word(cs, 0x112) != 4 || !pool || !*pool || !bank_segment || !*bank_segment
-        || word(cs, 0xda2a) != frame.object() || byte(*pool, frame.object()) != 6
+        || word(cs, 0xda2a) != frame.object() || (byte(*pool, frame.object()) != 6 && byte(*pool, frame.object()) != 1)
         || word(*pool, frame.object() + 0x10U) != 45 || word(*pool, frame.object() + 0x12U) != 0
         || (word(*pool, frame.object() + 0x1aU) != 14
             && word(*pool, frame.object() + 0x1aU) != 8) || byte(cs, 0x05c8) != 0

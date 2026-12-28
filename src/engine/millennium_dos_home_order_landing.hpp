@@ -46,7 +46,7 @@ render_millennium_dos_home_order_landing(std::span<const std::uint8_t> game,
     const auto pool = word(cs, 0x0114), bank_segment = word(cs, 0x0116);
     if (word(cs, 0x0112) != 4 || !pool || !*pool || !bank_segment || !*bank_segment
         || word(cs, 0xda2a) != caller.si || caller.si < 4 || (caller.si - 4U) % 0x50U
-        || (caller.si - 4U) / 0x50U >= 32 || byte(*pool, caller.si) != 6
+        || (caller.si - 4U) / 0x50U >= 32 || (byte(*pool, caller.si) != 6 && byte(*pool, caller.si) != 1)
         || word(*pool, caller.si + 0x1aU) != 14 || word(cs, 0x05ca) != 0x77e
         || word(cs, 0x05cc) != *bank_segment || byte(cs, 0x05c8) != 0
         || word(*bank_segment, 0x23c) != 0x131c) return out;

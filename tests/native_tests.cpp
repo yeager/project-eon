@@ -8186,6 +8186,14 @@ int main(int argc, char** argv) {
                 assert(moveq && moveq->config_consumer.eon_trace_return_pc == 0x2acd8
                     && moveq->config_consumer.eon_trace_d0 == 7
                     && moveq->config_consumer.last_sequence == lea_a4->config_consumer.last_sequence + 1);
+                const auto data_step = driven.drive_active_native_session(1);
+                if (!data_step.accepted()) std::cerr << "Atari trace data: " << data_step.error << '\n';
+                assert(data_step.accepted());
+                const auto data = driven.millennium_atari_bootstrap_presentation();
+                assert(data && data->config_consumer.eon_trace_return_pc == 0x2acde
+                    && data->config_consumer.eon_trace_a0 == 0x2acea
+                    && data->config_consumer.eon_trace_d1 == 0x2b262
+                    && data->config_consumer.last_sequence == moveq->config_consumer.last_sequence + 3);
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

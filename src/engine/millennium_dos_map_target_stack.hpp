@@ -24,6 +24,22 @@ public:
     [[nodiscard]] std::span<const std::uint16_t> words() const { return words_; }
     [[nodiscard]] bool cursor_ports_required() const { return cursor_ports_required_; }
 
+    // The command icon dispatch uses the same $76e5 call and $76e8
+    // return as the target icon. It has no additional $b88d zero push.
+    [[nodiscard]] bool admit_home_dispatch(const MillenniumDosPostGxSequenceCheckpoint& call,
+        const NativeRuntimeMemory& memory) {
+        if (words_.size() != 1 || words_[0] != 0xd3d8 || !call.eon_owned
+            || call.original_execution_observed || !call.map_navigation
+            || call.generation != checkpoint_.generation || call.game_segment != checkpoint_.game_segment
+            || call.next_instruction != 0x76e8 || call.next_target != 0xb145 || call.cx != 0xb145
+            || memory.read_dos_owned_byte(call.game_segment, 0x76e8) != 0xc3
+            || memory.read_dos_owned_byte(call.game_segment, 0x75aa) != 0x45
+            || memory.read_dos_owned_byte(call.game_segment, 0x75ab) != 0xb1) return false;
+        words_.push_back(0x76e9);
+        checkpoint_ = call;
+        return true;
+    }
+
     // The map routine balances DS/SI before $76cf. The callback's zero
     // argument remains above the original caller return at $b88e.
     [[nodiscard]] bool dispatch_target(std::span<const std::uint8_t> game,

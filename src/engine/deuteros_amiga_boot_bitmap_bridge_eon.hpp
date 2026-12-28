@@ -44,12 +44,20 @@ prepare_deuteros_amiga_boot_bitmap_bridge_eon(
         return reject("Deuteros boot bitmap bridge cannot establish the bitmap header");
     NativeRuntimeEffectBatch effects{"deuteros-boot-bitmap-bridge-"
         + std::to_string(graphics.generation), true, {}};
+    // Transfer the admitted boot budget branch, before the title copies it.
+    const auto base = boot->memory().read_linear_range(0x12ff4, 4);
+    if (!base || *base != std::vector<std::uint8_t>{0, 8, 0xab, 0})
+        return reject("Deuteros boot bitmap base differs");
+    for (unsigned i = 0; i < 4; ++i)
+        effects.effects.push_back({effects.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, 0x12ff4U + i},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*base)[i]});
     for (std::size_t i = 0; i < after->size(); ++i) {
         const auto address = 0x12e3aU + i;
         const auto owned = live.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, address});
         if (owned && *owned != (*before)[i] && *owned != (*after)[i])
             return reject("Deuteros boot bitmap bridge conflicts with owned live header");
-        effects.effects.push_back({i + 1U,
+        effects.effects.push_back({effects.effects.size() + 1U,
             {NativeRuntimeAddressSpace::linear, std::nullopt, address},
             MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*after)[i]});
     }

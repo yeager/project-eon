@@ -22654,6 +22654,22 @@ The source then reaches $17230 and the unchanged Production hover
 selects action 13. The host test also moves to Advance Time and presses
 it after the release. Other source branches remain bounded.
 
+### Deuteros Amiga shuttle glyph draw
+
+The bounded $41f32 call stages one of three glyphs through $41a30/$41b24,
+then shifts and composites four bitplanes. The source window $69674–$69793
+has SHA-256 `94e435f04592e471304210f705df638b848796becdee17c47d79d7c1da4abae9`.
+The $41f32–$41fa5 window has SHA-256
+`9671baf9755f842990f28326cc8ba55a73cbebf8fc9e12fbedf1a5ebd51bd480`,
+and $41eb0–$41f31 has SHA-256
+`96e344839df3e0fc7b2106541b7fea45de269e0c14e5d592a4ad3debbfe7448f`.
+The Eon policy requires owned source, scratch tail bytes where applicable,
+display pointer and display memory. It stops at the caller's $3024e
+register restore. The CPU verifier checks three glyphs at three shifts
+using an allocated test display and initialized scratch tail. This is
+source-derived behavior with Eon-owned state, not an original execution
+observation or proof of the complete shuttle draw loop.
+
 ### Deuteros Amiga shuttle record prefix
 
 The new-shuttle panel return at $3021a reads the word at the selected
@@ -22707,3 +22723,44 @@ ec412257b542d4f3365250874698a20d41b93127a5b0102ea3e56531b730df09.
 The verifier models the XBIOS palette trap at $2c120 as a host service.
 The native host test exercises the repeated visible panel and release.
 No populated Production order is established by this path.
+
+The Millennium Atari trace now follows the next three instructions
+from $2acd8 through $2acdc. MOVEQ clears D1, the word at $2ace8 is
+read through A0 and advances it to $2acea, and ADD.L adds A4.
+The source CPU test obtains D1=$2b262 and checks the saved D0, A0
+and A1 on each trace. The native continuation stops at $2acde,
+whose four decoded bytes hash to
+`344951c41bc30cc2c9873168d42c8edefeb60f8d403a10871448454c0d85251e`.
+
+The Deuteros Amiga View 0 bridge preserves the boot bitmap pointer
+$12ff4=$8ab00. The source copies it to $1f168 and the View 0 bitmap
+links at $12e42. The graphics library token remains separately
+allocated. View 1 retains its distinct $14000 pointer and its further
+execution remains unverified. The shuttle glyph projection stages and
+composes four planes in the linked display buffer. The original-CPU
+verifier covers three glyphs at three shifts, and the live selection
+test covers the owned drawing path. Subsequent record processing and
+the next View publication remain separate boundaries.
+
+The shuttle record continuation restores the caller registers at $3024e,
+exits DBRA with D7.w=0, and writes the packed flags at $222a6 before
+stopping at $30274. The $3024e–$30273 window has SHA-256
+`cd3f2a2f281bc4b9c0501d4f7362ab97c3611f22d0510b2d54005cf6ddd622a7`.
+The source CPU verifier covers sixteen combinations of record bits and
+the condition byte. The call at $30274 remains outside this continuation.
+
+The Atari Production map now recognizes the first Send Team To Bay
+rectangle at X=321..368, Y=163..178. Action $3c selects text index
+$ad. The localized hover is projected for English, French and German.
+The source returns from $1d1b2 when the selected record at $11dc6
+is empty. An order requires a previously initialized $ffff record
+and remains outside the admitted interaction.
+
+The Millennium DOS MCGA Home command now admits a type-one object
+with its bounded, directly stored name. The live test selects the
+actual map command and follows $b145 through object initialization
+back to $760f, checking state 14 and value 45 in the selected slot.
+The existing game and bank SHA-256 guards remain in force. This test
+covers the English type-one Home order and the prior type-six path
+remains separate. Other object types and campaign completion are
+unverified.

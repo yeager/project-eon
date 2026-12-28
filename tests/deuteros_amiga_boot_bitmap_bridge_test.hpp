@@ -16,10 +16,12 @@ inline void test_deuteros_amiga_boot_bitmap_bridge(
     const auto bridge = prepare_deuteros_amiga_boot_bitmap_bridge_eon(boot_image, graphics, live);
     if (!bridge.accepted) throw std::runtime_error("Boot bitmap bridge: " + bridge.error);
     assert(!bridge.original_execution_observed && bridge.plane_base == 0x8ab00
-        && bridge.effects.fully_admitted && bridge.effects.effects.size() == 24
+        && bridge.effects.fully_admitted && bridge.effects.effects.size() == 28
         && live.revision() == revision);
     auto private_memory = live;
     assert(private_memory.apply(bridge.effects).accepted);
+    assert(private_memory.read_linear_range(0x12ff4, 4)
+        == std::optional<std::vector<std::uint8_t>>({{0, 8, 0xab, 0}}));
     assert(private_memory.read_linear_range(0x12e3a, 8)
         == std::optional<std::vector<std::uint8_t>>({{0, 40, 0, 200, 0, 4, 0, 0}}));
     for (std::uint32_t plane = 0; plane < 4; ++plane) {

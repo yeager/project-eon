@@ -302,8 +302,8 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
             == eon::DeuterosAmigaGraphicsEonState::stopped_before_custom_chip_boundary
         && dependency->native_graphics_compatibility->stop_before_address == 0x40498
         && dependency->native_graphics_compatibility->library_token != 0
-        && dependency->native_graphics_compatibility->display_base
-            == dependency->native_graphics_compatibility->allocation_base + 0x100
+        && (dependency->native_graphics_compatibility->display_base == 0xab00
+            || dependency->native_graphics_compatibility->display_base == 0x8ab00)
         && dependency->native_graphics_compatibility->display_byte_count == 0x7d00
         && !dependency->native_graphics_compatibility->title_plane_layout_established
         && !dependency->native_graphics_compatibility->observation_api_mutated
@@ -488,6 +488,9 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
         && find_u32(0x37ef2) == dependency->native_graphics_compatibility->display_base
         && find_u32(0x37ef6) == 0
         && find_byte(0x12fd8) == 0 && find_byte(0x12fd9) == 0);
+    assert(find_u32(0x12e42) == find_u32(0x12ff4)
+        && find_u32(0x1f168) == find_u32(0x12ff4)
+        && find_u32(0x12f42) == 0x14000);
     assert(find_byte(0x202c4) == 0 && find_byte(0x202c5) == 0
         && find_byte(0x2027e) == 0xf6 && find_byte(0x2027f) == 0x90
         && find_byte(0x2027c) == 0 && find_byte(0x2027d) == 0
@@ -681,17 +684,22 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
         assert(eon::to_hex(eon::sha256(*disk_asset)) == original_hash);
     }
     const eon::AmigaAdf original_disk{std::span<const std::uint8_t>(*disk_asset)};
-    // The first View retains its boot planes after the title replaces the
-    // drawing-buffer cell.
+    // View 0 retains the boot plane links. The title has cleared and
+    // modified the linked buffer by this checkpoint.
     const auto boot_auxiliary = eon::decode_deuteros_amiga_bootstrap_auxiliary(
         original_disk.bytes(0xb000, 0x1800));
+    std::size_t changed_display_bytes = 0;
     for (std::uint32_t plane = 0; plane < 4; ++plane) {
         assert(find_u32(0x12e42U + plane * 4U) == 0x8ab00U + plane * 8000U);
         for (std::uint32_t word = 0; word < 4000; ++word)
             for (std::uint32_t byte = 0; byte < 2; ++byte)
-                assert(find_byte(0x8ab00U + plane * 8000U + word * 2U + byte)
-                    == boot_auxiliary.bytes[0x20U + (word * 4U + plane) * 2U + byte]);
+            {
+                const auto actual = find_byte(0x8ab00U + plane * 8000U + word * 2U + byte);
+                assert(actual);
+                changed_display_bytes += *actual != boot_auxiliary.bytes[0x20U + (word * 4U + plane) * 2U + byte];
+            }
     }
+    assert(changed_display_bytes > 0);
     test_deuteros_amiga_load_view_links(original_disk);
     std::size_t training_text_count = 0;
     std::size_t shuttle_view_text_count = 0;

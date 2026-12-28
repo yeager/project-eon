@@ -723,6 +723,64 @@ static void check_millennium_dos_mcga_map_live(
                                                             && cp->post_gx_sequence->next_target==0x7610;
                                                     }
                                                     if(!input_ready) throw std::runtime_error("MCGA annotation did not reach map input");
+                                                    if(std::getenv("EON_TEST_MCGA_HOME_LIVE")) {
+                                                        refresh();
+                                                        const auto pool=word(0x114), object=word(0xda2a);
+                                                        if(!pool || !object) throw std::runtime_error("MCGA home lacks selected object");
+                                                        const auto mem=runtime.native_runtime_memory_checkpoint(); assert(mem);
+                                                        const auto read=[&](unsigned at)->std::optional<unsigned> {
+                                                            for(const auto& cell:mem->initialized_bytes)
+                                                                if(cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented
+                                                                    && cell.location.segment==*pool && cell.location.offset==at) return cell.value;
+                                                            return std::nullopt;
+                                                        };
+                                                        if (read(*object) != 1 || read(*object+0x1a) != 6
+                                                            || read(*object+0xe) != 10)
+                                                            throw std::runtime_error("MCGA selected slot differs");
+                                                        std::optional<MillenniumDosMouseState> home;
+                                                        unsigned action=0;
+                                                        for(unsigned y=8;y<188 && !home;++y) for(unsigned x=0;x<80 && !home;++x) {
+                                                            if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                                                                || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                                                            const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
+                                                            if(hit!=rects.end() && word(*hit+6)==0xb145 && bytes[*hit+4]) {
+                                                                home=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
+                                                                action=*bytes[*hit+4];
+                                                            }
+                                                        }
+                                                        if(!home) throw std::runtime_error("MCGA home command not reachable");
+                                                        hover(*home,action);
+                                                        home->buttons=1; runtime.set_millennium_dos_mouse_state(*home);
+                                                        bool dispatched=false, initialized=false, returned=false;
+                                                        unsigned ip=0,target=0;
+                                                        for(unsigned i=0;i<32768 && !returned;++i) {
+                                                            drive();
+                                                            const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                            if(!c || !c->post_gx_sequence) continue;
+                                                            const auto& q=*c->post_gx_sequence;
+                                                            ip=q.next_instruction; target=q.next_target;
+                                                            if(ip==0x76e8 && target==0xb145) {
+                                                                dispatched=true; home->buttons=0; runtime.set_millennium_dos_mouse_state(*home);
+                                                            }
+                                                            initialized |= dispatched && (ip==0xb269 || ip==0xb26e);
+                                                            returned=initialized && ip==0x760f;
+                                                        }
+                                                        if(!returned) throw std::runtime_error("MCGA home stopped ip="+std::to_string(ip)
+                                                            +" target="+std::to_string(target)+" dispatched="+std::to_string(dispatched)
+                                                            +" initialized="+std::to_string(initialized));
+                                                        refresh();
+                                                        const auto final_memory=runtime.native_runtime_memory_checkpoint();
+                                                        const auto slot_byte=[&](unsigned at)->std::optional<unsigned> {
+                                                            for(const auto& cell:final_memory->initialized_bytes)
+                                                                if(cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented
+                                                                    && cell.location.segment==*pool && cell.location.offset==at) return cell.value;
+                                                            return std::nullopt;
+                                                        };
+                                                        if (!final_memory || slot_byte(*object + 0x1a) != 14
+                                                            || slot_byte(*object + 0x10) != 45)
+                                                            throw std::runtime_error("MCGA home slot state differs after return");
+                                                        return;
+                                                    }
                                                 }
                                             }
                                         }

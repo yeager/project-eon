@@ -1,6 +1,8 @@
 #pragma once
 #include "engine/deuteros_amiga_shuttle_panel_return_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_draw_prefix_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_glyph_draw_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_record_return_eon.hpp"
 
 #include "engine/deuteros_amiga_callback_button_prefix_eon.hpp"
 #include "engine/deuteros_amiga_title_hit_selection_eon_compatibility_service.hpp"
@@ -90,6 +92,20 @@ struct DeuterosAmigaShuttleSelectionEon {
         const auto draw_prefix = deuteros_shuttle_draw_prefix_eon(next, address);
         if (!draw_prefix) return fail("Deuteros shuttle draw prefix is not owned");
         stop = draw_prefix->next;
+        if (draw_prefix->draw) {
+            const auto x = read(next, 0x20a74, 2);
+            const auto y = read(next, 0x20a76, 2);
+            if (!x || !y || !draw_prefix->d0_word
+                || !draw_deuteros_shuttle_glyph_eon(next, *draw_prefix->d0_word, *x, *y,
+                    "deuteros-shuttle-glyph-" + std::to_string(button.generation)
+                        + "-" + std::to_string(button.host_event_count)))
+                return fail("Deuteros shuttle glyph draw is not owned");
+        }
+        if (!finish_deuteros_shuttle_record_eon(next, address,
+                "deuteros-shuttle-record-return-" + std::to_string(button.generation)
+                    + "-" + std::to_string(button.host_event_count)))
+            return fail("Deuteros shuttle record return is not owned");
+        stop = 0x30274;
     }
     memory = std::move(next);
     out.record_address = address;

@@ -50,7 +50,7 @@ render_millennium_dos_home_order_eta_prefix(std::span<const std::uint8_t> game,
         || *object < 4 || (*object - 4U) % 0x50U || (*object - 4U) / 0x50U >= 32
         || caller.si != *object + 0x10U) return out;
     out.error = "Home order ETA object fields differ";
-    if (byte(*pool, *object) != 6
+    if ((byte(*pool, *object) != 6 && byte(*pool, *object) != 1)
         || word(*pool, *object + 0x10U) != 45 || word(*pool, *object + 0x12U) != 0
         || word(*pool, *object + 0x1aU) != 14) return out;
     out.error = "Home order ETA text state differs";
