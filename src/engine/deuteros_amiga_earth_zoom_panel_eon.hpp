@@ -22,16 +22,24 @@ project_deuteros_amiga_earth_zoom_panel(const DeuterosAmigaEarthZoomTextEon& tex
     using W = MemoryTransferElementWidth;
     DeuterosAmigaEarthZoomPanelEon out;
     const auto fail = [&out](std::string error) { out.error = std::move(error); return out; };
-    // The vacant-bay stream is currently admitted for the English table.
-    // Other selected tables must be decoded and verified independently.
+    // The title loader replaces the $1c482 workspace for French and German.
+    // Each $93 entry points into that selected workspace.
+    const auto language = read(memory, 0x1c5da, 2);
+    const bool en = language == 0x0c33, fr = language == 0x0d0c, de = language == 0x0d22;
+    const std::uint32_t stream = en ? 0x1cf2dU : fr ? 0x1cff7U : 0x1d00bU;
+    const std::uint32_t control = en ? 0x1d002U : fr ? 0x1d0d7U : 0x1d0fdU;
+    const auto stream_hash = en ? "cfd0cd81328d9b9b023000b8d6b732a0a2f0dbdab50227d2d71d0649faf5670c"
+        : fr ? "7f39c176419051586a4923b130d78c45f0542cd02d9a11263663995587e9c458"
+             : "7ed04225b5eeb0ccf1c68717fa893b1cfd641fe5087a1f7a92f52c88e757c10c";
     if (!text.accepted || !text.eon_rendered || text.original_execution_observed
         || text.stop_before_address != 0x31b6c || !text.generation || !text.host_event_count
         || text.generation != graphics.generation || graphics.display_byte_count != 0x7d00
         || graphics.display_base > 0x1000000U - 0x7d00U
         || (graphics.display_base < 0x2ccc0U && graphics.display_base + 0x7d00U > 0x256c0U)
         || read(memory, 0x1f168, 4) != graphics.display_base
-        || read(memory, 0x1c5da, 2) != 0x0c33 || read(memory, 0x1f97c, 4) != 0x1c482
-        || read(memory, 0x1c482U + 0x93U * 2U, 2) != 0x1cf2dU - 0x1c482U
+        || !(en || fr || de) || read(memory, 0x1f97c, 4) != 0x1c482
+        || read(memory, 0x1c482U + 0x93U * 2U, 2) != stream - 0x1c482U
+        || read(memory, 0x1c482U + 0x9fU * 2U, 2) != control - 0x1c482U
         || read(memory, 0x19d28, 4) != 0x19e04 || read(memory, 0x19e04, 2) != 1
         || read(memory, 0x19e06, 1) != 1 || read(memory, 0x19e08, 1) != 0
         || read(memory, 0x19d2c, 4) != 0x19e0a || read(memory, 0x19e0a, 4) != 0
@@ -55,8 +63,8 @@ project_deuteros_amiga_earth_zoom_panel(const DeuterosAmigaEarthZoomTextEon& tex
         || !matches(memory, 0x41334, 14, "723e084b9a9e7b73471c6cc7d5d069b4d0f8383f909d8dc9da8e044d95316c9b")
         || !matches(memory, 0x41342, 14, "20a93ff12e6be89b1b10a7fc65df120784cd250994beb6a4c22d645fd75ee1a7")
         || !matches(memory, 0x4128e, 14, "41ce1f1460bc0a17fef8abc87ac49f6b18dbd8fb17391b5649b9dfe5f68b5099")
-        || !matches(memory, 0x1cf2d, 17, "cfd0cd81328d9b9b023000b8d6b732a0a2f0dbdab50227d2d71d0649faf5670c")
-        || !matches(memory, 0x1d002, 8, "201ecebb949fabcbc7638968f1c17784f4cb63fbb8242e420407d19e03ef4db8")
+        || !matches(memory, stream, 17, stream_hash)
+        || !matches(memory, control, 8, "201ecebb949fabcbc7638968f1c17784f4cb63fbb8242e420407d19e03ef4db8")
         || !matches(memory, 0x1f46e, 0x2f8, "78a226e56981c1853a2acab20513aa32966e5e45ec86fde0df8818fd99439438")
         || !matches(memory, 0x1f8ec, 0x80, "b1b2d86ced14101641fe6e59b422bb7ac4ba44306a15c9e33b4397334dd349ee")
         || !matches(memory, 0x20cee, 0x12, "e391a7bb0784177e16b399db3e63198a9ab4ca56a7a00b6521da52d14ae02478")
@@ -72,7 +80,7 @@ project_deuteros_amiga_earth_zoom_panel(const DeuterosAmigaEarthZoomTextEon& tex
         "4dddf0c6780f091edd65387aa3818ac8c5ccc54a537124d0c65d68198f450ff1", 24, 40);
     const auto colors = memory.read_linear_range(0x1f8ec, 0x80);
     const auto font = memory.read_linear_range(0x1f46e, 0x2f8);
-    const auto vacant = memory.read_linear_range(0x1cf31, 8);
+    const auto vacant = memory.read_linear_range(stream + 4U, 8);
     const auto fill = memory.read_linear_range(0x2dbe0, 4);
     const auto display = memory.read_linear_range(graphics.display_base, 0x7d00);
     if (!base) return fail("Earth zoom base is unowned");

@@ -66,11 +66,13 @@ inline void check_deuteros_amiga_earth_zoom_return(std::span<const std::uint8_t>
     number(0x19e0a, 0, 4); number(0x19e0e, 0, 4); number(0x19d30, 0x1a376, 4);
     number(0x31874, 0, 1); number(0x222aa, 0x20d62, 4);
     number(0x1c482 + 0x93 * 2, 0x1cf2d - 0x1c482, 2);
+    number(0x1c482 + 0x9f * 2, 0x1d002 - 0x1c482, 2);
     require(memory.apply(seed).accepted, "Earth zoom return fixture rejected");
     DeuterosAmigaEarthZoomPixelsEon pixels;
     pixels.accepted = pixels.eon_rendered = true; pixels.generation = pixels.host_event_count = 1;
     DeuterosAmigaGraphicsEonCheckpoint graphics;
     graphics.generation = 1; graphics.display_base = display; graphics.display_byte_count = 0x7d00;
+    const auto initial = memory;
     auto corrupt = memory;
     require(corrupt.apply({"earth-zoom-return-corrupt", true, {{1,
         {NativeRuntimeAddressSpace::linear, std::nullopt, 0x31aec}, MemoryTransferElementWidth::byte,
@@ -100,6 +102,35 @@ inline void check_deuteros_amiga_earth_zoom_return(std::span<const std::uint8_t>
     const auto before = memory.revision();
     require(!advance_deuteros_amiga_earth_zoom_callback_selector(detached, memory).accepted
         && memory.revision() == before, "Earth zoom accepted detached callback");
+    // The title loader copies the selected 0x2880-byte language workspace
+    // into $1c482 before these routines run. Compare complete displays with
+    // the M68000 reference for both selected tables.
+    struct Language {
+        std::size_t source;
+        std::string_view key, display_hash;
+    };
+    for (const auto& language : std::array<Language, 2>{{
+        {0x13400, "deuteros.amiga.earth-shuttle.resource-label-french",
+            "1c1b7dc5e6d92803d6df257bc36bb46458b4c60a957ab05068ff0d307caf3e75"},
+        {0x15c80, "deuteros.amiga.earth-shuttle.resource-label-german",
+            "6eea065011d162f297548dfcac4a2f0a4a4943a767c0fd6242aaa2d41374f25a"}}}) {
+        auto localized = initial;
+        NativeRuntimeEffectBatch workspace{"earth-zoom-selected-language", true, {}};
+        for (std::uint32_t i = 0; i < 0x2880; ++i)
+            workspace.effects.push_back({workspace.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1c482U + i},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian,
+                disk[language.source + i]});
+        require(localized.apply(workspace).accepted, "Earth zoom language workspace rejected");
+        const auto local_prefix = project_deuteros_amiga_earth_zoom_return_prefix(pixels, graphics, localized);
+        require(local_prefix.accepted, "Earth zoom localized prefix rejected");
+        const auto local_text = project_deuteros_amiga_earth_zoom_text(local_prefix, graphics, localized);
+        require(local_text.accepted && local_text.text_key == language.key, "Earth zoom localized text rejected");
+        const auto local_panel = project_deuteros_amiga_earth_zoom_panel(local_text, graphics, localized);
+        require(local_panel.accepted, "Earth zoom localized panel rejected");
+        require(to_hex(sha256(*localized.read_linear_range(display, 0x7d00))) == language.display_hash,
+            "Earth zoom localized panel differs from source");
+    }
 }
 
 } // namespace eon::test

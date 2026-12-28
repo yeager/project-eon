@@ -35442,10 +35442,19 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
             surface->runtime_memory_checksum ^= 0x9e3779b97f4a7c15ULL + y;
             return true;
         };
-        if (!add("deuteros.amiga.earth-shuttle.resource-label", 0x78a39, 3, 88, 172, 0, 15))
+        const auto language_word = deuteros_action_button_detail::read(*native_runtime_memory_, 0x1c5da, 2);
+        const bool french = language_word == 0x0d0c, german = language_word == 0x0d22;
+        if (!(french || german || language_word == 0x0c33)) return std::nullopt;
+        if (!add(french ? "deuteros.amiga.earth-shuttle.resource-label-french"
+                        : german ? "deuteros.amiga.earth-shuttle.resource-label-german"
+                                 : "deuteros.amiga.earth-shuttle.resource-label",
+                french ? 0x14aed : german ? 0x173c4 : 0x78a39, 3, 88, 172, 0, 15))
             return std::nullopt;
         for (const unsigned y : {68U, 96U, 124U, 152U})
-            if (!add("deuteros.amiga.production.bay-vacant", 0x77f31, 8, 80, y, 3, 0))
+            if (!add(french ? "deuteros.amiga.production.bay-vacant-french"
+                            : german ? "deuteros.amiga.production.bay-vacant-german"
+                                     : "deuteros.amiga.production.bay-vacant",
+                    french ? 0x13f79 : german ? 0x1680d : 0x77f31, 8, 80, y, 3, 0))
                 return std::nullopt;
         if (deuteros_amiga_callback_hover_text_eon_) {
             const auto& hover = *deuteros_amiga_callback_hover_text_eon_;

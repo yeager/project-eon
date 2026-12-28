@@ -21765,10 +21765,15 @@ The isolated Earth zoom return also projects the $325b8 panel prefix,
 $31b46 resource and numeric drawing, and the English empty-bay panel through
 $20cee. A bounded M68000 comparison with deterministic initial buffers checks
 the complete 32,000-byte display at each of these boundaries. The panel
-installs map $216ec and callback $20d62. The test does not establish a live
-New Shuttle return or other language tables.
+installs map $216ec and callback $20d62. The English live host test returns
+from New Shuttle and accepts Time input. French and German selected
+workspaces have separate source-bound display comparisons, with live input
+remaining unverified.
 
 - Projected display at $20cee SHA-256 `9273d216b4897f180dd1b7f45565ac6eb1f676ef9d4c3ebb9fa35569ff9b4bb1`.
+- French and German projected displays at $20cee SHA-256
+  `1c1b7dc5e6d92803d6df257bc36bb46458b4c60a957ab05068ff0d307caf3e75` and
+  `6eea065011d162f297548dfcac4a2f0a4a4943a767c0fd6242aaa2d41374f25a`.
 
 ### Millennium Atari second Supexec register save
 
