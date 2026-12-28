@@ -21832,3 +21832,15 @@ The source-selected $55 descriptor at $57ae specifies (1,109,0); GX.LIB
 record $27c9a is type 2 with dimensions 72 by 120. The live test checks
 the $5ac1 draw and the $7f64 return. It does not establish a completed
 Research turn or successful colonisation from the loaded state.
+
+A separate live test continues from the loaded save through the Research
+list and F9/INT 1Ch progress. With sound policy 4, the $9dcb list
+selection requires two $d104 video/sound returns. The test checks the
+resulting owned Research progress. The original slot and normal input provide
+the state throughout. A complete campaign remains unverified.
+
+The loaded-hour test reaches the F9 hourly callback at $4fc4 and checks the
+$87d4 fraction update. Slot I's first project is already at 100%, so this
+test establishes the clock arithmetic and preserved completion state. The
+admitted project offsets are restricted to the 23 source-table records at
+$281c, each 0x1c bytes long.

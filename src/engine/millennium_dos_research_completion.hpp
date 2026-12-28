@@ -150,9 +150,12 @@ struct MillenniumDosResearchTimerEntry {
         for (unsigned i = 0; i < count; ++i)
             if (byte(start + i) != game[start - 0x100U + i]) return out;
     const auto lo = byte(0x12fa), hi = byte(0x12fb);
-    if (!lo || !hi || *hi > 1 || (*hi == 1 && *lo) || byte(0x86b4) != 1 || byte(0x86b5) != 0)
+    if (!lo || !hi || byte(0x86b4) != 1 || byte(0x86b5) != 0)
         return out;
     const auto project = static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
+    // $87d4 uses the word offset into the 23 records at $281c.
+    // Zero denotes no project. Reject offsets outside this source table.
+    if (project && ((project - 1U) % 0x1cU || (project - 1U) / 0x1cU >= 23)) return out;
     out.effects = {"millennium-research-clock-first-" + std::to_string(generation)
         + "-" + std::to_string(memory.revision()), true, {}};
     const auto put = [&](unsigned at, MemoryTransferElementWidth width, std::uint16_t value) {

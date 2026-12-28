@@ -1056,7 +1056,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             bool analysis_entered = false, analysis_released = false, analysis_returned = false;
             for (unsigned step = 0; step < 4096 && !analysis_returned; ++step) {
                 const auto sequence = drive();
-                if (loaded_gx55_completed && !std::getenv("EON_TEST_EGA_LOADED_CONTINUE")) return;
+                if (loaded_gx55_completed) return;
                 analysis_entered |= sequence.next_instruction == 0x76e8 && sequence.next_target == 0x7e42;
                 if (analysis_entered && sequence.next_instruction == 0x76e8 && !analysis_released) {
                     mouse.buttons = 0;
@@ -1103,7 +1103,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             bool opened = false, released = false;
             for (unsigned step = 0; step < 4096 && !opened; ++step) {
                 const auto sequence = drive();
-                if (loaded_gx55_completed && !std::getenv("EON_TEST_EGA_LOADED_CONTINUE")) return;
+                if (loaded_gx55_completed) return;
                 if (sequence.next_instruction == 0x76e8 && sequence.next_target == 0x9dcb) {
                     mouse.buttons = 0;
                     ega_runtime.set_millennium_dos_mouse_state(mouse);
@@ -2779,11 +2779,108 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             if (!returned_to_status) throw std::runtime_error("File save slot did not return to status");
             if (missing_slot && (!failure || !error_rectangle || !error_text || !close || !input || !panel_restart))
                 throw std::runtime_error("Missing file slot did not display and dismiss its not-found message: " + slot_trace);
+            if (test_load && loaded && std::getenv("EON_TEST_EGA_ORIGINAL_SAVE_HOUR")) {
+                bool ready = false;
+                for (unsigned step = 0; step < 8192 && !ready; ++step) {
+                    const auto q = drive_map();
+                    ready = q.next_instruction == 0x760f && q.next_target == 0x7610;
+                }
+                if (!ready) throw std::runtime_error("Loaded save did not return to map input");
+                refresh_map();
+                std::optional<eon::MillenniumDosMouseState> time, blank;
+                for (unsigned y = 8; y < 188 && (!time || !blank); ++y)
+                    for (unsigned x = 0; x < 80 && (!time || !blank); ++x) {
+                        if (x * 8U < word(0x07e2).value_or(0) || x * 8U > word(0x07e4).value_or(0xffff)
+                            || y < word(0x07e6).value_or(0) || y > word(0x07e8).value_or(0xffff)) continue;
+                        const auto hit = std::find_if(rectangles.begin(), rectangles.end(),
+                            [&](unsigned r) { return contains(r, x, y); });
+                        const eon::MillenniumDosMouseState point{static_cast<std::uint16_t>(x * 8U),
+                            static_cast<std::uint16_t>(y), 0};
+                        if (hit == rectangles.end()) blank = point;
+                        else if (word(*hit + 6U) == 0x7339) time = point;
+                    }
+                if (!time || !blank) throw std::runtime_error("Loaded save has no reachable Time target");
+                const auto hover_time = [&](eon::MillenniumDosMouseState point, bool selected) {
+                    ega_runtime.set_millennium_dos_mouse_state(point);
+                    for (unsigned step = 0; step < 4096; ++step) {
+                        if (drive_map().next_instruction != 0x760f) continue;
+                        refresh_map();
+                        if (word(0x07da) == point.x / 2U && word(0x07dc) == point.y
+                            && (selected ? word(0x75aa) == 0x7339 : bytes[0x75a9] == 0)) return;
+                    }
+                    throw std::runtime_error("Loaded save Time hover failed selected=" + std::to_string(selected)
+                        + " point=" + std::to_string(point.x) + "," + std::to_string(point.y)
+                        + " cursor=" + std::to_string(word(0x07da).value_or(65535)) + ","
+                        + std::to_string(word(0x07dc).value_or(65535))
+                        + " callback=" + std::to_string(word(0x75aa).value_or(65535))
+                        + " action=" + std::to_string(bytes[0x75a9].value_or(255)));
+                };
+                hover_time(*blank, false); hover_time(*time, true);
+                time->buttons = 1; ega_runtime.set_millennium_dos_mouse_state(*time);
+                bool entered = false, delivered = false;
+                unsigned waits = 0, deliveries = 0;
+                eon::MillenniumDosPostGxSequenceCheckpoint last{};
+                const auto generation = ega_runtime.active_runtime_generation();
+                const auto driver = ega_runtime.millennium_dos_int1c_driver_state();
+                if (!generation || !driver) throw std::runtime_error("Loaded save has no timer driver");
+                if (!driver->bios_initialized) {
+                    const auto init = ega_runtime.initialize_millennium_dos_int1c_bios(generation, 0);
+                    if (!init.accepted) throw std::runtime_error(init.error);
+                }
+                for (unsigned step = 0; step < 32768 && !delivered; ++step) {
+                    const auto q = drive_map();
+                    last = q;
+                    if (q.next_instruction == 0x76e8 && q.next_target == 0x7339) {
+                        entered = true;
+                    }
+                    if (q.next_instruction == 0x73cc) ++waits;
+                    if (entered && q.next_instruction == 0x73cc && q.next_target == 0x7bcb
+                        && q.map_function_nine) {
+                        const auto tick = ega_runtime.deliver_millennium_dos_int1c(generation, ++total_delivery);
+                        if (!tick.accepted) throw std::runtime_error(tick.error);
+                        ++deliveries;
+                        if (tick.callback && tick.callback != 0x4fc4)
+                            throw std::runtime_error("Loaded save dispatched an unexpected Time callback");
+                        delivered = tick.callback == 0x4fc4;
+                    }
+                    if (delivered && q.next_instruction == 0x73d2) {
+                        time->buttons = 0; ega_runtime.set_millennium_dos_mouse_state(*time);
+                    }
+                }
+                if (!delivered) throw std::runtime_error("Loaded save did not deliver an hour tick entered="
+                    + std::to_string(entered) + " waits=" + std::to_string(waits)
+                    + " deliveries=" + std::to_string(deliveries) + " ip=" + std::to_string(last.next_instruction)
+                    + " target=" + std::to_string(last.next_target) + " f9=" + std::to_string(last.map_function_nine));
+                refresh_map();
+                const auto project = word(0x12fa);
+                if (!project || *project < 1 || (*project - 1U) % 0x1cU
+                    || (*project - 1U) / 0x1cU >= 23) throw std::runtime_error("Loaded project offset differs");
+                const unsigned record = 0x281bU + *project;
+                const auto progress = bytes[record + 7U], flags = bytes[record + 1U];
+                const auto rate = bytes[record + 0x18U], fraction = bytes[record + 0x19U];
+                if (!progress || !flags || !rate || !fraction)
+                    throw std::runtime_error("Loaded project lacks an ordinary clock step");
+                const unsigned sum = (*progress && !(*flags & 0x40U) ? *rate : 0U) + *fraction;
+                if (*progress == 99 && sum > 255U)
+                    throw std::runtime_error("Loaded project requires completion sound service");
+                bool advanced = false;
+                for (unsigned step = 0; step < 4096 && !advanced; ++step) {
+                    const auto q = drive_map();
+                    advanced = q.research_timer_phase == 2 && q.next_instruction == 0x8846;
+                }
+                if (!advanced) throw std::runtime_error("Loaded project did not complete its clock step");
+                refresh_map();
+                if (bytes[record + 0x19U] != static_cast<std::uint8_t>(sum)
+                    || bytes[record + 7U] != static_cast<std::uint8_t>(*progress + (*progress < 100 && sum > 255U ? 1U : 0U)))
+                    throw std::runtime_error("Loaded project clock differs from source arithmetic");
+                std::clog << "Loaded original slot I completed a real Research clock step\n";
+                return;
+            }
             if (test_load && loaded && std::getenv("EON_TEST_EGA_LOADED_RESEARCH")) {
                 refresh_map();
                 if (word(0x130a) != 33 || word(0x130c) != 229)
                     throw std::runtime_error("Reference load did not restore the owned resource stock");
-                run_research(std::getenv("EON_TEST_EGA_LOADED_CONTINUE") == nullptr);
+                run_research(true);
                 return;
             }
             if (round_trip && pass < 2) {

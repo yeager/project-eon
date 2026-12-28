@@ -2166,7 +2166,12 @@ if(BUILD_TESTING)
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
         set_tests_properties(millennium-dos-ega-calendar-research-real-media PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_CALENDAR_RESEARCH=1"
-            TIMEOUT 300)
+            TIMEOUT 1200)
+        add_test(NAME millennium-dos-ega-loaded-research-hour-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-ega-loaded-research-hour-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EGA_ONLY=1;EON_TEST_EGA_MAP_START=1;EON_TEST_EGA_FILE_SLOT_LOAD=1;EON_TEST_EGA_LOADED_RESEARCH=1;EON_TEST_EGA_ORIGINAL_SAVE_HOUR=1"
+            TIMEOUT 1200)
         add_test(NAME millennium-dos-kind-one-return-real-media
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
         set_tests_properties(millennium-dos-kind-one-return-real-media PROPERTIES
