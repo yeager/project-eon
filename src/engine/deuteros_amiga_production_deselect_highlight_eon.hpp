@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/deuteros_amiga_production_native_hit_eon.hpp"
+#include "engine/deuteros_amiga_research_shuttle_names_eon.hpp"
 
 namespace eon {
 
@@ -22,12 +23,14 @@ advance_deuteros_amiga_production_deselect_highlight(const DeuterosAmigaProducti
     DeuterosAmigaProductionDeselectHighlightEon out;
     const auto fail = [&out](std::string error) { out.error = std::move(error); return out; };
     const bool german = read(memory, 0x1c5da, 2) == 0x0d22;
-    const bool project = hit.index == 35 && (hit.identity == 0x55 || hit.identity == 0x56)
+    const bool project = hit.index == 35 && hit.identity >= 0x53 && hit.identity <= 0x56
         && hit.action_target == 0x24e62;
+    const bool shuttle = project && hit.identity <= 0x54;
+    const auto shuttle_spec = deuteros_research_shuttle_name(hit.identity == 0x53 ? 3U : 4U, german, false);
     const bool orbital = project && hit.identity == 0x56;
-    const auto source = project ? (orbital ? (german ? 0x1cbc2U : 0x1cb5bU)
+    const auto source = shuttle ? shuttle_spec.address : project ? (orbital ? (german ? 0x1cbc2U : 0x1cb5bU)
                                          : (german ? 0x1cba4U : 0x1cb44U)) : (german ? 0x1d1b2U : 0x1d0c3U);
-    const auto size = project ? (orbital ? (german ? 24U : 23U) : (german ? 29U : 22U)) : (german ? 24U : 16U);
+    const auto size = shuttle ? shuttle_spec.size : project ? (orbital ? (german ? 24U : 23U) : (german ? 29U : 22U)) : (german ? 24U : 16U);
     if (!hit.accepted || hit.original_execution_observed || !hit.generation || hit.generation != graphics.generation
         || !hit.host_event_count || !hit.selector_changed
         || (!project && (hit.identity != 173 || hit.index != 60 || hit.action_target != 0x25074))
@@ -45,7 +48,7 @@ advance_deuteros_amiga_production_deselect_highlight(const DeuterosAmigaProducti
         || !matches(memory, 0x1c5dc, 2, german
             ? "c5935935552375e4ef684c88fb65a4d3b33b9fb3e7b4e5899bd1b4b01b2a135f"
             : "d0c112dd7bb8ea30c1b1850f5f9df91d5b81fcad9c053937dd283dcdd1ced464")
-        || !matches(memory, source, size + 1U, project
+        || !matches(memory, source, size + 1U, shuttle ? shuttle_spec.hash : project
             ? (orbital ? (german ? "20532030e4b47d7fdec97ab54839fb734345b3828551b912f862bd4ac483903f"
                                  : "e5ba195083a1834c2389dbdf5ebe20f8c87e54dd071a99781355eec2eb4f6a4d")
                        : (german ? "8e51f1a1f7f3f7bf66b8675f83e9f613f62066496a44d5458de30dbe52e176da"
@@ -58,7 +61,10 @@ advance_deuteros_amiga_production_deselect_highlight(const DeuterosAmigaProducti
         return fail("Production deselect highlight lacks its owned selection or source");
     const auto column = read(memory, 0x1c7c4, 1), line = read(memory, 0x1c7c5, 1);
     const auto flags = read(memory, 0x3f7be, 2);
-    const auto row = memory.read_linear_range(0x3fb96, 14), label = memory.read_linear_range(source, size);
+    const auto row = memory.read_linear_range(0x3fb96, 14), raw_label = memory.read_linear_range(source, size);
+    const auto label = shuttle ? deuteros_research_shuttle_glyphs(shuttle_spec, !german,
+        hit.identity - 0x50U, memory)
+        : raw_label ? std::optional<std::string>{std::string(raw_label->begin(), raw_label->end())} : std::nullopt;
     const auto font = memory.read_linear_range(0x1f46e, 0x2f8);
     const auto fg = memory.read_linear_range(0x1f964, 8), bg = memory.read_linear_range(0x1f8ec, 8);
     if (!column || !line || !flags || !row || ((*row)[0] & 0x80U) || !label || !font || !fg || !bg
@@ -79,23 +85,25 @@ advance_deuteros_amiga_production_deselect_highlight(const DeuterosAmigaProducti
     for (unsigned i = 0; i < row->size(); ++i) add(0x3f7deU + i, W::byte, (*row)[i]);
     add(0x1f98c, W::byte, 0); add(0x1f970, W::longword, 0x1f8ec); add(0x1f96c, W::longword, 0x1f964);
     for (unsigned x = 0; x < 30; ++x) {
-        if (x < label->size() && ((*label)[x] < 0x20U || (*label)[x] > 0x7eU))
+        if (x < label->size() && (static_cast<unsigned char>((*label)[x]) < 0x20U || static_cast<unsigned char>((*label)[x]) > 0x7eU))
             return fail("Production highlight glyph differs");
         for (unsigned y = 0; y < 8; ++y) for (unsigned p = 0; p < 4; ++p) {
             const auto at = cursor + x + y * 0x28U + p * 0x1f40U;
             if (!memory.read_linear_range(at, 1)) return fail("Production highlight pixels are unowned");
-            const auto bits = x < label->size() ? (*font)[((*label)[x] - 0x20U) * 8U + y] : 0U;
+            const auto bits = x < label->size() ? (*font)[(static_cast<unsigned char>((*label)[x]) - 0x20U) * 8U + y] : 0U;
             add(at, W::byte, static_cast<std::uint32_t>(((*bg)[p * 2U + 1U] & ~bits) | ((*fg)[p * 2U + 1U] & bits)));
         }
     }
-    add(0x1f974, W::longword, cursor + size);
+    const auto cursor_after = cursor + static_cast<std::uint32_t>(label->size());
+    add(0x1f974, W::longword, cursor_after);
     const auto applied = memory.apply(effects);
     if (!applied.accepted) return fail(applied.error);
     out.generation = hit.generation; out.host_event_count = hit.host_event_count;
-    out.cursor = cursor; out.cursor_after = cursor + size;
-    out.source_offset = project ? (orbital ? (german ? 0x163c0U : 0x77b5bU) : (german ? 0x163a2U : 0x77b44U))
+    out.cursor = cursor; out.cursor_after = cursor_after;
+    out.source_offset = shuttle ? (german ? source - 0x6802U : source + 0x5b000U)
+        : project ? (orbital ? (german ? 0x163c0U : 0x77b5bU) : (german ? 0x163a2U : 0x77b44U))
                                : (german ? 0x169b0U : 0x780c3U);
-    out.text_key = orbital ? (german ? "deuteros.amiga.research.orbital-factory-section-german"
+    out.text_key = shuttle ? shuttle_spec.key : orbital ? (german ? "deuteros.amiga.research.orbital-factory-section-german"
                                     : "deuteros.amiga.research.orbital-factory-section")
         : project ? (german ? "deuteros.amiga.research.hydrogen-methanol-fuel-german"
                                     : "deuteros.amiga.research.hydrogen-methanol-fuel")

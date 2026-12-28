@@ -60,7 +60,7 @@ advance_deuteros_amiga_production_native_hit(
         const auto progress = project && *project && *project <= 32
             ? read(memory, 0x19e56U + (*project - 1U) * 0x28U, 1) : std::nullopt;
         if (!project || !identity || !progress || *progress < 100 || *identity != *project
-            || (*project != 5 && *project != 6) || read(memory, 0x2133c, 4) != 0x24e62
+            || *project < 3 || *project > 6 || read(memory, 0x2133c, 4) != 0x24e62
             || read(memory, 0x4190a + *project, 1) != *project)
             return fail("Production grid cell is outside the admitted completed project: cell=" + std::to_string(cell)
                 + " project=" + std::to_string(project.value_or(0xffffU))

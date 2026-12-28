@@ -3,6 +3,7 @@
 #include "engine/millennium_dos_post_gx_table_call_eon.hpp"
 #include "engine/millennium_dos_int93_text_session.hpp"
 #include "engine/millennium_dos_f4_selected_text.hpp"
+#include "engine/millennium_dos_mcga_analysis_text.hpp"
 #include "engine/millennium_dos_f4_label_presentation.hpp"
 #include "engine/millennium_dos_virtual_vga_eon_compatibility.hpp"
 #include "data/sha256.hpp"
@@ -27,7 +28,7 @@ struct MillenniumDosAnalysisShortPlan {
 // The diagram branch and unowned data remain explicit boundaries.
 [[nodiscard]] inline MillenniumDosAnalysisShortPlan plan_millennium_dos_analysis_short(
     std::span<const std::uint8_t> game, std::span<const std::uint8_t> bank,
-    const NativeRuntimeMemory& memory, std::uint16_t segment, std::uint16_t instruction) {
+    const NativeRuntimeMemory& memory, std::uint16_t segment, std::uint16_t instruction, bool mcga = false) {
     MillenniumDosAnalysisShortPlan out;
     out.error = "Analysis requires the owned $7e56 caller and English bank";
     if (!segment || instruction != 0x7e56 || game.size() != 54391
@@ -48,7 +49,7 @@ struct MillenniumDosAnalysisShortPlan {
         for (unsigned i = 0; i < count; ++i)
             if (byte(segment, start + i) != game[start - 0x100U + i]) return out;
     const auto record = word(segment, 0xda20), bank_segment = word(segment, 0x0116);
-    if (record != 0x12cc || !bank_segment || !*bank_segment || byte(segment, 0xda05) != 4) return out;
+    if (record != 0x12cc || !bank_segment || !*bank_segment || byte(segment, 0xda05) != (mcga ? 1 : 4)) return out;
     const auto index = word(segment, *record + 0x2eU);
     if (!index) { out.error = "Analysis record field is not owned"; return out; }
     const auto add_bank = [&](std::uint16_t id) {
@@ -250,6 +251,7 @@ struct MillenniumDosAnalysisStep {
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
         || !prior.map_analysis_panel || !prior.map_navigation) return out;
     auto next = prior;
+    const bool mcga = vga.function_zero_complete && vga.current_mode == 0x13 && !vga.original_bios_observed;
     const auto put = [&](std::uint16_t at, MemoryTransferElementWidth width, std::uint16_t value) {
         r.effects.effects.push_back({r.effects.effects.size() + 1U,
             {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, at}, width,
@@ -260,7 +262,7 @@ struct MillenniumDosAnalysisStep {
     };
     r.effects = {"millennium-analysis-step-" + std::to_string(memory.revision()), true, {}};
     if (!prior.analysis_phase && prior.next_instruction == 0x7e56 && !prior.next_target) {
-        const auto plan = plan_millennium_dos_analysis_short(game, bank, memory, prior.game_segment, 0x7e56);
+        const auto plan = plan_millennium_dos_analysis_short(game, bank, memory, prior.game_segment, 0x7e56, mcga);
         if (!plan.accepted) { r.error = plan.error; return out; }
         next.analysis_short = plan.calls.size() == 6;
         const unsigned n = next.analysis_short ? 2U : 1U;
@@ -277,18 +279,32 @@ struct MillenniumDosAnalysisStep {
         finish(); return out;
     }
     if (prior.analysis_phase == 1 && prior.next_instruction == 0x7e5c && prior.next_target == 0x073c) {
+        const auto mcga_step = mcga ? step_millennium_dos_mcga_analysis_text(game,driver,memory,vga,
+            prior.game_segment,driver_segment,3,0x0c10) : MillenniumDosMcgaAnalysisTextStep{};
+        if (mcga) {
+            if (!mcga_step.accepted) { r.error=mcga_step.error; return out; }
+            r.effects=mcga_step.effects;
+        } else {
         const auto step = position_millennium_dos_f4_selected_text(game, driver, memory,
             prior.game_segment, driver_segment, 0x0c10, true);
         if (!step.accepted) { r.error = step.error; return out; }
         r.effects = step.effects;
+        }
         next.analysis_phase = 2; next.next_instruction = 0x7e61; next.next_target = 0x06cf;
     } else if ((prior.analysis_phase == 2 && prior.next_instruction == 0x7e61 && prior.next_target == 0x06cf)
         || (prior.analysis_phase == 3 && prior.next_instruction == 0x7e66 && prior.next_target == 0x06c3)) {
         const bool background = prior.analysis_phase == 2;
+        if (mcga) {
+            const auto step=step_millennium_dos_mcga_analysis_text(game,driver,memory,vga,
+                prior.game_segment,driver_segment,background ? 5 : 4,background ? 0x32 : 0);
+            if (!step.accepted) { r.error=step.error; return out; }
+            r.effects=step.effects;
+        } else {
         const auto step = set_millennium_dos_analysis_color(game, driver, memory, prior.game_segment,
             driver_segment, background, background ? 0x32 : 0);
         if (!step.accepted) { r.error = step.error; return out; }
         r.effects = step.effects;
+        }
         if (background) {
             next.analysis_phase = 3; next.next_instruction = 0x7e66; next.next_target = 0x06c3;
         } else {
@@ -310,13 +326,59 @@ struct MillenniumDosAnalysisStep {
             const auto hi = memory.read_dos_owned_byte(prior.helper_segment, static_cast<std::uint16_t>(prior.helper_offset + 2U));
             if (!lo || !hi) return out;
             const auto pos = static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
+            if (mcga) {
+                const auto step=step_millennium_dos_mcga_analysis_text(game,driver,memory,vga,
+                    prior.game_segment,driver_segment,3,pos);
+                if (!step.accepted) { r.error=step.error; return out; }
+                r.effects=step.effects;
+            } else {
             const auto step = position_millennium_dos_f4_selected_text(game, driver, memory,
                 prior.game_segment, driver_segment, pos, true);
             if (!step.accepted) { r.error = step.error; return out; }
-            r.effects = step.effects; next.helper_offset += 3;
+            r.effects = step.effects;
+            }
+            next.helper_offset += 3;
         } else if (*op == 0x0d) {
             ++next.helper_offset; // $077e returns immediately for control characters.
         } else {
+            if (mcga) {
+                if (*op>=0x20 && !prior.analysis_drawn[n]) {
+                    const auto color=memory.read_dos_owned_byte(driver_segment,0x24);
+                    if (!color || *color>15) { r.error="MCGA analysis label colour is outside presentation"; return out; }
+                    next.analysis_color[n]=*color;
+                    const unsigned width=prior.analysis_indices[n]==0xbf ? 64U
+                        : prior.analysis_indices[n]==0x43 ? 112U
+                        : prior.analysis_indices[n]==0x45 ? 160U
+                        : prior.analysis_indices[n]==0x47 ? 144U : 208U;
+                    const unsigned y=prior.analysis_indices[n]==0xd5 ? 104U : 96U;
+                    std::vector<std::uint8_t> pixels;
+                    pixels.reserve(width*8U);
+                    for(unsigned row=0;row<8;++row) for(unsigned x=0;x<width/2U;++x) {
+                        const auto pixel=memory.read_dos_owned_byte(0xa000,
+                            static_cast<std::uint16_t>((y+row)*320U+128U+x));
+                        if (!pixel) { pixels.clear(); break; }
+                        pixels.push_back(*pixel); pixels.push_back(*pixel);
+                    }
+                    if(pixels.size()==width*8U) next.analysis_background[n]=std::move(pixels);
+                }
+                const auto step=step_millennium_dos_mcga_analysis_bank(game,bank,driver,memory,vga,
+                    prior.game_segment,prior.helper_segment,driver_segment,prior.analysis_indices[n],prior.helper_offset);
+                if (!step.accepted) { r.error=step.error; return out; }
+                r.effects=step.effects; next.helper_offset=step.next_offset;
+                if (*op>=0x20) ++next.analysis_drawn[n];
+                if (step.complete) {
+                    put(0x05ca,MemoryTransferElementWidth::word,step.next_offset);
+                    put(0x05cc,MemoryTransferElementWidth::word,prior.helper_segment);
+                    if (!n && prior.analysis_short) {
+                        next.analysis_phase=5; next.next_instruction=0x7e9d; next.next_target=0x068a;
+                    } else if (prior.analysis_short) {
+                        next.analysis_phase=6; next.next_instruction=0x0700; next.next_target=0;
+                    } else {
+                        next.analysis_phase=8; next.next_instruction=0x7f6a; next.next_target=0;
+                    }
+                }
+                finish(); return out;
+            }
             if (*op >= 0x20 && !prior.analysis_drawn[n]) {
                 const auto lo = memory.read_dos_owned_byte(driver_segment, 0x0688);
                 const auto hi = memory.read_dos_owned_byte(driver_segment, 0x0689);
@@ -383,10 +445,17 @@ struct MillenniumDosAnalysisStep {
         && prior.next_instruction == 0x0700 && !prior.next_target && prior.analysis_short) {
         const auto digits = plan_millennium_dos_analysis_digits(memory, prior.game_segment, prior.analysis_value);
         if (!digits.accepted) return out;
+        if (mcga) {
+            const auto step=step_millennium_dos_mcga_analysis_text(game,driver,memory,vga,
+                prior.game_segment,driver_segment,2,digits.glyphs[prior.analysis_phase-6U]);
+            if (!step.accepted) { r.error=step.error; return out; }
+            r.effects=step.effects;
+        } else {
         const auto step = draw_millennium_dos_analysis_digit(game, driver, memory, vga, prior.game_segment,
             driver_segment, digits.glyphs[prior.analysis_phase - 6U]);
         if (!step.accepted) { r.error = step.error; return out; }
         r.effects = step.effects; out.ports = step.ports;
+        }
         if (prior.analysis_phase == 6) {
             put(0x06db, MemoryTransferElementWidth::byte, 0);
             next.analysis_phase = 7;

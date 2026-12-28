@@ -4,14 +4,14 @@
 
 namespace eon {
 
-// $2277a calls $41962 on each grid motion. Completed projects 5 and 6
+// $2277a calls $41962 on each grid motion. Completed projects 3–6
 // overlay their descriptors on the common $803c scratch rectangle.
 [[nodiscard]] inline bool draw_deuteros_amiga_production_order_grid(
     const DeuterosAmigaProductionNativeHitEon& hit,
     const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
     using namespace deuteros_action_button_detail;
-    const bool orbital = hit.identity == 0x56;
-    if (!hit.accepted || hit.original_execution_observed || hit.index != 35 || (!orbital && hit.identity != 0x55)
+    if (!hit.accepted || hit.original_execution_observed || hit.index != 35
+        || hit.identity < 0x53 || hit.identity > 0x56
         || hit.generation != graphics.generation || !hit.host_event_count
         || graphics.display_byte_count != 0x7d00 || read(memory, 0x410d8, 4) != graphics.display_base
         || read(memory, 0x420f6, 4) != 0x2ac90
@@ -68,16 +68,24 @@ namespace eon {
     };
     auto base = decode(0x6c762, 743, 46, "7196d081d404ecc75c09aaf1637325f62f4f8ecdfd9d7bb10f28870c6b8ba315",
         "2ca0365fd1410fcbec3543424786dd93e91eed56332bb47247f24ddd0094f7f6");
-    const auto overlay = orbital
-        ? decode(0x6cf8a, 218, 27, "11ea906a9f8b39d5f5d7395f86e3852b7f27eb956e137e50f076af2896997e57",
+    const unsigned project = hit.identity - 0x50U;
+    const unsigned rows = project == 3 ? 32U : project == 4 ? 37U : project == 5 ? 31U : 27U;
+    const auto overlay = project == 3
+        ? decode(0x6cc24, 318, rows, "8ec96b8cea91b1ce191e01f3c2c627514b92b6b5c8ba7b7d59f5adc53f560d5a",
+            "0eaff2fedb5613c3609548d605ed1823aaa4802e6e821fe4d5ba3a522fe3e86c")
+        : project == 4
+        ? decode(0x6cd62, 412, rows, "6e05db96d89e6fc0a64f860ec6326f4dca6ee0398e92f7a0b00bbcdc090d62fd",
+            "13371500a33bbd3243e649b110f9e1afe45df625ec1075e917c9a0adff3f7723")
+        : project == 6
+        ? decode(0x6cf8a, 218, rows, "11ea906a9f8b39d5f5d7395f86e3852b7f27eb956e137e50f076af2896997e57",
             "b392be844bf9a26d96a814f41d22f8d420ce50ebd598a9b27a440e3662d4112a")
-        : decode(0x6cefe, 140, 31, "202b95898f8115371d68bd04678219b76a2a9001b25f4828108877b8a708906c",
+        : decode(0x6cefe, 140, rows, "202b95898f8115371d68bd04678219b76a2a9001b25f4828108877b8a708906c",
             "2d5e238bdc51b3ce9b5beb03bede358bc0f48348d314918f5f27fe372928a4a1");
     if (!base || !overlay) return false;
     for (unsigned plane = 0; plane < 4; ++plane)
-        for (unsigned row = 0; row < (orbital ? 27U : 31U); ++row)
+        for (unsigned row = 0; row < rows; ++row)
             for (unsigned col = 0; col < 6; ++col)
-                (*base)[plane * 46U * 6U + row * 6U + col] = (*overlay)[plane * (orbital ? 27U : 31U) * 6U + row * 6U + col];
+                (*base)[plane * 46U * 6U + row * 6U + col] = (*overlay)[plane * rows * 6U + row * 6U + col];
     NativeRuntimeEffectBatch effects{"deuteros-production-grid-" + std::to_string(hit.generation)
         + "-" + std::to_string(hit.host_event_count), true, {}};
     using W = MemoryTransferElementWidth;
@@ -85,9 +93,9 @@ namespace eon {
         effects.effects.push_back({effects.effects.size() + 1U,
             {NativeRuntimeAddressSpace::linear, std::nullopt, at}, width, NativeRuntimeByteOrder::big_endian, value});
     };
-    add(0x415f0, W::word, orbital ? 0x8053U : 0x8052U);
-    add(0x410c8, W::word, 12); add(0x410ca, W::word, orbital ? 0x801bU : 0x801fU);
-    add(0x410cc, W::word, 3); add(0x410ce, W::word, orbital ? 27U : 31U);
+    add(0x415f0, W::word, 0x804dU + project);
+    add(0x410c8, W::word, 12); add(0x410ca, W::word, 0x8000U + rows);
+    add(0x410cc, W::word, 3); add(0x410ce, W::word, rows);
     for (unsigned plane = 0; plane < 4; ++plane)
         for (unsigned row = 0; row < 46; ++row)
             for (unsigned col = 0; col < 6; ++col) {

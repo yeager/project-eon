@@ -287,6 +287,9 @@ struct MillenniumDosVirtualVgaEonCheckpoint;
     std::uint16_t driver_segment, const MillenniumDosVirtualVgaEonCheckpoint& vga);
 
 struct MillenniumDosPostGxFinalVideoReturnCheckpoint;
+[[nodiscard]] MillenniumDosPostGxSequenceResult resume_millennium_dos_mcga_analysis(
+    std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& sequence,
+    const MillenniumDosPostGxFinalVideoReturnCheckpoint& returned, const NativeRuntimeMemory& memory);
 [[nodiscard]] MillenniumDosPostGxSequenceResult begin_millennium_dos_status_panel_initialization(
     std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& sequence,
     const NativeRuntimeMemory& memory);

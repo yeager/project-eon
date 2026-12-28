@@ -12927,9 +12927,13 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             if (!millennium_dos_post_gx_mcga_startup_frame_
                                 && process->post_gx_changed_video_return && process->post_gx_changed_dispatch
                                 && process->post_gx_sequence
-                                && process->post_gx_sequence->next_instruction == 0x774d
+                                && ((process->post_gx_sequence->next_instruction == 0x774d
                                 && process->post_gx_sequence->next_target == 0x5b1f
-                                && process->post_gx_changed_dispatch->prior_ax == 3) {
+                                && process->post_gx_changed_dispatch->prior_ax == 3)
+                                || (process->post_gx_sequence->map_analysis_panel
+                                    && process->post_gx_sequence->next_instruction == 0x7e53
+                                    && process->post_gx_sequence->next_target == 0x5b1f
+                                    && process->post_gx_changed_dispatch->prior_ax == 1))) {
                                 const auto& changed=*process->post_gx_changed_video_return;
                                 if (changed.generation != resumed.checkpoint.generation
                                     || changed.game_segment != resumed.checkpoint.game_segment
@@ -13095,6 +13099,17 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }
                             *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_analysis_panel
+                            && process->post_gx_sequence->next_instruction == 0x7e53
+                            && process->post_gx_final_video_return
+                            && process->post_gx_final_video_return->returned_ax == 0x100) {
+                            const auto resumed = resume_millennium_dos_mcga_analysis(*game,
+                                *process->post_gx_sequence, *process->post_gx_final_video_return, *native_runtime_memory_);
+                            if (!resumed.accepted) { result.error = resumed.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(resumed.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_analysis_panel
@@ -34700,7 +34715,9 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
                              std::uint32_t source, std::string_view key) {
             if (generation != graphics.generation || pos < graphics.display_base) return false;
             const auto token = std::ranges::find(admitted, key, &AdmittedGameText::id);
-            if (token == admitted.end() || token->source_offset != source || token->source_size != size) return false;
+            const auto source_size = key == "deuteros.amiga.research.shuttle-chassis" ? 6U
+                : key == "deuteros.amiga.research.shuttle-drive-unit" ? 13U : size;
+            if (token == admitted.end() || token->source_offset != source || token->source_size != source_size) return false;
             LocalizedGameText localized;
             try { localized = localize_admitted_game_text(Game::deuteros, Platform::amiga, *token, language, translator); }
             catch (const std::runtime_error&) { return false; }

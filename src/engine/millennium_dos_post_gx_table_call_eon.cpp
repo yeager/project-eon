@@ -2340,6 +2340,41 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_map_local_navigation(
     return result;
 }
 
+MillenniumDosPostGxSequenceResult resume_millennium_dos_mcga_analysis(
+    const std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& sequence,
+    const MillenniumDosPostGxFinalVideoReturnCheckpoint& returned, const NativeRuntimeMemory& memory) {
+    MillenniumDosPostGxSequenceResult result;
+    result.error = "MCGA analysis return lacks its owned video caller";
+    if (!sequence.generation || !sequence.game_segment || !sequence.eon_owned
+        || sequence.original_execution_observed || !sequence.map_analysis_panel || !sequence.map_navigation
+        || sequence.next_instruction != 0x7e53 || sequence.next_target != 0x5b1f || sequence.ax != 0x0e
+        || returned.generation != sequence.generation || returned.game_segment != sequence.game_segment
+        || !returned.driver_segment || !returned.eon_owned || returned.original_interrupt_observed
+        || returned.driver_boundary || returned.returned_ax != 0x100 || returned.next_address != 0xd52b
+        || game.size() != 54391 || to_hex(sha256(game))
+            != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return result;
+    for (const auto& [start, size] : {std::pair{0x7e53U, 9U}, {0x5b82U, 0x13U}, {0x55b0U + 6U * 14U, 6U}})
+        for (unsigned i = 0; i < size; ++i)
+            if (memory.read_dos_owned_byte(sequence.game_segment, static_cast<std::uint16_t>(start + i))
+                != game[start - 0x100U + i]) return result;
+    const auto word = [&](std::uint16_t at) -> std::optional<std::uint16_t> {
+        const auto lo=memory.read_dos_owned_byte(sequence.game_segment, at);
+        const auto hi=memory.read_dos_owned_byte(sequence.game_segment, static_cast<std::uint16_t>(at+1U));
+        if (!lo || !hi) return std::nullopt;
+        return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi)<<8U));
+    };
+    // $5b85 overwrites AX, then $5b88 compares the selected video word.
+    // A changed word enters $d52c and needs a separate MCGA call frame.
+    if (word(0x4109) != 1 || word(0x55ac) != word(0x4109)) return result;
+    result.checkpoint = sequence;
+    result.checkpoint.next_instruction = 0x7e56;
+    result.checkpoint.next_target = 0;
+    result.checkpoint.ax = 1;
+    result.accepted = true;
+    result.error.clear();
+    return result;
+}
+
 MillenniumDosPostGxSequenceResult resume_millennium_dos_post_gx_sequence(
     const std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& sequence,
     const MillenniumDosPostGxEgaReturnCheckpoint& returned, const NativeRuntimeMemory& memory,
@@ -3974,7 +4009,7 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
     if (pointer_move) {
         const auto pointer_x = word(0x07de), pointer_y = word(0x07e0);
         const auto visible = byte(0x07d8);
-        if (!pointer_x || !pointer_y || !visible || *visible > 1 || (mcga && !*visible)) return result;
+        if (!pointer_x || !pointer_y || !visible || *visible > 1) return result;
         x = *pointer_x;
         y = *pointer_y;
     }
@@ -4022,6 +4057,7 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
     }
     const unsigned half_x = x >> 1U;
     if (mcga) {
+        const bool hidden_pointer_move = pointer_move && byte(0x07d8) == 0;
         const auto dest = y * 320U + half_x;
         if (dest + 15U * 320U + 7U > 0xffffU) return result;
         std::map<NativeRuntimeLocation, std::uint8_t> pixels;
@@ -4040,7 +4076,7 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
             return found == pixels.end() ? memory.read_dos_owned_byte(0xa000, static_cast<std::uint16_t>(offset))
                                          : std::optional<std::uint8_t>{found->second};
         };
-        if (move || pointer_move) {
+        if (move || (pointer_move && !hidden_pointer_move)) {
             const auto old_x = word(0x07da), old_y = word(0x07dc);
             if (!old_x || !old_y) return result;
             const unsigned old = *old_y * 320U + *old_x;
@@ -4061,7 +4097,10 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
                     MemoryTransferElementWidth::byte, *old);
                 pixels[screen(offset)] = *ink ? *ink : *old;
             }
-        for (const auto& [loc, value] : pixels) store(loc, MemoryTransferElementWidth::byte, value);
+        // $0ecd calls $0be7 twice. A hidden cursor is drawn and then
+        // restored at the new position. Only the saved background survives.
+        if (!hidden_pointer_move)
+            for (const auto& [loc, value] : pixels) store(loc, MemoryTransferElementWidth::byte, value);
         const auto dos_word = [&](unsigned offset, unsigned value) {
             store({NativeRuntimeAddressSpace::dos_segmented, cs, offset}, MemoryTransferElementWidth::word,
                 static_cast<std::uint16_t>(value));
@@ -4069,7 +4108,8 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
         if (repeat) dos_word(0x09f0, *repeat);
         dos_word(0x07de, x); dos_word(0x07e0, y);
         dos_word(0x07da, half_x); dos_word(0x07dc, y); dos_word(0x07d6, 0x08ea);
-        store({NativeRuntimeAddressSpace::dos_segmented, cs, 0x07d8}, MemoryTransferElementWidth::byte, 1);
+        store({NativeRuntimeAddressSpace::dos_segmented, cs, 0x07d8}, MemoryTransferElementWidth::byte,
+            hidden_pointer_move ? 0 : 1);
         store({NativeRuntimeAddressSpace::dos_segmented, cs, 0x07d9}, MemoryTransferElementWidth::byte, 1);
         result.checkpoint = sequence;
         if (show) show_return(result.checkpoint);

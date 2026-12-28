@@ -22,7 +22,7 @@ __declspec(noinline)
 __attribute__((noinline))
 #endif
 static void check_millennium_dos_mcga_map_live(
-    const std::filesystem::path& root, bool verify_moon_dac = false) {
+    const std::filesystem::path& root, bool verify_moon_dac = false, bool verify_research = false) {
     using namespace eon;
     const auto releases=find_release_archives(root);
     const auto release=std::ranges::find_if(releases,[](const auto& r) {
@@ -48,6 +48,7 @@ static void check_millennium_dos_mcga_map_live(
     const auto restore=runtime.advance_millennium_dos_title_keyboard_vector_restore();
     if (!restore.accepted) throw std::runtime_error(restore.error);
     std::uint64_t retrace_tick=11;
+    bool hidden_cursor_move=false;
     unsigned dac_updates=0;
     bool moon_status_drawn=false;
     const auto drive=[&]() {
@@ -56,6 +57,27 @@ static void check_millennium_dos_mcga_map_live(
             assert(samples);
         }
         const auto before=runtime.millennium_dos_native_process_checkpoint();
+        if (verify_research && before && before->post_gx_sequence
+            && before->post_gx_sequence->next_instruction==0x0ecd) {
+            const auto segment=before->post_gx_sequence->game_segment;
+            const auto cursor_visible=[&]() -> std::optional<unsigned> {
+                const auto memory=runtime.native_runtime_memory_checkpoint(); assert(memory);
+                for (const auto& cell:memory->initialized_bytes)
+                    if (cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented
+                        && cell.location.segment==segment && cell.location.offset==0x07d8) return cell.value;
+                return std::nullopt;
+            };
+            const bool hidden=cursor_visible()==0;
+            const auto step=runtime.drive_active_native_session(1);
+            if (!step.accepted() || !step.error.empty()) throw std::runtime_error(step.error);
+            if (hidden) {
+                assert(cursor_visible()==0);
+                const auto after=runtime.millennium_dos_native_process_checkpoint();
+                assert(after && after->post_gx_sequence && after->post_gx_sequence->next_instruction==0xd3d2);
+                hidden_cursor_move=true;
+            }
+            return;
+        }
         if (before && before->post_gx_sequence
             && before->post_gx_sequence->next_instruction==0x7750
             && before->post_gx_sequence->next_target==0x7d60)
@@ -142,6 +164,106 @@ static void check_millennium_dos_mcga_map_live(
         return a+7<bytes.size() && bytes[a] && bytes[a+1] && bytes[a+2] && bytes[a+3]
             && x>=*bytes[a] && x<*bytes[a+1] && y>=*bytes[a+2] && y<*bytes[a+3];
     };
+    if (verify_research) {
+        const auto refresh=[&]() {
+            const auto m=runtime.native_runtime_memory_checkpoint(); assert(m);
+            bytes.fill(std::nullopt);
+            for(const auto& c:m->initialized_bytes)
+                if(c.location.address_space==NativeRuntimeAddressSpace::dos_segmented && c.location.segment==cs
+                    && c.location.offset<bytes.size()) bytes[c.location.offset]=c.value;
+            rects.clear();
+            const auto add=[&](unsigned base,unsigned count) {
+                for(unsigned i=0;i<count && base+8*i+7<bytes.size();++i) rects.push_back(base+8*i);
+            };
+            if(bytes[0xda3a]==0) add(0x2fbf,10);
+            if(auto base=word(0x75a6)) add(*base,bytes[0x75a8].value_or(0));
+            if(auto base=word(0x75ac)) add(*base,bytes[0x75ae].value_or(0));
+        };
+        const auto hover=[&](MillenniumDosMouseState p,unsigned action) {
+            runtime.set_millennium_dos_mouse_state(p);
+            for(unsigned i=0;i<128;++i) {
+                drive();
+                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                if(!c || !c->post_gx_sequence || c->post_gx_sequence->next_instruction!=0x760f) continue;
+                refresh();
+                if(word(0x07da)==p.x/2U && word(0x07dc)==p.y && bytes[0x75a9]==action) return;
+            }
+            throw std::runtime_error("MCGA hover not reached action="+std::to_string(action));
+        };
+        const auto click=[&](MillenniumDosMouseState p,unsigned action,unsigned target,unsigned stop) {
+            hover(p,action);
+            p.buttons=1; runtime.set_millennium_dos_mouse_state(p);
+            bool selected=false,released=false;
+            for(unsigned i=0;i<8192;++i) {
+                drive();
+                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                if(!c || !c->post_gx_sequence) continue;
+                const auto& q=*c->post_gx_sequence;
+                selected |= q.next_instruction==0x76e8 && q.next_target==target;
+                if(selected && !released && ((target==0x7e42 && q.next_instruction==0x76e8)
+                    || q.next_instruction==0x7782 || q.next_instruction==0x76e9)) {
+                    p.buttons=0; runtime.set_millennium_dos_mouse_state(p); released=true;
+                }
+                if(selected && released && q.next_instruction==stop) return;
+            }
+            throw std::runtime_error("MCGA click did not reach caller");
+        };
+        click(MillenniumDosMouseState{16,18,0},0x30,0x6f9a,0xd3d8);
+        refresh();
+        std::optional<MillenniumDosMouseState> research,empty;
+        for(unsigned y=8;y<188;++y) for(unsigned x=0;x<80;++x) {
+            if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+            const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
+            MillenniumDosMouseState p{static_cast<std::uint16_t>(x*8),static_cast<std::uint16_t>(y),0};
+            if(hit==rects.end()) { if (!empty) empty=p; }
+            else if(word(*hit+6)==0x7e42 && !research) research=p;
+        }
+        assert(research && empty);
+        const auto hit=std::ranges::find_if(rects,[&](auto r) {
+            return contains(r,research->x/8U,research->y);
+        });
+        assert(hit!=rects.end() && bytes[*hit+4]);
+        const auto action=*bytes[*hit+4];
+        hover(*empty,0);
+        click(*research,action,0x7e42,0x7f6a);
+        assert(hidden_cursor_move);
+        const auto panel=runtime.millennium_dos_native_process_checkpoint();
+        const auto memory=runtime.native_runtime_memory_checkpoint();
+        assert(panel && panel->post_gx_sequence && memory);
+        const auto& q=*panel->post_gx_sequence;
+        assert(q.map_analysis_panel && q.analysis_phase==8 && q.analysis_indices[0]==0xbf
+            && q.analysis_drawn[0]==4);
+        std::vector<std::optional<std::uint8_t>> driver_bytes(65536), bank_bytes(65536), screen(65536);
+        std::optional<unsigned> vector_lo,vector_hi;
+        for(const auto& cell:memory->initialized_bytes)
+            if(cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented) {
+                if(cell.location.segment==0 && cell.location.offset==0x24e) vector_lo=cell.value;
+                if(cell.location.segment==0 && cell.location.offset==0x24f) vector_hi=cell.value;
+            }
+        assert(vector_lo && vector_hi);
+        const unsigned driver_segment=*vector_lo|(*vector_hi<<8U);
+        for(const auto& cell:memory->initialized_bytes) {
+            if(cell.location.address_space!=NativeRuntimeAddressSpace::dos_segmented || cell.location.offset>=65536) continue;
+            if(cell.location.segment==driver_segment) driver_bytes[cell.location.offset]=cell.value;
+            if(cell.location.segment==q.helper_segment) bank_bytes[cell.location.offset]=cell.value;
+            if(cell.location.segment==0xa000) screen[cell.location.offset]=cell.value;
+        }
+        unsigned ink=0;
+        for(unsigned n=0;n<q.analysis_drawn[0];++n) {
+            const auto glyph=bank_bytes[q.analysis_offsets[0]+n];
+            assert(glyph && *glyph>=0x20 && *glyph<0x80);
+            for(unsigned row=0;row<8;++row) {
+                const auto bits=driver_bytes[0x58+(*glyph-0x20)*8+row]; assert(bits);
+                for(unsigned col=0;col<8;++col) if(*bits & (0x80U>>col)) {
+                    assert(screen[96*320+128+n*8+row*320+col]==0);
+                    ++ink;
+                }
+            }
+        }
+        assert(ink);
+        return;
+    }
     if (verify_moon_dac) {
         // Select the global Moon Base icon through the owned mouse bounds.
         // The position is a host coordinate, not a game-memory write.

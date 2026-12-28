@@ -232,6 +232,33 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             throw std::runtime_error("Deuteros shuttle Research reentry unavailable");
         send(Kind::mouse_button_up, 64, 136);
     }
+    // Both completed shuttle components must be available on the actual
+    // Production grid. Hover each cell and verify the localized label.
+    for (unsigned click = 0; click < 2; ++click) {
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+    }
+    send(Kind::mouse_motion, 32, 96);
+    send(Kind::mouse_button_down, 32, 96);
+    auto production_entry = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!production_entry || !production_entry->native_production_entry)
+        throw std::runtime_error("Deuteros shuttle Production entry unavailable");
+    send(Kind::mouse_button_up, 32, 96);
+    for (unsigned item : {3U, 4U}) {
+        unsigned cell = 0;
+        for (; cell < 32U && word_at(0x19e12U + cell * 2U) != item; ++cell) {}
+        if (cell == 32U) throw std::runtime_error("Deuteros shuttle Production cell unavailable");
+        const auto x = static_cast<std::uint16_t>(266U + (cell / 16U) * 16U);
+        const auto y = static_cast<std::uint16_t>(12U + (cell % 16U) * 8U);
+        send(Kind::mouse_motion, x, y);
+        const auto surface = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
+        const auto expected = translator.translate(item == 3U ? "Shuttle Chassis" : "Shuttle Drive Unit");
+        if (!surface || !std::ranges::any_of(surface->text_overlays, [&](const auto& overlay) {
+                return overlay.utf8 == expected;
+            }))
+            throw std::runtime_error("Deuteros shuttle Production label unavailable: " + std::to_string(item));
+    }
 }
 
 } // namespace eon::test

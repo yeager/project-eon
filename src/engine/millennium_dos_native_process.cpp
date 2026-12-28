@@ -4530,6 +4530,21 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         return;
     }
     if (state_ == MillenniumDosNativeProcessState::startup_post_gx_final_video_returned
+        && post_gx_sequence_ && post_gx_sequence_->map_analysis_panel && post_gx_sequence_->map_navigation
+        && post_gx_sequence_->next_instruction == 0x7e53 && post_gx_sequence_->next_target == 0x5b1f
+        && post_gx_changed_dispatch_ && post_gx_changed_dispatch_->prior_ax == 1
+        && post_gx_mcga_workspace_ && post_gx_mcga_workspace_->next_address == 0xd52b
+        && post_gx_final_video_return_ && post_gx_final_video_return_->returned_ax == 0x100
+        && !post_gx_final_video_return_->driver_boundary && checkpoint.eon_owned
+        && !checkpoint.original_execution_observed && checkpoint.map_analysis_panel && checkpoint.map_navigation
+        && checkpoint.generation == post_gx_sequence_->generation
+        && checkpoint.game_segment == post_gx_sequence_->game_segment
+        && checkpoint.next_instruction == 0x7e56 && !checkpoint.next_target && checkpoint.ax == 1) {
+        post_gx_sequence_ = checkpoint;
+        state_ = MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared;
+        return;
+    }
+    if (state_ == MillenniumDosNativeProcessState::startup_post_gx_final_video_returned
         && post_gx_sequence_ && post_gx_sequence_->map_analysis_panel
         && post_gx_sequence_->next_instruction == 0x7e53 && post_gx_sequence_->next_target == 0x5b1f
         && post_gx_ega_return_ && post_gx_ega_return_->value_changed && post_gx_ega_return_->ax == 1

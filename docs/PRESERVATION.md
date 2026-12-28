@@ -21396,6 +21396,10 @@ to Earth City and reopens Research. The bounded completion renderer admits
 the corresponding chart values and descriptor streams. SpaceDock production
 and its later unlock are still unverified.
 
+The subsequent live test also enters Production and hovers both completed
+shuttle components. It checks the source-bound grid overlays and localized
+labels. Ordering and manufacturing these components remain unverified.
+
 - Descriptor stream $6cc24/318 SHA-256 `8ec96b8cea91b1ce191e01f3c2c627514b92b6b5c8ba7b7d59f5adc53f560d5a`.
 - Descriptor stream $6cd62/412 SHA-256 `6e05db96d89e6fc0a64f860ec6326f4dca6ee0398e92f7a0b00bbcdc090d62fd`.
 
@@ -21407,11 +21411,17 @@ source triples. Eon retains the affected black palette entries for
 presentation, and requires a fresh retrace for each selection. The
 game-draw return at $774d has a separate owned caller from startup.
 The live original-media test reaches the global Moon Base action and
-returns through the game handler. Research selection remains unverified.
+returns through the game handler. A separate live test selects Research,
+checks the hidden cursor return and reaches the initial empty Research
+panel at $7f6a through the MCGA video return. Other project selections
+and diagrams remain unverified.
 
 - MCGA.BIN [$0bef,$0c68) SHA-256 `2be436141363995f3fc88ab472b106c63652ed0fd3b9d83eaf41c21d18efe0a5`.
 - MCGA.BIN [$0c51,$0c68) SHA-256 `a0331a78ddfb161612852dae5e6699a8e4fecabeb01e140df694d68e6ac11903`.
 - MCGA.BIN [$0c68,$0c88) SHA-256 `22f4048e4daaf3275e7989b8e7af440946909da000a08d8005368ac5ee9e4d52`.
+- VGATXT [$0330,$038f) SHA-256 `6664f6be4c9809e959615f618e775bca46b0024f133c760b1c307b3ba4a6e891`.
+- VGATXT [$038f,$03e9) SHA-256 `ac4a20e114b75e405145b28d3b3b05435d2f1069402cd622ee490774e7060583`.
+- VGATXT [$0058,$0330) SHA-256 `7483748420aebab5088bc40709eaf87c2fbd8298c88ebc603238c4c58d01dcad`.
 - 2200AD.EXE runtime [$d515,$d53b), file [$d415,$d43b), SHA-256 `2581fe2e9c4fa34b6a36dbbffbf5269d29977dae46d3cc3bfe66964398faa7ce`.
 - 2200AD.EXE runtime [$774d,$7755), file [$764d,$7655), SHA-256 `775c6fb08fb00a2aee37c6428488ca768144b6ca286174fc01e81e635f018d47`.
 
