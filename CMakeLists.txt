@@ -1168,6 +1168,34 @@ if(BUILD_TESTING)
         "${EON_DIRECT_DATA_DIR}/Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].zip"
         "${CMAKE_CURRENT_SOURCE_DIR}/po" "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts")
     set_tests_properties(deuteros-atari-wait-overlay PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-millennium-atari-disk-prompt-overlay-test
+        tests/millennium_atari_disk_prompt_overlay_test.cpp
+        src/game_text_localization.cpp src/i18n.cpp src/launcher_text.cpp
+        src/platform/resource_paths.cpp src/data/sha256.cpp src/data/zip_archive.cpp src/data/fat12.cpp)
+    target_include_directories(eon-millennium-atari-disk-prompt-overlay-test PRIVATE src)
+    target_link_libraries(eon-millennium-atari-disk-prompt-overlay-test PRIVATE SDL3::SDL3 SDL3_ttf::SDL3_ttf ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-millennium-atari-disk-prompt-overlay-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-millennium-atari-disk-prompt-overlay-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME millennium-atari-disk-prompt-overlay COMMAND eon-millennium-atari-disk-prompt-overlay-test
+        "${EON_DIRECT_DATA_DIR}/Millenium 2.2 (1989)(Electric Dreams)[cr Equinox][one disk].zip"
+        "${CMAKE_CURRENT_SOURCE_DIR}/po" "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts")
+    set_tests_properties(millennium-atari-disk-prompt-overlay PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(eon-millennium-atari-post-config-read-test
+        tests/millennium_atari_post_config_read_test.cpp
+        src/engine/native_runtime_memory.cpp src/data/sha256.cpp src/data/zip_archive.cpp src/data/fat12.cpp)
+    target_include_directories(eon-millennium-atari-post-config-read-test PRIVATE src)
+    target_link_libraries(eon-millennium-atari-post-config-read-test PRIVATE ZLIB::ZLIB)
+    if(MSVC)
+        target_compile_options(eon-millennium-atari-post-config-read-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-millennium-atari-post-config-read-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME millennium-atari-post-config-read COMMAND eon-millennium-atari-post-config-read-test
+        "${EON_DIRECT_DATA_DIR}/Millenium 2.2 (1989)(Electric Dreams)[cr Equinox][one disk].zip")
+    set_tests_properties(millennium-atari-post-config-read PROPERTIES SKIP_RETURN_CODE 77)
     # An externally retained checkpoint can join a developer's CTest run only
     # through an explicit absolute directory. It remains opaque to the native
     # tests and is never copied into the build tree or a package.
@@ -1849,6 +1877,11 @@ if(BUILD_TESTING)
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
         set_tests_properties(millennium-dos-mcga-command-map-return-real-media PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_RESEARCH_RETURN=1;EON_TEST_MCGA_FILE_PANEL_SELECTION=1;EON_TEST_MCGA_QUEUE=1;EON_TEST_MCGA_QUEUE_PREVIEW=1;EON_TEST_MCGA_QUEUE_SELECTION=1;EON_TEST_MCGA_QUEUE_ICON=1;EON_TEST_MCGA_QUEUE_CONVERT=1;EON_TEST_MCGA_QUEUE_MAP_RETURN=1"
+            TIMEOUT 1200)
+        add_test(NAME millennium-dos-mcga-command-map-annotation-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-mcga-command-map-annotation-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_RESEARCH_RETURN=1;EON_TEST_MCGA_FILE_PANEL_SELECTION=1;EON_TEST_MCGA_QUEUE=1;EON_TEST_MCGA_QUEUE_PREVIEW=1;EON_TEST_MCGA_QUEUE_SELECTION=1;EON_TEST_MCGA_QUEUE_ICON=1;EON_TEST_MCGA_QUEUE_CONVERT=1;EON_TEST_MCGA_QUEUE_MAP_RETURN=1;EON_TEST_MCGA_QUEUE_MAP_ICONS=1;EON_TEST_MCGA_QUEUE_MAP_ANNOTATION=1"
             TIMEOUT 1200)
         add_test(NAME millennium-dos-mcga-command-map-icons-real-media
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")

@@ -5798,7 +5798,7 @@ int main(int argc, char** argv) {
         && english_dos_runtime->sound_blaster_driver && english_dos_runtime->covox_driver);
     assert(english_dos_runtime->static_game_data->celestial_labels.size() == 41);
     assert(english_dos_runtime->static_game_data->celestial_labels[4].text == "Earth ");
-    assert(english_dos_runtime->admitted_game_text.size() == 204);
+    assert(english_dos_runtime->admitted_game_text.size() == 206);
     for (const std::string_view month : {"jan", "feb", "mar", "apr", "may", "jun",
              "jul", "aug", "sep", "oct", "nov", "dec"}) {
         const auto id = "millennium.dos.file-panel." + std::string(month);
@@ -8071,6 +8071,38 @@ int main(int argc, char** argv) {
                 }
                 assert(eon::to_hex(eon::sha256(restored_bytes)) == "3025427854cf8dfad214204eeaf93359c4b299dff46ecd176e5d26a39517fb32");
                 assert(!lookup(return_cells, 0xf57f0) && !lookup(return_cells, 0xf57f1));
+                // The trace handler also decrypts the destination before RTE.
+                // The next branch is not a Supexec return or a caller RTS.
+                std::vector<std::uint8_t> next_code, saved_cipher;
+                for (std::uint32_t i = 0; i < 4; ++i) {
+                    const auto code = lookup(return_cells, 0x2abf4 + i);
+                    const auto saved = lookup(return_cells, 0x2ab98 + i);
+                    assert(code && saved);
+                    next_code.push_back(*code);
+                    saved_cipher.push_back(*saved);
+                    assert(lookup(return_cells, 0x2ab94 + i)
+                        == ((0x2abf4U >> (8U * (3U - i))) & 0xffU));
+                }
+                assert(eon::to_hex(eon::sha256(next_code))
+                    == "c2903c49822db70977ec275dba052289f4613ea5264c694099739637375179e1");
+                assert(eon::to_hex(eon::sha256(saved_cipher))
+                    == "0f16fb5cbc982ff22cd4548ed31033d42cb000f78ea1b0bda0b6d0e368df176a");
+                assert(next_code[0] == 0x60 && next_code[1] == 0);
+                const auto displacement = static_cast<std::int16_t>(
+                    (static_cast<std::uint16_t>(next_code[2]) << 8U) | next_code[3]);
+                assert(0x2abf6 + displacement == 0x2ac20);
+                assert(!driven.observe_millennium_atari_game_init_second_config_xbios_38(
+                    {1, returned->config_consumer.last_sequence + 1, 0x2ab24, 0x26, 0}).accepted);
+                assert(!driven.observe_millennium_atari_game_init_config_final_rts(
+                    {1, returned->config_consumer.last_sequence + 1, 0x2ab28, 0x00fd0000, 0x77042}).accepted);
+                assert(!driven.observe_millennium_atari_game_init_post_config_rts(
+                    {1, returned->config_consumer.last_sequence + 1, 0x770b6, 0x00fd0000, 0x11e00}).accepted);
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto bounded = driven.millennium_atari_bootstrap_presentation();
+                assert(bounded && bounded->config_consumer.state
+                    == eon::MillenniumAtariConfigConsumerState::game_init_second_config_trace_return_boundary
+                    && bounded->config_consumer.eon_trace_return_pc == 0x2abf4
+                    && bounded->config_consumer.last_sequence == returned->config_consumer.last_sequence);
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

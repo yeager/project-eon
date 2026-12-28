@@ -9,6 +9,12 @@ msgstr ""
 "Language: ar\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
+msgid "Insert Disk 2 Then"
+msgstr "أدخل القرص 2 ثم"
+
+msgid "Press Any Key.."
+msgstr "اضغط أي مفتاح.."
+
 msgid "please wait"
 msgstr "يرجى الانتظار"
 
@@ -1306,3 +1312,9 @@ msgstr "© 1991 I. R. Bird"
 
 msgid "Advance Time"
 msgstr "تسريع الوقت"
+
+msgid "All systems are"
+msgstr "جميع الأنظمة"
+
+msgid "functional."
+msgstr "تعمل."

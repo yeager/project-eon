@@ -614,7 +614,7 @@ int main(const int argc, const char* const argv[]) {
             }
             append_byte(0x1fa0fU, 0);
             const std::array<std::uint8_t, 12> fopen_stack_bytes{
-                0x00, 0x3d, 0x00, 0x01, 0x23, 0x40, 0x00, 0x02,
+                0x00, 0x3d, 0x00, 0x02, 0x34, 0x00, 0x00, 0x02,
                 0x00, 0x02, 0x34, 0x34};
             for (std::size_t index = 0; index < fopen_stack_bytes.size(); ++index) {
                 append_byte(fopen_stack + static_cast<std::uint32_t>(index), fopen_stack_bytes[index]);
@@ -625,7 +625,7 @@ int main(const int argc, const char* const argv[]) {
             assert(gemdos_path.observe_crawcin_flag_branch(crawcin, gemdos_memory).accepted);
             const eon::MillenniumAtariPostConfigFopenObservation fopen{
                 1, 11, 0x11fd8U, fopen_stack, fopen_stack,
-                {0x00, 0x3d, 0x00, 0x01, 0x23, 0x40, 0x00, 0x02}};
+                {0x00, 0x3d, 0x00, 0x02, 0x34, 0x00, 0x00, 0x02}};
             auto wrong_fopen_path = gemdos_path;
             auto wrong_fopen = fopen;
             wrong_fopen.argument_bytes[4] = 0x20;
@@ -729,6 +729,70 @@ int main(const int argc, const char* const argv[]) {
             assert(memory.read_linear_range(0x11e06, 8)
                 == std::vector<std::uint8_t>({0, 0x0f, 0x80, 0, 0, 0x0f, 0x80, 0}));
             assert(!entry_session.execute_eon_xbios_query(memory).accepted);
+            const auto line_a = entry_session.execute_eon_line_a(memory);
+            if (!line_a.accepted) std::cerr << "Eon Line-A: " << line_a.error << '\n';
+            assert(line_a.accepted);
+            const auto& line_a_state = entry_session.checkpoint();
+            assert(line_a_state.line_a_eon_initialized && !line_a_state.line_a_return_observed
+                && line_a_state.line_a_result_a3 == 0xf7100 && line_a_state.line_a_result_a4 == 0xf7300
+                && line_a_state.state == eon::MillenniumAtariPostConfigEntryState::post_line_a_subroutine_boundary);
+            assert(memory.read_linear_range(0x1ff66, 4)
+                == std::vector<std::uint8_t>({0, 0x0f, 0x70, 0}));
+            assert(!entry_session.execute_eon_line_a(memory).accepted);
+            assert(!entry_session.execute_eon_local_call_2340c(memory).accepted);
+            // Exercise the bounded copy with supplied original module bytes
+            // as a test buffer. The runtime requires the decoded screen.
+            eon::NativeRuntimeEffectBatch copy_fixture{"test-local-copy-source", true, {}};
+            for (std::size_t i = 0; i < 0x17c0U * 4U; ++i)
+                copy_fixture.effects.push_back({i + 1U,
+                    {eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0xf9680U + i},
+                    eon::MemoryTransferElementWidth::byte, eon::NativeRuntimeByteOrder::big_endian,
+                    post_config_bytes[i]});
+            assert(memory.apply(copy_fixture).accepted);
+            const auto local_call = entry_session.execute_eon_local_call_2340c(memory);
+            if (!local_call.accepted) std::cerr << "Eon local call: " << local_call.error << '\n';
+            assert(local_call.accepted);
+            assert(entry_session.checkpoint().local_call_eon_executed
+                && !entry_session.checkpoint().local_call_observed
+                && entry_session.checkpoint().state
+                    == eon::MillenniumAtariPostConfigEntryState::bytecode_command_boundary);
+            assert(memory.read_linear_range(0x27326, 16)
+                == memory.read_linear_range(0xf9680, 16));
+            const auto bytecode = entry_session.execute_bytecode_continuation(memory);
+            if (!bytecode.accepted) std::cerr << "Eon bytecode: " << bytecode.error << '\n';
+            assert(bytecode.accepted);
+            assert(memory.apply(entry_session.make_bytecode_continuation_effect_batch(
+                "test-eon-bytecode")).accepted);
+            assert(entry_session.checkpoint().state
+                == eon::MillenniumAtariPostConfigEntryState::local_call_trap_boundary);
+            assert(!entry_session.submit_eon_crawcin_key(0, memory).accepted);
+            const auto key = entry_session.submit_eon_crawcin_key(44, memory);
+            if (!key.accepted) std::cerr << "Eon Crawcin: " << key.error << '\n';
+            assert(key.accepted);
+            assert(entry_session.checkpoint().crawcin_eon_key_received
+                && entry_session.checkpoint().crawcin_host_scancode == 44
+                && !entry_session.checkpoint().crawcin_flag_branch_observed);
+            assert(!entry_session.submit_eon_crawcin_key(44, memory).accepted);
+            const auto resumed = entry_session.execute_eon_crawcin_return(memory);
+            if (!resumed.accepted) std::cerr << "Eon Crawcin return: " << resumed.error << '\n';
+            assert(resumed.accepted);
+            assert(entry_session.checkpoint().state
+                == eon::MillenniumAtariPostConfigEntryState::gemdos_fopen_boundary);
+            assert(memory.read_linear_range(0x1caca, 8)
+                == std::optional(std::vector<std::uint8_t>{0, 0x3d, 0, 2, 0x34, 0, 0, 2}));
+            const auto* next_file = disk.find("MILL22E.INF");
+            assert(next_file && !next_file->directory() && next_file->size == 302892U);
+            assert(eon::to_hex(eon::sha256(disk.read(*next_file)))
+                == "9aeb6aafceab228521725ffe687cd3d95406d7f272bca77f855ebb600664b2af");
+            const auto opened = entry_session.observe_gemdos_fopen_return({1,
+                entry_session.checkpoint().last_sequence + 1U, 0x11fd8, 0x11fda,
+                0x1caca, 0x0300, 2, 0x23434, 0x1cad6}, memory);
+            if (!opened.accepted) std::cerr << "Eon Fopen return: " << opened.error << '\n';
+            assert(opened.accepted);
+            assert(memory.apply(entry_session.make_gemdos_fopen_result_effect_batch(
+                "test-eon-fopen")).accepted);
+            assert(memory.read_linear_range(0x12056, 2)
+                == std::optional(std::vector<std::uint8_t>{0, 2}));
         }
         {
             const auto short_batch = session.make_post_config_fread_effect_batch(

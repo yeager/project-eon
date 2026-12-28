@@ -691,6 +691,39 @@ static void check_millennium_dos_mcga_map_live(
                                                     ++checked;
                                                 }
                                                 assert(checked);
+                                                if(std::getenv("EON_TEST_MCGA_QUEUE_MAP_ANNOTATION")) {
+                                                    drive();
+                                                    const auto annotation=runtime.millennium_dos_native_process_checkpoint();
+                                                    if(!annotation || !annotation->post_gx_sequence
+                                                        || annotation->post_gx_sequence->command_icon_phase!=9
+                                                        || annotation->post_gx_sequence->next_instruction!=0xafc7)
+                                                        throw std::runtime_error("MCGA annotation did not return");
+                                                    const auto view=runtime.millennium_dos_f4_label_presentation();
+                                                    if(!view || view->selected_text.size()!=5)
+                                                        throw std::runtime_error("MCGA annotation lacks localized text");
+                                                    refresh();
+                                                    assert(bytes[0xda39].value_or(0)==10);
+                                                    drive();
+                                                    const auto cursor=runtime.millennium_dos_native_process_checkpoint();
+                                                    if(!cursor || !cursor->post_gx_sequence
+                                                        || cursor->post_gx_sequence->command_icon_phase!=10)
+                                                        throw std::runtime_error("MCGA annotation cursor did not return");
+                                                    drive();
+                                                    const auto returned=runtime.millennium_dos_native_process_checkpoint();
+                                                    if(!returned || !returned->post_gx_sequence
+                                                        || returned->post_gx_sequence->next_instruction!=0xd3d8
+                                                        || returned->post_gx_sequence->next_target!=0x7bcb)
+                                                        throw std::runtime_error("MCGA annotation did not resume dispatcher");
+                                                    bool input_ready=false;
+                                                    for(unsigned i=0;i<32 && !input_ready;++i) {
+                                                        drive();
+                                                        const auto cp=runtime.millennium_dos_native_process_checkpoint();
+                                                        input_ready=cp && cp->post_gx_sequence
+                                                            && cp->post_gx_sequence->next_instruction==0x760f
+                                                            && cp->post_gx_sequence->next_target==0x7610;
+                                                    }
+                                                    if(!input_ready) throw std::runtime_error("MCGA annotation did not reach map input");
+                                                }
                                             }
                                         }
                                     }

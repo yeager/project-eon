@@ -68,6 +68,7 @@ private:
     friend class AtariStartupSoundDispatchProjection;
     friend class AtariStartupTailProjection;
     friend class AtariStartupResource1eProjection;
+    friend class AtariStartupProductionGraphicsProjection;
     friend class AtariStartupCursorProjection;
     friend class AtariStartupMapPrefixProjection;
     friend class AtariStartupRandomProjection;

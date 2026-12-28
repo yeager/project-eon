@@ -9,6 +9,18 @@ namespace eon {
 namespace {
 
 constexpr std::array definitions{
+    GameTextDefinition{Game::millennium, Platform::atari_st,
+        "millennium.atari.prompt.insert-disk-2", "MILL22B.INF", "e315b0ec01f2fe429fdce101765577b893d031389c540de1fbe43eca121d53e9", 0xc0d6, 18,
+        "Insert Disk 2 Then", "Insert Disk 2 Then"},
+    GameTextDefinition{Game::millennium, Platform::atari_st,
+        "millennium.atari.prompt.press-any-key", "MILL22B.INF", "e315b0ec01f2fe429fdce101765577b893d031389c540de1fbe43eca121d53e9", 0xc0eb, 15,
+        "Press Any Key..", "Press Any Key.."},
+    GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.command-map.systems", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x7bc, 15,
+        "All systems are", "All systems are"},
+    GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.command-map.functional", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x7d4, 11,
+        "functional.", "functional."},
     GameTextDefinition{Game::millennium, Platform::dos,
         "millennium.dos.command-queue.file", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x5c9, 5,
         " File", "File"},
@@ -1188,6 +1200,15 @@ constexpr std::array definitions{
         "deuteros.atari.start.credit-language-de", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0x26c04, 7,
         "deutsch", "German", "de"},
     GameTextDefinition{Game::deuteros, Platform::atari_st,
+        "deuteros.atari.production.none-en", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0xacf5, 4,
+        "None", "None", "en"},
+    GameTextDefinition{Game::deuteros, Platform::atari_st,
+        "deuteros.atari.production.none-fr", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0x22271, 5,
+        "Néant", "None", "fr"},
+    GameTextDefinition{Game::deuteros, Platform::atari_st,
+        "deuteros.atari.production.none-de", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0x26eeb, 5,
+        "Keine", "None", "de"},
+    GameTextDefinition{Game::deuteros, Platform::atari_st,
         "deuteros.atari.status.city-en", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0xaa32, 4,
         "City", "City", "en"},
     GameTextDefinition{Game::deuteros, Platform::atari_st,
@@ -1312,6 +1333,15 @@ LocalizedGameText localize_definition(const GameTextDefinition& definition,
 
 bool game_text_range_matches(const GameTextDefinition& definition,
     const std::span<const std::uint8_t> source_bytes) {
+    if (definition.id == "deuteros.atari.production.none-fr") {
+        // The Atari font encodes the accented letter as glyph $7d.
+        constexpr std::array<std::uint8_t,5> encoded{'N',0x7d,'a','n','t'};
+        if (definition.source_offset!=0x22271 || definition.source_size!=encoded.size()
+            || definition.original_text!="Néant" || source_bytes.size()<0x22271+encoded.size())
+            return false;
+        const auto source=source_bytes.subspan(0x22271,encoded.size());
+        return std::equal(source.begin(),source.end(),encoded.begin());
+    }
     if (definition.id == "deuteros.amiga.shuttle-view.earth") {
         constexpr std::size_t offset = 0x799da, lower = 0x7aede, upper = 0x7aeee;
         if (definition.source_offset != offset || definition.source_size != 4

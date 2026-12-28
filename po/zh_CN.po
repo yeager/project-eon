@@ -9,6 +9,12 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "Insert Disk 2 Then"
+msgstr "请插入磁盘 2 然后"
+
+msgid "Press Any Key.."
+msgstr "按任意键.."
+
 msgid "please wait"
 msgstr "请稍候"
 
@@ -1345,3 +1351,9 @@ msgstr "© 1991 I. R. Bird"
 
 msgid "Advance Time"
 msgstr "加速时间"
+
+msgid "All systems are"
+msgstr "所有系统"
+
+msgid "functional."
+msgstr "运行正常。"

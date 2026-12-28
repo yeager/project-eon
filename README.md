@@ -143,6 +143,10 @@ the subsequent unlock remain unverified. The Production grid can hover
 both completed shuttle components with localized labels.
 An active Orbital Factory Section order can return its team to the bay with
 its partial progress retained.
+The Millennium MCGA command map now presents localized command annotations
+from the bounded native map state. The Millennium Atari path decodes the
+next traced instruction using the recovered handler. Its subsequent
+self-modifying execution remains under verification.
 Deuteros Atari ST reads the physical raw tracks in source order and
 advances state zero through pass 83 with source-bound sprite, descriptor,
 palette and gated wait-text processing. The right-button path continues

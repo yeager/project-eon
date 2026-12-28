@@ -52,6 +52,30 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host, bool i
         };
         const auto counts = bytes(0x1c3b8, 9);
         const auto first_ships = bytes(0x19646, 20);
+        const auto site_counts = bytes(0x1963c, 10);
+        if (to_hex(sha256(site_counts)) != "1cb726dcf215197bc6460b62cf2a13d49754d12a55f35bb64b54a4afa821709f"
+            || to_hex(sha256(bytes(0x20f04, 0xa0))) != "5bf5c0c5c0b411231601daf29da5155ffc1ce9a10c4a4da3d418b080ef6fcc5f"
+            || to_hex(sha256(bytes(0x3404a, 0x2c))) != "d34c7225b475cc3a19a2ac15c447ed2ef5d33bc21f4847862eda1775e128a660")
+            throw std::runtime_error("Resource site selection source differs");
+        unsigned record = 0;
+        for (unsigned star = 0; star < site_counts.size(); ++star) {
+            for (unsigned local = 0; local < site_counts[star]; ++local, ++record) {
+                const auto address = 0x13810U + record * 0xf6U;
+                const auto level = bytes(address + 0xeeU, 1)[0];
+                const auto flags = bytes(address + 0xf1U, 1)[0];
+                const auto selection = resolve_deuteros_amiga_site_selection(
+                    star, local, first_ships, site_counts, level, flags);
+                if (!selection || selection->record_index != record || selection->record_address != address
+                    || selection->availability_word != 0x1305eU + record * 2U
+                    || selection->panel_mode != (level < 8 ? 0 : level == 9 ? 2 : 1)
+                    || selection->flagged != ((flags & 0x80U) != 0))
+                    throw std::runtime_error("Resource site selection differs");
+            }
+            if (resolve_deuteros_amiga_site_selection(star, site_counts[star], first_ships, site_counts, 0, 0))
+                throw std::runtime_error("Resource site selection exceeded its star");
+        }
+        if (record != 98 || resolve_deuteros_amiga_site_selection(10, 0, first_ships, site_counts, 0, 0))
+            throw std::runtime_error("Resource site selection exceeded its source");
         if (to_hex(sha256(first_ships)) != "97e09ef5977b7166ab788a25db535572fc78e5b8972a57eeb8e28c797e0ce653")
             throw std::runtime_error("Star context source differs");
         for (std::uint16_t index = 0; index < 10; ++index) {

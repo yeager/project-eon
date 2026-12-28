@@ -9,6 +9,12 @@ msgstr ""
 "Language: hi\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
+msgid "Insert Disk 2 Then"
+msgstr "डिस्क 2 डालें फिर"
+
+msgid "Press Any Key.."
+msgstr "कोई भी कुंजी दबाएँ.."
+
 msgid "please wait"
 msgstr "कृपया प्रतीक्षा करें"
 
@@ -1306,3 +1312,9 @@ msgstr "© 1991 I. R. Bird"
 
 msgid "Advance Time"
 msgstr "समय आगे बढ़ाएँ"
+
+msgid "All systems are"
+msgstr "सभी प्रणालियाँ"
+
+msgid "functional."
+msgstr "कार्यशील हैं।"

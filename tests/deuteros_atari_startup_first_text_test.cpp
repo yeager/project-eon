@@ -14,6 +14,7 @@
 #include "engine/deuteros_atari_startup_clock_map.hpp"
 #include "engine/deuteros_atari_startup_map_to_cursor.hpp"
 #include "engine/deuteros_atari_startup_sidebar_modal.hpp"
+#include "engine/deuteros_atari_startup_production_graphics.hpp"
 #include "engine/deuteros_atari_startup_map_continuation.hpp"
 #include "engine/deuteros_atari_startup_post_resource_prefix.hpp"
 #include "data/zip_archive.hpp"
@@ -24,6 +25,7 @@ namespace eon {
 class AtariStartupTestClock {
 public:
     static void set(AtariReloadRam& ram,std::uint32_t clock) { ram.longword(0x18850,clock); }
+    static void invalidate_planet(AtariReloadRam& ram) { ram.longword(0x11d1e,0); }
     static void source_mouse_timer(AtariReloadRam& ram) { ram.word_at(0x17fd0,50); }
     // Match the source CPU fixture's initial RNG seed and clock.
     static void source_world_clock(AtariReloadRam& ram) {
@@ -354,6 +356,70 @@ int main(int argc,char** argv) {
         assert(!eon::AtariStartupNumericProjection::project(*ram));
         assert(!eon::AtariStartupClockSeedProjection::project(*ram));
         assert(eon::AtariStartupPostResourcePrefixProjection::project(*ram));
+        {
+            auto production=*ram;
+            auto invalid=production;
+            eon::AtariStartupTestClock::invalidate_planet(invalid);
+            assert(!eon::AtariStartupProductionGraphicsProjection::project_prefix(invalid));
+            const auto graphics=eon::AtariStartupProductionGraphicsProjection::project_prefix(production);
+            assert(graphics && graphics->stop_before_address==0x1cdd2 && graphics->written_bytes==24696);
+            std::vector<eon::AtariStartupTextByteWrite> pixels;
+            std::vector<std::uint32_t> addresses;
+            for(unsigned row=0;row<168;++row)
+                for(unsigned col=0;col<128;++col)
+                    addresses.push_back(0x71100+16*160+3*8+row*160+col);
+            for(unsigned plane=0;plane<4;++plane)
+                for(unsigned row=0;row<133;++row)
+                    for(unsigned col=0;col<3;++col)
+                        for(unsigned byte=0;byte<2;++byte)
+                            addresses.push_back(0x71100+16*160+17*8+plane*2+row*160+col*8+byte);
+            std::sort(addresses.begin(),addresses.end());
+            addresses.erase(std::unique(addresses.begin(),addresses.end()),addresses.end());
+            for(const auto address:addresses) {
+                const auto value=production.read(address,1);
+                assert(value);
+                pixels.push_back({address,(*value)[0]});
+            }
+            assert(pixels.size()==22568 && footprint(pixels)==
+                "a72cc91737311236f4a95116421fc21bd8ef9f615a5c6ea0b9cb24b88ac2ac4e");
+            assert(eon::AtariStartupProductionGraphicsProjection::project_initial_sprite(production));
+            assert(eon::AtariStartupProductionGraphicsProjection::project_remaining_resources(production));
+            for(unsigned row=0;row<29;++row)
+                for(unsigned col=0;col<64;++col)
+                    addresses.push_back(0x71100+153*160+12*8+row*160+col);
+            for(unsigned plane=0;plane<4;++plane) {
+                for(unsigned row=0;row<46;++row)
+                    for(unsigned col=0;col<3;++col)
+                        for(unsigned byte=0;byte<2;++byte)
+                            addresses.push_back(0x69400+plane*2+row*224+col*8+byte);
+                for(unsigned row=0;row<48;++row)
+                    for(unsigned col=0;col<4;++col)
+                        for(unsigned byte=0;byte<2;++byte)
+                            addresses.push_back(0x71100+44*160+4*8+plane*2+row*160+col*8+byte);
+            }
+            std::sort(addresses.begin(),addresses.end());
+            addresses.erase(std::unique(addresses.begin(),addresses.end()),addresses.end());
+            pixels.clear();
+            for(const auto address:addresses) {
+                const auto value=production.read(address,1);
+                assert(value);
+                pixels.push_back({address,(*value)[0]});
+            }
+            assert(pixels.size()==23904 && footprint(pixels)==
+                "e0cae391523c36e4bab57d001cea2d60d5b02ebea80de930f140d00744ebe426");
+            const auto text=eon::AtariStartupProductionGraphicsProjection::project_empty_text(production);
+            constexpr const char* text_hashes[]={
+                "b8eac8496961f306b9477a9ace3613cf190b08fa77313f19f66ba3223be6d3fc",
+                "d54c045b04139d43f4dcce237f276af0e08eca88683f40fbf13757beed7bea48",
+                "bc582d723aeb705c06a68559a2ff1f48cf4fd7506cc692f4740f409de60983ef"};
+            constexpr const char* text_ids[]={
+                "deuteros.atari.production.none-en","deuteros.atari.production.none-fr",
+                "deuteros.atari.production.none-de"};
+            assert(text && text->x==248 && text->y==156 && text->height==8
+                && text->width==(selection==1 ? 64 : 40) && text->label_id==std::string_view(text_ids[selection-1])
+                && text->writes.size()==(selection==1 ? 608 : 512)
+                && footprint(text->writes)==text_hashes[selection-1]);
+        }
         assert(eon::AtariStartupTailProjection::project(*ram));
         assert(!eon::AtariStartupTailProjection::project(*ram));
         const auto enabled=ram->read(0xb7f6,1), score_ptr=ram->read(0x1a412,4);

@@ -114,6 +114,12 @@ msgid "Population:"
 msgstr ""
 
 #: src/game_text_localization.cpp
+msgid "Insert Disk 2 Then"
+msgstr ""
+
+msgid "Press Any Key.."
+msgstr ""
+
 msgid "please wait"
 msgstr ""
 
@@ -1567,4 +1573,10 @@ msgid "© 1991 I. R. Bird"
 msgstr ""
 
 msgid "Advance Time"
+msgstr ""
+
+msgid "All systems are"
+msgstr ""
+
+msgid "functional."
 msgstr ""

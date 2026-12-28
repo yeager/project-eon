@@ -140,10 +140,17 @@ MillenniumAtariConfigConsumerSession::execute_eon_second_trace_return(NativeRunt
     const auto displacement = static_cast<std::int32_t>(((*branch)[2] << 8U) | (*branch)[3]);
     const auto signed_displacement = displacement >= 0x8000 ? displacement - 0x10000 : displacement;
     const auto destination = static_cast<std::uint32_t>(0x2abe6 + signed_displacement);
-    const auto target = memory.read_linear_range(destination, 2);
-    if (destination != 0x2abf4 || !target
-        || to_hex(sha256(*target)) != "f7480835e50af8454bb2ad39bc1f016bb22fee571341de356c1c3a708899dd89")
+    const auto target = memory.read_linear_range(destination, 4);
+    const auto key = destination >= 4 ? memory.read_linear_range(destination - 4, 4) : std::nullopt;
+    if (destination != 0x2abf4 || !target || !key
+        || to_hex(sha256(*target)) != "0f16fb5cbc982ff22cd4548ed31033d42cb000f78ea1b0bda0b6d0e368df176a"
+        || to_hex(sha256(*key)) != "da0e85fb0927298ffbd8484245322957a760b6263923be10d70a5d0738990fbe")
         return {false, "Millennium Atari trace target changed"};
+    // $2aca4..$2acb6 falls through after restoring the old long.
+    // It saves the new PC and ciphertext, then XORs the next long
+    // with NOT/SWAP of the long immediately preceding that PC.
+    const auto inverted = ~as_long(*key);
+    const auto decoded = as_long(*target) ^ ((inverted << 16U) | (inverted >> 16U));
     // The trace exception stacks the branch destination. The handler clears
     // IPL in its live SR, restores the encrypted long, then RTE restores the
     // stacked SR. D0/A0/A1 are saved again on the same supervisor stack.
@@ -162,13 +169,16 @@ MillenniumAtariConfigConsumerSession::execute_eon_second_trace_return(NativeRunt
     write(0xf57e8, MemoryTransferElementWidth::longword, 0x2ab94);
     write(0xf57f2, MemoryTransferElementWidth::longword, destination);
     write(0x2abe4, MemoryTransferElementWidth::longword, as_long(*encrypted));
+    write(0x2ab94, MemoryTransferElementWidth::longword, destination);
+    write(0x2ab98, MemoryTransferElementWidth::longword, as_long(*target));
+    write(destination, MemoryTransferElementWidth::longword, decoded);
     auto next = c;
     const auto applied = memory.apply(batch);
     if (!applied.accepted) return {false, applied.error};
     next.eon_trace_return_pc = destination;
     next.game_init_second_config_callback_pc = destination;
     next.state = State::game_init_second_config_trace_return_boundary;
-    next.local_instruction_count += 8;
+    next.local_instruction_count += 15;
     ++next.last_sequence;
     checkpoint_ = std::move(next);
     return {true, {}};

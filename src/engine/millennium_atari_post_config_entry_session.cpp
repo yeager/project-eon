@@ -1,6 +1,7 @@
 #include "engine/millennium_atari_post_config_entry_session.hpp"
 
 #include "data/sha256.hpp"
+#include "engine/millennium_atari_post_config_read.hpp"
 
 #include <algorithm>
 #include <map>
@@ -628,6 +629,68 @@ NativeRuntimeEffectBatch MillenniumAtariPostConfigEntrySession::make_xbios_resul
 }
 
 MillenniumAtariPostConfigEntryResult
+MillenniumAtariPostConfigEntrySession::execute_eon_line_a(NativeRuntimeMemory& memory) {
+    const auto& c = checkpoint_;
+    if (c.state != MillenniumAtariPostConfigEntryState::line_a_instruction_boundary
+        || !c.eon_display_queries_executed || c.last_sequence == UINT64_MAX) {
+        return {false, "MILL22B.INF Eon Line-A initialization is unavailable"};
+    }
+    constexpr std::uint32_t variables = 0xf7000;
+    constexpr std::uint32_t stack = 0xf55fc;
+    const auto return_frame = memory.read_linear_range(stack, 4);
+    if (!return_frame || *return_frame != std::vector<std::uint8_t>{0, 1, 0xc6, 0x5e})
+        return {false, "MILL22B.INF Eon Line-A caller frame changed"};
+    for (std::uint32_t address = variables; address < 0xf8000; ++address)
+        if (memory.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, address}))
+            return {false, "MILL22B.INF Eon Line-A workspace is already owned"};
+
+    // Line-A initialization returns A0/D0 as the variable-table address.
+    // The local suffix consumes INTIN and PTSIN at offsets 8 and 12.
+    NativeRuntimeEffectBatch init{"millennium-atari-eon-post-config-line-a-init", true, {}};
+    const auto put = [&init](std::uint32_t address, MemoryTransferElementWidth width,
+                            std::uint32_t value) {
+        init.effects.push_back({init.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, address}, width,
+            NativeRuntimeByteOrder::big_endian, value});
+    };
+    put(variables, MemoryTransferElementWidth::word, 4);
+    put(variables + 2, MemoryTransferElementWidth::word, 160);
+    put(variables + 4, MemoryTransferElementWidth::longword, 0xf7080);
+    put(variables + 8, MemoryTransferElementWidth::longword, 0xf7100);
+    put(variables + 12, MemoryTransferElementWidth::longword, 0xf7300);
+    put(variables + 16, MemoryTransferElementWidth::longword, 0xf7500);
+    put(variables + 20, MemoryTransferElementWidth::longword, 0xf7600);
+    auto next = *this;
+    auto next_memory = memory;
+    const auto initialized = next_memory.apply(init);
+    if (!initialized.accepted) return {false, initialized.error};
+    MillenniumAtariPostConfigLineAObservation local;
+    local.generation = c.generation;
+    local.sequence = c.last_sequence + 1U;
+    local.instruction_address = 0x11e42;
+    local.instruction_opcode = 0xa000;
+    local.post_service_pc = 0x11e44;
+    local.post_service_data[0] = variables;
+    local.post_service_address[0] = variables;
+    local.post_service_address[7] = stack;
+    local.memory_reads = {{{variables + 8, {0, 0x0f, 0x71, 0}},
+        {variables + 12, {0, 0x0f, 0x73, 0}}}};
+    local.rts_stack_address = stack;
+    local.rts_stack_bytes = {0, 1, 0xc6, 0x5e};
+    const auto continued = next.observe_line_a_return(local, next_memory);
+    if (!continued.accepted) return continued;
+    // Other registers are unknown. Do not admit them as a TOS observation.
+    next.checkpoint_.line_a_return_observed = false;
+    next.checkpoint_.line_a_eon_initialized = true;
+    const auto applied = next_memory.apply(next.make_line_a_continuation_effect_batch(
+        "millennium-atari-eon-post-config-line-a-continuation"));
+    if (!applied.accepted) return {false, applied.error};
+    *this = std::move(next);
+    memory = std::move(next_memory);
+    return {true, {}};
+}
+
+MillenniumAtariPostConfigEntryResult
 MillenniumAtariPostConfigEntrySession::observe_line_a_return(
     const MillenniumAtariPostConfigLineAObservation& observation,
     const NativeRuntimeMemory& memory) {
@@ -728,6 +791,7 @@ MillenniumAtariPostConfigEntrySession::observe_line_a_return(
     auto next = checkpoint_;
     next.last_sequence = observation.sequence;
     next.line_a_return_observed = true;
+    next.line_a_eon_initialized = false;
     next.line_a_post_service_pc = observation.post_service_pc;
     next.line_a_post_service_sr = observation.post_service_sr;
     next.line_a_post_service_data = observation.post_service_data;
@@ -761,8 +825,57 @@ MillenniumAtariPostConfigEntryResult
 MillenniumAtariPostConfigEntrySession::observe_local_call_2340c(
     const MillenniumAtariPostConfigLocalCallObservation& observation,
     const NativeRuntimeMemory& memory) {
+    return admit_local_call_2340c(observation, memory, false);
+}
+
+MillenniumAtariPostConfigEntryResult
+MillenniumAtariPostConfigEntrySession::execute_eon_local_call_2340c(NativeRuntimeMemory& memory) {
+    const auto& c = checkpoint_;
+    if (c.state != MillenniumAtariPostConfigEntryState::post_line_a_subroutine_boundary
+        || !c.line_a_eon_initialized || !c.caller_compare_equal || c.last_sequence == UINT64_MAX
+        || c.post_config_raw_result_d0[1] > UINT32_MAX - 0x1680U)
+        return {false, "MILL22B.INF Eon local call is unavailable"};
+    const auto source_address = c.post_config_raw_result_d0[1] + 0x1680U;
+    const auto source = memory.read_linear_range(source_address, 0x17c0U * 4U);
+    if (!source) return {false, "MILL22B.INF Eon local call screen source is unowned"};
+    MillenniumAtariPostConfigLocalCallObservation local;
+    local.generation = c.generation;
+    local.sequence = c.last_sequence + 1U;
+    local.instruction_address = 0x2340c;
+    local.data_registers[0] = 0x1cae0;
+    local.data_registers[1] = c.caller_final_d1;
+    local.data_registers[6] = c.caller_compare_d6;
+    local.address_registers[0] = 0xf7000;
+    local.address_registers[3] = c.line_a_result_a3;
+    local.address_registers[4] = c.line_a_result_a4;
+    local.address_registers[7] = 0x1cad6;
+    local.rts_stack_address = 0x1cad6;
+    local.rts_stack_bytes = {0, 1, 0xc6, 0xc4};
+    local.copy_source_address = source_address;
+    local.copy_source_bytes = *source;
+    auto next = *this;
+    const auto admitted = next.admit_local_call_2340c(local, memory, true);
+    if (!admitted.accepted) return admitted;
+    auto next_memory = memory;
+    const auto applied = next_memory.apply(next.make_local_call_2340c_effect_batch(
+        "millennium-atari-eon-post-config-local-call"));
+    if (!applied.accepted) return {false, applied.error};
+    const auto pushed = next_memory.apply({"millennium-atari-eon-post-config-local-jsr", true, {{1,
+        {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1cad6},
+        MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, 0x1c6c4}}});
+    if (!pushed.accepted) return {false, pushed.error};
+    *this = std::move(next);
+    memory = std::move(next_memory);
+    return {true, {}};
+}
+
+MillenniumAtariPostConfigEntryResult
+MillenniumAtariPostConfigEntrySession::admit_local_call_2340c(
+    const MillenniumAtariPostConfigLocalCallObservation& observation,
+    const NativeRuntimeMemory& memory, const bool eon_policy) {
     if (checkpoint_.state != MillenniumAtariPostConfigEntryState::post_line_a_subroutine_boundary
-        || !checkpoint_.line_a_return_observed || !checkpoint_.caller_compare_equal
+        || (eon_policy ? !checkpoint_.line_a_eon_initialized : !checkpoint_.line_a_return_observed)
+        || !checkpoint_.caller_compare_equal
         || checkpoint_.next_local_call_boundary_address != 0x1c6beU) {
         return {false, "MILL22B.INF local call $2340c is unavailable"};
     }
@@ -785,16 +898,16 @@ MillenniumAtariPostConfigEntrySession::observe_local_call_2340c(
         || observation.data_registers[1] != checkpoint_.caller_final_d1) {
         return {false, "MILL22B.INF local call $2340c input registers or return frame disagree"};
     }
-    for (std::size_t index = 2; index < 6; ++index) {
+    for (std::size_t index = 2; !eon_policy && index < 6; ++index) {
         if (observation.data_registers[index] != checkpoint_.line_a_post_service_data[index]) {
             return {false, "MILL22B.INF local call $2340c preserved data registers disagree"};
         }
     }
     if (observation.data_registers[6] != checkpoint_.caller_compare_d6
-        || observation.data_registers[7] != checkpoint_.line_a_post_service_data[7]) {
+        || (!eon_policy && observation.data_registers[7] != checkpoint_.line_a_post_service_data[7])) {
         return {false, "MILL22B.INF local call $2340c D6/D7 inputs disagree"};
     }
-    for (std::size_t index = 0; index < 7; ++index) {
+    for (std::size_t index = 0; !eon_policy && index < 7; ++index) {
         if (observation.address_registers[index] != checkpoint_.line_a_post_service_address[index]) {
             return {false, "MILL22B.INF local call $2340c preserved address registers disagree"};
         }
@@ -915,7 +1028,8 @@ MillenniumAtariPostConfigEntrySession::observe_local_call_2340c(
     auto next = checkpoint_;
     next.state = MillenniumAtariPostConfigEntryState::bytecode_command_boundary;
     next.last_sequence = observation.sequence;
-    next.local_call_observed = true;
+    next.local_call_observed = !eon_policy;
+    next.local_call_eon_executed = eon_policy;
     next.local_call_entry_address = observation.instruction_address;
     next.local_call_entry_return_address = 0x1c6c4U;
     next.local_call_entry_data = observation.data_registers;
@@ -942,7 +1056,7 @@ MillenniumAtariPostConfigEntryResult
 MillenniumAtariPostConfigEntrySession::execute_bytecode_continuation(
     const NativeRuntimeMemory& memory) {
     if (checkpoint_.state != MillenniumAtariPostConfigEntryState::bytecode_command_boundary
-        || !checkpoint_.local_call_observed
+        || (!checkpoint_.local_call_observed && !checkpoint_.local_call_eon_executed)
         || checkpoint_.bytecode_next_address != 0x1ded2U) {
         return {false, "MILL22B.INF bytecode continuation is unavailable"};
     }
@@ -1127,17 +1241,34 @@ MillenniumAtariPostConfigEntrySession::execute_bytecode_continuation(
         return {false, "MILL22B.INF first screen command disagrees with its admitted prefix"};
     }
     std::uint32_t screen_pointer = first_screen_pointer;
-    if (!draw_text("Insert Disk 2 Then", screen_pointer)) {
+    const auto source_text = [&](const std::size_t offset, const std::size_t size) {
+        return std::string_view(reinterpret_cast<const char*>(module_.data() + offset), size);
+    };
+    if (!draw_text(source_text(0xc0d6U, 18U), screen_pointer)) {
         return {false, "MILL22B.INF first text raster lacks bounded source bytes"};
     }
     if (!command_screen_pointer(1U, 7U, screen_pointer)) {
         return {false, "MILL22B.INF second screen command wraps its selector-3 base"};
     }
-    if (!draw_text("Press Any Key..", screen_pointer)) {
+    const auto second_screen_pointer = screen_pointer;
+    if (!draw_text(source_text(0xc0ebU, 15U), screen_pointer)) {
         return {false, "MILL22B.INF second text raster lacks bounded source bytes"};
     }
 
     auto next = checkpoint_;
+    next.bytecode_text_screen_pointers = {first_screen_pointer, second_screen_pointer};
+    next.bytecode_text_foreground_index.reset();
+    std::uint8_t foreground_index = 0;
+    bool uniform_mask = true;
+    for (unsigned plane = 0; plane < 4; ++plane) {
+        std::uint16_t word = 0;
+        if (!read_word(mask_pointer + plane * 2U, word) || (word != 0 && word != 0xffffU)) {
+            uniform_mask = false;
+            break;
+        }
+        if (word) foreground_index |= static_cast<std::uint8_t>(1U << plane);
+    }
+    if (uniform_mask) next.bytecode_text_foreground_index = foreground_index;
     next.state = MillenniumAtariPostConfigEntryState::local_call_trap_boundary;
     next.bytecode_next_address = 0x1defbU;
     next.bytecode_dispatch_return_address = 0x20124U;
@@ -1167,11 +1298,94 @@ MillenniumAtariPostConfigEntrySession::execute_bytecode_continuation(
 }
 
 MillenniumAtariPostConfigEntryResult
+MillenniumAtariPostConfigEntrySession::submit_eon_crawcin_key(
+    const std::uint16_t host_scancode, const NativeRuntimeMemory& memory) {
+    const auto& c = checkpoint_;
+    if (!host_scancode || !c.local_call_eon_executed
+        || c.state != MillenniumAtariPostConfigEntryState::local_call_trap_boundary
+        || c.last_sequence == UINT64_MAX)
+        return {false, "MILL22B.INF Eon Crawcin is not waiting for a key"};
+    const auto frame = memory.read_linear_range(c.local_call_trap_stack_address, 2);
+    const auto flag = memory.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, 0x1fa0f});
+    if (!frame || (*frame)[0] != 0 || (*frame)[1] != 7 || !flag)
+        return {false, "MILL22B.INF Eon Crawcin frame or branch flag is unowned"};
+    auto next = *this;
+    const auto result = next.observe_crawcin_flag_branch({c.generation, c.last_sequence + 1U,
+        0x1fc6e, 0x1fa0f, *flag, *flag ? 0x1fc76U : 0x1fc84U}, memory);
+    if (!result.accepted) return result;
+    next.checkpoint_.crawcin_flag_branch_observed = false;
+    next.checkpoint_.crawcin_eon_key_received = true;
+    next.checkpoint_.crawcin_host_scancode = host_scancode;
+    *this = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariPostConfigEntryResult
+MillenniumAtariPostConfigEntrySession::execute_eon_crawcin_return(NativeRuntimeMemory& memory) {
+    const auto& c = checkpoint_;
+    if (c.state != MillenniumAtariPostConfigEntryState::crawcin_flag_branch_observed
+        || !c.crawcin_eon_key_received || c.crawcin_flag_value != 0
+        || c.crawcin_flag_branch_next_pc != 0x1fc84U
+        || c.last_sequence == UINT64_MAX || c.local_call_copy_byte_count != 0x5f00U)
+        return {false, "MILL22B.INF Eon Crawcin return is unavailable"};
+
+    // The zero-flag RTS returns through $23422. $14e48 calls $1fc10,
+    // restores the saved screen, and $2342e enters the Fopen helper.
+    const auto admit = [&](const std::uint32_t address, const std::size_t size,
+                           const char* hash) {
+        if (address < 0x11e00U) return false;
+        const auto offset = static_cast<std::size_t>(address - 0x11e00U);
+        if (offset > module_.size() || size > module_.size() - offset) return false;
+        const auto source = std::span<const std::uint8_t>(module_).subspan(offset, size);
+        const auto loaded = memory.read_linear_range(address, size);
+        return to_hex(sha256(source)) == hash && loaded
+            && std::equal(source.begin(), source.end(), loaded->begin());
+    };
+    if (!admit(0x1fc10U, 14U, "9d3c11a1979076075b7873f186c7534b815686732b75136346360ea7ee998690"))
+        return {false, "MILL22B.INF Eon cursor return code changed"};
+    if (!admit(0x14e48U, 46U, "037b7eaea1c80c775b9313689a512a1be0528b64eea0f24f64a7108a9f308ac4"))
+        return {false, "MILL22B.INF Eon screen restore code changed"};
+    if (!admit(0x23422U, 18U, "425d449ee25aae1b6f94f43555c8e335f2cdc04edb2d492669d98ae312bd5ea7"))
+        return {false, "MILL22B.INF Eon Fopen caller code changed"};
+    const auto saved = memory.read_linear_range(c.local_call_copy_destination_address, 0x5f00U);
+    if (!saved || *saved != c.local_call_copy_source_bytes
+        || !memory.read_linear_range(c.local_call_copy_source_address, 0x5f00U))
+        return {false, "MILL22B.INF Eon saved screen is unavailable"};
+    auto next_memory = memory;
+    NativeRuntimeEffectBatch batch{"millennium-atari-eon-crawcin-return", true, {}};
+    const auto put = [&](const std::uint32_t address, const std::uint8_t value) {
+        batch.effects.push_back({batch.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, address},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, value});
+    };
+    for (std::size_t i = 0; i < saved->size(); ++i)
+        put(c.local_call_copy_source_address + static_cast<std::uint32_t>(i), (*saved)[i]);
+    put(0x1fa10U, 1U);
+    // Fopen's argument frame followed by the JSR return at $23434.
+    // EON_ARTIFACT_POLICY_ALLOW: GEMDOS Fopen ABI frame and caller return address.
+    constexpr std::array<std::uint8_t, 12> frame{
+        0x00, 0x3d, 0x00, 0x02, 0x34, 0x00, 0x00, 0x02, 0x00, 0x02, 0x34, 0x34};
+    for (std::size_t i = 0; i < frame.size(); ++i)
+        put(0x1cacaU + static_cast<std::uint32_t>(i), frame[i]);
+    const auto applied = next_memory.apply(batch);
+    if (!applied.accepted) return {false, applied.error};
+    auto next = *this;
+    const MillenniumAtariPostConfigFopenObservation observation{
+        c.generation, c.last_sequence + 1U, 0x11fd8U, 0x1cacaU, 0x1cacaU,
+        {0x00, 0x3d, 0x00, 0x02, 0x34, 0x00, 0x00, 0x02}};
+    const auto result = next.observe_gemdos_fopen(observation, next_memory);
+    if (!result.accepted) return result;
+    *this = std::move(next);
+    memory = std::move(next_memory);
+    return {true, {}};
+}
+
+MillenniumAtariPostConfigEntryResult
 MillenniumAtariPostConfigEntrySession::observe_crawcin_flag_branch(
     const MillenniumAtariPostConfigCrawcinBranchObservation& observation,
     const NativeRuntimeMemory& memory) {
     if (checkpoint_.state != MillenniumAtariPostConfigEntryState::local_call_trap_boundary
-        || !checkpoint_.local_call_observed
+        || (!checkpoint_.local_call_observed && !checkpoint_.local_call_eon_executed)
         || checkpoint_.local_call_trap_address != 0x11ebcU
         || checkpoint_.local_call_trap_selector != 7U) {
         return {false, "MILL22B.INF Crawcin flag branch is unavailable"};
@@ -1236,14 +1450,14 @@ MillenniumAtariPostConfigEntrySession::observe_gemdos_fopen(
     const MillenniumAtariPostConfigFopenObservation& observation,
     const NativeRuntimeMemory& memory) {
     if (checkpoint_.state != MillenniumAtariPostConfigEntryState::crawcin_flag_branch_observed
-        || !checkpoint_.crawcin_flag_branch_observed
+        || (!checkpoint_.crawcin_flag_branch_observed && !checkpoint_.crawcin_eon_key_received)
         || checkpoint_.crawcin_flag_value != 0
         || checkpoint_.crawcin_flag_branch_next_pc != 0x1fc84U) {
         return {false, "MILL22B.INF zero-flag Fopen boundary is unavailable"};
     }
     // EON_ARTIFACT_POLICY_ALLOW: GEMDOS Fopen ABI argument frame.
     constexpr std::array<std::uint8_t, 8> expected_arguments{
-        0x00, 0x3d, 0x00, 0x01, 0x23, 0x40, 0x00, 0x02};
+        0x00, 0x3d, 0x00, 0x02, 0x34, 0x00, 0x00, 0x02};
     if (observation.generation != checkpoint_.generation
         || observation.sequence <= checkpoint_.last_sequence
         || observation.trap_address != 0x11fd8U
@@ -1340,7 +1554,7 @@ MillenniumAtariPostConfigEntrySession::observe_gemdos_fopen_return(
 
     // EON_ARTIFACT_POLICY_ALLOW: GEMDOS Fopen ABI argument frame.
     constexpr std::array<std::uint8_t, 8> expected_arguments{
-        0x00, 0x3d, 0x00, 0x01, 0x23, 0x40, 0x00, 0x02};
+        0x00, 0x3d, 0x00, 0x02, 0x34, 0x00, 0x00, 0x02};
     for (std::size_t index = 0; index < expected_arguments.size(); ++index) {
         const auto byte = memory.read_byte({NativeRuntimeAddressSpace::linear,
             std::nullopt, static_cast<std::uint64_t>(stack) + index});
@@ -1498,6 +1712,36 @@ MillenniumAtariPostConfigEntrySession::observe_gemdos_fopen_return(
 }
 
 MillenniumAtariPostConfigEntryResult
+MillenniumAtariPostConfigEntrySession::execute_eon_post_config_read(
+    const std::span<const std::uint8_t> payload, NativeRuntimeMemory& memory) {
+    const auto& c = checkpoint_;
+    if (c.state != MillenniumAtariPostConfigEntryState::gemdos_fopen_result_observed
+        || !c.crawcin_eon_key_received || !c.gemdos_fopen_result_observed
+        || c.gemdos_fopen_result_d0 != 2U || c.gemdos_fopen_return_pc != 0x23434U
+        || c.gemdos_fopen_result_a7 != 0x1cad6U || c.last_sequence == UINT64_MAX)
+        return {false, "MILL22B.INF Eon post-config read is unavailable"};
+    try {
+        auto plan = plan_millennium_atari_post_config_read(module_, payload, memory,
+            "millennium-atari-eon-post-config-read-" + std::to_string(c.generation));
+        auto next_memory = memory;
+        const auto applied = next_memory.apply(plan.effects);
+        if (!applied.accepted) return {false, applied.error};
+        auto next = checkpoint_;
+        next.state = MillenniumAtariPostConfigEntryState::gemdos_read_complete_boundary;
+        ++next.last_sequence;
+        next.eon_post_config_read_completed = true;
+        next.eon_post_config_header = plan.header_value;
+        next.eon_post_config_file_position = static_cast<std::uint32_t>(payload.size());
+        next.eon_post_config_return_pc = plan.return_pc;
+        next.eon_post_config_return_a7 = plan.return_a7;
+        next.eon_post_config_result_sr = static_cast<std::uint16_t>((c.gemdos_fopen_result_sr & 0xfff0U) | 4U);
+        checkpoint_ = std::move(next);
+        memory = std::move(next_memory);
+        return {true, {}};
+    } catch (const std::exception& error) { return {false, error.what()}; }
+}
+
+MillenniumAtariPostConfigEntryResult
 MillenniumAtariPostConfigEntrySession::observe_gemdos_fcreate(
     const MillenniumAtariPostConfigFcreateObservation& observation,
     const NativeRuntimeMemory& memory) {
@@ -1647,7 +1891,7 @@ MillenniumAtariPostConfigEntrySession::make_line_a_continuation_effect_batch(
         && checkpoint_.state != MillenniumAtariPostConfigEntryState::caller_transfer_boundary) {
         throw std::runtime_error("MILL22B.INF Line-A continuation effects are unavailable");
     }
-    if (!checkpoint_.line_a_return_observed || id.empty()) {
+    if ((!checkpoint_.line_a_return_observed && !checkpoint_.line_a_eon_initialized) || id.empty()) {
         throw std::runtime_error("MILL22B.INF Line-A continuation effects are unavailable");
     }
     if ((checkpoint_.state == MillenniumAtariPostConfigEntryState::caller_transfer_boundary
@@ -1681,7 +1925,7 @@ MillenniumAtariPostConfigEntrySession::make_line_a_continuation_effect_batch(
 NativeRuntimeEffectBatch
 MillenniumAtariPostConfigEntrySession::make_local_call_2340c_effect_batch(std::string id) const {
     if (checkpoint_.state != MillenniumAtariPostConfigEntryState::bytecode_command_boundary
-        || !checkpoint_.local_call_observed || id.empty()) {
+        || (!checkpoint_.local_call_observed && !checkpoint_.local_call_eon_executed) || id.empty()) {
         throw std::runtime_error("MILL22B.INF local call $2340c effects are unavailable");
     }
     NativeRuntimeEffectBatch batch{std::move(id), true, {}};

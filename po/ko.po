@@ -9,6 +9,12 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "Insert Disk 2 Then"
+msgstr "디스크 2를 넣고"
+
+msgid "Press Any Key.."
+msgstr "아무 키나 누르세요.."
+
 msgid "please wait"
 msgstr "잠시만 기다려 주세요"
 
@@ -1345,3 +1351,9 @@ msgstr "© 1991 I. R. Bird"
 
 msgid "Advance Time"
 msgstr "시간 진행"
+
+msgid "All systems are"
+msgstr "모든 시스템이"
+
+msgid "functional."
+msgstr "정상 작동합니다."

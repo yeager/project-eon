@@ -9,6 +9,12 @@ msgstr ""
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
+msgid "Insert Disk 2 Then"
+msgstr "Legen Sie Diskette 2 ein und"
+
+msgid "Press Any Key.."
+msgstr "drücken Sie eine beliebige Taste.."
+
 msgid "please wait"
 msgstr "Bitte warten"
 
@@ -1318,3 +1324,9 @@ msgstr "© 1991 I. R. Bird"
 
 msgid "Advance Time"
 msgstr "Zeit beschleunigen"
+
+msgid "All systems are"
+msgstr "Alle Systeme sind"
+
+msgid "functional."
+msgstr "funktionsfähig."

@@ -16,6 +16,86 @@
 #include <vector>
 
 namespace {
+// Additional source-addressed translations recovered after the original checks.
+struct SourceExpectation {
+    std::string_view id;
+    eon::Platform platform;
+    std::size_t offset, size;
+    std::string_view original, canonical, language;
+};
+
+bool matches_additional_source(const eon::GameTextDefinition& definition) {
+    constexpr std::array<SourceExpectation, 52> sources{{
+        {"deuteros.amiga.action.orbital-french", eon::Platform::amiga, 0x146c0, 8, "Orbitale", "Orbital", "fr"},
+        {"deuteros.amiga.action.city-french", eon::Platform::amiga, 0x146c9, 5, "Ville", "City", "fr"},
+        {"deuteros.amiga.action.colony-french", eon::Platform::amiga, 0x146cf, 7, "Colonie", "Colony", "fr"},
+        {"deuteros.amiga.title.earth-french", eon::Platform::amiga, 0x15958, 4, "TERRE", "Earth", "fr"},
+        {"deuteros.amiga.title.earth-city-french", eon::Platform::amiga, 0x13764, 11, "Terre-Ville", "Earth City", "fr"},
+        {"deuteros.amiga.research.item-analysis-french", eon::Platform::amiga, 0x13db2, 15, "ANALYSE ARTICLE", "Item Analysis", "fr"},
+        {"deuteros.amiga.research.hydrogen-methanol-fuel-french", eon::Platform::amiga, 0x13b2e, 13, "Carburant MeH", "Hydrogen Methanol Fuel", "fr"},
+        {"deuteros.amiga.research.orbital-factory-section-french", eon::Platform::amiga, 0x13b3c, 22, "Section Usine Orbitale", "Orbital Factory Section", "fr"},
+        {"deuteros.amiga.shuttle-view.ground-french", eon::Platform::amiga, 0x144e3, 14, "En Soute Sol  ", "In Ground Bay", "fr"},
+        {"deuteros.amiga.shuttle-view.ground-german", eon::Platform::amiga, 0x16db1, 14, "In Bodenhangar", "In Ground Bay", "de"},
+        {"deuteros.amiga.shuttle-view.fuel-french", eon::Platform::amiga, 0x143eb, 5, "Carb.", "Fuel:", "fr"},
+        {"deuteros.amiga.shuttle-view.fuel-german", eon::Platform::amiga, 0x16cbc, 9, "Treibstf:", "Fuel:", "de"},
+        {"deuteros.amiga.shuttle-view.crew-french", eon::Platform::amiga, 0x14403, 10, "Equipage: ", "Crew:", "fr"},
+        {"deuteros.amiga.shuttle-view.crew-german", eon::Platform::amiga, 0x16cd6, 6, "Crew: ", "Crew:", "de"},
+        {"deuteros.amiga.shuttle-view.not-installed-french", eon::Platform::amiga, 0x144bc, 12, "Non install}", "Not Installed", "fr"},
+        {"deuteros.amiga.shuttle-view.not-installed-german", eon::Platform::amiga, 0x16d86, 14, "Nicht installt", "Not Installed", "de"},
+        {"deuteros.amiga.shuttle-view.cargo-french", eon::Platform::amiga, 0x1443f, 6, "Cargo:", "Cargo:", "fr"},
+        {"deuteros.amiga.shuttle-view.cargo-german", eon::Platform::amiga, 0x16d03, 7, "Fracht:", "Cargo:", "de"},
+        {"deuteros.amiga.shuttle-view.free-french", eon::Platform::amiga, 0x13acf, 5, "libre", "free", "fr"},
+        {"deuteros.amiga.shuttle-view.free-german", eon::Platform::amiga, 0x1634a, 4, "frei", "free", "de"},
+        {"deuteros.amiga.shuttle-view.eta-french", eon::Platform::amiga, 0x14803, 4, "HEA:", "ETA:", "fr"},
+        {"deuteros.amiga.shuttle-view.eta-german", eon::Platform::amiga, 0x170d2, 4, "GAZ:", "ETA:", "de"},
+        {"deuteros.amiga.earth-shuttle.resource-label-german", eon::Platform::amiga, 0x173c4, 3, "MeH", "MeH", "de"},
+        {"deuteros.amiga.earth-shuttle.resource-label-french", eon::Platform::amiga, 0x14aed, 3, "MeH", "MeH", "fr"},
+        {"deuteros.amiga.new-shuttle-french", eon::Platform::amiga, 0x146d7, 16, "Nouvelle Navette", "New Shuttle", "fr"},
+        {"deuteros.amiga.new-shuttle-german", eon::Platform::amiga, 0x16faa, 12, "Neues Schiff", "New Shuttle", "de"},
+        {"deuteros.amiga.production.bay-vacant-french", eon::Platform::amiga, 0x13f79, 8, "  VIDE  ", "Vacant", "fr"},
+        {"deuteros.atari.start.credit-en", eon::Platform::atari_st, 0xaa3e, 16, "@ 1991 i.r.bird ", "© 1991 I. R. Bird", "en"},
+        {"deuteros.atari.start.credit-language-en", eon::Platform::atari_st, 0xaa4e, 7, "ENGLISH", "English", "en"},
+        {"deuteros.atari.start.credit-fr", eon::Platform::atari_st, 0x21f77, 19, "@1991 i.r.bird. v1(", "© 1991 I. R. Bird", "fr"},
+        {"deuteros.atari.start.credit-language-fr", eon::Platform::atari_st, 0x21f8a, 8, "francais", "French", "fr"},
+        {"deuteros.atari.start.credit-de", eon::Platform::atari_st, 0x26bf1, 19, "@1991 i.r.bird v1 (", "© 1991 I. R. Bird", "de"},
+        {"deuteros.atari.start.credit-language-de", eon::Platform::atari_st, 0x26c04, 7, "deutsch", "German", "de"},
+        {"deuteros.atari.production.none-en", eon::Platform::atari_st, 0xacf5, 4, "None", "None", "en"},
+        {"deuteros.atari.production.none-fr", eon::Platform::atari_st, 0x22271, 5, "Néant", "None", "fr"},
+        {"deuteros.atari.production.none-de", eon::Platform::atari_st, 0x26eeb, 5, "Keine", "None", "de"},
+        {"deuteros.atari.status.city-en", eon::Platform::atari_st, 0xaa32, 4, "City", "City", "en"},
+        {"deuteros.atari.status.city-fr", eon::Platform::atari_st, 0x21f6a, 5, "Ville", "City", "fr"},
+        {"deuteros.atari.status.city-de", eon::Platform::atari_st, 0x26be5, 4, "City", "City", "de"},
+        {"deuteros.atari.status.earth-en", eon::Platform::atari_st, 0xaa2c, 5, "Earth", "Earth", "en"},
+        {"deuteros.atari.status.earth-fr", eon::Platform::atari_st, 0x21f64, 5, "Terre", "Earth", "fr"},
+        {"deuteros.atari.status.earth-de", eon::Platform::atari_st, 0x26be0, 4, "Erde", "Earth", "de"},
+        {"deuteros.atari.sidebar.advance-time-en", eon::Platform::atari_st, 0xaaf3, 12, "Advance Time", "Advance Time", "en"},
+        {"deuteros.atari.sidebar.advance-time-fr", eon::Platform::atari_st, 0x22056, 12, "Avance Temps", "Advance Time", "fr"},
+        {"deuteros.atari.sidebar.advance-time-de", eon::Platform::atari_st, 0x26cd0, 17, "Zeitbeschleuniger", "Advance Time", "de"},
+        {"deuteros.atari.prompt.please-wait", eon::Platform::atari_st, 0x2db45, 11, "please wait", "please wait", "en"},
+        {"deuteros.atari.start.language.english", eon::Platform::atari_st, 0xeaf0, 7, "english", "English", "en"},
+        {"deuteros.atari.start.language.french", eon::Platform::atari_st, 0xeafb, 8, "francais", "French", "fr"},
+        {"deuteros.atari.start.language.german", eon::Platform::atari_st, 0xeb07, 7, "deutsch", "German", "de"},
+        {"deuteros.atari.prompt.insert-deuteros", eon::Platform::atari_st, 0xd0d8, 22, "Please Insert Deuteros", "Please insert Deuteros", "en"},
+        {"deuteros.atari.prompt.data-disk-drive", eon::Platform::atari_st, 0xd0ef, 23, "DATA Disk Into Drive A:", "DATA disk into drive A:", "en"},
+        {"deuteros.atari.prompt.press-any-key", eon::Platform::atari_st, 0xd111, 25, "Press Any Key When Ready.", "Press any key when ready.", "en"},
+    }};
+    for (const auto& source : sources) {
+        if (definition.id != source.id) continue;
+        const bool atari = source.platform == eon::Platform::atari_st;
+        return definition.game == eon::Game::deuteros && definition.platform == source.platform
+            && definition.source_offset == source.offset && definition.source_size == source.size
+            && definition.original_text == source.original && definition.canonical_english == source.canonical
+            && definition.source_language == source.language
+            && definition.source_leaf == (atari
+                ? "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st"
+                : "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf")
+            && definition.source_sha256 == (atari
+                ? "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee"
+                : "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38");
+    }
+    return false;
+}
+
 constexpr std::string_view mill_com_sha256 =
     "4edc491db60d18ba74cda380c7ce99705b262801298829b63b09932f23f8667e";
 }
@@ -35,6 +115,24 @@ int main() {
     assert(eon::verify_game_text_source(legacy_definition, legacy_encoded_text));
 
     const auto definitions = eon::game_text_definitions();
+    {
+        const std::array<std::pair<std::string_view,std::size_t>,3> labels{{
+            {"deuteros.atari.production.none-en",0xacf5},
+            {"deuteros.atari.production.none-fr",0x22271},
+            {"deuteros.atari.production.none-de",0x26eeb}}};
+        for(const auto& [id,offset]:labels) {
+            const auto found=std::ranges::find(definitions,id,&eon::GameTextDefinition::id);
+            assert(found!=definitions.end() && found->source_offset==offset
+                && found->canonical_english=="None");
+            const auto& d=*found;
+            const eon::AdmittedGameText token{std::string(d.id),std::string(d.original_text),
+                std::string(d.canonical_english),std::string(d.source_leaf),
+                std::string(d.source_sha256),d.source_offset,d.source_size,std::string(d.source_language)};
+            const auto localized=eon::localize_admitted_game_text_by_id(eon::Game::deuteros,
+                eon::Platform::atari_st,std::span(&token,1),id,"sv",eon::Translator::from_language("sv"));
+            assert(localized.displayed_text=="Ingen");
+        }
+    }
     {
         const std::array<std::pair<std::string_view, std::size_t>, 10> warnings{{
             {"present-output", 0x1167}, {"base", 0x117c}, {"generator", 0x1183},
@@ -147,8 +245,14 @@ int main() {
             assert(localized.displayed_text == "Månen" && localized.original_text == "MOND");
         }
         assert(!definition.id.empty());
-        assert(definition.source_leaf == "MILL.COM"
+        assert(matches_additional_source(definition) || definition.source_leaf == "MILL.COM"
             || definition.source_leaf == "2200AD4.BIN"
+            || (definition.source_leaf == "MILL22B.INF"
+                && definition.source_sha256 == "e315b0ec01f2fe429fdce101765577b893d031389c540de1fbe43eca121d53e9"
+                && ((definition.id == "millennium.atari.prompt.insert-disk-2"
+                        && definition.source_offset == 0xc0d6 && definition.source_size == 18)
+                    || (definition.id == "millennium.atari.prompt.press-any-key"
+                        && definition.source_offset == 0xc0eb && definition.source_size == 15)))
             || (definition.source_leaf == "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st"
                 && definition.id == "deuteros.atari.prompt.please-wait"
                 && definition.source_sha256 == "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee"
@@ -168,7 +272,12 @@ int main() {
             || definition.source_leaf
                 == "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf");
         assert(definition.source_sha256.size() == 64);
-        if (definition.id == "deuteros.amiga.title.the-sun") {
+        if (definition.id == "deuteros.amiga.shuttle-view.earth") {
+            assert(definition.source_offset == 0x799da && definition.source_size == 4
+                && definition.original_text == "EARTH" && definition.canonical_english == "Earth");
+        } else if (matches_additional_source(definition)) {
+            // Some original text uses a different number of bytes than UTF-8.
+        } else if (definition.id == "deuteros.amiga.title.the-sun") {
             // This original title is nibble-encoded in five source bytes.
             assert(definition.source_size == 5 && definition.original_text == "THE SUN");
         } else if (definition.id == "deuteros.amiga.title.moon") {
@@ -212,7 +321,13 @@ int main() {
         }
         assert(!definition.original_text.empty());
         if (definition.platform == eon::Platform::atari_st && definition.source_language != "en") {
-            assert((definition.source_language == "fr" && definition.id == "deuteros.atari.start.language.french"
+            assert(matches_additional_source(definition) || (definition.source_language == "fr" && definition.id == "deuteros.atari.production.none-fr"
+                    && definition.source_offset == 0x22271 && definition.source_size == 5
+                    && definition.original_text == "Néant" && definition.canonical_english == "None")
+                || (definition.source_language == "de" && definition.id == "deuteros.atari.production.none-de"
+                    && definition.source_offset == 0x26eeb && definition.source_size == 5
+                    && definition.original_text == "Keine" && definition.canonical_english == "None")
+                || (definition.source_language == "fr" && definition.id == "deuteros.atari.start.language.french"
                     && definition.source_offset == 0xeafb && definition.source_size == 8
                     && definition.original_text == "francais" && definition.canonical_english == "French")
                 || (definition.source_language == "de" && definition.id == "deuteros.atari.start.language.german"
@@ -366,7 +481,7 @@ int main() {
                 || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.completed-shuttle-drive-unit-german"
                     && definition.source_offset == 0x17104 && definition.source_size == 11
                     && definition.original_text == "Triebwerk S" && definition.canonical_english == "Shuttle Drive Unit");
-            assert(recognized_translation);
+            assert(recognized_translation || matches_additional_source(definition));
         }
         if (definition.id.starts_with("deuteros.amiga.research.marker.")) {
             const eon::AdmittedGameText token{std::string(definition.id), std::string(definition.original_text),
@@ -480,7 +595,7 @@ int main() {
         eon::Game::millennium, eon::Platform::dos, "2200AD4.BIN",
         source_leaves.at("2200AD4.BIN"), "sv",
         eon::Translator::from_language("sv"));
-    assert(all_static_text.size() == 198);
+    assert(all_static_text.size() == 205);
     std::vector<eon::LocalizedGameText> all_celestial_text;
     std::copy_if(all_static_text.begin(), all_static_text.end(),
         std::back_inserter(all_celestial_text), [](const auto& text) {
@@ -494,7 +609,7 @@ int main() {
     const auto admitted_static_text = eon::admit_all_game_text_from_source(
         eon::Game::millennium, eon::Platform::dos, "2200AD4.BIN",
         source_leaves.at("2200AD4.BIN"));
-    assert(admitted_static_text.size() == 198);
+    assert(admitted_static_text.size() == 205);
     for (const auto& [id, offset, size] : std::array{
         std::tuple{"millennium.dos.control-log.craft", 0x14deU, 17U},
         std::tuple{"millennium.dos.control-log.colonies", 0x14f7U, 9U},

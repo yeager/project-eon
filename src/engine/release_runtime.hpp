@@ -1038,6 +1038,7 @@ struct MillenniumAtariBootstrapPresentationSnapshot {
     MillenniumAtariFreadConfigLoadAddressBoundary fread_config_load_address_boundary;
     MillenniumAtariFreadMappedConfigPrelude fread_mapped_config_prelude;
     std::optional<MillenniumAtariPostConfigEntryCheckpoint> post_config_entry;
+    std::vector<AdmittedGameText> post_config_text;
 };
 
 // The recovered DOS title/runtime evidence for one exact archive identity.
@@ -2180,6 +2181,7 @@ public:
         MillenniumAtariPostConfigLocalCallObservation);
     [[nodiscard]] MillenniumAtariConfigConsumerResult observe_millennium_atari_post_config_crawcin_branch(
         MillenniumAtariPostConfigCrawcinBranchObservation);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult submit_millennium_atari_sdl_key(std::uint16_t);
     [[nodiscard]] MillenniumAtariConfigConsumerResult observe_millennium_atari_post_config_gemdos_fopen(
         MillenniumAtariPostConfigFopenObservation);
     [[nodiscard]] MillenniumAtariConfigConsumerResult observe_millennium_atari_post_config_gemdos_fopen_return(

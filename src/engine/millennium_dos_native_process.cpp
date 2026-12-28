@@ -2504,7 +2504,15 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             && prior.cx == 0x6faa && prior.command_icon_phase == 7 && prior.next_instruction == 0xafbd
             && prior.next_target == 0x5b1f && prior.ax == 0x74 && checkpoint.command_icon_phase == 8
             && checkpoint.next_instruction == 0xafc7 && checkpoint.next_target == 0xae89;
-        if ((category || base || wrapper || conversion || mcga_conversion || mcga_blit || mcga_map_return || mcga_map_icons)
+        const bool mcga_map_annotation = state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared
+            && prior.cx == 0x6faa && prior.command_icon_phase == 8 && prior.next_instruction == 0xafc7
+            && prior.next_target == 0xae89 && checkpoint.command_icon_phase == 9
+            && checkpoint.next_instruction == 0xafc7 && !checkpoint.next_target;
+        const bool mcga_map_cursor = state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared
+            && prior.cx == 0x6faa && prior.command_icon_phase == 9 && prior.next_instruction == 0xafc7
+            && !prior.next_target && checkpoint.command_icon_phase == 10
+            && checkpoint.next_instruction == 0xafd7 && checkpoint.next_target == 0x0b76;
+        if ((category || base || wrapper || conversion || mcga_conversion || mcga_blit || mcga_map_return || mcga_map_icons || mcga_map_annotation || mcga_map_cursor)
             && checkpoint.cx == prior.cx
             && (category || (checkpoint.command_icon_object == prior.command_icon_object
                 && checkpoint.command_icon_selector == prior.command_icon_selector))) {
@@ -2512,6 +2520,20 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             state_ = MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared;
             return;
         }
+    }
+    if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_
+        && post_gx_sequence_->generation == checkpoint.generation
+        && post_gx_sequence_->game_segment == checkpoint.game_segment && checkpoint.eon_owned
+        && !checkpoint.original_execution_observed && post_gx_sequence_->map_navigation
+        && post_gx_sequence_->cx == 0x6faa && post_gx_sequence_->command_icon_phase == 10
+        && post_gx_sequence_->next_instruction == 0xafd7 && post_gx_sequence_->next_target == 0x0b76
+        && !checkpoint.map_navigation && !checkpoint.command_icon_phase && checkpoint.cx == 0x6faa
+        && checkpoint.command_icon_object == post_gx_sequence_->command_icon_object
+        && checkpoint.command_icon_selector == post_gx_sequence_->command_icon_selector
+        && checkpoint.next_instruction == 0xd3d8 && checkpoint.next_target == 0x7bcb
+        && !checkpoint.remaining && !checkpoint.stream_call_depth) {
+        post_gx_sequence_ = checkpoint;
+        return;
     }
     if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_
         && (is_millennium_dos_file_error_transition(*post_gx_sequence_, checkpoint)

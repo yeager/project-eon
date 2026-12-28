@@ -33,6 +33,34 @@ resolve_deuteros_amiga_star_context(std::uint16_t index,
         0x13008U + index * 2U, 0x13024U + index * 2U, 0x1303aU + index * 2U};
 }
 
+// $20f04 adds the selected local site to $13126, then indexes the
+// $f6-byte records at $13810. $20f3e admits level 8 or greater.
+struct DeuterosAmigaSiteSelectionEon {
+    std::uint16_t record_index = 0;
+    std::uint32_t record_address = 0, availability_word = 0;
+    std::uint8_t panel_mode = 0;
+    bool flagged = false;
+};
+
+[[nodiscard]] constexpr std::optional<DeuterosAmigaSiteSelectionEon>
+resolve_deuteros_amiga_site_selection(std::uint16_t star, std::uint16_t local,
+    std::span<const std::uint8_t> first_ship_words,
+    std::span<const std::uint8_t> site_counts, std::uint8_t level,
+    std::uint8_t flags) noexcept {
+    if (site_counts.size() != 10 || star >= site_counts.size()
+        || local >= site_counts[star]) return std::nullopt;
+    const auto context = resolve_deuteros_amiga_star_context(star, first_ship_words);
+    if (!context) return std::nullopt;
+    const auto index = static_cast<std::uint32_t>(context->first_ship) + local;
+    // The resource pass at $368cc visits 49 pairs of $f6-byte records.
+    if (index >= 98U) return std::nullopt;
+    return DeuterosAmigaSiteSelectionEon{
+        static_cast<std::uint16_t>(index), 0x13810U + index * 0xf6U,
+        0x1305eU + index * 2U,
+        static_cast<std::uint8_t>(level < 8 ? 0 : level == 9 ? 2 : 1),
+        (flags & 0x80U) != 0};
+}
+
 [[nodiscard]] constexpr std::optional<DeuterosAmigaPlanetSelectorEon>
 resolve_deuteros_amiga_planet_selector(std::uint8_t input, std::uint16_t current,
     std::span<const std::uint8_t> counts) noexcept {

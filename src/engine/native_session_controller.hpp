@@ -532,6 +532,7 @@ public:
     [[nodiscard]] MillenniumAtariConfigConsumerResult observe_millennium_atari_post_config_line_a_return(MillenniumAtariPostConfigLineAObservation);
     [[nodiscard]] MillenniumAtariConfigConsumerResult observe_millennium_atari_post_config_local_call(MillenniumAtariPostConfigLocalCallObservation);
     [[nodiscard]] MillenniumAtariConfigConsumerResult observe_millennium_atari_post_config_crawcin_branch(MillenniumAtariPostConfigCrawcinBranchObservation);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult submit_millennium_atari_sdl_key(std::uint16_t);
     [[nodiscard]] MillenniumAtariConfigConsumerResult observe_millennium_atari_post_config_gemdos_fopen(MillenniumAtariPostConfigFopenObservation);
     [[nodiscard]] MillenniumAtariConfigConsumerResult observe_millennium_atari_post_config_gemdos_fopen_return(MillenniumAtariPostConfigFopenReturnObservation);
     [[nodiscard]] MillenniumAtariConfigConsumerResult observe_millennium_atari_post_config_gemdos_fcreate(MillenniumAtariPostConfigFcreateObservation);

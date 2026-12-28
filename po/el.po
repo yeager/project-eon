@@ -9,6 +9,12 @@ msgstr ""
 "Language: el\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
+msgid "Insert Disk 2 Then"
+msgstr "Τοποθετήστε τον δίσκο 2 και"
+
+msgid "Press Any Key.."
+msgstr "πατήστε οποιοδήποτε πλήκτρο.."
+
 msgid "please wait"
 msgstr "Παρακαλώ περιμένετε"
 
@@ -1317,3 +1323,9 @@ msgstr "© 1991 I. R. Bird"
 
 msgid "Advance Time"
 msgstr "Επιτάχυνση χρόνου"
+
+msgid "All systems are"
+msgstr "Όλα τα συστήματα"
+
+msgid "functional."
+msgstr "λειτουργούν."

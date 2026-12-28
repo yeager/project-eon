@@ -9,6 +9,12 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "Insert Disk 2 Then"
+msgstr "Вставьте диск 2 и"
+
+msgid "Press Any Key.."
+msgstr "нажмите любую клавишу.."
+
 msgid "please wait"
 msgstr "Пожалуйста, подождите"
 
@@ -1344,3 +1350,9 @@ msgstr "© 1991 I. R. Bird"
 
 msgid "Advance Time"
 msgstr "Ускорить время"
+
+msgid "All systems are"
+msgstr "Все системы"
+
+msgid "functional."
+msgstr "функционируют."

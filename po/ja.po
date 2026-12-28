@@ -9,6 +9,12 @@ msgstr ""
 "Language: ja\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
+msgid "Insert Disk 2 Then"
+msgstr "ディスク2を挿入して"
+
+msgid "Press Any Key.."
+msgstr "何かキーを押してください.."
+
 msgid "please wait"
 msgstr "お待ちください"
 
@@ -1306,3 +1312,9 @@ msgstr "© 1991 I. R. Bird"
 
 msgid "Advance Time"
 msgstr "時間を進める"
+
+msgid "All systems are"
+msgstr "すべてのシステムが"
+
+msgid "functional."
+msgstr "正常に動作しています。"

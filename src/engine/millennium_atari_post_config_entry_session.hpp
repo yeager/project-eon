@@ -30,6 +30,7 @@ enum class MillenniumAtariPostConfigEntryState : std::uint8_t {
     gemdos_fopen_boundary,
     gemdos_fopen_result_observed,
     gemdos_fcreate_result_observed,
+    gemdos_read_complete_boundary,
 };
 
 struct MillenniumAtariPostConfigEntryJumpObservation {
@@ -246,6 +247,7 @@ struct MillenniumAtariPostConfigEntryCheckpoint {
     std::uint32_t line_a_instruction_address = 0;
     std::uint16_t line_a_instruction_opcode = 0;
     bool line_a_return_observed = false;
+    bool line_a_eon_initialized = false;
     std::uint32_t line_a_post_service_pc = 0;
     std::uint16_t line_a_post_service_sr = 0;
     std::array<std::uint32_t, 8> line_a_post_service_data{};
@@ -265,6 +267,7 @@ struct MillenniumAtariPostConfigEntryCheckpoint {
     std::uint32_t first_local_jsr_stack_address = 0;
     std::uint32_t next_local_call_boundary_address = 0;
     bool local_call_observed = false;
+    bool local_call_eon_executed = false;
     std::uint32_t local_call_entry_address = 0;
     std::uint32_t local_call_entry_return_address = 0;
     std::array<std::uint32_t, 8> local_call_entry_data{};
@@ -280,6 +283,8 @@ struct MillenniumAtariPostConfigEntryCheckpoint {
     std::uint32_t bytecode_dispatch_return_address = 0;
     std::vector<MillenniumAtariPostConfigMemoryEffect> bytecode_continuation_effects;
     std::uint32_t bytecode_final_screen_pointer = 0;
+    std::array<std::uint32_t, 2> bytecode_text_screen_pointers{};
+    std::optional<std::uint8_t> bytecode_text_foreground_index;
     std::uint32_t bytecode_mask_pointer = 0;
     std::uint32_t bytecode_secondary_mask_pointer = 0;
     std::uint32_t local_call_trap_address = 0;
@@ -288,6 +293,8 @@ struct MillenniumAtariPostConfigEntryCheckpoint {
     std::uint32_t local_call_return_address = 0;
     std::vector<MillenniumAtariPostConfigEntryHardwareWrite> hardware_writes;
     bool crawcin_flag_branch_observed = false;
+    bool crawcin_eon_key_received = false;
+    std::uint16_t crawcin_host_scancode = 0;
     std::uint8_t crawcin_flag_value = 0;
     std::uint32_t crawcin_flag_branch_next_pc = 0;
     bool gemdos_fopen_observed = false;
@@ -302,6 +309,12 @@ struct MillenniumAtariPostConfigEntryCheckpoint {
     std::uint32_t gemdos_fopen_result_a7 = 0;
     std::uint16_t gemdos_fopen_stored_word = 0;
     std::uint32_t gemdos_fopen_suffix_instruction_count = 0;
+    bool eon_post_config_read_completed = false;
+    std::uint32_t eon_post_config_header = 0;
+    std::uint32_t eon_post_config_file_position = 0;
+    std::uint32_t eon_post_config_return_pc = 0;
+    std::uint32_t eon_post_config_return_a7 = 0;
+    std::uint16_t eon_post_config_result_sr = 0;
     bool gemdos_fcreate_boundary_prepared = false;
     bool gemdos_fcreate_observed = false;
     std::uint32_t gemdos_fcreate_trap_address = 0;
@@ -363,20 +376,30 @@ public:
     [[nodiscard]] MillenniumAtariPostConfigEntryResult observe_line_a_return(
         const MillenniumAtariPostConfigLineAObservation& observation,
         const NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariPostConfigEntryResult execute_eon_line_a(
+        NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariPostConfigEntryResult observe_local_call_2340c(
         const MillenniumAtariPostConfigLocalCallObservation& observation,
         const NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariPostConfigEntryResult execute_eon_local_call_2340c(
+        NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariPostConfigEntryResult execute_bytecode_continuation(
         const NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariPostConfigEntryResult observe_crawcin_flag_branch(
         const MillenniumAtariPostConfigCrawcinBranchObservation& observation,
         const NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariPostConfigEntryResult submit_eon_crawcin_key(
+        std::uint16_t host_scancode, const NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariPostConfigEntryResult execute_eon_crawcin_return(
+        NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariPostConfigEntryResult observe_gemdos_fopen(
         const MillenniumAtariPostConfigFopenObservation& observation,
         const NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariPostConfigEntryResult observe_gemdos_fopen_return(
         const MillenniumAtariPostConfigFopenReturnObservation& observation,
         const NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariPostConfigEntryResult execute_eon_post_config_read(
+        std::span<const std::uint8_t> payload, NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariPostConfigEntryResult observe_gemdos_fcreate(
         const MillenniumAtariPostConfigFcreateObservation& observation,
         const NativeRuntimeMemory& memory);
@@ -397,6 +420,9 @@ public:
         std::string id) const;
 
 private:
+    [[nodiscard]] MillenniumAtariPostConfigEntryResult admit_local_call_2340c(
+        const MillenniumAtariPostConfigLocalCallObservation& observation,
+        const NativeRuntimeMemory& memory, bool eon_policy);
     std::vector<std::uint8_t> module_;
     MillenniumAtariPostConfigEntryCheckpoint checkpoint_;
 };

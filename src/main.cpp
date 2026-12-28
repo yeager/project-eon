@@ -13,6 +13,7 @@
 #include "platform/millennium_sdl_scancode.hpp"
 #include "platform/sdl_localized_text_overlay.hpp"
 #include "platform/deuteros_atari_wait_overlay.hpp"
+#include "platform/millennium_atari_disk_prompt_overlay.hpp"
 #include "platform/deuteros_atari_sidebar_overlay.hpp"
 #include "game_text_localization.hpp"
 #include "engine/deuteros_amiga_opening.hpp"
@@ -5354,6 +5355,7 @@ int main(int argc, char** argv) {
     SDL_Texture* millennium_amiga_native_texture = nullptr;
     bool millennium_amiga_frame_rejected = false;
     std::uint32_t millennium_atari_display_revision = 0;
+    std::uint64_t millennium_atari_post_config_display_sequence = 0;
     eon::SdlLocalizedTextOverlay deuteros_atari_wait_overlay;
     bool deuteros_atari_wait_overlay_failed = false;
     std::optional<std::uint64_t> deuteros_atari_presentation_revision;
@@ -5936,6 +5938,7 @@ int main(int argc, char** argv) {
         millennium_amiga_frame_rejected = false;
         millennium_atari_native_texture = nullptr;
         millennium_atari_display_revision = 0;
+        millennium_atari_post_config_display_sequence = 0;
         deuteros_atari_wait_overlay.clear();
         deuteros_atari_wait_overlay_failed = false;
         deuteros_atari_native_texture = nullptr;
@@ -7342,6 +7345,12 @@ int main(int argc, char** argv) {
                         event.key.key == SDLK_1 ? eon::AmigaDiskKind::dos : eon::AmigaDiskKind::deuteros_data));
                     continue;
                 }
+            }
+            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat
+                && screen == Screen::launching && selected == eon::Game::millennium
+                && runtime.state() == eon::NativeSessionState::millennium_atari_bootstrap) {
+                static_cast<void>(runtime.submit_millennium_atari_sdl_key(
+                    static_cast<std::uint16_t>(event.key.scancode)));
             }
             if ((event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)
                 && screen == Screen::launching && selected == eon::Game::millennium) {
@@ -8894,7 +8903,11 @@ int main(int argc, char** argv) {
                     const auto bootstrap = runtime.millennium_atari_bootstrap_presentation();
                     if (bootstrap && bootstrap->config_consumer.eon_display_revision) {
                         const auto revision = bootstrap->config_consumer.eon_display_revision;
-                        if (revision != millennium_atari_display_revision || !millennium_atari_native_texture) {
+                        const auto sequence = bootstrap->post_config_entry
+                            ? bootstrap->post_config_entry->last_sequence : 0U;
+                        if (revision != millennium_atari_display_revision
+                            || sequence != millennium_atari_post_config_display_sequence
+                            || !millennium_atari_native_texture) {
                             const auto memory = runtime.native_runtime_memory_checkpoint();
                             const auto frame = memory ? eon::present_millennium_atari_display(
                                 bootstrap->config_consumer, *memory) : std::nullopt;
@@ -8907,13 +8920,27 @@ int main(int argc, char** argv) {
                                 }
                                 if (millennium_atari_native_texture && SDL_UpdateTexture(millennium_atari_native_texture,
                                     nullptr, frame->rgba.data(), 320 * 4))
+                                {
                                     millennium_atari_display_revision = revision;
+                                    millennium_atari_post_config_display_sequence = sequence;
+                                }
                             }
                         }
                         if (millennium_atari_native_texture && millennium_atari_display_revision) {
                             const SDL_FRect bounds{160.0F, 0.0F, 960.0F, 720.0F};
                             atari_display_presented = SDL_RenderTexture(renderer, millennium_atari_native_texture,
                                 nullptr, &bounds);
+                            if (atari_display_presented && bootstrap->post_config_entry
+                                && !bootstrap->post_config_text.empty()) {
+                                const auto labels = eon::make_millennium_atari_disk_prompt_overlay(
+                                    *bootstrap->post_config_entry, bootstrap->post_config_text, request.language,
+                                    translator, bootstrap->config_consumer.eon_active_palette);
+                                if (!labels.empty()) {
+                                    const auto fonts = find_font_directory().value_or(std::filesystem::path{});
+                                    static_cast<void>(millennium_f4_text_overlay.draw(
+                                        renderer, bounds, 320, 200, fonts, labels));
+                                }
+                            }
                         }
                     }
                 }

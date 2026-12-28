@@ -22395,3 +22395,115 @@ The carry follows the owned fractional bytes across the wrap.
 The 170 descriptors at $117c2 and 98 world records at $b810
 remain unchanged in this fixture through step 300. Active sidebar
 interactions require their separate handler paths.
+
+The Millennium Atari post-config Eon path now initializes the Line-A
+workspace and executes the verified local suffix through the caller's
+first subroutine boundary. The interface uses VPLANES and VWRAP at
+offsets 0 and 2, INTIN at 8, and PTSIN at 12, following the
+[Line-A interface reference](https://www.atari-wiki.com/index.php?title=Line_A).
+The Eon workspace addresses are virtual allocations. Only D0, A0 and
+the caller's stack are supplied by this service. Other registers remain
+unowned, so the subsequent local call still requires separate evidence.
+
+The Eon local-call path now admits the source-derived $2340c call when
+the selector-3 screen range is owned. It copies $5f00 bytes to $27326
+and executes the bounded bytecode raster through the Crawcin trap.
+The host accepts a physical key only at that trap and checks the
+$1fa0f branch byte against native memory. The following Line-A operation
+and disk transition remain separate boundaries.
+
+Deuteros Amiga's $20f04 site resolver maps a star and local site to the
+$f6-byte record and availability word. The original source windows
+$1963c/$0a, $20f04/$a0 and $3404a/$2c hash to
+1cb726dcf215197bc6460b62cf2a13d49754d12a55f35bb64b54a4afa821709f,
+5bf5c0c5c0b411231601daf29da5155ffc1ce9a10c4a4da3d418b080ef6fcc5f
+and d34c7225b475cc3a19a2ac15c447ed2ef5d33bc21f4847862eda1775e128a660.
+The original-media test checks all 98 sites across ten stars. The
+resolver alone does not establish a SpaceDock order or its interface.
+
+The Deuteros Atari Production action selects mode 4 at $1d270.
+The startup $18ee4 initialization sets the current record pointer
+$11d1e to $11dc6. Explicit planet selection instead writes it at
+$190f6. The bounded $1cdb4 graphics prefix now projects the first
+two $2cb88 resources, stopping at $1cdd2. Resource $1c resolves to
+$407d8 and writes 21,504 interleaved bytes. Resource $1d resolves to
+$3ded4 and writes 3,192 planar bytes. Their encoded spans of 6,883
+and 2,377 bytes hash to
+dcc8892bc82df134c630258c7bfc10e9ca61482165bfc7f9602860dee2b44e35
+and 54a83198e9c88198e5de370da34a753cea39fb74fc8ba1a21056014ddb33ffd6.
+The independent original-CPU test checks 22,568 unique destination
+bytes in address order, SHA-256
+a72cc91737311236f4a95116421fc21bd8ef9f615a5c6ea0b9cb24b88ac2ac4e.
+The palette, subsequent resources, labels, and interactive Production
+actions remain separate boundaries. This prefix does not present a
+complete Production screen.
+
+The remaining $1cdb4 resource calls $3e, $3c and $44 are independently
+projected. Their source addresses are $5f07a, $5772e and $5a500.
+The $3c destination is the explicit $69400 scratch surface with
+$e0-byte stride. The encoded spans of 939, 743 and 380 bytes hash to
+aff52397d7cb6f789499453a7607e3ad72ada051bdd5c2cfc46fd2e770a7ad4d,
+7196d081d404ecc75c09aaf1637325f62f4f8ecdfd9d7bb10f28870c6b8ba315,
+and c7250d1993ed82b6b2332d9555e89e6b42be4bbb019bf0bcf5d11ba4f6194294.
+The five independent resource calls write 23,904 unique addresses,
+SHA-256 18710f0a634e1ec1a2d38dd7d8f4cfb33424255d9c7031c6f4baffc0c0962d58.
+The source interleaves sprite, text and palette operations with these
+calls. The resource receipt does not establish those operations.
+
+The clear-bit branch at $1cde0 now projects the intervening $2ca8e
+sprite at position $15a3. Its source is $4e5d6, with 12 bytes per
+row and a 64-byte stride. The 192 packed source bytes hash to
+56446ff0a19e89cd82918cacf5d3830aa81343dee9f34d7495da76e13020e48c.
+At $1cebc the empty-record branch rewrites descriptor $2c5d8
+to resource $72 before the $44 call. The selected stream at $5adda
+has 1,074 encoded bytes, SHA-256
+fa45eac94f96957d5d05dede448561adbf6cba617867fb59d1f503a31ca73a23.
+The source CPU confirms the five resources with this sprite and
+descriptor rewrite in source order over 23,904 unique addresses,
+SHA-256 e0cae391523c36e4bab57d001cea2d60d5b02ebea80de930f140d00744ebe426.
+Other sprite branches, text, palette and input remain separate.
+
+The Millennium Atari post-config Eon path now waits for an SDL key before
+following the zero-flag Crawcin return. The $1fc10/14, $14e48/46 and
+$23422/18 code spans have SHA-256
+9d3c11a1979076075b7873f186c7534b815686732b75136346360ea7ee998690,
+037b7eaea1c80c775b9313689a512a1be0528b64eea0f24f64a7108a9f308ac4
+and 425d449ee25aae1b6f94f43555c8e335f2cdc04edb2d492669d98ae312bd5ea7.
+The screen restore uses the saved source bytes at $27326. The Fopen
+argument names $23400 and requests mode 2. Eon grants a private read-only
+compatibility handle only after checking MILL22E.INF on the same disk.
+That file is 302892 bytes, SHA-256
+9aeb6aafceab228521725ffe687cd3d95406d7f272bca77f855ebb600664b2af.
+The following caller services and gameplay are still unverified.
+
+The Eon read-only handle now transfers the same MILL22E.INF through the
+verified $2343a helper. Its first longword is $49ca8 and its remaining
+302888 bytes are placed at $2d226. The source-bound return is $1c6be
+with A7 at $1cada. The native integration test hashes the reconstructed
+file in memory. The next call at $1c6be repeats the helper and requires
+separate ownership of the new caller frame and file position.
+
+The live second-config trace returns to $2abf4. The handler falls through
+to $2aca4 and decrypts the longword at the stacked destination before
+RTE. The resulting BRA.W targets $2ac20. The saved ciphertext and decoded
+instruction have SHA-256
+0f16fb5cbc982ff22cd4548ed31033d42cb000f78ea1b0bda0b6d0e368df176a
+and c2903c49822db70977ec275dba052289f4613ea5264c694099739637375179e1.
+The native driver stops before executing that next branch. Tests reject a
+direct transition to the separate Supexec return and final RTS paths.
+The post-config read policy has an independent test and does not prove
+that the live trace reaches it.
+
+The empty-record Production text branch clears eleven cells through
+$78, then draws $4a at pixel (248,156) after $17a56/$17916.
+The source streams for English, French and German begin at $14af5,
+$14b3d and $14b37. The raw disk offsets are $acf5, $22271 and
+$26eeb. The French source uses glyph $7d for the accented letter.
+The original CPU writes 608, 512 and 512 unique bytes, with SHA-256
+b8eac8496961f306b9477a9ace3613cf190b08fa77313f19f66ba3223be6d3fc,
+d54c045b04139d43f4dcce237f276af0e08eca88683f40fbf13757beed7bea48
+and bc582d723aeb705c06a68559a2ff1f48cf4fd7506cc692f4740f409de60983ef.
+The source text keys use the existing None catalog entry. The text
+projection returns a presentation label and preserves the original
+source bytes. Nonempty records and the remaining screen services are
+separate boundaries.

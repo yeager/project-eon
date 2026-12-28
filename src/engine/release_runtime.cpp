@@ -197,6 +197,7 @@
 #include "engine/millennium_dos_command_icon_mcga_draw.hpp"
 #include "engine/millennium_dos_command_map_return.hpp"
 #include "engine/millennium_dos_command_map_icons.hpp"
+#include "engine/millennium_dos_command_map_annotation.hpp"
 #include "engine/millennium_dos_research_object_map_draw.hpp"
 #include "engine/millennium_dos_energy_render.hpp"
 #include "engine/millennium_dos_energy_return_eon.hpp"
@@ -5628,6 +5629,10 @@ ReleaseRuntimeCoordinator::millennium_dos_f4_label_presentation() const {
     const auto kind = millennium_dos_video_driver_eon_compatibility_->checkpoint().driver_kind;
     if (kind != MillenniumDosVideoDriverKind::ega640 && kind != MillenniumDosVideoDriverKind::mcga)
         return std::nullopt;
+    if (sequence->map_navigation && (sequence->command_icon_phase == 9 || sequence->command_icon_phase == 10)
+        && millennium_dos_home_order_object_presentation_
+        && millennium_dos_home_order_object_presentation_->generation == sequence->generation)
+        return millennium_dos_home_order_object_presentation_;
     if (sequence->map_navigation && (sequence->next_instruction == 0xaed8
             || sequence->next_instruction == 0xaede || sequence->next_instruction == 0xaee7
             || sequence->next_instruction == 0xaf0e || sequence->next_instruction == 0xaf28
@@ -11595,6 +11600,139 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
             && millennium_atari_post_config_entry_->checkpoint().xbios_26_eon_executed) {
             using EntryState = MillenniumAtariPostConfigEntryState;
             const auto state = millennium_atari_post_config_entry_->checkpoint().state;
+            if (state == EntryState::gemdos_fopen_boundary
+                && millennium_atari_post_config_entry_->checkpoint().crawcin_eon_key_received) {
+                if (!active_media_) {
+                    result.error = "Millennium Atari Fopen media is unavailable";
+                    return result;
+                }
+                const auto image = active_media_->borrow(
+                    "3f090651ee586cf32a3f37f41b748ba36c78799e7bf761b66ddca2352579afe7");
+                if (!image) {
+                    result.error = "Millennium Atari Fopen disk is unavailable";
+                    return result;
+                }
+                const Fat12Disk disk(*image);
+                const auto* entry = disk.find("MILL22E.INF");
+                if (!entry || entry->directory() || entry->size != 302892U
+                    || to_hex(sha256(disk.read(*entry)))
+                        != "9aeb6aafceab228521725ffe687cd3d95406d7f272bca77f855ebb600664b2af") {
+                    result.error = "Millennium Atari Fopen source changed";
+                    return result;
+                }
+                // A private read-only compatibility handle for this exact
+                // source. No write permission is granted to the original.
+                auto next = *millennium_atari_post_config_entry_;
+                auto memory = *native_runtime_memory_;
+                const auto& c = next.checkpoint();
+                if (c.last_sequence == UINT64_MAX) {
+                    result.error = "Millennium Atari Fopen sequence exhausted";
+                    return result;
+                }
+                const auto advanced = next.observe_gemdos_fopen_return({c.generation,
+                    c.last_sequence + 1U, 0x11fd8U, 0x11fdaU, 0x1cacaU, 0x0300U,
+                    2U, 0x23434U, 0x1cad6U}, memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                const auto applied = memory.apply(next.make_gemdos_fopen_result_effect_batch(
+                    "millennium-atari-eon-fopen-result"));
+                if (!applied.accepted) {
+                    result.error = applied.error;
+                    return result;
+                }
+                *millennium_atari_post_config_entry_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+                result.boundary_reached = true;
+                return result;
+            }
+            if (state == EntryState::gemdos_fopen_result_observed
+                && millennium_atari_post_config_entry_->checkpoint().crawcin_eon_key_received) {
+                if (!active_media_) {
+                    result.error = "Millennium Atari post-config read media is unavailable";
+                    return result;
+                }
+                const auto image = active_media_->borrow(
+                    "3f090651ee586cf32a3f37f41b748ba36c78799e7bf761b66ddca2352579afe7");
+                if (!image) {
+                    result.error = "Millennium Atari post-config read disk is unavailable";
+                    return result;
+                }
+                const Fat12Disk disk(*image);
+                const auto* entry = disk.find("MILL22E.INF");
+                if (!entry || entry->directory() || entry->size != 302892U) {
+                    result.error = "Millennium Atari post-config read file is unavailable";
+                    return result;
+                }
+                auto next = *millennium_atari_post_config_entry_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.execute_eon_post_config_read(disk.read(*entry), memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                *millennium_atari_post_config_entry_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+                result.boundary_reached = true;
+                return result;
+            }
+            if (state == EntryState::crawcin_flag_branch_observed
+                && millennium_atari_post_config_entry_->checkpoint().crawcin_eon_key_received) {
+                auto next = *millennium_atari_post_config_entry_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.execute_eon_crawcin_return(memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                *millennium_atari_post_config_entry_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+                result.boundary_reached = true;
+                return result;
+            }
+            if (state == EntryState::post_line_a_subroutine_boundary
+                || state == EntryState::bytecode_command_boundary) {
+                auto next = *millennium_atari_post_config_entry_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = state == EntryState::post_line_a_subroutine_boundary
+                    ? next.execute_eon_local_call_2340c(memory)
+                    : next.execute_bytecode_continuation(memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                if (state == EntryState::bytecode_command_boundary) {
+                    try {
+                        const auto applied = memory.apply(next.make_bytecode_continuation_effect_batch(
+                            "millennium-atari-eon-post-config-bytecode"));
+                        if (!applied.accepted) {
+                            result.error = applied.error;
+                            return result;
+                        }
+                    } catch (const std::exception& error) {
+                        result.error = error.what();
+                        return result;
+                    }
+                }
+                *millennium_atari_post_config_entry_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+                result.boundary_reached = true;
+                return result;
+            }
+            if (state == EntryState::line_a_instruction_boundary) {
+                auto next = *millennium_atari_post_config_entry_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.execute_eon_line_a(memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                *millennium_atari_post_config_entry_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+                result.boundary_reached = true;
+                return result;
+            }
             if (state == EntryState::xbios_selector_15_boundary
                 || state == EntryState::xbios_selector_2_boundary
                 || state == EntryState::xbios_selector_3_boundary
@@ -14001,6 +14139,51 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         return result;
                     }
                     if (process->state == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared) {
+                        if (process->post_gx_sequence && (process->post_gx_sequence->command_icon_phase == 9
+                            || process->post_gx_sequence->command_icon_phase == 10)) {
+                            if (!process->startup_allocations_eon_checkpoint || !native_runtime_memory_
+                                || !active_media_ || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                result.error="Command map return lacks owned services"; return result;
+                            }
+                            const auto& text=*process->startup_allocations_eon_checkpoint;
+                            const auto& sequence=*process->post_gx_sequence;
+                            const auto game=active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto bank=active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                            const auto driver=active_media_->borrow(text.mode_file_sha256);
+                            if(!game || !bank || !driver) { result.error="Command map return lacks media"; return result; }
+                            auto step=resume_millennium_dos_command_map_annotation(*game,*bank,*driver,*native_runtime_memory_,
+                                millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),text.mode_file_int93_handler_segment,
+                                sequence,millennium_dos_mouse_state_);
+                            if(!step.accepted || !step.memory) { result.error=step.error; return result; }
+                            if(step.checkpoint.command_icon_phase==sequence.command_icon_phase) {
+                                result.boundary_reached=true; return result;
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
+                            catch(const std::exception& e) { result.error=e.what(); return result; }
+                            *native_runtime_memory_=std::move(*step.memory);
+                            if(!step.checkpoint.map_navigation) millennium_dos_home_order_object_presentation_.reset();
+                            result.boundary_reached=true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->command_icon_phase == 8) {
+                            if (!process->startup_allocations_eon_checkpoint || !native_runtime_memory_
+                                || !active_media_ || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                result.error="Command annotation lacks owned services"; return result;
+                            }
+                            const auto& text=*process->startup_allocations_eon_checkpoint;
+                            const auto game=active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto bank=active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                            const auto driver=active_media_->borrow(text.mode_file_sha256);
+                            if(!game || !bank || !driver) { result.error="Command annotation lacks media"; return result; }
+                            auto drawn=render_millennium_dos_command_map_annotation(*game,*bank,*driver,*native_runtime_memory_,
+                                millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),text.mode_file_int93_handler_segment,
+                                *process->post_gx_sequence,millennium_dos_->admitted_game_text);
+                            if(!drawn.accepted || !drawn.memory) { result.error=drawn.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(drawn.checkpoint); }
+                            catch(const std::exception& e) { result.error=e.what(); return result; }
+                            *native_runtime_memory_=std::move(*drawn.memory);
+                            millennium_dos_home_order_object_presentation_=std::move(drawn.presentation);
+                            result.boundary_reached=true; return result;
+                        }
                         if (process->post_gx_sequence && process->post_gx_sequence->base_occupied_phase == 2) {
                             if (!process->post_gx_record_render || !native_runtime_memory_ || !active_media_) {
                                 result.error = "Base mask lacks owned state"; return result;
@@ -37801,6 +37984,13 @@ ReleaseRuntimeCoordinator::millennium_atari_bootstrap_presentation() const {
             ? std::optional<MillenniumAtariPostConfigEntryCheckpoint>{
                 millennium_atari_post_config_entry_->checkpoint()}
             : std::nullopt,
+        millennium_atari_post_config_entry_
+            && millennium_atari_post_config_entry_->checkpoint().state
+                == MillenniumAtariPostConfigEntryState::local_call_trap_boundary
+            && millennium_atari_post_config_entry_->checkpoint().bytecode_text_foreground_index
+            ? admit_all_game_text_from_source(Game::millennium, Platform::atari_st,
+                "MILL22B.INF", millennium_atari_->post_config_payload())
+            : std::vector<AdmittedGameText>{},
     };
 }
 
@@ -37986,6 +38176,16 @@ ReleaseRuntimeCoordinator::observe_millennium_atari_post_config_crawcin_branch(
     auto next = *millennium_atari_post_config_entry_;
     const auto result = next.observe_crawcin_flag_branch(observation, *native_runtime_memory_);
     if (result.accepted) *millennium_atari_post_config_entry_ = std::move(next);
+    return {result.accepted, result.error};
+}
+
+MillenniumAtariConfigConsumerResult
+ReleaseRuntimeCoordinator::submit_millennium_atari_sdl_key(const std::uint16_t scancode) {
+    if (!session_snapshot_ || session_snapshot_->kind != RuntimeSessionKind::millennium_atari_bootstrap
+        || !millennium_atari_post_config_entry_ || !native_runtime_memory_)
+        return {false, "Millennium Atari keyboard is unavailable"};
+    const auto result = millennium_atari_post_config_entry_->submit_eon_crawcin_key(
+        scancode, *native_runtime_memory_);
     return {result.accepted, result.error};
 }
 
