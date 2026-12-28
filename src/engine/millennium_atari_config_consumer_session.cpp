@@ -185,6 +185,166 @@ MillenniumAtariConfigConsumerSession::execute_eon_second_trace_return(NativeRunt
 }
 
 MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::execute_eon_second_trace_branches(NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    constexpr std::uint32_t begin = 0x2abe0, end = 0x2acc2, terminal = 0x2acbe;
+    if (c.state != State::game_init_second_config_trace_return_boundary
+        || !c.eon_illegal_trace_enabled || c.eon_supervisor_a7 != 0xf57f6
+        || c.eon_trace_return_pc != 0x2abf4
+        || c.last_sequence > std::numeric_limits<std::uint64_t>::max() - 32U)
+        return {false, "Millennium Atari trace branch chain is unavailable"};
+    const auto region = memory.read_linear_range(begin, end - begin);
+    const auto pointer = memory.read_linear_range(0x2ab94, 4);
+    const auto saved = memory.read_linear_range(0x2ab98, 4);
+    const auto vector = memory.read_linear_range(0x24, 4);
+    const auto stack_pc = memory.read_linear_range(0xf57f2, 4);
+    const auto as_long = [](const auto& bytes) {
+        std::uint32_t value = 0;
+        for (const auto byte : bytes) value = (value << 8U) | byte;
+        return value;
+    };
+    if (!region || !pointer || as_long(*pointer) != c.eon_trace_return_pc || !saved
+        || !vector || as_long(*vector) != 0x2ac92 || !stack_pc
+        || as_long(*stack_pc) != c.eon_trace_return_pc)
+        return {false, "Millennium Atari trace frame or pointer changed"};
+
+    // Reconstruct the source window in a private buffer. Only the currently
+    // decrypted long may differ from the original admitted source.
+    auto code = *region;
+    const auto offset = [](std::uint32_t address) { return static_cast<std::size_t>(address - begin); };
+    const auto read = [&code, &offset](std::uint32_t address) {
+        std::uint32_t value = 0;
+        for (unsigned i = 0; i < 4; ++i) value = (value << 8U) | code[offset(address) + i];
+        return value;
+    };
+    const auto put = [&code, &offset](std::uint32_t address, std::uint32_t value) {
+        for (unsigned i = 0; i < 4; ++i)
+            code[offset(address) + i] = static_cast<std::uint8_t>(value >> (24U - 8U * i));
+    };
+    const auto decrypt = [&read](std::uint32_t address, std::uint32_t cipher) {
+        const auto inverted = ~read(address - 4U);
+        return cipher ^ ((inverted << 16U) | (inverted >> 16U));
+    };
+    std::uint32_t pc = c.eon_trace_return_pc, cipher = as_long(*saved);
+    const auto decoded = read(pc);
+    put(pc, cipher);
+    if (to_hex(sha256(code)) != "e3877c3102aeac82145b8aec2dd8dd091c577e0062f58ef0fd061f82ee1d3890"
+        || decrypt(pc, cipher) != decoded)
+        return {false, "Millennium Atari trace source window changed"};
+    put(pc, decoded);
+    NativeRuntimeEffectBatch batch{"millennium-atari-eon-trace-branches", true, {}};
+    const auto write = [&batch](std::uint32_t address, std::uint32_t value) {
+        batch.effects.push_back({batch.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, address},
+            MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, value});
+    };
+    unsigned steps = 0;
+    while ((read(pc) >> 16U) == 0x6000U && steps < 32U) {
+        const auto displacement = static_cast<std::int16_t>(read(pc) & 0xffffU);
+        const auto target = static_cast<std::int64_t>(pc) + 2 + displacement;
+        if (target < begin + 4U || target > end - 4U || (target & 1))
+            return {false, "Millennium Atari trace branch leaves the admitted window"};
+        // The handler restores the previous long before reading the new
+        // ciphertext and its preceding key. This ordering also handles overlap.
+        put(pc, cipher);
+        pc = static_cast<std::uint32_t>(target);
+        cipher = read(pc);
+        const auto next_code = decrypt(pc, cipher);
+        put(pc, next_code);
+        ++steps;
+    }
+    if (steps != 28U || pc != terminal
+        || to_hex(sha256(std::span<const std::uint8_t>(code).subspan(offset(pc), 4)))
+            != "b6cfae1dd73302e2d2b6ca8bc20335887001d9ec9c6cc778bc65a1101804bfbe")
+        return {false, "Millennium Atari trace chain did not reach its verified boundary"};
+    // The branch chain is atomic to the host. Emit its final byte changes
+    // once, after modelling all intermediate restores in the private buffer.
+    for (std::size_t i = 0; i < code.size(); ++i) {
+        if (code[i] == (*region)[i]) continue;
+        batch.effects.push_back({batch.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, begin + i},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, code[i]});
+    }
+    write(0xf57f2, pc);
+    write(0x2ab94, pc);
+    write(0x2ab98, cipher);
+    auto next = c;
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted) return {false, applied.error};
+    next.eon_trace_return_pc = pc;
+    next.game_init_second_config_callback_pc = pc;
+    next.local_instruction_count += 15U * steps;
+    next.last_sequence += steps;
+    checkpoint_ = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::execute_eon_second_trace_vector_copy(NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    if (c.state != State::game_init_second_config_trace_return_boundary
+        || !c.eon_illegal_trace_enabled || c.eon_supervisor_a7 != 0xf57f6
+        || c.eon_trace_return_pc != 0x2acbe
+        || c.last_sequence == std::numeric_limits<std::uint64_t>::max())
+        return {false, "Millennium Atari trace vector copy is unavailable"};
+    const auto instruction = memory.read_linear_range(0x2acbe, 10);
+    const auto handler = memory.read_linear_range(0x2ac92, 0x2c);
+    const auto pointer = memory.read_linear_range(0x2ab94, 4);
+    const auto saved = memory.read_linear_range(0x2ab98, 4);
+    const auto vector = memory.read_linear_range(0x24, 4);
+    const auto stack_pc = memory.read_linear_range(0xf57f2, 4);
+    const auto key = memory.read_linear_range(0x2acc4, 4);
+    const auto target = memory.read_linear_range(0x2acc8, 4);
+    const auto as_long = [](const auto& bytes) {
+        std::uint32_t value = 0;
+        for (const auto byte : bytes) value = (value << 8U) | byte;
+        return value;
+    };
+    if (!instruction || to_hex(sha256(*instruction)) != "b34d8bce4f0d79fca8e085dbc9429281dbc32b8b3c43181b2dc5354f78ed696e"
+        || !handler || to_hex(sha256(*handler)) != "2a7961aeb579f4fc56fc04f8d0a3e272005cd32c15107db372ca11d94542d736"
+        || !pointer || as_long(*pointer) != 0x2acbe || !saved
+        || to_hex(sha256(*saved)) != "22e26f32b8f4905b690ef5536a353e9bbdeba2ca34f073c0df2156bad412325e"
+        || !vector || as_long(*vector) != 0x2ac92 || !stack_pc || as_long(*stack_pc) != 0x2acbe
+        || !key || to_hex(sha256(*key)) != "0c38eb85594f1849c9be56c1d68f0c2c442d6b0c971de4a0ab633e0a4997e1bf"
+        || !target || to_hex(sha256(*target)) != "2c6bf0251072ed0afe98b30ec827fc45673f3c8fba111124fae8d1cda6be9c58")
+        return {false, "Millennium Atari trace vector source changed"};
+    const auto inverted = ~as_long(*key);
+    const auto decoded = as_long(*target) ^ ((inverted << 16U) | (inverted >> 16U));
+    NativeRuntimeEffectBatch batch{"millennium-atari-eon-trace-vector-copy", true, {}};
+    const auto write = [&batch](std::uint32_t address, MemoryTransferElementWidth width, std::uint32_t value) {
+        batch.effects.push_back({batch.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, address},
+            width, NativeRuntimeByteOrder::big_endian, value});
+    };
+    // MOVE.L $4.L,$7C.L copies the reset vector to the trap-15
+    // vector. Preserve ownership byte by byte; TOS vector contents
+    // and the resulting N/Z flags are not supplied by Eon.
+    for (std::uint32_t i = 0; i < 4; ++i) {
+        const auto value = memory.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, 4U + i});
+        if (value) write(0x7c + i, MemoryTransferElementWidth::byte, *value);
+        else batch.invalidate_linear_ranges.push_back({0x7c + i, 1});
+    }
+    // The following trace exception restores the executed long and
+    // decrypts the next PC before RTE. D0/A0/A1 remain unchanged.
+    write(0x2acbe, MemoryTransferElementWidth::longword, as_long(*saved));
+    write(0x2ab94, MemoryTransferElementWidth::longword, 0x2acc8);
+    write(0x2ab98, MemoryTransferElementWidth::longword, as_long(*target));
+    write(0x2acc8, MemoryTransferElementWidth::longword, decoded);
+    write(0xf57f2, MemoryTransferElementWidth::longword, 0x2acc8);
+    auto next = c;
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted) return {false, applied.error};
+    next.eon_trace_return_pc = 0x2acc8;
+    next.game_init_second_config_callback_pc = 0x2acc8;
+    next.local_instruction_count += 15;
+    ++next.last_sequence;
+    checkpoint_ = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
 MillenniumAtariConfigConsumerSession::execute_eon_second_trace_entry(NativeRuntimeMemory& memory) {
     using State = MillenniumAtariConfigConsumerState;
     const auto& c = checkpoint_;

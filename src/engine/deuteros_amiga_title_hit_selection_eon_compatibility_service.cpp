@@ -294,8 +294,17 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance(
             ? read_long(memory, *first_link) : std::nullopt;
         const auto active_mask = second_link == std::optional<std::uint32_t>{0x1301e}
             ? read_word(memory, *second_link) : std::nullopt;
+        // $32412 enables the newly constructed shuttle in both masks.
+        // Admit that state only while its initialized record is present.
+        const bool new_shuttle = active_mask == std::optional<std::uint16_t>{0x0bd1U}
+            && read_word(memory, 0x1305e) == std::optional<std::uint16_t>{0x001fU}
+            && read_word(memory, 0x1a376) == std::optional<std::uint16_t>{0}
+            && read_word(memory, 0x1a378) == std::optional<std::uint16_t>{0x0001U}
+            && stage_span_matches(original_stage_bytes, 0x32412, 0x1c,
+                "092bfba5e2a16f0b3affa13962b507cd129f4e357b20da0d6ca579a092aa4b8f")
+            && stage_memory_matches(original_stage_bytes, 0x32412, 0x1c, memory);
         if (!lower_pointer || !first_link || !second_link || !active_mask
-            || *active_mask != 0x0bc1U)
+            || (*active_mask != 0x0bc1U && !new_shuttle))
             return reject("Deuteros lower hit-map pointer chain or mask is not the owned initial state");
 
         const auto adjusted_y = static_cast<std::uint16_t>(*y - 88U);

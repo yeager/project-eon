@@ -586,6 +586,27 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             [](const auto& cell) { return cell.utf8 == "Hantverkare"; }) != occupied_bays)
         throw std::runtime_error("Deuteros New Shuttle occupied bays lack localized labels");
     send(Kind::mouse_button_up, 80, 16);
+    if (std::getenv("EON_TEST_SHUTTLE_SELECTION")) {
+        send(Kind::mouse_motion, 24, 128);
+        send(Kind::mouse_motion, 25, 128);
+        const auto hover = heap_deuteros_amiga_checkpoint(host);
+        if (!hover || !hover->native_earth_city_hover
+            || hover->native_earth_city_hover->selection.selector_identity != 0x13
+            || hover->native_earth_city_hover->selection.dispatch_target != 0x30118)
+            throw std::runtime_error("Deuteros shuttle selection hover unavailable");
+        send(Kind::mouse_button_down, 24, 128);
+        const auto selected = heap_deuteros_amiga_checkpoint(host);
+        if (!selected || !selected->native_earth_city_click
+            || selected->native_earth_city_click->dispatch.stop_before_address != 0x30172
+            || (word_at(0x1be86) >> 8U) != 2 || word_at(0x19d32) != 0xa376
+            || word_at(0x3f77e) != 2 || (word_at(0x3f7be) & 3U) != 3U)
+            throw std::runtime_error("Deuteros shuttle selection did not enter its owned panel prefix");
+        for (unsigned i = 0; i < 7; ++i)
+            if (word_at(0x3f7c2U + 2U * i) != word_at(0x3fb7aU + 2U * i)
+                || word_at(0x3f7d0U + 2U * i) != word_at(0x3fb7aU + 2U * i))
+                throw std::runtime_error("Deuteros shuttle panel descriptor differs");
+        return;
+    }
     if (std::getenv("EON_TEST_EARTH_SHUTTLE_ACTION")) {
         send(Kind::mouse_button_down, 80, 16);
         const auto shuttle = heap_deuteros_amiga_checkpoint(host);

@@ -25,7 +25,10 @@ struct SourceExpectation {
 };
 
 bool matches_additional_source(const eon::GameTextDefinition& definition) {
-    constexpr std::array<SourceExpectation, 52> sources{{
+    constexpr std::array<SourceExpectation, 55> sources{{
+        {"deuteros.atari.sidebar.production-en", eon::Platform::atari_st, 0xaa97, 10, "Production", "Production", "en"},
+        {"deuteros.atari.sidebar.production-fr", eon::Platform::atari_st, 0x21fe5, 10, "Production", "Production", "fr"},
+        {"deuteros.atari.sidebar.production-de", eon::Platform::atari_st, 0x26c52, 10, "Produktion", "Production", "de"},
         {"deuteros.amiga.action.orbital-french", eon::Platform::amiga, 0x146c0, 8, "Orbitale", "Orbital", "fr"},
         {"deuteros.amiga.action.city-french", eon::Platform::amiga, 0x146c9, 5, "Ville", "City", "fr"},
         {"deuteros.amiga.action.colony-french", eon::Platform::amiga, 0x146cf, 7, "Colonie", "Colony", "fr"},

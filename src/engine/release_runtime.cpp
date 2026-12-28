@@ -3,6 +3,7 @@
 #include "engine/deuteros_amiga_new_shuttle_eon.hpp"
 #include "engine/deuteros_amiga_earth_zoom_callback_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_action_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_selection_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_display_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_return_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_viewport_eon.hpp"
@@ -11765,6 +11766,28 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                     result.error = advanced.error;
                     return result;
                 }
+            } else if (c.state == State::game_init_second_config_trace_return_boundary
+                && c.eon_trace_return_pc == 0x2acbe) {
+                auto next = *millennium_atari_config_consumer_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.execute_eon_second_trace_vector_copy(memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                *millennium_atari_config_consumer_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+            } else if (c.state == State::game_init_second_config_trace_return_boundary
+                && c.eon_trace_return_pc == 0x2abf4) {
+                auto next = *millennium_atari_config_consumer_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.execute_eon_second_trace_branches(memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                *millennium_atari_config_consumer_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
             } else if (c.state == State::game_init_second_config_trace_entry_boundary) {
                 auto next = *millennium_atari_config_consumer_;
                 auto memory = *native_runtime_memory_;
@@ -28887,6 +28910,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                         earth_hover = hover;
                     } else result.title_hit_selection_boundary = returned.error;
                 }
+            } else if (event.mouse_x < 48 && event.mouse_y >= 120 && event.mouse_y < 136) {
+                result.title_hit_selection_boundary = hover.error;
             }
             if (earth_hover) memory = std::move(branch_memory);
             else earth_hit.reset();
@@ -30079,6 +30104,12 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 } else result.title_hit_selection_boundary = palette.error;
             }
         } else result.title_hit_selection_boundary = entry.error;
+    } else if (earth_click && deuteros_amiga_earth_city_hover_
+        && earth_click->dispatch.selector_index == 0x0d && earth_click->dispatch.action_target == 0x30118) {
+        const auto selected = advance_deuteros_amiga_shuttle_selection(earth_click->button,
+            deuteros_amiga_earth_city_hover_->selection, earth_click->dispatch, memory);
+        if (selected.accepted) earth_click->dispatch.stop_before_address = selected.stop_before_address;
+        else result.title_hit_selection_boundary = selected.error;
     } else if (earth_click && deuteros_amiga_earth_city_hover_
         && earth_click->dispatch.selector_index == 6 && earth_click->dispatch.action_target == 0x39632
         && deuteros_amiga_callback_hover_text_eon_

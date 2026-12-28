@@ -1,0 +1,84 @@
+#pragma once
+
+#include "engine/deuteros_amiga_callback_button_prefix_eon.hpp"
+#include "engine/deuteros_amiga_title_hit_selection_eon_compatibility_service.hpp"
+
+namespace eon {
+
+struct DeuterosAmigaShuttleSelectionEon {
+    bool accepted = false, original_execution_observed = false;
+    std::string error;
+    std::uint32_t record_address = 0, stop_before_address = 0;
+};
+
+// $30118 selects the shuttle indexed by $19d34+5. For a new shuttle,
+// $2ffea/$30b08 select descriptor $40 and $3fbf8 queues its first two
+// panel rows. The next drawing call remains a separate boundary.
+[[nodiscard]] inline DeuterosAmigaShuttleSelectionEon advance_deuteros_amiga_shuttle_selection(
+    const DeuterosAmigaCallbackButtonPrefixEonCheckpoint& button,
+    const DeuterosAmigaTitleHitSelectionOutcome& selection,
+    const DeuterosAmigaTitlePreDispatchOutcome& dispatch, NativeRuntimeMemory& memory) {
+    using namespace deuteros_action_button_detail;
+    using W = MemoryTransferElementWidth;
+    DeuterosAmigaShuttleSelectionEon out;
+    const auto fail = [&out](std::string error) { out.error = std::move(error); return out; };
+    if (!button.eon_applied || button.original_execution_observed || !button.generation
+        || !button.host_event_count || button.stop_before_address != 0x22354 || !(button.input_word & 1U)
+        || !selection.sequence || selection.selector_identity != 0x13 || selection.selector_index != 0x0d
+        || selection.dispatch_target != 0x30118 || selection.mouse_x != button.pointer_x
+        || selection.mouse_y != button.pointer_y || dispatch.sequence != selection.sequence
+        || dispatch.selector_identity != 0x13 || dispatch.selector_index != 0x0d
+        || dispatch.action_target != 0x30118 || dispatch.stop_before_address != 0x2238e
+        || read(memory, 0x22292, 4) != 0x13 || read(memory, 0x2229e, 2) != 0x0d
+        || read(memory, 0x212e4, 4) != 0x30118 || read(memory, 0x19d34, 4) != 0x19e04
+        || read(memory, 0x1301e, 2) != 0x0bd1 || read(memory, 0x1305e, 2) != 0x001f
+        || !matches(memory, 0x30118, 0x2c, "2831d52da814d2c11279227fada1c95c6eb01ea62f8e0c91f7b9b52f88dd9efa")
+        || !matches(memory, 0x30060, 0x16, "09aa4e7589d285fcb661ee0e7711048935454055bc8f60e21c00d7d2a715f965"))
+        return fail("Deuteros shuttle selection lacks its owned input, record or source");
+    const auto index = read(memory, 0x19e09, 1);
+    if (!index || *index >= 16) return fail("Deuteros shuttle index is unowned or out of range");
+    const auto address = 0x1a376U + *index * 0x18U;
+    if (read(memory, address, 2) != 0 || read(memory, address + 3U, 1) != 1)
+        return fail("Deuteros shuttle selection is not the owned new shuttle");
+    if (read(memory, 0x3f752, 1) != 0
+        || !matches(memory, 0x30144, 0x1a, "e6703b812cdc7e82bc84b3d78585d787b91cc231c6a4ba98cb59eb78f191ce24")
+        || !matches(memory, 0x2ffea, 0x18, "bfb3278eeba53b8584018b801e99e4107c9967d23c5ebeb728f329c91d1d2d2d")
+        || !matches(memory, 0x30b08, 0x26, "8276a9725bd6922ad3f9dff079b4c1ea5823ad0ade6104ce0ccfc54cb940a9c7")
+        || !matches(memory, 0x3fbf8, 0xb8, "a2301bf08c6c1c5615368687c620f17293d3f148e19934092854762ca91507b2")
+        || !matches(memory, 0x3fb7a, 14, "ef3b71d0b75c4e0bc6c22483ad3d494e3c00167f728fcf7fb5e3e69c05c18251"))
+        return fail("Deuteros shuttle panel descriptor lacks its owned source");
+    const auto row = memory.read_linear_range(0x3fb7a, 14);
+    const auto flags = read(memory, 0x3f7be, 2);
+    if (!row || ((*row)[0] & 0x80U) || !flags
+        || !memory.read_linear_range(0x3f7c2, 28)
+        || !memory.read_linear_range(0x3f77e, 2))
+        return fail("Deuteros shuttle panel destination is unowned");
+    auto next = memory;
+    const auto applied = next.apply({"deuteros-shuttle-selection-" + std::to_string(button.generation)
+        + "-" + std::to_string(button.host_event_count), true, {
+        {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x19d30}, W::longword,
+            NativeRuntimeByteOrder::big_endian, address},
+        {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1be86}, W::byte,
+            NativeRuntimeByteOrder::big_endian, 2}}});
+    if (!applied.accepted) return fail(applied.error);
+    NativeRuntimeEffectBatch panel{"deuteros-shuttle-panel-" + std::to_string(button.generation)
+        + "-" + std::to_string(button.host_event_count), true, {}};
+    const auto add = [&panel](std::uint32_t at, W width, std::uint32_t value) {
+        panel.effects.push_back({panel.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, at}, width,
+            NativeRuntimeByteOrder::big_endian, value});
+    };
+    add(0x3f77e, W::word, 2);
+    add(0x3f7be, W::word, *flags | 3U);
+    for (const auto destination : {0x3f7c2U, 0x3f7d0U})
+        for (unsigned i = 0; i < row->size(); ++i) add(destination + i, W::byte, (*row)[i]);
+    const auto queued = next.apply(panel);
+    if (!queued.accepted) return fail(queued.error);
+    memory = std::move(next);
+    out.record_address = address;
+    out.stop_before_address = 0x30172;
+    out.accepted = true;
+    return out;
+}
+
+} // namespace eon

@@ -383,6 +383,20 @@ int main(int argc,char** argv) {
             assert(pixels.size()==22568 && footprint(pixels)==
                 "a72cc91737311236f4a95116421fc21bd8ef9f615a5c6ea0b9cb24b88ac2ac4e");
             assert(eon::AtariStartupProductionGraphicsProjection::project_initial_sprite(production));
+            assert(eon::AtariStartupProductionGraphicsProjection::project_next_resource(production));
+            for(unsigned row=0;row<29;++row)
+                for(unsigned col=0;col<64;++col)
+                    addresses.push_back(0x71100+153*160+12*8+row*160+col);
+            std::sort(addresses.begin(),addresses.end());
+            addresses.erase(std::unique(addresses.begin(),addresses.end()),addresses.end());
+            pixels.clear();
+            for(const auto address:addresses) {
+                const auto value=production.read(address,1);
+                assert(value);
+                pixels.push_back({address,(*value)[0]});
+            }
+            assert(pixels.size()==22800 && footprint(pixels)==
+                "063dd22bd31590c4263204353c9f17daec8f4cf5a05e86e72933ea3a5bd74f0d");
             assert(eon::AtariStartupProductionGraphicsProjection::project_remaining_resources(production));
             for(unsigned row=0;row<29;++row)
                 for(unsigned col=0;col<64;++col)

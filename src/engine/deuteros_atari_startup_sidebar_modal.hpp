@@ -391,6 +391,57 @@ public:
         return true;
     }
 
+    // The enabled Production cell dispatches table entry 9 to $1d25c.
+    // The click first runs $2a49c and restores the cursor. Only the
+    // observed idle sound driver and saved cursor are admitted.
+    [[nodiscard]] static bool dispatch_production(AtariReloadRam& ram) {
+        if (ram.callback_pending_ || !value(ram,0x17fce,2,1)
+            || !value(ram,0x1a3f6,4,13) || !value(ram,0x1a402,2,9)
+            || !value(ram,0x1a422,1,0) || !value(ram,0x2a498,2,1)
+            || !value(ram,0x14396,1,0) || !value(ram,0x298a6,1,0)
+            || !value(ram,0x29f12,4,0x2a866) || !value(ram,0x29f94,1,0)
+            || !ram.read(0x298a8,2) || !value(ram,0x17fd3,1,1)
+            || !ram.read(0x18604,4) || !ram.read(0x183f8,256)) return false;
+        auto next=ram;
+        const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
+            if (a>next.bytes_.size() || n>next.bytes_.size()-a
+                || to_hex(sha256(std::span(next.bytes_).subspan(a,n)))!=hash) return false;
+            std::fill_n(next.owned_.begin()+a,n,1);
+            return true;
+        };
+        if (!admit(0x2a49c,0x26,"abebd9243a44801130fe8b40ed906582b9ca1a4033b44a87503b9867cc87629a")
+            || !admit(0x29fe2,0x194,"173d8abf63354a5be8d0a0b4f00dc18f22acf5a2b25196d0e34d7e693fdb3740")
+            || !admit(0x2a9a6,16,"92bfa20651e5fde115c3b274b2daee6661f8ea703246899746e54eb679347b77")
+            || !admit(0x2b1b2,36,"84c35d16d515e3673a2d06f0ecf35891b941149f308408e6ebeef4e34a767947")
+            || !admit(0x2b180,52,"359745e6d4a8209cd545e65e328f212a4916248a67c61e5b10cddeb9ca35c5c8")
+            || !admit(0x18582,0x18,"689f812e5eff42a18f96c0c14c105e0706386c4e93de1642d940fd8a8451fb36")
+            || !admit(0x1a4bc,0x3c,"fcff65ba600707a99009dba6d1e7d3868ce40f332baa550c9cf7f59f82e483da")
+            || !admit(0x19438,4,"d6139b082a142ede1a1de0ff9655bd49bbae7fcf8479fe547f96e6126b21a147")
+            || !admit(0x1d25c,0x12,"ec412257b542d4f3365250874698a20d41b93127a5b0102ea3e56531b730df09")
+            || next.long_at(0x19438)!=0x1d25c || next.word(0x2a9a6)!=0xffff
+            || next.word(0x2a9b2)!=0x94c || next.word(0x2a9b4)!=0x91a) return false;
+        // $29fe2 leaves the first four channels unchanged and copies
+        // the two final control streams. It does not synthesize audio here.
+        next.word_at(0x298a8,next.word(0x298a8)&0xfbU);
+        for (unsigned ch=4;ch<6;++ch) {
+            const unsigned source=ch==4 ? 0x2b1b2 : 0x2b180;
+            const unsigned destination=0x298d2U+ch*0xa0U;
+            const unsigned size=ch==4 ? 34 : 50;
+            next.store(destination,std::span(next.bytes_).subspan(source+2,size));
+            next.longword(0x298b2U+ch*4U,destination);
+        }
+        const auto old=next.long_at(0x18604);
+        if (old<0x71100 || old>0x78e00-15*160-16) return false;
+        for (unsigned r=0;r<16;++r)
+            next.store(old+r*160,std::span(next.bytes_).subspan(0x183f8+r*16,16));
+        const std::array<std::uint8_t,2> flags{0,1};
+        next.store(0x17fd3,flags);
+        next.startup_cursor_projected_=false;
+        next.word_at(0x1d208,0);
+        ram=std::move(next);
+        return true;
+    }
+
     // $18342 with direction zero leaves the in-range cursor unchanged.
     // The callback returns to the caller at $1a4f8.
     [[nodiscard]] static bool stationary_mouse(AtariReloadRam& ram) {

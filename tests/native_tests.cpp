@@ -8097,12 +8097,62 @@ int main(int argc, char** argv) {
                     {1, returned->config_consumer.last_sequence + 1, 0x2ab28, 0x00fd0000, 0x77042}).accepted);
                 assert(!driven.observe_millennium_atari_game_init_post_config_rts(
                     {1, returned->config_consumer.last_sequence + 1, 0x770b6, 0x00fd0000, 0x11e00}).accepted);
-                assert(driven.drive_active_native_session(1).accepted());
+                const auto chain_step = driven.drive_active_native_session(1);
+                if (!chain_step.accepted()) std::cerr << "Atari trace chain: " << chain_step.error << '\n';
+                assert(chain_step.accepted());
                 const auto bounded = driven.millennium_atari_bootstrap_presentation();
                 assert(bounded && bounded->config_consumer.state
                     == eon::MillenniumAtariConfigConsumerState::game_init_second_config_trace_return_boundary
-                    && bounded->config_consumer.eon_trace_return_pc == 0x2abf4
-                    && bounded->config_consumer.last_sequence == returned->config_consumer.last_sequence);
+                    && bounded->config_consumer.eon_trace_return_pc == 0x2acbe
+                    && bounded->config_consumer.last_sequence == returned->config_consumer.last_sequence + 28);
+                const auto bounded_memory = driven.native_runtime_memory_checkpoint();
+                assert(bounded_memory);
+                const auto& bounded_cells = bounded_memory->initialized_bytes;
+                std::vector<std::uint8_t> terminal_code, terminal_cipher, restored_first;
+                for (std::uint32_t i = 0; i < 4; ++i) {
+                    const auto code = lookup(bounded_cells, 0x2acbe + i);
+                    const auto cipher = lookup(bounded_cells, 0x2ab98 + i);
+                    const auto restored = lookup(bounded_cells, 0x2abf4 + i);
+                    assert(code && cipher && restored && *restored == saved_cipher[i]);
+                    terminal_code.push_back(*code);
+                    terminal_cipher.push_back(*cipher);
+                    restored_first.push_back(*restored);
+                    const auto shift = 8U * (3U - i);
+                    assert(lookup(bounded_cells, 0x2ab94 + i) == ((0x2acbeU >> shift) & 0xffU));
+                    assert(lookup(bounded_cells, 0xf57f2 + i) == ((0x2acbeU >> shift) & 0xffU));
+                }
+                assert(eon::to_hex(eon::sha256(terminal_code))
+                    == "b6cfae1dd73302e2d2b6ca8bc20335887001d9ec9c6cc778bc65a1101804bfbe");
+                assert(eon::to_hex(eon::sha256(terminal_cipher))
+                    == "22e26f32b8f4905b690ef5536a353e9bbdeba2ca34f073c0df2156bad412325e");
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto terminal = driven.millennium_atari_bootstrap_presentation();
+                assert(terminal && terminal->config_consumer.eon_trace_return_pc == 0x2acc8
+                    && terminal->config_consumer.last_sequence == bounded->config_consumer.last_sequence + 1);
+                const auto vector_memory = driven.native_runtime_memory_checkpoint();
+                assert(vector_memory);
+                const auto& vector_cells = vector_memory->initialized_bytes;
+                std::vector<std::uint8_t> next_instruction, next_cipher;
+                for (std::uint32_t i = 0; i < 4; ++i) {
+                    assert(lookup(vector_cells, 0x7c + i) == lookup(bounded_cells, 4 + i));
+                    const auto code = lookup(vector_cells, 0x2acc8 + i);
+                    const auto cipher = lookup(vector_cells, 0x2ab98 + i);
+                    const auto restored = lookup(vector_cells, 0x2acbe + i);
+                    assert(code && cipher && restored && *restored == terminal_cipher[i]);
+                    next_instruction.push_back(*code);
+                    next_cipher.push_back(*cipher);
+                    const auto shift = 8U * (3U - i);
+                    assert(lookup(vector_cells, 0x2ab94 + i) == ((0x2acc8U >> shift) & 0xffU));
+                    assert(lookup(vector_cells, 0xf57f2 + i) == ((0x2acc8U >> shift) & 0xffU));
+                }
+                assert(eon::to_hex(eon::sha256(next_instruction))
+                    == "44b0465f247302a36902878eb76729f5688d3a37184cb5080c7f9d4221a9cbbb");
+                assert(eon::to_hex(eon::sha256(next_cipher))
+                    == "2c6bf0251072ed0afe98b30ec827fc45673f3c8fba111124fae8d1cda6be9c58");
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto stopped = driven.millennium_atari_bootstrap_presentation();
+                assert(stopped && stopped->config_consumer.eon_trace_return_pc == 0x2acc8
+                    && stopped->config_consumer.last_sequence == terminal->config_consumer.last_sequence);
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

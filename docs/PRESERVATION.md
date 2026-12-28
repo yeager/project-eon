@@ -22489,8 +22489,18 @@ RTE. The resulting BRA.W targets $2ac20. The saved ciphertext and decoded
 instruction have SHA-256
 0f16fb5cbc982ff22cd4548ed31033d42cb000f78ea1b0bda0b6d0e368df176a
 and c2903c49822db70977ec275dba052289f4613ea5264c694099739637375179e1.
-The native driver stops before executing that next branch. Tests reject a
-direct transition to the separate Supexec return and final RTS paths.
+The native driver now follows 28 source-bound BRA.W instructions. Each
+iteration restores the previous ciphertext before decrypting the next
+longword. The verified source window $2abe0/$e2 hashes to
+e3877c3102aeac82145b8aec2dd8dd091c577e0062f58ef0fd061f82ee1d3890.
+The chain stops at $2acbe, whose decoded longword and saved ciphertext
+hash to b6cfae1dd73302e2d2b6ca8bc20335887001d9ec9c6cc778bc65a1101804bfbe
+and 22e26f32b8f4905b690ef5536a353e9bbdeba2ca34f073c0df2156bad412325e.
+Tests reject a direct transition to the separate Supexec return and final RTS paths.
+The independent `tools/verify_millennium_atari_trace_chain.py` test executes
+the original handler and each decoded branch on a bounded M68000 CPU
+model. Its harness supplies the trace exception frames and handles RTE.
+It verifies the terminal instruction and saved ciphertext hashes.
 The post-config read policy has an independent test and does not prove
 that the live trace reaches it.
 
@@ -22507,3 +22517,21 @@ The source text keys use the existing None catalog entry. The text
 projection returns a presentation label and preserves the original
 source bytes. Nonempty records and the remaining screen services are
 separate boundaries.
+
+The Production hover at x<33, y=88..103 follows $1a680 through
+$1a412/$1967e/$b020 to the mask at $b01e. Bit zero enables
+text index 13 and dispatch index 9. $19438 points to $1d25c,
+which calls $1cdb4 after clearing $1d208. The source CPU test
+also follows $2a49c, $29fe2 and the selector-1 palette request.
+The text source offsets are $aa97, $21fe5 and $26c52. The
+native path projects the bounded sound control copies, cursor restore,
+palette request and first two graphics resources. It retains the last
+complete frame at $1cdd2. Remaining drawing, palette delivery and
+the Production interaction loop are still separate boundaries.
+
+The next Production stage executes the clear-bit sprite at $1cde8
+and resource $3e at $1cdf0, stopping before $1cdf6. The original CPU
+writes 22800 distinct bytes through this stage, with SHA-256
+063dd22bd31590c4263204353c9f17daec8f4cf5a05e86e72933ea3a5bd74f0d.
+The conditional service at $1cdf6 and subsequent text remain separate.
+The native runtime retains the previous complete presentation.

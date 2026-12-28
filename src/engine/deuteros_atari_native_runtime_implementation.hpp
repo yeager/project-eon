@@ -36,6 +36,7 @@
 #include "engine/deuteros_atari_startup_numeric.hpp"
 #include "engine/deuteros_atari_startup_clock_map.hpp"
 #include "engine/deuteros_atari_startup_sidebar_modal.hpp"
+#include "engine/deuteros_atari_startup_production_graphics.hpp"
 #include "engine/deuteros_atari_startup_score.hpp"
 #include <algorithm>
 #include <chrono>
@@ -518,6 +519,16 @@ bool DeuterosAtariNativeRuntime::advance() {
             }
             if (state_->startup_mouse_left && *state_->startup_mouse_left) {
                 const auto action=next.read(0x1a3f6,4);
+                if (action && (*action)[3]==13) {
+                    if (!AtariStartupSidebarModalProjection::dispatch_production(next)) return false;
+                    state_->startup_mouse_position.reset();
+                    state_->startup_mouse_left.reset();
+                    snapshot_->sidebar_text.reset();
+                    state_->reload_ram=std::move(next);
+                    snapshot_->stop_before_address=0x1cdb4;
+                    state_->next_tick=now+std::chrono::milliseconds(20);
+                    return true;
+                }
                 if (action && (*action)[3]==26) {
                     if (!AtariStartupMapToCursorProjection::project_foreground_clock_tick(next)
                         || !AtariStartupSidebarModalProjection::enter(next)
@@ -541,7 +552,7 @@ bool DeuterosAtariNativeRuntime::advance() {
                 && !AtariStartupMapToCursorProjection::project_foreground_repeat_services(next)) return false;
             const auto action=next.read(0x1a3f6,4);
             if (!action) return false;
-            const bool sidebar_active=(*action)[3]==26;
+            const bool sidebar_active=(*action)[3]==26 || (*action)[3]==13;
             std::optional<AdmittedGameText> sidebar;
             if (sidebar_active) {
                 if (!state_->menu_machine) return false;
@@ -549,7 +560,7 @@ bool DeuterosAtariNativeRuntime::advance() {
                 if (selection<1 || selection>3) return false;
                 const std::string_view language=selection==1 ? "en" : selection==2 ? "fr" : "de";
                 const auto token=std::find_if(state_->menu_tokens.begin(),state_->menu_tokens.end(),
-                    [&](const auto& t) { return t.id.starts_with("deuteros.atari.sidebar.advance-time-")
+                    [&](const auto& t) { return t.id.starts_with((*action)[3]==13 ? "deuteros.atari.sidebar.production-" : "deuteros.atari.sidebar.advance-time-")
                         && t.source_language==language; });
                 if (token==state_->menu_tokens.end()) return false;
                 sidebar=*token;
@@ -567,6 +578,27 @@ bool DeuterosAtariNativeRuntime::advance() {
             state_->startup_mouse_left.reset();
             state_->reload_ram=std::move(next);
             snapshot_->stop_before_address=0x17236;
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && snapshot_->stop_before_address==0x1cdb4) {
+            // The original has requested a new palette and drawn its first
+            // two resources. Keep the last complete frame until the remaining
+            // foreground services and palette delivery are owned.
+            auto next=*state_->reload_ram;
+            if (!AtariStartupProductionGraphicsProjection::project_palette_request(next)
+                || !AtariStartupProductionGraphicsProjection::project_prefix(next)) return false;
+            state_->reload_ram=std::move(next);
+            snapshot_->stop_before_address=0x1cdd2;
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && snapshot_->stop_before_address==0x1cdd2) {
+            auto next=*state_->reload_ram;
+            if (!AtariStartupProductionGraphicsProjection::project_initial_sprite(next)
+                || !AtariStartupProductionGraphicsProjection::project_next_resource(next)) return false;
+            state_->reload_ram=std::move(next);
+            snapshot_->stop_before_address=0x1cdf6;
             return true;
         }
         if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary

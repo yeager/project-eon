@@ -22,6 +22,24 @@ struct AtariProductionTextReceipt {
 
 class AtariStartupProductionGraphicsProjection {
 public:
+    // $1cdb4 requests selector 1 before drawing. XBIOS retains the
+    // updated palette table until VBL; this receipt does not display it.
+    [[nodiscard]] static bool project_palette_request(AtariReloadRam& ram) {
+        if (ram.callback_pending_ || !ram.read(0x1d208,2) || ram.word(0x1d208)!=0)
+            return false;
+        auto next=ram;
+        if (!admit(next,0x1cdb4,0xa,"6e4a436d520e21081a9eac678ffe1a4207a0bd7a3f046e7ca7721fd25d86596f")
+            || !admit(next,0x2c0ee,0x3a,"091422193538e2c25f86749e3fa1c8948d66e856098be2779788a652fdc817b0")
+            || !admit(next,0x2c0d8,16,"6c014c89abbc90a6e18d92cca238f2cc0987918516b2bc0d164da54f99182a3a")
+            || !admit(next,0x2c060,6,"91fec772e4acec5bd4053a8d681bff44b40809da22080590424e5732855ba68b")
+            || next.bytes_[0x2c0d9]!=1) return false;
+        const std::array<std::uint8_t,1> selector{1};
+        next.store(0x18884,selector);
+        next.store(0x14484,std::span(next.bytes_).subspan(0x2c060,6));
+        ram=std::move(next);
+        return true;
+    }
+
     // $78 clears a field. On the empty-record branch $4a then draws
     // the localized source word. Other record-dependent text is separate.
     [[nodiscard]] static std::optional<AtariProductionTextReceipt> project_empty_text(
@@ -130,19 +148,24 @@ public:
         return true;
     }
 
-    // These calls are separated by sprite and text services in $1cdb4.
-    // Projecting their pixels does not establish that the intervening
-    // services have run or that the Production screen is complete.
-    [[nodiscard]] static bool project_remaining_resources(AtariReloadRam& ram) {
+    // After the initial sprite, $3e is the next source resource.
+    [[nodiscard]] static bool project_next_resource(AtariReloadRam& ram) {
         if (ram.callback_pending_ || !ram.read(0x11d1e,4) || ram.long_at(0x11d1e)!=0x11dc6
-            || !ram.read(0x16e40,4) || ram.long_at(0x16e40)!=0x71100)
-            return false;
+            || !ram.read(0x16e40,4) || ram.long_at(0x16e40)!=0x71100) return false;
         auto next=ram;
-        if (!admit(next,0x1cdd2,0x10a,"dd74f0238fe2f1dca84aa1bf7884b84e6ea85ec797f8c478bb9a7ce36c105472")
+        if (!admit(next,0x1cdd2,0x24,"c2db8d2e7b1b98d441145ca83e24c23206262733bc605d080c35d35be12667d8")
             || !resource<1856>(next,{0x2c584,"69532f23e8eb9238ca826d5ecd5adf3a55cbb986cae47e9635693febf22e04f0",
                 0x2d21e,"32622dd35acf678d029d34dc161b289b3ed09127b0114fce548ecfe562d41084",
                 0x5f07a,939,"aff52397d7cb6f789499453a7607e3ad72ada051bdd5c2cfc46fd2e770a7ad4d",
-                32,29,12,153,0,160,false})
+                32,29,12,153,0,160,false})) return false;
+        ram=std::move(next);
+        return true;
+    }
+
+    // The following resources still have intervening source services.
+    [[nodiscard]] static bool project_remaining_resources(AtariReloadRam& ram) {
+        auto next=ram;
+        if (!project_next_resource(next)
             || !resource<1104>(next,{0x2c568,"8c71574e1ef92a0931ac4c1408798db6cb3d5d3bc36e157e7331e2ac9f2ef1df",
                 0x2d0aa,"d385d68b3fa7080f706f10a0fedd5cc04f03740cfc3ea76c38e795a7eb1c6ecf",
                 0x5772e,743,"7196d081d404ecc75c09aaf1637325f62f4f8ecdfd9d7bb10f28870c6b8ba315",

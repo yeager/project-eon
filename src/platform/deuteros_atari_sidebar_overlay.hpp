@@ -11,7 +11,8 @@ namespace eon {
 [[nodiscard]] inline std::optional<SdlLocalizedTextLabel> make_deuteros_atari_sidebar_overlay(
     const AdmittedGameText& token,std::string_view language,const Translator& translator,
     const std::array<std::uint16_t,16>& palette) {
-    if (!token.id.starts_with("deuteros.atari.sidebar.advance-time-")) return std::nullopt;
+    if (!token.id.starts_with("deuteros.atari.sidebar.advance-time-")
+        && !token.id.starts_with("deuteros.atari.sidebar.production-")) return std::nullopt;
     const auto rgba=[](std::uint16_t color) {
         const auto expand=[](unsigned c) { return (c<<5U)|(c<<2U)|(c>>1U); };
         return (expand((color>>8U)&7U)<<24U)|(expand((color>>4U)&7U)<<16U)

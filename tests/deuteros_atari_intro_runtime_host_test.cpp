@@ -426,6 +426,23 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(modal.observe_deuteros_atari_mouse_position(320,96));
         assert(tick()->stop_before_address==0x17236);
         assert(tick()->stop_before_address==0x1722a);
+        assert(modal.observe_deuteros_atari_mouse_position(20,96));
+        const auto production_hover=tick();
+        assert(production_hover && production_hover->sidebar_text
+            && production_hover->sidebar_text->id.starts_with("deuteros.atari.sidebar.production-"));
+        const auto production_label=localize_admitted_game_text(Game::deuteros,Platform::atari_st,
+            *production_hover->sidebar_text,"sv",Translator::from_language("sv"));
+        assert(production_label.original_bytes_preserved && !production_label.displayed_text.empty());
+        assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+        assert(tick()->stop_before_address==0x1722a);
+        const auto production_dispatch=tick();
+        assert(production_dispatch && production_dispatch->stop_before_address==0x1cdb4);
+        const auto production_prefix=tick();
+        assert(production_prefix && production_prefix->stop_before_address==0x1cdd2
+            && production_prefix->presentation_revision==production_hover->presentation_revision);
+        const auto production_resources=tick();
+        assert(production_resources && production_resources->stop_before_address==0x1cdf6
+            && production_resources->presentation_revision==production_hover->presentation_revision);
         modal.begin_source_revocation();
         modal.finish_source_revocation();
     }

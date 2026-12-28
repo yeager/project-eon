@@ -1,0 +1,98 @@
+"""Verify the bounded Millennium Atari trace chain using original CPU code.
+
+The test supplies 68000 trace exception frames explicitly. The source handler
+and each decoded branch execute in Unicorn. No game files are written.
+"""
+
+import argparse
+import hashlib
+from zipfile import ZipFile
+
+from unicorn import Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN
+from unicorn.m68k_const import (
+    UC_CPU_M68K_M68000, UC_M68K_REG_A7, UC_M68K_REG_PC, UC_M68K_REG_SR,
+)
+
+from analyze_atari_st_prg import fat12_member
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("archive")
+    args = parser.parse_args()
+    with ZipFile(args.archive) as archive:
+        if len(archive.infolist()) != 1:
+            raise SystemExit("Expected one Atari disk")
+        disk = archive.read(archive.namelist()[0])
+    module = fat12_member(disk, "MILL22A.INF")
+    if hashlib.sha256(module).hexdigest() != (
+        "74d7d630779fd811aedcdbe31b14e54198eb9ffd673df512dd70b6165c4a37b6"
+    ):
+        raise SystemExit("MILL22A.INF identity mismatch")
+
+    cpu = Uc(UC_ARCH_M68K, UC_MODE_BIG_ENDIAN)
+    cpu.ctl_set_cpu_model(UC_CPU_M68K_M68000)
+    cpu.mem_map(0, 0x100000)
+    cpu.mem_write(0x2a500, module)
+
+    def read(address, size=4):
+        return int.from_bytes(cpu.mem_read(address, size), "big")
+
+    def write(address, value, size=4):
+        cpu.mem_write(address, value.to_bytes(size, "big"))
+
+    # Start at the first trace return after the callback's encrypted long
+    # was decoded. The handler restores that long before decoding the target.
+    cipher = read(0x2abe4)
+    key = (~read(0x2abe0)) & 0xffffffff
+    write(0x2ab94, 0x2abe4)
+    write(0x2ab98, cipher)
+    write(0x2abe4, cipher ^ (((key << 16) | (key >> 16)) & 0xffffffff))
+    pc = 0x2abf4
+    for step in range(29):
+        # RTE is handled by the harness. The actual handler executes through
+        # its register restore, with a six-byte 68000 exception frame.
+        cpu.reg_write(UC_M68K_REG_SR, 0x2700)
+        cpu.reg_write(UC_M68K_REG_A7, 0xf57f0)
+        write(0xf57f0, 0x2700, 2)
+        write(0xf57f2, pc)
+        cpu.emu_start(0x2ac92, 0x2acbc, count=40)
+        assert cpu.reg_read(UC_M68K_REG_PC) == 0x2acbc
+        assert cpu.reg_read(UC_M68K_REG_A7) == 0xf57f0
+        assert read(0x2ab94) == pc
+        if step == 28:
+            break
+        assert read(pc, 2) == 0x6000
+        cpu.reg_write(UC_M68K_REG_A7, 0xf57f6)
+        cpu.emu_start(pc, 0, count=1)
+        pc = cpu.reg_read(UC_M68K_REG_PC)
+
+    assert pc == 0x2acbe
+    assert hashlib.sha256(cpu.mem_read(pc, 4)).hexdigest() == (
+        "b6cfae1dd73302e2d2b6ca8bc20335887001d9ec9c6cc778bc65a1101804bfbe"
+    )
+    assert hashlib.sha256(cpu.mem_read(0x2ab98, 4)).hexdigest() == (
+        "22e26f32b8f4905b690ef5536a353e9bbdeba2ca34f073c0df2156bad412325e"
+    )
+    # Supply a test reset vector. The native runtime preserves ownership
+    # byte by byte when the original vector is unknown.
+    write(4, 0x12345678)
+    cpu.reg_write(UC_M68K_REG_A7, 0xf57f6)
+    cpu.emu_start(pc, 0, count=1)
+    pc = cpu.reg_read(UC_M68K_REG_PC)
+    assert pc == 0x2acc8 and read(0x7c) == 0x12345678
+    cpu.reg_write(UC_M68K_REG_SR, 0x2700)
+    cpu.reg_write(UC_M68K_REG_A7, 0xf57f0)
+    write(0xf57f0, 0x2700, 2)
+    write(0xf57f2, pc)
+    cpu.emu_start(0x2ac92, 0x2acbc, count=40)
+    assert cpu.reg_read(UC_M68K_REG_PC) == 0x2acbc
+    assert read(0x2ab94) == pc
+    assert hashlib.sha256(cpu.mem_read(pc, 4)).hexdigest() == (
+        "44b0465f247302a36902878eb76729f5688d3a37184cb5080c7f9d4221a9cbbb"
+    )
+    print("Verified 28 Millennium Atari trace branches and vector copy")
+
+
+if __name__ == "__main__":
+    main()

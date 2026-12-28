@@ -78,6 +78,7 @@ public:
         if (x>639 || y<7 || y>191) return false;
         // The observed post-modal sidebar position has an inactive entry.
         if (x==74 && y==96) return true;
+        if (x<33 && y>=88 && y<104) return true;
         const unsigned destination=0x71100U+(y-7U)*160U+(((x>>1U)&0xfff0U)>>1U);
         if (destination+15U*160U+16U>0x78e00U) return false;
         // $1a680 requires an initialized sidebar table. The bottom strip
@@ -112,7 +113,7 @@ public:
         if (!ram.startup_foreground_text_projected_ || ram.startup_foreground_services_projected_
             || ram.callback_pending_ || !ram.read(0x17fc2,2) || !ram.read(0x17fc8,2)
             || !foreground_position_supported(ram.word(0x17fc2),ram.word(0x17fc8))
-            || !ram.read(0x1a3f6,4) || (ram.long_at(0x1a3f6)!=0 && ram.long_at(0x1a3f6)!=26)
+            || !ram.read(0x1a3f6,4) || (ram.long_at(0x1a3f6)!=0 && ram.long_at(0x1a3f6)!=26 && ram.long_at(0x1a3f6)!=13)
             || !ram.read(0x1a422,1)) return false;
         auto next=ram;
         const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
@@ -153,7 +154,21 @@ public:
             }
         }
         next.store(0x1a422,clear); next.store(0x18b69,clear);
-        if (x==74 && y==96) {
+        const bool production=x<33 && y>=88 && y<104;
+        if (production) {
+            // $1a680 follows two pointers to the right-panel availability mask.
+            if (!admit(0x1a680,0x76,"688593a4d4ff7514e7107c1ae4d82f670f13d0d76c9097a6ce77519131f04d4c")
+                || !admit(0x1a412,4,"f1c78ccc70a7fe1f35d77bc7c58186c3c04aec164b564c3c626b1f6f23b77581")
+                || !admit(0x1967e,0x3c,"7293bb542eaaafc6214fc9756b91c177fc3bf712fb8f3688ecb97c570600ad3c")
+                || !admit(0xb020,4,"e75407f9270a4a413b0f73b224e70c948491e62d809174047e697f5aa74c72fb")
+                || !admit(0xb01e,2,"5e5c0068d905404b460383a94fd59017c4628df6432916ffcf3be3ada4be7f5d")
+                || !admit(0x19662,0x1c,"4663b8959a0bc6828d5b907f2341f98cc779305068704d43a398ae0436af3562")
+                || next.long_at(0x1a412)!=0x1967e || next.long_at(0x1967e)!=0xb020
+                || next.long_at(0xb020)!=0xb01e || !(next.word(0xb01e)&1U)
+                || next.word(0x19662)!=13) return false;
+            next.word_at(0x2a498,1);
+            next.word_at(0x1a404,0); next.word_at(0x1a402,9);
+        } else if (x==74 && y==96) {
             // $1a680 reads the second bit of the source sidebar mask.
             // It is clear at this position, so $1a6da selects action zero.
             if (!admit(0x1a680,0x76,"688593a4d4ff7514e7107c1ae4d82f670f13d0d76c9097a6ce77519131f04d4c")
@@ -179,7 +194,7 @@ public:
             next.word_at(0x2a498,next.word(0x2a49a));
         }
         const bool active=x<33 && y>=16 && y<32;
-        const unsigned action=active ? 26U : 0U;
+        const unsigned action=production ? 13U : active ? 26U : 0U;
         if (next.long_at(0x1a3f6)!=action) {
             if (!admit(0x1a5da,0x24,"67886ef599a38eb5751e939dd626b502050b33cf7f994e67aa4402003d472a0a"))
                 return false;
@@ -199,10 +214,16 @@ public:
                 "1fbf699b1f83147e3f0f938908ccdc4c44a5df97f47e746a77ec89777939c7bd",
                 "6c52feed62ebcd265df192e526e552d00387aae04f92b7cabdc96a554e88e859"};
             const auto lang=next.selection_-1;
+            constexpr unsigned production_sources[]={0x14897,0x148b1,0x1489e};
+            constexpr const char* production_hashes[]={
+                "3126af41ec013c9a828df999894d29cfbd68046fe80a75bf996e599697749191",
+                "53aad5ebbf88a304840c55ca3caaccc191b2ffcbe4cd8867e7f9d825ae0c10b0",
+                "a3a0d2f9dc0e1fc8bf85e41f99d4b65d8c936147af160bb15e6f5eca403e7307"};
             if (next.selection_<1 || next.selection_>3
                 || !admit(0x1480c,0x80,empty_hash[lang])
                 || !admit(labels[lang],0x80,label_hash[lang])
-                || !admit(advance[lang],0x80,advance_hash[lang])) return false;
+                || !admit(advance[lang],0x80,advance_hash[lang])
+                || (production && !admit(production_sources[lang],0x80,production_hashes[lang]))) return false;
             next.longword(0x1a3f6,action);
             if (!action) next.word_at(0x1a402,0);
             if (action && !project_sidebar_sound_42(next)) return false;
