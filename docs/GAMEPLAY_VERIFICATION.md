@@ -96,6 +96,9 @@ returns through Time and Production, and observes completion of the saved
 order. The extended live test starts another order, checks all 16 resource
 deductions and observes its completion. Other planet and team states remain
 unverified.
+The continuous live test also checks that completing Hydrogen raises the fuel
+count from 14 to 15 and advances the resource-production phase on the next
+Time turn. An active extraction site is not established by this test.
 The second Training control pair has a separate live test. Its input
 changes the second queue, and Time/VBL allocates the selected team
 without changing the Research team.

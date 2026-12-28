@@ -2767,6 +2767,9 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                     ready = sequence.next_instruction == 0x760f && sequence.next_target == 0x7610;
                 }
                 if (!ready) throw std::runtime_error("Loaded file did not return to map input");
+                // Discard the in-memory slot and reopen the Eon containers
+                // before selecting the saved slot on the next pass.
+                if (pass == 1) ega_runtime.configure_millennium_dos_save_directory(slot_directory.path);
                 open_file_panel();
                 if (pass == 1 && (!bytes[0xc646] || !*bytes[0xc646]
                     || !bytes[0xc647] || *bytes[0xc647] < 1 || *bytes[0xc647] > 12))

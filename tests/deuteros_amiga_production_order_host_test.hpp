@@ -562,6 +562,7 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host, bool i
                 ? time_hover->native_earth_city_hover->selection.selector_index : 999)
             + " click=" + std::to_string(time_hover && time_hover->native_earth_city_click
                 ? time_hover->native_earth_city_click->dispatch.action_target : 0));
+    const auto resource_phase = word(0x36848) >> 8U;
     send(Kind::mouse_button_down, 32, 24);
     const auto clock = host.deuteros_amiga_title_dependency_chain_checkpoint();
     if (!clock || !clock->native_callback_action_wait
@@ -583,6 +584,12 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host, bool i
     if (word(0x1a354) != completed_fuel_projects + 1U
         || (word(0x19e56U + orbital_slot * 0x28U) >> 8U) < 100U)
         throw std::runtime_error("Completed Research changed after Time");
+    // Completing Hydrogen raises the initial fuel-project count to 15.
+    // $3684a then enters $36858 on a real Time turn and advances $36848.
+    if (completed_fuel_projects != 14 || (word(0x36848) >> 8U) != ((resource_phase + 1U) & 0xffU))
+        throw std::runtime_error("Hydrogen did not activate resource production: count="
+            + std::to_string(completed_fuel_projects + 1U) + " phase="
+            + std::to_string(resource_phase) + "/" + std::to_string(word(0x36848) >> 8U));
     send(Kind::mouse_button_up, 32, 24);
     for (unsigned click = 0; click < 2; ++click) {
         send(Kind::mouse_motion, 8, 64);

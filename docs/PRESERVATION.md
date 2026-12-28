@@ -21266,3 +21266,19 @@ code and record storage. This limit is a host bound.
 - 2200AD.EXE [$6fdd,$702c), file offset 0x6edd, SHA-256 ad111817f2450e905c6d2d6e7a015e1edff098d0b1894132c00b7612f6e6b551.
 - 2200AD.EXE [$4a8a,$4aa2), file offset 0x498a, SHA-256 d9a59d53e6c6bedc80dbdde59cc5375b77777899952b07caac08ec6da728b7ef.
 - 2200AD.EXE [$7178,$71ca), file offset 0x7078, SHA-256 1ccb3a814328d3c1b4f249c1e3d9bea7fa95cbfb5a02d85c968779b27f5d6edd.
+
+### Deuteros Amiga fuel research activates resource production
+
+The title stage initializes the word at $1a354 to 14. Completing
+Hydrogen Methanol Fuel increments it without adding a Production grid
+entry. The next Time turn takes the $3684a threshold branch at 15,
+enters $36858 and advances the phase byte at $36848. Resource transfers
+remain conditional on the original site flags, levels, available inputs
+and stock limits. The live test checks the threshold and phase through
+actual Research and Time input. It does not assert that a site is active.
+
+- Title stage [$3684a,$36858), SHA-256 779b6449b9bac70315f56bb41b15e4a01297f4a26162c264acb137be028e121d.
+- Title stage [$36858,$3697a), SHA-256 7cf2b5e7bf70c540fe604eb04d87e80014397bad2243484259099b491272aaf0.
+- The project completion branch [$236e6,$2377a) is bounded by the existing
+  Research completion projection. Projects 5 and 15 increment the fuel
+  count and bypass the $19e12 queue.
