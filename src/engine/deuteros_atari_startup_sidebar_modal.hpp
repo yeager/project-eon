@@ -144,13 +144,13 @@ public:
             || !admit(0x17fc4,4,"707a79c644f654b3f559c09c12b5f1d6b627c40edc538a8c8f84f71067112b63")
             || !admit(0x17fca,4,"fcc5a3242a95cfc719e5277a2c16f61d1b592bc938ab829c6f8b8b8062251744")
             || !admit(0x17fdc,1,"6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d")
-            || !admit(0x17fe4,4,"ebcf1446c367781a0b2cf2d62fea693c95bff86f1c866392f6e933f1c5b4f757")
-            || !admit(0x17fd0,2,"fa61e3dec3439589f4784c893bf321d0084f04c572c7af2b68e3f3360a35b486"))
+            || !admit(0x17fe4,4,"ebcf1446c367781a0b2cf2d62fea693c95bff86f1c866392f6e933f1c5b4f757"))
             return false;
         // The zero direction-table entry and nonzero $17fd0 leave
         // coordinates and the left-button word unchanged.
         if (!value(next,0x17fe4,1,0xff) || !value(next,0x17fe6,2,2)
-            || !value(next,0x17fdc,1,0) || next.word(0x182fe)!=0 || next.word(0x17fd0)==0
+            || !value(next,0x17fdc,1,0) || !next.read(0x17fd0,2)
+            || next.word(0x182fe)!=0 || next.word(0x17fd0)==0
             || next.word(0x17fc6)!=640 || next.word(0x17fcc)!=199) return false;
         ram=std::move(next);
         return true;
