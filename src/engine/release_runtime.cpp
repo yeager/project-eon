@@ -11559,7 +11559,68 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
         } else {
             using State = MillenniumAtariConfigConsumerState;
             const auto& c = millennium_atari_config_consumer_->checkpoint();
-            if (c.status_register_eon_user_mode
+            if (c.eon_2b55a_prefix_executed && c.state == State::a1_setup_boundary) {
+                auto next = *millennium_atari_config_consumer_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.execute_eon_2b55a_a1_loop(memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                *millennium_atari_config_consumer_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+            } else if (c.eon_palette_pending && c.state == State::jsr_2b55a_boundary) {
+                auto next = *millennium_atari_config_consumer_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.execute_eon_2b55a_prefix(memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                try {
+                    const auto applied = memory.apply(next.make_eon_2b55a_prefix_effect_batch(
+                        "millennium-atari-eon-2b55a-prefix"));
+                    if (!applied.accepted) {
+                        result.error = applied.error;
+                        return result;
+                    }
+                } catch (const std::exception& error) {
+                    result.error = error.what();
+                    return result;
+                }
+                *millennium_atari_config_consumer_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+            } else if (c.line_a_eon_initialized && (c.state == State::xbios_selector_21_boundary
+                || c.state == State::xbios_selector_6_boundary)) {
+                const auto advanced = millennium_atari_config_consumer_->execute_eon_cursor_or_palette(
+                    *native_runtime_memory_);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+            } else if (c.status_register_eon_user_mode && c.state == State::line_a_init_boundary
+                && c.eon_display_query_mask == 7) {
+                auto next = *millennium_atari_config_consumer_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.execute_eon_line_a(memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                try {
+                    const auto applied = memory.apply(next.make_line_a_result_effect_batch(
+                        "millennium-atari-eon-line-a-" + std::to_string(next.checkpoint().last_sequence)));
+                    if (!applied.accepted) {
+                        result.error = applied.error;
+                        return result;
+                    }
+                } catch (const std::exception& error) {
+                    result.error = error.what();
+                    return result;
+                }
+                *millennium_atari_config_consumer_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+            } else if (c.status_register_eon_user_mode
                 && (c.state == State::xbios_trap_boundary || c.state == State::xbios_selector_three_boundary
                     || c.state == State::xbios_selector_four_boundary)) {
                 auto next = *millennium_atari_config_consumer_;

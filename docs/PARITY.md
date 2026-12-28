@@ -35,7 +35,9 @@ completion bulletin, accepts mouse acknowledgement and restores the
 saved linear aperture. It then accepts another Time action and returns to
 map input with the completed progress retained. The live path also opens
 the completed Research view, returns and selects a new project from the
-F3 list. Subsequent campaign play remains unverified.
+F3 list. A second live test advances that new project to completion,
+acknowledges its bulletin and returns to the map. Subsequent campaign play
+remains unverified.
 
 The DOS EGA F4 list supports source-bound hover previews, cancellation and
 selection highlighting. Cancellation restores the saved planes. Selecting a
@@ -149,8 +151,9 @@ The Research reentry test also completes Shuttle Chassis and Shuttle
 Drive Unit through Time input. Production hover covers both completed
 components with source-bound graphics and localized labels. A further
 live test trains both teams, orders Shuttle Chassis and advances Time
-until its stock count increases. Shuttle Drive Unit manufacture,
-SpaceDock assembly and its unlock remain unverified.
+until its stock count increases. The same live test then orders Shuttle Drive
+Unit and advances Time until its stock increases while retaining the Chassis
+count. SpaceDock assembly and its unlock remain unverified.
 The live title VBL path admits a source-bound clock prefix and its mode
 dispatch when its prerequisites hold. The mode-15 countdown can advance
 to the next service boundary. Full time advancement and subsequent

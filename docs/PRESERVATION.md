@@ -21496,6 +21496,58 @@ aperture and each rectangle pixel. Other bulletin records remain unverified.
 - Title stage [$36858,$3697a), SHA-256 7cf2b5e7bf70c540fe604eb04d87e80014397bad2243484259099b491272aaf0.
 ### Millennium Atari ST second configuration read
 
+The Eon cursor policy handles Cursconf(0,0) at $2aab0 by hiding
+the virtual VT-52 cursor. The caller does not consume D0 and this
+operation has no defined return value. Setpalette at $2aabe then
+reads the 16 original ST colour words at $2a612 and queues them for
+vertical blank. The next local boundary is JSR $2b55a at $2aac2.
+
+The Eon path now executes the bounded $2b55a prefix. The 14-byte wrapper
+at $2b55a hashes to
+`e9b1e0d856459192954cbe54e73a80b084e274b319718c76abf1bf9066c95996`.
+Its BSR targets $2b598, which starts with MOVEQ #0,D0. The 26-byte span
+there hashes to
+`a743a509ccc8bf127d2baecc99e063ebbef385ae6dc5bd35632b390519b1406d`.
+PC-relative addressing uses the extension-word address. A3 becomes $2b0e6,
+the byte clear is at $2b6b6, and the indexed source is $2bdfb. The latter
+byte is $16 on the admitted original image. The first MOVE writes $2b6ae
+and the second reads that newly written byte into $2b6af. These three writes
+commit together. Execution stops before LEA at $2b5b2, with A1's next value
+$2b61c. The older externally observed path has different address assumptions
+and is not admitted from this Eon checkpoint.
+
+The Eon A1 loop follows the $2b5b2..$2b5ff span, SHA-256
+`7f008797dfe3d78a9540f33b196ee4a8f8255bf8f9f5a47fcab2e53ef13688cd`.
+LEA sets A1=$2b61c and D7=2. The two PC-relative A0 values are
+$2bdca and $2bdfa. The carried D0.W indices 0, 2 and 4 select words
+at $2bdfc, $2bdfe and $2be00. The selected words $0d1c, $0d20
+and $0d24 index A3=$2b0e6 to read $2be02, $2be06 and $2be0a.
+The source words there are $0d28, $0e65 and $0f16. After sign
+extension and addition to A3, the stored pointers are $2be0e,
+$2bf4b and $2bffc. The three iterations commit their 30 writes
+atomically. D0.W becomes 6 and DBF falls through with D7.W=$ffff
+to $2b600. The older observed epilogue is blocked on this Eon path
+until its addresses are corrected.
+
+The [TOS screen functions](https://freemint.github.io/tos.hyp/en/Screen_functions.html)
+document Cursconf and Setpalette. No original TOS execution is claimed.
+
+- $2aaaa/10 SHA-256 `573761263b925efb3b34f15d8965c0a04cc97fdbd6d49f9db5eb91ed2734ec17`.
+- $2aab4/14 SHA-256 `61e0b7f6ccfb8f95b948a41b2e4342a539483597744c878dbaa9dab7d07dc966`.
+- $2a612/32 SHA-256 `66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925`.
+
+The Eon Line-A initialization policy owns a partial ABI table at
+$f7000 in its 1 MiB address space. The documented PLANES and VWRAP
+fields reflect the Eon ST-low display. INTIN and PTSIN point to
+separate reserved work areas at $f7100 and $f7300. Unwritten bytes,
+other Line-A fields and other returned registers remain unknown.
+The source at $2a548/$2a54c reads the two pointers and stores them at
+$2a514/$2a518. The next XBIOS #21 result remains unowned.
+
+The [TOS Line-A variable layout](https://freemint.github.io/tos.hyp/en/linea_vars.html)
+documents the fields. $2a546/24 SHA-256
+`1705523f57debe7644c3a874cd76e42464f1f34f227c9ee1247026afdb2f3539`.
+
 The Eon display policy answers the first XBIOS #2/#3/#4 calls with
 one shared ST-low physical/logical screen at $f8000 and resolution 0.
 The address is Eon's 32 KiB reservation in its 1 MiB machine policy.

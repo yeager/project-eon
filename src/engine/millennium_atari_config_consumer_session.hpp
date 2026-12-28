@@ -275,6 +275,12 @@ struct MillenniumAtariConfigConsumerCheckpoint {
     std::uint16_t line_a_init_opcode = 0;
     std::string selector_four_continuation_sha256;
     bool line_a_result_observed = false;
+    bool line_a_eon_initialized = false;
+    bool eon_cursor_hidden = false;
+    bool eon_palette_pending = false;
+    bool eon_2b55a_prefix_executed = false;
+    bool eon_2b55a_a1_loop_executed = false;
+    std::array<std::uint16_t, 16> eon_palette_words{};
     std::uint32_t line_a_returned_a0 = 0;
     std::uint32_t line_a_result_a3 = 0;
     std::uint32_t line_a_result_a4 = 0;
@@ -493,6 +499,16 @@ public:
     // unknown until written. No original TOS query result is observed.
     [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_display_query(
         const NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_line_a(
+        const NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_cursor_or_palette(
+        const NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_2b55a_prefix(
+        const NativeRuntimeMemory& memory);
+    [[nodiscard]] NativeRuntimeEffectBatch make_eon_2b55a_prefix_effect_batch(
+        std::string id) const;
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_2b55a_a1_loop(
+        NativeRuntimeMemory& memory);
     MillenniumAtariConfigConsumerSession(std::uint64_t generation,
         const NativeRuntimeMemory& memory,
         const MillenniumAtariReadOnlyGemdosCheckpoint& gemdos,

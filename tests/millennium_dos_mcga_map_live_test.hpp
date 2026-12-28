@@ -633,6 +633,93 @@ static void check_millennium_dos_mcga_map_live(
                 }
             }
             assert(picked && analysis);
+            if (std::getenv("EON_TEST_MCGA_REPEAT_RESEARCH")) {
+                bool analysis_done=false;
+                for(unsigned i=0;i<8192 && !analysis_done;++i) {
+                    drive();
+                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                    analysis_done=c && c->post_gx_sequence && c->post_gx_sequence->next_instruction==0xd3d8;
+                }
+                if (!analysis_done) throw std::runtime_error("Second analysis did not finish");
+                refresh();
+                const auto back=point_for([](auto hit){return !hit;});
+                if (!back) throw std::runtime_error("No map return point");
+                auto right=*back; right.buttons=2; runtime.set_millennium_dos_mouse_state(right);
+                bool returning=false, map_ready=false;
+                for(unsigned i=0;i<8192 && !map_ready;++i) {
+                    drive();
+                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                    if(!c || !c->post_gx_sequence) continue;
+                    const auto& q=*c->post_gx_sequence;
+                    if(q.next_instruction==0x76e8 && q.next_target==0x7f75) {
+                        returning=true; right.buttons=0; runtime.set_millennium_dos_mouse_state(right);
+                    }
+                    if(returning && q.next_instruction==0x760f) {
+                        refresh(); map_ready=word(0x07e6)==8 && word(0x07e8)==0xbc;
+                    }
+                }
+                if (!map_ready) throw std::runtime_error("Second analysis did not return to global map");
+                refresh();
+                if(bytes[record+7]!=progress || word(0x12fa)!=project_offset)
+                    throw std::runtime_error("Second project was not retained");
+                const auto time=point_for([&](auto hit){return hit && word(*hit+6)==0x7384;});
+                const auto blank=point_for([](auto hit){return !hit;});
+                if (!time || !blank) throw std::runtime_error("No Time action after second selection");
+                const auto hit=std::ranges::find_if(rects,[&](auto at){return contains(at,time->x/8U,time->y);});
+                if (hit==rects.end()) throw std::runtime_error("Time hit record is unowned");
+                hover(*blank,0); hover(*time,bytes[*hit+4].value());
+                auto press=*time; press.buttons=1; runtime.set_millennium_dos_mouse_state(press);
+                bool entered=false, advanced=false;
+                std::uint64_t ticks=0;
+                for(unsigned i=0;i<8192 && !advanced;++i) {
+                    drive();
+                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                    if (!c || !c->post_gx_sequence) continue;
+                    const auto& q=*c->post_gx_sequence;
+                    entered |= q.map_function_ten && q.next_instruction==0x73cc;
+                    if(q.map_function_ten && q.next_instruction==0x73cc && q.next_target==0x7bcb) {
+                        const auto tick=runtime.deliver_millennium_dos_int1c(generation,++delivery);
+                        if (!tick.accepted) throw std::runtime_error(tick.error);
+                        ++ticks;
+                    }
+                    if(entered && (q.research_timer_phase==2 || q.next_instruction==0x8823
+                        || q.busy_bulletin_active)) {
+                        refresh(); advanced=bytes[record+7] && *bytes[record+7]>progress
+                            && bytes[0x12ff]==bytes[record+7] && word(0x12fa)==project_offset;
+                        if (advanced) {
+                            press.buttons=0; runtime.set_millennium_dos_mouse_state(press);
+                        }
+                    }
+                }
+                if (!advanced || !ticks) {
+                    refresh();
+                    const auto stop=runtime.millennium_dos_native_process_checkpoint();
+                    const auto q=stop && stop->post_gx_sequence ? &*stop->post_gx_sequence : nullptr;
+                    throw std::runtime_error("Second research did not advance: entered="+std::to_string(entered)
+                        +" ticks="+std::to_string(ticks)+" ip="+std::to_string(q?q->next_instruction:0)
+                        +" phase="+std::to_string(q?q->research_timer_phase:0)
+                        +" progress="+std::to_string(bytes[record+7].value_or(255))
+                        +" energy="+std::to_string(word(0x12dc).value_or(65535))
+                        +" selected="+std::to_string(word(0x12fa).value_or(65535)));
+                }
+                bool bulletin=false, acknowledged=false, returned=false;
+                for(unsigned i=0;i<8192 && !returned;++i) {
+                    drive();
+                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                    if(!c || !c->post_gx_sequence) continue;
+                    const auto& q=*c->post_gx_sequence;
+                    if(q.next_instruction==0x73f4 && q.busy_bulletin_wait_phase==2 && !press.buttons) {
+                        bulletin=true; press.buttons=1; runtime.set_millennium_dos_mouse_state(press);
+                    }
+                    if(q.next_instruction==0x73fe && press.buttons) {
+                        acknowledged=true; press.buttons=0; runtime.set_millennium_dos_mouse_state(press);
+                    }
+                    returned=bulletin && acknowledged && q.next_instruction==0x760f;
+                }
+                if (!returned) throw std::runtime_error("Second research bulletin did not return");
+                std::cout<<"Second MCGA Research advanced from "<<unsigned(progress)
+                    <<" to 100 and returned via "<<ticks<<" timer deliveries\n";
+            }
             return;
         }
         const auto hour=point_for([&](auto hit){return hit && word(*hit+6)==0x7339;});

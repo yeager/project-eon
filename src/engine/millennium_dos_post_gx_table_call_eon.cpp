@@ -465,7 +465,8 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
     // $d104(1) retains $010a from $7f64. With policy below three,
     // $d110 skips the second call after the video and sound return.
     const bool research_return_selector = (sequence.cx == 0x7f75
-        || (!sequence.status_action_video && (sequence.cx == 0x6f9a || sequence.cx == 0x9dcb)))
+        || (!sequence.status_action_video && (sequence.cx == 0x6f9a || sequence.cx == 0x9dcb
+            || sequence.cx == 0x7384)))
         && read(sequence.game_segment, 0x0121) == 0 && policy && *policy < 3
         && read(sequence.game_segment, 0xd0c7) == 10 && read(sequence.game_segment, 0xd0c8) == 1;
     const bool research_reentry = sequence.status_action_video && sequence.cx == 0x6f9a
@@ -782,12 +783,18 @@ MillenniumDosPostGxSequenceResult prepare_millennium_dos_status_video_request(
         && sound_policy && video_enabled && (*video_enabled || *sound_policy < 3)
         && (sequence.cx == 0x7f75 || ((sequence.cx == 0x6f9a || sequence.cx == 0x9dcb)
             && sound_policy && *sound_policy < 3));
+    // $d104 is called before the selected $7384 handler as well. After
+    // Research, $d0c7 can still hold $010a. With policy below three,
+    // $d104 only calls $d0c9($0001), leaving that word unchanged.
+    const bool time_after_research = sequence.cx == 0x7384 && saved_lo == 0x0a
+        && saved_hi == 1 && sound_policy && *sound_policy < 3 && video_enabled
+        && !*video_enabled && read(0x75aa) == 0x84 && read(0x75ab) == 0x73;
     if (sequence.cx == 0x9dcb && research_return
         && (read(0x75aa) != 0xcb || read(0x75ab) != 0x9d)) return result;
     if (sequence.cx == 0x9d19 && (read(0x75aa) != 0x19 || read(0x75ab) != 0x9d)) return result;
     if (read(0x0120) != 1 || !video_enabled || read(0x07d8) != 0
         || (!(saved_lo == 0 && saved_hi == 0) && !energy_skip && !completed_skip && !resource_toggle && !base_selector
-            && !research_return)
+            && !research_return && !time_after_research)
         || (energy_skip && !*video_enabled)) return result;
     // $d104 passes AH=0 to $d0c9. With AL=1 the saved word
     // remains unchanged and the second call is skipped.

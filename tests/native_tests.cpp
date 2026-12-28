@@ -7643,6 +7643,100 @@ int main(int argc, char** argv) {
                     && !display->config_consumer.selector_three_result_observed
                     && !display->config_consumer.selector_four_result_observed
                     && display->config_consumer.state == eon::MillenniumAtariConfigConsumerState::line_a_init_boundary);
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto line_a = driven.millennium_atari_bootstrap_presentation();
+                assert(line_a && line_a->config_consumer.line_a_eon_initialized
+                    && !line_a->config_consumer.line_a_result_observed
+                    && line_a->config_consumer.line_a_returned_a0 == 0xf7000
+                    && line_a->config_consumer.line_a_result_a3 == 0xf7100
+                    && line_a->config_consumer.line_a_result_a4 == 0xf7300
+                    && line_a->config_consumer.state == eon::MillenniumAtariConfigConsumerState::xbios_selector_21_boundary);
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto cursor = driven.millennium_atari_bootstrap_presentation();
+                assert(cursor && cursor->config_consumer.eon_cursor_hidden
+                    && !cursor->config_consumer.selector_21_result_observed
+                    && cursor->config_consumer.state == eon::MillenniumAtariConfigConsumerState::xbios_selector_6_boundary);
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto palette = driven.millennium_atari_bootstrap_presentation();
+                assert(palette && palette->config_consumer.eon_palette_pending
+                    && !palette->config_consumer.selector_6_result_observed
+                    && palette->config_consumer.state == eon::MillenniumAtariConfigConsumerState::jsr_2b55a_boundary
+                    && palette->config_consumer.next_jsr_target == 0x2b55a);
+                const auto memory = driven.native_runtime_memory_checkpoint();
+                assert(memory);
+                const auto linear_byte = [&](std::uint32_t at) -> std::optional<std::uint8_t> {
+                    const eon::NativeRuntimeLocation location{eon::NativeRuntimeAddressSpace::linear, std::nullopt, at};
+                    const auto& cells = memory->initialized_bytes;
+                    const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                        [](const auto& cell, const auto& key) { return cell.location < key; });
+                    if (found == cells.end() || found->location != location) return std::nullopt;
+                    return found->value;
+                };
+                assert(linear_byte(0xf7000) == 0 && linear_byte(0xf7001) == 4
+                    && linear_byte(0xf7002) == 0 && linear_byte(0xf7003) == 160
+                    && linear_byte(0xf7008) == 0 && linear_byte(0xf7009) == 15
+                    && linear_byte(0xf700a) == 0x71 && linear_byte(0xf700b) == 0
+                    && linear_byte(0xf700e) == 0x73 && linear_byte(0xf700f) == 0
+                    && !linear_byte(0xf7004) && !linear_byte(0xf7100) && !linear_byte(0xf7300));
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto prefix = driven.millennium_atari_bootstrap_presentation();
+                assert(prefix && prefix->config_consumer.eon_2b55a_prefix_executed
+                    && prefix->config_consumer.state == eon::MillenniumAtariConfigConsumerState::a1_setup_boundary
+                    && prefix->config_consumer.bsr_target == 0x2b598
+                    && prefix->config_consumer.callee_a3 == 0x2b0e6
+                    && prefix->config_consumer.callee_clear_address == 0x2b6b6
+                    && prefix->config_consumer.indexed_source_address == 0x2bdfb
+                    && prefix->config_consumer.indexed_source_byte == 0x16);
+                const auto written = driven.native_runtime_memory_checkpoint();
+                assert(written);
+                const auto written_byte = [&](std::uint32_t at) -> std::optional<std::uint8_t> {
+                    const eon::NativeRuntimeLocation location{eon::NativeRuntimeAddressSpace::linear, std::nullopt, at};
+                    const auto& cells = written->initialized_bytes;
+                    const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                        [](const auto& cell, const auto& key) { return cell.location < key; });
+                    return found != cells.end() && found->location == location
+                        ? std::optional<std::uint8_t>{found->value} : std::nullopt;
+                };
+                assert(written_byte(0x2b6ae) == 0x16 && written_byte(0x2b6af) == 0x16
+                    && written_byte(0x2b6b6) == 0);
+                assert(!driven.execute_millennium_atari_a1_setup().accepted);
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto loop = driven.millennium_atari_bootstrap_presentation();
+                assert(loop && loop->config_consumer.eon_2b55a_a1_loop_executed
+                    && loop->config_consumer.state == eon::MillenniumAtariConfigConsumerState::loop_branch_boundary
+                    && loop->config_consumer.loop_branch_target == 0x2b600
+                    && loop->config_consumer.loop_d0_value == 6
+                    && loop->config_consumer.loop_d7_value == 0xffff
+                    && loop->config_consumer.indexed_word_source_address == 0x2be00
+                    && loop->config_consumer.a0_indexed_source_address == 0x2be0a
+                    && loop->config_consumer.loop_a0_value == 0x2bffc);
+                const auto loop_memory = driven.native_runtime_memory_checkpoint();
+                assert(loop_memory);
+                const auto loop_byte = [&](std::uint32_t at) -> std::optional<std::uint8_t> {
+                    const eon::NativeRuntimeLocation location{eon::NativeRuntimeAddressSpace::linear, std::nullopt, at};
+                    const auto& cells = loop_memory->initialized_bytes;
+                    const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                        [](const auto& cell, const auto& key) { return cell.location < key; });
+                    return found != cells.end() && found->location == location
+                        ? std::optional<std::uint8_t>{found->value} : std::nullopt;
+                };
+                const auto loop_long = [&](std::uint32_t at) {
+                    std::uint32_t value = 0;
+                    for (unsigned i = 0; i < 4; ++i) {
+                        const auto b = loop_byte(at + i);
+                        assert(b);
+                        value = (value << 8U) | *b;
+                    }
+                    return value;
+                };
+                assert(loop_long(0x2b61e) == 0x2be0e && loop_long(0x2b64e) == 0x2bf4b
+                    && loop_long(0x2b67e) == 0x2bffc);
+                assert(loop_byte(0x2b622) == 0x0d && loop_byte(0x2b623) == 0x1c
+                    && loop_byte(0x2b652) == 0x0d && loop_byte(0x2b653) == 0x20
+                    && loop_byte(0x2b682) == 0x0d && loop_byte(0x2b683) == 0x24);
+                assert(loop_long(0x2b62c) == 0x2bdca && loop_long(0x2b65c) == 0x2bdca
+                    && loop_long(0x2b68c) == 0x2bdca);
+                assert(!driven.execute_millennium_atari_loop_epilogue().accepted);
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

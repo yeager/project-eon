@@ -354,6 +354,167 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             + " team_record=" + std::to_string(word_at(0x197ca))
             + "/" + std::to_string(word_at(0x197cc)));
     send(Kind::mouse_button_up, 32, 24);
+    // The Drive Unit uses the other nibble of the chassis/drive stock word.
+    // Reopen Production through the title controls and place a new order.
+    for (unsigned click = 0; click < 2; ++click) {
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+    }
+    send(Kind::mouse_motion, 32, 96);
+    send(Kind::mouse_button_down, 32, 96);
+    const auto drive_entry = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!drive_entry || !drive_entry->native_production_entry
+        || !drive_entry->native_production_status_layout_return
+        || drive_entry->native_production_status_layout_return->status_word != 2)
+        throw std::runtime_error("Deuteros shuttle Drive Production reentry unavailable");
+    send(Kind::mouse_button_up, 32, 96);
+    unsigned drive_cell = 0;
+    for (; drive_cell < 32U && word_at(0x19e12U + drive_cell * 2U) != 4U; ++drive_cell) {}
+    if (drive_cell == 32U) throw std::runtime_error("Deuteros Drive Production cell unavailable");
+    const auto drive_x = static_cast<std::uint16_t>(266U + (drive_cell / 16U) * 16U);
+    const auto drive_y = static_cast<std::uint16_t>(12U + (drive_cell % 16U) * 8U);
+    const auto initial_drive = word_at(0x19da8) & 0xffU;
+    send(Kind::mouse_motion, drive_x, drive_y);
+    send(Kind::mouse_button_down, drive_x, drive_y);
+    const auto drive_order = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!drive_order || !drive_order->native_production_status_known_text
+        || !drive_order->native_production_status_known_text->accepted
+        || drive_order->native_production_status_known_text->text_key
+            != "deuteros.amiga.research.completed-shuttle-drive-unit-german"
+        || word_at(0x19dc8) != 0x0104 || word_at(0x19dc6) != 2
+        || (word_at(0x19da8) & 0xffU) != initial_drive)
+        throw std::runtime_error("Deuteros shuttle Drive order unavailable");
+    send(Kind::mouse_button_up, drive_x, drive_y);
+    send(Kind::mouse_motion, 8, 64);
+    send(Kind::mouse_button_down, 8, 64);
+    send(Kind::mouse_button_up, 8, 64);
+    send(Kind::mouse_motion, 32, 24);
+    send(Kind::mouse_button_down, 32, 24);
+    const auto drive_time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!drive_time || !drive_time->native_callback_action_wait)
+        throw std::runtime_error("Deuteros shuttle Drive Time wait unavailable");
+    bool completed_drive = false;
+    for (unsigned turn = 0; turn < 700U && !completed_drive; ++turn) {
+        for (unsigned pulse = 0; pulse < 64U; ++pulse) {
+            const auto tick = host.tick_deuteros_amiga_vblank(generation);
+            if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                throw std::runtime_error("Deuteros shuttle Drive VBL: " + tick.error);
+        }
+        completed_drive = (word_at(0x19da8) & 0xffU) != initial_drive;
+        if (!completed_drive) {
+            send(Kind::mouse_button_up, 32, 24);
+            send(Kind::mouse_motion, 32, 24);
+            send(Kind::mouse_button_down, 32, 24);
+            send(Kind::mouse_button_up, 32, 24);
+            send(Kind::mouse_motion, 32, 24);
+            send(Kind::mouse_button_down, 32, 24);
+        }
+    }
+    if (!completed_drive || word_at(0x19dc8) != 0 || word_at(0x19dc6) != 2
+        || (word_at(0x19da8) & 0xffU) != initial_drive + 1U
+        || (word_at(0x19da8) >> 8U) != initial_chassis + 1U)
+        throw std::runtime_error("Deuteros shuttle Drive Production did not complete");
+    send(Kind::mouse_button_up, 32, 24);
+    for (unsigned click = 0; click < 2; ++click) {
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+    }
+    send(Kind::mouse_motion, 64, 136);
+    send(Kind::mouse_button_down, 64, 136);
+    const auto orbital_research = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!orbital_research || !orbital_research->native_research_entry)
+        throw std::runtime_error("Deuteros orbital Research reentry unavailable");
+    send(Kind::mouse_button_up, 64, 136);
+    send(Kind::mouse_motion, 266, 60);
+    send(Kind::mouse_button_down, 266, 60);
+    const auto orbital_selection = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!orbital_selection || !orbital_selection->native_research_descriptor_service
+        || !orbital_selection->native_research_descriptor_service->accepted
+        || !orbital_selection->native_research_descriptor_service->localized.id.starts_with(
+            "deuteros.amiga.research.orbital-factory-section"))
+        throw std::runtime_error("Deuteros orbital Research selection unavailable");
+    send(Kind::mouse_button_up, 266, 60);
+    send(Kind::mouse_motion, 8, 64);
+    send(Kind::mouse_button_down, 8, 64);
+    send(Kind::mouse_button_up, 8, 64);
+    send(Kind::mouse_motion, 32, 24);
+    send(Kind::mouse_button_down, 32, 24);
+    const auto orbital_time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!orbital_time || !orbital_time->native_callback_action_wait)
+        throw std::runtime_error("Deuteros orbital Research Time unavailable");
+    bool researched_orbital = false;
+    for (unsigned turn = 0; turn < 700U && !researched_orbital; ++turn) {
+        for (unsigned pulse = 0; pulse < 64U; ++pulse) {
+            const auto tick = host.tick_deuteros_amiga_vblank(generation);
+            if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                throw std::runtime_error("Deuteros orbital Research VBL: " + tick.error);
+        }
+        researched_orbital = (word_at(0x19e56U + 5U * 0x28U) >> 8U) >= 100U;
+        if (!researched_orbital) {
+            send(Kind::mouse_button_up, 32, 24);
+            send(Kind::mouse_motion, 32, 24);
+            send(Kind::mouse_button_down, 32, 24);
+            send(Kind::mouse_button_up, 32, 24);
+            send(Kind::mouse_motion, 32, 24);
+            send(Kind::mouse_button_down, 32, 24);
+        }
+    }
+    if (!researched_orbital) throw std::runtime_error("Deuteros orbital Research did not complete");
+    send(Kind::mouse_button_up, 32, 24);
+    for (unsigned click = 0; click < 2; ++click) {
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+    }
+    send(Kind::mouse_motion, 32, 96);
+    send(Kind::mouse_button_down, 32, 96);
+    const auto orbital_entry = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!orbital_entry || !orbital_entry->native_production_entry)
+        throw std::runtime_error("Deuteros orbital Production reentry unavailable");
+    send(Kind::mouse_button_up, 32, 96);
+    unsigned orbital_cell = 0;
+    for (; orbital_cell < 32U && word_at(0x19e12U + orbital_cell * 2U) != 6U; ++orbital_cell) {}
+    if (orbital_cell == 32U) throw std::runtime_error("Deuteros orbital Production cell unavailable");
+    const auto orbital_x = static_cast<std::uint16_t>(266U + (orbital_cell / 16U) * 16U);
+    const auto orbital_y = static_cast<std::uint16_t>(12U + (orbital_cell % 16U) * 8U);
+    const auto initial_orbital = word_at(0x19daa) & 0xffU;
+    send(Kind::mouse_motion, orbital_x, orbital_y);
+    send(Kind::mouse_button_down, orbital_x, orbital_y);
+    if (word_at(0x19dc8) != 0x0106 || word_at(0x19dc6) != 2
+        || (word_at(0x19daa) & 0xffU) != initial_orbital)
+        throw std::runtime_error("Deuteros orbital Production order unavailable");
+    send(Kind::mouse_button_up, orbital_x, orbital_y);
+    send(Kind::mouse_motion, 8, 64);
+    send(Kind::mouse_button_down, 8, 64);
+    send(Kind::mouse_button_up, 8, 64);
+    send(Kind::mouse_motion, 32, 24);
+    send(Kind::mouse_button_down, 32, 24);
+    const auto orbital_build_time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!orbital_build_time || !orbital_build_time->native_callback_action_wait)
+        throw std::runtime_error("Deuteros orbital Production Time unavailable");
+    bool built_orbital = false;
+    for (unsigned turn = 0; turn < 700U && !built_orbital; ++turn) {
+        for (unsigned pulse = 0; pulse < 64U; ++pulse) {
+            const auto tick = host.tick_deuteros_amiga_vblank(generation);
+            if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                throw std::runtime_error("Deuteros orbital Production VBL: " + tick.error);
+        }
+        built_orbital = (word_at(0x19daa) & 0xffU) != initial_orbital;
+        if (!built_orbital) {
+            send(Kind::mouse_button_up, 32, 24);
+            send(Kind::mouse_motion, 32, 24);
+            send(Kind::mouse_button_down, 32, 24);
+            send(Kind::mouse_button_up, 32, 24);
+            send(Kind::mouse_motion, 32, 24);
+            send(Kind::mouse_button_down, 32, 24);
+        }
+    }
+    if (!built_orbital || word_at(0x19dc8) != 0 || word_at(0x19dc6) != 2
+        || (word_at(0x19daa) & 0xffU) != initial_orbital + 1U)
+        throw std::runtime_error("Deuteros orbital Production did not complete");
+    send(Kind::mouse_button_up, 32, 24);
 }
 
 } // namespace eon::test
