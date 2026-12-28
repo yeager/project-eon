@@ -3,6 +3,8 @@
 #include "engine/runtime_host.hpp"
 #include "engine/deuteros_amiga_production_indexed_layout_graphics_eon.hpp"
 #include "engine/deuteros_amiga_production_order_eon.hpp"
+#include "engine/deuteros_amiga_planet_selector_eon.hpp"
+#include "data/sha256.hpp"
 #include <algorithm>
 #include <map>
 #include <stdexcept>
@@ -29,6 +31,64 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host, bool i
     if (!initial || !initial->native_callback_action_wait)
         throw std::runtime_error("Production order lacks Time wait");
     const auto generation = initial->native_callback_action_wait->generation;
+    // The original ship selector uses nine source group sizes for values
+    // below $a0, and a direct index for the remaining byte values. Check the
+    // live title image without changing any game memory.
+    {
+        const auto snapshot = host.native_runtime_memory_checkpoint();
+        if (!snapshot) throw std::runtime_error("Planet selector memory unavailable");
+        const auto bytes = [&](std::uint32_t at, std::size_t count) {
+            std::vector<std::uint8_t> result;
+            const auto& cells = snapshot->initialized_bytes;
+            for (std::size_t i = 0; i < count; ++i) {
+                const NativeRuntimeLocation location{NativeRuntimeAddressSpace::linear, std::nullopt, at + i};
+                const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                    [](const auto& cell, const auto& key) { return cell.location < key; });
+                if (found == cells.end() || found->location != location)
+                    throw std::runtime_error("Planet selector source is unowned");
+                result.push_back(found->value);
+            }
+            return result;
+        };
+        const auto counts = bytes(0x1c3b8, 9);
+        const auto first_ships = bytes(0x19646, 20);
+        if (to_hex(sha256(first_ships)) != "97e09ef5977b7166ab788a25db535572fc78e5b8972a57eeb8e28c797e0ce653")
+            throw std::runtime_error("Star context source differs");
+        for (std::uint16_t index = 0; index < 10; ++index) {
+            const auto context = resolve_deuteros_amiga_star_context(index, first_ships);
+            const auto expected = (static_cast<unsigned>(first_ships[index * 2U]) << 8U)
+                | first_ships[index * 2U + 1U];
+            if (!context || context->star_index != index || context->first_ship != expected
+                || context->upper_mask != 0x13008U + index * 2U
+                || context->lower_mask != 0x13024U + index * 2U
+                || context->star_state != 0x1303aU + index * 2U)
+                throw std::runtime_error("Star context projection differs");
+        }
+        if (resolve_deuteros_amiga_star_context(10, first_ships)
+            || resolve_deuteros_amiga_star_context(0, std::span(first_ships).first(2)))
+            throw std::runtime_error("Star context exceeded its source table");
+        if (to_hex(sha256(counts)) != "894a89c4e264ae82aac4e706c202fd47891052fee7841f14409cf4986dc5d0d2"
+            || to_hex(sha256(bytes(0x3161c, 0x3a))) != "4adf8ad3d8a5d2f881d21872dd5e00bfa6888e18ba42b70af8ce890f679a43e4"
+            || to_hex(sha256(bytes(0x20e18, 0x52))) != "6de68afbef20846f036e9a3a886a275306820fa0c4081fdba060f7d1499a8992")
+            throw std::runtime_error("Planet selector source differs");
+        for (unsigned input = 0; input < 256; ++input) {
+            unsigned expected = input - (input >= 0xa0U ? 0xa0U : input);
+            if (input < 0xa0U) {
+                unsigned end = 0;
+                for (unsigned group = 0; group < counts.size(); ++group) {
+                    end += counts[group];
+                    if (input < end) { expected = group; break; }
+                }
+            }
+            const auto resolved = resolve_deuteros_amiga_planet_selector(
+                static_cast<std::uint8_t>(input), static_cast<std::uint16_t>(expected), counts);
+            const auto changed = resolve_deuteros_amiga_planet_selector(
+                static_cast<std::uint8_t>(input), static_cast<std::uint16_t>(expected + 1U), counts);
+            if (!resolved || resolved->star_index != expected || resolved->changed
+                || !changed || changed->star_index != expected || !changed->changed)
+                throw std::runtime_error("Planet selector branch differs");
+        }
+    }
     const auto word = [&](std::uint32_t at) {
         const auto snapshot = host.native_runtime_memory_checkpoint();
         if (!snapshot) throw std::runtime_error("Production order memory unavailable");
@@ -74,6 +134,15 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host, bool i
         send(Kind::mouse_button_down, 8, 64);
         send(Kind::mouse_button_up, 8, 64);
     }
+    // The real Earth City action enters $20cfe with D0=0 and calls
+    // $20e18. Observe its installed context before selecting Production.
+    const auto longword = [&](std::uint32_t at) {
+        return (word(at) << 16U) | word(at + 2U);
+    };
+    if (word(0x13006) != 0 || longword(0x1301a) != 0x13008
+        || longword(0x13036) != 0x13024 || longword(0x1304c) != 0x1303a
+        || word(0x13126) != word(0x19646))
+        throw std::runtime_error("Earth City star context differs");
     send(Kind::mouse_motion, 32, 96);
     send(Kind::mouse_button_down, 32, 96);
     const auto production = host.deuteros_amiga_title_dependency_chain_checkpoint();

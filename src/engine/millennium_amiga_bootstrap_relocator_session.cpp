@@ -213,6 +213,12 @@ MillenniumAmigaBootstrapRelocatorSession::boundary() const {
             palette_final_call_execution_->return_address};
     case MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_palette_wait_interrupt_call:
         return {palette_wait_interrupt_execution_->pending_call,0x49416,0x41eec};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_palette_interrupt_display_prefix_complete:
+        return {0x4958a,0,0};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_palette_channel_prefix_complete:
+        return {0x495e0,0,0};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_palette_busy_prefix_complete:
+        return {0x4965e,0,0};
     }
     throw std::runtime_error("Invalid Millennium Amiga bootstrap relocator state");
 }
@@ -261,6 +267,45 @@ MillenniumAmigaBootstrapRelocatorSession::execute_palette_wait_interrupt(
     palette_wait_interrupt_execution_=*interrupt;
     state_=MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_palette_wait_interrupt_call;
     return *interrupt;
+}
+
+MillenniumAmigaPaletteBusyPrefix
+MillenniumAmigaBootstrapRelocatorSession::execute_palette_busy_prefix(
+    const std::uint8_t busy,const std::uint16_t count) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_channel_prefix_complete)
+        throw std::runtime_error("Detached Millennium Amiga palette busy prefix");
+    const auto prefix=millennium_amiga_palette_busy_prefix(first_stage_bytes_,0x495e0,busy,count);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga palette busy prefix");
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_busy_prefix_complete;
+    return *prefix;
+}
+
+MillenniumAmigaPaletteChannelPrefix
+MillenniumAmigaBootstrapRelocatorSession::execute_palette_channel_prefix(
+    const std::uint8_t animation_setting,const std::uint32_t channel_data,const std::uint32_t channel_state) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_interrupt_display_prefix_complete)
+        throw std::runtime_error("Detached Millennium Amiga palette channel prefix");
+    const auto channel=millennium_amiga_palette_channel_prefix(first_stage_bytes_,0x4958a,
+        animation_setting,channel_data,channel_state);
+    if (!channel) throw std::runtime_error("Unsupported Millennium Amiga palette channel prefix");
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_channel_prefix_complete;
+    return *channel;
+}
+
+MillenniumAmigaPaletteInterruptDisplayPrefix
+MillenniumAmigaBootstrapRelocatorSession::execute_palette_interrupt_display(
+    const std::uint8_t enabled,const std::uint8_t divider,const std::uint8_t countdown,
+    const std::uint8_t increment,const std::uint8_t accumulator,const std::uint8_t animation_setting) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_palette_wait_interrupt_call
+        || !palette_wait_interrupt_execution_)
+        throw std::runtime_error("Detached Millennium Amiga palette display interrupt");
+    const auto& interrupt=*palette_wait_interrupt_execution_;
+    const auto display=millennium_amiga_palette_interrupt_display_prefix(first_stage_bytes_,
+        0x49416,interrupt.call_return,enabled,divider,countdown,increment,accumulator,animation_setting);
+    if (!display || display->next_instruction!=0x4958a || !display->accumulator_written)
+        throw std::runtime_error("Unsupported Millennium Amiga palette display interrupt");
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_interrupt_display_prefix_complete;
+    return *display;
 }
 
 MillenniumAmigaPaletteFinalCall

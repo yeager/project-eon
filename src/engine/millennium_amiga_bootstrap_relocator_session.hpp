@@ -50,6 +50,9 @@
 #include "engine/millennium_amiga_palette_service_return.hpp"
 #include "engine/millennium_amiga_palette_final_call.hpp"
 #include "engine/millennium_amiga_palette_wait_interrupt.hpp"
+#include "engine/millennium_amiga_palette_interrupt_display_prefix.hpp"
+#include "engine/millennium_amiga_palette_channel_prefix.hpp"
+#include "engine/millennium_amiga_palette_busy_prefix.hpp"
 
 #include <array>
 #include <cstdint>
@@ -128,6 +131,9 @@ enum class MillenniumAmigaBootstrapRelocatorState {
     awaiting_first_stage_second_palette_service,
     awaiting_first_stage_final_palette_service,
     awaiting_first_stage_palette_wait_interrupt_call,
+    first_stage_palette_interrupt_display_prefix_complete,
+    first_stage_palette_channel_prefix_complete,
+    first_stage_palette_busy_prefix_complete,
 };
 
 struct MillenniumAmigaBootstrapRelocatorBoundary {
@@ -626,6 +632,13 @@ public:
     [[nodiscard]] MillenniumAmigaPaletteWaitInterrupt execute_palette_wait_interrupt(
         std::uint32_t counter,bool eon_interrupt_delivered);
     [[nodiscard]] const auto& palette_wait_interrupt_execution() const { return palette_wait_interrupt_execution_; }
+    [[nodiscard]] MillenniumAmigaPaletteInterruptDisplayPrefix execute_palette_interrupt_display(
+        std::uint8_t enabled,std::uint8_t divider,std::uint8_t countdown,std::uint8_t increment,
+        std::uint8_t accumulator,std::uint8_t animation_setting);
+    [[nodiscard]] MillenniumAmigaPaletteChannelPrefix execute_palette_channel_prefix(
+        std::uint8_t animation_setting,std::uint32_t channel_data,std::uint32_t channel_state);
+    [[nodiscard]] MillenniumAmigaPaletteBusyPrefix execute_palette_busy_prefix(
+        std::uint8_t busy,std::uint16_t count);
 
 private:
     MillenniumAmigaBootstrapRelocatorState state_ =

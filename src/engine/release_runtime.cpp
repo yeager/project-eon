@@ -6,6 +6,7 @@
 #include "engine/deuteros_amiga_research_named_descriptor_status_eon.hpp"
 #include "engine/deuteros_amiga_completed_restart_eon.hpp"
 #include "engine/millennium_dos_research_object_entry.hpp"
+#include "engine/millennium_amiga_palette_interrupt_display_prefix.hpp"
 #include "engine/millennium_dos_selector_three_animation.hpp"
 #include "engine/millennium_dos_selector_three_clock.hpp"
 #include "engine/millennium_dos_selector_three_cursor.hpp"
@@ -14,6 +15,7 @@
 #include "engine/millennium_dos_research_screen_finish.hpp"
 #include "engine/millennium_dos_research_object_map_return.hpp"
 #include "engine/millennium_dos_map_target_screen.hpp"
+#include "engine/millennium_dos_mcga_map_screen.hpp"
 #include "engine/millennium_dos_map_target_return.hpp"
 #include "engine/millennium_dos_target_confirmation.hpp"
 #include "engine/millennium_dos_home_order_redraw.hpp"
@@ -10871,6 +10873,136 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
             // Return from the virtual void LoadRGB4 service, then deliver
             // one interrupt through the owned registration.
             advanced=observe_millennium_amiga_palette_wait_interrupt({*sequence,0x42432});
+        } else if (state==MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_palette_wait_interrupt_call) {
+            if (!native_runtime_memory_) { result.error="Missing palette interrupt memory"; return result; }
+            const auto& interrupt=millennium_amiga_relocator_->palette_wait_interrupt_execution();
+            const auto& server=millennium_amiga_relocator_->interrupt_server_execution();
+            if (!interrupt || !server) { result.error="Detached palette interrupt"; return result; }
+            const auto read=[this](std::uint32_t address) {
+                return native_runtime_memory_->read_byte({NativeRuntimeAddressSpace::linear,std::nullopt,address});
+            };
+            const auto read_long=[&](std::uint32_t address)->std::optional<std::uint32_t> {
+                std::uint32_t value=0;
+                for (unsigned i=0;i<4;++i) {
+                    const auto byte=read(address+i);
+                    if (!byte) return std::nullopt;
+                    value=(value<<8U)|*byte;
+                }
+                return value;
+            };
+            const auto stage=millennium_amiga_relocator_->first_stage_bytes();
+            if (read(server->node+8)!=2 || read(server->node+9)!=0xc4
+                || read_long(server->node+14)!=0x41f06 || read_long(server->node+18)!=0x41ee0
+                || read_long(interrupt->counter_address)!=interrupt->counter_after) {
+                result.error="Palette interrupt requires an owned display server"; return result;
+            }
+            const auto enabled=read(0x4998c), divider=read(0x4998f), countdown=read(0x4998e);
+            const auto increment=read(0x49984), accumulator=read(0x49986), setting=read(0x49987);
+            if (!enabled || !divider || !countdown || !increment || !accumulator || !setting
+                || !*enabled || (*divider && *countdown==1)
+                || unsigned(*increment)+*accumulator>255U) {
+                result.error="Palette display interrupt takes an unsupported branch"; return result;
+            }
+            for (const auto& [start,length]:{std::pair{0xee0U,0x10U},{0x8416U,14U},
+                     {0x8564U,0x4cU},{0x14e0U,0x16U}}) {
+                for (std::uint32_t i=0;i<length;++i) {
+                    if (read(0x41000U+start+i)!=stage[start+i]) {
+                        result.error="Palette interrupt return code is not owned"; return result;
+                    }
+                }
+            }
+            try {
+                auto next=*millennium_amiga_relocator_;
+                const auto display=next.execute_palette_interrupt_display(*enabled,*divider,*countdown,
+                    *increment,*accumulator,*setting);
+                auto memory=*native_runtime_memory_;
+                NativeRuntimeEffectBatch batch{"millennium-amiga-palette-display-interrupt-"
+                    +std::to_string(millennium_amiga_relocator_generation_),true,{}};
+                if (display.counter_written)
+                    batch.effects.push_back({1,{NativeRuntimeAddressSpace::linear,std::nullopt,display.counter_slot},
+                        MemoryTransferElementWidth::byte,NativeRuntimeByteOrder::big_endian,display.counter_after});
+                batch.effects.push_back({batch.effects.size()+1,
+                    {NativeRuntimeAddressSpace::linear,std::nullopt,0x49986},MemoryTransferElementWidth::byte,
+                    NativeRuntimeByteOrder::big_endian,display.accumulator_after});
+                const auto applied=memory.apply(batch);
+                if (!applied.accepted) { result.error=applied.error; return result; }
+                *native_runtime_memory_=std::move(memory);
+                *millennium_amiga_relocator_=std::move(next);
+                result.boundary_reached=true;
+            } catch (const std::exception& error) { result.error=error.what(); }
+            return result;
+        } else if (state==MillenniumAmigaBootstrapRelocatorState::first_stage_palette_interrupt_display_prefix_complete) {
+            if (!native_runtime_memory_) { result.error="Missing palette channel memory"; return result; }
+            const auto read=[this](std::uint32_t address) {
+                return native_runtime_memory_->read_byte({NativeRuntimeAddressSpace::linear,std::nullopt,address});
+            };
+            const auto read_long=[&](std::uint32_t address)->std::optional<std::uint32_t> {
+                std::uint32_t value=0;
+                for (unsigned i=0;i<4;++i) {
+                    const auto byte=read(address+i);
+                    if (!byte) return std::nullopt;
+                    value=(value<<8U)|*byte;
+                }
+                return value;
+            };
+            const auto stage=millennium_amiga_relocator_->first_stage_bytes();
+            for (std::uint32_t i=0x858a;i<0x85e0;++i) {
+                if (read(0x41000U+i)!=stage[i]) {
+                    result.error="Palette channel code is not owned"; return result;
+                }
+            }
+            const auto setting=read(0x49987);
+            const auto data=read_long(0x49998), channel=read_long(0x499ac);
+            if (!setting || !data || !channel || !read(0x49f5c)) {
+                result.error="Palette channel state is not owned"; return result;
+            }
+            try {
+                auto next=*millennium_amiga_relocator_;
+                const auto prefix=next.execute_palette_channel_prefix(*setting,*data,*channel);
+                auto memory=*native_runtime_memory_;
+                NativeRuntimeEffectBatch batch{"millennium-amiga-palette-channel-"
+                    +std::to_string(millennium_amiga_relocator_generation_),true,{
+                    {1,{NativeRuntimeAddressSpace::linear,std::nullopt,prefix.status_address},
+                        MemoryTransferElementWidth::byte,NativeRuntimeByteOrder::big_endian,prefix.status}}};
+                const auto applied=memory.apply(batch);
+                if (!applied.accepted) { result.error=applied.error; return result; }
+                *native_runtime_memory_=std::move(memory);
+                *millennium_amiga_relocator_=std::move(next);
+                result.boundary_reached=true;
+            } catch (const std::exception& error) { result.error=error.what(); }
+            return result;
+        } else if (state==MillenniumAmigaBootstrapRelocatorState::first_stage_palette_channel_prefix_complete) {
+            if (!native_runtime_memory_) { result.error="Missing palette busy memory"; return result; }
+            const auto read=[this](std::uint32_t address) {
+                return native_runtime_memory_->read_byte({NativeRuntimeAddressSpace::linear,std::nullopt,address});
+            };
+            const auto stage=millennium_amiga_relocator_->first_stage_bytes();
+            for (const auto& [start,length]:{std::pair{0x85e0U,6U},{0x8634U,6U}}) {
+                for (std::uint32_t i=0;i<length;++i) {
+                    if (read(0x41000U+start+i)!=stage[start+i]) {
+                        result.error="Palette busy code is not owned"; return result;
+                    }
+                }
+            }
+            const auto busy=read(0x499aa), high=read(0x499b2), low=read(0x499b3);
+            if (read(0x49f5c)!=0xff || !busy || !high || !low) {
+                result.error="Palette busy state is not owned"; return result;
+            }
+            try {
+                auto next=*millennium_amiga_relocator_;
+                const auto prefix=next.execute_palette_busy_prefix(*busy,
+                    static_cast<std::uint16_t>((unsigned(*high)<<8U)|*low));
+                auto memory=*native_runtime_memory_;
+                const auto applied=memory.apply({"millennium-amiga-palette-busy-"
+                    +std::to_string(millennium_amiga_relocator_generation_),true,{{1,
+                    {NativeRuntimeAddressSpace::linear,std::nullopt,prefix.counter_address},
+                    MemoryTransferElementWidth::word,NativeRuntimeByteOrder::big_endian,prefix.counter_after}}});
+                if (!applied.accepted) { result.error=applied.error; return result; }
+                *native_runtime_memory_=std::move(memory);
+                *millennium_amiga_relocator_=std::move(next);
+                result.boundary_reached=true;
+            } catch (const std::exception& error) { result.error=error.what(); }
+            return result;
         } else {
             // Further interrupt handling remains an explicit boundary.
             return result;
@@ -15335,7 +15467,10 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 result.error = "Target screen restore lacks owned video"; return result;
                             }
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
-                            const auto driver = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                            const bool mcga = millennium_dos_virtual_vga_eon_compatibility_->checkpoint().current_mode == 0x13;
+                            const auto driver = active_media_->borrow(mcga
+                                ? "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228"
+                                : "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
                             if (!game || !driver) { result.error = "Target screen restore lacks admitted media"; return result; }
                             const auto& sequence = *process->post_gx_sequence;
                             const auto& saved = *millennium_dos_research_saved_screen_;
@@ -15349,11 +15484,16 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             }
                             auto memory = *native_runtime_memory_;
                             auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
-                            const auto restored = restore_millennium_dos_map_target_screen(*game, stack, memory,
-                                vga.checkpoint(), {saved.generation, saved.segment, saved.offset});
+                            const auto restored = mcga
+                                ? restore_millennium_dos_mcga_map_target_screen(*game, stack, memory,
+                                    vga.checkpoint(), {saved.generation, saved.segment, saved.offset})
+                                : restore_millennium_dos_map_target_screen(*game, stack, memory,
+                                    vga.checkpoint(), {saved.generation, saved.segment, saved.offset});
                             if (!restored.accepted) { result.error = restored.error; return result; }
-                            const auto ports = vga.execute_ega_f4_screen_restore(*driver, sequence.generation);
-                            if (!ports.accepted) { result.error = ports.error; return result; }
+                            if (!mcga) {
+                                const auto ports = vga.execute_ega_f4_screen_restore(*driver, sequence.generation);
+                                if (!ports.accepted) { result.error = ports.error; return result; }
+                            }
                             const auto applied = memory.apply(restored.effects);
                             if (!applied.accepted) { result.error = applied.error; return result; }
                             auto next = sequence;
@@ -15520,13 +15660,17 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 result.error = "Research screen save lacks owned video"; return result;
                             }
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
-                            const auto driver = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                            const auto driver = active_media_->borrow(
+                                millennium_dos_virtual_vga_eon_compatibility_->checkpoint().current_mode == 0x13
+                                    ? "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228"
+                                    : "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
                             if (!game || !driver) { result.error = "Research screen save lacks admitted media"; return result; }
                             const auto& sequence = *process->post_gx_sequence;
                             auto memory = *native_runtime_memory_;
                             auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
-                            const auto saved = save_millennium_dos_research_screen_live(
-                                *game, *driver, sequence, memory, vga);
+                            const auto saved = vga.checkpoint().current_mode == 0x13
+                                ? save_millennium_dos_mcga_research_screen(*game, sequence, memory, vga.checkpoint())
+                                : save_millennium_dos_research_screen_live(*game, *driver, sequence, memory, vga);
                             if (!saved.accepted) { result.error = saved.error; return result; }
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(saved.checkpoint); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }
@@ -17956,15 +18100,21 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     result.error = "Command sound lacks owned video"; return result;
                                 }
                                 const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
-                                if (video.driver_kind != MillenniumDosVideoDriverKind::ega640
+                                const bool mcga = video.driver_kind == MillenniumDosVideoDriverKind::mcga;
+                                if ((!mcga && video.driver_kind != MillenniumDosVideoDriverKind::ega640)
                                     || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
                                     || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment) {
                                     result.boundary_reached = true; return result;
                                 }
-                                const auto driver = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                                const auto driver = active_media_->borrow(mcga
+                                    ? "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228"
+                                    : "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
                                 if (!driver) { result.error = "Command sound lacks admitted video"; return result; }
-                                step = advance_millennium_dos_status_video_retrace(*game, prior, memory, *driver,
-                                    video.load_segment, millennium_dos_virtual_vga_eon_compatibility_->checkpoint());
+                                step = mcga
+                                    ? advance_millennium_dos_mcga_status_retrace(*game, prior, memory, *driver,
+                                        video.load_segment, millennium_dos_virtual_vga_eon_compatibility_->checkpoint())
+                                    : advance_millennium_dos_status_video_retrace(*game, prior, memory, *driver,
+                                        video.load_segment, millennium_dos_virtual_vga_eon_compatibility_->checkpoint());
                                 if (step.accepted) {
                                     step.checkpoint.ax = 0;
                                     step.checkpoint.next_instruction = 0xd0fe;
@@ -20595,18 +20745,25 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 return result;
                             }
                             const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
-                            if (video.driver_kind != MillenniumDosVideoDriverKind::ega640
+                            const bool mcga = video.driver_kind == MillenniumDosVideoDriverKind::mcga;
+                            if ((!mcga && video.driver_kind != MillenniumDosVideoDriverKind::ega640)
                                 || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
                                 || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment) {
                                 result.boundary_reached = true;
                                 return result;
                             }
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
-                            const auto driver = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                            const auto driver = active_media_->borrow(mcga
+                                ? "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228"
+                                : "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
                             if (!game || !driver) { result.error = "Status retrace lacks admitted media"; return result; }
-                            const auto advanced = advance_millennium_dos_status_video_retrace(
-                                *game, *process->post_gx_sequence, *native_runtime_memory_, *driver,
-                                video.load_segment, millennium_dos_virtual_vga_eon_compatibility_->checkpoint());
+                            const auto advanced = mcga
+                                ? advance_millennium_dos_mcga_status_retrace(*game, *process->post_gx_sequence,
+                                    *native_runtime_memory_, *driver, video.load_segment,
+                                    millennium_dos_virtual_vga_eon_compatibility_->checkpoint())
+                                : advance_millennium_dos_status_video_retrace(*game, *process->post_gx_sequence,
+                                    *native_runtime_memory_, *driver, video.load_segment,
+                                    millennium_dos_virtual_vga_eon_compatibility_->checkpoint());
                             if (!advanced.accepted) { result.boundary_reached = true; return result; }
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(advanced.checkpoint); }
                             catch (const std::exception& exception) { result.error = exception.what(); return result; }

@@ -4,6 +4,7 @@
 #include "engine/deuteros_amiga_selected_research_control_copy_eon.hpp"
 #include "engine/deuteros_amiga_research_after_none_marker_eon.hpp"
 #include "engine/deuteros_amiga_research_marker_progress_eon.hpp"
+#include "engine/deuteros_amiga_planet_selector_eon.hpp"
 
 #include "data/sha256.hpp"
 
@@ -848,32 +849,38 @@ void DeuterosAmigaTitleInitializerEonCompatibilityService::initialize_prefix(
         || !current_table_word
         || *current_table_word != std::vector<std::uint8_t>(
             original_stage_bytes.begin() + static_cast<std::ptrdiff_t>(table_offset),
-            original_stage_bytes.begin() + static_cast<std::ptrdiff_t>(table_offset + 2U))) {
+            original_stage_bytes.begin() + static_cast<std::ptrdiff_t>(table_offset + 2U))
+        || to_hex(sha256(original_stage_bytes.subspan(table_offset, 20))) !=
+            "97e09ef5977b7166ab788a25db535572fc78e5b8972a57eeb8e28c797e0ce653") {
         throw std::runtime_error("Deuteros Eon initializer code or lookup word is not owned in runtime memory");
     }
 
-    const auto table_word = read_be16(original_stage_bytes, table_offset);
+    // The verified MOVEQ #0,D0 above is the input to $20e18.
+    const auto context = resolve_deuteros_amiga_star_context(0, original_stage_bytes.subspan(table_offset, 20));
+    if (!context) throw std::runtime_error("Deuteros initial star context is unowned");
+    const auto table_word = context->first_ship;
     checkpoint_.generation = generation;
     checkpoint_.caller_address = caller_address;
     checkpoint_.call_address = call_address;
-    checkpoint_.write_values = {{0, 0x13050, 0x13008, 0x13024, table_word, 0x1303a}};
+    checkpoint_.write_values = {{context->star_index, 0x13050, context->upper_mask,
+        context->lower_mask, table_word, context->star_state}};
     checkpoint_.initializer_prefix_sha256 = std::string(initializer_prefix_sha256);
     checkpoint_.local_prefix_sha256 = std::string(local_prefix_sha256);
     checkpoint_.evidence_scope = std::move(evidence_scope);
     effects_ = {"deuteros-amiga-title-initializer-eon-"
             + std::to_string(generation), true, {
         {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x13006},
-            MemoryTransferElementWidth::word, NativeRuntimeByteOrder::big_endian, 0},
+            MemoryTransferElementWidth::word, NativeRuntimeByteOrder::big_endian, context->star_index},
         {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x13052},
             MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, 0x13050},
         {3, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1301a},
-            MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, 0x13008},
+            MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, context->upper_mask},
         {4, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x13036},
-            MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, 0x13024},
+            MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, context->lower_mask},
         {5, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x13126},
             MemoryTransferElementWidth::word, NativeRuntimeByteOrder::big_endian, table_word},
         {6, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1304c},
-            MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, 0x1303a},
+            MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, context->star_state},
     }};
 }
 

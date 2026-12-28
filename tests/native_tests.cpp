@@ -7430,6 +7430,38 @@ int main(int argc, char** argv) {
                     && palette_wait_boundary->boundary.source_address==0x49416
                     && palette_wait_boundary->palette_wait_interrupt_execution->counter_after
                         ==palette_wait_boundary->palette_wait_interrupt_execution->counter_before+1U);
+                const auto palette_recheck_result=all_release_runtime.drive_active_native_session(1);
+                if (!palette_recheck_result.accepted())
+                    std::cerr << "Millennium Amiga palette recheck: " << palette_recheck_result.error << '\n';
+                assert(palette_recheck_result.accepted());
+                const auto palette_recheck_boundary=all_release_runtime.millennium_amiga_bootstrap_relocator_checkpoint();
+                assert(palette_recheck_boundary && palette_recheck_boundary->state
+                    ==eon::MillenniumAmigaBootstrapRelocatorState::first_stage_palette_interrupt_display_prefix_complete
+                    && palette_recheck_boundary->boundary.instruction_address==0x4958a);
+                const auto display_memory=all_release_runtime.native_runtime_memory_checkpoint();
+                assert(display_memory && count_byte(*display_memory,0x49986)==0x20);
+                const auto channel_result=all_release_runtime.drive_active_native_session(1);
+                if (!channel_result.accepted())
+                    std::cerr << "Millennium Amiga palette channel: " << channel_result.error << '\n';
+                assert(channel_result.accepted());
+                const auto channel_boundary=all_release_runtime.millennium_amiga_bootstrap_relocator_checkpoint();
+                assert(channel_boundary && channel_boundary->state
+                    ==eon::MillenniumAmigaBootstrapRelocatorState::first_stage_palette_channel_prefix_complete
+                    && channel_boundary->boundary.instruction_address==0x495e0);
+                const auto channel_memory=all_release_runtime.native_runtime_memory_checkpoint();
+                assert(channel_memory && count_byte(*channel_memory,0x49f5c)==0xff);
+                const auto busy_result=all_release_runtime.drive_active_native_session(1);
+                if (!busy_result.accepted())
+                    std::cerr << "Millennium Amiga palette busy: " << busy_result.error << '\n';
+                assert(busy_result.accepted());
+                const auto busy_boundary=all_release_runtime.millennium_amiga_bootstrap_relocator_checkpoint();
+                assert(busy_boundary && busy_boundary->state
+                    ==eon::MillenniumAmigaBootstrapRelocatorState::first_stage_palette_busy_prefix_complete
+                    && busy_boundary->boundary.instruction_address==0x4965e);
+                const auto busy_memory=all_release_runtime.native_runtime_memory_checkpoint();
+                assert(busy_memory && count_byte(*busy_memory,0x499b2)==0
+                    && count_byte(*busy_memory,0x499b3)==0);
+                assert(!all_release_runtime.drive_active_native_session(1).accepted());
                 }
             }else{
                 assert(!all_release_runtime.millennium_amiga_bootstrap_relocator_checkpoint());

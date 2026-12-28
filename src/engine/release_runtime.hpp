@@ -223,6 +223,8 @@
 
 namespace eon {
 
+using MillenniumDosSaveDirectory = std::filesystem::path;
+
 struct MillenniumDosResearchDebitAnimation;
 
 struct ReferenceTrace;

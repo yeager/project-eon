@@ -24,6 +24,8 @@
 #include <tuple>
 #include <vector>
 
+#include "millennium_dos_mcga_map_live_test.hpp"
+
 void test_millennium_dos_post_gx_mode_check(std::span<const std::uint8_t> game);
 void test_millennium_dos_post_gx_video_setup(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> driver_bytes, eon::MillenniumDosVideoDriverKind kind);
@@ -7305,6 +7307,10 @@ static int test_millennium_dos_ega_map_start(const std::filesystem::path& root) 
 }
 
 int test_millennium_dos_title_runtime(const std::filesystem::path& root) {
+    if (std::getenv("EON_TEST_MCGA_MAP_LIVE")) {
+        check_millennium_dos_mcga_map_live(root);
+        return 0;
+    }
     if (std::getenv("EON_TEST_EGA_ONLY") && std::getenv("EON_TEST_EGA_MAP_START"))
         return test_millennium_dos_ega_map_start(root);
     return test_millennium_dos_title_runtime_full(root);

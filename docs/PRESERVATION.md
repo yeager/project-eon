@@ -17163,6 +17163,23 @@ have SHA-256 respectively
 `b3b99342650f76440c045659313b662a6eee2c60f84bf870d89782348395b23d`,
 `55f1d4b30bec9f244781348e94d068f502e93c41983344fc2d7829845e4f35a6`
 and `870e4fed388e8e2803fb95ade575873ee7f0ae34b83fc0dce720cd96bfdbb6a7`.
+
+Under the Eon interrupt-delivery policy, the owned display server takes the
+active palette branch from $49416. The live state has $4998c=$ff,
+$4998f=$00, $4998e=$06, $49984=$20 and $49986=$00. The bounded prefix
+writes $20 to $49986 and stops at $4958a. It checks the registered server,
+source windows and counter before applying the write. Register stack values
+and the subsequent display work remain unobserved. The $49564/0x4c source
+window has SHA-256 `ef3b2526eb4a59d5af7a41f06b724a8241181128b9d37ae7cbac1684b640db9f`.
+The zero animation-setting branch next resolves the owned channel pointers
+and writes $ff to the status byte at $49f5c. It stops at $495e0 before
+the busy test and any custom-chip writes. The $4958a/0x56 source window
+has SHA-256 `7f4d94001a63b46811acaec7ac42025a4344165fe92f6a6e3906355a7940b6ef`.
+For the owned busy channel, $495e0 branches to $49634 and decrements
+the word at $499b2 from 1 to 0. The runtime stops at $4965e before
+any custom-chip write. The source windows $495e0/6 and $49634/6 have
+SHA-256 `3f3bb9734d1b7f95cf9640ccc2c51162cc4f9220f75a3151a3fea64b79b04c8b`
+and `43d3bdee3d37e3cbafe2f514b6013f6d7b1d1e704944461f26ab4602047e2c6b`.
 ### Deuteros Amiga bootstrap counter cell
 
 The bootstrap load at ADF $2c00, length $1600, maps to $12800.
@@ -21282,3 +21299,49 @@ actual Research and Time input. It does not assert that a site is active.
 - The project completion branch [$236e6,$2377a) is bounded by the existing
   Research completion projection. Projects 5 and 15 increment the fuel
   count and bypass the $19e12 queue.
+
+### Deuteros Amiga resource-site navigation
+
+The resource pass at $36858 alternates the two records in each
+$1ec-byte pair. It admits a site when $ee is at least 8 and bit 7
+of $f1 is clear. The construction path at $341ac increases the
+selected record's level up to 8. The staffing path at $3429e
+increments $f1 only while it is below 2. These actions require a
+selected non-Earth record and the SpaceDock command interface, which
+remain unimplemented in the live runtime.
+
+The read-only $3161c projection resolves its input byte through nine
+group sizes below $a0. At or above $a0 it subtracts $a0 directly.
+It calls $20e18 only if the resulting index differs from $13006.
+The host regression checks every byte input against the original
+group table in the live title image. It supplies no game-state writes.
+Actual map selection and construction are still separate boundaries.
+The live Earth City click now also verifies the $20e18 star context.
+The ten first-ship words at $19646 have SHA-256
+`97e09ef5977b7166ab788a25db535572fc78e5b8972a57eeb8e28c797e0ce653`.
+The installed upper-mask, lower-mask and star-state pointers follow the
+selected index. The starting masks keep Master Control and SpaceDock
+unavailable, and no unlock is synthesized.
+
+### Millennium DOS MCGA map retrace and screen preservation
+
+The MCGA status retrace uses the owned driver and a zero postlude flag
+to return through $0129. A live original-media test reaches map hover and
+click and returns through $cf98, $79fa and $76ef to $760f. No registers or
+pixels are injected. The Research screen-copy branch has a separate fixture
+test. It copies $be00 linear aperture bytes from A000:2D00 to the owned
+buffer at $4b70 and restores them at $4bf7. Live Research restoration
+remains unverified.
+
+- 2200AD.EXE [$b055,$b06b) SHA-256 `cff341a89ad58723a3ec0024c1a2fdf9bc8c3aafd1918e20c87818a2653264f5`.
+- 2200AD.EXE [$4d2c,$4d3a) SHA-256 `d2c857e195892f32ee117cc60d891cf9d7023df81167d643744ac368f9dffc86`.
+- 2200AD.EXE [$4b70,$4bbe) SHA-256 `220481b263b6c2401c09e8c9074b2f36a0a53d6c0e7ddbadf4568c84b7a4eb35`.
+- 2200AD.EXE [$4bf7,$4c67) SHA-256 `9a89005c1cc6630afd95e4fce3ac5e33f6bcb1ad765ff24241e46208aa375253`.
+- 2200AD.EXE [$b886,$b8b4) SHA-256 `56256a5df1deee450ded040239d98e8789cf2545bbe74eb06d3b7cfe5a1e51b3`.
+
+- Title stage [$3161c,$31656), SHA-256 4adf8ad3d8a5d2f881d21872dd5e00bfa6888e18ba42b70af8ce890f679a43e4.
+- Title stage [$1c3b8,$1c3c1), SHA-256 894a89c4e264ae82aac4e706c202fd47891052fee7841f14409cf4986dc5d0d2.
+- Title stage [$20e18,$20e6a), SHA-256 6de68afbef20846f036e9a3a886a275306820fa0c4081fdba060f7d1499a8992.
+- Title stage [$34076,$340f8), SHA-256 177573172b2220671ef61ef8ddfed6d5324f9086584e04f6d7316041e97c0dc9.
+- Title stage [$34128,$34232), SHA-256 4c0401a6cf575946357228b89dacbe85d5f1c0f6bf2d1011d440f02293cfe086.
+- Title stage [$36858,$3697a), SHA-256 7cf2b5e7bf70c540fe604eb04d87e80014397bad2243484259099b491272aaf0.

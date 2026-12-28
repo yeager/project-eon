@@ -1,4 +1,4 @@
-#include "engine/millennium_dos_map_target_screen.hpp"
+#include "engine/millennium_dos_mcga_map_screen.hpp"
 #include "data/zip_archive.hpp"
 #include <cassert>
 #include <filesystem>
@@ -21,7 +21,8 @@ int main(int argc, char** argv) {
         {0x0bdfU, 0x72U}, {0x09faU, 0x12U}, {0x0a0cU, 0xd7U}, {0x04efU, 0x2aU},
         {0x0caaU, 10U}, {0x0d68U, 0xc1U}, {0x76cfU, 0x20U}, {0x0bd7U, 8U},
         {0xb86eU, 0x20U}, {0xb886U, 0x2eU}, {0x76dfU, 10U}, {0xd104U, 0x24U}, {0xd0c9U, 0x3bU},
-        {0x0124U, 13U}, {0x4bf7U, 0x70U}})
+        {0x0124U, 13U}, {0x4bf7U, 0x70U}, {0xb055U, 0x16U},
+        {0x4d2cU, 10U}, {0x4b70U, 0x4eU}})
         for (unsigned i = 0; i < count; ++i) bytes[start + i] = (*game)[start - 0x100U + i];
     for (const auto& [at, value] : {std::pair{0xda1eU, 0U}, {0x75afU, 0x10U}, {0x75b0U, 0x76U},
         {0x07f9U, 0U}, {0x07d9U, 1U}, {0xda3aU, 1U}, {0x75a8U, 0U}, {0x75aeU, 3U},
@@ -52,6 +53,36 @@ int main(int argc, char** argv) {
     vga.ega_mode_register_profile = MillenniumDosVirtualVgaEonModeRegisterProfile::ega_mode_0e_reference_defaults;
     vga.ega_mode_graphics_controller_known_mask = (1U << 1U) | (1U << 3U) | (1U << 5U) | (1U << 8U);
     vga.ega_mode_graphics_controller_registers[8] = 0xff;
+    auto mcga_memory=memory;
+    auto mcga_vga=vga; mcga_vga.current_mode=0x13;
+    NativeRuntimeEffectBatch mcga_setup{"mcga-map-fixture",true,{}};
+    const auto mcga_put=[&](std::uint16_t seg,unsigned at,std::uint8_t value) {
+        mcga_setup.effects.push_back({mcga_setup.effects.size()+1,
+            {NativeRuntimeAddressSpace::dos_segmented,seg,at},MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian,value});
+    };
+    mcga_put(cs,0xda05,1);
+    for (unsigned i=0;i<0xbe00U;++i) mcga_put(0xa000,0x2d00U+i,static_cast<std::uint8_t>(i>>8U));
+    assert(mcga_memory.apply(mcga_setup).accepted);
+    auto mcga_stack=MillenniumDosMapTargetStack::begin(*game,caller,mcga_memory);
+    assert(mcga_stack && mcga_stack->dispatch_target(*game,mcga_memory,mcga_vga,{0x80,0x7e,1}));
+    mcga_setup={"mcga-research-entry",true,{}};
+    mcga_put(cs,0xda13,5);
+    assert(mcga_memory.apply(mcga_setup).accepted);
+    auto research=caller; research.ax=5; research.next_instruction=0xb060; research.next_target=0x4d2c;
+    const auto saved_mcga=save_millennium_dos_mcga_research_screen(*game,research,mcga_memory,mcga_vga);
+    assert(saved_mcga.accepted && saved_mcga.checkpoint.next_instruction==0x4d33
+        && saved_mcga.sha256.size()==64 && saved_mcga.saved.segment==screen);
+    mcga_setup={"mcga-map-return",true,{}};
+    mcga_put(cs,0xda13,1); mcga_put(0xa000,0x2d00U+0x1234U,0xff);
+    assert(mcga_memory.apply(mcga_setup).accepted);
+    auto wrong_mcga=saved_mcga.saved; wrong_mcga.generation=2;
+    assert(!restore_millennium_dos_mcga_map_target_screen(*game,*mcga_stack,mcga_memory,mcga_vga,wrong_mcga).accepted);
+    const auto restored_mcga=restore_millennium_dos_mcga_map_target_screen(
+        *game,*mcga_stack,mcga_memory,mcga_vga,saved_mcga.saved);
+    assert(restored_mcga.accepted && restored_mcga.next_instruction==0xb891);
+    assert(mcga_memory.apply(restored_mcga.effects).accepted);
+    assert(mcga_memory.read_dos_owned_byte(0xa000,0x2d00U+0x1234U)==0x12);
     assert(stack->dispatch_target(*game, memory, vga, {0x80, 0x7e, 1}));
     const MillenniumDosResearchSavedScreen saved{1, screen, 0};
     auto wrong = saved; wrong.generation = 2;
