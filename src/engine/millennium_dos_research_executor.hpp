@@ -3,6 +3,7 @@
 #include "engine/millennium_dos_analysis_short.hpp"
 #include "engine/millennium_dos_research_text_admission.hpp"
 #include "engine/millennium_dos_research_presentation.hpp"
+#include "engine/millennium_dos_mcga_analysis_text.hpp"
 
 namespace eon {
 
@@ -25,10 +26,12 @@ struct MillenniumDosResearchExecution {
     std::uint16_t instruction, std::uint64_t generation, std::span<const AdmittedGameText> admitted) {
     MillenniumDosResearchExecution out;
     out.error = "Research execution requires owned generation and driver";
-    if (!generation || !driver_segment || !bank_segment || driver.size() != 2040
-        || to_hex(sha256(driver)) != "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20")
+    const bool mcga = initial_vga.checkpoint().current_mode == 0x13;
+    if (!generation || !driver_segment || !bank_segment || (mcga
+        ? (driver.size() != 1024 || to_hex(sha256(driver)) != "c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318")
+        : (driver.size() != 2040 || to_hex(sha256(driver)) != "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20")))
         return out;
-    const auto plan = plan_millennium_dos_research_draw(game, bank, initial_memory, game_segment, instruction);
+    const auto plan = plan_millennium_dos_research_draw(game, bank, initial_memory, game_segment, instruction, mcga);
     if (!plan.accepted) { out.error = plan.error; return out; }
     const auto admission = admit_millennium_dos_research_text(game, bank, initial_memory,
         game_segment, bank_segment, plan, admitted);
@@ -66,18 +69,38 @@ struct MillenniumDosResearchExecution {
         return apply(effects, {});
     };
     const auto position = [&](std::uint16_t pos) {
+        if (mcga) {
+            const auto step = step_millennium_dos_mcga_analysis_text(game, driver, memory, vga.checkpoint(),
+                game_segment, driver_segment, 3, pos);
+            if (!step.accepted) { out.error = step.error; return false; }
+            return apply(step.effects, {});
+        }
         const auto step = position_millennium_dos_f4_selected_text(game, driver, memory,
             game_segment, driver_segment, pos, false, false, false, true);
         if (!step.accepted) { out.error = step.error; return false; }
         return apply(step.effects, step.ports);
     };
     const auto color = [&](std::uint8_t c) {
+        if (mcga) {
+            const auto step = step_millennium_dos_mcga_analysis_text(game, driver, memory, vga.checkpoint(),
+                game_segment, driver_segment, 4, c);
+            if (!step.accepted) { out.error = step.error; return false; }
+            return apply(step.effects, {});
+        }
         const auto step = set_millennium_dos_analysis_color(game, driver, memory,
             game_segment, driver_segment, false, c);
         if (!step.accepted) { out.error = step.error; return false; }
         return apply(step.effects, step.ports);
     };
     const auto glyph = [&](std::uint8_t c, bool marker = false) {
+        if (mcga) {
+            const auto transparent = byte(game_segment, 0x05c8);
+            if (!transparent) return false;
+            const auto step = step_millennium_dos_mcga_analysis_text(game, driver, memory, vga.checkpoint(),
+                game_segment, driver_segment, *transparent ? 2 : 1, c);
+            if (!step.accepted) { out.error = step.error; return false; }
+            return apply(step.effects, {});
+        }
         const auto step = draw_millennium_dos_analysis_digit(game, driver, memory, vga.checkpoint(),
             game_segment, driver_segment, c, marker);
         if (!step.accepted) { out.error = step.error; return false; }
@@ -98,10 +121,18 @@ struct MillenniumDosResearchExecution {
                 && put(0x05cc, MemoryTransferElementWidth::word, bank_segment);
             for (const auto& range : admission.ranges) {
                 if (range.operation != operation || range.offset != p || !range.text) continue;
-                const auto cursor = word(driver_segment, 0x20), fg = word(driver_segment, 0x688), bg = word(driver_segment, 0x68a);
+                const auto cursor = word(driver_segment, 0x20);
+                const auto mcga_fg = byte(driver_segment, 0x24), mcga_bg = byte(driver_segment, 0x25);
+                const auto fg = mcga ? (mcga_fg ? std::optional<std::uint16_t>{*mcga_fg} : std::nullopt)
+                                     : word(driver_segment, 0x688);
+                const auto bg = mcga ? (mcga_bg ? std::optional<std::uint16_t>{*mcga_bg} : std::nullopt)
+                                     : word(driver_segment, 0x68a);
                 if (!cursor || !fg || !bg) return false;
-                auto placement = capture_millennium_dos_research_text_placement(memory, driver_segment,
-                    *range.text, *cursor, *fg, *bg);
+                auto placement = mcga
+                    ? capture_millennium_dos_mcga_research_text_placement(memory, *range.text, *cursor,
+                        static_cast<std::uint8_t>(*fg), static_cast<std::uint8_t>(*bg))
+                    : capture_millennium_dos_research_text_placement(memory, driver_segment,
+                        *range.text, *cursor, *fg, *bg);
                 if (!placement) {
                     out.error = "Research text lacks a bounded EGA preimage id=" + range.text->id
                         + " offset=" + std::to_string(range.offset) + " size=" + std::to_string(range.size)
@@ -125,6 +156,42 @@ struct MillenniumDosResearchExecution {
                 continue;
             }
             if (*c == 0x0d) { ++p; continue; }
+            if (mcga) {
+                if (*c == 0x16) {
+                    if (p + 2U >= bank.size() || byte(bank_segment, p + 1U) != bank[p + 1U]
+                        || byte(bank_segment, p + 2U) != bank[p + 2U]
+                        || !position(static_cast<std::uint16_t>(bank[p + 1U] | (static_cast<unsigned>(bank[p + 2U]) << 8U))))
+                        return false;
+                    p += 3U;
+                } else if (*c == 0x10 || *c == 0x11) {
+                    const auto value = byte(bank_segment, p + 1U);
+                    if (!value || p + 1U >= bank.size() || *value != bank[p + 1U]) return false;
+                    const auto step = step_millennium_dos_mcga_analysis_text(game, driver, memory, vga.checkpoint(),
+                        game_segment, driver_segment, *c == 0x10 ? 4 : 5, *value);
+                    if (!step.accepted || !apply(step.effects, {})) return false;
+                    p += 2U;
+                } else if (*c == 7 || *c == 8) {
+                    try {
+                        MillenniumDosInt93TextSession session(driver, MillenniumDosTextDriverKind::vga,
+                            {to_hex(sha256(driver)), driver_segment, driver_segment, 0});
+                        const auto handler = session.profile().handler_offsets[*c];
+                        const auto cursor = word(driver_segment, 0x20), page = word(driver_segment, 0x22);
+                        if (!cursor || !page) return false;
+                        const auto call = session.observe_call({1, driver_segment, handler, *c, 0, 0, *cursor, *page});
+                        NativeRuntimeEffectBatch effects{"research-mcga-page-" + std::to_string(memory.revision()), true, {}};
+                        for (const auto& w : call.writes) effects.effects.push_back({effects.effects.size()+1U,
+                            {NativeRuntimeAddressSpace::dos_segmented, w.segment, w.offset},
+                            w.width_bytes == 1 ? MemoryTransferElementWidth::byte : MemoryTransferElementWidth::word,
+                            NativeRuntimeByteOrder::little_endian, w.value});
+                        if (!apply(effects, {})) return false;
+                    } catch (const std::exception&) { return false; }
+                    ++p;
+                } else {
+                    if (*c < 0x20 || !glyph(*c)) return false;
+                    ++p;
+                }
+                continue;
+            }
             const auto step = step_millennium_dos_f4_selected_text(game, bank, driver, memory, vga.checkpoint(),
                 game_segment, bank_segment, driver_segment, id, static_cast<std::uint16_t>(p),
                 true, false, 0, false, false, false, true);

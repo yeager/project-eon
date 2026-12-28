@@ -239,6 +239,9 @@ struct MillenniumAtariConfigConsumerCheckpoint {
     bool return_address_materialized = false;
     bool status_register_read = false;
     bool status_register_eon_user_mode = false;
+    std::uint8_t eon_display_query_mask = 0;
+    std::uint32_t eon_display_base = 0;
+    std::uint16_t eon_display_resolution = 0;
     bool hardware_write_executed = false;
     std::uint64_t last_sequence = 0;
     std::uint16_t observed_status_register = 0;
@@ -485,6 +488,10 @@ public:
     // Eon's process starts in user mode. Only the S bit is owned here.
     // The rest of SR remains unknown and is never reported as observed.
     [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_user_mode_entry(
+        const NativeRuntimeMemory& memory);
+    // Eon owns a low-resolution display address range. Its pixels remain
+    // unknown until written. No original TOS query result is observed.
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_display_query(
         const NativeRuntimeMemory& memory);
     MillenniumAtariConfigConsumerSession(std::uint64_t generation,
         const NativeRuntimeMemory& memory,

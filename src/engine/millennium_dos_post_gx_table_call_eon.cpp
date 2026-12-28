@@ -396,8 +396,12 @@ MillenniumDosPostGxSequenceResult prepare_millennium_dos_status_action_video(
         result.error.clear();
         return result;
     }
-    if (!enabled || *enabled || memory.read_dos_owned_byte(sequence.game_segment, 0xd0c7) != 0
-        || memory.read_dos_owned_byte(sequence.game_segment, 0xd0c8) != 0) return result;
+    const bool saved_research = memory.read_dos_owned_byte(sequence.game_segment, 0xd0c7) == 10
+        && memory.read_dos_owned_byte(sequence.game_segment, 0xd0c8) == 1
+        && memory.read_dos_owned_byte(sequence.game_segment, 0x122).value_or(3) < 3;
+    if (!enabled || *enabled || (!saved_research
+        && (memory.read_dos_owned_byte(sequence.game_segment, 0xd0c7) != 0
+        || memory.read_dos_owned_byte(sequence.game_segment, 0xd0c8) != 0))) return result;
     result.checkpoint = sequence;
     result.checkpoint.status_action_video = true;
     result.checkpoint.status_action_return = true;
@@ -458,11 +462,21 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
         && read(sequence.game_segment, 0xd0c8) == 1
         && ((read(sequence.game_segment, 0xd0c7) == 6 && read(sequence.game_segment, 0x75aa) == 0x19
                 && read(sequence.game_segment, 0x75ab) == 0x9d) || reset_research_analysis);
+    // $d104(1) retains $010a from $7f64. With policy below three,
+    // $d110 skips the second call after the video and sound return.
+    const bool research_return_selector = (sequence.cx == 0x7f75
+        || (!sequence.status_action_video && (sequence.cx == 0x6f9a || sequence.cx == 0x9dcb)))
+        && read(sequence.game_segment, 0x0121) == 0 && policy && *policy < 3
+        && read(sequence.game_segment, 0xd0c7) == 10 && read(sequence.game_segment, 0xd0c8) == 1;
+    const bool research_reentry = sequence.status_action_video && sequence.cx == 0x6f9a
+        && read(sequence.game_segment, 0x0121) == 0 && policy && *policy < 3
+        && read(sequence.game_segment, 0xd0c7) == 10 && read(sequence.game_segment, 0xd0c8) == 1;
     if (driver[0x3c] != 0xcf || driver[0x3d] != 0x0a
         || (!(read(sequence.game_segment, 0xd0c7) == 0 && read(sequence.game_segment, 0xd0c8) == 0)
-            && !completed_selector && !reset_video_selector && !resource_selector && !base_selector) || (completed_selector && sequence.status_action_video))
+            && !completed_selector && !reset_video_selector && !resource_selector && !base_selector
+            && !research_return_selector && !research_reentry) || (completed_selector && sequence.status_action_video))
         return result;
-    if (reset_video_selector)
+    if (reset_video_selector || (research_return_selector && sequence.cx == 0x7f75))
         for (const auto& [start, count] : {std::pair{0x7f75U, 0x23U}, {0xd0c9U, 0x3bU}})
             for (unsigned i = 0; i < count; ++i)
                 if (read(sequence.game_segment, static_cast<std::uint16_t>(start + i))
@@ -761,9 +775,19 @@ MillenniumDosPostGxSequenceResult prepare_millennium_dos_status_video_request(
         && (sequence.cx == 0x8233 || sequence.cx == 0x833c);
     const bool base_selector = saved_energy && sound_policy && *sound_policy >= 3
         && (sequence.cx == 0x6f9a || sequence.cx == 0x8180);
+    // $7f64 leaves $010a in the sound selector. $d104 saves it, calls
+    // $d0c9($0001), then restores it through $d0c9 when policy is >= 3.
+    // The first call and any restore return immediately with video enabled.
+    const bool research_return = saved_lo == 0x0a && saved_hi == 1
+        && sound_policy && video_enabled && (*video_enabled || *sound_policy < 3)
+        && (sequence.cx == 0x7f75 || ((sequence.cx == 0x6f9a || sequence.cx == 0x9dcb)
+            && sound_policy && *sound_policy < 3));
+    if (sequence.cx == 0x9dcb && research_return
+        && (read(0x75aa) != 0xcb || read(0x75ab) != 0x9d)) return result;
     if (sequence.cx == 0x9d19 && (read(0x75aa) != 0x19 || read(0x75ab) != 0x9d)) return result;
     if (read(0x0120) != 1 || !video_enabled || read(0x07d8) != 0
-        || (!(saved_lo == 0 && saved_hi == 0) && !energy_skip && !completed_skip && !resource_toggle && !base_selector)
+        || (!(saved_lo == 0 && saved_hi == 0) && !energy_skip && !completed_skip && !resource_toggle && !base_selector
+            && !research_return)
         || (energy_skip && !*video_enabled)) return result;
     // $d104 passes AH=0 to $d0c9. With AL=1 the saved word
     // remains unchanged and the second call is skipped.
@@ -1664,8 +1688,10 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_map_local_navigation(
         // $d104(2) calls $d0c9. With $0121 clear it requests the
         // video service and then the $0e sound call before $9ec8.
         const auto enabled = read(0x0121);
+        const bool saved_research = read(0xd0c7) == 10 && read(0xd0c8) == 1
+            && read(0x0122).value_or(3) < 3;
         if (!owned(0x9ebc, 0x12) || !owned(0xd104, 0x24) || !owned(0xd0c9, 0x3b)
-            || !enabled || read(0xd0c7) != 0 || read(0xd0c8) != 0
+            || !enabled || (!saved_research && (read(0xd0c7) != 0 || read(0xd0c8) != 0))
             || read(0x07d8) != 0 || read(0xda13) != 1 || read(0xda1e) != 1) return result;
         if (!*enabled) {
             out.ax = 0x13;

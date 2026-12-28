@@ -7633,6 +7633,16 @@ int main(int argc, char** argv) {
                     && after->config_consumer.state == eon::MillenniumAtariConfigConsumerState::xbios_trap_boundary
                     && after->config_consumer.xbios_trap_address == 0x2a520
                     && after->config_consumer.xbios_selector == 2);
+                for (int query = 0; query < 3; ++query)
+                    assert(driven.drive_active_native_session(1).accepted());
+                const auto display = driven.millennium_atari_bootstrap_presentation();
+                assert(display && display->config_consumer.eon_display_query_mask == 7
+                    && display->config_consumer.eon_display_base == 0xf8000
+                    && display->config_consumer.eon_display_resolution == 0
+                    && !display->config_consumer.selector_two_result_observed
+                    && !display->config_consumer.selector_three_result_observed
+                    && !display->config_consumer.selector_four_result_observed
+                    && display->config_consumer.state == eon::MillenniumAtariConfigConsumerState::line_a_init_boundary);
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

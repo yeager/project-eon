@@ -11,6 +11,27 @@ struct MillenniumDosResearchTextPlacement {
     std::vector<std::uint8_t> background_pixels;
 };
 
+// MCGA's cursor is a linear 320-byte row. Presentation uses the same
+// 640-wide coordinates as the EGA view, with each source pixel doubled.
+[[nodiscard]] inline std::optional<MillenniumDosResearchTextPlacement>
+capture_millennium_dos_mcga_research_text_placement(const NativeRuntimeMemory& memory,
+    AdmittedGameText text, std::uint16_t cursor, std::uint8_t foreground, std::uint8_t background) {
+    if (!text.source_size || text.source_size != text.original_text.size() || text.source_size > 40
+        || foreground > 15 || (cursor % 320U) % 4U
+        || static_cast<unsigned>(cursor) + 7U * 320U + text.source_size * 8U > 64000U)
+        return std::nullopt;
+    const auto normalized = static_cast<std::uint16_t>((cursor / 320U) * 80U + (cursor % 320U) / 4U);
+    MillenniumDosResearchTextPlacement out{std::move(text), normalized, foreground, background,
+        foreground, static_cast<std::uint8_t>(background <= 15 ? background : 0), {}};
+    for (unsigned row = 0; row < 8; ++row) for (unsigned col = 0; col < out.text.source_size * 8U; ++col) {
+        const auto pixel = memory.read_dos_owned_byte(0xa000, static_cast<std::uint16_t>(cursor + row * 320U + col));
+        if (!pixel) return std::nullopt;
+        out.background_pixels.push_back(*pixel);
+        out.background_pixels.push_back(*pixel);
+    }
+    return out;
+}
+
 // Capture the EGA preimage before the first glyph of this source range.
 // EG6 AH=2 preserves existing pixels outside its glyph mask. The $798
 // background pointer refers to driver data and is never a palette index.

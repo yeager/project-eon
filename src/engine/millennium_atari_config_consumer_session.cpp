@@ -3,11 +3,80 @@
 #include "data/sha256.hpp"
 
 #include <array>
+#include <limits>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
 
 namespace eon {
+
+MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::execute_eon_display_query(
+    const NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    if (!c.status_register_eon_user_mode || !c.generation
+        || c.last_sequence == std::numeric_limits<std::uint64_t>::max())
+        return {false, "Millennium Atari Eon display policy is unavailable"};
+    std::uint8_t selector = 0;
+    if (c.state == State::xbios_trap_boundary && c.xbios_trap_address == 0x2a520
+        && c.xbios_selector == 2 && c.eon_display_query_mask == 0) selector = 2;
+    else if (c.state == State::xbios_selector_three_boundary && c.xbios_trap_address == 0x2a52e
+        && c.xbios_selector == 3 && c.eon_display_query_mask == 1) selector = 3;
+    else if (c.state == State::xbios_selector_four_boundary && c.xbios_trap_address == 0x2a53c
+        && c.xbios_selector == 4 && c.eon_display_query_mask == 3) selector = 4;
+    else return {false, "Millennium Atari Eon display query is not pending"};
+
+    const auto code = memory.read_linear_range(0x2a51c, 0x2a);
+    if (!code || to_hex(sha256(*code)) !=
+        "384be02bac1cf712d9bfddf225873ab0e0112cedd1736b5321fc695d8519b9e4")
+        return {false, "Millennium Atari display query code changed"};
+
+    // Eon's single shared logical/physical ST-low display occupies the
+    // final 32 KiB of its 1 MiB address space. Reserve the range without
+    // initializing pixels or assigning an original machine address.
+    constexpr std::uint32_t base = 0xf8000, size = 0x8000;
+    if (selector == 2) {
+        for (std::uint32_t address = base; address < base + size; ++address)
+            if (memory.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, address}))
+                return {false, "Millennium Atari Eon display range is already owned"};
+    } else if (c.eon_display_base != base || c.eon_display_resolution != 0) {
+        return {false, "Millennium Atari Eon display allocation is unavailable"};
+    }
+
+    auto next = c;
+    next.eon_display_base = base;
+    next.eon_display_resolution = 0;
+    ++next.last_sequence;
+    next.local_instruction_count += selector == 4 ? 2 : 3;
+    if (selector == 2) {
+        next.eon_display_query_mask = 1;
+        next.selector_two_result_d0 = base;
+        next.selector_two_store_address = 0x2a50a;
+        next.selector_two_stack_cleanup_bytes = 2;
+        next.state = State::xbios_selector_three_boundary;
+        next.xbios_trap_address = 0x2a52e;
+        next.xbios_selector = 3;
+    } else if (selector == 3) {
+        next.eon_display_query_mask = 3;
+        next.selector_three_result_d0 = base;
+        next.selector_three_store_address = 0x2a50e;
+        next.selector_four_stack_cleanup_bytes = 2;
+        next.state = State::xbios_selector_four_boundary;
+        next.xbios_trap_address = 0x2a53c;
+        next.xbios_selector = 4;
+    } else {
+        next.eon_display_query_mask = 7;
+        next.selector_four_result_d0_word = 0;
+        next.selector_four_store_address = 0x2a512;
+        next.selector_three_stack_cleanup_bytes = 2;
+        next.line_a_init_address = 0x2a546;
+        next.line_a_init_opcode = 0xa000;
+        next.state = State::line_a_init_boundary;
+    }
+    checkpoint_ = std::move(next);
+    return {true, {}};
+}
 
 MillenniumAtariConfigConsumerResult
 MillenniumAtariConfigConsumerSession::execute_eon_user_mode_entry(
@@ -436,7 +505,8 @@ NativeRuntimeEffectBatch
 MillenniumAtariConfigConsumerSession::make_selector_two_result_effect_batch(
     std::string id) const {
     if (checkpoint_.state != MillenniumAtariConfigConsumerState::xbios_selector_three_boundary
-        || !checkpoint_.selector_two_result_observed || checkpoint_.generation == 0
+        || (!checkpoint_.selector_two_result_observed && !(checkpoint_.eon_display_query_mask & 1))
+        || checkpoint_.generation == 0
         || checkpoint_.selector_two_store_address != 0x2a50a || id.empty()) {
         throw std::runtime_error("Millennium Atari selector-2 result effect is not admitted");
     }
@@ -476,7 +546,8 @@ NativeRuntimeEffectBatch
 MillenniumAtariConfigConsumerSession::make_selector_three_result_effect_batch(
     std::string id) const {
     if (checkpoint_.state != MillenniumAtariConfigConsumerState::xbios_selector_four_boundary
-        || !checkpoint_.selector_three_result_observed || checkpoint_.generation == 0
+        || (!checkpoint_.selector_three_result_observed && !(checkpoint_.eon_display_query_mask & 2))
+        || checkpoint_.generation == 0
         || checkpoint_.selector_three_store_address != 0x2a50e || id.empty()) {
         throw std::runtime_error("Millennium Atari selector-3 result effect is not admitted");
     }
@@ -516,7 +587,8 @@ NativeRuntimeEffectBatch
 MillenniumAtariConfigConsumerSession::make_selector_four_result_effect_batch(
     std::string id) const {
     if (checkpoint_.state != MillenniumAtariConfigConsumerState::line_a_init_boundary
-        || !checkpoint_.selector_four_result_observed || checkpoint_.generation == 0
+        || (!checkpoint_.selector_four_result_observed && !(checkpoint_.eon_display_query_mask & 4))
+        || checkpoint_.generation == 0
         || checkpoint_.selector_four_store_address != 0x2a512 || id.empty()) {
         throw std::runtime_error("Millennium Atari selector-4 result effect is not admitted");
     }

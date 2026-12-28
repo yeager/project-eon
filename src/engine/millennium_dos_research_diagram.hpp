@@ -28,7 +28,7 @@ struct MillenniumDosResearchDiagramDispatch {
 [[nodiscard]] inline MillenniumDosResearchDiagramDispatch
 dispatch_millennium_dos_research_diagram(
     std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
-    std::uint16_t segment, std::uint16_t instruction) {
+    std::uint16_t segment, std::uint16_t instruction, bool mcga = false) {
     MillenniumDosResearchDiagramDispatch out;
     out.error = "Research diagram dispatch requires owned source and state";
     if (!segment || instruction != 0x7eb8 || game.size() != 54391
@@ -47,7 +47,7 @@ dispatch_millennium_dos_research_diagram(
              {0xbaddU, 0x3bU}, {0x05f1U, 0x20U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(start + i) != game[start - 0x100U + i]) return out;
-    if (byte(0xda05) != 4 || word(0xda20) != 0x12cc || word(0x7c13) != 0x0b10
+    if (byte(0xda05) != (mcga ? 1 : 4) || word(0xda20) != 0x12cc || word(0x7c13) != 0x0b10
         || byte(0x7c16) != 0x0c || byte(0x7c12) != 0x16
         || byte(0x7c15) != 0x10 || byte(0x7c17) != 0) return out;
     const auto index = word(0x12fa);
@@ -191,7 +191,7 @@ struct MillenniumDosResearchDrawPlan {
 [[nodiscard]] inline MillenniumDosResearchDrawPlan
 plan_millennium_dos_research_draw(
     std::span<const std::uint8_t> game, std::span<const std::uint8_t> bank,
-    const NativeRuntimeMemory& memory, std::uint16_t segment, std::uint16_t instruction) {
+    const NativeRuntimeMemory& memory, std::uint16_t segment, std::uint16_t instruction, bool mcga = false) {
     MillenniumDosResearchDrawPlan out;
     out.error = "Research drawing requires owned source and state";
     if (game.size() != 54391 || bank.size() != 12494
@@ -214,7 +214,7 @@ plan_millennium_dos_research_draw(
     };
     if (!segment || !matches(0x7ee2, 0x90) || !matches(0x06dc, 0x60)
         || !matches(0x7c68, 0xaa) || !matches(0xbb18, 0x47)
-        || !matches(0xbc7b, 0x32) || byte(segment, 0xda05) != 4
+        || !matches(0xbc7b, 0x32) || byte(segment, 0xda05) != (mcga ? 1 : 4)
         || word(segment, 0xda20) != 0x12cc) return out;
     const auto data = word(segment, 0x0116), index = word(segment, 0x12fa);
     if (!data || !*data || !index || !*index) return out;
@@ -369,7 +369,7 @@ plan_millennium_dos_research_draw(
 [[nodiscard]] inline MillenniumDosResearchDiagramPrefix
 prepare_millennium_dos_research_diagram(
     std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
-    std::uint16_t segment, std::uint16_t instruction) {
+    std::uint16_t segment, std::uint16_t instruction, bool mcga = false) {
     MillenniumDosResearchDiagramPrefix out;
     out.error = "Research diagram requires the owned $7ea7 branch";
     if (!segment || instruction != 0x7ea7 || game.size() != 54391
@@ -391,7 +391,7 @@ prepare_millennium_dos_research_diagram(
     // The branch follows the unsigned comparison of the progress byte
     // against 100. $7c20 uses the unscaled index as a byte offset.
     const auto record = word(0xda20);
-    if (byte(0xda05) != 4 || record != 0x12cc) return out;
+    if (byte(0xda05) != (mcga ? 1 : 4) || record != 0x12cc) return out;
     const auto index = word(*record + 0x2eU);
     if (!index || !*index) return out;
     const unsigned base = 0x281cU + *index - 1U;

@@ -21467,6 +21467,15 @@ $12ff. Project completion remains unverified in this profile.
 - VGATXT [$0330,$038f) SHA-256 `6664f6be4c9809e959615f618e775bca46b0024f133c760b1c307b3ba4a6e891`.
 - VGATXT [$038f,$03e9) SHA-256 `ac4a20e114b75e405145b28d3b3b05435d2f1069402cd622ee490774e7060583`.
 - VGATXT [$0058,$0330) SHA-256 `7483748420aebab5088bc40709eaf87c2fbd8298c88ebc603238c4c58d01dcad`.
+
+The MCGA completed-project view reaches the same bounded Research
+diagram and returns to the map. A live test then opens the F3 list,
+previews a different project and selects it. The saved selector at
+$010a is preserved across the verified cursor and sound returns.
+
+- 2200AD.EXE runtime [$7f5e,$7f98), SHA-256 `2598c3910582efda9d0b0e32153612f2ea17c7574fe6ecb7d262d18872bcfa1c`.
+- 2200AD.EXE runtime [$6f9a,$6faa), SHA-256 `dd2845ed78dfe103e969f48dbb39c643dc1dbda71b1c8f28ed281be6a4672ca3`.
+- 2200AD.EXE runtime [$d0c9,$d128), SHA-256 `fe2617a1e3f9b51d3214a28a8569eb70553d0e37e88948e3ad6b28b95a7353db`.
 - 2200AD.EXE runtime [$d515,$d53b), file [$d415,$d43b), SHA-256 `2581fe2e9c4fa34b6a36dbbffbf5269d29977dae46d3cc3bfe66964398faa7ce`.
 - 2200AD.EXE runtime [$774d,$7755), file [$764d,$7655), SHA-256 `775c6fb08fb00a2aee37c6428488ca768144b6ca286174fc01e81e635f018d47`.
 
@@ -21486,6 +21495,18 @@ aperture and each rectangle pixel. Other bulletin records remain unverified.
 - Title stage [$34128,$34232), SHA-256 4c0401a6cf575946357228b89dacbe85d5f1c0f6bf2d1011d440f02293cfe086.
 - Title stage [$36858,$3697a), SHA-256 7cf2b5e7bf70c540fe604eb04d87e80014397bad2243484259099b491272aaf0.
 ### Millennium Atari ST second configuration read
+
+The Eon display policy answers the first XBIOS #2/#3/#4 calls with
+one shared ST-low physical/logical screen at $f8000 and resolution 0.
+The address is Eon's 32 KiB reservation in its 1 MiB machine policy.
+It does not initialize pixels or claim original TOS addresses. The
+source stores the returned values at $2a50a/$2a50e/$2a512. The next
+Line-A initialization at $2a546 remains unowned.
+
+The [TOS XBIOS function list](https://freemint.github.io/tos.hyp/en/xbios_functions.html)
+identifies #2 Physbase, #3 Logbase and #4 Getrez.
+
+- $2a51c/42 SHA-256 `384be02bac1cf712d9bfddf225873ab0e0112cedd1736b5321fc695d8519b9e4`.
 
 The host driver admits the first config entry under Eon's user-mode
 process policy. Only SR.S is known. The $2aa88 MOVE/BCLR/BEQ path

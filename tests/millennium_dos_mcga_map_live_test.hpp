@@ -399,7 +399,7 @@ static void check_millennium_dos_mcga_map_live(
             const auto generation=runtime.active_runtime_generation();
             const auto init=runtime.initialize_millennium_dos_int1c_bios(generation,0);
             assert(init.accepted);
-            auto click=*time; click.buttons=1; runtime.set_millennium_dos_mouse_state(click);
+            auto time_click=*time; time_click.buttons=1; runtime.set_millennium_dos_mouse_state(time_click);
             bool entered=false,completion=false,finished=false;
             std::uint64_t delivery=0;
             for(unsigned i=0;i<8192 && !finished;++i) {
@@ -418,7 +418,7 @@ static void check_millennium_dos_mcga_map_live(
                     finished=bytes[0x283f]==100 && bytes[0x12ff]==100;
                 }
             }
-            click.buttons=0; runtime.set_millennium_dos_mouse_state(click);
+            time_click.buttons=0; runtime.set_millennium_dos_mouse_state(time_click);
             assert(entered && completion && finished && delivery);
             // The MCGA bulletin's linear screen save precedes rectangle
             // drawing. Stop at the owned $4d33 continuation.
@@ -552,6 +552,87 @@ static void check_millennium_dos_mcga_map_live(
             }
             assert(second_entered && second_tick && second_return);
             refresh(); assert(bytes[0x283f]==100);
+            click(MillenniumDosMouseState{16,18,0},0x30,0x6f9a,0xd3d8);
+            refresh();
+            const auto completed=point_for([&](auto hit){return hit && word(*hit+6)==0x7e42;});
+            assert(completed);
+            const auto completed_hit=std::ranges::find_if(rects,[&](auto at) {
+                return contains(at,completed->x/8U,completed->y);
+            });
+            assert(completed_hit!=rects.end());
+            hover(*completed,bytes[*completed_hit+4].value());
+            click(*completed,bytes[*completed_hit+4].value(),0x7e42,0x7f5e);
+            const auto full=runtime.millennium_dos_native_process_checkpoint();
+            assert(full && full->post_gx_sequence && full->post_gx_sequence->analysis_research
+                && full->post_gx_sequence->analysis_phase==8);
+            const auto full_view=runtime.millennium_dos_f4_label_presentation();
+            assert(full_view && !full_view->selected_text.empty());
+            bool panel_return=false;
+            for(unsigned i=0;i<4096 && !panel_return;++i) {
+                drive();
+                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                panel_return=c && c->post_gx_sequence && c->post_gx_sequence->next_instruction==0xd3d8;
+            }
+            assert(panel_return); refresh();
+            const auto list=point_for([&](auto hit){return hit && word(*hit+6)==0x9dcb && bytes[*hit+5]==1;});
+            const auto blank=point_for([](auto hit){return !hit;});
+            assert(list && blank);
+            const auto list_hit=std::ranges::find_if(rects,[&](auto at) {
+                return contains(at,list->x/8U,list->y);
+            });
+            assert(list_hit!=rects.end());
+            hover(*blank,0); hover(*list,bytes[*list_hit+4].value());
+            auto list_click=*list; list_click.buttons=1; runtime.set_millennium_dos_mouse_state(list_click);
+            bool list_open=false;
+            for(unsigned i=0;i<8192 && !list_open;++i) {
+                drive();
+                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                if(!c || !c->post_gx_sequence) continue;
+                const auto& q=*c->post_gx_sequence;
+                if(q.next_instruction==0x76e8 && q.next_target==0x9dcb) {
+                    list_click.buttons=0; runtime.set_millennium_dos_mouse_state(list_click);
+                }
+                list_open=q.map_research_list && q.next_instruction==0x760f && q.next_target==0x9ece;
+            }
+            assert(list_open); refresh();
+            unsigned index=5;
+            for(unsigned n=0;n<5;++n) {
+                const auto progress=bytes[0x281c+n*0x1c+7];
+                const auto graphics=word(0x281c+n*0x1c+2);
+                if(n!=1 && progress && *progress<100 && graphics && *graphics) { index=n; break; }
+            }
+            assert(index<5);
+            const auto record=0x281c+index*0x1c;
+            const auto progress=*bytes[record+7];
+            const auto project_offset=record-0x281c+1;
+            MillenniumDosMouseState next_project{112,static_cast<std::uint16_t>(56+index*8),0};
+            runtime.set_millennium_dos_mouse_state(next_project);
+            bool preview=false;
+            for(unsigned i=0;i<4096 && !preview;++i) {
+                drive();
+                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                if(c && c->post_gx_sequence && c->post_gx_sequence->next_instruction==0x760f
+                    && c->post_gx_sequence->next_target==0x9ece) {
+                    refresh(); preview=word(0x9726)==index+1 && word(0x972c)==record;
+                }
+            }
+            assert(preview);
+            next_project.buttons=1; runtime.set_millennium_dos_mouse_state(next_project);
+            bool picked=false,analysis=false;
+            for(unsigned i=0;i<8192 && !analysis;++i) {
+                drive();
+                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                if(!c || !c->post_gx_sequence) continue;
+                const auto& q=*c->post_gx_sequence;
+                if(q.next_instruction==0x9edb) {
+                    picked=true; next_project.buttons=0; runtime.set_millennium_dos_mouse_state(next_project);
+                }
+                if(picked && q.next_instruction==0x7f6a && q.map_analysis_panel) {
+                    refresh(); analysis=word(0x12fa)==project_offset && bytes[0x12ff]==progress
+                        && bytes[record+7]==progress;
+                }
+            }
+            assert(picked && analysis);
             return;
         }
         const auto hour=point_for([&](auto hit){return hit && word(*hit+6)==0x7339;});

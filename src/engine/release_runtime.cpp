@@ -11556,6 +11556,38 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                 result.error = advanced.error;
                 return result;
             }
+        } else {
+            using State = MillenniumAtariConfigConsumerState;
+            const auto& c = millennium_atari_config_consumer_->checkpoint();
+            if (c.status_register_eon_user_mode
+                && (c.state == State::xbios_trap_boundary || c.state == State::xbios_selector_three_boundary
+                    || c.state == State::xbios_selector_four_boundary)) {
+                auto next = *millennium_atari_config_consumer_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.execute_eon_display_query(memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                try {
+                    const auto id = "millennium-atari-eon-display-" + std::to_string(next.checkpoint().last_sequence);
+                    auto batch = c.state == State::xbios_trap_boundary
+                        ? next.make_selector_two_result_effect_batch(id)
+                        : c.state == State::xbios_selector_three_boundary
+                            ? next.make_selector_three_result_effect_batch(id)
+                            : next.make_selector_four_result_effect_batch(id);
+                    const auto applied = memory.apply(batch);
+                    if (!applied.accepted) {
+                        result.error = applied.error;
+                        return result;
+                    }
+                } catch (const std::exception& error) {
+                    result.error = error.what();
+                    return result;
+                }
+                *millennium_atari_config_consumer_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+            }
         }
         // The next service result remains a boundary until its own policy
         // admits it. No status word or firmware result is fabricated.

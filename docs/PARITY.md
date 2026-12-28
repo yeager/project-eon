@@ -33,8 +33,9 @@ through Moon Base, returns to the global map and advances it with Time.
 The separate F10 test reaches 100% for that project, draws the MCGA
 completion bulletin, accepts mouse acknowledgement and restores the
 saved linear aperture. It then accepts another Time action and returns to
-map input with the completed progress retained. Subsequent campaign play
-remains unverified.
+map input with the completed progress retained. The live path also opens
+the completed Research view, returns and selects a new project from the
+F3 list. Subsequent campaign play remains unverified.
 
 The DOS EGA F4 list supports source-bound hover previews, cancellation and
 selection highlighting. Cancellation restores the saved planes. Selecting a
