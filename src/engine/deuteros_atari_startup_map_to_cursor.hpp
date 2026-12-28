@@ -134,7 +134,9 @@ public:
             || (!next.read(0x17fce,2)
                 ? !admit(0x17fce,2,"96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7")
                 : next.word(0x17fce)>1)
-            || !admit(0x1885c,2,"96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7"))
+            || (!next.read(0x1885d,1)
+                && !admit(0x1885d,1,"6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"))
+            || next.bytes_[0x1885d]!=0)
             return false;
         const auto x=next.word(0x17fc2), y=next.word(0x17fc8);
         const std::array<std::uint8_t,1> clear{0};

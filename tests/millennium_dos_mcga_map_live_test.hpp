@@ -566,6 +566,17 @@ static void check_millennium_dos_mcga_map_live(
                                 if (!selected) throw std::runtime_error("MCGA command queue selection did not reach map restore");
                                 row.buttons=0;
                                 runtime.set_millennium_dos_mouse_state(row);
+                                bool restored=false, bounds=false, redraw=false;
+                                for(unsigned i=0;i<8192 && !restored;++i) {
+                                    drive();
+                                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                    if(!c || !c->post_gx_sequence) continue;
+                                    const auto& q=*c->post_gx_sequence;
+                                    bounds |= q.next_instruction==0x7175 && q.next_target==0x0b0c;
+                                    redraw |= bounds && q.next_instruction==0xaf6e && q.next_target==0x4e80;
+                                    restored=redraw && q.next_instruction==0xaf71 && q.next_target==0xae3a;
+                                }
+                                if (!restored) throw std::runtime_error("MCGA command queue did not return to map redraw");
                                 std::fprintf(stderr,"MCGA original command queue selected map restore\n");
                             }
                         }

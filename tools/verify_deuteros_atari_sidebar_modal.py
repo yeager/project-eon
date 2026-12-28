@@ -173,6 +173,29 @@ for lang in range(3):
     assert len(writes)==320 and get(0x18850,4)==0xb8
     assert hashlib.sha256(bytes(c.mem_read(a,1)[0] for a in sorted(writes))).hexdigest()==(
         "43c49c560700fa86d72231d14014b0895b7a4c04da888c7b38915cc1887188c5")
+    for step,screen_hash in ((5,"0043acc4a997844c3f9279936f1d369fc2b81ce5bbea580fe9aa11aaba0de871"),
+                             (6,"7d919d300fb017d20cbe8581735c30f41391b1f7c1460262630e5a25ced61c0e")):
+        for i in range(15):
+            vbl_timer()
+            assert get(0x1885d,1)==(1 if i==14 else 0)
+        counters_before=[get(0x11d70+2*i,2) for i in range(8)]
+        sums_before=[get(0x11d86+2*i,2) for i in range(8)]
+        writes.clear(); stop[0]=13
+        c.reg_write(UC_M68K_REG_A7,0x79ffc); put(0x79ffc,0x90000,4)
+        c.emu_start(0x1be1a,0x90000,count=1000000)
+        assert c.reg_read(UC_M68K_REG_PC)==0x90000 and get(0x13f30,1)==step
+        assert (get(0x11d81,1),get(0x11d83,1))==((128,128) if step==5 else (0,0))
+        assert get(0x1885d,1)==0 and get(0x17064,2)==seed_before
+        assert [get(0x11d70+2*i,2) for i in range(8)]==[
+            (((old-coeff)&0x7fff)|0x8000) if step==6 else old
+            for old,coeff in zip(counters_before,coefficients)]
+        assert [get(0x11d86+2*i,2) for i in range(8)]==[
+            old+(coeff if step==6 else 0) for old,coeff in zip(sums_before,coefficients)]
+        assert len(writes)==320
+        assert hashlib.sha256(bytes(c.mem_read(a,1)[0] for a in sorted(writes))).hexdigest()==screen_hash
+    # The seconds flag can remain set while the foreground redraw flag
+    # is clear. $1ad26 tests only the latter on returning to idle.
+    assert get(0x1885c,1)==1 and get(0x1885d,1)==0
     c.mem_write(0,saved_ram)
     c.context_restore(saved_cpu)
     writes.clear()

@@ -156,6 +156,54 @@ public:
         return true;
     }
 
+    [[nodiscard]] static bool service_fifth_or_sixth_time_step(AtariReloadRam& ram) {
+        if (!ram.read(0x13f30,1) || (ram.bytes_[0x13f30]!=4 && ram.bytes_[0x13f30]!=5)
+            || !value(ram,0x1885d,1,1) || !value(ram,0xb7f6,1,1)
+            || !value(ram,0x1b450,1,1) || !value(ram,0x2807a,2,8)
+            || !ram.read(0x11d54,0x100) || ram.callback_pending_) return false;
+        const auto phase=ram.bytes_[0x13f30];
+        const bool carry=phase==5;
+        if (!value(ram,0x11d81,1,carry ? 0x80 : 0)
+            || !value(ram,0x11d83,1,carry ? 0x80 : 0)) return false;
+        auto next=ram;
+        const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
+            if (a>next.bytes_.size() || n>next.bytes_.size()-a
+                || to_hex(sha256(std::span(next.bytes_).subspan(a,n)))!=hash) return false;
+            std::fill_n(next.owned_.begin()+a,n,1);
+            return true;
+        };
+        if (!admit(0x1b240,0x164,"c3ceb9e8db1d7b61888abc067771e08f28b9fd1f8e9bc9c91fae20d1dead5099")
+            || !admit(0x14398,32,"e72f6f004b666643f7dae2c05c73861becbf8a91bfc501a1f7c533d3f5db8efa")
+            || !admit(0xb810,98*0xf6,"e5ea10f810e4012f16cce65d5ebca86b3abc962d996acb77bc2c14968b43e415")
+            || !admit(0x12376,98*0x18,"f81c4fa3aa1ad49efe00502d9d9a92330a660f1b0325d9184f23bf478e96e22e"))
+            return false;
+        auto record=std::vector<std::uint8_t>(next.bytes_.begin()+0x11d54,next.bytes_.begin()+0x11e54);
+        std::fill_n(record.begin()+0x1c,16,0);
+        std::fill_n(record.begin()+0x32,16,0);
+        if (to_hex(sha256(record))!=(carry
+                ? "62f4563f5ca717f91e29e86b4502b4fd1ad6f7446f079bd96b189a9143312460"
+                : "5b58543dc534872a606f6bb128e191f2978cf615abd5b65a7645ee5142db670b")
+            || !value(next,0x11d6e,2,0xff) || !value(next,0x11d6d,1,1)) return false;
+        for (unsigned i=0;i<8;++i) {
+            const auto at=0x11d70U+2U*i, sum=0x11d86U+2U*i;
+            const auto counter=next.word(at);
+            const auto coefficient=next.word(0x14398U+2U*i)>>8U;
+            if (!(counter&0x8000U) || (counter&0x7fffU)<coefficient
+                || next.word(sum)!=coefficient) return false;
+            if (carry) {
+                next.word_at(at,((counter&0x7fffU)-coefficient)|0x8000U);
+                next.word_at(sum,coefficient*2U);
+            }
+        }
+        const std::array<std::uint8_t,1> fraction{static_cast<std::uint8_t>(carry ? 0 : 0x80)},
+            step{static_cast<std::uint8_t>(phase+1)},zero{0};
+        next.store(0x11d81,fraction); next.store(0x11d83,fraction); next.store(0x13f30,step);
+        if (!AtariStartupNumericProjection::refresh(next)) return false;
+        next.store(0x1885d,zero);
+        ram=std::move(next);
+        return true;
+    }
+
     // The first timer expiry runs $1be1a with an initially inactive world.
     // Later simulation states remain a separate evidence boundary.
     [[nodiscard]] static bool service_first_time_step(AtariReloadRam& ram) {

@@ -515,9 +515,11 @@ restore_millennium_dos_command_queue_screen(std::span<const std::uint8_t> game,
     const NativeRuntimeMemory& memory, const MillenniumDosVirtualVgaEonCheckpoint& vga,
     const MillenniumDosPostGxSequenceCheckpoint& prior, std::uint64_t saved_generation,
     std::uint16_t saved_segment, std::uint16_t saved_offset, const std::string& saved_hash) {
+    const bool selected=prior.next_instruction==0x7172 && prior.next_target==0x4bf7;
+    const bool cancel=prior.next_instruction==0x702f && prior.next_target==0x0bd7;
     if (!prior.generation || saved_generation != prior.generation || !saved_segment
         || !prior.eon_owned || prior.original_execution_observed || !prior.map_navigation
-        || prior.cx != 0x6faa || prior.next_instruction != 0x702f || prior.next_target != 0x0bd7
+        || prior.cx != 0x6faa || (!selected && !cancel)
         || !vga.function_zero_complete || (vga.current_mode != 0x0e && vga.current_mode != 0x13) || vga.original_bios_observed
         || vga.generation != prior.generation || game.size() != 54391
         || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57")
@@ -526,7 +528,15 @@ restore_millennium_dos_command_queue_screen(std::span<const std::uint8_t> game,
     const auto& gc = vga.ega_mode_graphics_controller_registers;
     if (vga.current_mode == 0x0e && ((vga.ega_mode_graphics_controller_known_mask & required) != required
         || gc[1] || gc[3] || (gc[5] & 3U) || gc[8] != 0xff)) return std::nullopt;
-    for (const auto& [start, count] : {std::pair{0x702cU, 0x15U}, {0x4bf7U, 0x70U},
+    if (selected) {
+        const auto index=memory.read_dos_owned_byte(prior.game_segment,0x6e93);
+        const auto count=detail::command_word(memory,prior.game_segment,0xda27);
+        if (!index || !count || *index>=*count || *count>32
+            || detail::command_word(memory,prior.game_segment,0x6f98)!=0x712a
+            || detail::command_word(memory,prior.game_segment,0xda2a)
+                != detail::command_word(memory,prior.game_segment,0x6e99U+2U*(*index))) return std::nullopt;
+    }
+    for (const auto& [start, count] : {std::pair{0x702cU, 0x15U}, {0x716fU, 9U}, {0xaf68U, 6U}, {0x4bf7U, 0x70U},
              {0x0bd7U, 8U}, {0x0b76U, 0x27U}, {0x0bdfU, 0x72U}, {0x0b0cU, 0x0fU}})
         for (unsigned i = 0; i < count; ++i)
             if (memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(start + i))
@@ -534,7 +544,7 @@ restore_millennium_dos_command_queue_screen(std::span<const std::uint8_t> game,
     if (detail::command_word(memory, prior.game_segment, 0x0107) != 0xa000
         || detail::command_word(memory, prior.game_segment, 0x010a) != saved_offset
         || detail::command_word(memory, prior.game_segment, 0x010c) != saved_segment
-        || memory.read_dos_owned_byte(prior.game_segment, 0xda05) != 4
+        || memory.read_dos_owned_byte(prior.game_segment, 0xda05) != (vga.current_mode==0x13 ? 1 : 4)
         || memory.read_dos_owned_byte(prior.game_segment, 0xda1e) != 8
         || memory.read_dos_owned_byte(prior.game_segment, 0x07d8) != 0) return std::nullopt;
     const auto hash = fingerprint_millennium_dos_secondary_screen(memory, saved_segment, saved_offset);
@@ -542,6 +552,84 @@ restore_millennium_dos_command_queue_screen(std::span<const std::uint8_t> game,
     if (vga.current_mode == 0x13)
         return copy_millennium_dos_mcga_map_screen(memory, {saved_generation,saved_segment,saved_offset}, true);
     return copy_millennium_dos_ega_saved_planes(memory, {saved_segment, saved_offset});
+}
+
+// $7172 restores the normal mouse limits through $0b0c before jumping
+// into the shared map redraw at $af68.
+[[nodiscard]] inline MillenniumDosPostGxSequenceResult resume_millennium_dos_command_queue_map(
+    std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
+    const MillenniumDosPostGxSequenceCheckpoint& prior) {
+    MillenniumDosPostGxSequenceResult out;
+    out.error="Command queue map return lacks its owned callback";
+    if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
+        || !prior.map_navigation || prior.cx!=0x6faa || prior.next_instruction!=0x7175
+        || prior.next_target!=0x0b0c || game.size()!=54391
+        || to_hex(sha256(game))!="427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57")
+        return out;
+    for (const auto& [start,count] : {std::pair{0x7172U,6U},{0x0b0cU,0x2fU},{0xaf68U,0x0cU}})
+        for (unsigned i=0;i<count;++i)
+            if (memory.read_dos_owned_byte(prior.game_segment,static_cast<std::uint16_t>(start+i))
+                != game[start-0x100U+i]) return out;
+    using W=MemoryTransferElementWidth;
+    out.effects={"command-queue-map-bounds-"+std::to_string(memory.revision()),true,{}};
+    for (const auto& [at,value] : {std::pair{0x07e2U,0U},{0x07e4U,0x270U},
+             {0x07e6U,8U},{0x07e8U,0xbcU}})
+        out.effects.effects.push_back({out.effects.effects.size()+1U,
+            {NativeRuntimeAddressSpace::dos_segmented,prior.game_segment,at},W::word,
+            NativeRuntimeByteOrder::little_endian,value});
+    out.checkpoint=prior;
+    out.checkpoint.next_instruction=0xaf6e;
+    out.checkpoint.next_target=0x4e80;
+    out.accepted=true; out.error.clear(); return out;
+}
+
+// $7175 jumps into $af68. The $4e80 caller clears the map area with
+// rectangle $4e76 through video function 7, then calls $ae3a.
+[[nodiscard]] inline MillenniumDosPostGxSequenceResult clear_millennium_dos_mcga_command_queue_map(
+    std::span<const std::uint8_t> game, std::span<const std::uint8_t> driver,
+    const NativeRuntimeMemory& memory, std::uint16_t vs,
+    const MillenniumDosVirtualVgaEonCheckpoint& vga, const MillenniumDosPostGxSequenceCheckpoint& prior) {
+    MillenniumDosPostGxSequenceResult out;
+    out.error="Command map clear requires the owned MCGA rectangle";
+    if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
+        || !prior.map_navigation || prior.cx!=0x6faa || prior.next_instruction!=0xaf6e
+        || prior.next_target!=0x4e80 || !vs || !vga.function_zero_complete || vga.original_bios_observed
+        || vga.current_mode!=0x13 || vga.generation!=prior.generation || game.size()!=54391
+        || driver.size()!=4366 || to_hex(sha256(game))!="427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
+        || to_hex(sha256(driver))!="bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228")
+        return out;
+    const auto byte=[&](std::uint16_t seg,unsigned at) { return memory.read_dos_owned_byte(seg,static_cast<std::uint16_t>(at)); };
+    const auto word=[&](std::uint16_t seg,unsigned at)->std::optional<std::uint16_t> {
+        const auto lo=byte(seg,at), hi=byte(seg,at+1);
+        if (!lo || !hi) return std::nullopt;
+        return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi)<<8U));
+    };
+    const auto cs=prior.game_segment;
+    for (const auto& [start,count] : {std::pair{0xaf68U,0x0cU},{0x4e80U,0x1cU},{0x04d8U,0x17U},
+             {0x0498U,0x20U},{0x0124U,13U}})
+        for (unsigned i=0;i<count;++i) if (byte(cs,start+i)!=game[start-0x100U+i]) return out;
+    for (const auto& [start,count] : {std::pair{0U,0x13U},{0x30cU,0x14U},{0x319U,7U},
+             {0x572U,0xc0U},{0x815U,0x0bU}})
+        for (unsigned i=0;i<count;++i) if (byte(vs,start+i)!=driver[start+i]) return out;
+    if (word(0,0x244)!=0 || word(0,0x246)!=vs || word(cs,0x107)!=0xa000 || byte(cs,0xda05)!=1
+        || byte(cs,0x07d8)!=0 || word(cs,0x4e76)!=33 || word(cs,0x4e78)!=0
+        || word(cs,0x4e7a)!=167 || word(cs,0x4e7c)!=320 || word(cs,0x4e7e)!=0
+        || word(vs,0xa0)!=0 || word(vs,0xa2)!=0xa000 || word(vs,0xa4)!=0
+        || word(vs,0xa6)!=0 || word(vs,0xa8)!=199 || word(vs,0xaa)!=319 || byte(vs,0xaf)!=0)
+        return out;
+    const auto fill=byte(vs,0xb4), state=byte(vs,0xb0);
+    if (!fill || !state) return out;
+    out.effects={"command-map-clear-"+std::to_string(memory.revision()),true,{}};
+    using W=MemoryTransferElementWidth;
+    const auto put=[&](std::uint16_t seg,unsigned at,std::uint8_t value) {
+        out.effects.effects.push_back({out.effects.effects.size()+1U,
+            {NativeRuntimeAddressSpace::dos_segmented,seg,at},W::byte,NativeRuntimeByteOrder::little_endian,value});
+    };
+    put(cs,0x4d7,0); put(cs,0xda02,15); put(cs,0x011e,15);
+    put(vs,0x8d,0); put(vs,0x65b,*state);
+    for (unsigned at=33U*320U;at<200U*320U;++at) put(0xa000,at,*fill);
+    out.checkpoint=prior; out.checkpoint.next_instruction=0xaf71; out.checkpoint.next_target=0xae3a;
+    out.accepted=true; out.error.clear(); return out;
 }
 
 // Render the $70a3 preview only when every visible bank string has an

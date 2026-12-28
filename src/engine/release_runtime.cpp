@@ -16689,6 +16689,34 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             } catch (const std::exception& e) { result.error = e.what(); return result; }
                             result.boundary_reached = true; return result;
                         }
+                        if (process->post_gx_sequence && process->post_gx_sequence->cx==0x6faa
+                            && process->post_gx_sequence->next_instruction==0xaf6e
+                            && process->post_gx_sequence->next_target==0x4e80
+                            && millennium_dos_virtual_vga_eon_compatibility_
+                            && millennium_dos_virtual_vga_eon_compatibility_->checkpoint().current_mode==0x13) {
+                            if (!native_runtime_memory_ || !active_media_ || !millennium_dos_video_driver_eon_compatibility_) {
+                                result.error="Command map clear lacks owned video"; return result;
+                            }
+                            const auto& video=millennium_dos_video_driver_eon_compatibility_->checkpoint();
+                            const auto game=active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto driver=active_media_->borrow("bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228");
+                            if (!game || !driver || video.driver_kind!=MillenniumDosVideoDriverKind::mcga
+                                || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
+                                || !video.eon_owned_vector_installed || video.vector_segment!=video.load_segment) {
+                                result.error="Command map clear lacks admitted MCGA driver"; return result;
+                            }
+                            const auto clear=clear_millennium_dos_mcga_command_queue_map(*game,*driver,
+                                *native_runtime_memory_,video.load_segment,
+                                millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),*process->post_gx_sequence);
+                            if (!clear.accepted) { result.error=clear.error; return result; }
+                            auto memory=*native_runtime_memory_;
+                            const auto applied=memory.apply(clear.effects);
+                            if (!applied.accepted) { result.error=applied.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(clear.checkpoint); }
+                            catch (const std::exception& e) { result.error=e.what(); return result; }
+                            *native_runtime_memory_=std::move(memory);
+                            result.boundary_reached=true; return result;
+                        }
                         if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0xaf6e
                             && process->post_gx_sequence->next_target == 0x4e80) {
                             if (!native_runtime_memory_ || !active_media_ || !millennium_dos_video_driver_eon_compatibility_
@@ -18963,8 +18991,10 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
                             && process->post_gx_sequence->cx == 0x6faa
-                            && process->post_gx_sequence->next_instruction == 0x702f
-                            && process->post_gx_sequence->next_target == 0x0bd7) {
+                            && ((process->post_gx_sequence->next_instruction == 0x702f
+                                    && process->post_gx_sequence->next_target == 0x0bd7)
+                                || (process->post_gx_sequence->next_instruction == 0x7172
+                                    && process->post_gx_sequence->next_target == 0x4bf7))) {
                             if (!native_runtime_memory_ || !active_media_ || !millennium_dos_research_saved_screen_
                                 || !millennium_dos_virtual_vga_eon_compatibility_
                                 || !millennium_dos_video_driver_eon_compatibility_) {
@@ -18985,7 +19015,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             auto memory = *native_runtime_memory_;
                             auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
                             auto cursor = prior;
-                            cursor.next_instruction = 0x76dc; cursor.status_video_segment = 0xa000;
+                            cursor.next_instruction = 0x76dc; cursor.next_target = 0x0bd7;
+                            cursor.status_video_segment = 0xa000;
                             const auto hide = draw_millennium_dos_status_cursor(*game, cursor, memory,
                                 vga.checkpoint(), millennium_dos_mouse_state_);
                             if (!hide.accepted) { result.error = hide.error; return result; }
@@ -19006,13 +19037,35 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             }
                             const auto applied = memory.apply(*restore);
                             if (!applied.accepted) { result.error = applied.error; return result; }
-                            auto next = prior; next.next_instruction = 0x7035; next.next_target = 0x0b76;
+                            auto next = prior;
+                            next.next_instruction = prior.next_instruction==0x7172 ? 0x7175 : 0x7035;
+                            next.next_target = prior.next_instruction==0x7172 ? 0x0b0c : 0x0b76;
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }
                             *native_runtime_memory_ = std::move(memory);
                             *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
                             millennium_dos_research_presentation_.reset();
                             result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->cx==0x6faa
+                            && process->post_gx_sequence->next_instruction==0x7175
+                            && process->post_gx_sequence->next_target==0x0b0c) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error="Command queue map return lacks owned state"; return result;
+                            }
+                            const auto game=active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error="Command queue map return lacks admitted game"; return result; }
+                            auto memory=*native_runtime_memory_;
+                            const auto resumed=resume_millennium_dos_command_queue_map(
+                                *game,memory,*process->post_gx_sequence);
+                            if (!resumed.accepted) { result.error=resumed.error; return result; }
+                            const auto applied=memory.apply(resumed.effects);
+                            if (!applied.accepted) { result.error=applied.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(resumed.checkpoint); }
+                            catch (const std::exception& e) { result.error=e.what(); return result; }
+                            *native_runtime_memory_=std::move(memory);
+                            result.boundary_reached=true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
                             && process->post_gx_sequence->cx == 0x6faa

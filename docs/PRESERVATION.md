@@ -22264,3 +22264,30 @@ Its 320 numeric writes hash to
 43c49c560700fa86d72231d14014b0895b7a4c04da888c7b38915cc1887188c5.
 The projection stops if a counter would underflow or a production sum
 is already nonzero. No active world records are admitted here.
+
+The Millennium MCGA command queue selection at $7172 restores the
+mouse limits through $0b0c and returns to the shared redraw at $af68.
+The $716f window (file offset $706f, length 9) hashes to
+7103d1e5d57c9da43524797de4e45c77cb61b1deb6545d8849539b31408c928f.
+The $0b0c window (offset $0a0c, length $2f) hashes to
+87b405197f3422b496dc7ae95f472a168763003d982529e221bef79f7eafe78e.
+The $af68 window (offset $ae68, length $0c) hashes to
+82d08209d210d02e749d1b8fa4727aeeccf98b507147560593119ab9d52da71c.
+The $4e76 window (offset $4d76, length $26) hashes to
+8872eb336b307e1d24667434215d5fee593dc2d6c4158aca1c6a2c58b888f93c.
+The MCGA.BIN $572 window (offset $572, length $c0) hashes to
+748d320708ca8bc2dba6830f0a4047d4036bd865437e57ac282f74bbf4e442dc.
+The bounded MCGA clear reaches $af71/$ae3a after restoring the
+saved map. Subsequent icon handling remains a separate boundary.
+
+Atari inactive-world steps five and six retain the same inactive records.
+Step five restores the fractional bytes to $80. Step six carries them
+again, subtracts the same eight source coefficients and adds them to
+the existing sums. The source fixture retains its RNG seed. Sorted numeric
+write values hash to
+0043acc4a997844c3f9279936f1d369fc2b81ce5bbea580fe9aa11aaba0de871
+and 7d919d300fb017d20cbe8581735c30f41391b1f7c1460262630e5a25ced61c0e
+respectively. The projection checks the prior sums and counter bounds.
+After 90 VBL ticks the seconds flag at $1885c is set while the
+redraw flag at $1885d is clear. The idle return tests the latter,
+as verified by the $1ad26 source branch.
