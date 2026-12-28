@@ -438,6 +438,12 @@ static void check_millennium_dos_mcga_map_live(
             const auto offset=word(0x010a),segment=word(0x010c);
             assert(offset && segment && *offset<=0x4200);
             const auto memory=runtime.native_runtime_memory_checkpoint(); assert(memory);
+            unsigned driver_segment=0;
+            for(const auto& cell:memory->initialized_bytes)
+                if(cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented && cell.location.segment==0) {
+                    if(cell.location.offset==0x246) driver_segment=(driver_segment&0xff00)|cell.value;
+                    if(cell.location.offset==0x247) driver_segment=(driver_segment&0xff)|(cell.value<<8);
+                }
             std::vector<std::optional<std::uint8_t>> source(0xbe00),saved(0xbe00);
             const auto display=runtime.native_runtime_display_cells(); assert(display);
             for(const auto& cell:*display) {
@@ -454,6 +460,36 @@ static void check_millennium_dos_mcga_map_live(
                     saved[at-*offset]=cell.value;
             }
             assert(std::ranges::all_of(source,[](auto v){return v.has_value();}) && source==saved);
+            std::optional<std::uint8_t> fill;
+            for(const auto& cell:memory->initialized_bytes)
+                if(cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented
+                    && cell.location.segment==driver_segment && cell.location.offset==0xb4) fill=cell.value;
+            assert(fill);
+            drive();
+            const auto drawn=runtime.millennium_dos_native_process_checkpoint();
+            assert(drawn && drawn->post_gx_sequence && drawn->post_gx_sequence->next_instruction==0xbe39
+                && drawn->post_gx_sequence->next_target==0x0666);
+            const auto pixels=runtime.native_runtime_display_cells(); assert(pixels);
+            std::vector<std::optional<std::uint8_t>> screen(64000);
+            for(const auto& cell:*pixels) {
+                const auto& at=cell.location;
+                if(at.address_space!=NativeRuntimeAddressSpace::linear
+                    && at.address_space!=NativeRuntimeAddressSpace::dos_segmented) continue;
+                const auto physical=at.offset+(at.segment ? std::uint64_t(*at.segment)*16U : 0U);
+                if(physical>=0xa0000 && physical<0xafa00) screen[physical-0xa0000]=cell.value;
+            }
+            for(unsigned y=36;y<126;++y) for(unsigned x=4;x<316;++x) {
+                std::optional<std::uint8_t> expected;
+                if(y<40 || y>=122) {
+                    const unsigned pattern=0x4cd9U+(y<40 ? y-36 : 125-y)*12U;
+                    const unsigned col=x-4;
+                    const unsigned index=col<4 ? col : col<306 ? 4+(col-4)%2 : 6+col-306;
+                    expected=bytes[pattern+index];
+                } else if(x<8) expected=bytes[0x4cd1+x-4];
+                else if(x>=312) expected=bytes[0x4cd5+x-312];
+                else expected=fill;
+                assert(expected && screen[y*320+x]==expected);
+            }
             return;
         }
         const auto hour=point_for([&](auto hit){return hit && word(*hit+6)==0x7339;});

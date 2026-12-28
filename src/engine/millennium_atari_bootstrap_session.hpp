@@ -72,6 +72,11 @@ public:
     }
     [[nodiscard]] NativeRuntimeEffectBatch make_post_config_fread_effect_batch(
         std::int32_t returned_bytes, std::string id) const;
+    [[nodiscard]] NativeRuntimeEffectBatch make_second_config_fread_effect_batch(
+        std::string id) const;
+    [[nodiscard]] std::span<const std::uint8_t> second_config_payload() const {
+        return second_config_payload_;
+    }
 
 private:
     MillenniumAtariPrgLoadSession prg_load_;
@@ -94,6 +99,7 @@ private:
     MillenniumAtariFreadMappedConfigPrelude fread_mapped_config_prelude_;
     std::optional<MillenniumAtariReadOnlyGemdosSession> read_only_gemdos_;
     std::vector<std::uint8_t> post_config_payload_;
+    std::vector<std::uint8_t> second_config_payload_;
 };
 
 } // namespace eon

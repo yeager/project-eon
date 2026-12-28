@@ -73,6 +73,30 @@ MillenniumAtariBootstrapSession::MillenniumAtariBootstrapSession(
     }
     post_config_module_entry_ = parse_millennium_atari_post_config_module_entry(
         post_config_payload_);
+
+    const auto* second_config = disk.find("MILL22D.INF");
+    if (!second_config || second_config->directory() || second_config->size != 18428U)
+        throw std::runtime_error("Millennium Atari second config is unavailable");
+    second_config_payload_ = disk.read(*second_config);
+    if (second_config_payload_.size() != 18428U || to_hex(sha256(second_config_payload_))
+        != "de0a95d3e4659a305b3e55b3417a7648127b41866de0a0ca344a81c66979dbc0")
+        throw std::runtime_error("Millennium Atari second config changed");
+}
+
+NativeRuntimeEffectBatch MillenniumAtariBootstrapSession::make_second_config_fread_effect_batch(
+    std::string id) const {
+    if (id.empty() || second_config_payload_.size() != 18428U || to_hex(sha256(second_config_payload_))
+        != "de0a95d3e4659a305b3e55b3417a7648127b41866de0a0ca344a81c66979dbc0")
+        throw std::runtime_error("Unsupported Millennium Atari second config");
+    NativeRuntimeEffectBatch batch{std::move(id), true, {}};
+    batch.effects.reserve(second_config_payload_.size());
+    for (std::size_t index = 0; index < second_config_payload_.size(); ++index) {
+        batch.effects.push_back({index + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, 0x2c24aULL + index},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian,
+            second_config_payload_[index]});
+    }
+    return batch;
 }
 
 NativeRuntimeEffectBatch MillenniumAtariBootstrapSession::make_post_config_fread_effect_batch(

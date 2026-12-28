@@ -16,6 +16,7 @@
 #include "engine/millennium_dos_research_object_map_return.hpp"
 #include "engine/millennium_dos_map_target_screen.hpp"
 #include "engine/millennium_dos_mcga_map_screen.hpp"
+#include "engine/millennium_dos_mcga_bulletin_rectangle.hpp"
 #include "engine/millennium_dos_map_target_return.hpp"
 #include "engine/millennium_dos_target_confirmation.hpp"
 #include "engine/millennium_dos_home_order_redraw.hpp"
@@ -127,6 +128,7 @@
 #include "engine/deuteros_amiga_research_pause_return_eon.hpp"
 #include "engine/millennium_dos_post_voice_file_loader_eon.hpp"
 #include "engine/millennium_atari_post_config_read_policy.hpp"
+#include "engine/millennium_atari_second_config_read_policy.hpp"
 #include "engine/millennium_dos_console_input.hpp"
 #include "engine/millennium_dos_f4_ega_rectangle.hpp"
 #include "engine/millennium_dos_f4_ega_screen_restore.hpp"
@@ -19405,6 +19407,41 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
                             result.boundary_reached = true; return result;
                         }
+                        if (process->post_gx_sequence && process->post_gx_sequence->busy_bulletin_active
+                            && process->post_gx_sequence->next_instruction == 0x4d33
+                            && !process->post_gx_sequence->next_target
+                            && millennium_dos_virtual_vga_eon_compatibility_
+                            && millennium_dos_virtual_vga_eon_compatibility_->checkpoint().current_mode == 0x13) {
+                            if (!native_runtime_memory_ || !active_media_
+                                || !process->startup_allocations_eon_checkpoint
+                                || !millennium_dos_video_driver_eon_compatibility_) {
+                                result.error = "MCGA bulletin drawing lacks owned state"; return result;
+                            }
+                            const auto& sequence = *process->post_gx_sequence;
+                            const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto driver = active_media_->borrow("bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228");
+                            const auto font = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !driver || !font || video.driver_kind != MillenniumDosVideoDriverKind::mcga
+                                || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
+                                || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment
+                                || !text.mode_file_int93_vector_installed_by_eon) {
+                                result.error = "MCGA bulletin drawing lacks admitted drivers"; return result;
+                            }
+                            const auto draw = draw_millennium_dos_mcga_busy_bulletin_rectangle(
+                                *game, sequence, *native_runtime_memory_,
+                                millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),
+                                *driver, video.load_segment, *font, text.mode_file_int93_handler_segment);
+                            if (!draw.accepted) { result.error = draw.error; return result; }
+                            auto memory = *native_runtime_memory_;
+                            const auto applied = memory.apply(draw.effects);
+                            if (!applied.accepted) { result.error = applied.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(draw.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
                         if (process->post_gx_sequence && ((process->post_gx_sequence->next_instruction == 0xba61
                             && process->post_gx_sequence->next_target == 0x4d2c
                             && process->post_gx_sequence->map_function_four)
@@ -36923,7 +36960,22 @@ MillenniumAtariConfigConsumerResult ReleaseRuntimeCoordinator::execute_millenniu
 
 MillenniumAtariConfigConsumerResult ReleaseRuntimeCoordinator::observe_millennium_atari_xbios_selector_38(const MillenniumAtariXbiosSelector38Observation o){if(!session_snapshot_||session_snapshot_->kind!=RuntimeSessionKind::millennium_atari_bootstrap||!millennium_atari_config_consumer_)return{false,"Selector 38 requires active Millennium Atari consumer"};auto next=*millennium_atari_config_consumer_;auto result=next.observe_xbios_selector_38(o);if(result.accepted)*millennium_atari_config_consumer_=std::move(next);return result;}
 
-MillenniumAtariConfigConsumerResult ReleaseRuntimeCoordinator::execute_millennium_atari_jsr_2aa0c(){if(!session_snapshot_||session_snapshot_->kind!=RuntimeSessionKind::millennium_atari_bootstrap||!millennium_atari_config_consumer_)return{false,"JSR $2aa0c requires active Millennium Atari consumer"};auto next=*millennium_atari_config_consumer_;auto result=next.execute_jsr_2aa0c();if(result.accepted)*millennium_atari_config_consumer_=std::move(next);return result;}
+MillenniumAtariConfigConsumerResult ReleaseRuntimeCoordinator::execute_millennium_atari_jsr_2aa0c() {
+    if (!session_snapshot_ || session_snapshot_->kind != RuntimeSessionKind::millennium_atari_bootstrap
+        || !millennium_atari_config_consumer_ || !millennium_atari_ || !native_runtime_memory_)
+        return {false, "JSR $2aa0c requires active Millennium Atari consumer"};
+    auto next = *millennium_atari_config_consumer_;
+    const auto result = next.execute_jsr_2aa0c();
+    if (!result.accepted) return result;
+    if (next.checkpoint().game_init_second_config_open) {
+        auto memory = *native_runtime_memory_;
+        const auto read = advance_millennium_atari_second_config_read(*millennium_atari_, next, memory);
+        if (!read.accepted) return read;
+        *native_runtime_memory_ = std::move(memory);
+    }
+    *millennium_atari_config_consumer_ = std::move(next);
+    return {true, {}};
+}
 MillenniumAtariConfigConsumerResult ReleaseRuntimeCoordinator::observe_millennium_atari_gemdos_selector_61(const MillenniumAtariGemdosSelector61Observation o){if(!session_snapshot_||session_snapshot_->kind!=RuntimeSessionKind::millennium_atari_bootstrap||!millennium_atari_config_consumer_||!native_runtime_memory_)return{false,"GEMDOS selector 61 requires active Millennium Atari consumer"};auto next=*millennium_atari_config_consumer_;auto result=next.observe_gemdos_selector_61(o);if(!result.accepted)return result;auto memory=*native_runtime_memory_;auto applied=memory.apply(next.make_gemdos_selector_61_effect_batch("millennium-atari-gemdos-61-"+std::to_string(o.sequence)));if(!applied.accepted)return{false,applied.error};*millennium_atari_config_consumer_=std::move(next);*native_runtime_memory_=std::move(memory);return{true,{}};}
 MillenniumAtariConfigConsumerResult ReleaseRuntimeCoordinator::execute_millennium_atari_jsr_2a5c2(){if(!session_snapshot_||session_snapshot_->kind!=RuntimeSessionKind::millennium_atari_bootstrap||!millennium_atari_config_consumer_)return{false,"JSR $2a5c2 requires active Millennium Atari consumer"};auto next=*millennium_atari_config_consumer_;auto result=next.execute_jsr_2a5c2();if(result.accepted)*millennium_atari_config_consumer_=std::move(next);return result;}
 MillenniumAtariConfigConsumerResult ReleaseRuntimeCoordinator::observe_millennium_atari_gemdos_selector_63(const MillenniumAtariGemdosSelector63Observation o){if(!session_snapshot_||session_snapshot_->kind!=RuntimeSessionKind::millennium_atari_bootstrap||!millennium_atari_config_consumer_)return{false,"GEMDOS selector 63 requires active Millennium Atari consumer"};auto next=*millennium_atari_config_consumer_;auto result=next.observe_gemdos_selector_63(o);if(result.accepted)*millennium_atari_config_consumer_=std::move(next);return result;}

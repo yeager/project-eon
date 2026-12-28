@@ -21463,9 +21463,31 @@ $12ff. Project completion remains unverified in this profile.
 - 2200AD.EXE runtime [$d515,$d53b), file [$d415,$d43b), SHA-256 `2581fe2e9c4fa34b6a36dbbffbf5269d29977dae46d3cc3bfe66964398faa7ce`.
 - 2200AD.EXE runtime [$774d,$7755), file [$764d,$7655), SHA-256 `775c6fb08fb00a2aee37c6428488ca768144b6ca286174fc01e81e635f018d47`.
 
+The MCGA completion bulletin saves the linear aperture and draws its
+bounded rectangle. The live test compares the saved aperture and each
+rectangle pixel. Text drawing and the later restore remain separate gates.
+
+- 2200AD.EXE runtime [$4cd1,$4e16), file [$4bd1,$4d16), SHA-256 `8e440fe71c7fe61bca010403c5ddafed0502fa593b28816151c4987833c2511b`.
+- 2200AD.EXE runtime [$4d33,$4e17), file [$4c33,$4d17), SHA-256 `78b59d7232fe15a1a37ea08e9cf937e9fd13ebe6be137f877e0c60b21d226d05`.
+- MCGA.BIN file [$0572,$0632), SHA-256 `748d320708ca8bc2dba6830f0a4047d4036bd865437e57ac282f74bbf4e442dc`.
+
 - Title stage [$3161c,$31656), SHA-256 4adf8ad3d8a5d2f881d21872dd5e00bfa6888e18ba42b70af8ce890f679a43e4.
 - Title stage [$1c3b8,$1c3c1), SHA-256 894a89c4e264ae82aac4e706c202fd47891052fee7841f14409cf4986dc5d0d2.
 - Title stage [$20e18,$20e6a), SHA-256 6de68afbef20846f036e9a3a886a275306820fa0c4081fdba060f7d1499a8992.
 - Title stage [$34076,$340f8), SHA-256 177573172b2220671ef61ef8ddfed6d5324f9086584e04f6d7316041e97c0dc9.
 - Title stage [$34128,$34232), SHA-256 4c0401a6cf575946357228b89dacbe85d5f1c0f6bf2d1011d440f02293cfe086.
 - Title stage [$36858,$3697a), SHA-256 7cf2b5e7bf70c540fe604eb04d87e80014397bad2243484259099b491272aaf0.
+### Millennium Atari ST second configuration read
+
+The Equinox caller at $2aa0c uses the filename at $2a634 and the
+GEMDOS helper at $2a5aa. The second call requests $7d42 bytes at
+$2c24a. Eon supplies only the immutable MILL22D.INF bytes from the
+hash-verified disk, with a private compatibility handle. The source is
+18428 bytes, SHA-256 `de0a95d3e4659a305b3e55b3417a7648127b41866de0a0ca344a81c66979dbc0`.
+The resident filename, helper and caller are checked before the service
+advances through open, read and close. These service results are Eon policy
+and do not establish original TOS execution or later game input.
+
+- $2a634/12 SHA-256 `75325f4d2d8631e52f548dd60f3221ff9eb140a0c013c2ab7306131a1859ef43`.
+- $2a5aa/68 SHA-256 `a5b07aba3ae42fbba09508be482d9396e584480d5e0786fccece0f765545e056`.
+- $2aa0c/44 SHA-256 `eb3e58905d7b83fb818bb01402e12cae5391d997067d00e317996c48054df440`.

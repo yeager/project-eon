@@ -16399,6 +16399,36 @@ int main(int argc, char** argv) {
     assert(atari_config.sha256 == "74d7d630779fd811aedcdbe31b14e54198eb9ffd673df512dd70b6165c4a37b6");
     const eon::MillenniumAtariBootstrapSession atari_session(
         atari_disk, atari_disk.read(*atari_executable));
+    {
+        const auto* entry = atari_disk.find("MILL22D.INF");
+        assert(entry && !entry->directory() && entry->size == 18428);
+        const auto source = atari_disk.read(*entry);
+        assert(eon::to_hex(eon::sha256(source))
+            == "de0a95d3e4659a305b3e55b3417a7648127b41866de0a0ca344a81c66979dbc0");
+        eon::NativeRuntimeMemory memory;
+        const auto batch = atari_session.make_second_config_fread_effect_batch("atari-second-config-test");
+        assert(batch.effects.size() == source.size());
+        assert(memory.apply(batch).accepted);
+        const auto loaded = memory.read_linear_range(0x2c24a, source.size());
+        assert(loaded && *loaded == source);
+        assert(memory.apply(atari_session.read_only_gemdos().make_fread_effect_batch(
+            "atari-first-config-test")).accepted);
+        const auto check_resident = [&memory](std::uint32_t address, std::size_t count,
+                                          const char* hash) {
+            const auto bytes = memory.read_linear_range(address, count);
+            assert(bytes && eon::to_hex(eon::sha256(*bytes)) == hash);
+        };
+        check_resident(0x2a634, 12, "75325f4d2d8631e52f548dd60f3221ff9eb140a0c013c2ab7306131a1859ef43");
+        check_resident(0x2a5aa, 0x44, "a5b07aba3ae42fbba09508be482d9396e584480d5e0786fccece0f765545e056");
+        check_resident(0x2aa0c, 0x2c, "eb3e58905d7b83fb818bb01402e12cae5391d997067d00e317996c48054df440");
+        bool rejected = false;
+        try {
+            static_cast<void>(atari_session.make_second_config_fread_effect_batch(""));
+        } catch (const std::runtime_error&) {
+            rejected = true;
+        }
+        assert(rejected);
+    }
     assert(atari_session.native_prg_image().materialized_image_sha256
         == "92eac35edb2b5db721dd5353cfc3260dfb5fb4120026b76788659aaa342f887c");
     assert(atari_session.native_prg_image().image.size() == 130392
