@@ -642,6 +642,17 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                 || viewport->native_earth_city_input_gate->boundary
                     != DeuterosAmigaEarthCityInputBoundary::waiting_for_release)
                 throw std::runtime_error("Earth shuttle viewport: " + viewport_tick.error);
+            const auto viewport_surface = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
+            if (!viewport_surface) throw std::runtime_error("Earth shuttle viewport surface unavailable");
+            for (unsigned slot = 0; slot < 4; ++slot) {
+                const bool occupied = word_at(0x19e0aU + slot * 2U) != 0;
+                const unsigned y = 68U + slot * 28U - (occupied ? 8U : 0U);
+                const auto label = occupied ? "Hantverkare" : "Ledig";
+                if (!std::ranges::any_of(viewport_surface->text_overlays, [&](const auto& cell) {
+                        return cell.utf8 == label && cell.x == 80 && cell.y == y;
+                    }))
+                    throw std::runtime_error("Earth shuttle viewport bay localization differs");
+            }
             send(Kind::mouse_button_up, 80, 16);
             send(Kind::mouse_motion, 32, 24);
             const auto time = heap_deuteros_amiga_checkpoint(host);

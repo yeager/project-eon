@@ -156,6 +156,101 @@ public:
         return true;
     }
 
+    // $1a4f8 evaluates the unchanged position and calls $18bfc. For the
+    // observed Earth state, $18c28 writes a name and a city label,
+    // then $1a506 waits for release. No simulation step is inferred here.
+    [[nodiscard]] static std::optional<std::vector<AtariStartupTextByteWrite>>
+    earth_status(AtariReloadRam& ram) {
+        if (ram.callback_pending_ || ram.selection_<1 || ram.selection_>3
+            || !value(ram,0x13e86,1,1) || !value(ram,0x17fce,2,1)
+            || !value(ram,0x17fc2,2,74) || !ram.read(0x17fc8,2)
+            || ram.word(0x17fc8)<7 || ram.word(0x17fc8)>191) return std::nullopt;
+        auto next=ram;
+        const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
+            if (a>next.bytes_.size() || n>next.bytes_.size()-a
+                || to_hex(sha256(std::span(next.bytes_).subspan(a,n)))!=hash) return false;
+            std::fill_n(next.owned_.begin()+a,n,1);
+            return true;
+        };
+        // The observed initial values are zero. Admit untouched source bytes
+        // only when the ownership map has no value for the corresponding word.
+        constexpr const char* zero4="df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119";
+        constexpr const char* zero2="96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7";
+        for (const auto a:{0x13e88U,0x13e8cU,0x11d48U})
+            if ((!next.read(a,4) && !admit(a,4,zero4)) || !value(next,a,4,0)) return std::nullopt;
+        if ((!next.read(0x11d1a,2) && !admit(0x11d1a,2,zero2))
+            || !value(next,0x11d1a,2,0)) return std::nullopt;
+        constexpr std::uint32_t status[]={0x150fa,0x151d3,0x151dd};
+        constexpr const char* status_hash[]={
+            "6cb22947841f7537b41626a25b658edeabe09b6b45f93d979618e26fde0703ca",
+            "228a149717d15b9c5268e6e406df40be0b33afd01b110c277605e4012ab73365",
+            "5b97db183b2dfa51fcd962bd163999992245cd82fbaa7f94a179042c7f1e8e0b"};
+        constexpr const char* compressed_hash[]={
+            "8308a5bb1dac3bffdaa5a9e6e016ee3f2d654c7acbdc7c272e8f831dc1f14414",
+            "053a6811b92df04a513739c790cc5f966b8df1680d922a55189844981d5a966b",
+            "d076d306efad567d0baa0a10255540060de10aca0185aaf40d122e82dd764bf8"};
+        constexpr const char* suffix_hash[]={
+            "28dbc2bd2883ea22ccc8fddbb1d4bc78f8354230f395c862911eb0fd579b3787",
+            "24e081b794a6ad3c5fbdeecce8c8960e2951e70c38e2cf25276099b3fcbfb4ad",
+            "73826acaee502a6055e33bf627d8655480852dfe98198bac26328f2afb31eaaf"};
+        constexpr std::uint32_t city[]={0x1569f,0x1578e,0x157c5};
+        constexpr const char* city_hash[]={
+            "3f3679ccda1cc3bf0d12c878aa3493d3b5dffdfe2367b94de8a7b078f404a492",
+            "74560f207fddc6711b190181c17a6483147c501dd3fe9ac3c3341ed897018d86",
+            "e6133aa193063a86652004819c61e8b99baa8659b9ee36738e23b9ff7c293180"};
+        const auto i=next.selection_-1;
+        if (!admit(0x18bfc,0xe4,"e12aca96891e0b38379be5d61b52d272b081e6e53f0d6c8e024fc3e4e6575df1")
+            || !admit(0x1a4f8,0x20,"8c8fe7c7d0f702620e4ca4440f971795ff9ef1b2a4449dfeafb5700526a460e5")
+            || !admit(status[i],0x80,status_hash[i])
+            || !admit(0x16a24,0x80,compressed_hash[i])
+            || !admit(0x1481b,0x80,suffix_hash[i])
+            || !admit(city[i],0x80,city_hash[i])) return std::nullopt;
+        next.longword(0x13e88,0x80000000); next.longword(0x13e8c,0xf1);
+        std::vector<AtariStartupTextByteWrite> writes;
+        for (unsigned step=0;step<4;++step) {
+            const auto text=step==1
+                ? AtariStartupTextCommandProjection::compressed(next.bytes_,next.owned_,0,next.selection_)
+                : AtariStartupTextCommandProjection::string(next.bytes_,next.owned_,
+                    step==0 ? 0xac : step==2 ? 2 : 0xf1,next.selection_);
+            if (!text) return std::nullopt;
+            for (const auto& w:text->writes) {
+                next.store(w.address,std::span(&w.value,1));
+                writes.push_back(w);
+            }
+            next.longword(0x178dc,text->cursor); next.longword(0x178e0,text->line_start);
+            next.longword(0x178d4,text->foreground); next.longword(0x178d8,text->background);
+            const std::array<std::uint8_t,1> zero{0}; next.store(0x178f4,zero);
+        }
+        ram=std::move(next);
+        return writes;
+    }
+
+    // $16e78 waits for both buttons. In the observed left-release path
+    // $1858e leaves the already drawn cursor in place and $1a55e evaluates
+    // the inactive sidebar entry before returning to the foreground loop.
+    [[nodiscard]] static bool release_earth_status(AtariReloadRam& ram) {
+        if (ram.callback_pending_ || !value(ram,0x17fce,2,1)
+            || !value(ram,0x17fc2,2,74) || !value(ram,0x17fc8,2,96)
+            || !value(ram,0x17fd3,1,1) || !value(ram,0x17fd4,1,0)
+            || !value(ram,0x1a3f6,4,26)) return false;
+        auto next=ram;
+        const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
+            if (a>next.bytes_.size() || n>next.bytes_.size()-a
+                || to_hex(sha256(std::span(next.bytes_).subspan(a,n)))!=hash) return false;
+            std::fill_n(next.owned_.begin()+a,n,1);
+            return true;
+        };
+        if (!admit(0x16e78,0xe,"e1fa9f96332437bf74f76f9d28bb740a5509b4f7e44dc6210c181c15c4ba4344")
+            || !admit(0x1a51a,0x44,"985ba5880247d943fa02d4d93da147666f53f7347842c22295581ad07033dea8"))
+            return false;
+        next.word_at(0x17fce,0);
+        next.startup_foreground_services_projected_=false;
+        next.startup_foreground_idle_poll_projected_=false;
+        if (!AtariStartupMapToCursorProjection::project_foreground_idle_services(next)) return false;
+        ram=std::move(next);
+        return true;
+    }
+
 private:
     static bool value(const AtariReloadRam& ram,std::uint32_t a,unsigned n,std::uint32_t expected) {
         if (!ram.read(a,n)) return false;

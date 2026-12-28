@@ -7582,12 +7582,12 @@ static int test_millennium_dos_ega_map_start(const std::filesystem::path& root) 
 }
 
 int test_millennium_dos_title_runtime(const std::filesystem::path& root) {
-    if (std::getenv("EON_TEST_MCGA_MAP_LIVE") || std::getenv("EON_TEST_MCGA_MOON_DAC")
+    if (std::getenv("EON_TEST_MCGA_MAP_LIVE") || std::getenv("EON_TEST_MCGA_INDUSTRY_PANEL") || std::getenv("EON_TEST_MCGA_MOON_DAC")
         || std::getenv("EON_TEST_MCGA_RESEARCH_RETURN") || std::getenv("EON_TEST_MCGA_FILE_PANEL_RETRACE")
         || std::getenv("EON_TEST_MCGA_FILE_PANEL_SCREEN") || std::getenv("EON_TEST_MCGA_FILE_PANEL_LIST")
         || std::getenv("EON_TEST_MCGA_FILE_PANEL_SELECTION")) {
         check_millennium_dos_mcga_map_live(root, std::getenv("EON_TEST_MCGA_MOON_DAC") != nullptr,
-            std::getenv("EON_TEST_MCGA_RESEARCH_RETURN") != nullptr
+            std::getenv("EON_TEST_MCGA_INDUSTRY_PANEL") != nullptr || std::getenv("EON_TEST_MCGA_RESEARCH_RETURN") != nullptr
                 || std::getenv("EON_TEST_MCGA_FILE_PANEL_RETRACE") != nullptr
                 || std::getenv("EON_TEST_MCGA_FILE_PANEL_SCREEN") != nullptr
                 || std::getenv("EON_TEST_MCGA_FILE_PANEL_LIST") != nullptr

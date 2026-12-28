@@ -22096,6 +22096,17 @@ $75ac/$75ae from $7410/$740f and redraws through $760f. The test
 then checks a real hover on File. A separate live Yes test follows $74fc
 through $7504/$0b0c to $d413 and verifies the restored mouse bounds.
 The teardown calls and DOS termination after $d413 remain unimplemented.
+The MCGA Industry selection at $7521 also admits the $4d2c screen save
+and $4ade frame draw through $7534. The live test checks the saved aperture
+and the visible frame. Text, numeric fields, input and return remain
+separate boundaries.
+The 2200AD.EXE windows $7421/$7521/$0d, $49de/$4ade/$0c,
+$4c2c/$4d2c/$0a, $4c33/$4d33/$e4 and $7434/$7534/$16 have SHA-256
+`4eb6855ae394d9b20c73445af0a8e514e034a42fcebb6f90df14e6d71b29baae`,
+`e344e811ba415d5a7cf38910ec287a389ac569370760e9de7e4958c98d444ec7`,
+`31a3eb6339cacdc0869c5508976f248710eb70b44855d12509c008034dc61f90`,
+`78b59d7232fe15a1a37ea08e9cf937e9fd13ebe6be137f877e0c60b21d226d05`
+and `7e4eb21408c8f08931566562ef1a9fcfb354ddb4f0cdb826969188a0c437863f`.
 The source windows $74cd/$73cd/$17, $74e4/$73e4/$18 and
 $75f3/$74f3/$0b have SHA-256
 `323e1a4e397abe04ae2599cf568c5a101e611b00ff3a036380cb90d5e7392a7d`,
@@ -22159,3 +22170,27 @@ The source CPU check in tools/verify_deuteros_atari_sidebar_modal.py
 uses the original disk for all three languages. The 192-byte cleared
 selection footprint has SHA-256
 80671d880e162559c3c05515c1a24ade7b75808ad4c808a68242799f3dbef967.
+
+At $1a4f8 the observed Earth state calls $18bfc/$18c28 and waits
+for left release at $16e78. The $18bfc/$e4 and $1a4f8/$20 source
+windows have SHA-256 e12aca96891e0b38379be5d61b52d272b081e6e53f0d6c8e024fc3e4e6575df1
+and 8c8fe7c7d0f702620e4ca4440f971795ff9ef1b2a4449dfeafb5700526a460e5.
+The source writes 576 distinct screen bytes. Sorted by address, their
+final values hash to f48abf6268a03de0dca95102d2898ad50e6242f860b371692dbb27d0ac8d0451,
+ddda8b9afd127ea04e9cfa1ff7355b78401a88af4f314af958d0b91353f69b36
+and 60c5fd5e8aa8c8add507eba23fc2db776d96c3e53913853b8379a7a0248a566c
+for English, French and German. The compressed name at $16a24 and
+the city suffix selected by string $f1 are mapped to literal source
+anchors in the same disk. The subsequent release is described below.
+Simulation remains a separate boundary.
+At $16e78 both mouse buttons must be released. In the observed
+position, $1858e leaves the cursor drawn and $1a55e/$1a680 selects
+the inactive sidebar entry before returning through $1a5f6.
+The $1a680/$76 window has SHA-256
+688593a4d4ff7514e7107c1ae4d82f670f13d0d76c9097a6ce77519131f04d4c.
+The source writes 960 distinct screen bytes on this return. Their
+sorted final values hash to
+3dc463a76fc170607c07b104c3cb531362ce7d6e10c1a34e0c0f370aeae08ce8
+in all three languages. The foreground can subsequently receive
+new mouse input. Other positions and simulation actions remain bounded
+by their own source projections.

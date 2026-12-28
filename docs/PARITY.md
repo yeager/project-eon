@@ -162,8 +162,10 @@ until its stock count increases. The same live test then orders Shuttle Drive
 Unit and advances Time until its stock increases while retaining the Chassis
 count. It completes Orbital Factory Section, returns the production team,
 and selects New Shuttle in personnel. The owned state consumes one chassis,
-initializes the first shuttle slot and unlocks its map control. The next
-shuttle redraw and SpaceDock assembly remain unverified.
+initializes the first shuttle slot and unlocks its map control. The bounded
+shuttle return redraws the Earth viewport and accepts a subsequent Time hover
+in the English live test. The viewport admits English and German; French
+shuttle input and SpaceDock assembly remain unverified.
 The live title VBL path admits a source-bound clock prefix and its mode
 dispatch when its prerequisites hold. The mode-15 countdown can advance
 to the next service boundary. Full time advancement and subsequent

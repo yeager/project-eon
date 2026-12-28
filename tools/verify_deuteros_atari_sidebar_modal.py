@@ -1,7 +1,7 @@
 """Verify the bounded initial Atari sidebar modal with original media."""
 import argparse
 import hashlib,zipfile
-from unicorn import Uc,UC_ARCH_M68K,UC_MODE_BIG_ENDIAN,UC_HOOK_CODE
+from unicorn import Uc,UC_ARCH_M68K,UC_MODE_BIG_ENDIAN,UC_HOOK_CODE,UC_HOOK_MEM_WRITE
 from unicorn.m68k_const import *
 from verify_deuteros_atari_vbl_prefix import intro_from_archive
 
@@ -27,7 +27,11 @@ for lang in range(3):
     c.reg_write(UC_M68K_REG_SR,0x2700)
     c.reg_write(UC_M68K_REG_A7,0x79ffc)
     c.reg_write(UC_M68K_REG_D0,0x153)
-    stop=[0]; trace=[]
+    stop=[0]; trace=[]; writes=set()
+    def write_hook(_m,_kind,address,size,_value,_data):
+        if stop[0] in (5,6) and 0x71100<=address<0x78e00:
+            writes.update(range(address,address+size))
+    c.hook_add(UC_HOOK_MEM_WRITE,write_hook)
     def hook(m,a,_size,_data):
         if a==0x17b90: m.reg_write(UC_M68K_REG_PC,0x17b9a)
         elif a==0x17b86: m.reg_write(UC_M68K_REG_PC,0x17b8c)
@@ -40,7 +44,7 @@ for lang in range(3):
             if a in (0x1c10c,0x1c188): m.mem_write(0x17fce,bytes(2))
             if ((stop[0]==1 and a==0x1c110) or (stop[0]==2 and a==0x1c12a)
                 or (stop[0]==3 and a==0x18342) or (stop[0]==4 and a==0x1a4f8)
-                or a==0x16e78): m.emu_stop()
+                or (stop[0]==5 and a==0x16e78)): m.emu_stop()
     c.hook_add(UC_HOOK_CODE,hook)
     c.emu_start(0x17b30,0x90000,count=3000000)
     assert c.reg_read(UC_M68K_REG_PC)==0x90000
@@ -88,4 +92,20 @@ for lang in range(3):
     assert c.reg_read(UC_M68K_REG_PC)==0x1a4f8
     assert (get(0x17fc2,2),get(0x17fc8,2),get(0x17fce,2))==(74,96,1)
     assert (get(0x17fe4,1),get(0x17fe6,2),get(0x17fd0,2))==(255,2,50)
+    stop[0]=5; trace.clear()
+    c.emu_start(0x1a4f8,0x90000,count=1000000)
+    assert c.reg_read(UC_M68K_REG_PC)==0x16e78
+    assert (get(0x13e88,4),get(0x13e8c,4))==(0x80000000,0xf1)
+    hashes=("f48abf6268a03de0dca95102d2898ad50e6242f860b371692dbb27d0ac8d0451",
+        "ddda8b9afd127ea04e9cfa1ff7355b78401a88af4f314af958d0b91353f69b36",
+        "60c5fd5e8aa8c8add507eba23fc2db776d96c3e53913853b8379a7a0248a566c")
+    assert len(writes)==576
+    assert hashlib.sha256(bytes(c.mem_read(a,1)[0] for a in sorted(writes))).hexdigest()==hashes[lang]
+    writes.clear(); stop[0]=6; put(0x17fce,0,2)
+    c.emu_start(0x16e78,0x90000,count=100000)
+    assert c.reg_read(UC_M68K_REG_PC)==0x90000
+    assert (get(0x1a3f6,4),get(0x1a402,2),get(0x1a404,2))==(0,0,1)
+    assert len(writes)==960
+    assert hashlib.sha256(bytes(c.mem_read(a,1)[0] for a in sorted(writes))).hexdigest()==(
+        "3dc463a76fc170607c07b104c3cb531362ce7d6e10c1a34e0c0f370aeae08ce8")
     print("Verified sidebar modal for language",lang+1)

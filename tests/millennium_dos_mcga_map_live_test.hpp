@@ -226,6 +226,60 @@ static void check_millennium_dos_mcga_map_live(
             }
             throw std::runtime_error("MCGA click did not reach caller");
         };
+        if (std::getenv("EON_TEST_MCGA_INDUSTRY_PANEL")) {
+            std::optional<MillenniumDosMouseState> point;
+            unsigned action=0;
+            for(unsigned y=8;y<188 && !point;++y) for(unsigned x=0;x<80 && !point;++x) {
+                if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                    || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
+                if(hit!=rects.end() && word(*hit+6)==0x7521) {
+                    point=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
+                    action=bytes[*hit+4].value_or(0);
+                }
+            }
+            if(!point || !action) throw std::runtime_error("MCGA industry input is unreachable");
+            hover(*point,action);
+            point->buttons=1; runtime.set_millennium_dos_mouse_state(*point);
+            bool selected=false, saved=false, drawn=false;
+            std::vector<std::optional<std::uint8_t>> before(0xbe00);
+            for(unsigned i=0;i<8192 && !drawn;++i) {
+                drive();
+                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                if(!c || !c->post_gx_sequence) continue;
+                const auto& q=*c->post_gx_sequence;
+                if(!selected && q.next_instruction==0x76e8 && q.next_target==0x7521) {
+                    selected=true; point->buttons=0; runtime.set_millennium_dos_mouse_state(*point);
+                }
+                if(selected && q.next_instruction==0x752e && q.next_target==0x4d2c) {
+                    const auto m=runtime.native_runtime_memory_checkpoint(); assert(m);
+                    for(const auto& cell:m->initialized_bytes)
+                        if(cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented
+                            && cell.location.segment==0xa000 && cell.location.offset>=0x2d00
+                            && cell.location.offset<0xeb00) before[cell.location.offset-0x2d00]=cell.value;
+                    saved=true;
+                }
+                drawn=saved && q.next_instruction==0x7534 && q.next_target==0x073c;
+            }
+            if(!drawn) throw std::runtime_error("MCGA industry rectangle did not return");
+            refresh();
+            const auto offset=word(0x10a), segment=word(0x10c);
+            const auto m=runtime.native_runtime_memory_checkpoint(); assert(m);
+            if(!offset || !segment || *offset>0x4200) throw std::runtime_error("MCGA industry buffer detached");
+            std::vector<std::optional<std::uint8_t>> buffer(0xbe00);
+            bool changed=false;
+            for(const auto& cell:m->initialized_bytes) {
+                const auto& loc=cell.location;
+                if(loc.address_space!=NativeRuntimeAddressSpace::dos_segmented) continue;
+                if(loc.segment==*segment && loc.offset>=*offset && loc.offset<*offset+0xbe00)
+                    buffer[loc.offset-*offset]=cell.value;
+                if(loc.segment==0xa000 && loc.offset>=0x2d00 && loc.offset<0xeb00
+                    && before[loc.offset-0x2d00] && *before[loc.offset-0x2d00]!=cell.value) changed=true;
+            }
+            if(!changed || buffer!=before || std::ranges::any_of(before,[](const auto& v){return !v;}))
+                throw std::runtime_error("MCGA industry screen copy or rectangle differs");
+            return; // Text positioning at $7534 remains a separate service.
+        }
         if (std::getenv("EON_TEST_MCGA_FILE_PANEL_RETRACE") || std::getenv("EON_TEST_MCGA_FILE_PANEL_SCREEN")
             || std::getenv("EON_TEST_MCGA_FILE_PANEL_LIST") || std::getenv("EON_TEST_MCGA_FILE_PANEL_SELECTION")) {
             std::optional<MillenniumDosMouseState> file;

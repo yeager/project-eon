@@ -12,7 +12,7 @@ struct DeuterosAmigaModeSixPanelEon {
     std::uint32_t stop_before_address = 0, installed_map = 0;
     // Source identities for presentation localization. Each is a text table index.
     std::array<std::uint16_t, 4> bay_labels{};
-    bool german = false;
+    bool german = false, shuttle_viewport = false;
 };
 
 // $31cbc draws into the 56-byte-stride work area, then $2d53c copies

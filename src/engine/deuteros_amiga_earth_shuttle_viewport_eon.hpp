@@ -256,7 +256,8 @@ advance_deuteros_amiga_earth_shuttle_viewport(std::uint64_t generation, std::uin
     if (!applied.accepted) return fail(applied.error);
     out.generation = generation; out.selection_sequence = sequence; out.host_event_count = event;
     out.stop_before_address = 0x326c6; out.installed_map = 0x21692;
-    out.bay_labels = bay_labels; out.german = de; out.accepted = out.eon_rendered = true;
+    out.bay_labels = bay_labels; out.german = de; out.shuttle_viewport = true;
+    out.accepted = out.eon_rendered = true;
     memory = std::move(next);
     return out;
 }

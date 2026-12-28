@@ -24,6 +24,7 @@ namespace eon {
 class AtariStartupTestClock {
 public:
     static void set(AtariReloadRam& ram,std::uint32_t clock) { ram.longword(0x18850,clock); }
+    static void source_mouse_timer(AtariReloadRam& ram) { ram.word_at(0x17fd0,50); }
     static std::string hash(const AtariReloadRam& ram,unsigned start,unsigned end) {
         return to_hex(sha256(std::span(ram.bytes_).subspan(start,end-start)));
     }
@@ -439,9 +440,37 @@ int main(int argc,char** argv) {
                     }
                 assert(eon::to_hex(eon::sha256(highlight))==
                     "a5d3c8ce976f25a2eb4d4324a28963d6b59c5490959b3f0ceea6dd6f861c364f");
+                eon::AtariStartupTestClock::source_mouse_timer(modal);
                 assert(eon::AtariStartupSidebarModalProjection::stationary_mouse(modal));
                 const auto mouse_x=modal.read(0x17fc2,2),mouse_y=modal.read(0x17fc8,2);
                 assert(mouse_x && (*mouse_x)[1]==74 && mouse_y && (*mouse_y)[1]==96);
+                const auto status=eon::AtariStartupSidebarModalProjection::earth_status(modal);
+                assert(status);
+                std::vector<std::uint8_t> touched(32000);
+                for (const auto& w:*status) {
+                    assert(w.address>=0x71100 && w.address<0x78e00);
+                    touched[w.address-0x71100]=1;
+                }
+                std::vector<std::uint8_t> final;
+                for (unsigned i=0;i<touched.size();++i) if (touched[i]) {
+                    const auto byte=modal.read(0x71100+i,1);
+                    assert(byte); final.push_back((*byte)[0]);
+                }
+                constexpr const char* status_hashes[]={
+                    "f48abf6268a03de0dca95102d2898ad50e6242f860b371692dbb27d0ac8d0451",
+                    "ddda8b9afd127ea04e9cfa1ff7355b78401a88af4f314af958d0b91353f69b36",
+                    "60c5fd5e8aa8c8add507eba23fc2db776d96c3e53913853b8379a7a0248a566c"};
+                assert(final.size()==576 && eon::to_hex(eon::sha256(final))==status_hashes[selection-1]);
+                assert(!eon::AtariStartupSidebarModalProjection::earth_status(modal));
+                assert(eon::AtariStartupSidebarModalProjection::release_earth_status(modal));
+                assert(!eon::AtariStartupSidebarModalProjection::release_earth_status(modal));
+                final.clear();
+                for(unsigned row=4;row<12;++row) for(unsigned col=0;col<120;++col) {
+                        const auto byte=modal.read(0x71100+row*160+col,1);
+                        assert(byte); final.push_back((*byte)[0]);
+                }
+                assert(final.size()==960 && eon::to_hex(eon::sha256(final))==
+                    "3dc463a76fc170607c07b104c3cb531362ce7d6e10c1a34e0c0f370aeae08ce8");
                 assert(!eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(wired,true));
                 auto moved=wired;
                 const auto old_save=moved.read(0x183f8,256);

@@ -110,11 +110,17 @@ decision reaches suspension without creating an object. Live allocation
 and complete campaigns remain unverified.
 
 The MCGA completed-Research list now accepts a mouse selection and restores
-the screen before writing the selected index. The Atari Millennium bootstrap
+the screen before writing the selected index. MCGA file confirmation tests
+cover No returning to the map and Yes reaching the DOS exit boundary with
+restored mouse bounds. Exit teardown remains unimplemented.
+The Atari Millennium bootstrap
 also presents its decoded frame with source-bound palette passes under an Eon
 display-timing policy. Deuteros shuttle-view labels have source-verified
 localization entries. The English Earth City New Shuttle path now returns to
 the interactive Earth City map and accepts Time input in a live host test.
+The bounded shuttle return also redraws the Earth viewport and accepts
+the next mouse release and Time hover. The viewport admits English and
+German source paths. French shuttle input remains unverified.
 French and German Earth panels also have source-bound display comparisons.
 The French live path reaches Earth City again through Time. French shuttle
 input and subsequent campaign play remain unverified.

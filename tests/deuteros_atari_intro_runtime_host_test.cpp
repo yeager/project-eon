@@ -364,6 +364,25 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(confirmed && confirmed->stop_before_address==0x18342
             && confirmed->presentation_revision>pressed->presentation_revision);
         assert(tick()->stop_before_address==0x1a4f8);
+        const auto status=tick();
+        assert(status && status->stop_before_address==0x16e78
+            && status->menu_labels.size()==2 && status->menu_text.size()==2);
+        assert(status->menu_text[0].id.starts_with("deuteros.atari.status.earth-")
+            && status->menu_text[1].id.starts_with("deuteros.atari.status.city-"));
+        for (const auto& token:status->menu_text) {
+            const auto localized=localize_admitted_game_text(Game::deuteros,Platform::atari_st,
+                token,"sv",Translator::from_language("sv"));
+            assert(localized.original_bytes_preserved && !localized.displayed_text.empty());
+        }
+        assert(tick()->stop_before_address==0x16e78);
+        assert(modal.observe_deuteros_atari_mouse_buttons(false,true));
+        assert(tick()->stop_before_address==0x16e78);
+        assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+        assert(tick()->stop_before_address==0x17236);
+        assert(tick()->stop_before_address==0x1722a);
+        assert(modal.observe_deuteros_atari_mouse_position(320,96));
+        assert(tick()->stop_before_address==0x17236);
+        assert(tick()->stop_before_address==0x1722a);
         modal.begin_source_revocation();
         modal.finish_source_revocation();
     }

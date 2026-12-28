@@ -76,6 +76,8 @@ public:
     // Source branches with no action or text dispatch in the initial state.
     [[nodiscard]] static bool foreground_position_supported(unsigned x,unsigned y) {
         if (x>639 || y<7 || y>191) return false;
+        // The observed post-modal sidebar position has an inactive entry.
+        if (x==74 && y==96) return true;
         const unsigned destination=0x71100U+(y-7U)*160U+(((x>>1U)&0xfff0U)>>1U);
         if (destination+15U*160U+16U>0x78e00U) return false;
         // $1a680 requires an initialized sidebar table. The bottom strip
@@ -149,7 +151,16 @@ public:
             }
         }
         next.store(0x1a422,clear); next.store(0x18b69,clear);
-        if (x<82) {
+        if (x==74 && y==96) {
+            // $1a680 reads the second bit of the source sidebar mask.
+            // It is clear at this position, so $1a6da selects action zero.
+            if (!admit(0x1a680,0x76,"688593a4d4ff7514e7107c1ae4d82f670f13d0d76c9097a6ce77519131f04d4c")
+                || !admit(0x1a412,4,"f1c78ccc70a7fe1f35d77bc7c58186c3c04aec164b564c3c626b1f6f23b77581")
+                || !admit(0x1967e,0x3c,"7293bb542eaaafc6214fc9756b91c177fc3bf712fb8f3688ecb97c570600ad3c")
+                || next.long_at(0x1a412)!=0x1967e || (next.word(0x1967e)&2U)) return false;
+            next.word_at(0x2a498,1);
+            next.word_at(0x1a404,1); next.word_at(0x1a402,0);
+        } else if (x<82) {
             if (!admit(0x1a576,0x2c,"958fa568cf90b5c06ce992c99a4e1d08fffcffdf4fe19a69f9872f1d18b23545")
                 || !admit(0x1a5a2,0x38,"ed77ca2d7845ca7a30198a6d39fe5e591876ec7710a48f5adc09c1111d5ba5bc")
                 || !admit(0x1963c,6,"018b3160cfa4dfe3b5d17e0d75858bc6b29310b0218cec79d36c974377f59d77")
