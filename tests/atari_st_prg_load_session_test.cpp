@@ -694,6 +694,43 @@ int main(const int argc, const char* const argv[]) {
                 .effects.empty());
         }
         {
+            eon::MillenniumAtariPostConfigEntrySession entry_session(
+                1, post_config_module, post_config_bytes);
+            assert(!entry_session.execute_eon_user_mode_entry(post_config_memory).accepted);
+            assert(entry_session.execute_entry_jump(post_config_memory, 1, 0x11e00).accepted);
+            assert(entry_session.execute_eon_user_mode_entry(post_config_memory).accepted);
+            const auto& c = entry_session.checkpoint();
+            assert(c.status_register_eon_user_mode && !c.status_register_observed
+                && !c.supervisor_branch_taken && c.hardware_writes.empty()
+                && c.state == eon::MillenniumAtariPostConfigEntryState::xbios_trap_boundary
+                && c.xbios_selector == 0x26);
+            assert(entry_session.make_hardware_effect_batch("eon-user-path").effects.empty());
+            assert(!entry_session.execute_eon_user_mode_entry(post_config_memory).accepted);
+            auto memory = post_config_memory;
+            const auto vectors = memory.read_linear_range(0x1f914, 16);
+            assert(vectors && entry_session.execute_eon_supexec(memory).accepted);
+            assert(memory.read_linear_range(8, 16) == vectors);
+            assert(memory.read_linear_range(0xf55f6, 6)
+                == std::vector<std::uint8_t>({0, 0x15, 0, 0, 0, 0}));
+            assert(entry_session.checkpoint().xbios_26_eon_executed
+                && !entry_session.checkpoint().xbios_26_return_observed
+                && entry_session.checkpoint().state
+                    == eon::MillenniumAtariPostConfigEntryState::xbios_selector_15_boundary);
+            assert(!entry_session.execute_eon_supexec(memory).accepted);
+            for (unsigned query = 0; query < 4; ++query) {
+                const auto result = entry_session.execute_eon_xbios_query(memory);
+                if (!result.accepted) std::cerr << "Eon XBIOS query " << query << ": " << result.error << '\n';
+                assert(result.accepted);
+            }
+            assert(entry_session.checkpoint().eon_cursor_hidden
+                && entry_session.checkpoint().eon_display_queries_executed
+                && entry_session.checkpoint().state
+                    == eon::MillenniumAtariPostConfigEntryState::line_a_instruction_boundary);
+            assert(memory.read_linear_range(0x11e06, 8)
+                == std::vector<std::uint8_t>({0, 0x0f, 0x80, 0, 0, 0x0f, 0x80, 0}));
+            assert(!entry_session.execute_eon_xbios_query(memory).accepted);
+        }
+        {
             const auto short_batch = session.make_post_config_fread_effect_batch(
                 6, "short-entry-only-read");
             eon::NativeRuntimeMemory short_memory;

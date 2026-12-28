@@ -157,15 +157,16 @@ public:
     }
 
     [[nodiscard]] static bool service_following_time_step(AtariReloadRam& ram) {
-        if (!ram.read(0x13f30,1) || ram.bytes_[0x13f30]<4 || ram.bytes_[0x13f30]>=200
+        if (!ram.read(0x13f30,1) || !ram.bytes_[0x13f30]
             || !value(ram,0x1885d,1,1) || !value(ram,0xb7f6,1,1)
             || !value(ram,0x1b450,1,1) || !value(ram,0x2807a,2,8)
             || !ram.read(0x1885e,1) || ram.bytes_[0x1885e]>1
             || !ram.read(0x11d54,0x100) || ram.callback_pending_) return false;
         const auto phase=ram.bytes_[0x13f30];
-        const bool carry=(phase&1U)!=0;
-        if (!value(ram,0x11d81,1,carry ? 0x80 : 0)
-            || !value(ram,0x11d83,1,carry ? 0x80 : 0)) return false;
+        if (!ram.read(0x11d81,1) || (ram.bytes_[0x11d81]!=0 && ram.bytes_[0x11d81]!=0x80))
+            return false;
+        const bool carry=ram.bytes_[0x11d81]==0x80;
+        if (!value(ram,0x11d83,1,carry ? 0x80 : 0)) return false;
         auto next=ram;
         const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
             if (a>next.bytes_.size() || n>next.bytes_.size()-a
@@ -214,7 +215,7 @@ public:
             }
         }
         const std::array<std::uint8_t,1> fraction{static_cast<std::uint8_t>(carry ? 0 : 0x80)},
-            step{static_cast<std::uint8_t>(phase+1)},zero{0};
+            step{static_cast<std::uint8_t>(phase==255 ? 1 : phase+1)},zero{0};
         next.store(0x11d81,fraction); next.store(0x11d83,fraction); next.store(0x13f30,step);
         if (next.bytes_[0x1885e]) {
             // $1b8de clears the seconds event and skips all 170 zero

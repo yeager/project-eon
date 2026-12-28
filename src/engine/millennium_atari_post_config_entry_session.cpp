@@ -93,6 +93,26 @@ MillenniumAtariPostConfigEntrySession::execute_entry_jump(
 }
 
 MillenniumAtariPostConfigEntryResult
+MillenniumAtariPostConfigEntrySession::execute_eon_user_mode_entry(
+    const NativeRuntimeMemory& memory) {
+    if (checkpoint_.state != MillenniumAtariPostConfigEntryState::status_register_boundary
+        || checkpoint_.last_sequence == UINT64_MAX) {
+        return {false, "MILL22B.INF Eon user-mode entry is unavailable"};
+    }
+    // The virtual user SR has S clear. Only the privilege branch is
+    // significant here. Its other bits describe Eon policy, not a TOS trace.
+    const MillenniumAtariStatusRegisterObservation policy{
+        checkpoint_.generation, checkpoint_.last_sequence + 1U,
+        checkpoint_.status_register_address, 0x0000, MillenniumAtariObservedPrivilege::user};
+    const auto result = observe_status_register(policy, memory);
+    if (result.accepted) {
+        checkpoint_.status_register_observed = false;
+        checkpoint_.status_register_eon_user_mode = true;
+    }
+    return result;
+}
+
+MillenniumAtariPostConfigEntryResult
 MillenniumAtariPostConfigEntrySession::observe_status_register(
     const MillenniumAtariStatusRegisterObservation& observation,
     const NativeRuntimeMemory& memory) {
@@ -137,6 +157,7 @@ MillenniumAtariPostConfigEntrySession::observe_status_register(
     next.last_sequence = observation.sequence;
     next.state = MillenniumAtariPostConfigEntryState::xbios_trap_boundary;
     next.status_register_observed = true;
+    next.status_register_eon_user_mode = false;
     next.observed_status_register = observation.status_register;
     next.observed_privilege = observation.privilege;
     next.supervisor_branch_taken = supervisor;
@@ -160,6 +181,72 @@ MillenniumAtariPostConfigEntrySession::observe_status_register(
             {3, 0x1c640, 0xffff8800U, 0x0e},
         };
     }
+    checkpoint_ = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariPostConfigEntryResult
+MillenniumAtariPostConfigEntrySession::execute_eon_supexec(NativeRuntimeMemory& memory) {
+    const auto& c = checkpoint_;
+    if (c.state != MillenniumAtariPostConfigEntryState::xbios_trap_boundary
+        || !c.status_register_eon_user_mode || c.xbios_trap_address != 0x1f92e
+        || c.xbios_selector != 0x26 || c.xbios_pointer_argument != 0x1f934
+        || c.last_sequence == UINT64_MAX) {
+        return {false, "MILL22B.INF Eon Supexec is unavailable"};
+    }
+    // The admitted callback copies four longwords from $1f914 to the
+    // exception vectors at $8. Execute that local routine in the virtual
+    // supervisor service and retain the caller's next argument frame.
+    constexpr std::uint32_t code_address = 0x1f924;
+    constexpr std::size_t code_size = 0x28;
+    const auto code = memory.read_linear_range(code_address, code_size);
+    constexpr std::size_t offset = code_address - 0x11e00;
+    if (!code || !std::equal(code->begin(), code->end(), module_.begin() + offset)) {
+        return {false, "MILL22B.INF Supexec callback changed"};
+    }
+    const auto vectors = memory.read_linear_range(0x1f914, 16);
+    if (!vectors) return {false, "MILL22B.INF Supexec vector source is unavailable"};
+    constexpr std::uint32_t stack = 0xf55f6;
+    for (std::uint32_t i = 0; i < 10; ++i) {
+        if (memory.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, stack + i}))
+            return {false, "MILL22B.INF Eon Supexec stack is already owned"};
+    }
+    NativeRuntimeEffectBatch batch{"millennium-atari-eon-post-config-supexec", true, {}};
+    const auto put = [&batch](std::uint32_t address, MemoryTransferElementWidth width,
+                             std::uint32_t value) {
+        batch.effects.push_back({batch.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, address}, width,
+            NativeRuntimeByteOrder::big_endian, value});
+    };
+    for (std::uint32_t i = 0; i < 16; ++i)
+        put(8 + i, MemoryTransferElementWidth::byte, (*vectors)[i]);
+    // The callback returns to the JSR caller, which pushes Cursconf(0,0).
+    put(stack, MemoryTransferElementWidth::word, 0x15);
+    put(stack + 2, MemoryTransferElementWidth::longword, 0);
+    put(stack + 6, MemoryTransferElementWidth::longword, c.local_jsr_return_address);
+    auto next = c;
+    next.state = MillenniumAtariPostConfigEntryState::xbios_selector_15_boundary;
+    next.xbios_26_eon_executed = true;
+    next.xbios_26_trap_address = 0x1f92e;
+    next.xbios_26_selector = 0x26;
+    next.xbios_26_argument_stack_address = stack;
+    next.xbios_26_argument_bytes = {0, 0x26, 0, 1, 0xf9, 0x34};
+    next.xbios_26_post_service_pc = 0x1f930;
+    next.xbios_26_rts_stack_address = stack + 6;
+    next.xbios_26_rts_return_address = c.local_jsr_return_address;
+    next.local_jsr_return_address_materialized = true;
+    next.selector_15_trap_address = 0x1c654;
+    next.selector_15_argument_stack_address = stack;
+    next.selector_15_argument_bytes = {0, 0x15, 0, 0, 0, 0};
+    next.xbios_trap_address = 0x1c654;
+    next.xbios_selector = 0x15;
+    next.xbios_pointer_argument = 0;
+    next.relative_stack_delta = -2;
+    next.relative_stack_bytes.assign(next.selector_15_argument_bytes.begin(),
+        next.selector_15_argument_bytes.end());
+    ++next.last_sequence;
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted) return {false, applied.error};
     checkpoint_ = std::move(next);
     return {true, {}};
 }
@@ -222,6 +309,66 @@ MillenniumAtariPostConfigEntrySession::observe_xbios_26_return(
         next.selector_15_argument_bytes.end());
     next.state = MillenniumAtariPostConfigEntryState::xbios_selector_15_boundary;
     checkpoint_ = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariPostConfigEntryResult
+MillenniumAtariPostConfigEntrySession::execute_eon_xbios_query(NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariPostConfigEntryState;
+    const auto& c = checkpoint_;
+    if (!c.xbios_26_eon_executed || !c.status_register_eon_user_mode
+        || c.last_sequence == UINT64_MAX) {
+        return {false, "MILL22B.INF Eon XBIOS query is unavailable"};
+    }
+    std::uint32_t trap = 0, value = 0;
+    std::uint16_t selector = 0;
+    switch (c.state) {
+    case State::xbios_selector_15_boundary: trap = 0x1c654; selector = 0x15; break;
+    case State::xbios_selector_2_boundary: trap = 0x11e1c; selector = 2; value = 0xf8000; break;
+    case State::xbios_selector_3_boundary: trap = 0x11e2a; selector = 3; value = 0xf8000; break;
+    case State::xbios_selector_4_boundary: trap = 0x11e38; selector = 4; value = 0; break;
+    default: return {false, "MILL22B.INF Eon XBIOS query is unavailable"};
+    }
+    const auto stack = c.xbios_26_argument_stack_address;
+    const auto frame = memory.read_linear_range(stack, selector == 0x15 ? 6 : 2);
+    if (!frame || (*frame)[0] != 0 || (*frame)[1] != selector
+        || (selector == 0x15 && ((*frame)[2] || (*frame)[3] || (*frame)[4] || (*frame)[5]))) {
+        return {false, "MILL22B.INF Eon XBIOS argument frame changed"};
+    }
+    // Cursconf(0,0) hides the cursor. Physbase, Logbase and Getrez
+    // return the same Eon display configuration as the bootstrap.
+    auto next = *this;
+    auto next_memory = memory;
+    const auto advanced = next.observe_xbios_result({c.generation, c.last_sequence + 1U,
+        trap, selector, stack, *frame, trap + 2U, stack, value}, next_memory);
+    if (!advanced.accepted) return advanced;
+    if (selector == 0x15) {
+        next.checkpoint_.selector_15_return_observed = false;
+        next.checkpoint_.eon_cursor_hidden = true;
+    }
+    if (selector == 4) next.checkpoint_.eon_display_queries_executed = true;
+    const auto stores = next.make_xbios_result_effect_batch(
+        "millennium-atari-eon-post-config-query-" + std::to_string(c.last_sequence + 1U));
+    if (!stores.effects.empty()) {
+        const auto stored = next_memory.apply(stores);
+        if (!stored.accepted) return {false, stored.error};
+    }
+    if (selector != 4) {
+        NativeRuntimeEffectBatch frame_batch{"millennium-atari-eon-post-config-query-frame-"
+            + std::to_string(c.last_sequence + 1U), true, {}};
+        const auto put = [&frame_batch](std::uint32_t address, MemoryTransferElementWidth width,
+                                      std::uint32_t data) {
+            frame_batch.effects.push_back({frame_batch.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::linear, std::nullopt, address}, width,
+                NativeRuntimeByteOrder::big_endian, data});
+        };
+        put(stack, MemoryTransferElementWidth::word, selector == 0x15 ? 2 : selector + 1U);
+        if (selector == 0x15) put(stack + 6U, MemoryTransferElementWidth::longword, 0x1c65e);
+        const auto applied = next_memory.apply(frame_batch);
+        if (!applied.accepted) return {false, applied.error};
+    }
+    *this = std::move(next);
+    memory = std::move(next_memory);
     return {true, {}};
 }
 
@@ -445,7 +592,8 @@ MillenniumAtariPostConfigEntrySession::observe_xbios_result(
 NativeRuntimeEffectBatch MillenniumAtariPostConfigEntrySession::make_hardware_effect_batch(
     std::string id) const {
     if (checkpoint_.state != MillenniumAtariPostConfigEntryState::xbios_trap_boundary
-        || !checkpoint_.status_register_observed || id.empty()) {
+        || (!checkpoint_.status_register_observed && !checkpoint_.status_register_eon_user_mode)
+        || id.empty()) {
         throw std::runtime_error("MILL22B.INF hardware writes are unavailable");
     }
     NativeRuntimeEffectBatch batch{std::move(id), true, {}};

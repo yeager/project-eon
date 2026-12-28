@@ -201,6 +201,7 @@ struct MillenniumAtariPostConfigEntryCheckpoint {
     bool entry_jump_executed = false;
     bool entry_jump_observed = false;
     bool status_register_observed = false;
+    bool status_register_eon_user_mode = false;
     std::uint16_t observed_status_register = 0;
     MillenniumAtariObservedPrivilege observed_privilege = MillenniumAtariObservedPrivilege::user;
     bool supervisor_branch_taken = false;
@@ -214,6 +215,7 @@ struct MillenniumAtariPostConfigEntryCheckpoint {
     std::int32_t relative_stack_delta = 0;
     std::vector<std::uint8_t> relative_stack_bytes;
     bool xbios_26_return_observed = false;
+    bool xbios_26_eon_executed = false;
     std::uint32_t xbios_26_trap_address = 0;
     std::uint16_t xbios_26_selector = 0;
     std::uint32_t xbios_26_argument_stack_address = 0;
@@ -229,6 +231,8 @@ struct MillenniumAtariPostConfigEntryCheckpoint {
     std::uint32_t selector_15_argument_stack_address = 0;
     std::array<std::uint8_t, 6> selector_15_argument_bytes{};
     bool selector_15_return_observed = false;
+    bool eon_cursor_hidden = false;
+    bool eon_display_queries_executed = false;
     std::uint32_t selector_15_result_d0 = 0;
     std::uint32_t post_config_call_stack_address = 0;
     std::uint32_t post_config_result_argument_stack_address = 0;
@@ -343,8 +347,16 @@ public:
     [[nodiscard]] MillenniumAtariPostConfigEntryResult observe_status_register(
         const MillenniumAtariStatusRegisterObservation& observation,
         const NativeRuntimeMemory& memory);
+    // Eon's native process runs in user mode. This supplies a virtual SR
+    // for the local privilege branch without claiming a TOS trace.
+    [[nodiscard]] MillenniumAtariPostConfigEntryResult execute_eon_user_mode_entry(
+        const NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariPostConfigEntryResult observe_xbios_26_return(
         const MillenniumAtariPostConfigXbiosReturnObservation& observation);
+    [[nodiscard]] MillenniumAtariPostConfigEntryResult execute_eon_supexec(
+        NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariPostConfigEntryResult execute_eon_xbios_query(
+        NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariPostConfigEntryResult observe_xbios_result(
         const MillenniumAtariPostConfigXbiosResultObservation& observation,
         const NativeRuntimeMemory& memory);

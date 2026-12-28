@@ -386,7 +386,7 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
             && fourth->presentation_revision>third->presentation_revision
             && fourth->frame.rgba!=third->frame.rgba);
         auto previous=fourth;
-        for (unsigned step=0;step<4;++step) {
+        for (unsigned step=0;step<6;++step) {
             for (unsigned i=0;i<14;++i) {
                 const auto waiting=tick();
                 assert(waiting && waiting->stop_before_address==0x1c10c

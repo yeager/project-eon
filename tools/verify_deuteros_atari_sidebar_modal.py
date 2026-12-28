@@ -219,11 +219,11 @@ for lang in range(3):
         "259fa28556cb0d1cc6aefd84b96a0ff3a85c195916b10d799b7e3f07543a0275")
     assert hashlib.sha256(c.mem_read(0x117c2,170*8)).hexdigest()==(
         "e5fa86d863f367b89108b44b23ea6b051f772ee32636442cc4dc9f5de35c44d7")
-    for step in range(101,126):
+    for step in range(101,301):
         for i in range(15):
             vbl_timer()
             assert get(0x1885d,1)==(1 if i==14 else 0)
-        assert get(0x1885e,1)==0
+        assert get(0x1885e,1)==(1 if step%100==0 else 0)
         seed=[get(0x17064,2)]; clock=get(0x18850,4)
         expected=[]; sums=[]
         def random_value():
@@ -252,14 +252,20 @@ for lang in range(3):
         writes.clear(); stop[0]=13
         c.reg_write(UC_M68K_REG_A7,0x79ffc); put(0x79ffc,0x90000,4)
         c.emu_start(0x1be1a,0x90000,count=1000000)
-        assert c.reg_read(UC_M68K_REG_PC)==0x90000 and get(0x13f30,1)==step
-        assert get(0x17064,2)==seed[0] and get(0x1885d,1)==0
+        assert c.reg_read(UC_M68K_REG_PC)==0x90000 and get(0x13f30,1)==(step-1)%255+1
+        assert get(0x17064,2)==seed[0] and get(0x1885d,1)==0 and get(0x1885e,1)==0
         assert [get(0x11d70+2*i,2) for i in range(8)]==expected
         assert [get(0x11d86+2*i,2) for i in range(8)]==sums
         if step==118:
             assert seed[0]==0x7280 and len(writes)==320
             assert hashlib.sha256(bytes(c.mem_read(a,1)[0] for a in sorted(writes))).hexdigest()==(
                 "55647dc410807e1258bcfc00134c439ca71467b8704858b797cdc64481299a41")
+    assert hashlib.sha256(c.mem_read(0x117c2,170*8)).hexdigest()==(
+        "e5fa86d863f367b89108b44b23ea6b051f772ee32636442cc4dc9f5de35c44d7")
+    assert hashlib.sha256(c.mem_read(0xb810,98*0xf6)).hexdigest()==(
+        "e5ea10f810e4012f16cce65d5ebca86b3abc962d996acb77bc2c14968b43e415")
+    assert hashlib.sha256(c.mem_read(0x12376,98*0x18)).hexdigest()==(
+        "f81c4fa3aa1ad49efe00502d9d9a92330a660f1b0325d9184f23bf478e96e22e")
     c.mem_write(0,saved_ram)
     c.context_restore(saved_cpu)
     writes.clear()

@@ -422,7 +422,7 @@ int main(int argc,char** argv) {
                     auto world=modal;
                     eon::AtariStartupTestClock::source_world_clock(world);
                     unsigned first_underflow=0;
-                    for (unsigned step=1;step<=160;++step) {
+                    for (unsigned step=1;step<=300;++step) {
                         const auto before=world.read(0x17064,2);
                         assert(before);
                         const auto old_seed=((*before)[0]<<8U)|(*before)[1];
@@ -439,13 +439,10 @@ int main(int argc,char** argv) {
                         assert(after);
                         const auto new_seed=((*after)[0]<<8U)|(*after)[1];
                         if (step>2 && old_seed!=new_seed && !first_underflow) first_underflow=step;
-                        if (first_underflow && step>=first_underflow+2) {
-                            assert(first_underflow>100);
-                            break;
-                        }
+                        if (first_underflow) assert(first_underflow>100);
                     }
                     const auto phase=world.read(0x13f30,1),event=world.read(0x1885e,1);
-                    assert(first_underflow && phase && (*phase)[0]==first_underflow+2
+                    assert(first_underflow && phase && (*phase)[0]==45
                         && event && (*event)[0]==0);
                 }
                 std::vector<std::uint8_t> highlight;

@@ -22366,3 +22366,32 @@ respectively. The projection checks the prior sums and counter bounds.
 After 90 VBL ticks the seconds flag at $1885c is set while the
 redraw flag at $1885d is clear. The idle return tests the latter,
 as verified by the $1ad26 source branch.
+
+Millennium Atari's native user-mode post-config path now executes the
+local Supexec callback at $1f934. The $1f924–$1f94b source window
+(file offset $db24, length $28) hashes to
+4ff359d42c855eaed209aed3c7ad112721d4a9b54eb9dbafbd83e36eab1704f2.
+The 16-byte vector source at $1f914 hashes to
+fc5bed7a5b0a3c1c585fb644ead282be9bbe6a8514ca6d052880c2ac579295b4.
+Eon executes the four longword copies to $8 and owns the caller stack.
+The subsequent Cursconf(0,0), Physbase, Logbase and Getrez results
+use Eon's native display policy. They are not original TOS observations.
+The next boundary is Line-A at $11e42.
+
+The Millennium MCGA command-map return now draws the $74–$76 icons
+from the admitted GX data and MCGA function $06. The 2200AD.EXE
+windows at $af71 (file $ae71, length $56), $5b1f (file $5a1f,
+length $56), and $afc4 (file $aec4, length $19) hash to
+ca5313fee77a5b4565fd9dfb9fcbc0c57ae6b9c3618a4d56d47fcb0068cb0219,
+29697c5ae19321ac3367665e5b5f0460a4664bede442942e777251ec735f175b,
+and 1cb86f41e2c664a56c8feea929632862920130f83df15e01831dc856c155b4e7
+respectively. MCGA.BIN file $705, length $6a, hashes to
+62554308579fa6c30878cb8689367f4fa04d20b3a020b71c968f84e87d4617c2.
+Map annotation at $ae89 and subsequent input remain unverified.
+
+The Deuteros Atari source CPU runs through 300 world steps in English,
+French and German. The $13f30 counter wraps from 255 to 1 at step 256.
+The carry follows the owned fractional bytes across the wrap.
+The 170 descriptors at $117c2 and 98 world records at $b810
+remain unchanged in this fixture through step 300. Active sidebar
+interactions require their separate handler paths.

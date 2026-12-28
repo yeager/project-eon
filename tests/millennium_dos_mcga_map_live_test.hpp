@@ -659,6 +659,39 @@ static void check_millennium_dos_mcga_map_live(
                                             assert(word(0x75a6)==0xadb5 && bytes[0x75a8]==3);
                                             assert(std::equal(bytes.begin()+0xadb5,bytes.begin()+0xadb5+24,
                                                 bytes.begin()+0xade5));
+                                            if(std::getenv("EON_TEST_MCGA_QUEUE_MAP_ICONS")) {
+                                                drive();
+                                                const auto icons=runtime.millennium_dos_native_process_checkpoint();
+                                                if(!icons || !icons->post_gx_sequence
+                                                    || icons->post_gx_sequence->command_icon_phase!=8
+                                                    || icons->post_gx_sequence->next_instruction!=0xafc7
+                                                    || icons->post_gx_sequence->next_target!=0xae89)
+                                                    throw std::runtime_error("MCGA command icons did not reach annotation");
+                                                refresh();
+                                                assert(word(0x435c)==word(0x55b0+6U*0x76)
+                                                    && word(0x435a)==word(0x55b2+6U*0x76));
+                                                const auto screen=runtime.native_runtime_memory_checkpoint(); assert(screen);
+                                                std::vector<int> source(65536,-1), pixels(65536,-1);
+                                                const auto src=word(0x010c).value();
+                                                for(const auto& cell:screen->initialized_bytes) {
+                                                    const auto& at=cell.location;
+                                                    if(at.address_space!=NativeRuntimeAddressSpace::dos_segmented
+                                                        || at.offset>=65536) continue;
+                                                    if(at.segment==src) source[at.offset]=cell.value;
+                                                    if(at.segment==0xa000) pixels[at.offset]=cell.value;
+                                                }
+                                                const unsigned width=word(0x4364).value(), height=word(0x4362).value();
+                                                const unsigned x=word(0x435c).value(), y=word(0x435a).value();
+                                                assert(x+width<=320 && y+height<=200);
+                                                unsigned checked=0;
+                                                for(unsigned r=0;r<height;++r) for(unsigned col=0;col<width;++col) {
+                                                    const auto pixel=source[r*width+col];
+                                                    if(pixel<=0) continue;
+                                                    assert(pixels[(y+r)*320U+x+col]==pixel);
+                                                    ++checked;
+                                                }
+                                                assert(checked);
+                                            }
                                         }
                                     }
                                     std::fprintf(stderr,"MCGA command map icon reached category return\n");

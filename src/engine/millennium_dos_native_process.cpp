@@ -2500,7 +2500,11 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             && prior.cx == 0x6faa && prior.command_icon_phase == 6 && prior.next_instruction == 0xae87
             && prior.next_target == 0xae28 && checkpoint.command_icon_phase == 7
             && checkpoint.next_instruction == 0xafbd && checkpoint.next_target == 0x5b1f && checkpoint.ax == 0x74;
-        if ((category || base || wrapper || conversion || mcga_conversion || mcga_blit || mcga_map_return)
+        const bool mcga_map_icons = state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared
+            && prior.cx == 0x6faa && prior.command_icon_phase == 7 && prior.next_instruction == 0xafbd
+            && prior.next_target == 0x5b1f && prior.ax == 0x74 && checkpoint.command_icon_phase == 8
+            && checkpoint.next_instruction == 0xafc7 && checkpoint.next_target == 0xae89;
+        if ((category || base || wrapper || conversion || mcga_conversion || mcga_blit || mcga_map_return || mcga_map_icons)
             && checkpoint.cx == prior.cx
             && (category || (checkpoint.command_icon_object == prior.command_icon_object
                 && checkpoint.command_icon_selector == prior.command_icon_selector))) {

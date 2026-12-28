@@ -196,6 +196,7 @@
 #include "engine/millennium_dos_command_icon_conversion.hpp"
 #include "engine/millennium_dos_command_icon_mcga_draw.hpp"
 #include "engine/millennium_dos_command_map_return.hpp"
+#include "engine/millennium_dos_command_map_icons.hpp"
 #include "engine/millennium_dos_research_object_map_draw.hpp"
 #include "engine/millennium_dos_energy_render.hpp"
 #include "engine/millennium_dos_energy_return_eon.hpp"
@@ -11562,6 +11563,52 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
             result.error = "Millennium Atari driver lacks owned startup state";
             return result;
         }
+        if (millennium_atari_post_config_entry_
+            && millennium_atari_post_config_entry_->checkpoint().state
+                == MillenniumAtariPostConfigEntryState::status_register_boundary) {
+            const auto advanced = millennium_atari_post_config_entry_->execute_eon_user_mode_entry(
+                *native_runtime_memory_);
+            if (!advanced.accepted) {
+                result.error = advanced.error;
+                return result;
+            }
+            result.boundary_reached = true;
+            return result;
+        }
+        if (millennium_atari_post_config_entry_
+            && millennium_atari_post_config_entry_->checkpoint().state
+                == MillenniumAtariPostConfigEntryState::xbios_trap_boundary
+            && millennium_atari_post_config_entry_->checkpoint().status_register_eon_user_mode) {
+            auto next = *millennium_atari_post_config_entry_;
+            auto memory = *native_runtime_memory_;
+            const auto advanced = next.execute_eon_supexec(memory);
+            if (!advanced.accepted) {
+                result.error = advanced.error;
+                return result;
+            }
+            *millennium_atari_post_config_entry_ = std::move(next);
+            *native_runtime_memory_ = std::move(memory);
+            result.boundary_reached = true;
+            return result;
+        }
+        if (millennium_atari_post_config_entry_
+            && millennium_atari_post_config_entry_->checkpoint().xbios_26_eon_executed) {
+            using EntryState = MillenniumAtariPostConfigEntryState;
+            const auto state = millennium_atari_post_config_entry_->checkpoint().state;
+            if (state == EntryState::xbios_selector_15_boundary
+                || state == EntryState::xbios_selector_2_boundary
+                || state == EntryState::xbios_selector_3_boundary
+                || state == EntryState::xbios_selector_4_boundary) {
+                const auto advanced = millennium_atari_post_config_entry_->execute_eon_xbios_query(
+                    *native_runtime_memory_);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                result.boundary_reached = true;
+                return result;
+            }
+        }
         if (millennium_atari_config_consumer_->checkpoint().state
             == MillenniumAtariConfigConsumerState::status_register_boundary) {
             const auto advanced = millennium_atari_config_consumer_->execute_eon_user_mode_entry(
@@ -13996,6 +14043,33 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             *native_runtime_memory_ = std::move(memory);
                             *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
                             result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->command_icon_phase == 7) {
+                            if (!process->post_gx_directory || !process->startup_allocations_eon_checkpoint
+                                || !native_runtime_memory_ || !active_media_ || !millennium_dos_compatibility_runner_
+                                || !millennium_dos_video_driver_eon_compatibility_) {
+                                result.error="Command map icons lack owned services"; return result;
+                            }
+                            const auto game=active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto gx=active_media_->borrow("4adf9991226deab4749ac07ad637851994f57d11f6dc45f3f5ce862b5bc34c2f");
+                            const auto driver=active_media_->borrow("bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228");
+                            const auto& video=millennium_dos_video_driver_eon_compatibility_->checkpoint();
+                            if (!game || !gx || !driver || video.driver_kind!=MillenniumDosVideoDriverKind::mcga) {
+                                result.error="Command map icons lack admitted MCGA media"; return result;
+                            }
+                            auto runner=*millennium_dos_compatibility_runner_;
+                            const auto scratch=runner.allocate_title_paragraphs(0x100);
+                            if (!scratch.allocation) { result.error=scratch.error; return result; }
+                            auto memory=*native_runtime_memory_;
+                            const auto step=draw_millennium_dos_command_map_icons(*game,*gx,*driver,*process->post_gx_sequence,
+                                *process->post_gx_directory,process->startup_allocations_eon_checkpoint->allocations,
+                                *scratch.allocation,video.load_segment,memory);
+                            if (!step.accepted) { result.error=step.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
+                            catch (const std::exception& e) { result.error=e.what(); return result; }
+                            *native_runtime_memory_=std::move(memory);
+                            *millennium_dos_compatibility_runner_=std::move(runner);
+                            result.boundary_reached=true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->command_icon_phase == 6) {
                             if (!native_runtime_memory_ || !active_media_) {
