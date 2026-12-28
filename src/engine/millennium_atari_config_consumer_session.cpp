@@ -10,6 +10,38 @@
 namespace eon {
 
 MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::execute_eon_user_mode_entry(
+    const NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    if (checkpoint_.state != State::status_register_boundary || !checkpoint_.generation
+        || checkpoint_.boundary_instruction_address != 0x2aa88 || checkpoint_.boundary_opcode != 0x40c0)
+        return {false, "Millennium Atari user-mode entry is unavailable"};
+    const auto matches = [&memory](std::uint32_t address, std::size_t count, const char* hash) {
+        const auto bytes = memory.read_linear_range(address, count);
+        return bytes && to_hex(sha256(*bytes)) == hash;
+    };
+    if (!matches(0x2aa88, 8, "bf71712c1db5ed6801b8bca287ddd4eec25ef997f65f9d648d9fc3b9549fffb8")
+        || !matches(0x2aaa4, 6, "6ec32af4de8fc8c6c16fdbd7bac7dd3020176bb81c05c22068e83abe1a2744d8")
+        || !matches(0x2a51c, 12, "27b88513ba00f3593ee0478f51e610c359775783e83b4155afdb691cdf4ccc80"))
+        return {false, "Millennium Atari user-mode branch code changed"};
+    // MOVE SR,D0 / BCLR #13,D0 / BEQ uses only S for this branch.
+    // The process policy supplies S=0. Other SR bits and D0 remain unknown.
+    checkpoint_.status_register_eon_user_mode = true;
+    checkpoint_.observed_privilege = MillenniumAtariObservedPrivilege::user;
+    checkpoint_.supervisor_bit_was_set = false;
+    checkpoint_.branch_taken = true;
+    checkpoint_.converged_jsr_address = 0x2aaa4;
+    checkpoint_.converged_jsr_target = 0x2a51c;
+    checkpoint_.converged_jsr_return_address = 0x2aaaa;
+    checkpoint_.xbios_trap_address = 0x2a520;
+    checkpoint_.xbios_selector = 2;
+    checkpoint_.local_instruction_count = 5;
+    checkpoint_.local_control_transfers_executed = 4;
+    checkpoint_.state = State::xbios_trap_boundary;
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
 MillenniumAtariConfigConsumerSession::dispatch_game_init_second_config_xbios_38(
     const NativeRuntimeMemory& memory) {
     using State = MillenniumAtariConfigConsumerState;

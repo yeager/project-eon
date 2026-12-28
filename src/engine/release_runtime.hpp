@@ -719,6 +719,7 @@ enum class ActiveNativeSessionDriver {
     unavailable,
     millennium_dos,
     millennium_amiga,
+    millennium_atari,
     deuteros_amiga,
     deuteros_atari,
 };

@@ -238,6 +238,7 @@ struct MillenniumAtariConfigConsumerCheckpoint {
     std::size_t local_control_transfers_executed = 0;
     bool return_address_materialized = false;
     bool status_register_read = false;
+    bool status_register_eon_user_mode = false;
     bool hardware_write_executed = false;
     std::uint64_t last_sequence = 0;
     std::uint16_t observed_status_register = 0;
@@ -481,6 +482,10 @@ struct MillenniumAtariConfigConsumerResult {
 // perform the fall-through hardware writes.
 class MillenniumAtariConfigConsumerSession {
 public:
+    // Eon's process starts in user mode. Only the S bit is owned here.
+    // The rest of SR remains unknown and is never reported as observed.
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_user_mode_entry(
+        const NativeRuntimeMemory& memory);
     MillenniumAtariConfigConsumerSession(std::uint64_t generation,
         const NativeRuntimeMemory& memory,
         const MillenniumAtariReadOnlyGemdosCheckpoint& gemdos,

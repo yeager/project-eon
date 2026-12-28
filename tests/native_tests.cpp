@@ -7620,6 +7620,20 @@ int main(int argc, char** argv) {
                 && presentation->post_config_entry->state
                     == eon::MillenniumAtariPostConfigEntryState::entry_jump_boundary);
             const auto atari_memory = all_release_runtime.native_runtime_memory_diagnostics();
+            {
+                eon::ReleaseRuntimeCoordinator driven;
+                assert(driven.acquire(launch));
+                const auto step = driven.drive_active_native_session(1);
+                assert(step.accepted() && step.driver == eon::ActiveNativeSessionDriver::millennium_atari);
+                const auto after = driven.millennium_atari_bootstrap_presentation();
+                assert(after && after->config_consumer.status_register_eon_user_mode
+                    && !after->config_consumer.status_register_read
+                    && !after->config_consumer.hardware_write_executed
+                    && after->config_consumer.branch_taken
+                    && after->config_consumer.state == eon::MillenniumAtariConfigConsumerState::xbios_trap_boundary
+                    && after->config_consumer.xbios_trap_address == 0x2a520
+                    && after->config_consumer.xbios_selector == 2);
+            }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count
                     == presentation->native_prg_image.image_byte_count);

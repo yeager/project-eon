@@ -11542,6 +11542,26 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
         }
         return result;
 
+    case RuntimeSessionKind::millennium_atari_bootstrap: {
+        result.driver = ActiveNativeSessionDriver::millennium_atari;
+        if (!millennium_atari_config_consumer_ || !native_runtime_memory_) {
+            result.error = "Millennium Atari driver lacks owned startup state";
+            return result;
+        }
+        if (millennium_atari_config_consumer_->checkpoint().state
+            == MillenniumAtariConfigConsumerState::status_register_boundary) {
+            const auto advanced = millennium_atari_config_consumer_->execute_eon_user_mode_entry(
+                *native_runtime_memory_);
+            if (!advanced.accepted) {
+                result.error = advanced.error;
+                return result;
+            }
+        }
+        // The next service result remains a boundary until its own policy
+        // admits it. No status word or firmware result is fabricated.
+        result.boundary_reached = true;
+        return result;
+    }
     case RuntimeSessionKind::deuteros_atari_bootstrap:
         result.driver = ActiveNativeSessionDriver::deuteros_atari;
         static_cast<void>(deuteros_atari_native_.advance());

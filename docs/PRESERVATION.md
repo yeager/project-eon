@@ -21480,6 +21480,16 @@ aperture and each rectangle pixel. Other bulletin records remain unverified.
 - Title stage [$36858,$3697a), SHA-256 7cf2b5e7bf70c540fe604eb04d87e80014397bad2243484259099b491272aaf0.
 ### Millennium Atari ST second configuration read
 
+The host driver admits the first config entry under Eon's user-mode
+process policy. Only SR.S is known. The $2aa88 MOVE/BCLR/BEQ path
+therefore reaches the selector-$02 trap at $2a520 without an observed
+status word or hardware writes. The firmware result remains a boundary.
+This policy does not establish the original machine's complete SR.
+
+- $2aa88/8 SHA-256 `bf71712c1db5ed6801b8bca287ddd4eec25ef997f65f9d648d9fc3b9549fffb8`.
+- $2aaa4/6 SHA-256 `6ec32af4de8fc8c6c16fdbd7bac7dd3020176bb81c05c22068e83abe1a2744d8`.
+- $2a51c/12 SHA-256 `27b88513ba00f3593ee0478f51e610c359775783e83b4155afdb691cdf4ccc80`.
+
 The second selector-$26 call admits Eon's Supexec callback dispatch.
 The verified branch at $2ab2a targets $2ab9c. The callback first
 pushes A6 on A7, so execution stops before that instruction until

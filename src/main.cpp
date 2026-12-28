@@ -1611,6 +1611,7 @@ void report_native_step_diagnostics_json(const eon::ResolvedLaunchRequest& launc
     std::cout << "},\"driver\":";
     const char* driver = result.driver == eon::ActiveNativeSessionDriver::millennium_dos ? "millennium-dos"
         : result.driver == eon::ActiveNativeSessionDriver::millennium_amiga ? "millennium-amiga"
+        : result.driver == eon::ActiveNativeSessionDriver::millennium_atari ? "millennium-atari"
         : result.driver == eon::ActiveNativeSessionDriver::deuteros_amiga ? "deuteros-amiga"
         : result.driver == eon::ActiveNativeSessionDriver::deuteros_atari ? "deuteros-atari" : "unavailable";
     write_json_string(std::cout, driver);
