@@ -94,7 +94,12 @@ struct MillenniumDosResearchPanelHostResult {
         if (vga.checkpoint().current_mode == 0x13) {
             const auto g = step_millennium_dos_mcga_analysis_text(game, driver, memory, vga.checkpoint(),
                 prior.game_segment, ds, opaque ? 1 : 2, value);
-            if (!g.accepted) { out.error = g.error; return false; }
+            if (!g.accepted) {
+                out.error = g.error + " glyph=" + std::to_string(value)
+                    + " cursor=" + std::to_string(word(ds, 0x20).value_or(65535))
+                    + " call=" + std::to_string(q.target);
+                return false;
+            }
             return apply(g.effects, {});
         }
         const auto g = draw_millennium_dos_analysis_digit(game, driver, memory, vga.checkpoint(),

@@ -21741,7 +21741,10 @@ use the admitted MCGA driver. Direct frame stores use the source's
 stores are resolved in source order before applying the final bytes.
 The live selection test now follows hover, click, cursor hide, sound and
 screen restore through the write to $1302. The selected index is checked
-against the owned source table. Subsequent campaign effects remain unverified.
+against the owned source table. The extended MCGA test follows the selected
+completed project through the resource check and status drawing to restored
+map input. The mutable numeric-format flag at $06db is checked separately
+from the source code. A subsequent Time action remains unverified.
 
 - Runtime $4d76/$a1 SHA-256 `923d9fbf4c6d14fbf0eca6db52a98e24ab8ab522f405c2576753e5fdc70af17a`.
 

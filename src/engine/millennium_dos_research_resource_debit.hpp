@@ -41,7 +41,11 @@ struct MillenniumDosResearchResourceDebit {
         || byte(0x1306) != 0 || !project || !*project || (*project - 1U) % 0x1cU
         || (*project - 1U) / 0x1cU >= 23) return out;
     const unsigned record = 0x281bU + *project;
-    if (byte(record) != 5 || byte(record + 6U) != 0) return out;
+    const auto kind = byte(record);
+    // $8056 tests progress, and $806d debits without a kind dispatch.
+    // Admit the kinds established by the completed-list and primary selectors.
+    if (!kind || (*kind != 0 && *kind != 1 && *kind != 3 && *kind != 5)
+        || byte(record + 6U) != 0) return out;
     const unsigned source = record + 8U;
     const auto mask = word(source);
     if (!mask) return out;

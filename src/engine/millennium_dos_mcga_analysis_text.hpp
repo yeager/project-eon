@@ -44,7 +44,10 @@ struct MillenniumDosMcgaAnalysisTextStep {
         || byte(0, 0x24f) != static_cast<std::uint8_t>(driver_segment >> 8U)
         || !matches(driver_segment, 0, driver.first(31))
         || !matches(game_segment, 0x073c, game.subspan(0x63c, 0x42))
-        || !matches(game_segment, 0x06c3, game.subspan(0x5c3, 0x19))
+        // $06db is the mutable numeric formatting flag. The numeric helper
+        // starts at $06dc and writes that flag while emitting digits.
+        || !matches(game_segment, 0x06dc, game.subspan(0x5dc, 0x60))
+        || !byte(game_segment, 0x06db) || *byte(game_segment, 0x06db) > 2
         || byte(game_segment, 0xda05) != 1) return out;
     const auto word = [&](std::uint16_t seg, unsigned at) -> std::optional<std::uint16_t> {
         const auto lo=byte(seg,at), hi=byte(seg,at+1);
@@ -78,10 +81,14 @@ struct MillenniumDosMcgaAnalysisTextStep {
             if (argument<0x20 || argument>255) return out;
             const unsigned glyph=argument-(argument>=0x80 ? 0x25U : 0x20U);
             const unsigned source=0x58U+glyph*8U;
-            if (source+8U>0x330U || !matches(driver_segment,source,driver.subspan(source,8))) return out;
+            if (source+8U>0x330U || !matches(driver_segment,source,driver.subspan(source,8))) {
+                out.error += " source=" + std::to_string(source) + " font-mismatch"; return out;
+            }
             const auto cursor=word(driver_segment,0x20);
             const auto fg=byte(driver_segment,0x24), bg=byte(driver_segment,0x25);
-            if (!cursor || *cursor>61752U || !fg || !bg) return out;
+            if (!cursor || *cursor>61752U || !fg || !bg) {
+                out.error += " cursor-or-color"; return out;
+            }
             for (unsigned row=0;row<8;++row) {
                 const auto bits=byte(driver_segment,source+row);
                 if (!bits) return out;

@@ -39,8 +39,9 @@ struct MillenniumDosResearchDebitAnimation {
     const auto lo = byte(0x1302), hi = byte(0x1303);
     if (!lo || !hi) return out;
     const auto project = static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
+    const auto kind = byte(0x281bU + project);
     if (!project || (project - 1U) % 0x1cU || (project - 1U) / 0x1cU >= 23
-        || byte(0x1306) != 10 || byte(0x281bU + project) != 5
+        || byte(0x1306) != 10 || !kind || (*kind != 0 && *kind != 1 && *kind != 3 && *kind != 5)
         || byte(0x2821U + project) != 10 || byte(0xda13) != 0 || byte(0x07d8) != 0) return out;
     for (const auto& [start, count] : {std::pair{0x807fU, 0x1bU}, {0x7f9bU, 0x15U},
              {0x0124U, 13U}, {0x4bf7U, 0x70U}, {0x863cU, 0x78U}})
@@ -71,9 +72,10 @@ struct MillenniumDosResearchDebitAnimation {
         if (at > 0xffffU) return std::nullopt;
         return memory.read_dos_owned_byte(cs, static_cast<std::uint16_t>(at));
     };
+    const auto kind = byte(0x281bU + prior.project);
     if (byte(0x1302) != (prior.project & 0xffU) || byte(0x1303) != (prior.project >> 8U)
         || byte(0x1306) != 10 || byte(0x2821U + prior.project) != 10
-        || byte(0x281bU + prior.project) != 5) return out;
+        || !kind || (*kind != 0 && *kind != 1 && *kind != 3 && *kind != 5)) return out;
     for (const auto& [start, count] : {std::pair{0x807fU, 0x1bU}, {0x7f9bU, 0x15U}, {0x0124U, 13U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(start + i) != game[start - 0x100U + i]) return out;

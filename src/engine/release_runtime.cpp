@@ -14061,21 +14061,26 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             }
                             const auto& driver = process->startup_allocations_eon_checkpoint->mode_file_int93_handler_segment;
                             const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
+                            const bool mcga = video.driver_kind == MillenniumDosVideoDriverKind::mcga;
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             const auto bank = active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
-                            const auto font = active_media_->borrow("063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20");
-                            const auto video_bytes = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                            const auto font = active_media_->borrow(mcga
+                                ? "c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318"
+                                : "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20");
+                            const auto video_bytes = active_media_->borrow(mcga
+                                ? "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228"
+                                : "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
                             const auto lo = native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x0116);
                             const auto hi = native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x0117);
                             if (!game || !bank || !font || !video_bytes || !lo || !hi || !driver
-                                || video.driver_kind != MillenniumDosVideoDriverKind::ega640 || !video.exact_leaf_hash_admitted
+                                || (!mcga && video.driver_kind != MillenniumDosVideoDriverKind::ega640) || !video.exact_leaf_hash_admitted
                                 || !video.driver_bytes_loaded || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment) {
                                 result.error = "Research debit animation lacks admitted drivers"; return result;
                             }
                             std::array<MillenniumDosVideoFunction13PortRead, 2> reads{};
                             std::span<const MillenniumDosVideoFunction13PortRead> retrace;
                             if (sequence.next_instruction == 0x7faa) {
-                                const auto profile = parse_millennium_dos_video_driver(*video_bytes, MillenniumDosVideoDriverKind::ega640);
+                                const auto profile = parse_millennium_dos_video_driver(*video_bytes, video.driver_kind);
                                 reads = {{{2, profile.function_thirteen_first_poll_address, 0x03da, 0},
                                     {3, profile.function_thirteen_second_poll_address, 0x03da, 8}}};
                                 retrace = reads;
@@ -22938,7 +22943,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto& alignment = bridge.outcome->alignment;
                             NativeRuntimeEffectBatch effects{"millennium-sprite-ega-" +
                                 std::to_string(bridge.outcome->generation) + "-"
-                                + std::to_string(memory.diagnostics().applied_batch_count), true, {}};
+                                + std::to_string(memory.revision()), true, {}};
                             effects.effects.push_back({1, {NativeRuntimeAddressSpace::dos_segmented,
                                 bridge.outcome->driver_segment, 0x01c3}, MemoryTransferElementWidth::word,
                                 NativeRuntimeByteOrder::little_endian, bridge.outcome->prepared.image_byte_count_low});
@@ -33233,7 +33238,7 @@ ReleaseRuntimeCoordinator::advance_deuteros_amiga_main_stage_loop_prepare_body()
         const auto a6=read32(plan->a6_source_address);
         if(!count||!final_word||!a6){r.error="Deuteros loop prepare body source is absent from owned memory";return r;}
         NativeRuntimeEffectBatch batch{"deuteros-amiga-main-stage-loop-prepare-body-"+
-            std::to_string(memory.diagnostics().applied_batch_count),true,{
+            std::to_string(memory.revision()),true,{
             {1,{NativeRuntimeAddressSpace::linear,std::nullopt,plan->cleared_word_address},
                 MemoryTransferElementWidth::word,NativeRuntimeByteOrder::big_endian,0},
             {2,{NativeRuntimeAddressSpace::linear,std::nullopt,plan->count_destination},
@@ -33957,7 +33962,7 @@ ReleaseRuntimeCoordinator::advance_deuteros_amiga_main_stage_record_loop(){
             return value;
         };
         std::size_t store_index=0;
-        const auto record_generation=memory.diagnostics().applied_batch_count;
+        const auto record_generation=memory.revision();
         const auto write=[&](const std::uint32_t address,const MemoryTransferElementWidth width,
             const std::uint32_t value){
             const auto applied=memory.apply({"deuteros-amiga-record-store-"+std::to_string(record_generation)+
@@ -34022,7 +34027,7 @@ ReleaseRuntimeCoordinator::advance_deuteros_amiga_main_stage_scheduler_pass(){
             return value;
         };
         std::size_t stores=0;
-        const auto pass_id=memory.diagnostics().applied_batch_count;
+        const auto pass_id=memory.revision();
         const auto write=[&](std::uint32_t address,MemoryTransferElementWidth width,std::uint32_t value){
             const auto applied=memory.apply({"deuteros-amiga-scheduler-store-"+std::to_string(pass_id)+"-"+std::to_string(stores++),true,{{
                 1,{NativeRuntimeAddressSpace::linear,std::nullopt,address},width,NativeRuntimeByteOrder::big_endian,value}}});
@@ -34762,7 +34767,7 @@ ReleaseRuntimeCoordinator::advance_deuteros_amiga_fade_buffers(){
         auto memory=*native_runtime_memory_;
         std::map<std::uint32_t,std::uint8_t> overlay;
         NativeRuntimeEffectBatch batch{"deuteros-amiga-fade-buffers-"+
-            std::to_string(memory.diagnostics().applied_batch_count),true,{}};
+            std::to_string(memory.revision()),true,{}};
         const auto read=[&](std::uint32_t address,std::uint32_t width){
             if((width>1&&(address&1U))||address>0x1000000U-width)
                 throw std::runtime_error("Deuteros fade buffer source is outside aligned native memory");
@@ -34832,7 +34837,7 @@ ReleaseRuntimeCoordinator::advance_deuteros_amiga_command_palette(){
         }
         auto memory=*native_runtime_memory_;
         const auto applied=memory.apply({"deuteros-amiga-command-palette-"+
-            std::to_string(memory.diagnostics().applied_batch_count),true,{{
+            std::to_string(memory.revision()),true,{{
             1,{NativeRuntimeAddressSpace::linear,std::nullopt,0x210f6},MemoryTransferElementWidth::word,
             NativeRuntimeByteOrder::big_endian,index}}});
         if(!applied.accepted){result.error=applied.error;return result;}
@@ -35129,7 +35134,7 @@ ReleaseRuntimeCoordinator::execute_deuteros_amiga_main_stage_load_rgb4(){
         const auto plan=pending.execute_native_main_stage_load_rgb4();
         if(!plan){result.error="Deuteros LoadRGB4 service is detached from its call boundary";return result;}
         NativeRuntimeEffectBatch batch{"deuteros-amiga-load-rgb4-continuation-"+
-            std::to_string(memory.diagnostics().applied_batch_count+1),true,{}};
+            std::to_string(memory.revision()+1),true,{}};
         for(std::size_t i=0;i<plan->write_count;++i)
             batch.effects.push_back({i+1,{NativeRuntimeAddressSpace::linear,std::nullopt,
                 plan->write_addresses[i]},plan->write_widths[i],NativeRuntimeByteOrder::big_endian,

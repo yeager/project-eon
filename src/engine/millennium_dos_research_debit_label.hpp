@@ -18,14 +18,17 @@ namespace eon {
     out.error = "Research debit label requires the owned $7fa1 request";
     const auto& q = animation.request;
     const auto cs = animation.game_segment;
+    const bool mcga = initial_vga.checkpoint().current_mode == 0x13;
     if (!animation.accepted || !cs || !bs || !ds || !q.generation
         || animation.phase != MillenniumDosResearchDebitAnimationPhase::graphic
         || q.target != 0x0666 || q.argument != 0x12c || q.return_instruction != 0x7fa1
         || initial.revision() != q.memory_revision || initial_vga.checkpoint().generation != q.generation
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
-        || driver.size() != 2040
-        || to_hex(sha256(driver)) != "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20") return out;
+        || driver.size() != (mcga ? 1024U : 2040U)
+        || to_hex(sha256(driver)) != (mcga
+            ? "c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318"
+            : "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20")) return out;
     for (const auto& [start, count] : {std::pair{0x0666U, 28U}, {0x7f9bU, 0x15U}})
         for (unsigned i = 0; i < count; ++i)
             if (initial.read_dos_owned_byte(cs, static_cast<std::uint16_t>(start + i))
@@ -62,14 +65,38 @@ namespace eon {
     for (unsigned budget = 0; budget < 64 && offset < 0x157c; ++budget) {
         for (const auto& range : admission.ranges) {
             if (range.offset != offset) continue;
-            const auto cursor = word(0x20), fg = word(0x688), bg = word(0x68a);
-            if (!cursor || !fg || !bg) return out;
-            auto placement = capture_millennium_dos_research_text_placement(memory, ds, *range.text,
-                *cursor, *fg, *bg);
+            const auto cursor = word(0x20);
+            const auto fg = mcga ? word(0x24) : word(0x688);
+            const auto bg = mcga ? word(0x25) : word(0x68a);
+            const auto fg_byte = memory.read_dos_owned_byte(ds, 0x24);
+            const auto bg_byte = memory.read_dos_owned_byte(ds, 0x25);
+            if (!cursor || (mcga ? (!fg_byte || !bg_byte) : (!fg || !bg))) return out;
+            auto placement = mcga
+                ? capture_millennium_dos_mcga_research_text_placement(memory, *range.text, *cursor, *fg_byte, *bg_byte)
+                : capture_millennium_dos_research_text_placement(memory, ds, *range.text, *cursor, *fg, *bg);
             if (!placement) { out.error = "Research debit label lacks owned EGA preimage"; return out; }
             placements.push_back(std::move(*placement));
         }
-        auto step = step_millennium_dos_f4_selected_text(game, bank, driver, memory, vga.checkpoint(),
+        MillenniumDosF4SelectedTextStep step;
+        if (mcga) {
+            if (offset >= bank.size() || memory.read_dos_owned_byte(bs, static_cast<std::uint16_t>(offset)) != bank[offset])
+                return out;
+            const auto op = bank[offset];
+            if (!op) { step.accepted = true; step.complete = true; step.next_offset = offset + 1U; }
+            else {
+                const bool color = op == 0x10 || op == 0x11;
+                const unsigned length = op == 0x16 ? 3U : color ? 2U : 1U;
+                if ((op < 0x20 && !color && op != 0x16) || offset + length > bank.size()) return out;
+                for (unsigned j = 1; j < length; ++j)
+                    if (memory.read_dos_owned_byte(bs, static_cast<std::uint16_t>(offset + j)) != bank[offset + j]) return out;
+                const auto ah = static_cast<std::uint8_t>(op == 0x16 ? 3 : op == 0x10 ? 4 : op == 0x11 ? 5 : 1);
+                const auto value = static_cast<std::uint16_t>(length > 1 ? bank[offset + 1U] : op)
+                    | static_cast<std::uint16_t>(length == 3 ? bank[offset + 2U] << 8U : 0);
+                const auto drawn = step_millennium_dos_mcga_analysis_text(game, driver, memory, vga.checkpoint(), cs, ds, ah, value);
+                if (!drawn.accepted) { out.error = drawn.error; return out; }
+                step.accepted = true; step.effects = drawn.effects; step.next_offset = offset + length;
+            }
+        } else step = step_millennium_dos_f4_selected_text(game, bank, driver, memory, vga.checkpoint(),
             cs, bs, ds, 0x12c, static_cast<std::uint16_t>(offset),
             true, false, 0, false, false, true, true);
         if (!step.accepted) { out.error = step.error; return out; }

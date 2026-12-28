@@ -82,7 +82,8 @@ struct MillenniumDosResearchPanelBodyCall {
             put(0x1300, W::word, 0x0201);
             put(0x7c13, W::word, 0x1715); put(0x7c16, W::byte, 0x0c);
             call(0x05e9, 0x7c12, 0x80b1);
-        } else if (shortage == 0 && *project && byte(record) == 5
+    } else if (shortage == 0 && *project && byte(record)
+            && (*byte(record) == 0 || *byte(record) == 1 || *byte(record) == 3 || *byte(record) == 5)
             && byte(record + 6U) == 10 && byte(0x1306) == 10) {
             // $807f enters $7f9b, whose first call is $0666/012c.
             call(0x0666, 0x12c, 0x7fa1);

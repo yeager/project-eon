@@ -3,6 +3,7 @@
 #include "engine/millennium_dos_research_debit_label.hpp"
 #include "engine/millennium_dos_research_debit_status.hpp"
 #include "engine/millennium_dos_f4_ega_screen_restore.hpp"
+#include "engine/millennium_dos_mcga_map_screen.hpp"
 #include "engine/millennium_dos_video_function_13_interrupt_session.hpp"
 
 namespace eon {
@@ -38,6 +39,7 @@ service_millennium_dos_research_debit_animation_request(
         || initial.revision() != q.memory_revision) return out;
     auto memory = initial;
     auto vga = initial_vga;
+    const bool mcga = vga.checkpoint().current_mode == 0x13;
     const auto apply = [&](const NativeRuntimeEffectBatch& effects) {
         if (effects.effects.empty()) return true;
         const auto result = memory.apply(effects);
@@ -53,22 +55,30 @@ service_millennium_dos_research_debit_animation_request(
         out.placements = std::move(label.placements);
     } else if (animation.phase == P::retrace) {
         if (!vs || q.target != 0x0124 || q.argument != 0x13 || q.return_instruction != 0x7faa
-            || video.size() != 4632 || to_hex(sha256(video))
-                != "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a"
+            || video.size() != (mcga ? 4366U : 4632U) || to_hex(sha256(video))
+                != (mcga ? "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa905daec114a4301fb228"
+                    : "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a")
             || memory.read_dos_owned_byte(0, 0x0244) != 0
             || memory.read_dos_owned_byte(0, 0x0245) != 0
             || memory.read_dos_owned_byte(0, 0x0246) != (vs & 255U)
             || memory.read_dos_owned_byte(0, 0x0247) != (vs >> 8U)) return out;
-        for (const auto& [start, count] : {std::pair{0U, 0x13U}, {0x0127U, 3U}, {0x0d37U, 13U}})
+        for (const auto& [start, count] : {std::pair{0U, 0x13U}, {0x0127U, 3U},
+                 {mcga ? 0x0908U : 0x0d37U, mcga ? 10U : 13U}})
             for (unsigned i = 0; i < count; ++i)
                 if (start + i >= video.size() || memory.read_dos_owned_byte(vs,
                     static_cast<std::uint16_t>(start + i)) != video[start + i]) return out;
         try {
-            MillenniumDosVideoFunction13InterruptSession session(video, MillenniumDosVideoDriverKind::ega640, vs);
+            MillenniumDosVideoFunction13InterruptSession session(video,
+                mcga ? MillenniumDosVideoDriverKind::mcga : MillenniumDosVideoDriverKind::ega640, vs);
             session.observe_interrupt_request({1, 0x0127, 0x0013, 0x0129, animation.game_segment, 0x0202});
             for (const auto& read : retrace_reads) session.observe_port_read(read);
             if (retrace_reads.empty()) return out;
-            session.execute_iret(retrace_reads.back().sequence + 1U, 0x0012);
+            if (mcga) {
+                const auto flag = memory.read_dos_owned_byte(vs, 0x1e5);
+                if (!flag || *flag) return out;
+                session.observe_mcga_postlude_byte({retrace_reads.back().sequence + 1U, 0x001a, vs, 0x01e5, *flag});
+            }
+            session.execute_iret(retrace_reads.back().sequence + (mcga ? 2U : 1U), mcga ? 0x0020 : 0x0012);
             if (!session.outcome()) return out;
         } catch (const std::exception& e) { out.error = e.what(); return out; }
     } else if (animation.phase == P::restore) {
@@ -84,12 +94,13 @@ service_millennium_dos_research_debit_animation_request(
         const auto& gc = state.ega_mode_graphics_controller_registers;
         if (q.target != 0x4bf7 || q.return_instruction != 0x7faf || saved_generation != q.generation
             || !saved.segment || saved.offset > 0x4200U || saved_sha256.empty()
-            || !state.function_zero_complete || state.original_bios_observed || state.current_mode != 0x0e
-            || state.ega_mode_register_profile != MillenniumDosVirtualVgaEonModeRegisterProfile::ega_mode_0e_reference_defaults
-            || (state.ega_mode_graphics_controller_known_mask & required) != required
-            || gc[1] || gc[3] || (gc[5] & 3U) || gc[8] != 0xff
+            || !state.function_zero_complete || state.original_bios_observed
+            || (!mcga && (state.current_mode != 0x0e
+                || state.ega_mode_register_profile != MillenniumDosVirtualVgaEonModeRegisterProfile::ega_mode_0e_reference_defaults
+                || (state.ega_mode_graphics_controller_known_mask & required) != required
+                || gc[1] || gc[3] || (gc[5] & 3U) || gc[8] != 0xff))
             || word(0x0107) != 0xa000 || word(0x010a) != saved.offset || word(0x010c) != saved.segment
-            || byte(0xda05) != 4 || byte(0x07d8) != 0) return out;
+            || byte(0xda05) != (mcga ? 1 : 4) || byte(0x07d8) != 0) return out;
         for (const auto& [start, count] : {std::pair{0x4bf7U, 0x70U}, {0x0bd7U, 8U}})
             for (unsigned i = 0; i < count; ++i)
                 if (byte(start + i) != game[start - 0x100U + i]) return out;
@@ -101,10 +112,14 @@ service_millennium_dos_research_debit_animation_request(
             bytes.push_back(*value);
         }
         if (to_hex(sha256(bytes)) != saved_sha256) return out;
-        auto planes = copy_millennium_dos_ega_saved_planes(memory, saved);
+        auto planes = mcga
+            ? copy_millennium_dos_mcga_map_screen(memory, {q.generation, saved.segment, saved.offset}, true)
+            : copy_millennium_dos_ega_saved_planes(memory, saved);
         if (!planes || !apply(*planes)) return out;
-        const auto ports = vga.execute_ega_f4_screen_restore(video, q.generation);
-        if (!ports.accepted) { out.error = ports.error; return out; }
+        if (!mcga) {
+            const auto ports = vga.execute_ega_f4_screen_restore(video, q.generation);
+            if (!ports.accepted) { out.error = ports.error; return out; }
+        }
     } else if (animation.phase == P::status_update) {
         const auto status = update_millennium_dos_research_debit_status(game, memory, animation);
         if (!status.accepted || !apply(status.effects)) { out.error = status.error; return out; }

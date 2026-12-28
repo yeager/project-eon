@@ -878,6 +878,30 @@ static void check_millennium_dos_mcga_map_live(
                                 }
                             }
                             assert(assigned);
+                            if (std::getenv("EON_TEST_MCGA_COMPLETED_RESTART")) {
+                                bool panel=false;
+                                for(unsigned i=0;i<8192 && !panel;++i) {
+                                    drive();
+                                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                    panel=c && c->post_gx_sequence && c->post_gx_sequence->map_research_panel;
+                                }
+                                assert(panel);
+                                refresh();
+                                assert(word(0x1302)==expected && bytes[0x1306]==0);
+                                bool map=false;
+                                for(unsigned i=0;i<8192 && !map;++i) {
+                                    drive();
+                                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                    if(!c || !c->post_gx_sequence) continue;
+                                    const auto& q=*c->post_gx_sequence;
+                                    if(!q.map_research_panel && q.next_instruction==0x760f
+                                        && q.next_target==0x7610) {
+                                        refresh(); map=word(0x07e6)==8 && word(0x07e8)==0xbc;
+                                    }
+                                }
+                                assert(map);
+                                std::fprintf(stderr,"Completed MCGA project selected and status returned to map\n");
+                            }
                         }
                     }
                 }
