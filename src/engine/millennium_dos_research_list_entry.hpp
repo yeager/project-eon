@@ -21,8 +21,10 @@ namespace eon {
         || prior.cx != 0x9dcb || prior.status_action_video || !text_segment
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
-        || text_driver.size() != 2040 || to_hex(sha256(text_driver))
-            != "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20") return out;
+        || !((text_driver.size() == 2040 && to_hex(sha256(text_driver))
+                == "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20")
+            || (text_driver.size() == 1024 && to_hex(sha256(text_driver))
+                == "c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318"))) return out;
     const auto byte = [&](std::uint16_t at) { return memory.read_dos_owned_byte(prior.game_segment, at); };
     const auto word = [&](std::uint16_t at) -> std::optional<std::uint16_t> {
         const auto lo = byte(at), hi = byte(static_cast<std::uint16_t>(at + 1U));
@@ -34,7 +36,8 @@ namespace eon {
              {0x55b0U + 6U * 0x68U, 6U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return out;
-    if (byte(0xda13) != 1 || byte(0x07d8) != 0 || word(0x75aa) != 0x9dcb
+    const bool mcga=text_driver.size()==1024;
+    if (byte(0xda05) != (mcga ? 1 : 4) || byte(0xda13) != 1 || byte(0x07d8) != 0 || word(0x75aa) != 0x9dcb
         || memory.read_dos_owned_byte(0, 0x024c) != 0 || memory.read_dos_owned_byte(0, 0x024d) != 0
         || memory.read_dos_owned_byte(0, 0x024e) != static_cast<std::uint8_t>(text_segment)
         || memory.read_dos_owned_byte(0, 0x024f) != static_cast<std::uint8_t>(text_segment >> 8U))
@@ -45,7 +48,7 @@ namespace eon {
     const auto max_graphics = word(0x105c);
     if (!max_graphics || *max_graphics < 0x68) return out;
     try {
-        MillenniumDosInt93TextSession session(text_driver, MillenniumDosTextDriverKind::ega6,
+        MillenniumDosInt93TextSession session(text_driver, mcga ? MillenniumDosTextDriverKind::vga : MillenniumDosTextDriverKind::ega6,
             {to_hex(sha256(text_driver)), text_segment, text_segment, 0});
         const auto handler = session.profile().handler_offsets[5];
         for (unsigned i = 0; i < 17 && handler + i < text_driver.size(); ++i)

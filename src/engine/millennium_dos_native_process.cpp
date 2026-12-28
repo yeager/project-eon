@@ -4563,7 +4563,9 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         && post_gx_sequence_ && (post_gx_sequence_->map_function_ten || post_gx_sequence_->map_function_nine)
         && post_gx_sequence_->next_instruction == 0x7943 && post_gx_sequence_->next_target == 0x5b1f
         && post_gx_changed_dispatch_->prior_ax == 1 && post_gx_ega_return_->value_changed
-        && post_gx_ega_return_->ax == 1 && post_gx_final_video_return_->returned_ax == 0x34
+        && post_gx_ega_return_->ax == 1 && (post_gx_final_video_return_->returned_ax == 0x34
+            || (post_gx_final_video_return_->returned_ax == 0x100 && post_gx_mcga_workspace_
+                && post_gx_mcga_workspace_->next_address == 0xd52b))
         && !post_gx_final_video_return_->driver_boundary && checkpoint.eon_owned
         && !checkpoint.original_execution_observed
         && checkpoint.map_function_ten == post_gx_sequence_->map_function_ten

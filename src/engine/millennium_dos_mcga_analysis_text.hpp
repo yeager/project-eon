@@ -140,9 +140,6 @@ struct MillenniumDosMcgaAnalysisTextStep {
         game_segment,driver_segment,ah,value);
     if (!step.accepted) { out.error=step.error; return out; }
     out.effects=step.effects;
-    if (color) out.effects.effects.push_back({out.effects.effects.size()+1U,
-        {NativeRuntimeAddressSpace::dos_segmented,game_segment,ah==4 ? 0x11eU : 0x11fU},
-        MemoryTransferElementWidth::byte,NativeRuntimeByteOrder::little_endian,value});
     out.accepted=true; out.next_offset=offset+(color ? 2U : 1U); out.error.clear(); return out;
 }
 

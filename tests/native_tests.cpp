@@ -7522,6 +7522,17 @@ int main(int argc, char** argv) {
                     && count_byte(*dispatch_memory,0x49999)==4 && count_byte(*dispatch_memory,0x4999a)==0x9b
                     && count_byte(*dispatch_memory,0x4999b)==0x90 && count_byte(*dispatch_memory,0x49f56)==0
                     && count_byte(*dispatch_memory,0x49f57)==0x20);
+                const auto advance_result=all_release_runtime.drive_active_native_session(1);
+                if (!advance_result.accepted())
+                    std::cerr << "Millennium Amiga palette channel advance: " << advance_result.error << '\n';
+                assert(advance_result.accepted());
+                const auto advance_boundary=all_release_runtime.millennium_amiga_bootstrap_relocator_checkpoint();
+                assert(advance_boundary && advance_boundary->state
+                    ==eon::MillenniumAmigaBootstrapRelocatorState::first_stage_palette_channel_advance_complete
+                    && advance_boundary->boundary.instruction_address==0x495b0);
+                const auto advance_memory=all_release_runtime.native_runtime_memory_checkpoint();
+                assert(advance_memory && count_byte(*advance_memory,0xdff0a4)==0
+                    && count_byte(*advance_memory,0xdff0a5)==0x20);
                 assert(!all_release_runtime.drive_active_native_session(1).accepted());
                 }
             }else{

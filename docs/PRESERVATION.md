@@ -21322,7 +21322,15 @@ $497f6 without changing memory. Other command paths remain unadmitted.
 The dispatch prefix at $498b8 copies the period to $499b2 and the
 postincremented source pointer to $49998. It initializes $49f52 from
 the owned $49990 fallback and writes length $20 at $49f56. The next
-hardware test at $498ce remains a boundary.
+hardware test at $498ce is admitted for the owned zero-busy first channel.
+The bounded advance records Eon-owned Paula register intents at $dff0a0
+and $dff0a4 and advances the channel count from zero to one. The next
+instruction boundary is $495b0. Physical register writes and DMA are outside
+this projection.
+
+- First stage [$498ce,$498e4), SHA-256 `1a168be143b8a69e64eba11bb1e53170e4dc324ede6354276bc37f230f0f98c2`.
+- First stage [$496f6,$49700) is separately checked by the channel advance
+  guard. Its runtime address and bytes must match the admitted stage.
 
 - First stage [$498b8,$498ce), SHA-256 `23312a50d98231e8da674a0407bc30776612ca9e84d4966b050fd721b5e3f4e4`.
 
@@ -21413,8 +21421,11 @@ game-draw return at $774d has a separate owned caller from startup.
 The live original-media test reaches the global Moon Base action and
 returns through the game handler. A separate live test selects Research,
 checks the hidden cursor return and reaches the initial empty Research
-panel at $7f6a through the MCGA video return. Other project selections
-and diagrams remain unverified.
+panel at $7f6a through the MCGA video return. A further live test enters
+Moon Base's mode-one project list, selects the second project at $2838,
+returns to the global map and advances the project with Time and an owned
+INT 1C delivery. It checks the progress byte at $283f and its mirror at
+$12ff. Project completion remains unverified in this profile.
 
 - MCGA.BIN [$0bef,$0c68) SHA-256 `2be436141363995f3fc88ab472b106c63652ed0fd3b9d83eaf41c21d18efe0a5`.
 - MCGA.BIN [$0c51,$0c68) SHA-256 `a0331a78ddfb161612852dae5e6699a8e4fecabeb01e140df694d68e6ac11903`.

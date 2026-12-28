@@ -8527,7 +8527,7 @@ int main(int argc, char** argv) {
                                         const auto first = cell.background_pixels.begin() + y * cell.width;
                                         label.background_indices.insert(label.background_indices.end(), first, first + width);
                                     }
-                                    for (std::size_t i = 0; i < label.background_palette.size(); ++i)
+                                    for (std::size_t i = 0; i < palette.size(); ++i)
                                         label.background_palette[i] = rgba6(palette[i]);
                                     if (cell.text.id == "millennium.dos.analysis.progress")
                                         translated_analysis_progress = true;
@@ -8539,7 +8539,7 @@ int main(int argc, char** argv) {
                                 const auto& patch = *f4->analysis_digit_patch;
                                 labels.push_back({{}, patch.x, patch.y, patch.width, patch.height, 0, 0, true});
                                 labels.back().background_indices = patch.pixels;
-                                for (std::size_t i = 0; i < labels.back().background_palette.size(); ++i)
+                                for (std::size_t i = 0; i < palette.size(); ++i)
                                     labels.back().background_palette[i] = rgba6(palette[i]);
                             }
                         }
@@ -8601,9 +8601,7 @@ int main(int argc, char** argv) {
                         };
                         if (view && view->generation == mcga->generation) {
                             for (const auto& cell : view->selected_text) {
-                                // MCGA AH=1 writes an opaque glyph. Other
-                                // presentation types require their own preimage.
-                                if (cell.transparent_background || !mcga->palette[cell.foreground_index]
+                                if (!mcga->palette[cell.foreground_index]
                                     || !mcga->palette[cell.background_index]) continue;
                                 std::string text;
                                 try {
@@ -8621,6 +8619,19 @@ int main(int argc, char** argv) {
                                     cell.x, cell.y, width, cell.height, rgba6(*mcga->palette[cell.foreground_index]),
                                     rgba6(*mcga->palette[cell.background_index]), !cell.complete});
                                 labels.back().linear_scanlines = static_cast<unsigned>(cell.x) + width > 640U;
+                                if (cell.transparent_background) {
+                                    if (cell.background_pixels.size() != static_cast<std::size_t>(cell.width) * cell.height) {
+                                        labels.pop_back();
+                                        continue;
+                                    }
+                                    auto& label = labels.back();
+                                    for (unsigned y = 0; y < cell.height; ++y) {
+                                        const auto first = cell.background_pixels.begin() + y * cell.width;
+                                        label.background_indices.insert(label.background_indices.end(), first, first + width);
+                                    }
+                                    for (std::size_t i = 0; i < label.background_palette.size(); ++i)
+                                        if (mcga->palette[i]) label.background_palette[i] = rgba6(*mcga->palette[i]);
+                                }
                             }
                         }
                         if (!labels.empty()) {

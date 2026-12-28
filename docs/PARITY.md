@@ -26,6 +26,11 @@ language but must never be silently substituted.
 
 Millennium DOS defaults to the Eon EGA640 profile, which reaches the
 interactive map. The MCGA profile remains explicitly selectable.
+The MCGA original-media test also reaches Moon Base and opens the initial
+Research panel. It checks the hidden cursor return, DAC updates and the
+source-bound text pixels. The live test also selects the second project
+through Moon Base, returns to the global map and advances it with Time.
+Completion in that profile remains unverified.
 
 The DOS EGA F4 list supports source-bound hover previews, cancellation and
 selection highlighting. Cancellation restores the saved planes. Selecting a
@@ -135,6 +140,10 @@ and observes the first completed unit through the bounded time and display
 return. Further orders and a complete campaign remain unverified.
 The live Research test reaches progress 100, updates bounded
 resource stocks, and returns to Production navigation.
+The Research reentry test also completes Shuttle Chassis and Shuttle
+Drive Unit through Time input. Production hover covers both completed
+components with source-bound graphics and localized labels. Their
+manufacture and the SpaceDock unlock remain separate verification gates.
 The live title VBL path admits a source-bound clock prefix and its mode
 dispatch when its prerequisites hold. The mode-15 countdown can advance
 to the next service boundary. Full time advancement and subsequent

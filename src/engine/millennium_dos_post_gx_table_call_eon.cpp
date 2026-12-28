@@ -2544,7 +2544,10 @@ MillenniumDosPostGxSequenceResult resume_millennium_dos_post_gx_sequence(
                 || !changed_video || !changed_video->eon_owned || changed_video->original_interrupt_observed
                 || changed_video->generation != sequence.generation
                 || changed_video->game_segment != sequence.game_segment || changed_video->driver_boundary
-                || changed_video->returned_ax != 0x34 || changed_video->next_address != 0xd52b)
+                || (changed_video->returned_ax != 0x34
+                    && !(changed_video->returned_ax == 0x100
+                        && memory.read_dos_owned_byte(sequence.game_segment, 0xda05) == 1))
+                || changed_video->next_address != 0xd52b)
             : returned.next_instruction != 0x5b94) || game.size() != 54391
         || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57")
         return result;
@@ -3964,8 +3967,8 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
                 }
             store(cs, 0x07d8, 0);
             result.checkpoint = sequence;
-            result.checkpoint.next_instruction = 0x76e5;
-            result.checkpoint.next_target = 0xd104;
+            result.checkpoint.next_instruction = research_hide ? 0x9ec2 : 0x76e5;
+            result.checkpoint.next_target = research_hide ? 0x0b0c : 0xd104;
             result.accepted = true; result.error.clear();
             return result;
         }

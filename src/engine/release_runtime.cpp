@@ -5633,6 +5633,15 @@ ReleaseRuntimeCoordinator::millennium_dos_f4_label_presentation() const {
         && sequence->helper_offset == millennium_dos_target_order_text_->stream.helper_offset)
         return millennium_dos_home_order_text_presentation(
             *millennium_dos_target_order_text_, millennium_dos_->admitted_game_text);
+    if (sequence->map_analysis_panel) {
+        if (sequence->analysis_research && millennium_dos_research_presentation_
+            && millennium_dos_research_presentation_->generation == sequence->generation)
+            return millennium_dos_research_presentation_;
+        auto view = millennium_dos_analysis_presentation(*sequence, millennium_dos_->admitted_game_text);
+        if (kind == MillenniumDosVideoDriverKind::ega640)
+            view.analysis_digit_patch = millennium_dos_analysis_digit_patch(*native_runtime_memory_, *sequence);
+        return view;
+    }
     if (kind != MillenniumDosVideoDriverKind::ega640) return std::nullopt;
     if (sequence->secondary_special_active && sequence->cx == 0x8233
         && (sequence->next_instruction == 0x832c || sequence->next_instruction == 0x8332
@@ -5709,14 +5718,6 @@ ReleaseRuntimeCoordinator::millennium_dos_f4_label_presentation() const {
     if (sequence->map_research_panel && millennium_dos_research_presentation_
         && millennium_dos_research_presentation_->generation == sequence->generation)
         return millennium_dos_research_presentation_;
-    if (sequence->map_analysis_panel) {
-        if (sequence->analysis_research && millennium_dos_research_presentation_
-            && millennium_dos_research_presentation_->generation == sequence->generation)
-            return millennium_dos_research_presentation_;
-        auto view = millennium_dos_analysis_presentation(*sequence, millennium_dos_->admitted_game_text);
-        view.analysis_digit_patch = millennium_dos_analysis_digit_patch(*native_runtime_memory_, *sequence);
-        return view;
-    }
     if (sequence->map_energy_panel)
         return millennium_dos_energy_presentation(*sequence, millennium_dos_->admitted_game_text);
     if (sequence->map_planet_panel)
@@ -11203,6 +11204,48 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                 result.boundary_reached=true;
             } catch (const std::exception& error) { result.error=error.what(); }
             return result;
+        } else if (state==MillenniumAmigaBootstrapRelocatorState::first_stage_palette_dispatch_prefix_complete) {
+            if (!native_runtime_memory_) { result.error="Missing palette channel memory"; return result; }
+            const auto read=[this](std::uint32_t address) {
+                return native_runtime_memory_->read_byte({NativeRuntimeAddressSpace::linear,std::nullopt,address});
+            };
+            const auto stage=millennium_amiga_relocator_->first_stage_bytes();
+            for (const auto& [start,length]:{std::pair{0x88ceU,0x16U},{0x86f6U,0x0aU}}) {
+                for (std::uint32_t i=0;i<length;++i) {
+                    if (read(0x41000U+start+i)!=stage[start+i]) {
+                        result.error="Palette channel advance code is not owned"; return result;
+                    }
+                }
+            }
+            std::uint32_t fallback=0;
+            for (unsigned i=0;i<4;++i) {
+                const auto byte=read(0x49990U+i);
+                if (!byte || read(0x49f52U+i)!=byte) {
+                    result.error="Palette channel fallback is detached"; return result;
+                }
+                fallback=(fallback<<8U)|*byte;
+            }
+            if (read(0x49f56)!=0 || read(0x49f57)!=0x20 || read(0x49f5c)!=0xff || !read(0x49f5d)) {
+                result.error="Palette channel advance state is detached"; return result;
+            }
+            try {
+                auto next=*millennium_amiga_relocator_;
+                const auto prefix=next.execute_palette_channel_advance(*read(0x49f5d),fallback);
+                auto memory=*native_runtime_memory_;
+                // These are Eon-owned register intents. No physical chip
+                // access or DMA playback is performed.
+                const auto applied=memory.apply({"millennium-amiga-paula-register-intent-"
+                    +std::to_string(millennium_amiga_relocator_generation_),true,{
+                    {1,{NativeRuntimeAddressSpace::linear,std::nullopt,prefix.audio_pointer_register},
+                        MemoryTransferElementWidth::longword,NativeRuntimeByteOrder::big_endian,prefix.audio_pointer},
+                    {2,{NativeRuntimeAddressSpace::linear,std::nullopt,prefix.audio_length_register},
+                        MemoryTransferElementWidth::word,NativeRuntimeByteOrder::big_endian,prefix.audio_length}}});
+                if (!applied.accepted) { result.error=applied.error; return result; }
+                *native_runtime_memory_=std::move(memory);
+                *millennium_amiga_relocator_=std::move(next);
+                result.boundary_reached=true;
+            } catch (const std::exception& error) { result.error=error.what(); }
+            return result;
         } else {
             // Further interrupt handling remains an explicit boundary.
             return result;
@@ -12930,6 +12973,11 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 && ((process->post_gx_sequence->next_instruction == 0x774d
                                 && process->post_gx_sequence->next_target == 0x5b1f
                                 && process->post_gx_changed_dispatch->prior_ax == 3)
+                                || ((process->post_gx_sequence->map_function_nine
+                                        || process->post_gx_sequence->map_function_ten)
+                                    && process->post_gx_sequence->next_instruction == 0x7943
+                                    && process->post_gx_sequence->next_target == 0x5b1f
+                                    && process->post_gx_changed_dispatch->prior_ax == 1)
                                 || (process->post_gx_sequence->map_analysis_panel
                                     && process->post_gx_sequence->next_instruction == 0x7e53
                                     && process->post_gx_sequence->next_target == 0x5b1f

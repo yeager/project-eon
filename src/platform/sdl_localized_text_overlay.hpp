@@ -33,7 +33,7 @@ struct SdlLocalizedTextLabel {
     // Optional native preimage for text drawn with a transparent background.
     // Indices are row-major and refer to background_palette.
     std::vector<std::uint8_t> background_indices{};
-    std::array<std::uint32_t, 16> background_palette{};
+    std::array<std::uint32_t, 256> background_palette{};
     // EGA glyph words advance through the linear 80-byte scanline aperture.
     bool linear_scanlines = false;
     bool operator==(const SdlLocalizedTextLabel&) const = default;
@@ -87,8 +87,7 @@ public:
         for (const auto& label : labels)
             if (!sdl_text_aperture_slices(label, native_width, native_height)
                 || (!label.background_indices.empty()
-                    && (label.background_indices.size() != static_cast<std::size_t>(label.width) * label.height
-                        || std::ranges::any_of(label.background_indices, [](auto index) { return index >= 16; }))))
+                    && label.background_indices.size() != static_cast<std::size_t>(label.width) * label.height))
                 return false;
         if (renderer_ != renderer || fonts_ != fonts) {
             clear();
