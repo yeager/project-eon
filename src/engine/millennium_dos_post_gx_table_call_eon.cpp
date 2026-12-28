@@ -443,6 +443,12 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
     // $d104(1) restores the previous selector after calling $d0c9.
     // Research leaves $0106 there. Below policy 3 it skips the second call.
     const auto policy = read(sequence.game_segment, 0x0122);
+    const bool list_first = sequence.map_research_list && sequence.research_list_selection_phase == 3
+        && policy && *policy >= 3 && read(sequence.game_segment, 0xd0c7) == 1
+        && read(sequence.game_segment, 0xd0c8) == 0;
+    const bool list_second = sequence.map_research_list && sequence.research_list_selection_phase == 4
+        && policy && *policy >= 3 && read(sequence.game_segment, 0xd0c7) == 10
+        && read(sequence.game_segment, 0xd0c8) == 1;
     const bool completed_selector = sequence.cx == 0x9d19 && policy && *policy < 3
         && read(sequence.game_segment, 0xd0c7) == 6 && read(sequence.game_segment, 0xd0c8) == 1;
     const bool resource_selector = (sequence.cx == 0x8233 || sequence.cx == 0x833c)
@@ -481,7 +487,7 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
     if (driver[0x3c] != 0xcf || driver[0x3d] != 0x0a
         || (!(read(sequence.game_segment, 0xd0c7) == 0 && read(sequence.game_segment, 0xd0c8) == 0)
             && !completed_selector && !reset_video_selector && !resource_selector && !base_selector
-            && !research_return_selector && !research_reentry && !time_after_status)
+            && !research_return_selector && !research_reentry && !time_after_status && !list_first && !list_second)
         || (completed_selector && sequence.status_action_video))
         return result;
     if (reset_video_selector || (research_return_selector && sequence.cx == 0x7f75))
@@ -552,7 +558,8 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
         const auto active = read(segment, offset);
         if (!active || (*active && !(completed_playback && completed_playback->complete()
                 && completed_playback->belongs_to(sequence.generation, driver_segment)
-                && ((sequence.f4_cancel_phase == 1 && completed_playback->voice_index() == 2)
+                && ((list_second && completed_playback->voice_index() == 10)
+                    || (sequence.f4_cancel_phase == 1 && completed_playback->voice_index() == 2)
                     || (completed_playback->voice_index() == 1 && (sequence.cx == 0x7415 || sequence.cx == 0x74ab || sequence.cx == 0x7511 || sequence.cx == 0x7519 || sequence.cx == 0x7f75 || sequence.cx == 0x79fa || sequence.cx == 0x6f9a
                     || sequence.cx == 0x7e42 || sequence.cx == 0x7fb0 || sequence.cx == 0x834e || sequence.cx == 0x843c
                     || sequence.cx == 0x8528 || sequence.cx == 0x85d4 || sequence.cx == 0x8cf9
@@ -565,7 +572,17 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
     // the saved zero word, so $d104 skips its second call.
     result.checkpoint = sequence;
     result.checkpoint.ax = 0;
-    if (sequence.map_research_list && sequence.research_list_selection_phase == 1) {
+    if (list_first) {
+        result.effects = {"millennium-research-list-restore-selector-" + std::to_string(memory.revision()),
+            true, {{1, {NativeRuntimeAddressSpace::dos_segmented, sequence.game_segment, 0xd0c7},
+                MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, 0x010a}}};
+        result.checkpoint.research_list_selection_phase = 4;
+        result.checkpoint.ax = 0x13;
+        result.checkpoint.next_instruction = 0x0129;
+        result.checkpoint.next_target = 0x91;
+        result.accepted = true; result.error.clear(); return result;
+    }
+    if (sequence.map_research_list && (sequence.research_list_selection_phase == 1 || list_second)) {
         // $d104(2) has returned with the saved word clear. $9ec8
         // clears the list mode before the caller resumes at $9edb.
         result.effects = {"millennium-research-selection-video-return-"
@@ -1702,12 +1719,18 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_map_local_navigation(
         // $d104(2) calls $d0c9. With $0121 clear it requests the
         // video service and then the $0e sound call before $9ec8.
         const auto enabled = read(0x0121);
-        const bool saved_research = read(0xd0c7) == 10 && read(0xd0c8) == 1
-            && read(0x0122).value_or(3) < 3;
+        const auto policy = read(0x0122);
+        const bool saved_research = read(0xd0c7) == 10 && read(0xd0c8) == 1 && policy;
         if (!owned(0x9ebc, 0x12) || !owned(0xd104, 0x24) || !owned(0xd0c9, 0x3b)
             || !enabled || (!saved_research && (read(0xd0c7) != 0 || read(0xd0c8) != 0))
             || read(0x07d8) != 0 || read(0xda13) != 1 || read(0xda1e) != 1) return result;
         if (!*enabled) {
+            if (saved_research && *policy >= 3) {
+                result.effects = {"millennium-research-list-first-selector-" + std::to_string(memory.revision()),
+                    true, {{1, {NativeRuntimeAddressSpace::dos_segmented, sequence.game_segment, 0xd0c7},
+                        MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, 1}}};
+                out.research_list_selection_phase = 3;
+            }
             out.ax = 0x13;
             out.next_instruction = 0x0129;
             out.next_target = 0x91;

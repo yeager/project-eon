@@ -21602,7 +21602,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         || process->post_gx_sequence->cx == 0x7384)
                                     && !process->post_gx_sequence->status_action_video) {
                                     const bool cancel = process->post_gx_sequence->f4_cancel_phase == 1;
-                                    const bool research_a = process->post_gx_sequence->energy_status_selector_phase == 2
+                                    const bool research_a = (process->post_gx_sequence->energy_status_selector_phase == 2
+                                        || process->post_gx_sequence->research_list_selection_phase == 4)
                                         && native_runtime_memory_->read_dos_owned_byte(
                                             process->post_gx_sequence->game_segment, 0xd0c7) == 10;
                                     const auto voc = active_media_->borrow(cancel
@@ -21686,12 +21687,12 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             if (!game) { result.error = "Status video request lacks admitted game"; return result; }
                             const auto& sequence = *process->post_gx_sequence;
                             const auto policy = native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x0122);
-                            const bool energy_selector = (sequence.cx == 0x834e || sequence.cx == 0x9d19
+                            const bool energy_selector = (sequence.cx == 0x834e || sequence.cx == 0x9d19 || sequence.cx == 0x9dcb
                                 || sequence.cx == 0x7f75 || sequence.cx == 0x7fb0 || sequence.cx == 0x7339)
                                 && policy && *policy >= 3
                                 && (native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xd0c7)
                                     == (sequence.cx == 0x834e ? 4 : 6)
-                                    || (sequence.cx == 0x7f75
+                                    || ((sequence.cx == 0x7f75 || sequence.cx == 0x9dcb)
                                         && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xd0c7) == 10))
                                 && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xd0c8) == 1;
                             const auto request = energy_selector

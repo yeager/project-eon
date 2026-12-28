@@ -17,7 +17,7 @@ namespace eon {
     if (!prior.generation || !prior.game_segment || !prior.eon_owned
         || prior.original_execution_observed || prior.next_instruction != 0x76e5
         || prior.next_target != 0xd104 || (prior.cx != 0x834e && prior.cx != 0x9d19 && prior.cx != 0x7f75
-            && prior.cx != 0x7fb0 && prior.cx != 0x7339)
+            && prior.cx != 0x7fb0 && prior.cx != 0x7339 && prior.cx != 0x9dcb)
         || prior.status_video_segment != 0xa000
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return r;
@@ -32,9 +32,12 @@ namespace eon {
     const auto saved = byte(0xd0c7);
     // $7f64 saves $010a after Research analysis. $7f75 calls
     // $d0c9(0), which preserves that word before $d104.
-    const bool research_analysis = prior.cx == 0x7f75 && saved == 10
+    const bool research_list_reentry = prior.cx == 0x9dcb && saved == 10
+        && byte(0x75aa) == 0xcb && byte(0x75ab) == 0x9d;
+    if (prior.cx == 0x9dcb && !research_list_reentry) return r;
+    const bool research_analysis = research_list_reentry || (prior.cx == 0x7f75 && saved == 10
         && byte(0xda3a) == 0 && byte(0xda30) == 0 && byte(0xda1f) == 0
-        && byte(0xda20) == 0xcc && byte(0xda21) == 0x12;
+        && byte(0xda20) == 0xcc && byte(0xda21) == 0x12);
     const std::uint8_t selector = research_analysis ? 10 : prior.cx == 0x834e ? 4 : 6;
     // The map reset inherits $0106 from the completed Research panel.
     // Its caller is $7f75, independent of the still-hovered $75aa.
@@ -92,7 +95,7 @@ namespace eon {
     const auto phase = prior.energy_status_selector_phase;
     if (!prior.generation || !prior.game_segment || !driver_segment || !prior.eon_owned
         || prior.original_execution_observed || (prior.cx != 0x834e && prior.cx != 0x9d19 && prior.cx != 0x7f75
-            && prior.cx != 0x7fb0 && prior.cx != 0x7339) || prior.status_action_video
+            && prior.cx != 0x7fb0 && prior.cx != 0x7339 && prior.cx != 0x9dcb) || prior.status_action_video
         || prior.next_instruction != 0xcf98 || prior.next_target != 0x95 || prior.ax != 0x0e
         || (phase != 1 && phase != 2 && phase != 3) || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
@@ -109,9 +112,11 @@ namespace eon {
         for (unsigned i = 0; i < count; ++i)
             if (read(driver_segment, static_cast<std::uint16_t>(start + i)) != driver[start + i]) return r;
     const auto policy = read(prior.game_segment, 0x122);
-    if (phase == 3 && prior.cx != 0x7f75) return r;
-    const std::uint8_t selector = phase == 3 || (phase == 2 && prior.cx == 0x7f75
+    if (phase == 3 && prior.cx != 0x7f75 && prior.cx != 0x9dcb) return r;
+    const std::uint8_t selector = phase == 3 || (phase == 2 && (prior.cx == 0x7f75 || prior.cx == 0x9dcb)
         && read(prior.game_segment, 0xd0c7) == 10) ? 10 : prior.cx == 0x834e ? 4 : 6;
+    if (prior.cx == 0x9dcb && (read(prior.game_segment, 0x75aa) != 0xcb
+        || read(prior.game_segment, 0x75ab) != 0x9d)) return r;
     if ((prior.cx == 0x9d19 || prior.cx == 0x7fb0)
         && (read(prior.game_segment, 0x75aa) != (prior.cx == 0x7fb0 ? 0xb0 : 0x19)
             || read(prior.game_segment, 0x75ab) != (prior.cx == 0x7fb0 ? 0x7f : 0x9d))) return r;

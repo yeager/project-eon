@@ -1056,7 +1056,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             bool analysis_entered = false, analysis_released = false, analysis_returned = false;
             for (unsigned step = 0; step < 4096 && !analysis_returned; ++step) {
                 const auto sequence = drive();
-                if (loaded_gx55_completed) return;
+                if (loaded_gx55_completed && !std::getenv("EON_TEST_EGA_LOADED_CONTINUE")) return;
                 analysis_entered |= sequence.next_instruction == 0x76e8 && sequence.next_target == 0x7e42;
                 if (analysis_entered && sequence.next_instruction == 0x76e8 && !analysis_released) {
                     mouse.buttons = 0;
@@ -1103,7 +1103,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             bool opened = false, released = false;
             for (unsigned step = 0; step < 4096 && !opened; ++step) {
                 const auto sequence = drive();
-                if (loaded_gx55_completed) return;
+                if (loaded_gx55_completed && !std::getenv("EON_TEST_EGA_LOADED_CONTINUE")) return;
                 if (sequence.next_instruction == 0x76e8 && sequence.next_target == 0x9dcb) {
                     mouse.buttons = 0;
                     ega_runtime.set_millennium_dos_mouse_state(mouse);
@@ -2783,7 +2783,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                 refresh_map();
                 if (word(0x130a) != 33 || word(0x130c) != 229)
                     throw std::runtime_error("Reference load did not restore the owned resource stock");
-                run_research(true);
+                run_research(std::getenv("EON_TEST_EGA_LOADED_CONTINUE") == nullptr);
                 return;
             }
             if (round_trip && pass < 2) {
