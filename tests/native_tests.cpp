@@ -7826,6 +7826,27 @@ int main(int argc, char** argv) {
                 }
                 assert(eon::to_hex(eon::sha256(read_payload))
                     == "a28a49eea33a14210193bbe6e36abf95700ac6789681bf1a9eac5d09a0999055");
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto decoded = driven.millennium_atari_bootstrap_presentation();
+                assert(decoded && decoded->config_consumer.eon_game_init_decoded
+                    && decoded->config_consumer.state == eon::MillenniumAtariConfigConsumerState::game_init_complete
+                    && decoded->config_consumer.eon_game_init_packet_count == 95
+                    && decoded->config_consumer.eon_game_init_source_bytes == 1428
+                    && decoded->config_consumer.eon_game_init_screen_words == 16000
+                    && decoded->config_consumer.game_init_source_address == 0x2c7dc);
+                const auto screen_memory = driven.native_runtime_memory_checkpoint();
+                assert(screen_memory);
+                std::vector<std::uint8_t> screen_bytes;
+                for (std::uint32_t i = 0; i < 32000; ++i) {
+                    const eon::NativeRuntimeLocation location{eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0xf8000 + i};
+                    const auto& cells = screen_memory->initialized_bytes;
+                    const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                        [](const auto& cell, const auto& key) { return cell.location < key; });
+                    assert(found != cells.end() && found->location == location);
+                    screen_bytes.push_back(found->value);
+                }
+                assert(eon::to_hex(eon::sha256(screen_bytes))
+                    == "2f91c7b62180c45f4a994c3b24a814cbc46e4ab5cbf9fda19e1a4cdd6447aecd");
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

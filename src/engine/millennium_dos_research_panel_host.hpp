@@ -5,6 +5,7 @@
 #include "engine/millennium_dos_research_panel_graphics.hpp"
 #include "engine/millennium_dos_research_panel_decoration.hpp"
 #include "engine/millennium_dos_research_debit_animation.hpp"
+#include "engine/millennium_dos_research_panel_mcga_outline.hpp"
 
 namespace eon {
 
@@ -66,16 +67,40 @@ struct MillenniumDosResearchPanelHostResult {
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     };
     const auto position = [&](std::uint16_t value) {
+        if (vga.checkpoint().current_mode == 0x13) {
+            const auto p = step_millennium_dos_mcga_analysis_text(game, driver, memory, vga.checkpoint(),
+                prior.game_segment, ds, 3, value);
+            if (!p.accepted) { out.error = p.error; return false; }
+            return apply(p.effects, {});
+        }
         const auto p = position_millennium_dos_f4_selected_text(game, driver, memory,
             prior.game_segment, ds, value, false, false, false, true);
         if (!p.accepted) { out.error = p.error; return false; }
         return apply(p.effects, p.ports);
     };
     const auto color = [&](std::uint8_t value) {
+        if (vga.checkpoint().current_mode == 0x13) {
+            const auto c = step_millennium_dos_mcga_analysis_text(game, driver, memory, vga.checkpoint(),
+                prior.game_segment, ds, 4, value);
+            if (!c.accepted) { out.error = c.error; return false; }
+            return apply(c.effects, {});
+        }
         const auto c = set_millennium_dos_analysis_color(game, driver, memory,
             prior.game_segment, ds, false, value);
         if (!c.accepted) { out.error = c.error; return false; }
         return apply(c.effects, c.ports);
+    };
+    const auto glyph = [&](std::uint8_t value, bool opaque) {
+        if (vga.checkpoint().current_mode == 0x13) {
+            const auto g = step_millennium_dos_mcga_analysis_text(game, driver, memory, vga.checkpoint(),
+                prior.game_segment, ds, opaque ? 1 : 2, value);
+            if (!g.accepted) { out.error = g.error; return false; }
+            return apply(g.effects, {});
+        }
+        const auto g = draw_millennium_dos_analysis_digit(game, driver, memory, vga.checkpoint(),
+            prior.game_segment, ds, value, false, opaque);
+        if (!g.accepted) { out.error = g.error; return false; }
+        return apply(g.effects, g.ports);
     };
     using W = MemoryTransferElementWidth;
     bool serviced = false;
@@ -95,6 +120,14 @@ struct MillenniumDosResearchPanelHostResult {
         }
         memory = std::move(*drawn.memory); vga = std::move(*drawn.vga);
         placements = std::move(drawn.placements); serviced = true;
+    } else if (vga.checkpoint().current_mode == 0x13
+        && q.target == 0x4d2c && q.argument == 0x13 && q.return_instruction == 0x8032) {
+        const auto saved = save_millennium_dos_mcga_research_panel_screen(game, memory, vga.checkpoint(), prior);
+        if (!saved) { out.error = "MCGA research screen save is detached"; return out; }
+        const auto drawn = draw_millennium_dos_mcga_research_panel_outline(game, memory, vga.checkpoint(),
+            prior, driver, ds, video, video_segment);
+        if (!drawn.accepted) { out.error = drawn.error; return out; }
+        serviced = apply(*saved, {}) && apply(drawn.effects, {});
     } else if ((q.target == 0x4d2c && q.argument == 0x13 && q.return_instruction == 0x8032)
         || (q.target == 0x4c89 && q.argument == 7 && q.return_instruction == 0x7fd9)) {
         std::optional<MillenniumDosF4EgaScreenSave> save;
@@ -121,10 +154,7 @@ struct MillenniumDosResearchPanelHostResult {
         const auto stream = memory.read_dos_owned_byte(prior.game_segment, 0x05c8);
         serviced = stream && *stream == 0 && position(q.argument) && color(15);
         for (unsigned i = 0; serviced && i < q.count; ++i) {
-            const auto g = draw_millennium_dos_analysis_digit(game, driver, memory, vga.checkpoint(),
-                prior.game_segment, ds, ' ', false, true);
-            if (!g.accepted) { out.error = g.error; return out; }
-            serviced = apply(g.effects, g.ports);
+            serviced = glyph(' ', true);
         }
         if (serviced) serviced = position(q.argument);
     } else if (q.target == 0x5a9c && q.argument == 0 && q.return_instruction == 0x810b) {
@@ -175,23 +205,18 @@ struct MillenniumDosResearchPanelHostResult {
         if (*old_stream != 0) return out;
         auto format = *flag;
         unsigned value = q.argument;
-        const auto glyph = [&](std::uint8_t ch) {
-            const auto g = draw_millennium_dos_analysis_digit(game, driver, memory, vga.checkpoint(),
-                prior.game_segment, ds, ch, false, true);
-            if (!g.accepted) { out.error = g.error; return false; }
-            return apply(g.effects, g.ports);
-        };
+        const auto digit_glyph = [&](std::uint8_t ch) { return glyph(ch, true); };
         const auto digit = [&](unsigned divisor) {
             const auto n = value / divisor; value %= divisor;
             if (n) {
                 format = 1;
-                return put(0x06db, W::byte, 1) && glyph(static_cast<std::uint8_t>('0' + n));
+                return put(0x06db, W::byte, 1) && digit_glyph(static_cast<std::uint8_t>('0' + n));
             }
-            return format == 2 || glyph(format ? '0' : ' ');
+            return format == 2 || digit_glyph(format ? '0' : ' ');
         };
         serviced = (q.target != 0x06e2 || (digit(10000) && digit(1000)))
             && digit(100) && digit(10) && put(0x06db, W::byte, 0)
-            && glyph(static_cast<std::uint8_t>('0' + value));
+            && digit_glyph(static_cast<std::uint8_t>('0' + value));
         // $06f6 starts at hundreds, $06e2 at ten-thousands.
         // The $06ec entry at thousands is only included in $06e2.
     } else if ((q.target == 0x0bd7 && q.return_instruction == 0x7fd0)
@@ -210,7 +235,7 @@ struct MillenniumDosResearchPanelHostResult {
         cursor.cx = 0x7fb0;
         const auto drawn = draw_millennium_dos_status_cursor(game, cursor, memory, vga.checkpoint(), mouse);
         if (!drawn.accepted) { out.error = drawn.error; return out; }
-        if (!drawn.effects.effects.empty()) {
+        if (!drawn.effects.effects.empty() && vga.checkpoint().current_mode == 0x0e) {
             const auto ports = vga.execute_ega_status_cursor_ports(game, prior.generation);
             if (!ports.accepted) { out.error = ports.error; return out; }
         }

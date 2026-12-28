@@ -11,6 +11,118 @@
 namespace eon {
 
 MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::execute_eon_game_init_decode(NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    if (!c.eon_first_config_read || c.eon_game_init_decoded || c.state != State::jsr_2b2be_boundary
+        || c.next_jsr_address != 0x2aaec || c.next_jsr_target != 0x2b2be
+        || c.caller_a5 != c.eon_display_base || c.eon_display_base != 0xf8000
+        || c.last_sequence == std::numeric_limits<std::uint64_t>::max())
+        return {false, "Millennium Atari game-init decode is unavailable"};
+    const auto code = memory.read_linear_range(0x2b2be, 266);
+    const auto source = memory.read_linear_range(0x2c24a, 9597);
+    if (!code || to_hex(sha256(*code)) != "38c314803bf3b984568e54ad171141cbe724976176562fbb1adc908c4f3a4825"
+        || !source || to_hex(sha256(*source)) != "a28a49eea33a14210193bbe6e36abf95700ac6789681bf1a9eac5d09a0999055")
+        return {false, "Millennium Atari game-init code or C source changed"};
+    constexpr std::uint32_t screen = 0xf8000;
+    for (std::uint32_t i = 0; i < 32000; ++i)
+        if (memory.read_byte({NativeRuntimeAddressSpace::linear, std::nullopt, screen + i}))
+            return {false, "Millennium Atari game-init display is already owned"};
+    const auto word = [&source](std::size_t offset) {
+        return static_cast<std::uint16_t>(((*source)[offset] << 8U) | (*source)[offset + 1U]);
+    };
+    const auto d6 = static_cast<std::uint16_t>(((word(2) - 1U) >> 2U) + 1U);
+    const auto d7 = static_cast<std::uint16_t>(word(4) & 0xffU);
+    if (word(2) != 80 || d6 != 20 || d7 != 200)
+        return {false, "Millennium Atari game-init dimensions changed"};
+    NativeRuntimeEffectBatch batch{"millennium-atari-eon-game-init-decode", true, {}};
+    batch.effects.reserve(16002);
+    const auto write_word = [&batch](std::uint32_t address, std::uint16_t value) {
+        batch.effects.push_back({batch.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, address},
+            MemoryTransferElementWidth::word, NativeRuntimeByteOrder::big_endian, value});
+    };
+    write_word(0x2b2ba, d6);
+    write_word(0x2b2bc, d7);
+    std::size_t pos = 6, read_end = 6;
+    std::uint32_t plane = 0, row = 0, column = 0, packets = 0, words = 0, last_count = 0;
+    while (plane < 4) {
+        if (pos >= source->size()) return {false, "Millennium Atari game-init packet exceeds C source"};
+        const auto header = (*source)[pos++];
+        if (pos > read_end) read_end = pos;
+        ++packets;
+        enum class Mode { literal, repeated_byte, reversed_pair };
+        Mode mode;
+        std::uint32_t count;
+        std::uint16_t value = 0;
+        if ((header & 0xc0U) == 0) {
+            mode = Mode::literal;
+            count = header + 1U;
+        } else if ((header & 0x40U) == 0) {
+            mode = Mode::reversed_pair;
+            if (pos >= source->size()) return {false, "Millennium Atari extended count exceeds C source"};
+            count = ((header & 0x3fU) << 8U) | (*source)[pos++];
+        } else if (header & 0x80U) {
+            mode = Mode::reversed_pair;
+            count = header & 0x3fU;
+        } else {
+            mode = Mode::repeated_byte;
+            count = header & 0x3fU;
+            if (pos >= source->size()) return {false, "Millennium Atari repeated byte exceeds C source"};
+            const auto byte = (*source)[pos++];
+            value = static_cast<std::uint16_t>((byte << 8U) | byte);
+        }
+        if (pos > read_end) read_end = pos;
+        if (mode == Mode::reversed_pair) {
+            if (pos + 2U > source->size()) return {false, "Millennium Atari pair exceeds C source"};
+            value = static_cast<std::uint16_t>(((*source)[pos + 1U] << 8U) | (*source)[pos]);
+            if (pos + 2U > read_end) read_end = pos + 2U;
+        }
+        if (!count) count = 65536U;
+        for (std::uint32_t n = 0; n < count && plane < 4; ++n) {
+            if (mode == Mode::literal) {
+                if (pos + 2U > source->size()) return {false, "Millennium Atari literal pair exceeds C source"};
+                value = word(pos);
+                pos += 2U;
+                if (pos > read_end) read_end = pos;
+            }
+            write_word(screen + plane * 2U + row * 160U + column * 8U, value);
+            ++words;
+            last_count = count - n;
+            if (++column == 20) {
+                column = 0;
+                if (++row == 200) { row = 0; ++plane; }
+            }
+        }
+        // The last plane exits before the source's post-run ADDQ #2,A4.
+        if (mode == Mode::reversed_pair && plane < 4) pos += 2U;
+    }
+    if (words != 16000 || batch.effects.size() != 16002)
+        return {false, "Millennium Atari game-init output size changed"};
+    auto next = c;
+    next.eon_game_init_decoded = true;
+    next.eon_game_init_packet_count = packets;
+    next.eon_game_init_source_bytes = static_cast<std::uint32_t>(read_end);
+    next.eon_game_init_screen_words = words;
+    next.game_init_a3 = 0x2b2ba;
+    next.game_init_a0 = screen + 6U;
+    next.game_init_a6 = screen + 6U + 199U * 160U;
+    next.caller_a5 = screen + 6U + 32000U;
+    next.game_init_source_address = 0x2c24aU + static_cast<std::uint32_t>(pos);
+    next.game_init_d5 = next.game_init_d6 = next.game_init_d7 = 0;
+    next.game_init_d2 = static_cast<std::uint16_t>(last_count);
+    next.game_init_completed_planes = 4;
+    next.game_init_next_instruction = 0x2b3c6;
+    next.state = State::game_init_complete;
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted) return {false, applied.error};
+    ++next.last_sequence;
+    ++next.local_instruction_count;
+    checkpoint_ = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
 MillenniumAtariConfigConsumerSession::execute_eon_first_config_read(
     std::span<const std::uint8_t> payload, NativeRuntimeMemory& memory) {
     using State = MillenniumAtariConfigConsumerState;

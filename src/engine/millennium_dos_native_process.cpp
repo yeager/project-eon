@@ -2696,9 +2696,9 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         const bool resource_warning_screen = prior.next_instruction == 0x76e8 && prior.next_target == 0x8233
             && !prior.map_navigation && prior.cx == 0x8233 && checkpoint.cx == 0x8233
             && (checkpoint.dx == 0x109 || checkpoint.dx == 0x183);
-        const bool special_screen = ((prior.next_instruction == 0x9f1d
+        const bool special_screen = (((prior.next_instruction == 0x9f1d
                 || (prior.next_instruction == 0x9ff1 && checkpoint.secondary_assignment_warning_active))
-                && !prior.next_target || resource_warning_screen)
+                && !prior.next_target) || resource_warning_screen)
             && !prior.secondary_special_active && !checkpoint.secondary_list_active
             && checkpoint.secondary_special_active && checkpoint.next_instruction == 0x4d33
             && !checkpoint.next_target && checkpoint.ax == 0x0e
@@ -3141,7 +3141,10 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         && post_gx_ega_return_ && ((!post_gx_ega_return_->value_changed
                 && post_gx_ega_return_->next_instruction == 0x5b94)
             || (post_gx_ega_return_->value_changed && post_gx_final_video_return_
-                && post_gx_final_video_return_->returned_ax == 0x34
+                && (post_gx_final_video_return_->returned_ax == 0x34
+                    || (post_gx_final_video_return_->returned_ax == 0x100
+                        && post_gx_ega_return_->ax == 2 && post_gx_changed_dispatch_
+                        && post_gx_changed_dispatch_->prior_ax == 2))
                 && post_gx_final_video_return_->next_address == 0xd52b))
         && checkpoint.generation == post_gx_sequence_->generation
         && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned

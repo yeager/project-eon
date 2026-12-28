@@ -39,6 +39,11 @@ F3 list. A second live test advances that new project to completion,
 acknowledges its bulletin and returns to the map. Subsequent campaign play
 remains unverified.
 
+The MCGA production panel also admits the empty-slot path through its
+source-bound outline, status and cursor return. The live test opens it after
+the second research completion and checks the rendered outline and return.
+Nonempty production allocation remains unverified.
+
 The DOS EGA F4 list supports source-bound hover previews, cancellation and
 selection highlighting. Cancellation restores the saved planes. Selecting a
 populated entry advances through the bounded detail-text streams. F5 admits

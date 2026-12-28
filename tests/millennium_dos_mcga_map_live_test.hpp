@@ -719,6 +719,84 @@ static void check_millennium_dos_mcga_map_live(
                 if (!returned) throw std::runtime_error("Second research bulletin did not return");
                 std::cout<<"Second MCGA Research advanced from "<<unsigned(progress)
                     <<" to 100 and returned via "<<ticks<<" timer deliveries\n";
+                if (std::getenv("EON_TEST_MCGA_PRODUCTION_PREFIX")) {
+                    refresh();
+                    const auto blank=point_for([](auto hit){return !hit;});
+                    assert(blank);
+                    auto back=*blank; back.buttons=2; runtime.set_millennium_dos_mouse_state(back);
+                    bool exited=false, map=false;
+                    for(unsigned i=0;i<8192 && !map;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(!c || !c->post_gx_sequence) continue;
+                        const auto& q=*c->post_gx_sequence;
+                        if(q.next_instruction==0x76e8 && q.next_target==0x7f75) {
+                            exited=true; back.buttons=0; runtime.set_millennium_dos_mouse_state(back);
+                        }
+                        if(exited && q.next_instruction==0x760f) {
+                            refresh(); map=word(0x07e6)==8 && word(0x07e8)==0xbc;
+                        }
+                    }
+                    assert(map);
+                    const auto production=point_for([&](auto hit){return hit && word(*hit+6)==0x7fb0;});
+                    assert(production);
+                    const auto hit=std::ranges::find_if(rects,[&](auto r) {
+                        return contains(r,production->x/8U,production->y);
+                    });
+                    assert(hit!=rects.end());
+                    hover(*production,bytes[*hit+4].value());
+                    auto press=*production; press.buttons=1; runtime.set_millennium_dos_mouse_state(press);
+                    bool entered=false, outline=false;
+                    for(unsigned i=0;i<8192 && !outline;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(!c || !c->post_gx_sequence) continue;
+                        const auto& q=*c->post_gx_sequence;
+                        if(q.next_instruction==0x76e8 && q.next_target==0x7fb0) {
+                            entered=true; press.buttons=0; runtime.set_millennium_dos_mouse_state(press);
+                        }
+                        outline=entered && q.map_research_panel && q.next_instruction==0x7fd9
+                            && q.next_target==0x4c89;
+                    }
+                    refresh();
+                    assert(outline && bytes[0x07d8]==0 && bytes[0x75a8]==2);
+                    drive();
+                    const auto drawn=runtime.millennium_dos_native_process_checkpoint();
+                    assert(drawn && drawn->post_gx_sequence
+                        && drawn->post_gx_sequence->next_instruction==0x7fea
+                        && drawn->post_gx_sequence->next_target==0x06a6);
+                    const auto aperture=runtime.native_runtime_memory_checkpoint();
+                    assert(aperture);
+                    std::optional<unsigned> vlo,vhi;
+                    for(const auto& cell:aperture->initialized_bytes)
+                        if(cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented
+                            && cell.location.segment==0) {
+                            if(cell.location.offset==0x246) vlo=cell.value;
+                            if(cell.location.offset==0x247) vhi=cell.value;
+                        }
+                    assert(vlo && vhi);
+                    const unsigned vs=*vlo|(*vhi<<8U);
+                    std::optional<unsigned> fill,first,last;
+                    for(const auto& cell:aperture->initialized_bytes) {
+                        if(cell.location.address_space!=NativeRuntimeAddressSpace::dos_segmented) continue;
+                        if(cell.location.segment==vs && cell.location.offset==0xb4) fill=cell.value;
+                        if(cell.location.segment==0xa000 && cell.location.offset==48*320+160) first=cell.value;
+                        if(cell.location.segment==0xa000 && cell.location.offset==140*320+319) last=cell.value;
+                    }
+                    assert(fill && first==fill && last==fill);
+                    bool empty_status=false, returned=false;
+                    for(unsigned i=0;i<8192 && !returned;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(!c || !c->post_gx_sequence) continue;
+                        const auto& q=*c->post_gx_sequence;
+                        empty_status |= q.map_research_panel && q.next_instruction==0x80b1;
+                        returned=empty_status && q.next_instruction==0x76e9 && q.next_target==0x0b76;
+                    }
+                    assert(returned);
+                    refresh();
+                    assert(word(0x1302)==0 && bytes[0x07d8]==1 && bytes[0x75a9]==0);
+                }
             }
             return;
         }

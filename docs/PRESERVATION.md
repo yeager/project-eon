@@ -21569,6 +21569,21 @@ file from the later MILL22D.INF request.
 - $2a5aa/12 SHA-256 `bdfb77219a19903ee730f3361af0958841aae3570ef3ed0d2ea60c3b56a3491e`.
 - $2a640/12 SHA-256 `0767c1675356ee7f288dcca2e719156e419d83ed17bf61eeb6307bc6ecb6e07e`.
 
+The Eon native game-init path now follows $2b2be..$2b3c7, SHA-256
+`38c314803bf3b984568e54ad171141cbe724976176562fbb1adc908c4f3a4825`.
+The original C header supplies width field 80 and 200 rows.
+The routine derives 20 words per row and four
+interleaved ST bitplanes with a 160-byte row stride. Literal pairs,
+repeated bytes and reversed pairs are read from the owned C payload.
+The bounded decode writes 16000 words to the Eon display at $f8000.
+The original-media path uses 95 packets and reads through source byte
+1427. Its final A4 remains at $2c7dc because the last reversed-pair
+run returns before the post-run increment. The 32000 display bytes
+hash to `2f91c7b62180c45f4a994c3b24a814cbc46e4ab5cbf9fda19e1a4cdd6447aecd`.
+Execution stops before the caller's return continuation at $2b3c6.
+This proves the decoded image in native memory. It does not establish
+SDL presentation or interactive gameplay.
+
 The Eon read-only service now admits the first Fopen/Fread/Fclose
 sequence for the exact Equinox MILL22C.INF. Its 9597 bytes hash to
 `a28a49eea33a14210193bbe6e36abf95700ac6789681bf1a9eac5d09a0999055`.
@@ -21668,3 +21683,15 @@ SHA-256 values are
 `6c4b5d7a18b5ec6a8cf7f02499c6f530309dcd7f60d1c546f9a34c0ca42fd71b`,
 `f604a3500c8539c0021217d290748066202914330f9c2f77a64921c1f4ce372c`
 and `7fa44f9b9a7de947676049c546ceb3a86338e03c1a1758b38ce81f5de7417268`.
+
+### Millennium DOS MCGA production panel
+
+The empty production panel uses the source's row 7 outline and row 19
+status fill in the linear aperture. The live path checks the outline pixels
+and returns to the map after acknowledgement. Allocation of a nonempty
+production slot remains a separate boundary.
+
+- 2200AD.EXE runtime $d515/$5b SHA-256 `037fa66358312c050dcdf94c56f15e7f8d009635f5fea7151e2e11c4c3bce711`.
+- Runtime $4c89/$48 SHA-256 `a9576809ba0362306a997559016c780e2f629022ea7614a5f3442fb0f1c6ec37`.
+- Runtime $49d6/$0c SHA-256 `2c08b261ee0cbceed5c26cd99a9e930f1396639eddb9281596b08a432766d99a`.
+- MCGA.BIN $572/$c0 SHA-256 `748d320708ca8bc2dba6830f0a4047d4036bd865437e57ac282f74bbf4e442dc`.

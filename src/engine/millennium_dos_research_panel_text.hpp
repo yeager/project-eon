@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/millennium_dos_research_executor.hpp"
+#include "engine/millennium_dos_mcga_analysis_text.hpp"
 
 namespace eon {
 
@@ -99,10 +100,21 @@ execute_millennium_dos_research_panel_text(
                 && put(0x05cc, MemoryTransferElementWidth::word, bank_segment);
             for (const auto& range : admission.ranges) {
                 if (range.offset != p || !range.text) continue;
-                const auto cursor = word(driver_segment, 0x20), fg = word(driver_segment, 0x688), bg = word(driver_segment, 0x68a);
+                const bool mcga = vga.checkpoint().current_mode == 0x13;
+                const auto cursor = word(driver_segment, 0x20);
+                const auto color_byte = [&](unsigned at) -> std::optional<std::uint16_t> {
+                    const auto value = memory.read_dos_owned_byte(driver_segment, static_cast<std::uint16_t>(at));
+                    if (!value) return std::nullopt;
+                    return *value;
+                };
+                const auto fg = mcga ? color_byte(0x24) : word(driver_segment, 0x688);
+                const auto bg = mcga ? color_byte(0x25) : word(driver_segment, 0x68a);
                 if (!cursor || !fg || !bg) return false;
-                auto placement = capture_millennium_dos_research_text_placement(memory, driver_segment,
-                    *range.text, *cursor, *fg, *bg);
+                auto placement = mcga
+                    ? capture_millennium_dos_mcga_research_text_placement(memory, *range.text, *cursor,
+                        static_cast<std::uint8_t>(*fg), static_cast<std::uint8_t>(*bg))
+                    : capture_millennium_dos_research_text_placement(memory, driver_segment,
+                        *range.text, *cursor, *fg, *bg);
                 if (!placement) { out.error = "Research panel text lacks an owned EGA preimage"; return false; }
                 placements.push_back(std::move(*placement));
             }
@@ -122,6 +134,37 @@ execute_millennium_dos_research_panel_text(
                 out.error = "Panel text unsupported control id=" + std::to_string(id)
                     + " offset=" + std::to_string(p) + " opcode=" + std::to_string(*c);
                 return false;
+            }
+            if (vga.checkpoint().current_mode == 0x13) {
+                // MCGA uses the same bank controls, but VGATXT owns the
+                // linear aperture and cursor. Admit only these controls.
+                std::uint8_t ah = 1;
+                std::uint16_t argument = *c;
+                unsigned length = 1;
+                if (*c == 0x16 || *c == 0x10 || *c == 0x11) {
+                    length = *c == 0x16 ? 3U : 2U;
+                    if (p + length > bank.size()) return false;
+                    for (unsigned j = 1; j < length; ++j)
+                        if (memory.read_dos_owned_byte(bank_segment, static_cast<std::uint16_t>(p + j)) != bank[p + j])
+                            return false;
+                    ah = *c == 0x16 ? 3 : *c == 0x10 ? 4 : 5;
+                    argument = bank[p + 1U];
+                    if (length == 3) argument |= static_cast<std::uint16_t>(bank[p + 2U] << 8U);
+                } else {
+                    if (*c < 0x20) return false;
+                    const auto transparent = memory.read_dos_owned_byte(game_segment, 0x05c8);
+                    if (!transparent || *transparent > 1) return false;
+                    ah = *transparent ? 2 : 1;
+                }
+                const auto step = step_millennium_dos_mcga_analysis_text(game, driver, memory, vga.checkpoint(),
+                    game_segment, driver_segment, ah, argument);
+                if (!step.accepted) { out.error = step.error; return false; }
+                if (!step.effects.effects.empty()) {
+                    const auto applied = memory.apply(step.effects);
+                    if (!applied.accepted) { out.error = applied.error; return false; }
+                }
+                p += length;
+                continue;
             }
             const auto step = step_millennium_dos_f4_selected_text(game, bank, driver, memory, vga.checkpoint(),
                 game_segment, bank_segment, driver_segment, id, static_cast<std::uint16_t>(p),

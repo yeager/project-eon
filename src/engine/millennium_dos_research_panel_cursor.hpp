@@ -54,8 +54,10 @@ struct MillenniumDosResearchPanelCursorReturn {
     const auto shown = draw_millennium_dos_status_cursor(game, cursor, memory, vga.checkpoint(), mouse);
     if (!shown.accepted) { out.error = shown.error; return out; }
     if (!shown.effects.effects.empty()) {
-        const auto ports = vga.execute_ega_status_cursor_ports(game, prior.generation);
-        if (!ports.accepted) { out.error = ports.error; return out; }
+        if (vga.checkpoint().current_mode == 0x0e) {
+            const auto ports = vga.execute_ega_status_cursor_ports(game, prior.generation);
+            if (!ports.accepted) { out.error = ports.error; return out; }
+        } else if (vga.checkpoint().current_mode != 0x13) return out;
         const auto applied = memory.apply(shown.effects);
         if (!applied.accepted) { out.error = applied.error; return out; }
     }
@@ -66,7 +68,7 @@ struct MillenniumDosResearchPanelCursorReturn {
 }
 
 // $7fd0 calls cursor hide. Retain the panel caller while using the shared
-// cursor ABI for its actual planar writes, then evaluate the $7fd0 return.
+// cursor ABI for its actual aperture writes, then evaluate the $7fd0 return.
 [[nodiscard]] inline MillenniumDosResearchPanelCursorReturn finish_millennium_dos_research_panel_cursor_hide(
     std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& prior,
     const NativeRuntimeMemory& initial, const MillenniumDosVirtualVgaEonCompatibilityService& initial_vga,
@@ -87,11 +89,10 @@ struct MillenniumDosResearchPanelCursorReturn {
     const auto hidden = draw_millennium_dos_status_cursor(game, cursor, memory, vga.checkpoint(), mouse);
     if (!hidden.accepted) { out.error = hidden.error; return out; }
     if (!hidden.effects.effects.empty()) {
-        if (vga.checkpoint().current_mode != 0x0e) {
-            out.error = "Research panel cursor hide requires the owned EGA display"; return out;
-        }
-        const auto ports = vga.execute_ega_status_cursor_ports(game, prior.generation);
-        if (!ports.accepted) { out.error = ports.error; return out; }
+        if (vga.checkpoint().current_mode == 0x0e) {
+            const auto ports = vga.execute_ega_status_cursor_ports(game, prior.generation);
+            if (!ports.accepted) { out.error = ports.error; return out; }
+        } else if (vga.checkpoint().current_mode != 0x13) return out;
         const auto applied = memory.apply(hidden.effects);
         if (!applied.accepted) { out.error = applied.error; return out; }
     }

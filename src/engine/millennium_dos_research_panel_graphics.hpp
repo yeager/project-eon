@@ -84,7 +84,10 @@ finish_millennium_dos_research_panel_gx(std::span<const std::uint8_t> game,
         || (returned.value_changed && (returned.next_instruction != 0xd52c || !video
             || !video->eon_owned || video->original_interrupt_observed
             || video->generation != panel.generation || video->game_segment != panel.game_segment
-            || video->driver_boundary || video->returned_ax != 0x34 || video->next_address != 0xd52b)))
+            || video->driver_boundary || (video->returned_ax != 0x34
+                && !(video->returned_ax == 0x100
+                    && memory.read_dos_owned_byte(panel.game_segment, 0xda05) == 1))
+            || video->next_address != 0xd52b)))
         return out;
     for (unsigned i = 0; i < 0x13; ++i)
         if (memory.read_dos_owned_byte(panel.game_segment, static_cast<std::uint16_t>(0x5b82U + i))
@@ -106,11 +109,31 @@ finish_millennium_dos_research_panel_live_gx(std::span<const std::uint8_t> game,
     // belongs to the nested $d515 call. The table copy and $20 interrupt
     // at $d56c still precede the return to $7fb6.
     std::vector<std::pair<std::uint16_t, std::uint16_t>> table_writes;
-    if (returned.value_changed) {
-        out.error = "Research panel changed GX requires the owned AX=2 EGA table path";
+    if (returned.value_changed && returned.ax == 1) {
+        // $d52c masks and decrements AX. Mode one returns directly through
+        // $d515, without the $d535 indexed EGA table copy.
+        if (!video || !video->driver_segment || ega_driver.size() != 4366
+            || to_hex(sha256(ega_driver))
+                != "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228")
+            return out;
+        const auto cs = sequence.game_segment;
+        for (const auto& [start, count] : {std::pair{0xd515U, 0x5bU}, {0x0124U, 13U}})
+            for (unsigned i = 0; i < count; ++i)
+                if (memory.read_dos_owned_byte(cs, static_cast<std::uint16_t>(start + i))
+                    != game[start - 0x100U + i]) return out;
+        const auto lo = memory.read_dos_owned_byte(0, 0x246);
+        const auto hi = memory.read_dos_owned_byte(0, 0x247);
+        if (memory.read_dos_owned_byte(0, 0x244) != 0 || memory.read_dos_owned_byte(0, 0x245) != 0
+            || !lo || !hi || static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U))
+                != video->driver_segment) return out;
+    } else if (returned.value_changed) {
+        out.error = "Research panel changed GX requires the owned AX=2 video table path";
+        const bool mcga = ega_driver.size() == 4366 && to_hex(sha256(ega_driver))
+            == "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228";
+        out.error = "Research panel indexed return lacks the owned video or driver";
         if (returned.ax != 2 || !video || !video->driver_segment
-            || ega_driver.size() != 4632 || to_hex(sha256(ega_driver))
-                != "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a") return out;
+            || (!mcga && (ega_driver.size() != 4632 || to_hex(sha256(ega_driver))
+                != "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a"))) return out;
         const auto read = [&](std::uint16_t segment, std::uint16_t offset) {
             return memory.read_dos_owned_byte(segment, offset);
         };
@@ -120,13 +143,17 @@ finish_millennium_dos_research_panel_live_gx(std::span<const std::uint8_t> game,
             return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
         };
         const auto cs = sequence.game_segment;
+        out.error = "Research panel indexed return code is not owned";
         for (const auto& [start, count] : {std::pair{0xd535U, 0x3bU}, {0xd4ffU, 6U}, {0x0124U, 13U}})
             for (unsigned i = 0; i < count; ++i)
                 if (read(cs, static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return out;
+        out.error = "Research panel indexed return state is not owned";
         if (word(cs, 0x4109) != 2 || word(cs, 0x55ac) != 2 || word(cs, 0xd513) != cs
             || word(0, 0x244) != 0 || word(0, 0x246) != video->driver_segment
-            || word(video->driver_segment, 0x60) != 0x234 || read(video->driver_segment, 0x234) != 0xc3)
+            || (mcga ? word(video->driver_segment, 0x66) != 0xb67
+                : word(video->driver_segment, 0x60) != 0x234 || read(video->driver_segment, 0x234) != 0xc3))
             return out;
+        out.error = "Research panel indexed return geometry is not owned";
         const auto a = word(cs, 0xd4ff), b = word(cs, 0xd501), c = word(cs, 0xd503);
         if (a != 2 || b != 240 || c != 1) return out;
         table_writes = {{0xd4f1, cs}, {0xd4ef, static_cast<std::uint16_t>(*b * 3U + 0x14eU)},
