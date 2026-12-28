@@ -21991,3 +21991,48 @@ The actual $332f4 action remains a separate boundary.
 The Atari index-5 credit stream has separate English, French and German
 source identities. The credit and language labels are registered for
 localization. The presentation overlay for these labels remains pending.
+
+The first Atari foreground pass continues from $1722a to $17236.
+With cursor (320,96), $1a424 clears the outside flag and copies the
+owned word at $2a49a to $2a498. The $1bfc0 service returns without
+writes when $1885c is zero. Other coordinates and pending graphics
+work remain unverified. The source check is
+`tools/verify_deuteros_atari_foreground_services.py`.
+
+The bounded Atari idle pass at $17236 returns to $1722a when no
+host key is pending. The source check is
+`tools/verify_deuteros_atari_foreground_idle.py`.
+
+The Atari stationary foreground service repeats with the installed
+$18898 VBL callback. The bounded clock contribution at $1896a/14
+has SHA-256 `69dcf1cf1f12709eb747877f82019218bfb751409874af058f0a686ba589bb0d`.
+The zero $18892 flag permits the $170f6 increment by four per VBL.
+The host samples one stationary pass per 20 ms. Changed cursor
+coordinates, the timeout action, and the animated path after C remain
+separate boundaries. The source check exercises three consecutive
+service passes and the clock increment.
+
+The SDL keyboard bridge supplies the bounded GEMDOS console path,
+which compares input to uppercase C ($43).
+Other bytes return to $1722a. In the initial zero-word case C toggles
+$13f36 by $0101 and waits at $172ee until another uppercase C.
+The $172dc/34 source hash is
+`b7064a3f116df43c3f6ed3bf2d7267a8642ab4e7083df65c864bebefa5d63fba`.
+The $172ee/16 source hash is
+`f3df4cd1c9b91b447a98252efc0543706156fbad47c210b3979bf4dd1319b9f3`.
+The independent source check is
+`tools/verify_deuteros_atari_foreground_console.py`.
+
+The Millennium MCGA complex bulletin renderer uses the mode-$13 driver
+identity `c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318`.
+The original-media renderer test supplies an explicitly modeled state
+and checks the nested label and framebuffer. The live F3 route now
+admits the MCGA retrace at $0129 and sound service at $cf98 through
+the return to $7422. The screen-save service at $7425 remains
+EGA-limited. The separate file-panel test uses original media and
+host hover and click input.
+
+The Amiga Earth secondary action admits selector $f4/$56 and the
+mode-three descriptor at $3f92e. Its bounded shuttle action follows the
+clear branches and palette queue up to $33386. The display service and
+the complete live action remain separate verification boundaries.

@@ -226,6 +226,42 @@ static void check_millennium_dos_mcga_map_live(
             }
             throw std::runtime_error("MCGA click did not reach caller");
         };
+        if (std::getenv("EON_TEST_MCGA_FILE_PANEL_RETRACE")) {
+            std::optional<MillenniumDosMouseState> file;
+            unsigned action=0;
+            for(unsigned y=8;y<188 && !file;++y) for(unsigned x=0;x<80 && !file;++x) {
+                if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                    || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
+                if(hit!=rects.end() && word(*hit+6)==0x7415 && bytes[*hit+4]) {
+                    file=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),
+                        static_cast<std::uint16_t>(y),0};
+                    action=*bytes[*hit+4];
+                }
+            }
+            if(!file) throw std::runtime_error("MCGA file callback not reachable");
+            hover(*file,action);
+            file->buttons=1; runtime.set_millennium_dos_mouse_state(*file);
+            bool selected=false,video=false,sound=false,returned=false;
+            unsigned ip=0,target=0;
+            for(unsigned i=0;i<8192 && !returned;++i) {
+                drive();
+                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                if(!c || !c->post_gx_sequence) continue;
+                const auto& q=*c->post_gx_sequence;
+                ip=q.next_instruction; target=q.next_target;
+                selected |= ip==0x76e8 && target==0x7415;
+                video |= selected && q.cx==0x7415 && ip==0x0129 && target==0x91;
+                sound |= video && q.cx==0x7415 && ip==0xcf98 && target==0x95;
+                returned= sound && q.cx==0x7415 && ip==0x7422 && target==0;
+            }
+            file->buttons=0; runtime.set_millennium_dos_mouse_state(*file);
+            if(!returned) throw std::runtime_error("MCGA file retrace did not return ip="
+                +std::to_string(ip)+" target="+std::to_string(target)
+                +" selected="+std::to_string(selected)+" video="+std::to_string(video)
+                +" sound="+std::to_string(sound));
+            return;
+        }
         click(MillenniumDosMouseState{16,18,0},0x30,0x6f9a,0xd3d8);
         refresh();
         std::optional<MillenniumDosMouseState> research,empty;

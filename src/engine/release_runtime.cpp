@@ -21566,18 +21566,25 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 result.boundary_reached = true; return result;
                             }
                             const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
-                            if (video.driver_kind != MillenniumDosVideoDriverKind::ega640
+                            const bool mcga = video.driver_kind == MillenniumDosVideoDriverKind::mcga;
+                            if ((!mcga && video.driver_kind != MillenniumDosVideoDriverKind::ega640)
                                 || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
                                 || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment) {
                                 result.boundary_reached = true; return result;
                             }
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
-                            const auto driver = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                            const auto driver = active_media_->borrow(mcga
+                                ? "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228"
+                                : "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
                             if (!game || !driver) { result.error = "File panel lacks admitted video media"; return result; }
                             const auto& sequence = *process->post_gx_sequence;
-                            const auto retrace = advance_millennium_dos_status_video_retrace(*game, sequence,
-                                *native_runtime_memory_, *driver, video.load_segment,
-                                millennium_dos_virtual_vga_eon_compatibility_->checkpoint());
+                            const auto retrace = mcga
+                                ? advance_millennium_dos_mcga_status_retrace(*game, sequence,
+                                    *native_runtime_memory_, *driver, video.load_segment,
+                                    millennium_dos_virtual_vga_eon_compatibility_->checkpoint())
+                                : advance_millennium_dos_status_video_retrace(*game, sequence,
+                                    *native_runtime_memory_, *driver, video.load_segment,
+                                    millennium_dos_virtual_vga_eon_compatibility_->checkpoint());
                             const auto step = retrace.accepted ? resume_millennium_dos_file_panel_graphics(
                                 *native_runtime_memory_, sequence.game_segment, *game,
                                 MillenniumDosFilePanelGraphicsPhase::video_interrupt, 0x0129, 0x91) : std::nullopt;
@@ -22456,7 +22463,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             }
                             const unsigned row = sequence.next_instruction == 0xbe3c ? 0U
                                 : static_cast<unsigned>(sequence.bulletin_record_row) + 1U;
-                            if (row < 8 && millennium_dos_virtual_vga_eon_compatibility_->checkpoint().current_mode == 0x0e) {
+                            if (row < 8 && (millennium_dos_virtual_vga_eon_compatibility_->checkpoint().current_mode == 0x0e
+                                || millennium_dos_virtual_vga_eon_compatibility_->checkpoint().current_mode == 0x13)) {
                                 const auto word = [&](unsigned at) -> std::optional<std::uint16_t> {
                                     const auto lo = native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, at);
                                     const auto hi = native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, at + 1);
@@ -36966,6 +36974,11 @@ bool ReleaseRuntimeCoordinator::begin_deuteros_atari_native() {
 bool ReleaseRuntimeCoordinator::observe_deuteros_atari_mouse_buttons(const bool left, const bool right) {
     return session_snapshot_ && session_snapshot_->kind == RuntimeSessionKind::deuteros_atari_bootstrap
         && deuteros_atari_native_.observe_mouse_buttons(left, right);
+}
+
+bool ReleaseRuntimeCoordinator::observe_deuteros_atari_console_key(unsigned ascii) {
+    return session_snapshot_ && session_snapshot_->kind == RuntimeSessionKind::deuteros_atari_bootstrap
+        && deuteros_atari_native_.observe_console_key(ascii);
 }
 
 bool ReleaseRuntimeCoordinator::observe_deuteros_atari_key(unsigned make_code) {

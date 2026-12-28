@@ -26,11 +26,14 @@ struct MillenniumDosComplexBulletinRow {
         || !prior.map_navigation || !(prior.busy_bulletin_active || prior.map_function_five)
         || (prior.next_instruction != 0xbe3c && prior.next_instruction != 0xbea0
             && prior.next_instruction != 0xbea2)
-        || row >= 8 || vga.current_mode != 0x0e || vga.generation != prior.generation
-        || !driver_segment || game.size() != 54391 || bank.size() != 12494 || driver.size() != 2040
+        || row >= 8 || (vga.current_mode != 0x0e && vga.current_mode != 0x13) || vga.generation != prior.generation
+        || !driver_segment || game.size() != 54391 || bank.size() != 12494
+        || driver.size() != (vga.current_mode == 0x13 ? 1024U : 2040U)
         || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
         || to_hex(sha256(bank)) != "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d"
-        || to_hex(sha256(driver)) != "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20") return out;
+        || to_hex(sha256(driver)) != (vga.current_mode == 0x13
+            ? "c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318"
+            : "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20")) return out;
     const auto byte = [&](std::uint16_t seg, unsigned at) -> std::optional<std::uint8_t> {
         if (at > 0xffffU) return std::nullopt;
         return initial.read_dos_owned_byte(seg, static_cast<std::uint16_t>(at));
@@ -104,10 +107,12 @@ struct MillenniumDosComplexBulletinRow {
     const auto suffix = owned_token(suffix_at, suffix_id);
     if (!suffix || word(*segment, suffix_index * 2U) != suffix_at) return out;
     labels.push_back(*suffix);
-    const auto bg_word = word(driver_segment, 0x068a);
+    const bool mcga = vga.current_mode == 0x13;
+    const auto bg_word = mcga ? std::optional<std::uint16_t>{byte(driver_segment, 0x25)}
+                              : word(driver_segment, 0x068a);
     out.error = "Complex bulletin positioning or background differs, row=" + std::to_string(row);
-    if (!bg_word || *bg_word < 0x0608 || *bg_word > 0x0680 || (*bg_word - 0x0608U) % 8U) return out;
-    const unsigned bg = (*bg_word - 0x0608U) / 8U;
+    if (!bg_word || (!mcga && (*bg_word < 0x0608 || *bg_word > 0x0680 || (*bg_word - 0x0608U) % 8U))) return out;
+    const unsigned bg = mcga ? *bg_word : (*bg_word - 0x0608U) / 8U;
     const unsigned colour = row < *cursor ? 14U : 7U;
     unsigned x = 32, y = 48U + row * 8U;
     for (const auto& label : labels) {
@@ -119,6 +124,13 @@ struct MillenniumDosComplexBulletinRow {
         cell.height = 8; cell.foreground_index = static_cast<std::uint8_t>(colour);
         cell.background_index = static_cast<std::uint8_t>(bg); cell.complete = true;
         for (unsigned dy = 0; dy < 8; ++dy) for (unsigned dx = 0; dx < width; ++dx) {
+            if (mcga) {
+                const auto p = initial.read_dos_owned_byte(0xa000,
+                    static_cast<std::uint16_t>((y + dy) * 320U + (x + dx) / 2U));
+                if (!p) return out;
+                cell.background_pixels.push_back(*p);
+                continue;
+            }
             std::uint8_t pixel = 0;
             for (unsigned plane = 0; plane < 4; ++plane) {
                 const auto p = initial.read_byte({NativeRuntimeAddressSpace::ega_planar,
@@ -137,16 +149,28 @@ struct MillenniumDosComplexBulletinRow {
     setup.effects.push_back({1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x011e},
         MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, colour});
     try {
-        MillenniumDosInt93TextSession session(driver, MillenniumDosTextDriverKind::ega6,
-            {to_hex(sha256(driver)), driver_segment, driver_segment, 0});
-        const auto cursor_word = static_cast<std::uint16_t>((6U + row) * 640U + 4U);
-        const auto c = session.observe_call({1, driver_segment, session.profile().handler_offsets[4], 4,
-            static_cast<std::uint8_t>(colour), 0});
-        const auto p = session.observe_call({2, driver_segment, session.profile().handler_offsets[3], 3, 0, cursor_word});
-        for (const auto* call : {&c, &p}) for (const auto& w : call->writes)
-            setup.effects.push_back({setup.effects.size() + 1U, {NativeRuntimeAddressSpace::dos_segmented, w.segment, w.offset},
-                w.width_bytes == 1 ? MemoryTransferElementWidth::byte : MemoryTransferElementWidth::word,
-                NativeRuntimeByteOrder::little_endian, w.value});
+        if (mcga) {
+            const auto c = step_millennium_dos_mcga_analysis_text(game, driver, initial, vga,
+                cs, driver_segment, 4, colour);
+            const auto p = step_millennium_dos_mcga_analysis_text(game, driver, initial, vga,
+                cs, driver_segment, 3, static_cast<std::uint16_t>(((6U + row) << 8U) | 2U));
+            if (!c.accepted || !p.accepted) { out.error = "Complex MCGA bulletin driver differs"; return out; }
+            setup.effects.clear();
+            for (const auto* batch : {&c.effects, &p.effects}) for (auto effect : batch->effects) {
+                effect.order = setup.effects.size() + 1U; setup.effects.push_back(effect);
+            }
+        } else {
+            MillenniumDosInt93TextSession session(driver, MillenniumDosTextDriverKind::ega6,
+                {to_hex(sha256(driver)), driver_segment, driver_segment, 0});
+            const auto cursor_word = static_cast<std::uint16_t>((6U + row) * 640U + 4U);
+            const auto c = session.observe_call({1, driver_segment, session.profile().handler_offsets[4], 4,
+                static_cast<std::uint8_t>(colour), 0});
+            const auto p = session.observe_call({2, driver_segment, session.profile().handler_offsets[3], 3, 0, cursor_word});
+            for (const auto* call : {&c, &p}) for (const auto& w : call->writes)
+                setup.effects.push_back({setup.effects.size() + 1U, {NativeRuntimeAddressSpace::dos_segmented, w.segment, w.offset},
+                    w.width_bytes == 1 ? MemoryTransferElementWidth::byte : MemoryTransferElementWidth::word,
+                    NativeRuntimeByteOrder::little_endian, w.value});
+        }
         if (!memory.apply(setup).accepted) return out;
         auto stream = prior;
         const auto draw_stream = [&](std::uint16_t seg, std::uint16_t at) {

@@ -1,4 +1,5 @@
 #include "millennium_dos_base_status_graphics_test.hpp"
+#include "millennium_dos_busy_mcga_test.hpp"
 #include "millennium_dos_base_status_position_test.hpp"
 #include "engine/millennium_dos_post_gx_ega_return_eon.hpp"
 #include "millennium_dos_base_empty_slot_render_test.hpp"
@@ -276,6 +277,10 @@ int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::pat
     test_millennium_dos_f5_bulletin_prefix(*game);
     test_millennium_dos_f5_bulletin_initialization(*game);
     test_millennium_dos_busy_bulletin(*game, *static_data);
+    const auto mcga_text = archive.extract_asset_by_sha256(
+        "c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318");
+    if (!mcga_text) throw std::runtime_error("Missing admitted MCGA text driver");
+    test_millennium_dos_busy_mcga_complex(*game, *static_data, *mcga_text);
     test_millennium_dos_bulletin_record_draw(*game, *static_data, *text_driver);
     test_millennium_dos_f5_bulletin_screen_save(*game);
     test_millennium_dos_f5_inner_rectangle(*game, *text_driver, *driver);

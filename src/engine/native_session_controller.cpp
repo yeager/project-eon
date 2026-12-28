@@ -1011,6 +1011,11 @@ bool NativeSessionController::observe_deuteros_atari_mouse_buttons(const bool le
         && runtime_.observe_deuteros_atari_mouse_buttons(left, right);
 }
 
+bool NativeSessionController::observe_deuteros_atari_console_key(unsigned ascii) {
+    return state_ == NativeSessionState::deuteros_atari_bootstrap
+        && runtime_.observe_deuteros_atari_console_key(ascii);
+}
+
 bool NativeSessionController::observe_deuteros_atari_key(unsigned make_code) {
     return state_ == NativeSessionState::deuteros_atari_bootstrap
         && runtime_.observe_deuteros_atari_key(make_code);

@@ -808,6 +808,11 @@ bool RuntimeHost::observe_deuteros_atari_mouse_buttons(const bool left, const bo
         && NativeSessionController::observe_deuteros_atari_mouse_buttons(left, right);
 }
 
+bool RuntimeHost::observe_deuteros_atari_console_key(unsigned ascii) {
+    return !revoking() && !input_suppressed_
+        && NativeSessionController::observe_deuteros_atari_console_key(ascii);
+}
+
 bool RuntimeHost::observe_deuteros_atari_key(unsigned make_code) {
     return !revoking() && !input_suppressed_
         && NativeSessionController::observe_deuteros_atari_key(make_code);

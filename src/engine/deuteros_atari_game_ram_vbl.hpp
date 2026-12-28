@@ -167,6 +167,8 @@ private:
     bool startup_sound_counter_projected_ = false;
     bool startup_tail_projected_ = false, startup_score_repeat_projected_ = false;
     bool startup_numeric_projected_ = false;
+    bool startup_foreground_idle_poll_projected_ = false;
+    bool startup_foreground_services_projected_ = false;
     bool startup_foreground_text_projected_ = false;
     bool startup_cursor_projected_ = false;
     bool startup_map_prefix_projected_ = false;

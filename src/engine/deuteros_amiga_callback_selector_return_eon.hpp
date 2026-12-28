@@ -46,10 +46,16 @@ advance(
     const auto word = read(0x1ffd4, 2);
     const auto x = read(0x1ffc8, 2), y = read(0x1ffce, 2);
     const auto identity = read(0x22292, 4);
+    const bool earth_secondary = selection.stop_before_address == 0x2265c
+        && selection.selector_index == 0x56 && selection.selector_identity == 0xf4
+        && selection.dispatch_target == 0x332f4
+        && read(0x222b2, 4) == std::optional<std::uint32_t>{0x216ec}
+        && read(0x222b6, 4) == std::optional<std::uint32_t>{0x21850}
+        && matches(0x2265e, 10, "51cb005403061d9cba834a4b948fb18acf04010c8a2d8a77d04b55fd1fc1b5b1");
     if (!input.admitted || !input.generation || input.stop_before_address != 0x223f0
         || !selection.sequence || selection.selector_changed
         || (selection.stop_before_address != 0x22466 && selection.stop_before_address != 0x22566
-            && selection.stop_before_address != 0x224fc)
+            && selection.stop_before_address != 0x224fc && !earth_secondary)
         || !word || (*word & 3U) || x != std::optional<std::uint32_t>{selection.mouse_x}
         || y != std::optional<std::uint32_t>{selection.mouse_y} || identity != selection.selector_identity
         || !matches(0x223f0, 0x24, "8524af81984f1a9eeab6b6f214aca4b93040fed7830586ad6d8e846867d75179")

@@ -60,6 +60,8 @@ public:
     // Zero denotes release. Number-row make codes 2..4 and Return $1c
     // are the supported source keyboard inputs.
     [[nodiscard]] bool observe_key(unsigned make_code);
+    // GEMDOS direct console byte, distinct from an IKBD make code.
+    [[nodiscard]] bool observe_console_key(unsigned ascii);
     [[nodiscard]] bool select_disk2(std::span<const std::uint8_t> disk);
     [[nodiscard]] const std::optional<DeuterosAtariNativeRuntimeSnapshot>& snapshot() const;
 private:

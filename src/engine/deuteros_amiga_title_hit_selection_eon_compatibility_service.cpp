@@ -170,7 +170,7 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance(
             // The secondary table's slot 3 selects the $f4/$56 action.
             if (pointer == std::optional<std::uint32_t>{0x216ec} && mode
                 && read_long(memory, 0x222b6) == std::optional<std::uint32_t>{0x21850}
-                && *x >= 160 && *x < 208 && *y >= 16 && *y < 32
+                && *x >= 160 && *x < 208 && *y >= 20 && *y < 32
                 && stage_span_matches(original_stage_bytes, 0x216ec, 38,
                     "61e2add25a54dff564a6ab8d8154ee55afca153f8ea16995f3132e408cbf7476")
                 && stage_memory_matches(original_stage_bytes, 0x216ec, 38, memory)
@@ -430,7 +430,16 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance_pre_dispatch(
         && stage_span_matches(original_stage_bytes, 0x212f4, 4,
             "85c75f28909362a7ce6add3cbe091496d0be6d63c10b8cd5f91b2eb1b64975b6")
         && stage_memory_matches(original_stage_bytes, 0x212f4, 4, memory);
-    if (selection.selector_index >= profile.target_addresses.size() && !personnel_entry)
+    const bool earth_secondary_entry = selection.selector_index == 0x56 && selection.selector_identity == 0xf4
+        && selection.branch == DeuterosAmigaTitleHitMapBranch::lower && selection.dispatch_target == 0x332f4
+        && stage_span_matches(original_stage_bytes, 0x21408, 4,
+            "58b1c52534e68d00d89a8b36363d6ae00cee84cfb26223aad0a7d5fad3a1058f")
+        && stage_memory_matches(original_stage_bytes, 0x21408, 4, memory)
+        && read_long(memory, 0x222b2) == std::optional<std::uint32_t>{0x216ec}
+        && read_long(memory, 0x222b6) == std::optional<std::uint32_t>{0x21850}
+        && read_word(memory, 0x3f77e) == std::optional<std::uint16_t>{3};
+    const bool extended_entry = personnel_entry || earth_secondary_entry;
+    if (selection.selector_index >= profile.target_addresses.size() && !extended_entry)
         return reject("Deuteros extended dispatch is unowned: index="
             + std::to_string(selection.selector_index) + " identity="
             + std::to_string(selection.selector_identity) + " target="
@@ -444,7 +453,7 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance_pre_dispatch(
         || selection.caller_indirect_call_address != 0x2238e
         || !selection.map_slot_valid || selection.selector_identity == 0
         || selection.selector_index == 0
-        || (!personnel_entry && selection.selector_index >= profile.target_addresses.size())
+        || (!extended_entry && selection.selector_index >= profile.target_addresses.size())
         || !selection.dispatch_target
         || profile.dispatch_call_address != 0x2238e
         || profile.caller_sha256
@@ -454,7 +463,7 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance_pre_dispatch(
         || profile.dispatch_table_address != 0x212b0
         || !stage_span_matches(original_stage_bytes, 0x212b0, 64,
             expected_action_table_sha)
-        || (!personnel_entry && profile.target_addresses[selection.selector_index] != *selection.dispatch_target)
+        || (!extended_entry && profile.target_addresses[selection.selector_index] != *selection.dispatch_target)
         || stage_destination != stage_base || original_stage_bytes.size() != stage_size
         || to_hex(sha256(original_stage_bytes)) != expected_stage_sha
         || !stage_span_matches(original_stage_bytes, action_caller_address,
@@ -468,8 +477,8 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance_pre_dispatch(
         return reject("Unsupported or detached Deuteros title pre-dispatch prefix");
     }
 
-    const auto expected_mode = selection.branch == DeuterosAmigaTitleHitMapBranch::upper
-        ? std::uint16_t{4} : std::uint16_t{1};
+    const auto expected_mode = earth_secondary_entry ? std::uint16_t{3}
+        : selection.branch == DeuterosAmigaTitleHitMapBranch::upper ? std::uint16_t{4} : std::uint16_t{1};
     const auto identity = read_selector_identity(memory);
     const auto index = read_word(memory, selector_index_address);
     const auto state_gate = memory.read_byte({NativeRuntimeAddressSpace::linear,
@@ -503,8 +512,11 @@ DeuterosAmigaTitleHitSelectionEonCompatibilityService::advance_pre_dispatch(
     const auto row_address = descriptor_table_address
         + static_cast<std::uint32_t>(d0) * descriptor_row_stride;
     const auto row_index = expected_mode == 1 ? std::size_t{0} : std::size_t{1};
-    if (row_address != row_addresses[row_index]
-        || !stage_span_matches(original_stage_bytes, row_address, 14, row_hashes[row_index])
+    const auto row_hash = earth_secondary_entry
+        ? std::string_view{"9a4586f6b61bd4372ea219295c1e748f3aadf649f538538af162dfe5f1bffe28"}
+        : row_hashes[row_index];
+    if (row_address != (earth_secondary_entry ? 0x3f92eU : row_addresses[row_index])
+        || !stage_span_matches(original_stage_bytes, row_address, 14, row_hash)
         || !stage_memory_matches(original_stage_bytes, row_address, 14, memory)) {
         return reject("Deuteros selected descriptor row is not the active hash-bound row");
     }

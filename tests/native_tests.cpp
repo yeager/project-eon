@@ -1,4 +1,5 @@
 #include "platform/game_data.hpp"
+#include "deuteros_amiga_earth_shuttle_action_test.hpp"
 #include "engine/millennium_atari_display.hpp"
 #include "engine/millennium_amiga_viewport_io_return.hpp"
 #include "engine/millennium_amiga_next_call_prefix.hpp"
@@ -1800,6 +1801,7 @@ int test_deuteros_amiga_title_hit_selection(const std::filesystem::path& root) {
     const auto plan = eon::parse_deuteros_amiga_load_plan(disk);
     const auto profile = eon::parse_deuteros_amiga_title_action_dispatch_profile(disk, plan);
     const auto stage = disk.bytes(plan.title_stage.disk_offset, plan.title_stage.length);
+    eon::test::check_deuteros_amiga_earth_shuttle_action(stage);
 
     const auto seed_memory = [&](const bool include_upper_record) {
         eon::NativeRuntimeMemory memory;

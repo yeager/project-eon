@@ -6890,6 +6890,18 @@ int main(int argc, char** argv) {
                 && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP
                     || event.type == SDL_EVENT_WINDOW_FOCUS_LOST)) {
                 const auto native = runtime.deuteros_atari_native_snapshot();
+                if (native && native->menu_phase == eon::DeuterosAtariMenuPhase::source_boundary
+                    && event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+                    const auto key=SDL_GetKeyFromScancode(event.key.scancode,event.key.mod,false);
+                    unsigned ascii=key >= 32 && key <= 126 ? static_cast<unsigned>(key) : 0;
+                    if (key == SDLK_C) {
+                        const bool shift=(event.key.mod & SDL_KMOD_SHIFT)!=0;
+                        const bool caps=(event.key.mod & SDL_KMOD_CAPS)!=0;
+                        ascii=shift != caps ? 'C' : 'c';
+                    }
+                    if (key == SDLK_RETURN || key == SDLK_KP_ENTER) ascii=13;
+                    if (ascii) static_cast<void>(runtime.observe_deuteros_atari_console_key(ascii));
+                }
                 if (native && (native->menu_phase == eon::DeuterosAtariMenuPhase::language
                         || native->menu_phase == eon::DeuterosAtariMenuPhase::disk_prompt)) {
                     if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST

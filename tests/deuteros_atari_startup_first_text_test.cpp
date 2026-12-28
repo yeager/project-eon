@@ -309,6 +309,38 @@ int main(int argc,char** argv) {
                 const auto foreground=eon::AtariStartupMapToCursorProjection::project_foreground_text(wired);
                 assert(foreground && !foreground->writes.empty());
                 assert(!eon::AtariStartupMapToCursorProjection::project_foreground_text(wired));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_services(wired));
+                assert(!eon::AtariStartupMapToCursorProjection::project_foreground_idle_services(wired));
+                assert(!eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(wired,false));
+                auto key_case=wired;
+                const auto normal=eon::AtariStartupMapToCursorProjection::project_foreground_console_key(key_case,'c',false);
+                assert(normal && !*normal);
+                const auto normal_flag=key_case.read(0x13f36,2);
+                assert(normal_flag && (*normal_flag)[0]==0 && (*normal_flag)[1]==0);
+                auto pause_case=wired;
+                const auto pause=eon::AtariStartupMapToCursorProjection::project_foreground_console_key(pause_case,'C',false);
+                assert(pause && *pause);
+                const auto pause_flag=pause_case.read(0x13f36,2);
+                assert(pause_flag && (*pause_flag)[0]==1 && (*pause_flag)[1]==1);
+                const auto still_paused=eon::AtariStartupMapToCursorProjection::project_foreground_console_key(pause_case,'c',true);
+                assert(still_paused && *still_paused);
+                const auto resume=eon::AtariStartupMapToCursorProjection::project_foreground_console_key(pause_case,'C',true);
+                assert(resume && !*resume);
+                assert(!eon::AtariStartupMapToCursorProjection::project_foreground_console_key(pause_case,'C',false));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(wired,true));
+                assert(!eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(wired,true));
+                auto repeated=wired;
+                for (unsigned tick=1;tick<=3;++tick) {
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(repeated));
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(repeated,true));
+                    const auto elapsed=repeated.read(0x170f6,4);
+                    assert(elapsed && longword(*elapsed)==tick*4);
+                }
+
+                const auto x=wired.read(0x170fa,2), timer=wired.read(0x170f6,4);
+                assert(x && (*x)[0]==1 && (*x)[1]==64 && timer && longword(*timer)==0);
+                const auto cleared=wired.read(0x1a422,1);
+                assert(cleared && (*cleared)[0]==0);
                 // Independent source execution at the first delivered VBL.
                 constexpr const char* boards[]={
                     "85907293d8168ebac8d4b06e52a129c982e603033c57afbbde05e4080319d4ca",

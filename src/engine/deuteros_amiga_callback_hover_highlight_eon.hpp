@@ -36,19 +36,26 @@ advance(
     DeuterosAmigaHoverHighlightEonResult result;
     const auto flags = read(memory, 0x3f7be, 2);
     const bool upper = selection.branch == DeuterosAmigaTitleHitMapBranch::upper;
+    const bool earth_secondary = !upper && selection.selector_index == 0x56
+        && selection.selector_identity == 0xf4 && selection.dispatch_target == 0x332f4
+        && selection.selector_identity_write_instruction_address == 0x2265e;
     const auto caller = upper ? 0x22468U : 0x22568U;
     if (!previous.admitted || previous.stop_before_address != 0x223f0 || !previous.generation
         || previous.generation != graphics.generation || !selection.sequence
         || !selection.selector_changed || !selection.selector_identity
-        || selection.stop_before_address != (upper ? 0x2247eU : 0x2257aU)
+        || selection.stop_before_address != (earth_secondary ? 0x22484U : upper ? 0x2247eU : 0x2257aU)
         || read(memory, 0x22292, 4) != selection.selector_identity
         || read(memory, 0x3f752, 1) != 0 || !flags
         || read(memory, 0x1f97c, 4) != 0x1c482 || read(memory, 0x1f98e, 1) != 0
         || read(memory, 0x1f99c, 4) != 0x1f46e || read(memory, 0x1f9a0, 4) != 1
         || read(memory, 0x1f168, 4) != graphics.display_base || graphics.display_byte_count != 0x7d00
-        || !matches(memory, caller, upper ? 0x24 : 0x1c, upper
+        || (earth_secondary && (!matches(memory, 0x2265e, 10,
+                "51cb005403061d9cba834a4b948fb18acf04010c8a2d8a77d04b55fd1fc1b5b1")
+            || !matches(memory, 0x22484, 8,
+                "596e3b08acbe94bbe512d87ca7aeb9e8eb686af82c891c5a0e4dd1c4fcdbe3c3")))
+        || (!earth_secondary && !matches(memory, caller, upper ? 0x24 : 0x1c, upper
             ? "3bb22c9bc92401cd96f0028953a5cf60ef97e110672f17b4e943688a82776035"
-            : "1dfb44ccb602541e2bb7d04a2901895af48119a4c8f517cd62ec777b1c6250ee")
+            : "1dfb44ccb602541e2bb7d04a2901895af48119a4c8f517cd62ec777b1c6250ee"))
         || !matches(memory, 0x3fbf8, 0xb8, "a2301bf08c6c1c5615368687c620f17293d3f148e19934092854762ca91507b2")
         || !matches(memory, 0x3fb96, 14, "4db9ad64c4a64f6be4e169c230e18da896004a17910a7a2ae69c921607e9cf91")
         || !matches(memory, 0x1fb9a, 0x18, "173ecec3e880b6b6d9022567622548e25629dd23d671f6f8f9e46fe700edcbbb")
