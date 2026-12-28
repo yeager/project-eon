@@ -506,6 +506,40 @@ static void check_millennium_dos_mcga_map_live(
                     if(!back) throw std::runtime_error("MCGA file action did not return ip="
                         +std::to_string(ip)+" target="+std::to_string(target)
                         +" selected="+std::to_string(selected_slot)+" restore="+std::to_string(restored));
+                    if (!restore && std::getenv("EON_TEST_MCGA_QUEUE")) {
+                        refresh();
+                        if (!word(0xda27).value_or(0)) throw std::runtime_error("Loaded slot produced no command queue entry");
+                        std::optional<MillenniumDosMouseState> queue;
+                        for(unsigned y=8;y<188 && !queue;++y) for(unsigned x=0;x<80 && !queue;++x) {
+                            if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                                || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                            const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
+                            if(hit!=rects.end() && word(*hit+6)==0x6faa)
+                                queue=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
+                        }
+                        if (!queue) throw std::runtime_error("Loaded slot has no command queue map input");
+                        const auto hit=std::ranges::find_if(rects,[&](auto r) {
+                            return contains(r,queue->x/8U,queue->y);
+                        });
+                        assert(hit!=rects.end());
+                        hover(*queue,bytes[*hit+4].value());
+                        auto input=*queue; input.buttons=1; runtime.set_millennium_dos_mouse_state(input);
+                        bool clicked=false, saved=false, list=false;
+                        for(unsigned i=0;i<8192 && !list;++i) {
+                            drive();
+                            const auto c=runtime.millennium_dos_native_process_checkpoint();
+                            if(!c || !c->post_gx_sequence) continue;
+                            const auto& q=*c->post_gx_sequence;
+                            if(q.next_instruction==0x76e8 && q.next_target==0x6faa) {
+                                clicked=true; input.buttons=0; runtime.set_millennium_dos_mouse_state(input);
+                            }
+                            saved |= clicked && q.next_instruction==0x6fd7 && q.next_target==0x4d2c;
+                            list=saved && q.next_instruction==0x7041 && q.next_target==0x09fa;
+                        }
+                        if (!list) throw std::runtime_error("MCGA command queue did not reach list input");
+                        std::fprintf(stderr,"MCGA command queue opened from loaded original slot\n");
+                        return;
+                    }
                     if(restore) {
                         refresh();
                         if(!checked || word(0x75a6)!=0x74e4)

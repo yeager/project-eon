@@ -57,8 +57,9 @@ save_millennium_dos_mcga_file_panel_screen(std::span<const std::uint8_t> game,
     const MillenniumDosVirtualVgaEonCheckpoint& vga) {
     const bool industry=prior.cx==0x7521 && prior.next_instruction==0x752e && prior.ax==0x1d;
     const bool file=prior.cx==0x7415 && prior.next_instruction==0x7425 && prior.ax==0x22;
+    const bool queue=prior.cx==0x6faa && prior.next_instruction==0x6fd7 && prior.ax==0x16;
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
-        || !prior.map_navigation || (!industry && !file)
+        || !prior.map_navigation || (!industry && !file && !queue)
         || prior.next_target!=0x4d2c || !vga.function_zero_complete
         || vga.current_mode!=0x13 || vga.original_bios_observed || vga.generation!=prior.generation
         || game.size()!=54391 || to_hex(sha256(game))
@@ -73,13 +74,13 @@ save_millennium_dos_mcga_file_panel_screen(std::span<const std::uint8_t> game,
         if (!lo || !hi) return std::nullopt;
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi)<<8U));
     };
-    for (const auto& [start,count] : {industry ? std::pair{0x7521U,0x0dU} : std::pair{0x7422U,9U},{0x4d2cU,10U},
+    for (const auto& [start,count] : {queue ? std::pair{0x6fd4U,6U} : industry ? std::pair{0x7521U,0x0dU} : std::pair{0x7422U,9U},{0x4d2cU,10U},
              {0x0bd7U,8U},{0x4b70U,0x4eU}})
         for (unsigned i=0;i<count;++i)
             if (byte(start+i)!=game[start-0x100U+i]) return std::nullopt;
     const auto offset=word(0x10a),segment=word(0x10c);
     if (!offset || !segment || !*segment || *offset>0x4200U || word(0x107)!=0xa000
-        || byte(0xda05)!=1 || (!industry && byte(0xda13)!=5) || byte(0x07d8)!=0) return std::nullopt;
+        || byte(0xda05)!=1 || (file && byte(0xda13)!=5) || byte(0x07d8)!=0) return std::nullopt;
     const auto physical=static_cast<std::uint32_t>(*segment)*16U+*offset;
     const auto code=static_cast<std::uint32_t>(prior.game_segment)*16U;
     if (physical+0xbe00U>0xa0000U || (physical<code+0x10000U && physical+0xbe00U>code))
@@ -93,16 +94,18 @@ save_millennium_dos_mcga_file_panel_screen(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
     const MillenniumDosVirtualVgaEonCheckpoint& vga,
     const MillenniumDosPostGxSequenceCheckpoint& prior, std::span<const std::uint8_t> video,
-    std::uint16_t vs) {
+    std::uint16_t vs, bool queue_body=false) {
     MillenniumDosFilePanelDraw out;
     const bool main=prior.next_instruction==0x4d5f && prior.next_target==0x4e17
         && prior.si==0x4b1a && prior.ax==15;
     const bool industry=prior.cx==0x7521 && prior.next_instruction==0x752e
         && prior.next_target==0x4d2c && prior.ax==0x1d;
+    const bool queue=prior.cx==0x6faa && prior.next_instruction==0x6fd7
+        && prior.next_target==0x4d2c && prior.ax==0x16;
     const bool first=prior.next_instruction==0xc989 && prior.next_target==0x4d36 && prior.ax==0x23;
     const bool second=prior.next_instruction==0xc98f && prior.next_target==0x4d36 && prior.ax==0x27;
-    if ((!main && !first && !second && !industry) || !prior.generation || !prior.game_segment || !prior.eon_owned
-        || prior.original_execution_observed || !prior.map_navigation || (!industry && prior.cx!=0x7415) || !vs
+    if ((!main && !first && !second && !industry && !queue) || (queue_body && !queue) || !prior.generation || !prior.game_segment || !prior.eon_owned
+        || prior.original_execution_observed || !prior.map_navigation || (!industry && !queue && prior.cx!=0x7415) || !vs
         || !vga.function_zero_complete || vga.current_mode!=0x13 || vga.original_bios_observed
         || vga.generation!=prior.generation || game.size()!=54391 || video.size()!=4366
         || to_hex(sha256(game))!="427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
@@ -118,7 +121,7 @@ save_millennium_dos_mcga_file_panel_screen(std::span<const std::uint8_t> game,
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi)<<8U));
     };
     const auto cs=prior.game_segment;
-    const unsigned row=industry ? 0x4adeU : main ? 0x4b1aU : first ? 0x4b26U : 0x4b56U;
+    const unsigned row=queue ? (queue_body ? 0x4a96U : 0x4a8aU) : industry ? 0x4adeU : main ? 0x4b1aU : first ? 0x4b26U : 0x4b56U;
     for (const auto& [start,count] : {std::pair{0x4d36U,0x35U},{0x4e17U,0x38U},
              {0x4d09U,0x17U},{0x04d8U,0x16U},{0x0498U,0x20U},{0x0124U,13U},{row,12U}})
         for (unsigned i=0;i<count;++i)
@@ -126,7 +129,8 @@ save_millennium_dos_mcga_file_panel_screen(std::span<const std::uint8_t> game,
     for (const auto& [start,count] : {std::pair{0U,0x13U},{0x30cU,0x14U},
              {0x319U,7U},{0x572U,0xc0U},{0x815U,0x0bU}})
         for (unsigned i=0;i<count;++i) if (byte(vs,start+i)!=video[start+i]) return out;
-    const std::array<unsigned,6> r=industry ? std::array<unsigned,6>{44,136,68,168,0,0}
+    const std::array<unsigned,6> r=queue ? (queue_body ? std::array<unsigned,6>{64,8,106,304,0,1}
+            : std::array<unsigned,6>{40,8,16,304,15,0}) : industry ? std::array<unsigned,6>{44,136,68,168,0,0}
         : main ? std::array<unsigned,6>{38,8,68,304,15,1}
         : std::array<unsigned,6>{56,first ? 24U : 176U,40,120,7,0};
     for (unsigned i=0;i<r.size();++i) if (word(cs,row+i*2U)!=r[i]) return out;
@@ -146,6 +150,10 @@ save_millennium_dos_mcga_file_panel_screen(std::span<const std::uint8_t> game,
     for (const auto& [at,value] : {std::pair{0x4d20U,r[0]-4U},{0x4d22U,r[1]-4U},
              {0x4d24U,r[2]+8U},{0x4d26U,r[3]+8U}})
         dos(cs,at,W::word,static_cast<std::uint16_t>(value));
+    if (queue_body)
+        for (const auto& [at,value] : {std::pair{0x07e6U,64U},{0x07e8U,164U},
+                 {0x07e2U,16U},{0x07e4U,616U}})
+            dos(cs,at,W::word,static_cast<std::uint16_t>(value));
     dos(cs,0x04d7,W::byte,0); dos(cs,0xda02,W::byte,r[4]); dos(cs,0x011e,W::byte,r[4]);
     dos(vs,0x8d,W::byte,0); dos(vs,0x65b,W::byte,*state);
     for (unsigned y=r[0];y<r[0]+r[2];++y)
@@ -171,7 +179,7 @@ save_millennium_dos_mcga_file_panel_screen(std::span<const std::uint8_t> game,
     for (unsigned y=0;y<4;++y)
         if (!border(origin+(r[2]+4U+y)*320U,0x4cd9U+(3U-y)*12U)) return {};
     for (const auto& [at,value] : pixels) dos(0xa000,at,W::byte,value);
-    out.return_instruction=industry ? 0x7534 : main ? 0x7428 : first ? 0xc98c : 0xc992;
+    out.return_instruction=queue ? (queue_body ? 0x6fdd : 0x6fd7) : industry ? 0x7534 : main ? 0x7428 : first ? 0xc98c : 0xc992;
     out.accepted=true;
     return out;
 }

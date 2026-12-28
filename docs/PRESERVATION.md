@@ -22106,6 +22106,10 @@ The MCGA colony test then selects F2 from the restored map, releases at
 $71d9/$09fa and returns through $76e9 to live map input. This covers the
 empty initial colony list. Nonempty MCGA colony presentation remains
 unverified.
+The MCGA command-queue test loads the supplied English save through F7,
+then opens F3 with its nonempty queue. The bounded list accepts the
+directly stored type-one name and stops before its hover preview.
+Indexed bank text continues to use the localized source-bound path.
 The 2200AD.EXE windows $7421/$7521/$0d, $49de/$4ade/$0c,
 $4c2c/$4d2c/$0a, $4c33/$4d33/$e4 and $7434/$7534/$16 have SHA-256
 `4eb6855ae394d9b20c73445af0a8e514e034a42fcebb6f90df14e6d71b29baae`,
@@ -22234,3 +22238,12 @@ The 320 numeric screen writes hash to
 2523c68161e38e8d735d4ebccf63c8c932bb303cf31f0481b7e58f6bab3ad4a6.
 These hashes describe the source fixture's seed and clock. Further
 production states and unowned random table addresses remain bounded.
+
+The third inactive-world step follows another 15 VBL ticks.
+Both $11d81/$11d83 fractions return to $80 without carry.
+The eight initialized words at $11d70 remain unchanged, as does
+the RNG seed. $13f30 advances from 2 to 3. The source fixture's
+320 numeric writes hash to
+0ecac07972d98ebec40c2000a2510088e9b179fe4bf99fdc3a125e149daa8a7a.
+The projection checks the unchanged production record after masking
+only the eight previously initialized words. Later steps remain bounded.

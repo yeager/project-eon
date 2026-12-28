@@ -78,6 +78,42 @@ public:
         return true;
     }
 
+    [[nodiscard]] static bool service_third_time_step(AtariReloadRam& ram) {
+        if (!value(ram,0x1885d,1,1) || !value(ram,0xb7f6,1,1)
+            || !value(ram,0x13f30,1,2) || !value(ram,0x1b450,1,1)
+            || !value(ram,0x2807a,2,8) || !value(ram,0x11d81,1,0)
+            || !value(ram,0x11d83,1,0) || !ram.read(0x11d54,0x100)
+            || ram.callback_pending_) return false;
+        auto next=ram;
+        const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
+            if (a>next.bytes_.size() || n>next.bytes_.size()-a
+                || to_hex(sha256(std::span(next.bytes_).subspan(a,n)))!=hash) return false;
+            std::fill_n(next.owned_.begin()+a,n,1);
+            return true;
+        };
+        if (!admit(0x1b240,0x164,"c3ceb9e8db1d7b61888abc067771e08f28b9fd1f8e9bc9c91fae20d1dead5099")
+            || !admit(0x1b754,0x2fc,"f7677d8f893989e022bfd270783e9cd4dd8dc66becb3f6e99287fcd3b5d6d5e8")
+            || !admit(0x1be1a,0x1a4,"7bd19af33d27d7bab0eb2f5bcc58647d67bd20ad639ddde9a447837cc3e5b3f8")
+            || !admit(0xb810,98*0xf6,"e5ea10f810e4012f16cce65d5ebca86b3abc962d996acb77bc2c14968b43e415")
+            || !admit(0x12376,98*0x18,"f81c4fa3aa1ad49efe00502d9d9a92330a660f1b0325d9184f23bf478e96e22e"))
+            return false;
+        // Only the eight initialized words differ from the cold production
+        // record. Check the remaining bytes before accepting that record.
+        auto record=std::vector<std::uint8_t>(next.bytes_.begin()+0x11d54,next.bytes_.begin()+0x11e54);
+        for (unsigned i=0;i<8;++i)
+            if (!(next.word(0x11d70+2*i)&0x8000U)) return false;
+        std::fill_n(record.begin()+0x1c,16,0);
+        if (to_hex(sha256(record))!="5b58543dc534872a606f6bb128e191f2978cf615abd5b65a7645ee5142db670b"
+            || !value(next,0x11d6e,2,0xff) || !value(next,0x11d6d,1,1)) return false;
+        const std::array<std::uint8_t,1> half{0x80},three{3},zero{0};
+        next.store(0x11d81,half); next.store(0x11d83,half);
+        next.store(0x13f30,three);
+        if (!AtariStartupNumericProjection::refresh(next)) return false;
+        next.store(0x1885d,zero);
+        ram=std::move(next);
+        return true;
+    }
+
     // The first timer expiry runs $1be1a with an initially inactive world.
     // Later simulation states remain a separate evidence boundary.
     [[nodiscard]] static bool service_first_time_step(AtariReloadRam& ram) {

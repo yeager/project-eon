@@ -14895,6 +14895,46 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             const auto tb = active_media_->borrow(text.mode_file_sha256);
                             const auto vb = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                            if (video.driver_kind == MillenniumDosVideoDriverKind::mcga) {
+                                const auto mcga = active_media_->borrow("bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228");
+                                if (!game || !tb || !mcga || !text.mode_file_int93_vector_installed_by_eon
+                                    || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
+                                    || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment) {
+                                    result.error = "MCGA command queue lacks admitted drivers"; return result;
+                                }
+                                auto memory = *native_runtime_memory_;
+                                auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
+                                const auto save = save_millennium_dos_mcga_file_panel_screen(*game, sequence, memory, vga.checkpoint());
+                                if (!save) { result.error = "MCGA command queue screen save is detached"; return result; }
+                                auto applied = memory.apply(*save);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                for (const bool body : {false, true}) {
+                                    const auto colour = step_millennium_dos_mcga_analysis_text(*game, *tb, memory,
+                                        vga.checkpoint(), sequence.game_segment, text.mode_file_int93_handler_segment, 5, body ? 0 : 15);
+                                    if (!colour.accepted) { result.error = colour.error; return result; }
+                                    applied = memory.apply(colour.effects);
+                                    if (!applied.accepted) { result.error = applied.error; return result; }
+                                    const auto draw = draw_millennium_dos_mcga_file_panel_rectangle(*game, memory,
+                                        vga.checkpoint(), sequence, *mcga, video.load_segment, body);
+                                    if (!draw.accepted) { result.error = "MCGA command queue rectangle is detached"; return result; }
+                                    applied = memory.apply(draw.effects);
+                                    if (!applied.accepted) { result.error = applied.error; return result; }
+                                }
+                                const auto byte = [&](std::uint16_t at) { return memory.read_dos_owned_byte(sequence.game_segment, at); };
+                                const auto lo=byte(0x10a), hi=byte(0x10b), sl=byte(0x10c), sh=byte(0x10d);
+                                if (!lo || !hi || !sl || !sh) { result.error="MCGA command queue buffer is unowned"; return result; }
+                                const auto offset=static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi)<<8U));
+                                const auto segment=static_cast<std::uint16_t>(*sl | (static_cast<unsigned>(*sh)<<8U));
+                                const auto hash=fingerprint_millennium_dos_secondary_screen(memory, segment, offset);
+                                if (!hash) { result.error="MCGA command queue buffer is incomplete"; return result; }
+                                auto next=sequence; next.next_instruction=0x6fdd; next.next_target=0;
+                                try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                                catch (const std::exception& e) { result.error=e.what(); return result; }
+                                *native_runtime_memory_=std::move(memory);
+                                *millennium_dos_virtual_vga_eon_compatibility_=std::move(vga);
+                                millennium_dos_research_saved_screen_=MillenniumDosResearchSavedScreen{sequence.generation,segment,offset,*hash};
+                                result.boundary_reached=true; return result;
+                            }
                             if (!game || !tb || !vb || !text.mode_file_int93_vector_installed_by_eon
                                 || video.driver_kind != MillenniumDosVideoDriverKind::ega640
                                 || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
@@ -18933,12 +18973,14 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto& prior = *process->post_gx_sequence;
                             const auto& saved = *millennium_dos_research_saved_screen_;
                             const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
+                            const bool mcga = video.driver_kind == MillenniumDosVideoDriverKind::mcga;
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
-                            const auto driver = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                            const auto driver = active_media_->borrow(mcga ? "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228"
+                                : "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
                             if (!game || !driver || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
                                 || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment
-                                || video.driver_kind != MillenniumDosVideoDriverKind::ega640) {
-                                result.error = "Command queue restore lacks admitted EGA driver"; return result;
+                                || (!mcga && video.driver_kind != MillenniumDosVideoDriverKind::ega640)) {
+                                result.error = "Command queue restore lacks admitted video driver"; return result;
                             }
                             auto memory = *native_runtime_memory_;
                             auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
@@ -18948,16 +18990,20 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 vga.checkpoint(), millennium_dos_mouse_state_);
                             if (!hide.accepted) { result.error = hide.error; return result; }
                             if (!hide.effects.effects.empty()) {
-                                const auto ports = vga.execute_ega_status_cursor_ports(*game, prior.generation);
-                                if (!ports.accepted) { result.error = ports.error; return result; }
+                                if (!mcga) {
+                                    const auto ports = vga.execute_ega_status_cursor_ports(*game, prior.generation);
+                                    if (!ports.accepted) { result.error = ports.error; return result; }
+                                }
                                 const auto applied = memory.apply(hide.effects);
                                 if (!applied.accepted) { result.error = applied.error; return result; }
                             }
                             const auto restore = restore_millennium_dos_command_queue_screen(*game, memory,
                                 vga.checkpoint(), prior, saved.generation, saved.segment, saved.offset, saved.sha256);
                             if (!restore) { result.error = "Command queue saved screen is detached"; return result; }
-                            const auto ports = vga.execute_ega_f4_screen_restore(*driver, prior.generation);
-                            if (!ports.accepted) { result.error = ports.error; return result; }
+                            if (!mcga) {
+                                const auto ports = vga.execute_ega_f4_screen_restore(*driver, prior.generation);
+                                if (!ports.accepted) { result.error = ports.error; return result; }
+                            }
                             const auto applied = memory.apply(*restore);
                             if (!applied.accepted) { result.error = applied.error; return result; }
                             auto next = prior; next.next_instruction = 0x7035; next.next_target = 0x0b76;
@@ -18993,8 +19039,10 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 vga.checkpoint(), millennium_dos_mouse_state_);
                             if (!shown.accepted) { result.error = shown.error; return result; }
                             if (!shown.effects.effects.empty()) {
-                                const auto ports = vga.execute_ega_status_cursor_ports(*game, prior.generation);
-                                if (!ports.accepted) { result.error = ports.error; return result; }
+                                if (vga.checkpoint().current_mode != 0x13) {
+                                    const auto ports = vga.execute_ega_status_cursor_ports(*game, prior.generation);
+                                    if (!ports.accepted) { result.error = ports.error; return result; }
+                                }
                                 const auto applied = memory.apply(shown.effects);
                                 if (!applied.accepted) { result.error = applied.error; return result; }
                             }
