@@ -1888,6 +1888,11 @@ if(BUILD_TESTING)
         set_tests_properties(millennium-dos-mcga-home-order-real-media PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_RESEARCH_RETURN=1;EON_TEST_MCGA_FILE_PANEL_SELECTION=1;EON_TEST_MCGA_QUEUE=1;EON_TEST_MCGA_QUEUE_PREVIEW=1;EON_TEST_MCGA_QUEUE_SELECTION=1;EON_TEST_MCGA_QUEUE_ICON=1;EON_TEST_MCGA_QUEUE_CONVERT=1;EON_TEST_MCGA_QUEUE_MAP_RETURN=1;EON_TEST_MCGA_QUEUE_MAP_ICONS=1;EON_TEST_MCGA_QUEUE_MAP_ANNOTATION=1;EON_TEST_MCGA_HOME_LIVE=1"
             TIMEOUT 1200)
+        add_test(NAME millennium-dos-mcga-probe-arrival-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-mcga-probe-arrival-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_RESEARCH_RETURN=1;EON_TEST_MCGA_FILE_PANEL_SELECTION=1;EON_TEST_MCGA_QUEUE=1;EON_TEST_MCGA_QUEUE_PREVIEW=1;EON_TEST_MCGA_QUEUE_SELECTION=1;EON_TEST_MCGA_QUEUE_ICON=1;EON_TEST_MCGA_QUEUE_CONVERT=1;EON_TEST_MCGA_QUEUE_MAP_RETURN=1;EON_TEST_MCGA_QUEUE_MAP_ICONS=1;EON_TEST_MCGA_QUEUE_MAP_ANNOTATION=1;EON_TEST_MCGA_HOME_LIVE=1;EON_TEST_MCGA_PROBE_ARRIVAL=1"
+            TIMEOUT 1200)
         add_test(NAME millennium-dos-mcga-command-map-icons-real-media
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
         set_tests_properties(millennium-dos-mcga-command-map-icons-real-media PROPERTIES
@@ -2745,6 +2750,17 @@ if(BUILD_TESTING)
         endif()
         add_test(NAME deuteros-amiga-shuttle-panel-copy-real-media
             COMMAND eon-deuteros-shuttle-panel-copy-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-deuteros-shuttle-callback-test tests/shuttle_callback_test.cpp
+            src/engine/native_runtime_memory.cpp src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-deuteros-shuttle-callback-test PRIVATE src)
+        target_link_libraries(eon-deuteros-shuttle-callback-test PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-deuteros-shuttle-callback-test PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(eon-deuteros-shuttle-callback-test PRIVATE -UNDEBUG)
+        endif()
+        add_test(NAME deuteros-amiga-shuttle-callback-real-media
+            COMMAND eon-deuteros-shuttle-callback-test "${EON_REAL_DATA_DIR}")
         add_executable(eon-deuteros-shuttle-glyph-test tests/shuttle_glyph_draw_test.cpp
             src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp
             src/engine/native_runtime_memory.cpp)

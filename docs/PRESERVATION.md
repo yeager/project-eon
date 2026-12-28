@@ -22775,6 +22775,10 @@ $2ac92 back to the trace vector at $24, preserving the handler. The
 source CPU test verifies the eight stores and the final D0.w=$ffff.
 The continuation stops at $2ace4, whose four bytes hash to
 `7253dc34e10ccc9570456553e51e929f7c78f23c05afac503ce7f642bf3d3ef8`.
+The verified branch at $2ace4 returns to $2acf8. The next comparison
+reads the system byte at $13d, whose runtime value remains unowned.
+The decoded four-byte window hashes to
+`9a76f40c074a233751d636bca7962ed44fc8556a74d1080304d1f0cf18e46803`.
 
 The Deuteros Amiga shuttle display dispatch now follows $30274 through
 the mode-2 cache comparison. It writes the value and detail at
@@ -22803,3 +22807,17 @@ The shuttle continuation draws the indexed space at $20b18 and copies
 area at $256e0. Source and destination strides are 40 and 64 bytes.
 The CPU verifier checks the copied bytes and untouched gaps. Execution
 stops at $302b8 before the next record-dependent callback.
+
+The admitted new-shuttle callback at $302b8 selects descriptor $40
+through $30002/$30b08, updates its counters and queues the two
+descriptor rows through $3fbf8. The source CPU and native media tests
+cover this prefix. The status and display service at $30542 remains
+unverified.
+
+The English Millennium DOS MCGA live route now follows the type-one
+Home order through right-button return to the global map and subsequent
+INT 1C deliveries. The arrival path at $b371/$b4e0 removes the command,
+updates the active count and conditionally writes its production flag.
+The live test checks the cleared slot after $b38c. This covers the
+observed probe route and its owned timer policy. Other destinations
+and full campaign completion remain unverified.

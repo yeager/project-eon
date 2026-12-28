@@ -617,8 +617,35 @@ struct MillenniumDosDirectionDistance {
     if (!lo || !hi || !seglo || !seghi) return out;
     const auto base = static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     const auto pool = static_cast<std::uint16_t>(*seglo | (static_cast<unsigned>(*seghi) << 8U));
-    if (!pool || prior.si < base || (prior.si - base) % 0x50U || (prior.si - base) / 0x50U >= 32U
-        || !memory.read_dos_owned_byte(pool, prior.si).value_or(0)) return out;
+    if (!pool || prior.si < base || (prior.si - base) % 0x50U || (prior.si - base) / 0x50U >= 32U)
+        return out;
+    // $b4e0 removes a type-one command before $b386 stores zero
+    // coordinates. Its saved scan position remains valid after removal.
+    const auto type = memory.read_dos_owned_byte(pool, prior.si);
+    if (!type) return out;
+    if (!*type) {
+        const unsigned index = (prior.si - base) / 0x50U;
+        const auto bits = memory.read_dos_owned_byte(prior.game_segment,
+            static_cast<std::uint16_t>(0x93bbU + index / 8U));
+        if (base != 4 || continuation != 0xb38c || prior.ax || !bits
+            || (*bits & (0x80U >> (index & 7U)))) return out;
+        const auto count_lo = memory.read_dos_owned_byte(prior.game_segment, 0xda27);
+        const auto count_hi = memory.read_dos_owned_byte(prior.game_segment, 0xda28);
+        if (!count_lo || !count_hi) return out;
+        if (!*count_lo && !*count_hi) {
+            for (unsigned i = 0; i < 32; ++i) {
+                const auto bit = memory.read_dos_owned_byte(prior.game_segment,
+                    static_cast<std::uint16_t>(0x93bbU + i / 8U));
+                const auto slot = memory.read_dos_owned_byte(pool, static_cast<std::uint16_t>(base + i * 0x50U));
+                if (!bit || (*bit & (0x80U >> (i & 7U))) || !slot || *slot) return out;
+            }
+            out.checkpoint = prior; out.checkpoint.next_instruction = 0x7be2;
+            out.checkpoint.research_timer_phase = 0; out.checkpoint.research_timer_slot = 0;
+            out.checkpoint.research_timer_saved_da20 = out.checkpoint.research_timer_project = 0;
+            out.checkpoint.status_sprite_restore_phase = 0;
+            out.accepted = true; out.error.clear(); return out;
+        }
+    }
     auto scan = prior;
     scan.research_timer_phase = 6; scan.next_instruction = 0xb2b4; scan.next_target = 0;
     return advance_millennium_dos_live_object_scan(game, memory, scan, prior.si);

@@ -586,6 +586,8 @@ public:
         NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_second_trace_table_loop(
         NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_second_trace_table_return(
+        NativeRuntimeMemory& memory);
     MillenniumAtariConfigConsumerSession(std::uint64_t generation,
         const NativeRuntimeMemory& memory,
         const MillenniumAtariReadOnlyGemdosCheckpoint& gemdos,

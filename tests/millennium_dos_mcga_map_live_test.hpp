@@ -779,6 +779,96 @@ static void check_millennium_dos_mcga_map_live(
                                                         if (!final_memory || slot_byte(*object + 0x1a) != 14
                                                             || slot_byte(*object + 0x10) != 45)
                                                             throw std::runtime_error("MCGA home slot state differs after return");
+                                                        if (std::getenv("EON_TEST_MCGA_PROBE_ARRIVAL")) {
+                                                            refresh();
+                                                            std::optional<MillenniumDosMouseState> outside;
+                                                            for(unsigned y=8;y<188 && !outside;++y) for(unsigned x=0;x<80 && !outside;++x) {
+                                                                if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                                                                    || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                                                                if(std::ranges::none_of(rects,[&](auto r){return contains(r,x,y);}))
+                                                                    outside=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
+                                                            }
+                                                            if(!outside) throw std::runtime_error("No idle map point");
+                                                            auto right=*outside; right.buttons=2; runtime.set_millennium_dos_mouse_state(right);
+                                                            bool back_entered=false, global=false;
+                                                            for(unsigned i=0;i<8192 && !global;++i) {
+                                                                drive();
+                                                                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                if(!c || !c->post_gx_sequence) continue;
+                                                                const auto& q=*c->post_gx_sequence;
+                                                                if(q.next_instruction==0x76e8 && q.next_target==0x7f75) {
+                                                                    back_entered=true; right.buttons=0; runtime.set_millennium_dos_mouse_state(right);
+                                                                }
+                                                                if(back_entered && (q.next_instruction==0xd3d8 || q.next_instruction==0x760f)) {
+                                                                    refresh(); global=word(0x07e6)==8 && word(0x07e8)==0xbc;
+                                                                }
+                                                            }
+                                                            if(!global) {
+                                                                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                const auto q=c && c->post_gx_sequence? &*c->post_gx_sequence:nullptr;
+                                                                throw std::runtime_error("Global map unavailable entered="+std::to_string(back_entered)
+                                                                    +" ip="+std::to_string(q?q->next_instruction:0)+" target="+std::to_string(q?q->next_target:0)
+                                                                    +" ax="+std::to_string(q?q->ax:0)+" cx="+std::to_string(q?q->cx:0)
+                                                                    +" rem="+std::to_string(q?q->remaining:0)+" depth="+std::to_string(q?q->stream_call_depth:0)
+                                                                    +" helper="+std::to_string(q?q->helper_segment:0)+"/"+std::to_string(q?q->helper_offset:0)
+                                                                    +" bounds="+std::to_string(word(0x07e6).value_or(0))+"/"+std::to_string(word(0x07e8).value_or(0)));
+                                                            }
+                                                            std::optional<MillenniumDosMouseState> hour;
+                                                            unsigned hour_action=0;
+                                                            for(unsigned y=8;y<188 && !hour;++y) for(unsigned x=0;x<80 && !hour;++x) {
+                                                                if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                                                                    || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                                                                const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
+                                                                if(hit!=rects.end() && word(*hit+6)==0x7339) {
+                                                                    hour=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
+                                                                    hour_action=bytes[*hit+4].value_or(0);
+                                                                }
+                                                            }
+                                                            if(!hour) throw std::runtime_error("Global hour unavailable");
+                                                            hover(*outside,0); hover(*hour,hour_action);
+                                                            const auto generation=runtime.active_runtime_generation();
+                                                            assert(runtime.initialize_millennium_dos_int1c_bios(generation,0).accepted);
+                                                            std::uint64_t delivery=0;
+                                                            bool arrived=false, completed=false;
+                                                            unsigned last=0;
+                                                            for(unsigned h=0;h<32 && !completed;++h) {
+                                                                auto click=*hour; click.buttons=1; runtime.set_millennium_dos_mouse_state(click);
+                                                                bool entered=false, returned=false;
+                                                                for(unsigned i=0;i<32768 && !returned;++i) {
+                                                                    drive();
+                                                                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                    if(!c || !c->post_gx_sequence) continue;
+                                                                    const auto& q=*c->post_gx_sequence;
+                                                                    if(q.map_function_nine && q.next_instruction==0x73cc && q.next_target==0x7bcb) {
+                                                                        entered=true; click.buttons=0; runtime.set_millennium_dos_mouse_state(click);
+                                                                        const auto tick=runtime.deliver_millennium_dos_int1c(generation,++delivery);
+                                                                        if(!tick.accepted) throw std::runtime_error(tick.error);
+                                                                    }
+                                                                    if(q.next_instruction==0xb371 && q.si==*object) arrived=true;
+                                                                    if(q.next_instruction==0xb38c && q.si==*object && arrived) completed=true;
+                                                                    returned=entered && q.next_instruction==0x760f;
+                                                                }
+                                                                click.buttons=0; runtime.set_millennium_dos_mouse_state(click);
+                                                                if(!returned && !completed) break;
+                                                            }
+                                                            const auto checkpoint=runtime.millennium_dos_native_process_checkpoint();
+                                                            if(checkpoint && checkpoint->post_gx_sequence)
+                                                                last=checkpoint->post_gx_sequence->next_instruction;
+                                                            refresh();
+                                                            std::fprintf(stderr,"Probe arrival: entered=%d complete=%d ticks=%llu last=%x\n",
+                                                                arrived,completed,static_cast<unsigned long long>(delivery),last);
+                                                            if(!completed) throw std::runtime_error("Probe arrival not reached");
+                                                            const auto final=runtime.native_runtime_memory_checkpoint();
+                                                            if (!final) throw std::runtime_error("Probe arrival lacks owned memory");
+                                                            const auto read_final=[&](unsigned at)->std::optional<unsigned> {
+                                                                for(const auto& cell:final->initialized_bytes)
+                                                                    if(cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented
+                                                                        && cell.location.segment==*pool && cell.location.offset==at) return cell.value;
+                                                                return std::nullopt;
+                                                            };
+                                                            if(read_final(*object)!=0 || read_final(*object+0x10)!=0
+                                                                || read_final(*object+0x12)!=0) throw std::runtime_error("Probe arrival state differs");
+                                                        }
                                                         return;
                                                     }
                                                 }

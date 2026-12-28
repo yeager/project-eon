@@ -218,7 +218,20 @@ def main():
     assert hashlib.sha256(cpu.mem_read(pc, 4)).hexdigest() == (
         "7253dc34e10ccc9570456553e51e929f7c78f23c05afac503ce7f642bf3d3ef8"
     )
-    print("Verified Millennium Atari trace branches and eight table stores through the trace-vector rewrite")
+    cpu.reg_write(UC_M68K_REG_A7, 0xf57f6)
+    cpu.emu_start(pc, 0, count=1)
+    pc = cpu.reg_read(UC_M68K_REG_PC)
+    assert pc == 0x2acf8
+    cpu.reg_write(UC_M68K_REG_SR, 0x2700)
+    cpu.reg_write(UC_M68K_REG_A7, 0xf57f0)
+    write(0xf57f0, 0x2700, 2)
+    write(0xf57f2, pc)
+    cpu.emu_start(0x2ac92, 0x2acbc, count=40)
+    assert read(0x2ab94) == pc and read(0xf57ec) == 0x28
+    assert hashlib.sha256(cpu.mem_read(pc, 4)).hexdigest() == (
+        "9a76f40c074a233751d636bca7962ed44fc8556a74d1080304d1f0cf18e46803"
+    )
+    print("Verified Millennium Atari trace branches, eight table stores and table return")
 
 
 if __name__ == "__main__":

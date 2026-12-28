@@ -345,6 +345,71 @@ MillenniumAtariConfigConsumerSession::execute_eon_second_trace_vector_copy(Nativ
 }
 
 MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::execute_eon_second_trace_table_return(NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    if (c.state != State::game_init_second_config_trace_return_boundary
+        || !c.eon_illegal_trace_enabled || c.eon_supervisor_a7 != 0xf57f6
+        || c.eon_trace_return_pc != 0x2ace4 || c.eon_trace_d0 != 0xffff
+        || c.eon_trace_a0 != 0x2acf8 || c.eon_trace_a1 != 0x28
+        || c.eon_trace_d1 != 0x2ac92 || c.eon_trace_a4 != 0x2ab9c
+        || c.last_sequence == std::numeric_limits<std::uint64_t>::max())
+        return {false, "Millennium Atari trace table return unavailable"};
+    const auto instruction = memory.read_linear_range(0x2ace4, 4);
+    const auto saved = memory.read_linear_range(0x2ab98, 4);
+    const auto target = memory.read_linear_range(0x2acf8, 4);
+    const auto prefix = memory.read_linear_range(0x2acf4, 4);
+    const auto pointer = memory.read_linear_range(0x2ab94, 4);
+    const auto vector = memory.read_linear_range(0x24, 4);
+    const auto stack = memory.read_linear_range(0xf57f2, 4);
+    const auto handler = memory.read_linear_range(0x2ac92, 0x2c);
+    const auto hash_is = [](const auto& bytes, const char* hash) {
+        return bytes && to_hex(sha256(*bytes)) == hash;
+    };
+    const auto value = [](const auto& bytes) {
+        std::uint32_t n = 0;
+        for (auto b : bytes) n = (n << 8U) | b;
+        return n;
+    };
+    if (!hash_is(instruction, "7253dc34e10ccc9570456553e51e929f7c78f23c05afac503ce7f642bf3d3ef8")
+        || !hash_is(saved, "c24a390ccffa0113b92d684458135ed746c76fd6fdbd04b500b64944964f2e79")
+        || !hash_is(target, "d037bd462b4fe65023964341e98310f3ac3239bf29216266a465c08e93c0cdc1")
+        || !hash_is(prefix, "033f439bc97994a447c703098ca5b85945388197a2031e935934f4a7789d049e")
+        || !hash_is(handler, "2a7961aeb579f4fc56fc04f8d0a3e272005cd32c15107db372ca11d94542d736")
+        || !pointer || value(*pointer) != 0x2ace4 || !vector || value(*vector) != 0x2ac92
+        || !stack || value(*stack) != 0x2ace4)
+        return {false, "Millennium Atari trace table return source changed"};
+    const auto key = ~value(*prefix);
+    const auto decoded = value(*target) ^ ((key << 16U) | (key >> 16U));
+    NativeRuntimeEffectBatch batch{"millennium-atari-eon-trace-table-return", true, {}};
+    using W = MemoryTransferElementWidth;
+    const auto write = [&batch](std::uint32_t at, W width, std::uint32_t n) {
+        batch.effects.push_back({batch.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, at},
+            width, NativeRuntimeByteOrder::big_endian, n});
+    };
+    write(0xf57e4, W::longword, c.eon_trace_d0);
+    write(0xf57e8, W::longword, c.eon_trace_a0);
+    write(0xf57ec, W::longword, c.eon_trace_a1);
+    write(0xf57f2, W::longword, 0x2acf8);
+    write(0x2ace4, W::longword, value(*saved));
+    write(0x2ab94, W::longword, 0x2acf8);
+    write(0x2ab98, W::longword, value(*target));
+    write(0x2acf8, W::longword, decoded);
+    auto staged = memory;
+    const auto applied = staged.apply(batch);
+    if (!applied.accepted) return {false, applied.error};
+    auto next = c;
+    next.eon_trace_return_pc = 0x2acf8;
+    next.game_init_second_config_callback_pc = 0x2acf8;
+    next.local_instruction_count += 15;
+    ++next.last_sequence;
+    memory = std::move(staged);
+    checkpoint_ = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
 MillenniumAtariConfigConsumerSession::execute_eon_second_trace_table_loop(NativeRuntimeMemory& memory) {
     using State = MillenniumAtariConfigConsumerState;
     const auto& c = checkpoint_;

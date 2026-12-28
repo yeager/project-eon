@@ -1901,7 +1901,10 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_map_local_navigation(
             out.next_target = 0x0b76;
         }
     } else if (sequence.next_instruction == 0x76e8 && sequence.next_target == 0x7339
-        && sequence.cx == 0x7339 && !sequence.status_action_video && !sequence.map_navigation) {
+        && sequence.cx == 0x7339 && !sequence.status_action_video
+        && (!sequence.map_navigation || (sequence.target_order_map_alias
+            && read(0xda1e) == 7 && read(0x07e6) == 8 && read(0x07e8) == 0xbc
+            && read(0x75aa) == 0x39 && read(0x75ab) == 0x73))) {
         const auto value = [&](std::uint16_t at) {
             const auto v = read(at);
             return v ? std::to_string(*v) : std::string("unowned");
@@ -3681,6 +3684,11 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_map_input_idle(
         const auto lo = byte(0x75aa), hi = byte(0x75ab);
         if (!lo || !hi) return result;
         const auto target = static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
+        if (target == 0x7339 && sequence.target_order_map_alias && byte(0xda1e) == 7 && *map_mode == 0
+            && byte(0x07e6) == 8 && byte(0x07e7) == 0
+            && byte(0x07e8) == 0xbc && byte(0x07e9) == 0) {
+            result.checkpoint.map_navigation = false;
+        }
         result.checkpoint.next_instruction = target ? 0x76dc : 0xd3d8;
         result.checkpoint.next_target = target ? 0x0bd7 : 0x7bcb;
         result.checkpoint.cx = target;
@@ -3784,6 +3792,9 @@ MillenniumDosPostGxSequenceResult dispatch_millennium_dos_game_state(
         for (unsigned i = 0; i < size; ++i)
             if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return result;
     const auto index = byte(0xda1e);
+    // The right-reset handler $7f98 tail-jumps to $7728. Its panel
+    // initialization and poll clear the selector before the saved
+    // $76da return is consumed. $76ef then returns to $d3d8.
     // The following helper starts at $75c8, bounding the pointer table.
     if (!index || *index >= 12) return result;
     const auto entry = static_cast<std::uint16_t>(0x75afU + *index * 2U);
@@ -3793,8 +3804,10 @@ MillenniumDosPostGxSequenceResult dispatch_millennium_dos_game_state(
     result.checkpoint.ax = static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     result.checkpoint.next_instruction = 0x760f;
     result.checkpoint.next_target = result.checkpoint.ax;
-    if (result.checkpoint.next_target == 0xafdd)
+    if (result.checkpoint.next_target == 0xafdd) {
+        result.checkpoint.remaining = 0;
         return advance_millennium_dos_map_input_alias(game, result.checkpoint, memory);
+    }
     result.accepted = true;
     result.error.clear();
     return result;
@@ -4580,7 +4593,37 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_action(
     const bool command_queue_return = sequence.map_navigation && sequence.cx == 0x6faa
         && *index == 8 && byte(0x75a9) == 0 && byte(0x75aa) == 0 && byte(0x75ab) == 0
         && byte(0x75bf) == 0x41 && byte(0x75c0) == 0x70;
-    if (f4_return ? (byte(entry) != 0x77 || byte(entry + 1U) != 0xba)
+    // $7617 dispatches $7f75 directly on right-click. $7f8b clears
+    // the list, $7728 redraws the global panel and $787a clears
+    // the map index. The saved $d3d5 caller still returns via $76ef.
+    const bool f9_return = sequence.map_navigation && sequence.cx == 0x0a
+        && !sequence.map_function_nine && *index == 7
+        && byte(0xda13) == 8 && byte(0xda30) == 0 && byte(0x75a9) == 0x38
+        && byte(0x75aa) == 0x39 && byte(0x75ab) == 0x73
+        && byte(0x75a6) == 0x95 && byte(0x75a7) == 0x5b && byte(0x75a8) == 2
+        && byte(0x07e6) == 8 && byte(0x07e7) == 0 && byte(0x07e8) == 0xbc && byte(0x07e9) == 0;
+    if (f9_return) {
+        for (const auto& [start, count] : {std::pair{0x7339U, 0x48U}, {0x737eU, 6U},
+                 {0x73ccU, 0x20U}, {0xd3d5U, 6U}})
+            for (unsigned i = 0; i < count; ++i)
+                if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return result;
+    }
+    const bool right_reset_return = sequence.map_navigation
+        && (!sequence.cx || (sequence.cx == 0x0a && !sequence.map_function_nine
+            && byte(0x75aa) == 0x39 && byte(0x75ab) == 0x73)) && *index == 7
+        && (byte(0xda13) == 0 || (sequence.cx == 0x0a && byte(0xda13) == 8))
+        && byte(0xda30) == 0 && byte(0x75a9) == 0
+        && ((!sequence.cx && byte(0x75aa) == 0 && byte(0x75ab) == 0)
+            || (sequence.cx == 0x0a && byte(0x75aa) == 0x39 && byte(0x75ab) == 0x73))
+        && byte(0x75a6) == 0x0f && byte(0x75a7) == 0x30 && byte(0x75a8) == 7
+        && byte(0x07e6) == 8 && byte(0x07e7) == 0 && byte(0x07e8) == 0xbc && byte(0x07e9) == 0;
+    if (right_reset_return) {
+        for (const auto& [start, count] : {std::pair{0x7f75U, 0x23U}, {0x7728U, 0x67U},
+                 {0x76cfU, 0x31U}, {0x7610U, 0x0aU}, {0xd3d5U, 6U}})
+            for (unsigned i = 0; i < count; ++i)
+                if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return result;
+    }
+    if (right_reset_return || f9_return ? false : f4_return ? (byte(entry) != 0x77 || byte(entry + 1U) != 0xba)
         : research_return ? (byte(entry) != 0xce || byte(entry + 1U) != 0x9e)
         : !command_queue_return && (byte(entry) != 0x10 || byte(entry + 1U) != 0x76)) return result;
     if (sequence.map_planet_panel && (byte(0x75a9) != 0 || byte(0x75aa) != 0x3c
@@ -4594,6 +4637,11 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_action(
     result.checkpoint = sequence;
     result.checkpoint.status_action_return = false;
     result.checkpoint.map_navigation = false;
+    if (right_reset_return || f9_return) {
+        result.checkpoint.remaining = 0;
+        result.checkpoint.target_order_map_alias = false;
+        result.checkpoint.cx = 0;
+    }
     if (sequence.map_research_panel) {
         // $8142 clears only the action byte. The saved return through
         // $76ef does not dereference the callback pointer at $75aa.

@@ -8241,6 +8241,14 @@ int main(int argc, char** argv) {
                             == ((expected >> (24U - byte * 8U)) & 0xffU));
                     }
                 }
+                const auto returned_step = driven.drive_active_native_session(1);
+                if (!returned_step.accepted()) std::cerr << "Atari trace table return: " << returned_step.error << '\n';
+                assert(returned_step.accepted());
+                const auto table_return = driven.millennium_atari_bootstrap_presentation();
+                assert(table_return && table_return->config_consumer.eon_trace_return_pc == 0x2acf8
+                    && table_return->config_consumer.eon_trace_a0 == 0x2acf8
+                    && table_return->config_consumer.eon_trace_a1 == 0x28
+                    && table_return->config_consumer.last_sequence == table->config_consumer.last_sequence + 1);
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

@@ -11,6 +11,7 @@
 #include "engine/deuteros_amiga_callback_button_prefix_eon.hpp"
 #include "engine/deuteros_amiga_title_hit_selection_eon_compatibility_service.hpp"
 #include "engine/deuteros_amiga_shuttle_panel_graphics_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_callback_eon.hpp"
 
 namespace eon {
 
@@ -132,7 +133,11 @@ struct DeuterosAmigaShuttleSelectionEon {
                         "deuteros-shuttle-panel-copy-" + std::to_string(button.generation)
                             + "-" + std::to_string(button.host_event_count)))
                     return fail("Deuteros shuttle panel copy is not owned");
-                stop = 0x302b8;
+                if (!advance_deuteros_shuttle_callback_eon(next, address,
+                        "deuteros-shuttle-callback-" + std::to_string(button.generation)
+                            + "-" + std::to_string(button.host_event_count)))
+                    return fail("Deuteros shuttle callback is not owned");
+                stop = 0x30542;
                 out.planet_text = planet;
             }
         }

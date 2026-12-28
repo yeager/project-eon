@@ -5,13 +5,16 @@
 
 namespace eon {
 
-// $b371 state $0e dispatches to $b4b3. A type-six command calls
+// $b371 state $0e dispatches to $b4b3. A type-one command calls
+// $9549 at $b4e0, conditionally sets the production flag at $b501,
+// and decrements its active count at $b5d8. $b386 stores zero AX/BX.
+// A type-six command calls
 // $9549 at $b509 before entering $b529. SI is the saved command offset.
 [[nodiscard]] inline MillenniumDosPostGxSequenceResult
 prepare_millennium_dos_colony_arrival(std::span<const std::uint8_t> game,
     const NativeRuntimeMemory& memory, const MillenniumDosPostGxSequenceCheckpoint& prior) {
     MillenniumDosPostGxSequenceResult out;
-    out.error = "Colony arrival requires the owned state-$0e type-six command";
+    out.error = "Colony arrival requires an owned state-$0e command";
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
         || prior.research_timer_phase != 7 || prior.next_instruction != 0xb371 || prior.next_target
         || !prior.status_update_dispatch || !prior.status_update_selector_one || game.size() != 54391
@@ -33,7 +36,8 @@ prepare_millennium_dos_colony_arrival(std::span<const std::uint8_t> game,
     const auto base = word(cs, 0x0112), pool = word(cs, 0x0114), total = word(cs, 0xda27);
     if (!base || *base != 4 || !pool || !*pool || !total || !*total || *total > 32
         || prior.si < 4 || (prior.si - 4U) % 0x50U || (prior.si - 4U) / 0x50U >= 32
-        || byte(*pool, prior.si) != 6 || word(*pool, prior.si + 0x1aU) != 14
+        || (byte(*pool, prior.si) != 6 && byte(*pool, prior.si) != 1)
+        || word(*pool, prior.si + 0x1aU) != 14
         || word(cs, 0xb3af) != 0xb4b3) return out;
     const auto project = word(*pool, prior.si + 0x1cU);
     const auto kind = byte(*pool, prior.si + 0x0eU);
@@ -55,6 +59,36 @@ prepare_millennium_dos_colony_arrival(std::span<const std::uint8_t> game,
              {row, 0x0cU}, {flag_row, 0x1cU}}) {
         const unsigned p = static_cast<unsigned>(cs) * 16U + start;
         if (p + count > 0x100000U || (object < p + count && p < object + 0x50U)) return out;
+    }
+    if (byte(*pool, prior.si) == 1) {
+        const auto row_flag = byte(cs, destination.row + 8U);
+        const auto active = byte(cs, 0xdb1cU + *kind - 8U);
+        if (!row_flag || !active) return out;
+        for (const auto& [start, count] : {std::pair{0xb4e0U, 0x29U}, {0xb5ccU, 0x14U},
+                 {0xb386U, 0x0aU}, {0xb393U, 0x02U}}) {
+            const unsigned p = static_cast<unsigned>(cs) * 16U + start;
+            if (p + count > 0x100000U || (object < p + count && p < object + 0x50U)) return out;
+            for (unsigned i = 0; i < count; ++i)
+                if (byte(cs, start + i) != game[start - 0x100U + i]) return out;
+        }
+        out.effects = {"millennium-probe-arrival-" + std::to_string(prior.generation)
+            + "-" + std::to_string(memory.revision()), true, {}};
+        const auto put = [&](std::uint16_t seg, unsigned at, MemoryTransferElementWidth width, std::uint16_t value) {
+            out.effects.effects.push_back({out.effects.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::dos_segmented, seg, at}, width,
+                NativeRuntimeByteOrder::little_endian, value});
+        };
+        using W = MemoryTransferElementWidth;
+        put(cs, bitmap, W::byte, static_cast<std::uint16_t>(*bits ^ (0x80U >> (index & 7U))));
+        put(cs, 0xda27, W::word, static_cast<std::uint16_t>(*total - 1U));
+        put(*pool, prior.si, W::byte, 0);
+        if (!*row_flag && !*flag) put(cs, flag_row + 7U, W::byte, 0x0a);
+        put(cs, 0xdb1cU + *kind - 8U, W::byte, static_cast<std::uint8_t>(*active - 1U));
+        put(*pool, prior.si + 0x10U, W::word, 0);
+        put(*pool, prior.si + 0x12U, W::word, 0);
+        out.checkpoint = prior; out.checkpoint.next_instruction = 0xb38c;
+        out.checkpoint.next_target = 0; out.checkpoint.ax = 0;
+        out.accepted = true; out.error.clear(); return out;
     }
     out.effects = {"millennium-colony-arrival-" + std::to_string(prior.generation)
         + "-" + std::to_string(memory.revision()), true, {

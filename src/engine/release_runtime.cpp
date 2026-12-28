@@ -11772,6 +11772,17 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                     return result;
                 }
             } else if (c.state == State::game_init_second_config_trace_return_boundary
+                && c.eon_trace_return_pc == 0x2ace4) {
+                auto next = *millennium_atari_config_consumer_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.execute_eon_second_trace_table_return(memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                *millennium_atari_config_consumer_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+            } else if (c.state == State::game_init_second_config_trace_return_boundary
                 && c.eon_trace_return_pc == 0x2ace0) {
                 auto next = *millennium_atari_config_consumer_;
                 auto memory = *native_runtime_memory_;
