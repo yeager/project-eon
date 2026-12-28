@@ -64,6 +64,7 @@ enum class MillenniumAtariConfigConsumerState : std::uint8_t {
     game_init_second_source_boundary,
     revoked,
     game_init_second_config_callback_movem_boundary,
+    game_init_second_config_vector_read_boundary,
 };
 
 enum class MillenniumAtariObservedPrivilege : std::uint8_t { user, supervisor };
@@ -545,6 +546,8 @@ public:
     [[nodiscard]] MillenniumAtariConfigConsumerResult admit_eon_second_config_read(
         const NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_second_supexec_stack(
+        NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_second_supexec_movem(
         NativeRuntimeMemory& memory);
     MillenniumAtariConfigConsumerSession(std::uint64_t generation,
         const NativeRuntimeMemory& memory,

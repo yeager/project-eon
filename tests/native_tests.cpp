@@ -7913,6 +7913,28 @@ int main(int argc, char** argv) {
                     saved_a6 = (saved_a6 << 8U) | found->value;
                 }
                 assert(saved_a6 == 0xffc66);
+                assert(driven.drive_active_native_session(1).accepted());
+                const auto moved = driven.millennium_atari_bootstrap_presentation();
+                assert(moved
+                    && moved->config_consumer.state == eon::MillenniumAtariConfigConsumerState::game_init_second_config_vector_read_boundary
+                    && moved->config_consumer.game_init_second_config_callback_pc == 0x2abae
+                    && moved->config_consumer.eon_callback_a6 == 0x2ab6c
+                    && moved->config_consumer.eon_supervisor_a7 == 0xf57fc);
+                const auto moved_memory = driven.native_runtime_memory_checkpoint();
+                assert(moved_memory);
+                const auto& moved_cells = moved_memory->initialized_bytes;
+                for (std::uint32_t i = 0; i < 64; ++i) {
+                    const eon::NativeRuntimeLocation location{eon::NativeRuntimeAddressSpace::linear, std::nullopt, 0x2ab2c + i};
+                    const auto found = std::lower_bound(moved_cells.begin(), moved_cells.end(), location,
+                        [](const auto& cell, const auto& key) { return cell.location < key; });
+                    if (i < 56) {
+                        assert(found == moved_cells.end() || found->location != location);
+                    } else {
+                        assert(found != moved_cells.end() && found->location == location);
+                        const std::uint32_t value = i < 60 ? 0xffc66 : 0xf57f8;
+                        assert(found->value == ((value >> (8U * (3U - i % 4U))) & 0xffU));
+                    }
+                }
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

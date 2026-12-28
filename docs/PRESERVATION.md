@@ -21744,3 +21744,14 @@ screen restore through the write to $1302. The selected index is checked
 against the owned source table. Subsequent campaign effects remain unverified.
 
 - Runtime $4d76/$a1 SHA-256 `923d9fbf4c6d14fbf0eca6db52a98e24ab8ab522f405c2576753e5fdc70af17a`.
+
+### Millennium Atari second Supexec register save
+
+The second callback at $2aba2 stores D0-D7/A0-A7 at $2ab2c.
+The $2aba6 LEA advances A6 to $2ab6c; $2abaa replaces the saved A6
+slot at $2ab64 with the long popped from the Eon supervisor stack.
+The MOVEM A7 slot at $2ab68 contains the pre-pop $f57f8. The first
+56 bytes have unknown register values and lose their previous ownership.
+The next boundary is $2abae, which reads the unowned TOS vector at $10.
+
+- Runtime $2aba2/$0c SHA-256 `6161655ee5fdf36f73ffe48d682125c260046f471b52b97a94a8ff2b98c7e3dd`.

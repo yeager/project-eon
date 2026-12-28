@@ -72,6 +72,47 @@ MillenniumAtariConfigConsumerSession::execute_eon_second_supexec_stack(NativeRun
 }
 
 MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::execute_eon_second_supexec_movem(NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    if (c.state != State::game_init_second_config_callback_movem_boundary
+        || !c.eon_second_callback_stack_owned || c.game_init_second_config_callback_pc != 0x2aba2
+        || c.eon_callback_a6 != 0x2ab2c || c.eon_supervisor_a7 != 0xf57f8
+        || c.last_sequence == std::numeric_limits<std::uint64_t>::max())
+        return {false, "Millennium Atari second Supexec MOVEM is unavailable"};
+    const auto code = memory.read_linear_range(0x2aba2, 12);
+    const auto saved = memory.read_linear_range(c.eon_supervisor_a7, 4);
+    if (!code || to_hex(sha256(*code)) != "6161655ee5fdf36f73ffe48d682125c260046f471b52b97a94a8ff2b98c7e3dd"
+        || !saved || (*saved)[0] != 0 || (*saved)[1] != 0x0f
+        || (*saved)[2] != 0xfc || (*saved)[3] != 0x66
+        || c.eon_callback_saved_a6 != 0xffc66)
+        return {false, "Millennium Atari second Supexec MOVEM source changed"};
+    // MOVEM stores the pre-instruction A7. The following MOVE replaces
+    // the A6 slot with the value popped from the Eon supervisor stack.
+    // D0-D7/A0-A5 are unowned and must remain unknown.
+    NativeRuntimeEffectBatch batch{"millennium-atari-eon-second-supexec-movem", true, {}};
+    batch.invalidate_linear_ranges.push_back({0x2ab2c, 56});
+    const auto write_long = [&batch](std::uint32_t address, std::uint32_t value) {
+        batch.effects.push_back({batch.effects.size() + 1,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, address},
+            MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, value});
+    };
+    write_long(0x2ab64, c.eon_callback_saved_a6);
+    write_long(0x2ab68, c.eon_supervisor_a7);
+    auto next = c;
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted) return {false, applied.error};
+    next.eon_callback_a6 = 0x2ab6c;
+    next.eon_supervisor_a7 += 4;
+    next.game_init_second_config_callback_pc = 0x2abae;
+    next.state = State::game_init_second_config_vector_read_boundary;
+    next.local_instruction_count += 3;
+    ++next.last_sequence;
+    checkpoint_ = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
 MillenniumAtariConfigConsumerSession::execute_eon_game_init_palette(NativeRuntimeMemory& memory) {
     using State = MillenniumAtariConfigConsumerState;
     const auto& c = checkpoint_;
