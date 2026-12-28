@@ -29,10 +29,13 @@ for lang in range(3):
     c.reg_write(UC_M68K_REG_D0,0x153)
     stop=[0]; trace=[]; writes=set()
     def write_hook(_m,_kind,address,size,_value,_data):
-        if stop[0] in (5,6) and 0x71100<=address<0x78e00:
+        if stop[0] in (5,6,13) and 0x71100<=address<0x78e00:
             writes.update(range(address,address+size))
     c.hook_add(UC_HOOK_MEM_WRITE,write_hook)
     def hook(m,a,_size,_data):
+        if stop[0]==11 and a==0x18a16:
+            m.emu_stop()
+            return
         if a==0x17b90: m.reg_write(UC_M68K_REG_PC,0x17b9a)
         elif a==0x17b86: m.reg_write(UC_M68K_REG_PC,0x17b8c)
         elif a==0x29fe2 and not stop[0]:
@@ -74,6 +77,31 @@ for lang in range(3):
     tile=bytes(c.mem_read(0x71100+64*160+r*160+(col//2)*8+(col&1)+plane*2,1)[0]
         for r in range(16) for col in range(3) for plane in range(4))
     assert hashlib.sha256(tile).hexdigest()=="80671d880e162559c3c05515c1a24ade7b75808ad4c808a68242799f3dbef967"
+    # The first modal wait is long enough to trigger the installed VBL
+    # timer. Verify its first world step without changing the input fixture.
+    saved_cpu=c.context_save()
+    saved_ram=bytes(c.mem_read(0,0x100000))
+    stop[0]=11
+    old_clock=get(0x170f6,4)
+    old_score=get(0xb78e,4)
+    c.emu_start(0x18962,0x90000,count=100000)
+    assert c.reg_read(UC_M68K_REG_PC)==0x18a16
+    assert get(0x170f6,4)==(old_clock+4)&0xffffffff
+    assert get(0x1885d,1)==1 and get(0x18848,2)==0
+    assert get(0xb78e,4)==(old_score+100)&0xffffffff
+    put(0xb7f6,1,1)
+    stop[0]=13
+    c.reg_write(UC_M68K_REG_A7,0x79ffc); put(0x79ffc,0x90000,4)
+    c.emu_start(0x1be1a,0x90000,count=1000000)
+    assert c.reg_read(UC_M68K_REG_PC)==0x90000
+    assert (get(0x11d81,1),get(0x11d83,1),get(0x13f30,1))==(128,128,1)
+    assert get(0x1885d,1)==0 and get(0x1b450,1)==1 and get(0x2807a,2)==8
+    assert len(writes)==320
+    assert hashlib.sha256(bytes(c.mem_read(a,1)[0] for a in sorted(writes))).hexdigest()==(
+        "8cce12929952d33a4fc8b50be017f02f1c23b3c5d144632a57befb5f81583a40")
+    c.mem_write(0,saved_ram)
+    c.context_restore(saved_cpu)
+    writes.clear()
     stop[0]=2; trace.clear(); put(0x17fce,1,2)
     c.emu_start(0x1c110,0x90000,count=100000)
     assert c.reg_read(UC_M68K_REG_PC)==0x1c12a

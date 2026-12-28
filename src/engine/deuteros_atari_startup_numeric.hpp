@@ -16,7 +16,16 @@ struct AtariStartupNumericReceipt {
 class AtariStartupNumericProjection {
 public:
     [[nodiscard]] static std::optional<AtariStartupNumericReceipt> project(AtariReloadRam& ram) {
-        if(!ram.startup_score_repeat_projected_ || ram.startup_numeric_projected_
+        return project_impl(ram,false);
+    }
+
+    [[nodiscard]] static std::optional<AtariStartupNumericReceipt> refresh(AtariReloadRam& ram) {
+        return project_impl(ram,true);
+    }
+
+private:
+    [[nodiscard]] static std::optional<AtariStartupNumericReceipt> project_impl(AtariReloadRam& ram,bool refresh) {
+        if(!ram.startup_score_repeat_projected_ || ram.startup_numeric_projected_!=refresh
             || ram.callback_pending_) return std::nullopt;
         auto next=ram;
         const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {

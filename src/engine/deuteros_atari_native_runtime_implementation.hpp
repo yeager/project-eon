@@ -656,7 +656,20 @@ bool DeuterosAtariNativeRuntime::advance() {
             && state_->reload_ram && (snapshot_->stop_before_address==0x1c10c
                 || snapshot_->stop_before_address==0x1c110)) {
             auto next=*state_->reload_ram;
-            if (!AtariStartupMapToCursorProjection::project_foreground_clock_tick(next)) return false;
+            if (!AtariStartupSidebarModalProjection::timer_tick(next)) return false;
+            const auto expiry=next.read(0x1885d,1);
+            if (!expiry) return false;
+            if ((*expiry)[0]) {
+                if (!AtariStartupSidebarModalProjection::service_first_time_step(next)
+                    || snapshot_->presentation_revision==UINT64_MAX) return false;
+                const auto screen=next.read(0x71100,32000);
+                if (!screen) return false;
+                auto frame=decode_atari_st_colour_frame(
+                    AtariStColourMode::low,*screen,state_->startup_display_palette);
+                if (!frame) return false;
+                snapshot_->frame=std::move(*frame);
+                ++snapshot_->presentation_revision;
+            }
             if (state_->startup_mouse_position) {
                 const auto [x,y]=*state_->startup_mouse_position;
                 if (!AtariStartupSidebarModalProjection::position(next,x,y)) return false;

@@ -22200,3 +22200,19 @@ sorted final values hash to
 in all three languages. The foreground can subsequently receive
 new mouse input. Other positions and simulation actions remain bounded
 by their own source projections.
+
+The initial Advance Time modal receives the $18962..$18a16 VBL timer
+while waiting at $1c10c/$1c110. Its first expiry sets $1885d and
+increments the 25 long counters at $b792 and the score at $b78e by
+$64. The timer window SHA-256 is
+0c4400826d80c1a0a0410a56d46c5cea845bcf15298f3097ef44d5b9382a91b8.
+The initial inactive-world $1be1a step changes the production fraction
+bytes at $11d81/$11d83 to $80 and $13f30 to 1. It clears $1885d
+through $1ad26 and redraws 320 distinct numeric screen bytes. Sorted
+source values hash to 8cce12929952d33a4fc8b50be017f02f1c23b3c5d144632a57befb5f81583a40
+in the source fixture. The original source CPU check runs all three
+languages and restores its fixture after this step.
+
+The native projection admits the initial inactive-world state only.
+Subsequent production carries, active records and later world steps
+remain explicit boundaries.

@@ -1,6 +1,8 @@
 #pragma once
 
 #include "engine/deuteros_atari_startup_map_to_cursor.hpp"
+#include "engine/deuteros_atari_vbl_timer_score.hpp"
+#include "engine/deuteros_atari_startup_numeric.hpp"
 
 namespace eon {
 
@@ -8,6 +10,74 @@ namespace eon {
 // at the button waits; the subsequent selection and simulation are separate.
 class AtariStartupSidebarModalProjection {
 public:
+    // The modal wait continues to receive the VBL timer interrupt.
+    [[nodiscard]] static bool timer_tick(AtariReloadRam& ram) {
+        if (ram.callback_pending_) return false;
+        auto next=ram;
+        const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
+            if (next.read(a,n)) return true;
+            if (a>next.bytes_.size() || n>next.bytes_.size()-a
+                || to_hex(sha256(std::span(next.bytes_).subspan(a,n)))!=hash) return false;
+            std::fill_n(next.owned_.begin()+a,n,1);
+            return true;
+        };
+        constexpr const char* z1="6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d";
+        constexpr const char* z2="96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7";
+        if (!admit(0x18962,0xb4,"0c4400826d80c1a0a0410a56d46c5cea845bcf15298f3097ef44d5b9382a91b8")
+            || !admit(0x18892,1,z1) || !admit(0xb788,2,z2)
+            || !admit(0xb78a,4,"df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119")
+            || !admit(0x1888e,2,z2) || !admit(0x1885e,1,z1)
+            || !admit(0xb792,100,"30bc96aab67785cfcdfe19f9ea3e6010afbdff4f1a3e4b19e4e437e4a2511b41"))
+            return false;
+        const auto timer=AtariVblTimerScoreProjection::project(0x18962,next.bytes_,next.owned_);
+        if (!timer) return false;
+        for (const auto& w:timer->writes) next.store(w.address,std::span(&w.value,1));
+        ram=std::move(next);
+        return true;
+    }
+
+    // The first timer expiry runs $1be1a with an initially inactive world.
+    // Later simulation states remain a separate evidence boundary.
+    [[nodiscard]] static bool service_first_time_step(AtariReloadRam& ram) {
+        if (!value(ram,0x1885d,1,1) || !value(ram,0xb7f6,1,1)
+            || ram.callback_pending_) return false;
+        auto next=ram;
+        const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
+            if (a>next.bytes_.size() || n>next.bytes_.size()-a
+                || to_hex(sha256(std::span(next.bytes_).subspan(a,n)))!=hash) return false;
+            std::fill_n(next.owned_.begin()+a,n,1);
+            return true;
+        };
+        if (!admit(0x1be1a,0x1a4,"7bd19af33d27d7bab0eb2f5bcc58647d67bd20ad639ddde9a447837cc3e5b3f8")
+            || !admit(0x1aff8,0x132,"fa4193ab6eaaf4b7ba0654f1da1d5fa00d73323a98637002b1f4b3a34abc6509")
+            || !admit(0x1b240,0x164,"c3ceb9e8db1d7b61888abc067771e08f28b9fd1f8e9bc9c91fae20d1dead5099")
+            || !admit(0x1b754,0x2fc,"f7677d8f893989e022bfd270783e9cd4dd8dc66becb3f6e99287fcd3b5d6d5e8")
+            || !admit(0x1ad26,0x48,"35bcace61ca76f8633642fb2bf1bc5aa70bed57a128764ab5ad3e583def3f47a")
+            || !admit(0xb810,98*0xf6,"e5ea10f810e4012f16cce65d5ebca86b3abc962d996acb77bc2c14968b43e415")
+            || !admit(0x12376,98*0x18,"f81c4fa3aa1ad49efe00502d9d9a92330a660f1b0325d9184f23bf478e96e22e")
+            || !admit(0x11d54,0x100,"5b58543dc534872a606f6bb128e191f2978cf615abd5b65a7645ee5142db670b"))
+            return false;
+        constexpr const char* z1="6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d";
+        constexpr const char* z2="96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7";
+        constexpr const char* z4="df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119";
+        for (const auto a:{0x14397U,0x14372U,0x14354U,0x14378U,0x1437eU,
+                0x142d0U,0x142d2U,0x142d4U,0x142d6U,0x142d7U,0x14370U,0x1885eU,
+                0x13f30U,0x1b450U}) {
+            if ((!next.read(a,1) && !admit(a,1,z1)) || !value(next,a,1,0)) return false;
+        }
+        if ((!next.read(0x1aea6,2) && !admit(0x1aea6,2,z2)) || !value(next,0x1aea6,2,0)
+            || (!next.read(0x2807a,4) && !admit(0x2807a,4,z4))
+            || !value(next,0x2807a,4,0)) return false;
+        // The two fractional production bytes do not carry on this step.
+        const std::array<std::uint8_t,1> half{0x80},one{1},zero{0};
+        next.store(0x11d81,half); next.store(0x11d83,half);
+        next.store(0x1b450,one); next.store(0x13f30,one);
+        next.word_at(0x2807a,8);
+        if (!AtariStartupNumericProjection::refresh(next)) return false;
+        next.store(0x1885d,zero);
+        ram=std::move(next);
+        return true;
+    }
     [[nodiscard]] static bool enter(AtariReloadRam& ram) {
         if (!ram.startup_foreground_services_projected_ || !ram.startup_foreground_idle_poll_projected_
             || !ram.startup_cursor_projected_ || ram.callback_pending_
