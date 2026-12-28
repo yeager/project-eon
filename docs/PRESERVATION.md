@@ -21332,6 +21332,19 @@ this projection.
 - First stage [$496f6,$49700) is separately checked by the channel advance
   guard. Its runtime address and bytes must match the admitted stage.
 
+The second channel setup uses the owned pointer at $499c4 and enters at
+$495b0. It records the channel status at $49f68 and stops at $495e0.
+The setup helper admits channels 1 through 3 with independently supplied
+owned state. The live test currently verifies channel 1.
+
+- First stage [$495b0,$495e0), SHA-256 `49bed8b30ea2bc5debd75f847e60713e0739a9908004ec9a9ba09679bb7b2a1e`.
+
+The second channel's $b2 and $86 commands write the owned pointer at
+$499dc and the three command fields at $499f0–$499f2. The source stream
+starts at $49cdb. The next command at $49662 is a separate boundary.
+
+- First stage [$4991a,$4992e), SHA-256 `238104c5aa33b1a7bcd9842137d5aed8977166308d6636ac5e3ebb30677bc211`.
+
 - First stage [$498b8,$498ce), SHA-256 `23312a50d98231e8da674a0407bc30776612ca9e84d4966b050fd721b5e3f4e4`.
 
 The following $e5 and $82 commands use the display mode word $000a.

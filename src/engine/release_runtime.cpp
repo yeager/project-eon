@@ -11246,6 +11246,100 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                 result.boundary_reached=true;
             } catch (const std::exception& error) { result.error=error.what(); }
             return result;
+        } else if (state==MillenniumAmigaBootstrapRelocatorState::first_stage_palette_channel_advance_complete) {
+            if (!native_runtime_memory_) { result.error="Missing palette channel setup memory"; return result; }
+            const auto read=[this](std::uint32_t address) {
+                return native_runtime_memory_->read_byte({NativeRuntimeAddressSpace::linear,std::nullopt,address});
+            };
+            const auto read_long=[&](std::uint32_t address)->std::optional<std::uint32_t> {
+                std::uint32_t value=0;
+                for (unsigned i=0;i<4;++i) {
+                    const auto byte=read(address+i);
+                    if (!byte) return std::nullopt;
+                    value=(value<<8U)|*byte;
+                }
+                return value;
+            };
+            const auto stage=millennium_amiga_relocator_->first_stage_bytes();
+            for (std::uint32_t i=0x85b0;i<0x85e0;++i) {
+                if (read(0x41000U+i)!=stage[i]) {
+                    result.error="Palette channel setup code is not owned"; return result;
+                }
+            }
+            const auto data=read_long(0x499c8), channel=read_long(0x499dc);
+            if (!data || !channel || *data!=0x49cdb || read(0x499da)!=0xff
+                || read(0x499e2)!=0 || read(0x499e3)!=1 || read(0xdff0a4)!=0
+                || read(0xdff0a5)!=0x20 || !read(0x49f68)) {
+                result.error="Palette channel setup state is detached"; return result;
+            }
+            try {
+                auto next=*millennium_amiga_relocator_;
+                const auto prefix=next.execute_palette_second_channel_setup(*data,*channel);
+                auto memory=*native_runtime_memory_;
+                const auto applied=memory.apply({"millennium-amiga-palette-second-channel-"
+                    +std::to_string(millennium_amiga_relocator_generation_),true,{{1,
+                    {NativeRuntimeAddressSpace::linear,std::nullopt,prefix.status_address},
+                    MemoryTransferElementWidth::byte,NativeRuntimeByteOrder::big_endian,prefix.status}}});
+                if (!applied.accepted) { result.error=applied.error; return result; }
+                *native_runtime_memory_=std::move(memory);
+                *millennium_amiga_relocator_=std::move(next);
+                result.boundary_reached=true;
+            } catch (const std::exception& error) { result.error=error.what(); }
+            return result;
+        } else if (state==MillenniumAmigaBootstrapRelocatorState::first_stage_palette_second_channel_setup_complete) {
+            if (!native_runtime_memory_) { result.error="Missing second palette channel memory"; return result; }
+            const auto read=[this](std::uint32_t address) {
+                return native_runtime_memory_->read_byte({NativeRuntimeAddressSpace::linear,std::nullopt,address});
+            };
+            const auto stage=millennium_amiga_relocator_->first_stage_bytes();
+            for (const auto& [start,length]:{std::pair{0x85e0U,6U},{0x8634U,6U},{0x865eU,0x0cU},
+                     {0x87f6U,0x86U},{0x891aU,0x14U},{0x8974U,2U},{0x8cdbU,4U}}) {
+                for (std::uint32_t i=0;i<length;++i) {
+                    if (read(0x41000U+start+i)!=stage[start+i]) {
+                        result.error="Second palette channel source is not owned"; return result;
+                    }
+                }
+            }
+            const auto busy=read(0x499da), high=read(0x499e2), low=read(0x499e3);
+            if (!busy || !high || !low || read(0x499c8)!=0 || read(0x499c9)!=4
+                || read(0x499ca)!=0x9c || read(0x499cb)!=0xdb) {
+                result.error="Second palette channel state is detached"; return result;
+            }
+            std::array<std::uint8_t,4> commands{};
+            for (unsigned i=0;i<commands.size();++i) {
+                const auto byte=read(0x49cdbU+i);
+                if (!byte) { result.error="Second palette command is not owned"; return result; }
+                commands[i]=*byte;
+            }
+            for (const auto address:{0x499c4U,0x499c5U,0x499dcU,0x499ddU,0x499deU,0x499dfU,
+                     0x499f0U,0x499f1U,0x499f2U})
+                if (!read(address)) { result.error="Second palette destination is not owned"; return result; }
+            try {
+                auto next=*millennium_amiga_relocator_;
+                const auto prefix=next.execute_palette_second_commands(0x49cdb,*busy,
+                    static_cast<std::uint16_t>((unsigned(*high)<<8U)|*low),commands);
+                auto memory=*native_runtime_memory_;
+                NativeRuntimeEffectBatch batch{"millennium-amiga-palette-second-commands-"
+                    +std::to_string(millennium_amiga_relocator_generation_),true,{}};
+                const auto write=[&](std::uint32_t address,std::uint32_t value,MemoryTransferElementWidth width) {
+                    batch.effects.push_back({batch.effects.size()+1,
+                        {NativeRuntimeAddressSpace::linear,std::nullopt,address},width,
+                        NativeRuntimeByteOrder::big_endian,value});
+                };
+                write(prefix.count_slot,0,MemoryTransferElementWidth::word);
+                write(prefix.clear_slot,0,MemoryTransferElementWidth::byte);
+                write(prefix.channel_slot,prefix.channel_state,MemoryTransferElementWidth::longword);
+                write(prefix.clear_slot+1,0xff,MemoryTransferElementWidth::byte);
+                write(prefix.clear_slot+0x2c,prefix.first_value,MemoryTransferElementWidth::byte);
+                write(prefix.clear_slot+0x2e,prefix.second_value,MemoryTransferElementWidth::byte);
+                write(prefix.clear_slot+0x2d,0,MemoryTransferElementWidth::byte);
+                const auto applied=memory.apply(batch);
+                if (!applied.accepted) { result.error=applied.error; return result; }
+                *native_runtime_memory_=std::move(memory);
+                *millennium_amiga_relocator_=std::move(next);
+                result.boundary_reached=true;
+            } catch (const std::exception& error) { result.error=error.what(); }
+            return result;
         } else {
             // Further interrupt handling remains an explicit boundary.
             return result;

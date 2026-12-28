@@ -7533,6 +7533,32 @@ int main(int argc, char** argv) {
                 const auto advance_memory=all_release_runtime.native_runtime_memory_checkpoint();
                 assert(advance_memory && count_byte(*advance_memory,0xdff0a4)==0
                     && count_byte(*advance_memory,0xdff0a5)==0x20);
+                const auto second_result=all_release_runtime.drive_active_native_session(1);
+                if (!second_result.accepted())
+                    std::cerr << "Millennium Amiga second channel: " << second_result.error << '\n';
+                assert(second_result.accepted());
+                const auto second_boundary=all_release_runtime.millennium_amiga_bootstrap_relocator_checkpoint();
+                assert(second_boundary && second_boundary->state
+                    ==eon::MillenniumAmigaBootstrapRelocatorState::first_stage_palette_second_channel_setup_complete
+                    && second_boundary->boundary.instruction_address==0x495e0);
+                const auto second_memory=all_release_runtime.native_runtime_memory_checkpoint();
+                assert(second_memory && count_byte(*second_memory,0x49f68)==0xff
+                    && count_byte(*second_memory,0x499c9)==4 && count_byte(*second_memory,0x499ca)==0x9c
+                    && count_byte(*second_memory,0x499cb)==0xdb);
+                const auto commands_result=all_release_runtime.drive_active_native_session(1);
+                if (!commands_result.accepted())
+                    std::cerr << "Millennium Amiga second commands: " << commands_result.error << '\n';
+                assert(commands_result.accepted());
+                const auto commands_boundary=all_release_runtime.millennium_amiga_bootstrap_relocator_checkpoint();
+                assert(commands_boundary && commands_boundary->state
+                    ==eon::MillenniumAmigaBootstrapRelocatorState::first_stage_palette_second_commands_complete
+                    && commands_boundary->boundary.instruction_address==0x49662);
+                const auto commands_memory=all_release_runtime.native_runtime_memory_checkpoint();
+                assert(commands_memory && count_byte(*commands_memory,0x499e2)==0
+                    && count_byte(*commands_memory,0x499e3)==0 && count_byte(*commands_memory,0x499dd)==4
+                    && count_byte(*commands_memory,0x499de)==0x9b && count_byte(*commands_memory,0x499df)==0x4e
+                    && count_byte(*commands_memory,0x499f0)==1 && count_byte(*commands_memory,0x499f1)==0
+                    && count_byte(*commands_memory,0x499f2)==2);
                 assert(!all_release_runtime.drive_active_native_session(1).accepted());
                 }
             }else{

@@ -59,6 +59,7 @@
 #include "engine/millennium_amiga_palette_control_chain.hpp"
 #include "engine/millennium_amiga_palette_dispatch_prefix.hpp"
 #include "engine/millennium_amiga_palette_channel_advance.hpp"
+#include "engine/millennium_amiga_palette_second_commands.hpp"
 
 #include <array>
 #include <cstdint>
@@ -146,6 +147,8 @@ enum class MillenniumAmigaBootstrapRelocatorState {
     first_stage_palette_control_chain_complete,
     first_stage_palette_dispatch_prefix_complete,
     first_stage_palette_channel_advance_complete,
+    first_stage_palette_second_channel_setup_complete,
+    first_stage_palette_second_commands_complete,
 };
 
 struct MillenniumAmigaBootstrapRelocatorBoundary {
@@ -662,6 +665,10 @@ public:
         std::uint32_t source_after,std::uint16_t period,std::uint32_t fallback);
     [[nodiscard]] MillenniumAmigaPaletteChannelAdvance execute_palette_channel_advance(
         std::uint8_t busy,std::uint32_t fallback);
+    [[nodiscard]] MillenniumAmigaPaletteChannelPrefix execute_palette_second_channel_setup(
+        std::uint32_t channel_data,std::uint32_t channel_state);
+    [[nodiscard]] MillenniumAmigaPaletteSecondCommands execute_palette_second_commands(
+        std::uint32_t source,std::uint8_t busy,std::uint16_t count,std::span<const std::uint8_t> commands);
 
 private:
     MillenniumAmigaBootstrapRelocatorState state_ =

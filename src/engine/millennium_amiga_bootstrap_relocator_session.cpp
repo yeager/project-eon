@@ -231,6 +231,10 @@ MillenniumAmigaBootstrapRelocatorSession::boundary() const {
         return {0x498ce,0,0};
     case MillenniumAmigaBootstrapRelocatorState::first_stage_palette_channel_advance_complete:
         return {0x495b0,0,0};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_palette_second_channel_setup_complete:
+        return {0x495e0,0,0};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_palette_second_commands_complete:
+        return {0x49662,0,0};
     }
     throw std::runtime_error("Invalid Millennium Amiga bootstrap relocator state");
 }
@@ -279,6 +283,31 @@ MillenniumAmigaBootstrapRelocatorSession::execute_palette_wait_interrupt(
     palette_wait_interrupt_execution_=*interrupt;
     state_=MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_palette_wait_interrupt_call;
     return *interrupt;
+}
+
+MillenniumAmigaPaletteSecondCommands
+MillenniumAmigaBootstrapRelocatorSession::execute_palette_second_commands(
+    const std::uint32_t source,const std::uint8_t busy,const std::uint16_t count,
+    std::span<const std::uint8_t> commands) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_second_channel_setup_complete)
+        throw std::runtime_error("Detached Millennium Amiga second palette commands");
+    const auto prefix=millennium_amiga_palette_second_commands(first_stage_bytes_,0x495e0,
+        source,busy,count,commands);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga second palette commands");
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_second_commands_complete;
+    return *prefix;
+}
+
+MillenniumAmigaPaletteChannelPrefix
+MillenniumAmigaBootstrapRelocatorSession::execute_palette_second_channel_setup(
+    const std::uint32_t channel_data,const std::uint32_t channel_state) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_channel_advance_complete)
+        throw std::runtime_error("Detached Millennium Amiga palette channel setup");
+    const auto prefix=millennium_amiga_palette_channel_setup(first_stage_bytes_,0x495b0,1,
+        channel_data,channel_state);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga palette channel setup");
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_second_channel_setup_complete;
+    return *prefix;
 }
 
 MillenniumAmigaPaletteChannelAdvance
