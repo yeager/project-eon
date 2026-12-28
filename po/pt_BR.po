@@ -1306,3 +1306,9 @@ msgstr "Equipamento"
 
 msgid "All Done"
 msgstr "Tudo pronto"
+
+msgid "Shuttle Chassis"
+msgstr "Chassi do ônibus espacial"
+
+msgid "Shuttle Drive Unit"
+msgstr "Unidade de propulsão do ônibus espacial"

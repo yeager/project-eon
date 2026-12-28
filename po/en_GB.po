@@ -1267,3 +1267,9 @@ msgstr "Equipment"
 
 msgid "All Done"
 msgstr "All Done"
+
+msgid "Shuttle Chassis"
+msgstr "Shuttle Chassis"
+
+msgid "Shuttle Drive Unit"
+msgstr "Shuttle Drive Unit"

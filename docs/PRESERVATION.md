@@ -21296,6 +21296,35 @@ actual Research and Time input. It does not assert that a site is active.
 
 - Title stage [$3684a,$36858), SHA-256 779b6449b9bac70315f56bb41b15e4a01297f4a26162c264acb137be028e121d.
 - Title stage [$36858,$3697a), SHA-256 7cf2b5e7bf70c540fe604eb04d87e80014397bad2243484259099b491272aaf0.
+
+### Millennium Amiga palette command prefix
+
+After the busy-count prefix, the first palette channel reads the owned
+pointer at $49998. The negative command at $49b8c takes the branch to
+$497f6 and clears the byte at $49994. The runtime verifies the stage
+and live code before applying the clear. Execution after $497f6 remains
+an explicit boundary.
+
+- First stage [$41000,$65200), SHA-256 `df97c7f6cd622b16b9ffb57bc562906e349c18c56ed8abeb564c6f411e64891c`.
+- First stage [$4965e,$4966a), SHA-256 `11dfd68e7d485467ea4d4003324440b310dcb384a9f6a199961eb51330d24b9a`.
+
+The $b2 command follows the signed comparison at $497f6 and selects
+channel index 2. The owned pointer slot at $499ac receives $49b4e before
+the next boundary at $49662.
+
+- First stage [$497f6,$49828), SHA-256 `3b81ababb81ffcd28717bd2b9d89e4d4e10aa74afd789926a212ce767060cb70`.
+
+The next byte at $49b8d is $a1. The signed branch at $49662 returns to
+$497f6 without changing memory. Other command paths remain unadmitted.
+
+- First stage [$49662,$4966a), SHA-256 `fd2e733db227e4cb449eb4b11afeedacef9b74ec04f39906868c0838e843bb42`.
+
+The following $e5 and $82 commands use the display mode word $000a.
+The bounded control chain writes the channel table pointer at $499b6,
+attribute at $499be and period $003c at $499b0. It stops before the
+indexed dispatch target at $498b8.
+
+- First stage [$497f6,$4987c), SHA-256 `b3201466de60783871d64daf095f3d857c4dcd6db1eac94a82e010b89a681b49`.
 - The project completion branch [$236e6,$2377a) is bounded by the existing
   Research completion projection. Projects 5 and 15 increment the fuel
   count and bypass the $19e12 queue.
@@ -21338,6 +21367,46 @@ remains unverified.
 - 2200AD.EXE [$4b70,$4bbe) SHA-256 `220481b263b6c2401c09e8c9074b2f36a0a53d6c0e7ddbadf4568c84b7a4eb35`.
 - 2200AD.EXE [$4bf7,$4c67) SHA-256 `9a89005c1cc6630afd95e4fce3ac5e33f6bcb1ad765ff24241e46208aa375253`.
 - 2200AD.EXE [$b886,$b8b4) SHA-256 `56256a5df1deee450ded040239d98e8789cf2545bbe74eb06d3b7cfe5a1e51b3`.
+
+### Deuteros Amiga shuttle research text
+
+The English long names use source substitutions in the title image.
+The streams at ADF $77b2f and $77b36 expand to the two shuttle names.
+The short completed labels and German names have separate source ranges.
+The text registry preserves the source offsets and sizes and maps the
+expanded names to stable localization keys. The English expansion checks
+the source streams and referenced name-table windows. No original bytes
+are changed by localization.
+
+- ADF $77b2f/6 SHA-256 `91a4eeb59b0803bad480e23e06cdd4758146ccd0606cb402028220cafca0630c`.
+- ADF $77b36/13 SHA-256 `657f83cdb8b7bfe0d694acef8c93e91abaa6982ace6ccb5defec327f24b4fee9`.
+- ADF $77888/8 SHA-256 `fccc3b5519512d0a9e649a5ef84f60d84779bb3a85064b27e62c6b6fbccd1d6a`.
+- ADF $77d69/7 SHA-256 `687de21a9cc51a238747f752364cad4344072d37ae45a6ea3683b838828dff20`.
+
+The live Research reentry test selects and completes both initially
+available shuttle projects through mouse and Time input. It then returns
+to Earth City and reopens Research. The bounded completion renderer admits
+the corresponding chart values and descriptor streams. SpaceDock production
+and its later unlock are still unverified.
+
+- Descriptor stream $6cc24/318 SHA-256 `8ec96b8cea91b1ce191e01f3c2c627514b92b6b5c8ba7b7d59f5adc53f560d5a`.
+- Descriptor stream $6cd62/412 SHA-256 `6e05db96d89e6fc0a64f860ec6326f4dca6ee0398e92f7a0b00bbcdc090d62fd`.
+
+### Millennium DOS MCGA game-draw DAC
+
+The MCGA handler's $c51 zero-state path reaches the RGB output at
+$c62..$c67. The admitted bounded workspace must contain the zeroed
+source triples. Eon retains the affected black palette entries for
+presentation, and requires a fresh retrace for each selection. The
+game-draw return at $774d has a separate owned caller from startup.
+The live original-media test reaches the global Moon Base action and
+returns through the game handler. Research selection remains unverified.
+
+- MCGA.BIN [$0bef,$0c68) SHA-256 `2be436141363995f3fc88ab472b106c63652ed0fd3b9d83eaf41c21d18efe0a5`.
+- MCGA.BIN [$0c51,$0c68) SHA-256 `a0331a78ddfb161612852dae5e6699a8e4fecabeb01e140df694d68e6ac11903`.
+- MCGA.BIN [$0c68,$0c88) SHA-256 `22f4048e4daaf3275e7989b8e7af440946909da000a08d8005368ac5ee9e4d52`.
+- 2200AD.EXE runtime [$d515,$d53b), file [$d415,$d43b), SHA-256 `2581fe2e9c4fa34b6a36dbbffbf5269d29977dae46d3cc3bfe66964398faa7ce`.
+- 2200AD.EXE runtime [$774d,$7755), file [$764d,$7655), SHA-256 `775c6fb08fb00a2aee37c6428488ca768144b6ca286174fc01e81e635f018d47`.
 
 - Title stage [$3161c,$31656), SHA-256 4adf8ad3d8a5d2f881d21872dd5e00bfa6888e18ba42b70af8ce890f679a43e4.
 - Title stage [$1c3b8,$1c3c1), SHA-256 894a89c4e264ae82aac4e706c202fd47891052fee7841f14409cf4986dc5d0d2.

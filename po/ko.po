@@ -1294,3 +1294,9 @@ msgstr "장비"
 
 msgid "All Done"
 msgstr "모두 완료"
+
+msgid "Shuttle Chassis"
+msgstr "셔틀 차체"
+
+msgid "Shuttle Drive Unit"
+msgstr "셔틀 추진 장치"

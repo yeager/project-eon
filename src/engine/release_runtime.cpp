@@ -5825,6 +5825,14 @@ ReleaseRuntimeCoordinator::millennium_dos_mcga_presentation_state() const {
             }
         }
     }
+    const auto& policy=millennium_dos_post_gx_mcga_dac_policy_;
+    if (policy.generation==state.generation) {
+        for (std::size_t i=0;i<policy.black_entries.size();++i)
+            if (policy.black_entries[i]) {
+                state.palette[i]=MillenniumDosVirtualVgaEonRgb6{0,0,0};
+                state.native_dac_active=true;
+            }
+    }
     return state;
 }
 
@@ -6404,6 +6412,9 @@ ReleaseRuntimeCoordinator::tick_millennium_dos_title_mcga_retrace(
             auto policy = millennium_dos_post_gx_mcga_dac_policy_;
             const auto resumed = resume_millennium_dos_post_gx_mcga_empty_dac(
                 *process->post_gx_mcga_workspace, policy, host_tick);
+            if (!native_runtime_memory_ || !apply_millennium_dos_post_gx_mcga_zero_dac(
+                    resumed, *native_runtime_memory_, policy))
+                throw std::runtime_error("MCGA DAC output lacks owned zero-filled workspace");
             millennium_dos_native_process_->commit_eon_post_gx_mcga_dac(resumed);
             millennium_dos_post_gx_mcga_dac_policy_ = policy;
             result.accepted = true;
@@ -11003,6 +11014,146 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                 result.boundary_reached=true;
             } catch (const std::exception& error) { result.error=error.what(); }
             return result;
+        } else if (state==MillenniumAmigaBootstrapRelocatorState::first_stage_palette_busy_prefix_complete) {
+            if (!native_runtime_memory_) { result.error="Missing palette command memory"; return result; }
+            const auto read=[this](std::uint32_t address) {
+                return native_runtime_memory_->read_byte({NativeRuntimeAddressSpace::linear,std::nullopt,address});
+            };
+            const auto stage=millennium_amiga_relocator_->first_stage_bytes();
+            for (std::uint32_t i=0x865e;i<0x866a;++i) {
+                if (read(0x41000U+i)!=stage[i]) {
+                    result.error="Palette command code is not owned"; return result;
+                }
+            }
+            std::uint32_t source=0;
+            for (unsigned i=0;i<4;++i) {
+                const auto byte=read(0x49998U+i);
+                if (!byte) { result.error="Palette command pointer is not owned"; return result; }
+                source=(source<<8U)|*byte;
+            }
+            const auto command=read(source);
+            if (read(0x499b2)!=0 || read(0x499b3)!=0 || read(0x49f5c)!=0xff || !command) {
+                result.error="Palette command state is not owned"; return result;
+            }
+            try {
+                auto next=*millennium_amiga_relocator_;
+                const auto prefix=next.execute_palette_command_prefix(source,*command);
+                auto memory=*native_runtime_memory_;
+                const auto applied=memory.apply({"millennium-amiga-palette-command-"
+                    +std::to_string(millennium_amiga_relocator_generation_),true,{{1,
+                    {NativeRuntimeAddressSpace::linear,std::nullopt,prefix.clear_address},
+                    MemoryTransferElementWidth::byte,NativeRuntimeByteOrder::big_endian,0}}});
+                if (!applied.accepted) { result.error=applied.error; return result; }
+                *native_runtime_memory_=std::move(memory);
+                *millennium_amiga_relocator_=std::move(next);
+                result.boundary_reached=true;
+            } catch (const std::exception& error) { result.error=error.what(); }
+            return result;
+        } else if (state==MillenniumAmigaBootstrapRelocatorState::first_stage_palette_command_prefix_complete) {
+            if (!native_runtime_memory_) { result.error="Missing palette control memory"; return result; }
+            const auto read=[this](std::uint32_t address) {
+                return native_runtime_memory_->read_byte({NativeRuntimeAddressSpace::linear,std::nullopt,address});
+            };
+            const auto stage=millennium_amiga_relocator_->first_stage_bytes();
+            for (std::uint32_t i=0x87f6;i<0x8828;++i) {
+                if (read(0x41000U+i)!=stage[i]) {
+                    result.error="Palette control code is not owned"; return result;
+                }
+            }
+            if (read(0x49994)!=0 || read(0x49998)!=0 || read(0x49999)!=4
+                || read(0x4999a)!=0x9b || read(0x4999b)!=0x8c) {
+                result.error="Palette control source is detached"; return result;
+            }
+            const auto command=read(0x49b8c);
+            for (unsigned i=0;i<4;++i)
+                if (!read(0x499acU+i)) { result.error="Palette control destination is not owned"; return result; }
+            if (!command) { result.error="Palette control command is not owned"; return result; }
+            try {
+                auto next=*millennium_amiga_relocator_;
+                const auto prefix=next.execute_palette_control_prefix(*command);
+                auto memory=*native_runtime_memory_;
+                const auto applied=memory.apply({"millennium-amiga-palette-control-"
+                    +std::to_string(millennium_amiga_relocator_generation_),true,{{1,
+                    {NativeRuntimeAddressSpace::linear,std::nullopt,prefix.pointer_slot},
+                    MemoryTransferElementWidth::longword,NativeRuntimeByteOrder::big_endian,prefix.channel_state}}});
+                if (!applied.accepted) { result.error=applied.error; return result; }
+                *native_runtime_memory_=std::move(memory);
+                *millennium_amiga_relocator_=std::move(next);
+                result.boundary_reached=true;
+            } catch (const std::exception& error) { result.error=error.what(); }
+            return result;
+        } else if (state==MillenniumAmigaBootstrapRelocatorState::first_stage_palette_control_prefix_complete) {
+            if (!native_runtime_memory_) { result.error="Missing palette command memory"; return result; }
+            const auto read=[this](std::uint32_t address) {
+                return native_runtime_memory_->read_byte({NativeRuntimeAddressSpace::linear,std::nullopt,address});
+            };
+            const auto stage=millennium_amiga_relocator_->first_stage_bytes();
+            for (std::uint32_t i=0x8662;i<0x866a;++i) {
+                if (read(0x41000U+i)!=stage[i]) {
+                    result.error="Palette next-command code is not owned"; return result;
+                }
+            }
+            // A1 was postincremented by the preceding command read.
+            if (read(0x49998)!=0 || read(0x49999)!=4 || read(0x4999a)!=0x9b
+                || read(0x4999b)!=0x8c || read(0x49b8c)!=0xb2 || read(0x499ac)!=0
+                || read(0x499ad)!=4 || read(0x499ae)!=0x9b || read(0x499af)!=0x4e) {
+                result.error="Palette next-command state is detached"; return result;
+            }
+            const auto command=read(0x49b8d);
+            if (!command) { result.error="Palette next command is not owned"; return result; }
+            try {
+                auto next=*millennium_amiga_relocator_;
+                (void)next.execute_palette_next_command(0x49b8d,*command);
+                *millennium_amiga_relocator_=std::move(next);
+                result.boundary_reached=true;
+            } catch (const std::exception& error) { result.error=error.what(); }
+            return result;
+        } else if (state==MillenniumAmigaBootstrapRelocatorState::first_stage_palette_next_command_complete) {
+            if (!native_runtime_memory_) { result.error="Missing palette control memory"; return result; }
+            const auto read=[this](std::uint32_t address) {
+                return native_runtime_memory_->read_byte({NativeRuntimeAddressSpace::linear,std::nullopt,address});
+            };
+            const auto stage=millennium_amiga_relocator_->first_stage_bytes();
+            for (const auto& [start,length]:{std::pair{0x497f6U,0x86U},{0x49b8cU,5U},
+                     {0x49f84U,2U},{0x49fb0U,1U},{0x4996cU,2U}}) {
+                for (std::uint32_t i=0;i<length;++i) {
+                    if (read(start+i)!=stage[start+i-0x41000U]) {
+                        result.error="Palette control source is not owned"; return result;
+                    }
+                }
+            }
+            const auto high=read(0x49980), low=read(0x49981);
+            if (!high || !low || read(0x49994)!=0 || read(0x499ac)!=0
+                || read(0x499ad)!=4 || read(0x499ae)!=0x9b || read(0x499af)!=0x4e) {
+                result.error="Palette control state is detached"; return result;
+            }
+            std::array<std::uint8_t,3> commands{};
+            for (unsigned i=0;i<commands.size();++i) {
+                const auto byte=read(0x49b8eU+i);
+                if (!byte) { result.error="Palette control stream is not owned"; return result; }
+                commands[i]=*byte;
+            }
+            for (const auto address:{0x499b0U,0x499b1U,0x499b6U,0x499b7U,0x499b8U,0x499b9U,0x499beU})
+                if (!read(address)) { result.error="Palette control destination is not owned"; return result; }
+            try {
+                auto next=*millennium_amiga_relocator_;
+                const auto prefix=next.execute_palette_control_chain(0x49b8e,commands,
+                    static_cast<std::uint16_t>((unsigned(*high)<<8U)|*low));
+                auto memory=*native_runtime_memory_;
+                const auto applied=memory.apply({"millennium-amiga-palette-control-chain-"
+                    +std::to_string(millennium_amiga_relocator_generation_),true,{
+                    {1,{NativeRuntimeAddressSpace::linear,std::nullopt,0x499b6},
+                        MemoryTransferElementWidth::longword,NativeRuntimeByteOrder::big_endian,prefix.channel_table},
+                    {2,{NativeRuntimeAddressSpace::linear,std::nullopt,0x499be},
+                        MemoryTransferElementWidth::byte,NativeRuntimeByteOrder::big_endian,prefix.channel_attribute},
+                    {3,{NativeRuntimeAddressSpace::linear,std::nullopt,0x499b0},
+                        MemoryTransferElementWidth::word,NativeRuntimeByteOrder::big_endian,prefix.period}}});
+                if (!applied.accepted) { result.error=applied.error; return result; }
+                *native_runtime_memory_=std::move(memory);
+                *millennium_amiga_relocator_=std::move(next);
+                result.boundary_reached=true;
+            } catch (const std::exception& error) { result.error=error.what(); }
+            return result;
         } else {
             // Further interrupt handling remains an explicit boundary.
             return result;
@@ -12724,6 +12875,34 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto resumed = return_millennium_dos_post_gx_mcga_interrupt(
                                 *millennium_dos_post_gx_mcga_interrupt_frame_,
                                 *process->post_gx_mcga_workspace, *native_runtime_memory_);
+                            if (!millennium_dos_post_gx_mcga_startup_frame_
+                                && process->post_gx_changed_video_return && process->post_gx_changed_dispatch
+                                && process->post_gx_sequence
+                                && process->post_gx_sequence->next_instruction == 0x774d
+                                && process->post_gx_sequence->next_target == 0x5b1f
+                                && process->post_gx_changed_dispatch->prior_ax == 3) {
+                                const auto& changed=*process->post_gx_changed_video_return;
+                                if (changed.generation != resumed.checkpoint.generation
+                                    || changed.game_segment != resumed.checkpoint.game_segment
+                                    || changed.driver_segment != resumed.checkpoint.driver_segment
+                                    || resumed.checkpoint.next_address != 0xd52b
+                                    || !resumed.wrapper_registers_restored || !resumed.flags_restored) {
+                                    result.error = "MCGA game draw return lacks its owned caller"; return result;
+                                }
+                                // The admitted zero RGB output leaves AL=0, AH=1.
+                                // $5b85 immediately replaces AX with the game word.
+                                MillenniumDosPostGxFinalVideoReturnCheckpoint final;
+                                final.generation=changed.generation; final.game_segment=changed.game_segment;
+                                final.driver_segment=changed.driver_segment; final.returned_ax=0x100;
+                                auto memory=*native_runtime_memory_;
+                                const auto applied=memory.apply(resumed.effects);
+                                if (!applied.accepted) { result.error=applied.error; return result; }
+                                millennium_dos_native_process_->commit_eon_post_gx_mcga_interrupt(resumed);
+                                millennium_dos_native_process_->commit_eon_post_gx_final_video_return(final);
+                                *native_runtime_memory_=std::move(memory);
+                                millennium_dos_post_gx_mcga_interrupt_frame_.reset();
+                                result.boundary_reached=true; return result;
+                            }
                             if (!millennium_dos_post_gx_mcga_startup_frame_ || !process->post_gx_ega_return) {
                                 result.error = "MCGA interrupt return lacks the owned startup caller";
                                 return result;
@@ -12956,7 +13135,10 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         if (process->post_gx_changed_dispatch && process->post_gx_changed_dispatch->prior_ax == 3
                             && process->post_gx_sequence) {
                             const auto driver = active_media_->borrow(
-                                "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                                millennium_dos_video_driver_eon_compatibility_->checkpoint().driver_kind
+                                    == MillenniumDosVideoDriverKind::mcga
+                                ? "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228"
+                                : "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
                             if (!driver) { result.error = "Status panel lacks admitted EGA driver"; return result; }
                             const auto panel = finish_millennium_dos_first_status_panel(
                                 *game, *driver, *process->post_gx_sequence,
@@ -28917,8 +29099,9 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                             deuteros_amiga_research_status_blit_ = copied;
                                                             using namespace deuteros_action_button_detail;
                                                             const auto progress = read(memory, copied.selected_record + 2U, 1);
-                                                            if ((copied.selected_record == 0x19e54U + 4U * 0x28U
-                                                                || copied.selected_record == 0x19e54U + 5U * 0x28U)
+                                                            if (copied.selected_record >= 0x19e54U + 2U * 0x28U
+                                                                && copied.selected_record <= 0x19e54U + 5U * 0x28U
+                                                                && (copied.selected_record - 0x19e54U) % 0x28U == 0
                                                                 && read(memory, 0x1c5da, 2) == 0x0d22
                                                                 && read(memory, 0x19dfc, 2) == 1
                                                                 && progress && *progress >= 100U) {

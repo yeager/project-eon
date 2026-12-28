@@ -1266,3 +1266,9 @@ msgstr "Εξοπλισμός"
 
 msgid "All Done"
 msgstr "Όλα έτοιμα"
+
+msgid "Shuttle Chassis"
+msgstr "Σασί διαστημικού λεωφορείου"
+
+msgid "Shuttle Drive Unit"
+msgstr "Μονάδα προώθησης διαστημικού λεωφορείου"

@@ -1515,3 +1515,9 @@ msgstr ""
 
 msgid "All Done"
 msgstr ""
+
+msgid "Shuttle Chassis"
+msgstr ""
+
+msgid "Shuttle Drive Unit"
+msgstr ""

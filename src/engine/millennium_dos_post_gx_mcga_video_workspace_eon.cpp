@@ -212,7 +212,7 @@ MillenniumDosPostGxMcgaVideoWorkspace finish_millennium_dos_post_gx_mcga_empty_d
         if (!value) throw std::runtime_error("MCGA DAC state is not owned");
         return *value;
     };
-    for (unsigned i = 0xbef; i < 0xc62; ++i)
+    for (unsigned i = 0xbef; i < 0xc68; ++i)
         if (byte(static_cast<std::uint16_t>(i)) != bytes[i])
             throw std::runtime_error("MCGA DAC code differs");
     if (byte(0x9c7) || byte(0x9c6))
@@ -234,6 +234,29 @@ bool select_millennium_dos_post_gx_mcga_dac_index(
     return policy.select_index(previous.generation, 0xc07, 0x3c8, static_cast<std::uint8_t>(previous.bx));
 }
 
+bool apply_millennium_dos_post_gx_mcga_zero_dac(
+    const MillenniumDosPostGxMcgaVideoWorkspace& w, const NativeRuntimeMemory& memory,
+    MillenniumDosPostGxMcgaDacPolicy& policy) {
+    if (!w.generation || policy.generation != w.generation || policy.pending
+        || !policy.index || *policy.index != static_cast<std::uint8_t>(w.bx)
+        || w.next_address != 0xc82 || w.accumulation_ah != 1 || w.accumulation_bh != 1
+        || (w.bx >> 8U) || !w.aligned_length || !w.scratch_segment) return false;
+    const auto lo=memory.read_dos_owned_byte(w.driver_segment,0xb5c);
+    const auto hi=memory.read_dos_owned_byte(w.driver_segment,0xb5d);
+    if (!lo || !hi) return false;
+    const unsigned count=*lo | (unsigned(*hi)<<8U);
+    if (!count || count*3U>w.aligned_length
+        || unsigned(w.workspace_sp)+w.aligned_length+count*3U>0xfecU) return false;
+    // $c51 falls through to $c5b when $9c6 is zero. $c60 selects
+    // the cleared workspace, then $c62..$c67 emit each RGB triple.
+    for (unsigned i=0;i<count*3U;++i)
+        if (memory.read_dos_owned_byte(w.scratch_segment,
+            static_cast<std::uint16_t>(w.workspace_sp+w.aligned_length+i)) != 0) return false;
+    for (unsigned i=0;i<count;++i)
+        policy.black_entries[static_cast<std::uint8_t>(*policy.index+i)]=true;
+    return true;
+}
+
 MillenniumDosPostGxMcgaVideoWorkspace resume_millennium_dos_post_gx_mcga_empty_dac(
     const MillenniumDosPostGxMcgaVideoWorkspace& previous, MillenniumDosPostGxMcgaDacPolicy& policy,
     const std::uint64_t retrace_tick) {
@@ -241,7 +264,7 @@ MillenniumDosPostGxMcgaVideoWorkspace resume_millennium_dos_post_gx_mcga_empty_d
         || previous.accumulation_bh != 1 || (previous.bx >> 8U) != 0)
         throw std::runtime_error("MCGA DAC continuation is detached");
     auto next_policy = policy;
-    if ((!next_policy.index && !select_millennium_dos_post_gx_mcga_dac_index(previous, next_policy))
+    if ((!next_policy.pending && !select_millennium_dos_post_gx_mcga_dac_index(previous, next_policy))
         || next_policy.generation != previous.generation
         || next_policy.index != static_cast<std::uint8_t>(previous.bx)
         || !next_policy.retrace(previous.generation, retrace_tick))

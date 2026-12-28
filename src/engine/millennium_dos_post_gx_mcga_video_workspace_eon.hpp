@@ -2,6 +2,7 @@
 
 #include "engine/millennium_dos_post_gx_final_video_return_eon.hpp"
 #include "engine/millennium_dos_paragraph_arena.hpp"
+#include <array>
 
 namespace eon {
 struct MillenniumDosPostGxMcgaVideoWorkspace {
@@ -68,21 +69,29 @@ struct MillenniumDosPostGxMcgaInterruptReturn {
 struct MillenniumDosPostGxMcgaDacPolicy {
     std::uint64_t generation = 0;
     std::optional<std::uint8_t> index;
+    bool pending = false;
     std::uint64_t last_retrace_tick = 0;
+    std::array<bool, 256> black_entries{};
     [[nodiscard]] bool select_index(std::uint64_t owner, std::uint16_t instruction,
         std::uint16_t port, std::uint8_t value) {
-        if (!owner || (generation && generation != owner) || instruction != 0xc07 || port != 0x3c8 || index)
+        if (!owner || (generation && generation != owner) || instruction != 0xc07 || port != 0x3c8 || pending)
             return false;
         generation = owner;
         index = value;
+        pending = true;
         return true;
     }
     [[nodiscard]] bool retrace(std::uint64_t owner, std::uint64_t tick) {
-        if (!owner || owner != generation || !index || !tick || tick <= last_retrace_tick) return false;
+        if (!owner || owner != generation || !pending || !index || !tick || tick <= last_retrace_tick) return false;
         last_retrace_tick = tick;
+        pending = false;
         return true;
     }
 };
+
+[[nodiscard]] bool apply_millennium_dos_post_gx_mcga_zero_dac(
+    const MillenniumDosPostGxMcgaVideoWorkspace& workspace,
+    const NativeRuntimeMemory& memory, MillenniumDosPostGxMcgaDacPolicy& policy);
 
 // The default path emits a DAC index and waits for one owned retrace.
 // Selection can be recorded before the next host tick.

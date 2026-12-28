@@ -1305,3 +1305,9 @@ msgstr "Ekipman"
 
 msgid "All Done"
 msgstr "Hepsi tamam"
+
+msgid "Shuttle Chassis"
+msgstr "Mekik şasisi"
+
+msgid "Shuttle Drive Unit"
+msgstr "Mekik itki birimi"

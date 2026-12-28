@@ -20,7 +20,7 @@ advance_deuteros_research_named_descriptor_status(
     if (!service.accepted || service.original_execution_observed || !service.generation
         || service.generation != graphics.generation || !service.selection_sequence
         || service.stop_before_address != 0x252c6
-        || (service.record != 0x19e54U + 4U * 0x28U && service.record != 0x19e54U + 5U * 0x28U)
+        || (service.record < 0x19e54U + 2U * 0x28U || service.record > 0x19e54U + 5U * 0x28U || (service.record - 0x19e54U) % 0x28U)
         || read(memory, 0x19dfc, 2) != 1 || read(memory, 0x19d24, 4) != 0x19dfc
         || read(memory, 0x19dff, 1) != (service.record - 0x19e54U) / 0x28U + 1U
         || !read(memory, 0x19dfe, 1) || !read(memory, 0x19e01, 1)

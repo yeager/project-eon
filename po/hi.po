@@ -1255,3 +1255,9 @@ msgstr "उपकरण"
 
 msgid "All Done"
 msgstr "सब पूरा हुआ"
+
+msgid "Shuttle Chassis"
+msgstr "शटल चेसिस"
+
+msgid "Shuttle Drive Unit"
+msgstr "शटल प्रणोदन इकाई"

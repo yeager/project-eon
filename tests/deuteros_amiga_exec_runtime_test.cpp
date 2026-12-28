@@ -1409,6 +1409,17 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
         const auto title_text = std::ranges::find(admitted, "deuteros.amiga.title.the-sun",
             &eon::AdmittedGameText::id);
         assert(title_text != admitted.end() && title_text->original_text == "THE SUN");
+        for (const auto id : {
+            "deuteros.amiga.research.shuttle-chassis",
+            "deuteros.amiga.research.shuttle-drive-unit",
+            "deuteros.amiga.research.shuttle-chassis-german",
+            "deuteros.amiga.research.shuttle-drive-unit-german",
+            "deuteros.amiga.research.completed-shuttle-chassis",
+            "deuteros.amiga.research.completed-shuttle-drive-unit",
+            "deuteros.amiga.research.completed-shuttle-chassis-german",
+            "deuteros.amiga.research.completed-shuttle-drive-unit-german"}) {
+            assert(std::ranges::find(admitted, id, &eon::AdmittedGameText::id) != admitted.end());
+        }
         auto localized_branch = click_branch;
         const auto before_localized = localized_branch.checksum();
         auto forged_title = *title_text;

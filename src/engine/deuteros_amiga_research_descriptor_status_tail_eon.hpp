@@ -28,7 +28,7 @@ advance_deuteros_research_descriptor_status_tail(
     if (!previous.accepted || previous.original_execution_observed || !previous.generation
         || previous.generation != graphics.generation || !previous.selection_sequence
         || previous.stop_before_address != 0x252c6
-        || (previous.record != 0x19e54U + 4U * 0x28U && previous.record != 0x19e54U + 5U * 0x28U)
+        || (previous.record < 0x19e54U + 2U * 0x28U || previous.record > 0x19e54U + 5U * 0x28U || (previous.record - 0x19e54U) % 0x28U)
         || read(memory, 0x19d24, 4) != 0x19dfc
         || read(memory, 0x19dff, 1) != (previous.record - 0x19e54U) / 0x28U + 1U
         || read(memory, 0x1f974, 4) != previous.cursor_after

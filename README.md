@@ -113,8 +113,13 @@ to the map. A separate live test clicks a vacant slot and returns to base
 input. The map can also enter the base-status path through its EGA text
 positioning, tracking heading, numeric fields, status graphics and localized
 damage-report heading.
+The MCGA live test reaches the global Moon Base action and verifies the
+game-draw DAC updates and return to the map.
 Later base interactions remain incomplete. The Deuteros Amiga
 Research path can reopen a completed project after returning to Earth City.
+The live Research reentry test also completes the Shuttle Chassis and
+Shuttle Drive Unit projects through Time input. SpaceDock production and
+the subsequent unlock remain unverified.
 An active Orbital Factory Section order can return its team to the bay with
 its partial progress retained.
 Deuteros Atari ST reads the physical raw tracks in source order and

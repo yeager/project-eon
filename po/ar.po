@@ -1255,3 +1255,9 @@ msgstr "المعدات"
 
 msgid "All Done"
 msgstr "تم كل شيء"
+
+msgid "Shuttle Chassis"
+msgstr "هيكل المكوك"
+
+msgid "Shuttle Drive Unit"
+msgstr "وحدة دفع المكوك"

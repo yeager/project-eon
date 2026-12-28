@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/deuteros_amiga_research_descriptor_text_eon.hpp"
+#include "engine/deuteros_amiga_research_shuttle_names_eon.hpp"
 #include "engine/deuteros_amiga_research_status_blit_eon.hpp"
 
 namespace eon {
@@ -23,20 +24,23 @@ advance_deuteros_research_descriptor_service(const DeuterosResearchDescriptorTex
     using namespace deuteros_action_button_detail;
     DeuterosResearchDescriptorServiceEon result;
     const auto reject = [&result](std::string error) { result.error = std::move(error); return result; };
-    const auto item = detail.record == 0x19e54U + 4U * 0x28U ? 5U
-        : detail.record == 0x19e54U + 5U * 0x28U ? 6U : 0U;
+    const auto item = detail.record >= 0x19e54U && (detail.record - 0x19e54U) % 0x28U == 0
+        ? (detail.record - 0x19e54U) / 0x28U + 1U : 0U;
+    const bool shuttle = item == 3 || item == 4;
+    const auto shuttle_name = deuteros_research_shuttle_name(item, detail.stream == 0x1ce33,
+        read(memory, detail.record + 2U, 1).value_or(0) >= 100U);
     const bool german = detail.stream == 0x1ce33;
     const auto progress = read(memory, detail.record + 2U, 1);
     const bool completed = progress && *progress >= 100U;
-    const auto name_address = completed ? (german ? (item == 5 ? 0x1d912U : 0x1d91fU)
+    const auto name_address = shuttle ? shuttle_name.address : completed ? (german ? (item == 5 ? 0x1d912U : 0x1d91fU)
                                                   : (item == 5 ? 0x1d7b2U : 0x1d7bbU))
         : german ? (item == 5 ? 0x1cba4U : 0x1cbc2U) : (item == 5 ? 0x1cb44U : 0x1cb5bU);
-    const auto name_size = completed ? (german ? (item == 5 ? 12U : 10U) : 8U)
+    const auto name_size = shuttle ? shuttle_name.size : completed ? (german ? (item == 5 ? 12U : 10U) : 8U)
         : german ? (item == 5 ? 29U : 24U) : (item == 5 ? 22U : 23U);
     if (!title.accepted || title.original_execution_observed || !detail.accepted
         || !title.generation || title.generation != graphics.generation || title.generation != detail.generation
         || !title.host_event_count || title.host_event_count != detail.host_event_count
-        || title.next_control != (german ? 0x1ce4dU : 0x1cd9cU) || !item
+        || title.next_control != (german ? 0x1ce4dU : 0x1cd9cU) || (!shuttle && item != 5 && item != 6)
         || read(memory, 0x1f974, 4) != title.cursor_after || read(memory, 0x1f96c, 4) != 0x1f954
         || read(memory, 0x1f98c, 1) != 1 || read(memory, 0x1f98e, 1) != 0
         || read(memory, 0x1f97c, 4) != 0x1c482 || read(memory, 0x1f99c, 4) != 0x1f46e
@@ -45,7 +49,7 @@ advance_deuteros_research_descriptor_service(const DeuterosResearchDescriptorTex
         || read(memory, 0x1f168, 4) != graphics.display_base || graphics.display_byte_count != 0x7d00
         || read(memory, 0x19d24, 4) != 0x19dfc
         || !matches(memory, title.next_control, 6, "5b0d44300de23db82f4ebba5bd79c2798d31d283e67f65f29a52b40f3629899d")
-        || !matches(memory, name_address, name_size + 1U, completed ? (german
+        || !matches(memory, name_address, name_size + 1U, shuttle ? shuttle_name.hash : completed ? (german
             ? (item == 5 ? "66403109a1fea2e8954737a2425ae273677cd64fe7b671cc4563fa6a300d9aec"
                          : "53a2d8e6b5f11ae6450faf0a233374132cb96c462b8fb9f0270b000e6dc7c97f")
             : (item == 5 ? "954115fc2327e2cea2a143df39abace3cda426a30e1e2f18b72a7f24186956f0"
@@ -79,12 +83,15 @@ advance_deuteros_research_descriptor_service(const DeuterosResearchDescriptorTex
     const auto masks = memory.read_linear_range(0x1f964, 8);
     if (!name || !font || !masks || read(memory, name_address + name_size, 1) != 0)
         return reject("Deuteros Research detail name or glyphs are unowned");
+    const auto shuttle_glyphs = shuttle ? deuteros_research_shuttle_glyphs(shuttle_name, !german && !completed, item, memory) : std::optional<std::string>{};
+    if (shuttle && !shuttle_glyphs) return reject("Deuteros Shuttle name expansion differs");
+    const std::string original_name = shuttle ? *shuttle_glyphs : std::string(name->begin(), name->end());
     LocalizedGameText localized;
     try {
         localized = localize_game_text(Game::deuteros, Platform::amiga, deuteros_research_marker_disk_hash,
-            std::string(name->begin(), name->end()), selected_language, translator);
+            original_name, selected_language, translator);
     } catch (const std::exception& error) { return reject(error.what()); }
-    if (localized.id != (completed ? (item == 5 ? "deuteros.amiga.research.completed-hydrogen-methanol-fuel"
+    if (localized.id != (shuttle ? std::string(shuttle_name.key) : completed ? (item == 5 ? "deuteros.amiga.research.completed-hydrogen-methanol-fuel"
                                                : "deuteros.amiga.research.completed-orbital-factory-section")
             + std::string(german ? "-german" : "") : german
             ? (item == 5 ? "deuteros.amiga.research.hydrogen-methanol-fuel-german"
@@ -98,7 +105,7 @@ advance_deuteros_research_descriptor_service(const DeuterosResearchDescriptorTex
     if (cursor != graphics.display_base + 7U * 0xa0U + 7U
         || static_cast<std::uint64_t>(graphics.display_base) + 0x7d00U > 0x1000000U)
         return reject("Deuteros Research detail position exceeds display");
-    std::vector<std::uint8_t> glyphs(name->begin(), name->end());
+    std::vector<std::uint8_t> glyphs(original_name.begin(), original_name.end());
     // $1fe88 emits a suppressed tens digit as a space, then the units digit.
     glyphs.push_back(' ');
     glyphs.push_back(completed ? ' ' : static_cast<std::uint8_t>('0' + *required));
@@ -153,14 +160,14 @@ advance_deuteros_research_descriptor_status(const DeuterosResearchDescriptorServ
     if (!service.accepted || service.original_execution_observed || !service.generation
         || service.generation != graphics.generation || !service.selection_sequence
         || service.stop_before_address != 0x25178
-        || (service.record != 0x19e54U + 4U * 0x28U && service.record != 0x19e54U + 5U * 0x28U)
+        || (service.record < 0x19e54U + 2U * 0x28U || service.record > 0x19e54U + 5U * 0x28U || (service.record - 0x19e54U) % 0x28U)
         || read(memory, 0x19d24, 4) != 0x19dfc
         || read(memory, 0x1f974, 4) != service.cursor_after
         || !matches(memory, 0x25178, 0xc8, "1a63c8167da3dd2af228bb3ed6b3e8f0ba5a43806d16282577038ec65d1b300c")
         || !matches(memory, 0x25298, 0x2e, "6e9c3c5355a58cac8d54251bfaef6f7f32013004aac6f301bfb90529aed352bf"))
         return reject("Deuteros Research detail status lacks its owned return");
     const auto selected = read(memory, 0x19dff, 1);
-    if (!selected || (*selected != 5 && *selected != 6)
+    if (!selected || (*selected < 3 || *selected > 6)
         || service.record != 0x19e54U + (*selected - 1U) * 0x28U)
         return reject("Deuteros Research detail status selection changed");
     auto next = memory;
@@ -208,7 +215,8 @@ advance_deuteros_research_descriptor_status_detail(const DeuterosAmigaResearchSt
     if (!blit.accepted || !blit.eon_copied || blit.original_execution_observed
         || !blit.generation || blit.generation != graphics.generation || !blit.selection_sequence
         || blit.stop_before_address != 0x252c2
-        || (blit.selected_record != 0x19e54U + 4U * 0x28U && blit.selected_record != 0x19e54U + 5U * 0x28U)
+        || (blit.selected_record < 0x19e54U + 2U * 0x28U || blit.selected_record > 0x19e54U + 5U * 0x28U
+            || (blit.selected_record - 0x19e54U) % 0x28U)
         || read(memory, 0x19dff, 1) != (blit.selected_record - 0x19e54U) / 0x28U + 1U
         || read(memory, 0x1f98e, 1) != 0
         || read(memory, 0x1f97c, 4) != 0x1c482 || read(memory, 0x1f168, 4) != graphics.display_base

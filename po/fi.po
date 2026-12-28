@@ -1266,3 +1266,9 @@ msgstr "Laitteet"
 
 msgid "All Done"
 msgstr "Kaikki valmista"
+
+msgid "Shuttle Chassis"
+msgstr "Avaruussukkulan runko"
+
+msgid "Shuttle Drive Unit"
+msgstr "Avaruussukkulan moottoriyksikkö"

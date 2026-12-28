@@ -201,6 +201,12 @@ int main() {
         } else if (definition.id == "deuteros.amiga.training.return-to-pool-german") {
             // The original uses one byte for ü.
             assert(definition.source_size == 15 && definition.original_text == "Zurück zum Pool");
+        } else if (definition.id == "deuteros.amiga.research.shuttle-chassis"
+            || definition.id == "deuteros.amiga.research.shuttle-drive-unit") {
+            const bool chassis = definition.id == "deuteros.amiga.research.shuttle-chassis";
+            assert(definition.source_offset == (chassis ? 0x77b2f : 0x77b36)
+                && definition.source_size == (chassis ? 6 : 13)
+                && definition.original_text == (chassis ? "Shuttle Chassis" : "Shuttle Drive Unit"));
         } else {
             assert(definition.source_size == definition.original_text.size());
         }
@@ -347,7 +353,19 @@ int main() {
                     && definition.source_offset == 0x169c9 && definition.source_size == 23
                     && definition.original_text == "Der Produktion zuweisen" && definition.canonical_english == "Assign to Production")
                 || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.chart.any-factory-german"
-                    && definition.source_offset == 0x166fc && definition.source_size == 16 && definition.original_text == "von jeder Fabrik");
+                    && definition.source_offset == 0x166fc && definition.source_size == 16 && definition.original_text == "von jeder Fabrik")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.shuttle-chassis-german"
+                    && definition.source_offset == 0x16378 && definition.source_size == 15
+                    && definition.original_text == "Schiffs-Chassis" && definition.canonical_english == "Shuttle Chassis")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.shuttle-drive-unit-german"
+                    && definition.source_offset == 0x16388 && definition.source_size == 25
+                    && definition.original_text == "Schiffs-Triebwerkseinheit" && definition.canonical_english == "Shuttle Drive Unit")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.completed-shuttle-chassis-german"
+                    && definition.source_offset == 0x170fa && definition.source_size == 9
+                    && definition.original_text == "Chassis S" && definition.canonical_english == "Shuttle Chassis")
+                || (definition.source_language == "de" && definition.id == "deuteros.amiga.research.completed-shuttle-drive-unit-german"
+                    && definition.source_offset == 0x17104 && definition.source_size == 11
+                    && definition.original_text == "Triebwerk S" && definition.canonical_english == "Shuttle Drive Unit");
             assert(recognized_translation);
         }
         if (definition.id.starts_with("deuteros.amiga.research.marker.")) {

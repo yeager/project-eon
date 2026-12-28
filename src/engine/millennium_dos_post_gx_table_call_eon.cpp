@@ -246,11 +246,15 @@ MillenniumDosPostGxSequenceResult finish_millennium_dos_first_status_panel(
         || sequence.next_target != 0x5b1f || (sequence.ax != 1 && sequence.ax != 0x6d)
         || video.generation != sequence.generation || video.game_segment != sequence.game_segment
         || !video.driver_segment || !video.eon_owned || video.original_interrupt_observed
-        || video.returned_ax != 0x34 || video.next_address != 0xd52b
+        || (video.returned_ax != 0x34 && video.returned_ax != 0x100) || video.next_address != 0xd52b
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
-        || driver.size() != 4632 || to_hex(sha256(driver))
-            != "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a") return result;
+        ) return result;
+    const bool mcga=driver.size()==4366 && to_hex(sha256(driver))
+        =="bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228";
+    if (mcga ? video.returned_ax!=0x100
+        : video.returned_ax!=0x34 || driver.size()!=4632 || to_hex(sha256(driver))
+            !="ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a") return result;
     const auto read = [&](std::uint16_t segment, std::uint16_t offset) {
         return memory.read_dos_owned_byte(segment, offset);
     };
@@ -264,7 +268,8 @@ MillenniumDosPostGxSequenceResult finish_millennium_dos_first_status_panel(
         for (unsigned i = 0; i < size; ++i)
             if (read(cs, static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return result;
     if (word(0, 0x244) != 0 || word(0, 0x246) != video.driver_segment
-        || word(video.driver_segment, 0x60) != 0x234 || read(video.driver_segment, 0x234) != 0xc3
+        || (mcga ? word(video.driver_segment, 0x66) != 0xb67
+            : word(video.driver_segment, 0x60) != 0x234 || read(video.driver_segment, 0x234) != 0xc3)
         || word(cs, 0x4109) != 3 || word(cs, 0x55ac) != 3) return result;
     const auto a = word(cs, 0xd50b), b = word(cs, 0xd50d), c = word(cs, 0xd50f);
     if (!a || !b || !c || *b > 0x5500U) return result;

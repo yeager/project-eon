@@ -219,6 +219,14 @@ MillenniumAmigaBootstrapRelocatorSession::boundary() const {
         return {0x495e0,0,0};
     case MillenniumAmigaBootstrapRelocatorState::first_stage_palette_busy_prefix_complete:
         return {0x4965e,0,0};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_palette_command_prefix_complete:
+        return {0x497f6,0,0};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_palette_control_prefix_complete:
+        return {0x49662,0,0};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_palette_next_command_complete:
+        return {0x497f6,0,0};
+    case MillenniumAmigaBootstrapRelocatorState::first_stage_palette_control_chain_complete:
+        return {0x498b8,0,0};
     }
     throw std::runtime_error("Invalid Millennium Amiga bootstrap relocator state");
 }
@@ -267,6 +275,49 @@ MillenniumAmigaBootstrapRelocatorSession::execute_palette_wait_interrupt(
     palette_wait_interrupt_execution_=*interrupt;
     state_=MillenniumAmigaBootstrapRelocatorState::awaiting_first_stage_palette_wait_interrupt_call;
     return *interrupt;
+}
+
+MillenniumAmigaPaletteControlChain
+MillenniumAmigaBootstrapRelocatorSession::execute_palette_control_chain(
+    const std::uint32_t source,std::span<const std::uint8_t> commands,const std::uint16_t mode) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_next_command_complete)
+        throw std::runtime_error("Detached Millennium Amiga palette control chain");
+    const auto prefix=millennium_amiga_palette_control_chain(first_stage_bytes_,0x497f6,source,commands,mode);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga palette control chain");
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_control_chain_complete;
+    return *prefix;
+}
+
+MillenniumAmigaPaletteNextCommand
+MillenniumAmigaBootstrapRelocatorSession::execute_palette_next_command(
+    const std::uint32_t source,const std::uint8_t command) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_control_prefix_complete)
+        throw std::runtime_error("Detached Millennium Amiga next palette command");
+    const auto prefix=millennium_amiga_palette_next_command(first_stage_bytes_,0x49662,source,command);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga next palette command");
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_next_command_complete;
+    return *prefix;
+}
+
+MillenniumAmigaPaletteControlPrefix
+MillenniumAmigaBootstrapRelocatorSession::execute_palette_control_prefix(const std::uint8_t command) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_command_prefix_complete)
+        throw std::runtime_error("Detached Millennium Amiga palette control prefix");
+    const auto prefix=millennium_amiga_palette_control_prefix(first_stage_bytes_,0x497f6,command);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga palette control prefix");
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_control_prefix_complete;
+    return *prefix;
+}
+
+MillenniumAmigaPaletteCommandPrefix
+MillenniumAmigaBootstrapRelocatorSession::execute_palette_command_prefix(
+    const std::uint32_t source,const std::uint8_t command) {
+    if (state_!=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_busy_prefix_complete)
+        throw std::runtime_error("Detached Millennium Amiga palette command prefix");
+    const auto prefix=millennium_amiga_palette_command_prefix(first_stage_bytes_,0x4965e,source,command);
+    if (!prefix) throw std::runtime_error("Unsupported Millennium Amiga palette command prefix");
+    state_=MillenniumAmigaBootstrapRelocatorState::first_stage_palette_command_prefix_complete;
+    return *prefix;
 }
 
 MillenniumAmigaPaletteBusyPrefix

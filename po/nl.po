@@ -1305,3 +1305,9 @@ msgstr "Uitrusting"
 
 msgid "All Done"
 msgstr "Alles klaar"
+
+msgid "Shuttle Chassis"
+msgstr "Shuttlechassis"
+
+msgid "Shuttle Drive Unit"
+msgstr "Aandrijfeenheid van de shuttle"

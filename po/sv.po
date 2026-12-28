@@ -1306,3 +1306,9 @@ msgstr "Utrustning"
 
 msgid "All Done"
 msgstr "Klart"
+
+msgid "Shuttle Chassis"
+msgstr "Skyttelchassi"
+
+msgid "Shuttle Drive Unit"
+msgstr "Skyttelns drivenhet"

@@ -53,6 +53,10 @@
 #include "engine/millennium_amiga_palette_interrupt_display_prefix.hpp"
 #include "engine/millennium_amiga_palette_channel_prefix.hpp"
 #include "engine/millennium_amiga_palette_busy_prefix.hpp"
+#include "engine/millennium_amiga_palette_command_prefix.hpp"
+#include "engine/millennium_amiga_palette_control_prefix.hpp"
+#include "engine/millennium_amiga_palette_next_command.hpp"
+#include "engine/millennium_amiga_palette_control_chain.hpp"
 
 #include <array>
 #include <cstdint>
@@ -134,6 +138,10 @@ enum class MillenniumAmigaBootstrapRelocatorState {
     first_stage_palette_interrupt_display_prefix_complete,
     first_stage_palette_channel_prefix_complete,
     first_stage_palette_busy_prefix_complete,
+    first_stage_palette_command_prefix_complete,
+    first_stage_palette_control_prefix_complete,
+    first_stage_palette_next_command_complete,
+    first_stage_palette_control_chain_complete,
 };
 
 struct MillenniumAmigaBootstrapRelocatorBoundary {
@@ -639,6 +647,13 @@ public:
         std::uint8_t animation_setting,std::uint32_t channel_data,std::uint32_t channel_state);
     [[nodiscard]] MillenniumAmigaPaletteBusyPrefix execute_palette_busy_prefix(
         std::uint8_t busy,std::uint16_t count);
+    [[nodiscard]] MillenniumAmigaPaletteCommandPrefix execute_palette_command_prefix(
+        std::uint32_t source,std::uint8_t command);
+    [[nodiscard]] MillenniumAmigaPaletteControlPrefix execute_palette_control_prefix(std::uint8_t command);
+    [[nodiscard]] MillenniumAmigaPaletteNextCommand execute_palette_next_command(
+        std::uint32_t source,std::uint8_t command);
+    [[nodiscard]] MillenniumAmigaPaletteControlChain execute_palette_control_chain(
+        std::uint32_t source,std::span<const std::uint8_t> commands,std::uint16_t mode);
 
 private:
     MillenniumAmigaBootstrapRelocatorState state_ =

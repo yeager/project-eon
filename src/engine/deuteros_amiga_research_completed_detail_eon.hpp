@@ -24,7 +24,7 @@ struct DeuterosResearchCompletedDetailEon : DeuterosResearchCompletedTextProject
     const bool german = read(memory, 0x1c5da, 2) == 0x0d22;
     if (!service.accepted || service.original_execution_observed || !service.generation
         || service.generation != graphics.generation || !service.selection_sequence
-        || service.stop_before_address != 0x25410 || !item || (*item != 5 && *item != 6)
+        || service.stop_before_address != 0x25410 || !item || (*item < 3 || *item > 6)
         || service.record != 0x19e54U + (*item - 1U) * 0x28U || !progress || *progress < 100
         || state != 0 || !mass || read(memory, 0x1f974, 4) != service.cursor_after
         || read(memory, 0x1f98c, 1) != 1 || read(memory, 0x1fe54, 1) != 0
@@ -102,10 +102,11 @@ struct DeuterosResearchCompletedDetailEon : DeuterosResearchCompletedTextProject
         const auto value = read(next, service.record + 4U + index * 2U, 2);
         if (!value) return reject("Completed Research chart point is unowned");
         if (!*value) continue;
-        const std::array<unsigned, 8> values = *item == 5
-            ? std::array<unsigned, 8>{0, 0, 0, 0, 0, 2, 0, 2}
+        const std::array<unsigned, 8> values = *item == 3 ? std::array<unsigned, 8>{20, 50, 35, 10, 15, 0, 0, 0}
+            : *item == 4 ? std::array<unsigned, 8>{6, 10, 0, 0, 4, 0, 0, 0}
+            : *item == 5 ? std::array<unsigned, 8>{0, 0, 0, 0, 0, 2, 0, 2}
             : std::array<unsigned, 8>{55, 80, 50, 25, 40, 0, 0, 0};
-        if (index >= values.size() || *value != values[index] || point >= (*item == 5 ? 2U : 5U))
+        if (index >= values.size() || *value != values[index] || point >= (*item == 5 ? 2U : *item == 4 ? 3U : 5U))
             return reject("Completed Research chart point is outside the admitted route");
         const auto coord = read(next, 0x25168U + point * 2U, 2);
         if (!coord) return reject("Completed Research chart position is unowned");
@@ -130,8 +131,8 @@ struct DeuterosResearchCompletedDetailEon : DeuterosResearchCompletedTextProject
             return reject("Completed Research chart text is unowned or unlocalized");
         ++point;
     }
-    if (point != (*item == 5 ? 2U : 5U) || read(next, 0x4190aU + *item, 1) != *item
-        || read(next, 0x420f2U + (*item - 5U) * 4U, 4) != (*item == 5 ? 0x2ac04U : 0x2ac90U)
+    if (point != (*item == 5 ? 2U : *item == 4 ? 3U : 5U) || read(next, 0x4190aU + *item, 1) != *item
+        || read(next, 0x420eaU + (*item - 3U) * 4U, 4) != (*item == 3 ? 0x2a92aU : *item == 4 ? 0x2aa68U : *item == 5 ? 0x2ac04U : 0x2ac90U)
         || read(next, 0x416ee, 2) != 13 || read(next, 0x416f0, 2) != 68
         || read(next, 0x416f2, 4) != 0 || read(next, 0x416f6, 2) != 0x1f3e
         || read(next, 0x416f8, 2) != 0x28)
@@ -143,7 +144,7 @@ struct DeuterosResearchCompletedDetailEon : DeuterosResearchCompletedTextProject
         NativeRuntimeByteOrder::big_endian, command}}});
     if (!selected.accepted) return reject(selected.error);
     const auto sprite = decode_deuteros_amiga_descriptor_stream({
-        service.generation, *item == 5 ? 0x6cefeU : 0x6cf8aU,
+        service.generation, *item == 3 ? 0x6cc24U : *item == 4 ? 0x6cd62U : *item == 5 ? 0x6cefeU : 0x6cf8aU,
         graphics.display_base + 0xabaU, graphics.display_base + 0x7d00U, 0x7cfeU, 0x28U},
         graphics, next, "-completed-research-" + std::to_string(service.selection_sequence) + std::string(scope));
     if (!sprite.accepted) return reject(sprite.error);

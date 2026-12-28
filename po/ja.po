@@ -1255,3 +1255,9 @@ msgstr "装備"
 
 msgid "All Done"
 msgstr "すべて完了"
+
+msgid "Shuttle Chassis"
+msgstr "シャトルの船体"
+
+msgid "Shuttle Drive Unit"
+msgstr "シャトルの推進ユニット"

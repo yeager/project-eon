@@ -1850,13 +1850,19 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_changed_video_return(
 
 void MillenniumDosNativeProcess::commit_eon_post_gx_final_video_return(
     const MillenniumDosPostGxFinalVideoReturnCheckpoint& checkpoint) {
-    if (state_ != MillenniumDosNativeProcessState::startup_post_gx_changed_video_returned
+    const bool mcga_game_draw=state_ == MillenniumDosNativeProcessState::startup_post_gx_mcga_interrupt_return
+        && post_gx_mcga_workspace_ && post_gx_mcga_workspace_->next_address == 0xd52b
+        && checkpoint.generation == post_gx_mcga_workspace_->generation
+        && checkpoint.game_segment == post_gx_mcga_workspace_->game_segment
+        && checkpoint.driver_segment == post_gx_mcga_workspace_->driver_segment
+        && checkpoint.returned_ax == 0x100;
+    if ((!mcga_game_draw && state_ != MillenniumDosNativeProcessState::startup_post_gx_changed_video_returned)
         || !post_gx_changed_video_return_
         || checkpoint.generation != post_gx_changed_video_return_->generation
         || checkpoint.game_segment != post_gx_changed_video_return_->game_segment
         || checkpoint.driver_segment != post_gx_changed_video_return_->driver_segment
         || !checkpoint.eon_owned || checkpoint.original_interrupt_observed
-        || !((checkpoint.returned_ax == 0x34 && checkpoint.next_address == 0xd52b && !checkpoint.driver_boundary)
+        || !(((checkpoint.returned_ax == 0x34 || mcga_game_draw) && checkpoint.next_address == 0xd52b && !checkpoint.driver_boundary)
             || (checkpoint.returned_ax == 0 && checkpoint.next_address == 0xb67 && checkpoint.driver_boundary == 0xb67)))
         throw std::runtime_error("Rejected detached post-GX final video return");
     post_gx_final_video_return_ = checkpoint;

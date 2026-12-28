@@ -200,6 +200,16 @@ int main(const int argc, char** argv) {
         catch (const std::runtime_error&) { no_tick = true; }
         require(no_tick && !dac_policy.index);
         const auto dac_return = resume_millennium_dos_post_gx_mcga_empty_dac(dac, dac_policy, 1);
+        require(apply_millennium_dos_post_gx_mcga_zero_dac(dac_return, mcga_memory, dac_policy));
+        require(dac_policy.black_entries[static_cast<std::uint8_t>(stage.bx)]);
+        auto corrupted_palette = mcga_memory;
+        NativeRuntimeEffectBatch corrupt_palette{"mcga-palette-corruption",true,{{1,
+            {NativeRuntimeAddressSpace::dos_segmented,workspace.segment,
+                static_cast<std::uint16_t>(stage.workspace_sp+stage.aligned_length)},
+            MemoryTransferElementWidth::byte,NativeRuntimeByteOrder::little_endian,1}}};
+        require(corrupted_palette.apply(corrupt_palette).accepted);
+        auto rejected_palette=dac_policy;
+        require(!apply_millennium_dos_post_gx_mcga_zero_dac(dac_return,corrupted_palette,rejected_palette));
         require(dac_return.next_address == 0xc82 && dac_policy.index == (stage.bx & 0xffU)
             && dac_policy.last_retrace_tick == 1);
         const auto handler_return = return_millennium_dos_post_gx_mcga_handler(mcga, dac_return, mcga_memory);
@@ -242,12 +252,16 @@ int main(const int argc, char** argv) {
         require(!scheduled.retrace(dac.generation, 0));
         require(resume_millennium_dos_post_gx_mcga_empty_dac(dac, scheduled, 2).next_address == 0xc82);
         require(!scheduled.retrace(dac.generation, 2));
+        require(select_millennium_dos_post_gx_mcga_dac_index(dac, scheduled));
+        require(!select_millennium_dos_post_gx_mcga_dac_index(dac, scheduled));
+        require(!scheduled.retrace(dac.generation, 2));
+        require(resume_millennium_dos_post_gx_mcga_empty_dac(dac, scheduled, 3).next_address == 0xc82);
         auto stale = dac;
         ++stale.generation;
         bool stale_rejected = false;
         try { (void)resume_millennium_dos_post_gx_mcga_empty_dac(stale, scheduled, 3); }
         catch (const std::runtime_error&) { stale_rejected = true; }
-        require(stale_rejected && scheduled.last_retrace_tick == 2);
+        require(stale_rejected && scheduled.last_retrace_tick == 3);
         auto nonzero_bh = cleared;
         nonzero_bh.bx = static_cast<std::uint16_t>((nonzero_bh.bx & 0xffU) | 0x1000U);
         auto conditional_memory = mcga_memory;

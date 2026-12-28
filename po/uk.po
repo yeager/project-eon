@@ -1293,3 +1293,9 @@ msgstr "Обладнання"
 
 msgid "All Done"
 msgstr "Усе готово"
+
+msgid "Shuttle Chassis"
+msgstr "Шасі шатла"
+
+msgid "Shuttle Drive Unit"
+msgstr "Двигунний блок шатла"

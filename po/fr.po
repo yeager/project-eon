@@ -1267,3 +1267,9 @@ msgstr "Équipement"
 
 msgid "All Done"
 msgstr "Tout est prêt"
+
+msgid "Shuttle Chassis"
+msgstr "Châssis de navette"
+
+msgid "Shuttle Drive Unit"
+msgstr "Unité de propulsion de navette"

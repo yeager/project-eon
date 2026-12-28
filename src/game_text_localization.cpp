@@ -1091,6 +1091,30 @@ constexpr std::array definitions{
     GameTextDefinition{Game::deuteros, Platform::amiga,
         "deuteros.amiga.research.chart.any-factory-german", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x166fc, 16,
         "von jeder Fabrik", "by any factory", "de"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.research.shuttle-chassis", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x77b2f, 6,
+        "Shuttle Chassis", "Shuttle Chassis"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.research.shuttle-drive-unit", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x77b36, 13,
+        "Shuttle Drive Unit", "Shuttle Drive Unit"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.research.shuttle-chassis-german", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x16378, 15,
+        "Schiffs-Chassis", "Shuttle Chassis", "de"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.research.shuttle-drive-unit-german", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x16388, 25,
+        "Schiffs-Triebwerkseinheit", "Shuttle Drive Unit", "de"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.research.completed-shuttle-chassis", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x787a0, 9,
+        "S Chassis", "Shuttle Chassis"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.research.completed-shuttle-drive-unit", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x787aa, 7,
+        "S Drive", "Shuttle Drive Unit"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.research.completed-shuttle-chassis-german", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x170fa, 9,
+        "Chassis S", "Shuttle Chassis", "de"},
+    GameTextDefinition{Game::deuteros, Platform::amiga,
+        "deuteros.amiga.research.completed-shuttle-drive-unit-german", "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).adf", "6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38", 0x17104, 11,
+        "Triebwerk S", "Shuttle Drive Unit", "de"},
 };
 
 LocalizedGameText localize_definition(const GameTextDefinition& definition,
@@ -1114,6 +1138,24 @@ LocalizedGameText localize_definition(const GameTextDefinition& definition,
 
 bool game_text_range_matches(const GameTextDefinition& definition,
     const std::span<const std::uint8_t> source_bytes) {
+    if (definition.id == "deuteros.amiga.research.shuttle-chassis"
+        || definition.id == "deuteros.amiga.research.shuttle-drive-unit") {
+        // These two original names use the title's text substitution table.
+        const bool chassis = definition.id == "deuteros.amiga.research.shuttle-chassis";
+        const std::size_t offset = chassis ? 0x77b2f : 0x77b36;
+        const std::size_t size = chassis ? 6 : 13;
+        if (definition.source_offset != offset || definition.source_size != size
+            || definition.original_text != (chassis ? "Shuttle Chassis" : "Shuttle Drive Unit")
+            || source_bytes.size() <= 0x77d70 || source_bytes[offset + size] != 0
+            || to_hex(sha256(source_bytes.subspan(offset, size))) != (chassis
+                ? "91a4eeb59b0803bad480e23e06cdd4758146ccd0606cb402028220cafca0630c"
+                : "657f83cdb8b7bfe0d694acef8c93e91abaa6982ace6ccb5defec327f24b4fee9")
+            || to_hex(sha256(source_bytes.subspan(0x77888, 8))) !=
+                "fccc3b5519512d0a9e649a5ef84f60d84779bb3a85064b27e62c6b6fbccd1d6a"
+            || (chassis && to_hex(sha256(source_bytes.subspan(0x77d69, 7))) !=
+                "687de21a9cc51a238747f752364cad4344072d37ae45a6ea3683b838828dff20")) return false;
+        return true;
+    }
     if (definition.id == "deuteros.amiga.research.status-jackson"
         || definition.id == "deuteros.amiga.research.status-straker") {
         const bool straker = definition.id == "deuteros.amiga.research.status-straker";

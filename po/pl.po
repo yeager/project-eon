@@ -1304,3 +1304,9 @@ msgstr "Wyposażenie"
 
 msgid "All Done"
 msgstr "Wszystko gotowe"
+
+msgid "Shuttle Chassis"
+msgstr "Podwozie promu"
+
+msgid "Shuttle Drive Unit"
+msgstr "Jednostka napędowa promu"

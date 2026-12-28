@@ -176,6 +176,62 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     const auto grid = host.deuteros_amiga_title_dependency_chain_checkpoint();
     if (!grid || !grid->native_research_descriptor_motion || grid->native_research_descriptor_motion->hit.cell != 6)
         throw std::runtime_error("Deuteros completed Research reentry grid unavailable");
+    // Both shuttle components are initially available. Select and advance
+    // them through the same live controls used by the player.
+    for (unsigned item : {3U, 4U}) {
+        const auto y = static_cast<std::uint16_t>(20U + (item - 1U) * 8U);
+        send(Kind::mouse_motion, 266, y);
+        auto selection = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!selection || !selection->native_research_descriptor_motion
+            || selection->native_research_descriptor_motion->hit.cell != item - 1U)
+            throw std::runtime_error("Deuteros shuttle Research grid differs");
+        send(Kind::mouse_button_down, 266, y);
+        selection = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!selection || !selection->native_research_descriptor_service
+            || !selection->native_research_descriptor_service->accepted)
+            throw std::runtime_error("Deuteros shuttle Research selection unavailable: "
+                + (selection && selection->native_research_descriptor_service
+                    ? selection->native_research_descriptor_service->error : std::string("no receipt")));
+        send(Kind::mouse_button_up, 266, y);
+        send(Kind::mouse_motion, 8, 64);
+        send(Kind::mouse_button_down, 8, 64);
+        send(Kind::mouse_button_up, 8, 64);
+        send(Kind::mouse_motion, 32, 24);
+        send(Kind::mouse_button_down, 32, 24);
+        selection = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!selection || !selection->native_callback_action_wait)
+            throw std::runtime_error("Deuteros shuttle Research Time unavailable");
+        unsigned turns = 0;
+        const auto progress_address = 0x19e56U + (item - 1U) * 0x28U;
+        for (; turns < 700 && (word_at(progress_address) >> 8U) < 100U; ++turns) {
+            for (unsigned pulse = 0; pulse < 64; ++pulse) {
+                const auto tick = host.tick_deuteros_amiga_vblank(generation);
+                if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                    throw std::runtime_error("Deuteros shuttle Research VBL: " + tick.error);
+            }
+            if ((word_at(progress_address) >> 8U) >= 100U) break;
+            send(Kind::mouse_button_up, 32, 24);
+            send(Kind::mouse_motion, 32, 24);
+            send(Kind::mouse_button_down, 32, 24);
+            send(Kind::mouse_button_up, 32, 24);
+            send(Kind::mouse_motion, 32, 24);
+            send(Kind::mouse_button_down, 32, 24);
+        }
+        if ((word_at(progress_address) >> 8U) < 100U)
+            throw std::runtime_error("Deuteros shuttle Research did not complete: " + std::to_string(item));
+        send(Kind::mouse_button_up, 32, 24);
+        for (unsigned click = 0; click < 2; ++click) {
+            send(Kind::mouse_motion, 8, 64);
+            send(Kind::mouse_button_down, 8, 64);
+            send(Kind::mouse_button_up, 8, 64);
+        }
+        send(Kind::mouse_motion, 64, 136);
+        send(Kind::mouse_button_down, 64, 136);
+        selection = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!selection || !selection->native_research_entry)
+            throw std::runtime_error("Deuteros shuttle Research reentry unavailable");
+        send(Kind::mouse_button_up, 64, 136);
+    }
 }
 
 } // namespace eon::test

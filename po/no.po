@@ -1305,3 +1305,9 @@ msgstr "Utstyr"
 
 msgid "All Done"
 msgstr "Alt ferdig"
+
+msgid "Shuttle Chassis"
+msgstr "Shuttle-chassis"
+
+msgid "Shuttle Drive Unit"
+msgstr "Fremdriftsenhet for skyttelen"

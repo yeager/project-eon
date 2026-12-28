@@ -1633,7 +1633,7 @@ if(BUILD_TESTING)
         set_tests_properties(deuteros-amiga-research-reentry-real-media PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
             SKIP_RETURN_CODE 77
-            TIMEOUT 240)
+            TIMEOUT 1200)
         add_test(NAME deuteros-amiga-production-order-real-media
             COMMAND eon-native-tests --deuteros-amiga-production-order
                 "${EON_DIRECT_DATA_DIR}")
@@ -1747,6 +1747,11 @@ if(BUILD_TESTING)
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
         set_tests_properties(millennium-dos-mcga-map-live-real-media PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_MAP_LIVE=1"
+            TIMEOUT 1200)
+        add_test(NAME millennium-dos-mcga-moon-dac-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-mcga-moon-dac-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_MOON_DAC=1"
             TIMEOUT 1200)
         add_test(NAME millennium-dos-ega-map-start-real-media
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")

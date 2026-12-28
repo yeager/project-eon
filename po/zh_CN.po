@@ -1294,3 +1294,9 @@ msgstr "设备"
 
 msgid "All Done"
 msgstr "全部完成"
+
+msgid "Shuttle Chassis"
+msgstr "穿梭机底盘"
+
+msgid "Shuttle Drive Unit"
+msgstr "穿梭机推进单元"

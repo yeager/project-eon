@@ -1267,3 +1267,9 @@ msgstr "Ausrüstung"
 
 msgid "All Done"
 msgstr "Alles erledigt"
+
+msgid "Shuttle Chassis"
+msgstr "Shuttle-Chassis"
+
+msgid "Shuttle Drive Unit"
+msgstr "Shuttle-Antriebseinheit"

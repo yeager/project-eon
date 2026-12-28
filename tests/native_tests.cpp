@@ -7461,6 +7461,53 @@ int main(int argc, char** argv) {
                 const auto busy_memory=all_release_runtime.native_runtime_memory_checkpoint();
                 assert(busy_memory && count_byte(*busy_memory,0x499b2)==0
                     && count_byte(*busy_memory,0x499b3)==0);
+                const auto command_result=all_release_runtime.drive_active_native_session(1);
+                if (!command_result.accepted())
+                    std::cerr << "Millennium Amiga palette command: " << command_result.error << '\n';
+                assert(command_result.accepted());
+                const auto command_boundary=all_release_runtime.millennium_amiga_bootstrap_relocator_checkpoint();
+                assert(command_boundary && command_boundary->state
+                    ==eon::MillenniumAmigaBootstrapRelocatorState::first_stage_palette_command_prefix_complete
+                    && command_boundary->boundary.instruction_address==0x497f6);
+                const auto command_memory=all_release_runtime.native_runtime_memory_checkpoint();
+                assert(command_memory && count_byte(*command_memory,0x49994)==0
+                    && count_byte(*command_memory,0x49b8c)==0xb2);
+                const auto control_result=all_release_runtime.drive_active_native_session(1);
+                if (!control_result.accepted())
+                    std::cerr << "Millennium Amiga palette control: " << control_result.error << '\n';
+                assert(control_result.accepted());
+                const auto control_boundary=all_release_runtime.millennium_amiga_bootstrap_relocator_checkpoint();
+                assert(control_boundary && control_boundary->state
+                    ==eon::MillenniumAmigaBootstrapRelocatorState::first_stage_palette_control_prefix_complete
+                    && control_boundary->boundary.instruction_address==0x49662);
+                const auto control_memory=all_release_runtime.native_runtime_memory_checkpoint();
+                assert(control_memory && count_byte(*control_memory,0x499ac)==0
+                    && count_byte(*control_memory,0x499ad)==4 && count_byte(*control_memory,0x499ae)==0x9b
+                    && count_byte(*control_memory,0x499af)==0x4e);
+                const auto before_next=all_release_runtime.native_runtime_memory_diagnostics();
+                const auto next_command=all_release_runtime.drive_active_native_session(1);
+                if (!next_command.accepted())
+                    std::cerr << "Millennium Amiga next palette command: " << next_command.error << '\n';
+                assert(next_command.accepted());
+                const auto next_boundary=all_release_runtime.millennium_amiga_bootstrap_relocator_checkpoint();
+                assert(next_boundary && next_boundary->state
+                    ==eon::MillenniumAmigaBootstrapRelocatorState::first_stage_palette_next_command_complete
+                    && next_boundary->boundary.instruction_address==0x497f6);
+                assert(count_byte(*control_memory,0x49b8d)==0xa1 && before_next
+                    && all_release_runtime.native_runtime_memory_diagnostics()->checksum==before_next->checksum);
+                const auto chain_result=all_release_runtime.drive_active_native_session(1);
+                if (!chain_result.accepted())
+                    std::cerr << "Millennium Amiga palette control chain: " << chain_result.error << '\n';
+                assert(chain_result.accepted());
+                const auto chain_boundary=all_release_runtime.millennium_amiga_bootstrap_relocator_checkpoint();
+                assert(chain_boundary && chain_boundary->state
+                    ==eon::MillenniumAmigaBootstrapRelocatorState::first_stage_palette_control_chain_complete
+                    && chain_boundary->boundary.instruction_address==0x498b8);
+                const auto chain_memory=all_release_runtime.native_runtime_memory_checkpoint();
+                assert(chain_memory && count_byte(*chain_memory,0x499b0)==0
+                    && count_byte(*chain_memory,0x499b1)==60 && count_byte(*chain_memory,0x499b6)==0
+                    && count_byte(*chain_memory,0x499b7)==4 && count_byte(*chain_memory,0x499b8)==0x9f
+                    && count_byte(*chain_memory,0x499b9)==0xb1 && count_byte(*chain_memory,0x499be)==6);
                 assert(!all_release_runtime.drive_active_native_session(1).accepted());
                 }
             }else{
@@ -7999,7 +8046,7 @@ int main(int argc, char** argv) {
             assert(opening_presentation->rgba_frame->size()
                 == static_cast<std::size_t>(eon::DeuterosAmigaFrame::width)
                     * eon::DeuterosAmigaFrame::height * 4U);
-            if (opening_presentation->admitted_game_text.size() != 107)
+            if (opening_presentation->admitted_game_text.size() != 115)
                 throw std::runtime_error("Deuteros opening text count: "
                     + std::to_string(opening_presentation->admitted_game_text.size()));
             for (const auto key : {"deuteros.amiga.title.training-english",
@@ -8031,6 +8078,14 @@ int main(int argc, char** argv) {
                      "deuteros.amiga.research.cost.copper",
                      "deuteros.amiga.research.cost.copper-german",
                      "deuteros.amiga.research.item-analysis-german",
+                     "deuteros.amiga.research.shuttle-chassis",
+                     "deuteros.amiga.research.shuttle-drive-unit",
+                     "deuteros.amiga.research.shuttle-chassis-german",
+                     "deuteros.amiga.research.shuttle-drive-unit-german",
+                     "deuteros.amiga.research.completed-shuttle-chassis",
+                     "deuteros.amiga.research.completed-shuttle-drive-unit",
+                     "deuteros.amiga.research.completed-shuttle-chassis-german",
+                     "deuteros.amiga.research.completed-shuttle-drive-unit-german",
                      "deuteros.amiga.research.hydrogen-methanol-fuel-german",
                      "deuteros.amiga.research.orbital-factory-section-german"})
                 assert(std::ranges::count_if(opening_presentation->admitted_game_text,
@@ -8112,7 +8167,7 @@ int main(int argc, char** argv) {
                 && title_boundary->local_prefix_executed
                 && title_boundary->graphics_setup_palette.size() == 20
                 && title_boundary->alternate_renderer_trace
-                && title_boundary->admitted_game_text.size() == 107);
+                && title_boundary->admitted_game_text.size() == 115);
             const auto title_prompt=eon::localize_admitted_game_text_by_id(
                 eon::Game::deuteros,eon::Platform::amiga,
                 title_boundary->admitted_game_text,
@@ -21671,11 +21726,11 @@ int main(int argc, char** argv) {
         catch(const std::runtime_error&){refused_invalid_planes=true;}
         assert(refused_invalid_planes);
     }
-    assert(live_opening.admitted_game_text().size() == 107);
+    assert(live_opening.admitted_game_text().size() == 115);
     const auto localized_deuteros_prompts = eon::localize_admitted_game_text_table(
         eon::Game::deuteros, eon::Platform::amiga,
         live_opening.admitted_game_text(), "sv", eon::Translator::from_language("sv"));
-    assert(localized_deuteros_prompts.size() == 107);
+    assert(localized_deuteros_prompts.size() == 115);
     const auto deuteros_prompt = [&](const std::string_view id) -> const eon::LocalizedGameText& {
         const auto found = std::ranges::find(localized_deuteros_prompts, id,
             &eon::LocalizedGameText::id);

@@ -1267,3 +1267,9 @@ msgstr "Equipo"
 
 msgid "All Done"
 msgstr "Todo listo"
+
+msgid "Shuttle Chassis"
+msgstr "Chasis del transbordador"
+
+msgid "Shuttle Drive Unit"
+msgstr "Unidad de propulsión del transbordador"
