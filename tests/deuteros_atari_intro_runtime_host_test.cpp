@@ -426,6 +426,33 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(modal.observe_deuteros_atari_mouse_position(320,96));
         assert(tick()->stop_before_address==0x17236);
         assert(tick()->stop_before_address==0x1722a);
+        // Reopening Advance Time retains the world and resumes production.
+        assert(modal.observe_deuteros_atari_mouse_position(0,16));
+        const auto second_hover=tick();
+        assert(second_hover && second_hover->sidebar_text
+            && second_hover->sidebar_text->id.starts_with("deuteros.atari.sidebar.advance-time-"));
+        assert(tick()->stop_before_address==0x1722a);
+        assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+        const auto reopened=tick();
+        assert(reopened && reopened->stop_before_address==0x1c10c);
+        auto second_step=reopened;
+        for (unsigned i=0;i<15;++i) {
+            second_step=tick();
+            assert(second_step && second_step->stop_before_address==0x1c10c);
+        }
+        assert(second_step->presentation_revision>reopened->presentation_revision
+            && second_step->frame.rgba!=reopened->frame.rgba);
+        assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+        assert(tick()->stop_before_address==0x1c110);
+        assert(modal.observe_deuteros_atari_mouse_position(400,96));
+        assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+        assert(tick()->stop_before_address==0x1c12a);
+        assert(tick()->stop_before_address==0x18342);
+        assert(tick()->stop_before_address==0x1a4f8);
+        assert(tick()->stop_before_address==0x16e78);
+        assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+        assert(tick()->stop_before_address==0x17236);
+        assert(tick()->stop_before_address==0x1722a);
         assert(modal.observe_deuteros_atari_mouse_position(20,96));
         const auto production_hover=tick();
         assert(production_hover && production_hover->sidebar_text

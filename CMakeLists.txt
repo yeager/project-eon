@@ -2708,6 +2708,18 @@ if(BUILD_TESTING)
         target_link_libraries(eon-millennium-amiga-long-graphics-repeat-test PRIVATE ZLIB::ZLIB)
         add_test(NAME millennium-amiga-long-graphics-repeat-real-media
             COMMAND eon-millennium-amiga-long-graphics-repeat-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-deuteros-shuttle-record-test tests/shuttle_record_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp
+            src/engine/native_runtime_memory.cpp)
+        target_include_directories(eon-deuteros-shuttle-record-test PRIVATE src)
+        target_link_libraries(eon-deuteros-shuttle-record-test PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-deuteros-shuttle-record-test PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(eon-deuteros-shuttle-record-test PRIVATE -UNDEBUG)
+        endif()
+        add_test(NAME deuteros-amiga-shuttle-record-real-media
+            COMMAND eon-deuteros-shuttle-record-test "${EON_REAL_DATA_DIR}")
         add_executable(eon-millennium-amiga-graphics-decoder-test
             tests/millennium_amiga_graphics_unpack_decoder_test.cpp
             src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)

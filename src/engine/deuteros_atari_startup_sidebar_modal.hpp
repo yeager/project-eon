@@ -492,8 +492,13 @@ public:
         // only when the ownership map has no value for the corresponding word.
         constexpr const char* zero4="df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119";
         constexpr const char* zero2="96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7";
+        // The first status visit starts with an empty descriptor. A later
+        // visit retains the descriptor written by this same source routine.
         for (const auto a:{0x13e88U,0x13e8cU,0x11d48U})
-            if ((!next.read(a,4) && !admit(a,4,zero4)) || !value(next,a,4,0)) return std::nullopt;
+            if (!next.read(a,4) && !admit(a,4,zero4)) return std::nullopt;
+        const bool empty=value(next,0x13e88,4,0) && value(next,0x13e8c,4,0);
+        const bool previous=value(next,0x13e88,4,0x80000000U) && value(next,0x13e8c,4,0xf1);
+        if ((!empty && !previous) || !value(next,0x11d48,4,0)) return std::nullopt;
         if ((!next.read(0x11d1a,2) && !admit(0x11d1a,2,zero2))
             || !value(next,0x11d1a,2,0)) return std::nullopt;
         constexpr std::uint32_t status[]={0x150fa,0x151d3,0x151dd};

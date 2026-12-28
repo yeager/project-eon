@@ -284,7 +284,7 @@ for lang in range(3):
     assert hashlib.sha256(tile).hexdigest()=="a5d3c8ce976f25a2eb4d4324a28963d6b59c5490959b3f0ceea6dd6f861c364f"
     stop[0]=4; trace.clear()
     c.emu_start(0x18342,0x90000,count=100000)
-    assert c.reg_read(UC_M68K_REG_PC)==0x1a4f8
+    assert c.reg_read(UC_M68K_REG_PC)==0x1a4f8, hex(c.reg_read(UC_M68K_REG_PC))
     assert (get(0x17fc2,2),get(0x17fc8,2),get(0x17fce,2))==(74,96,1)
     assert (get(0x17fe4,1),get(0x17fe6,2),get(0x17fd0,2))==(255,2,50)
     stop[0]=5; trace.clear()
@@ -303,4 +303,36 @@ for lang in range(3):
     assert len(writes)==960
     assert hashlib.sha256(bytes(c.mem_read(a,1)[0] for a in sorted(writes))).hexdigest()==(
         "3dc463a76fc170607c07b104c3cb531362ce7d6e10c1a34e0c0f370aeae08ce8")
+    # A second Advance Time entry retains the simulation phase. The
+    # foreground dispatches through the same action after status release.
+    stop[0]=0
+    put(0x17fc2,0,2); put(0x17fc8,16,2)
+    call()
+    assert get(0x1a402,2)==1 and get(0x1a3f6,4)==26
+    put(0x17fce,1,2); stop[0]=1
+    call()
+    assert c.reg_read(UC_M68K_REG_PC)==0x1c110
+    assert get(0x18888,2)==1 and get(0x1884a,2)==60
+    modal_sp=c.reg_read(UC_M68K_REG_A7)
+    stop[0]=0
+    c.reg_write(UC_M68K_REG_A7,0x8fffc)
+    for _ in range(15):
+        vbl_timer()
+    stop[0]=0
+    c.reg_write(UC_M68K_REG_A7,0x8fffc); put(0x8fffc,0x90000,4)
+    c.emu_start(0x1be1a,0x90000,count=1000000)
+    assert c.reg_read(UC_M68K_REG_PC)==0x90000
+    assert get(0x13f30,1)==1 and get(0x1885d,1)==0
+    stop[0]=2; put(0x17fce,1,2)
+    c.reg_write(UC_M68K_REG_A7,modal_sp)
+    c.emu_start(0x1c110,0x90000,count=100000)
+    assert c.reg_read(UC_M68K_REG_PC)==0x1c12a
+    stop[0]=3; put(0x17fc2,400,2); put(0x17fc8,96,2)
+    c.emu_start(0x1c12a,0x90000,count=100000)
+    stop[0]=4; c.emu_start(0x18342,0x90000,count=100000)
+    assert c.reg_read(UC_M68K_REG_PC)==0x1a4f8, hex(c.reg_read(UC_M68K_REG_PC))
+    assert get(0x13e88,4)==0x80000000 and get(0x13e8c,4)==0xf1
+    stop[0]=5; c.emu_start(0x1a4f8,0x90000,count=1000000)
+    assert c.reg_read(UC_M68K_REG_PC)==0x16e78
+    assert get(0x13e88,4)==0x80000000 and get(0x13e8c,4)==0xf1
     print("Verified sidebar modal for language",lang+1)

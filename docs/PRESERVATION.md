@@ -22653,3 +22653,26 @@ independent CPU test verifies a held button, 240 cursor bytes and the
 The source then reaches $17230 and the unchanged Production hover
 selects action 13. The host test also moves to Advance Time and presses
 it after the release. Other source branches remain bounded.
+
+### Deuteros Amiga shuttle record prefix
+
+The new-shuttle panel return at $3021a reads the word at the selected
+record's $16 offset. The owned code range $3021a–$30257 has SHA-256
+`7dbf864fa1a420cf8d019292b9eb36d53ad41482353517fe66dad08f26d74739`.
+The table bytes at $20a74 have SHA-256
+`7cb4a1b134a783150584ac8d63f30c1893df6332b70cd77626d9551898d539df`.
+The bounded native prefix advances A2 by one $18-byte record, sets A1
+to $20a78 and reaches $3023c if either high bit is set, or $30252
+otherwise. The next drawing call and subsequent record processing
+remain separate boundaries. The CPU verifier
+`tools/verify_shuttle_record.py` checks both branches against the
+original instructions with five input words.
+
+The Atari Advance Time return can be followed by another Advance Time
+entry and another Earth status visit. The source verifier exercises the
+second $1c0d0 entry, 15 VBLs and $1be1a, then the $1c12a/$1a4f8
+return. The existing $18bfc source window ($e4 bytes, SHA-256
+e12aca96891e0b38379be5d61b52d272b081e6e53f0d6c8e024fc3e4e6575df1)
+retains the prior Earth descriptor $80000000/$f1 at $13e88/$13e8c.
+The projection admits that exact descriptor or the cold zero pair.
+Other descriptor states remain outside this path.
