@@ -29,6 +29,7 @@
 #include "engine/millennium_dos_target_confirmation.hpp"
 #include "engine/millennium_dos_home_order_redraw.hpp"
 #include "engine/millennium_dos_home_order_slot.hpp"
+#include "engine/millennium_dos_home_order_existing_redraw.hpp"
 #include "engine/millennium_dos_home_order_text_presentation.hpp"
 #include "engine/millennium_dos_home_order_object.hpp"
 #include "engine/millennium_dos_home_order_status.hpp"
@@ -16653,12 +16654,34 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             auto applied = memory.apply(order.effects);
                             if (!applied.accepted) { result.error = applied.error; return result; }
                             auto next = order.checkpoint;
+                            std::optional<MillenniumDosHomeOrderCallerFrame> caller_frame;
                             if (next.next_instruction == 0xb22e && next.next_target == 0x894a) {
                                 const auto slot = probe_millennium_dos_home_order_slot(*game, memory, next);
                                 if (!slot.accepted) { result.error = slot.error; return result; }
                                 next = slot.checkpoint;
+                                if (next.next_instruction == 0xb23b) {
+                                    const auto init = initialize_millennium_dos_home_order_slot(*game, memory, next);
+                                    if (!init.accepted) { result.error = init.error; return result; }
+                                    applied = memory.apply(init.effects);
+                                    if (!applied.accepted) { result.error = applied.error; return result; }
+                                    const auto pool_lo = memory.read_dos_owned_byte(next.game_segment, 0x114);
+                                    const auto pool_hi = memory.read_dos_owned_byte(next.game_segment, 0x115);
+                                    const auto pool = static_cast<std::uint16_t>(pool_lo && pool_hi ?
+                                        (*pool_lo | (static_cast<unsigned>(*pool_hi) << 8U)) : 0U);
+                                    if (!pool) { result.error = "Existing home order lacks pool"; return result; }
+                                    if (memory.read_dos_owned_byte(pool, init.checkpoint.si) == 6) {
+                                        caller_frame = MillenniumDosHomeOrderCallerFrame::begin_existing(
+                                            *game, memory, init.checkpoint);
+                                        if (!caller_frame) { result.error = "Existing home call frame detached"; return result; }
+                                    }
+                                    const auto redraw = begin_millennium_dos_existing_home_order_redraw(
+                                        *game, memory, init.checkpoint);
+                                    if (!redraw.accepted) { result.error = redraw.error; return result; }
+                                    applied = memory.apply(redraw.effects);
+                                    if (!applied.accepted) { result.error = applied.error; return result; }
+                                    next = redraw.checkpoint;
+                                }
                             }
-                            std::optional<MillenniumDosHomeOrderCallerFrame> caller_frame;
                             if (next.next_instruction == 0xb269) {
                                 const auto redraw = begin_millennium_dos_home_order_redraw(*game, memory, order);
                                 if (!redraw.accepted) { result.error = redraw.error; return result; }

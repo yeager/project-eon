@@ -47,7 +47,10 @@ bool is_millennium_dos_home_order_text_transition(
     };
     if (prior.next_instruction == 0x76e8 && prior.next_target == 0xb145 && prior.cx == 0xb145)
         if (no_stream(prior) && no_stream(next) && next.map_navigation
-            && ((next.next_instruction == 0xb23b && !next.next_target)
+            && ((next.next_instruction == 0xaebd && next.next_target == 0x0666
+                    && next.ax == 0x3b && object(next.si) && (next.cx >> 8U) == 0x0e
+                    && (next.cx & 0xffU) >= 8 && (next.cx & 0xffU) < 46)
+                || (next.next_instruction == 0xb23b && !next.next_target)
                 || (next.next_instruction == 0xb234 && next.next_target == 0xae25 && next.ax == 0x10b)))
             return true;
     if (prior.next_instruction == 0x76e8 && prior.next_target == 0xb145 && prior.cx == 0xb145)

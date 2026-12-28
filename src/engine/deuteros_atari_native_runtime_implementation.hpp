@@ -88,6 +88,7 @@ struct DeuterosAtariNativeRuntime::State {
     std::optional<std::pair<std::uint16_t,std::uint16_t>> startup_mouse_position;
     std::optional<bool> startup_mouse_left;
     std::pair<bool,bool> startup_status_buttons{true,false};
+    bool startup_production_wait=false;
     AtariStartupSetpaletteService startup_setpalette;
     std::array<std::uint16_t, 16> startup_display_palette{};
     std::vector<AdmittedGameText> menu_tokens;
@@ -521,6 +522,8 @@ bool DeuterosAtariNativeRuntime::advance() {
                 const auto action=next.read(0x1a3f6,4);
                 if (action && (*action)[3]==13) {
                     if (!AtariStartupSidebarModalProjection::dispatch_production(next)) return false;
+                    state_->startup_production_wait=true;
+                    state_->startup_status_buttons={true,false};
                     state_->startup_mouse_position.reset();
                     state_->startup_mouse_left.reset();
                     snapshot_->sidebar_text.reset();
@@ -590,6 +593,8 @@ bool DeuterosAtariNativeRuntime::advance() {
                 || !AtariStartupProductionGraphicsProjection::project_prefix(next)) return false;
             state_->reload_ram=std::move(next);
             snapshot_->stop_before_address=0x1cdd2;
+            // Setpalette retains the table until the next 50 Hz VBL.
+            state_->next_tick=now+std::chrono::milliseconds(20);
             return true;
         }
         if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
@@ -644,6 +649,32 @@ bool DeuterosAtariNativeRuntime::advance() {
             return true;
         }
         if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && snapshot_->stop_before_address==0x1a552) {
+            if (!state_->menu_machine || snapshot_->presentation_revision==UINT64_MAX) return false;
+            const auto selection=state_->menu_machine->selection_25d8;
+            if (selection<1 || selection>3) return false;
+            constexpr const char* ids[]={"deuteros.atari.production.none-en",
+                "deuteros.atari.production.none-fr","deuteros.atari.production.none-de"};
+            const auto token=std::find_if(state_->menu_tokens.begin(),state_->menu_tokens.end(),
+                [&](const auto& t){return t.id==ids[selection-1];});
+            const auto palette=AtariStartupProductionGraphicsProjection::display_palette(*state_->reload_ram);
+            const auto screen=state_->reload_ram->read(0x71100,32000);
+            if (token==state_->menu_tokens.end() || !palette || !screen) return false;
+            auto frame=decode_atari_st_colour_frame(AtariStColourMode::low,*screen,*palette);
+            if (!frame) return false;
+            snapshot_->frame=std::move(*frame);
+            if (std::none_of(snapshot_->menu_text.begin(),snapshot_->menu_text.end(),
+                    [&](const auto& t){return t.id==token->id;})) {
+                snapshot_->menu_labels.push_back({token->id,248,156,selection==1 ? 64U : 40U,8});
+                snapshot_->menu_text.push_back(*token);
+            }
+            ++snapshot_->presentation_revision;
+            state_->startup_display_palette=*palette;
+            snapshot_->stop_before_address=0x16e78;
+            state_->next_tick=now+std::chrono::milliseconds(20);
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
             && state_->reload_ram && snapshot_->stop_before_address==0x1a4f8) {
             if (!state_->menu_machine || snapshot_->presentation_revision==UINT64_MAX) return false;
             const auto selection=state_->menu_machine->selection_25d8;
@@ -683,6 +714,31 @@ bool DeuterosAtariNativeRuntime::advance() {
         if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
             && state_->reload_ram && snapshot_->stop_before_address==0x16e78) {
             auto next=*state_->reload_ram;
+            if (state_->startup_production_wait) {
+                if (state_->startup_mouse_position) {
+                    const auto [x,y]=*state_->startup_mouse_position;
+                    if (!AtariStartupSidebarModalProjection::position(next,x,y)) return false;
+                }
+                const auto [left,right]=state_->startup_status_buttons;
+                if (!AtariStartupProductionGraphicsProjection::wait_input(next,left,right)) return false;
+                if (!left && !right) {
+                    if (!AtariStartupProductionGraphicsProjection::project_wait_release(next)
+                        || snapshot_->presentation_revision==UINT64_MAX) return false;
+                    const auto screen=next.read(0x71100,32000);
+                    if (!screen) return false;
+                    auto frame=decode_atari_st_colour_frame(
+                        AtariStColourMode::low,*screen,state_->startup_display_palette);
+                    if (!frame) return false;
+                    snapshot_->frame=std::move(*frame);
+                    ++snapshot_->presentation_revision;
+                    snapshot_->stop_before_address=0x17230;
+                    state_->startup_production_wait=false;
+                }
+                state_->startup_mouse_position.reset();
+                state_->reload_ram=std::move(next);
+                state_->next_tick=now+std::chrono::milliseconds(20);
+                return true;
+            }
             if (!AtariStartupMapToCursorProjection::project_foreground_clock_tick(next)) return false;
             const auto [left,right]=state_->startup_status_buttons;
             if (!left && !right) {
@@ -700,6 +756,14 @@ bool DeuterosAtariNativeRuntime::advance() {
             }
             state_->reload_ram=std::move(next);
             state_->next_tick=now+std::chrono::milliseconds(20);
+            return true;
+        }
+        if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
+            && state_->reload_ram && snapshot_->stop_before_address==0x17230) {
+            auto next=*state_->reload_ram;
+            if (!AtariStartupProductionGraphicsProjection::project_after_wait(next)) return false;
+            state_->reload_ram=std::move(next);
+            snapshot_->stop_before_address=0x1722a;
             return true;
         }
         if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
@@ -1244,6 +1308,10 @@ bool DeuterosAtariNativeRuntime::advance() {
 bool DeuterosAtariNativeRuntime::observe_mouse_buttons(const bool left, const bool right) {
     if (!snapshot_) return false;
     if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary) {
+        if (state_ && state_->startup_production_wait) {
+            state_->startup_status_buttons={left,right};
+            return true;
+        }
         if (state_ && snapshot_->stop_before_address==0x16e78) {
             state_->startup_status_buttons={left,right};
             return true;
@@ -1266,6 +1334,11 @@ bool DeuterosAtariNativeRuntime::observe_mouse_position(std::uint16_t x,std::uin
     if (!state_ || !snapshot_ || snapshot_->menu_phase!=DeuterosAtariMenuPhase::source_boundary
         || (x&1U)) return false;
     const auto pc=snapshot_->stop_before_address;
+    if (state_->startup_production_wait) {
+        if (!AtariStartupMapToCursorProjection::foreground_position_supported(x,y)) return false;
+        state_->startup_mouse_position=std::pair{x,y};
+        return true;
+    }
     const bool modal=pc==0x1c10c || pc==0x1c110;
     if (modal ? (x>638 || y<7 || y>191)
         : ((pc!=0x1722a && pc!=0x17236)

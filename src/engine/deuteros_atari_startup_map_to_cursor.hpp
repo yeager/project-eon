@@ -128,7 +128,11 @@ public:
             || !admit(0x1a6f6,0x4a,"273c97855ebc3116e2df45f965e925890bfd48b12e6e97604f60d56644953589")
             || !admit(0x1a740,0x1e,"900faee3abc871f1e1771349ef9f2141679c31f6b86728266863556dc2f278e1")
             || !admit(0x1a664,0xe,"a5e53ac3d22385c0cc25d4b90907d51d6e5c5b8b84f42f41a767d68f06414ecd")
-            || !admit(0x1a416,4,"df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119")
+            || ((!next.read(0x1a416,4)
+                    && !admit(0x1a416,4,"df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"))
+                || (next.long_at(0x1a416)!=0
+                    && !(next.long_at(0x1a416)==0x197c0 && next.read(0x1d208,2)
+                        && next.word(0x1d208)==13)))
             || !next.read(0x2a49a,2)
             || !admit(0x1bfc0,0x10,"ced5157946c51607c1b1c0999ee0b064d760398dd5ae57622a2619cf61e09c71")
             || !admit(0x1ad26,0x14,"e7a73f7b446927b8a0e57a6411bf203f60177764380d68719f046aa109bc1be1")

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/millennium_dos_home_order_eta_tail.hpp"
+#include "engine/millennium_dos_home_order_existing_redraw.hpp"
 
 namespace eon {
 
@@ -8,6 +9,22 @@ namespace eon {
 // the original SS:SP is unknown and is never synthesized.
 class MillenniumDosHomeOrderCallerFrame final {
 public:
+    [[nodiscard]] static std::optional<MillenniumDosHomeOrderCallerFrame> begin_existing(
+        std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
+        const MillenniumDosPostGxSequenceCheckpoint& prior) {
+        if (!begin_millennium_dos_existing_home_order_redraw(game, memory, prior).accepted)
+            return std::nullopt;
+        const auto lo = memory.read_dos_owned_byte(prior.game_segment, 0x114);
+        const auto hi = memory.read_dos_owned_byte(prior.game_segment, 0x115);
+        if (!lo || !hi) return std::nullopt;
+        const auto pool = static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
+        if (!pool || memory.read_dos_owned_byte(pool, prior.si) != 6) return std::nullopt;
+        const auto displacement = static_cast<std::uint16_t>(game[0xb26cU - 0x100U]
+            | (static_cast<unsigned>(game[0xb26dU - 0x100U]) << 8U));
+        if (game[0xb26bU - 0x100U] != 0xe8
+            || static_cast<std::uint16_t>(0xb26eU + displacement) != 0xae89) return std::nullopt;
+        return MillenniumDosHomeOrderCallerFrame(prior.generation, prior.game_segment, prior.si);
+    }
     [[nodiscard]] static std::optional<MillenniumDosHomeOrderCallerFrame> begin(
         std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
         const MillenniumDosCommandHomeOrder& order) {
@@ -81,7 +98,8 @@ finish_millennium_dos_home_order_return(std::span<const std::uint8_t> game,
     if (word(cs, 0x112) != 4 || !pool || !*pool || !bank_segment || !*bank_segment
         || word(cs, 0xda2a) != frame.object() || byte(*pool, frame.object()) != 6
         || word(*pool, frame.object() + 0x10U) != 45 || word(*pool, frame.object() + 0x12U) != 0
-        || word(*pool, frame.object() + 0x1aU) != 14 || byte(cs, 0x05c8) != 0
+        || (word(*pool, frame.object() + 0x1aU) != 14
+            && word(*pool, frame.object() + 0x1aU) != 8) || byte(cs, 0x05c8) != 0
         || byte(cs, 0x06db) != 0) return out;
     std::uint16_t final_ax = 0;
     if (vga.current_mode == 0x0e && driver.size() == 2040) {

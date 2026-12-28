@@ -22583,8 +22583,12 @@ and 69ec8fcffcbaf82e7a050f5b439d529871860dcdaaf9e35e76726ad48d42183a.
 The live new-shuttle record has flags $17 at offset 5, so it draws $2e
 and skips $2f. The original CPU restores A0 to the selected record
 at $301b0. The return at $301b2 tests bits $0c of its byte at offset 3
-and selects $301c0 or $301fc. The live test checks the first display
-rectangle, the unchanged second rectangle and the shared dimensions.
+and selects $301c0 or $301fc. For the new record, the low bits then
+select $3021a with D1=0, D3.w=$8100 and D7=0. The source window
+$301fc/$1e hashes to
+0210986b0c713fc9fe3b90cbf8a4a20849d795c54d78e8c5de0613d085d0bc52.
+The live test checks the first display rectangle, the unchanged second
+rectangle and the shared dimensions.
 Drawing after this branch remains unverified. The SpaceDock order
 command remains a separate unverified path.
 The independent `tools/verify_deuteros_amiga_shuttle_panel.py` test runs
@@ -22625,10 +22629,27 @@ returns to $b22e without the nonzero condition and reaches the $10b
 message request at $b234. The source checks include the caller, helper
 and lookup routine, and the search reads only owned memory.
 
-The Eon implementation stops at $b23b or the message call at $b234.
-It does not initialize the selected slot, execute the message service,
-or establish a completed home order. Full and free slot cases and a
+The Eon implementation now initializes the selected slot at $b23b and
+reaches the shared redraw service at $b26b/$ae89. The initialized
+type-six object retains its slot offset, count and status. The redraw
+caller frame is admitted separately from the new-object path.
+The full-table branch stops at the message call at $b234. A completed
+interactive home order remains unverified. Full and free slot cases and a
 detached request are covered by the focused source test.
 The independent `tools/verify_millennium_dos_home_order_slot.py`
 verifier executes the original x86 call and helper for all eight starting
 offsets and each free-slot position, including a full table.
+The separate `tools/verify_millennium_dos_home_order_initialization.py`
+checks the selected slot and object writes against the original x86
+instructions using a test stack and owned record.
+
+The completed Production frame is presented after the requested palette
+is delivered at VBL. The None label uses the existing language keys.
+$16e78 waits until both mouse buttons are up. The $1858e return draws
+the cursor through $18696 and clears the right-button latch. The
+independent CPU test verifies a held button, 240 cursor bytes and the
+256-byte saved rectangle. Its screen SHA-256 is
+8687905caa15c660e98826d0120592279ef3c267129ba7c43e61850ed145212d.
+The source then reaches $17230 and the unchanged Production hover
+selects action 13. The host test also moves to Advance Time and presses
+it after the release. Other source branches remain bounded.

@@ -602,9 +602,8 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         send(Kind::mouse_button_down, 24, 128);
         const auto selected = heap_deuteros_amiga_checkpoint(host);
         if (!selected || !selected->native_earth_city_click
-            || selected->native_earth_city_click->dispatch.stop_before_address
-                != (((word_at(0x1a376U + 0x18U * (word_at(0x19e08) & 0xffU) + 2U) & 12U) != 0)
-                    ? 0x301c0U : 0x301fcU)
+            || selected->native_earth_city_click->dispatch.stop_before_address != 0x3021a
+            || (word_at(0x1a378) & 0xffU) != 1
             || !selected->native_graphics_compatibility
             || (word_at(0x1be86) >> 8U) != 2 || word_at(0x19d32) != 0xa376
             || word_at(0x3f77e) != 2 || (word_at(0x3f7be) & 3U) != 3U)

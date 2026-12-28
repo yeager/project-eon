@@ -1,5 +1,6 @@
 #include "engine/millennium_dos_home_order_return.hpp"
 #include "engine/millennium_dos_home_order_slot.hpp"
+#include "engine/millennium_dos_home_order_existing_redraw.hpp"
 #include "data/zip_archive.hpp"
 
 #include <cassert>
@@ -87,6 +88,22 @@ int main(int argc, char** argv) {
             assert(probe_memory.apply(setup).accepted);
             const auto free = probe_millennium_dos_home_order_slot(*game, probe_memory, request);
             assert(free.accepted && free.checkpoint.next_instruction == 0xb23b && free.checkpoint.ax == 8);
+            setup = {"home-slot-object", true, {}};
+            word(cs, 0x112, 4); word(cs, 0x114, pool); word(cs, 0xda2a, 4);
+            put(pool, 4, 6); put(pool, 4 + 0x0e, 14);
+            word(pool, 4 + 0x1a, 6); put(pool, 4 + 0x4c, 1);
+            word(pool, 4 + 0x1c, 0x1234); put(cs, 0xda39, 0);
+            assert(probe_memory.apply(setup).accepted);
+            const auto init = initialize_millennium_dos_home_order_slot(*game, probe_memory, free.checkpoint);
+            assert(init.accepted && init.checkpoint.next_target == 0xae89);
+            assert(probe_memory.apply(init.effects).accepted);
+            assert(MillenniumDosHomeOrderCallerFrame::begin_existing(*game, probe_memory, init.checkpoint));
+            auto detached_init = init.checkpoint;
+            detached_init.next_target = 0;
+            assert(!MillenniumDosHomeOrderCallerFrame::begin_existing(*game, probe_memory, detached_init));
+            const auto redraw = begin_millennium_dos_existing_home_order_redraw(*game, probe_memory, init.checkpoint);
+            assert(redraw.accepted && redraw.checkpoint.next_instruction == 0xaebd);
+            assert(probe_memory.apply(redraw.effects).accepted);
             request.next_target = 0;
             assert(!probe_millennium_dos_home_order_slot(*game, probe_memory, request).accepted);
         }

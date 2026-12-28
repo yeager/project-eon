@@ -44,6 +44,7 @@ probe_millennium_dos_home_order_slot(std::span<const std::uint8_t> game,
             out.checkpoint.next_instruction = 0xb23b;
             out.checkpoint.next_target = 0;
             out.checkpoint.ax = static_cast<std::uint16_t>((*lookup + 4U * i) & 0x1cU);
+            out.checkpoint.dx = offset;
             out.accepted = true;
             out.error.clear();
             return out;

@@ -461,6 +461,31 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         const auto production_resume=tick();
         assert(production_resume && production_resume->stop_before_address==0x1a552
             && production_resume->presentation_revision==production_hover->presentation_revision);
+        const auto production_frame=tick();
+        assert(production_frame && production_frame->stop_before_address==0x16e78
+            && production_frame->presentation_revision>production_hover->presentation_revision
+            && production_frame->menu_text.back().id.starts_with("deuteros.atari.production.none-"));
+        const auto none=localize_admitted_game_text(Game::deuteros,Platform::atari_st,
+            production_frame->menu_text.back(),"sv",Translator::from_language("sv"));
+        assert(none.original_bytes_preserved && !none.displayed_text.empty());
+        assert(tick()->stop_before_address==0x16e78);
+        assert(modal.observe_deuteros_atari_mouse_buttons(false,true));
+        assert(tick()->stop_before_address==0x16e78);
+        assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+        const auto released=tick();
+        assert(released && released->stop_before_address==0x17230
+            && released->presentation_revision>production_frame->presentation_revision);
+        assert(tick()->stop_before_address==0x1722a);
+        assert(tick()->stop_before_address==0x17236);
+        assert(tick()->stop_before_address==0x1722a);
+        assert(modal.observe_deuteros_atari_mouse_position(16,24));
+        const auto advance_hover=tick();
+        assert(advance_hover && advance_hover->stop_before_address==0x17236
+            && advance_hover->sidebar_text
+            && advance_hover->sidebar_text->id.starts_with("deuteros.atari.sidebar.advance-time-"));
+        assert(tick()->stop_before_address==0x1722a);
+        assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+        assert(tick()->stop_before_address==0x1c10c);
         modal.begin_source_revocation();
         modal.finish_source_revocation();
     }

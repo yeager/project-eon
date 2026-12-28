@@ -3,6 +3,7 @@
 #include "engine/deuteros_atari_game_ram_vbl.hpp"
 #include "engine/deuteros_atari_startup_planar_rle.hpp"
 #include "engine/deuteros_atari_startup_text_commands.hpp"
+#include "engine/deuteros_atari_startup_cursor.hpp"
 
 namespace eon {
 
@@ -249,7 +250,7 @@ public:
             || !admit(next,0x17854,0x80,"b1b2d86ced14101641fe6e59b422bb7ac4ba44306a15c9e33b4397334dd349ee")
             || !admit(next,0x144cc,0x200,tables[i])
             || !admit(next,positions[i],19,clears[i])) return false;
-        if (0x144cc+static_cast<std::int16_t>(next.word(0x144cc+0x78*2))!=positions[i])
+        if (static_cast<std::uint32_t>(0x144cc+static_cast<std::int16_t>(next.word(0x144cc+0x78*2)))!=positions[i])
             return false;
         const auto clear=AtariStartupTextCommandProjection::string(
             next.bytes_,next.owned_,0x78,next.selection_);
@@ -330,7 +331,7 @@ public:
             || !admit(next,0x17854,0x80,"b1b2d86ced14101641fe6e59b422bb7ac4ba44306a15c9e33b4397334dd349ee")
             || !admit(next,0x144cc,0x200,tables[i])
             || !admit(next,sources[i],i==0 ? 9 : 6,strings[i])
-            || 0x144cc+static_cast<std::int16_t>(next.word(0x144cc+0x4a*2))!=sources[i])
+            || static_cast<std::uint32_t>(0x144cc+static_cast<std::int16_t>(next.word(0x144cc+0x4a*2)))!=sources[i])
             return std::nullopt;
         auto label=AtariStartupTextCommandProjection::string(next.bytes_,next.owned_,0x4a,next.selection_);
         if (!label) return std::nullopt;
@@ -406,6 +407,93 @@ public:
             return false;
         ram=std::move(next);
         return true;
+    }
+
+    [[nodiscard]] static bool wait_input(AtariReloadRam& ram,bool left,bool right) {
+        if (ram.callback_pending_ || !ram.read(0x17fce,2) || ram.word(0x17fce)>3)
+            return false;
+        ram.word_at(0x17fce,(left ? 1U : 0U)|(right ? 2U : 0U));
+        return true;
+    }
+
+    // $16e78 returns only after both buttons are up. The tail at
+    // $1858e draws the cursor and clears the right-button latch.
+    [[nodiscard]] static bool project_wait_release(AtariReloadRam& ram) {
+        if (ram.callback_pending_ || !ram.read(0x17fce,2) || ram.word(0x17fce)
+            || !ram.read(0x17fd3,2) || ram.bytes_[0x17fd3] || ram.bytes_[0x17fd4]!=1
+            || !ram.read(0x17fd6,4) || ram.long_at(0x17fd6)!=0x18502
+            || !ram.read(0x17fc2,2) || !ram.read(0x17fc8,2)) return false;
+        auto next=ram;
+        if (!admit(next,0x16e78,0xe,"e1fa9f96332437bf74f76f9d28bb740a5509b4f7e44dc6210c181c15c4ba4344")
+            || !admit(next,0x1a552,0xc,"8fc969c1911b9b2e8d15975c1e81cd25fc0757e1f78b29f52b4c93e0863787c9")
+            || !admit(next,0x1858e,0xe,"afc28748bf30ec0867b340bff9191f961f35c8fa2b4cb1268c787af552144e94")
+            || !admit(next,0x185a6,0x34,"4e3e5fc4a2474589605d33242e05f27fa469aad793c7c09204a49228c4ad4b2c"))
+            return false;
+        const auto x=next.word(0x17fc2),y=next.word(0x17fc8);
+        AtariStartupCursorState cursor{x,y,0x18502,0,1};
+        if (!AtariStartupCursorProjection::project(next,cursor)) return false;
+        const std::array<std::uint8_t,2> flags{cursor.drawn,0};
+        next.store(0x17fd3,flags);
+        next.startup_foreground_services_projected_=false;
+        next.startup_foreground_idle_poll_projected_=false;
+        ram=std::move(next);
+        return true;
+    }
+
+    // The return from $1858e reaches $17230. With no pending animation,
+    // the source updates the X movement timer and resumes the foreground.
+    [[nodiscard]] static bool project_after_wait(AtariReloadRam& ram) {
+        if (ram.callback_pending_ || !ram.read(0x17fd3,2)
+            || ram.bytes_[0x17fd3]!=1 || ram.bytes_[0x17fd4]
+            || !ram.read(0x17fc2,2) || !ram.read(0x170fa,2)) return false;
+        auto next=ram;
+        if (!admit(next,0x17230,0x2a,"c2a1b5afba04cb8547e61d5cab2eaf4b4eddeea91066a030fe3b3019a1bbb6c8")
+            || !admit(next,0x1bfc0,0x10,"ced5157946c51607c1b1c0999ee0b064d760398dd5ae57622a2619cf61e09c71")
+            || !admit(next,0x1ad26,0x14,"e7a73f7b446927b8a0e57a6411bf203f60177764380d68719f046aa109bc1be1"))
+            return false;
+        constexpr const char* zero="6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d";
+        if ((!next.read(0x1885d,1) && !admit(next,0x1885d,1,zero))
+            || next.bytes_[0x1885d]) return false;
+        // The VBL seconds service can set the pending refresh flag while
+        // the mouse wait is active. Only the empty-table branch is owned.
+        if (!next.read(0x1885c,1)) {
+            if (next.bytes_[0x1885c]==0) {
+                if (!admit(next,0x1885c,1,zero)) return false;
+            } else if (next.bytes_[0x1885c]==1) {
+                if (!admit(next,0x1885c,1,"4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a")) return false;
+            } else return false;
+        }
+        if (next.bytes_[0x1885c]) {
+            if (next.bytes_[0x1885c]!=1 || !next.read(0xb7f6,1)
+                || next.bytes_[0xb7f6]==2 || !next.read(0x1aea6,2)
+                || next.word(0x1aea6)!=4
+                || !admit(next,0x1bfd2,0x84,"49a402e4bf5f72f0798c1c85e0ec5e3780c597d0912342411aadddcab6e96575")
+                || !admit(next,0x13e90,160,"b393978842a0fa3d3e1470196f098f473f9678e72463cb65ec4ab5581856c2e4")
+                || !admit(next,0x1c056,0x12,"dbf53adb41a1686497b8d5214536499eeb6df414733faf84942ca6e92e97d9be"))
+                return false;
+            const std::array<std::uint8_t,1> clear{0};
+            next.store(0x1885c,clear);
+            next.store(0x1bfd0,clear);
+        }
+        if (next.word(0x170fa)!=next.word(0x17fc2)) {
+            next.word_at(0x170fa,next.word(0x17fc2)); next.longword(0x170f6,0);
+        } else if (!next.read(0x170f6,4) || next.long_at(0x170f6)>=60000) return false;
+        ram=std::move(next);
+        return true;
+    }
+
+    // The XBIOS 6 request made during Production is delivered by VBL.
+    [[nodiscard]] static std::optional<std::array<std::uint16_t,16>> display_palette(
+        const AtariReloadRam& ram) {
+        if (!ram.read(0x18884,1) || (*ram.read(0x18884,1))[0]!=1) return std::nullopt;
+        const auto bytes=ram.read(0x1447a,32);
+        if (!bytes) return std::nullopt;
+        std::array<std::uint16_t,16> palette{};
+        for(unsigned i=0;i<16;++i) {
+            palette[i]=static_cast<std::uint16_t>(((*bytes)[i*2]<<8U)|(*bytes)[i*2+1]);
+            if (palette[i]&0xf888U) return std::nullopt;
+        }
+        return palette;
     }
 
     // The following resources still have intervening source services.

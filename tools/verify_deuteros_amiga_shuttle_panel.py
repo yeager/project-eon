@@ -13,6 +13,7 @@ import zipfile
 from unicorn import Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN, UC_HOOK_MEM_WRITE, UC_HOOK_CODE
 from unicorn.m68k_const import (
     UC_CPU_M68K_M68000, UC_M68K_REG_A0, UC_M68K_REG_A7, UC_M68K_REG_D0,
+    UC_M68K_REG_D1, UC_M68K_REG_D3, UC_M68K_REG_D7,
     UC_M68K_REG_PC, UC_M68K_REG_SR,
 )
 
@@ -144,6 +145,12 @@ def verify(adf):
     cpu.emu_start(0x301b2, 0x3021a, count=20)
     if cpu.reg_read(UC_M68K_REG_PC) != 0x3021a:
         raise AssertionError("New-shuttle return did not reach its continuation")
+    if (cpu.reg_read(UC_M68K_REG_D1) & 0xffff, cpu.reg_read(UC_M68K_REG_D3) & 0xffff,
+            cpu.reg_read(UC_M68K_REG_D7)) != (0, 0x8100, 0):
+        raise AssertionError("New-shuttle continuation registers differ")
+    if hashlib.sha256(cpu.mem_read(0x301fc, 0x1e)).hexdigest() != (
+            "0210986b0c713fc9fe3b90cbf8a4a20849d795c54d78e8c5de0613d085d0bc52"):
+        raise AssertionError("New-shuttle continuation source differs")
     print("Verified new-shuttle conditional drawing and return")
     # Verify the conditional indicator caller's register arguments separately.
     # Stub only the draw call here; its pixel writes are verified above.
