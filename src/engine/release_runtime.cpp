@@ -27335,6 +27335,10 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         return result;
     }
     if (deuteros_amiga_mode_six_panel_ && !deuteros_amiga_earth_city_dispatch_
+        && (!deuteros_amiga_mode_six_panel_->shuttle_viewport
+            || !deuteros_amiga_callback_action_wait_eon_
+            || (deuteros_amiga_callback_action_input_return_eon_
+                && deuteros_amiga_callback_action_input_return_eon_->selector_resumed))
         && deuteros_amiga_graphics_eon_compatibility_
         && deuteros_amiga_mode_six_panel_->generation == active_runtime_generation_
         && !event.repeated && (event.kind == InputKind::mouse_motion
@@ -27360,6 +27364,9 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             } else if (event.kind == InputKind::mouse_button_down && event.mouse_button == 1
                 && deuteros_amiga_callback_hover_text_eon_
                 && deuteros_amiga_is_new_shuttle_key(deuteros_amiga_callback_hover_text_eon_->text_key)) {
+                const NativeRuntimeEffectScope scope("deuteros-new-shuttle-entry-"
+                    + std::to_string(active_runtime_generation_) + "-"
+                    + std::to_string(result.checkpoint.host_event_count));
                 auto next = memory;
                 const auto button = advance_deuteros_amiga_callback_button_prefix_owned(active_runtime_generation_,
                     0x222cc, result.checkpoint.host_event_count, next);
@@ -29191,7 +29198,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             advance_time_action(earth_click->button, *selection, earth_click->dispatch);
             if (next_action_wait) {
                 // The Time action now owns the callback and its clock window.
-                deuteros_amiga_mode_six_panel_.reset();
+                if (!deuteros_amiga_mode_six_panel_ || !deuteros_amiga_mode_six_panel_->shuttle_viewport)
+                    deuteros_amiga_mode_six_panel_.reset();
                 deuteros_amiga_mode_six_bay_selection_.reset();
                 deuteros_amiga_mode_six_bay_hit_.reset();
                 deuteros_amiga_mode_six_bay_highlight_.reset();

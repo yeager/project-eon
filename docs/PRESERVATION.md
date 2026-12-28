@@ -22141,6 +22141,9 @@ viewport redraw through $31aec, $31cbc and $2d53c, returning at $326c6.
 The original-media test checks the release gate and subsequent Time
 hover. The viewport admits English and German; French and occupied bay
 records remain outside this live test.
+After Time, the viewport retains its source-bound New Shuttle hover.
+The live test presses it again and checks that one more chassis is
+consumed before returning to Earth City.
 The $324f6/$1d2, $31aec/$2dc, $31cbc/$10c and $2d53c/$40 source
 windows have SHA-256 `598d3dd84496ea4c72b2fe81bf88a73c9c36d37612591be90a83c1336be08d9d`,
 `47fd92187aa6c4bcbd27256a03f39904fb770b566bd2c1c0ca82162db8a8d3fc`,

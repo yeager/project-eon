@@ -688,6 +688,18 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                 if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
                     throw std::runtime_error("Earth shuttle viewport Time VBL: " + tick.error);
             }
+            send(Kind::mouse_motion, 80, 16);
+            const auto shuttle_hover = heap_deuteros_amiga_checkpoint(host);
+            if (!shuttle_hover || !shuttle_hover->native_mode_six_panel)
+                throw std::runtime_error("Earth shuttle viewport Time lost its panel");
+            const auto stock_before = word_at(0x19da8) >> 8U;
+            send(Kind::mouse_button_down, 80, 16);
+            const auto shuttle_again = heap_deuteros_amiga_checkpoint(host);
+            if (!shuttle_again || !shuttle_again->native_earth_city_callback_return
+                || !shuttle_again->native_earth_city_input_gate || !stock_before
+                || (word_at(0x19da8) >> 8U) != stock_before - 1U)
+                throw std::runtime_error("Earth shuttle viewport Time did not consume the next chassis");
+            send(Kind::mouse_button_up, 80, 16);
         }
         return;
     }
