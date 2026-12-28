@@ -54,6 +54,12 @@ msgstr "Merkür"
 msgid "Venus"
 msgstr "Venüs"
 
+msgid "File"
+msgstr "Dosya"
+
+msgid "In orbit"
+msgstr "Yörüngede"
+
 msgid "Earth"
 msgstr "Dünya"
 

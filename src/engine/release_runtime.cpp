@@ -19155,9 +19155,14 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 result.error = "Command preview lacks admitted media"; return result;
                             }
                             const auto count = detail::command_word(*native_runtime_memory_, prior.game_segment, 0xda27);
+                            auto poll=prior; poll.next_instruction=0x7041; poll.next_target=0x09fa;
+                            const auto list=plan_millennium_dos_command_queue_list(*game,*bank,*native_runtime_memory_,poll,true);
+                            if (!list) { result.error="Command preview lacks owned records"; return result; }
+                            const auto indexed=static_cast<std::size_t>(std::ranges::count_if(list->rows,
+                                [](const auto& row) { return !row.literal_name_size; }));
                             auto view = *millennium_dos_research_presentation_;
                             if (!count || !*count || *count > 32 || view.generation != prior.generation
-                                || view.selected_text.size() < *count) {
+                                || view.selected_text.size() < indexed) {
                                 result.error = "Command preview lacks owned list presentation"; return result;
                             }
                             const auto rendered = render_millennium_dos_command_queue_preview(*game, *bank, *driver,
@@ -34327,6 +34332,8 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
                 }
                 if (click.dispatch.action_target == 0x332f4 && click.dispatch.stop_before_address == 0x2f872
                     && click.button.generation == expected_generation && click.button.eon_applied) {
+                    const NativeRuntimeEffectScope scope("deuteros-earth-shuttle-return-"
+                        + std::to_string(expected_generation) + "-" + std::to_string(click.button.host_event_count));
                     auto branch = *native_runtime_memory_;
                     const auto returned = advance_deuteros_amiga_earth_shuttle_return(expected_generation,
                         click.button.host_event_count, click.dispatch.stop_before_address,

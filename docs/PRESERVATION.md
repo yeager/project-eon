@@ -22108,8 +22108,12 @@ empty initial colony list. Nonempty MCGA colony presentation remains
 unverified.
 The MCGA command-queue test loads the supplied English save through F7,
 then opens F3 with its nonempty queue. The bounded list accepts the
-directly stored type-one name and stops before its hover preview.
+directly stored type-one name.
 Indexed bank text continues to use the localized source-bound path.
+The selection test also hovers the direct-name record and presses it,
+reaching $7172/$4bf7. The source labels at 2200AD4.BIN offsets $05c9
+and $12f5 have separate localization keys. The selected-record return
+and redraw remain unverified.
 The 2200AD.EXE windows $7421/$7521/$0d, $49de/$4ade/$0c,
 $4c2c/$4d2c/$0a, $4c33/$4d33/$e4 and $7434/$7534/$16 have SHA-256
 `4eb6855ae394d9b20c73445af0a8e514e034a42fcebb6f90df14e6d71b29baae`,
@@ -22148,6 +22152,9 @@ records remain outside this live test.
 After Time, the viewport retains its source-bound New Shuttle hover.
 The live test presses it again and checks that one more chassis is
 consumed before returning to Earth City.
+The second shuttle's zoom and return also reach the viewport again.
+The test checks the restored chassis count and a subsequent Time hover.
+This path carries empty cargo and does not establish a SpaceDock flight.
 The $324f6/$1d2, $31aec/$2dc, $31cbc/$10c and $2d53c/$40 source
 windows have SHA-256 `598d3dd84496ea4c72b2fe81bf88a73c9c36d37612591be90a83c1336be08d9d`,
 `47fd92187aa6c4bcbd27256a03f39904fb770b566bd2c1c0ca82162db8a8d3fc`,
@@ -22247,3 +22254,13 @@ the RNG seed. $13f30 advances from 2 to 3. The source fixture's
 0ecac07972d98ebec40c2000a2510088e9b179fe4bf99fdc3a125e149daa8a7a.
 The projection checks the unchanged production record after masking
 only the eight previously initialized words. Later steps remain bounded.
+
+The fourth step carries both production fractions. At $1b312..$1b344
+the eight initialized words at $11d70 are decremented by the high
+byte of each source coefficient at $14398. The same amounts are
+added to the corresponding initially zero words at $11d86.
+The source fixture keeps its RNG seed unchanged and reaches $13f30=4.
+Its 320 numeric writes hash to
+43c49c560700fa86d72231d14014b0895b7a4c04da888c7b38915cc1887188c5.
+The projection stops if a counter would underflow or a production sum
+is already nonzero. No active world records are admitted here.

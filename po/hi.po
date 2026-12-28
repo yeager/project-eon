@@ -54,6 +54,12 @@ msgstr "बुध"
 msgid "Venus"
 msgstr "शुक्र"
 
+msgid "File"
+msgstr "फ़ाइल"
+
+msgid "In orbit"
+msgstr "कक्षा में"
+
 msgid "Earth"
 msgstr "पृथ्वी"
 

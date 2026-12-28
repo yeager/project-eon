@@ -3,6 +3,8 @@
   "default_source_language": "en",
   "contract": "player-visible game text in Original and Modern",
   "entries": [
+    {"id":"millennium.dos.command-queue.file","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":1481,"source_size":5,"original_text":" File","catalog_msgid":"File"},
+    {"id":"millennium.dos.command-queue.in-orbit","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":4853,"source_size":11,"original_text":"In orbit - ","catalog_msgid":"In orbit"},
     {"id":"millennium.dos.solar-generator.name","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":1628,"source_size":7,"original_text":"SolaGen","catalog_msgid":"Solar generator"},
     {"id":"millennium.dos.solar-generator.mark","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":1671,"source_size":3,"original_text":"Mk4","catalog_msgid":"Mk4"},
     {"id":"millennium.dos.command-queue.all-done","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":3778,"source_size":8,"original_text":"All Done","catalog_msgid":"All Done"},

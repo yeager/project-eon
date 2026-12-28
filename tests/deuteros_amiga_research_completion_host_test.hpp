@@ -700,6 +700,49 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                 || (word_at(0x19da8) >> 8U) != stock_before - 1U)
                 throw std::runtime_error("Earth shuttle viewport Time did not consume the next chassis");
             send(Kind::mouse_button_up, 80, 16);
+            send(Kind::mouse_motion, 160, 24);
+            const auto flight_hover = heap_deuteros_amiga_checkpoint(host);
+            if (!flight_hover || !flight_hover->native_earth_city_hover
+                || flight_hover->native_earth_city_hover->selection.dispatch_target != 0x332f4)
+                throw std::runtime_error("Second Earth shuttle flight hover unavailable");
+            send(Kind::mouse_button_down, 160, 24);
+            const auto flight = heap_deuteros_amiga_checkpoint(host);
+            if (!flight || !flight->native_earth_city_click
+                || flight->native_earth_city_click->dispatch.stop_before_address != 0x33386)
+                throw std::runtime_error("Second Earth shuttle flight did not start");
+            std::string flight_errors;
+            for (unsigned pulse = 0; pulse < 11; ++pulse) {
+                const auto tick = host.tick_deuteros_amiga_vblank(generation);
+                flight_errors += tick.error;
+                if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                    throw std::runtime_error("Second Earth shuttle flight VBL: " + tick.error);
+            }
+            const auto zoom = heap_deuteros_amiga_checkpoint(host);
+            if (!zoom || !zoom->native_earth_city_click
+                || zoom->native_earth_city_click->dispatch.stop_before_address != 0x2f872)
+                throw std::runtime_error("Second Earth shuttle flight did not reach zoom: " + flight_errors
+                    + " stop=" + std::to_string(zoom && zoom->native_earth_city_click
+                        ? zoom->native_earth_city_click->dispatch.stop_before_address : 0));
+            std::string return_errors;
+            for (unsigned pulse = 0; pulse < 2; ++pulse) {
+                const auto tick = host.tick_deuteros_amiga_vblank(generation);
+                return_errors += tick.error;
+                if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                    throw std::runtime_error("Second Earth shuttle return VBL: " + tick.error);
+            }
+            const auto back = heap_deuteros_amiga_checkpoint(host);
+            if (!back || !back->native_mode_six_panel || !back->native_mode_six_panel->shuttle_viewport
+                || !back->native_earth_city_input_gate || (word_at(0x19da8) >> 8U) != stock_before)
+                throw std::runtime_error("Second Earth shuttle return did not restore the viewport or chassis: "
+                    + return_errors + " stop=" + std::to_string(back && back->native_earth_city_click
+                        ? back->native_earth_city_click->dispatch.stop_before_address : 0)
+                    + " stock=" + std::to_string(word_at(0x19da8) >> 8U) + "/" + std::to_string(stock_before));
+            send(Kind::mouse_button_up, 160, 24);
+            send(Kind::mouse_motion, 32, 24);
+            const auto time_again = heap_deuteros_amiga_checkpoint(host);
+            if (!time_again || !time_again->native_earth_city_hover
+                || time_again->native_earth_city_hover->selection.selector_index != 1)
+                throw std::runtime_error("Second Earth shuttle return did not accept Time hover");
         }
         return;
     }

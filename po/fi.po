@@ -54,6 +54,12 @@ msgstr "Merkurius"
 msgid "Venus"
 msgstr "Venus"
 
+msgid "File"
+msgstr "Tiedosto"
+
+msgid "In orbit"
+msgstr "Kiertoradalla"
+
 msgid "Earth"
 msgstr "Maa"
 

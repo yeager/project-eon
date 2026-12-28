@@ -173,6 +173,14 @@ msgid "Venus"
 msgstr ""
 
 #: src/game_text_localization.cpp
+msgid "File"
+msgstr ""
+
+#: src/game_text_localization.cpp
+msgid "In orbit"
+msgstr ""
+
+#: src/game_text_localization.cpp
 msgid "Earth"
 msgstr ""
 

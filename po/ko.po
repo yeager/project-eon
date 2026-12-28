@@ -54,6 +54,12 @@ msgstr "수성"
 msgid "Venus"
 msgstr "금성"
 
+msgid "File"
+msgstr "파일"
+
+msgid "In orbit"
+msgstr "궤도상"
+
 msgid "Earth"
 msgstr "지구"
 

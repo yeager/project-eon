@@ -54,6 +54,12 @@ msgstr "Ερμής"
 msgid "Venus"
 msgstr "Αφροδίτη"
 
+msgid "File"
+msgstr "Αρχείο"
+
+msgid "In orbit"
+msgstr "Σε τροχιά"
+
 msgid "Earth"
 msgstr "Γη"
 

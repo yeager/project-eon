@@ -54,6 +54,12 @@ msgstr "عطارد"
 msgid "Venus"
 msgstr "الزهرة"
 
+msgid "File"
+msgstr "ملف"
+
+msgid "In orbit"
+msgstr "في المدار"
+
 msgid "Earth"
 msgstr "الأرض"
 

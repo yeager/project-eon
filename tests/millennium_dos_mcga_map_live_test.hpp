@@ -538,6 +538,37 @@ static void check_millennium_dos_mcga_map_live(
                         }
                         if (!list) throw std::runtime_error("MCGA command queue did not reach list input");
                         std::fprintf(stderr,"MCGA command queue opened from loaded original slot\n");
+                        if (std::getenv("EON_TEST_MCGA_QUEUE_PREVIEW")) {
+                            MillenniumDosMouseState row{32,64,0};
+                            runtime.set_millennium_dos_mouse_state(row);
+                            bool started=false, preview=false;
+                            for(unsigned i=0;i<8192 && !preview;++i) {
+                                drive();
+                                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                if(!c || !c->post_gx_sequence) continue;
+                                const auto& q=*c->post_gx_sequence;
+                                started |= q.next_instruction==0x70a3 && q.next_target==0x05f7;
+                                preview=started && q.next_instruction==0x7041 && q.next_target==0x09fa;
+                            }
+                            if (!preview) throw std::runtime_error("MCGA command queue preview did not return");
+                            std::fprintf(stderr,"MCGA original command queue preview returned to input\n");
+                            if (std::getenv("EON_TEST_MCGA_QUEUE_SELECTION")) {
+                                row.buttons=1;
+                                runtime.set_millennium_dos_mouse_state(row);
+                                bool selected=false;
+                                for(unsigned i=0;i<8192 && !selected;++i) {
+                                    drive();
+                                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                    if(!c || !c->post_gx_sequence) continue;
+                                    const auto& q=*c->post_gx_sequence;
+                                    selected=q.next_instruction==0x7172 && q.next_target==0x4bf7;
+                                }
+                                if (!selected) throw std::runtime_error("MCGA command queue selection did not reach map restore");
+                                row.buttons=0;
+                                runtime.set_millennium_dos_mouse_state(row);
+                                std::fprintf(stderr,"MCGA original command queue selected map restore\n");
+                            }
+                        }
                         return;
                     }
                     if(restore) {

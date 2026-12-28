@@ -54,6 +54,12 @@ msgstr "Mercury"
 msgid "Venus"
 msgstr "Venus"
 
+msgid "File"
+msgstr "File"
+
+msgid "In orbit"
+msgstr "In orbit"
+
 msgid "Earth"
 msgstr "Earth"
 

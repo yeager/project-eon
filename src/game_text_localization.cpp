@@ -10,6 +10,12 @@ namespace {
 
 constexpr std::array definitions{
     GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.command-queue.file", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x5c9, 5,
+        " File", "File"},
+    GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.command-queue.in-orbit", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x12f5, 11,
+        "In orbit - ", "In orbit"},
+    GameTextDefinition{Game::millennium, Platform::dos,
         "millennium.dos.solar-generator.name", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x65c, 7,
         "SolaGen", "Solar generator"},
     GameTextDefinition{Game::millennium, Platform::dos,

@@ -662,7 +662,8 @@ bool DeuterosAtariNativeRuntime::advance() {
             if ((*expiry)[0]) {
                 if ((!AtariStartupSidebarModalProjection::service_first_time_step(next)
                         && !AtariStartupSidebarModalProjection::service_second_time_step(next)
-                        && !AtariStartupSidebarModalProjection::service_third_time_step(next))
+                        && !AtariStartupSidebarModalProjection::service_third_time_step(next)
+                        && !AtariStartupSidebarModalProjection::service_fourth_time_step(next))
                     || snapshot_->presentation_revision==UINT64_MAX) return false;
                 const auto screen=next.read(0x71100,32000);
                 if (!screen) return false;

@@ -54,6 +54,12 @@ msgstr "水星"
 msgid "Venus"
 msgstr "金星"
 
+msgid "File"
+msgstr "文件"
+
+msgid "In orbit"
+msgstr "在轨道上"
+
 msgid "Earth"
 msgstr "地球"
 

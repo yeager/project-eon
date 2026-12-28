@@ -329,9 +329,13 @@ poll_millennium_dos_command_queue(const MillenniumDosCommandQueueList& list,
         || memory.read_dos_owned_byte(list.cs, 0x6e98) != 0
         || detail::command_word(memory, list.cs, 0xda27) != list.rows.size()) return std::nullopt;
     const auto selected = memory.read_dos_owned_byte(list.cs, 0x6e93);
-    if (!selected || (*selected != 0xff && *selected >= list.rows.size())) return std::nullopt;
+    // $6fdd seeds index 1 before the first hover, even for a one-row list.
+    if (!selected || (*selected != 0xff && *selected != 1 && *selected >= list.rows.size())) return std::nullopt;
     using A = MillenniumDosCommandQueueInput::Action;
-    if (mouse.buttons & 1U) return MillenniumDosCommandQueueInput{A::select, *selected, 0x7122, 0xd0c9};
+    if (mouse.buttons & 1U) {
+        if (*selected>=list.rows.size()) return std::nullopt;
+        return MillenniumDosCommandQueueInput{A::select, *selected, 0x7122, 0xd0c9};
+    }
     if (mouse.buttons & 2U) return MillenniumDosCommandQueueInput{A::close, *selected, 0x702c, 0};
     unsigned index = 0xff;
     if (mouse.y >= 64 && mouse.x >= 32) {
@@ -580,22 +584,25 @@ restore_millennium_dos_command_queue_screen(std::span<const std::uint8_t> game,
         return nullptr;
     };
     std::vector<const AdmittedGameText*> tokens;
+    std::optional<MillenniumDosCommandQueueRow> literal;
     if (clear) {
         tokens.push_back(token_for(0xdd));
     } else {
         const auto& row = list->rows[*selected];
         if (row.literal_name_size) {
-            out.error="Command queue preview of a literal object name remains unsupported";
-            return out;
+            literal=row;
         }
         const auto mode = initial.read_dos_owned_byte(list->pool, static_cast<std::uint16_t>(row.record + 0x1a));
         const auto category = initial.read_dos_owned_byte(list->pool, static_cast<std::uint16_t>(row.record + 0x0e));
         if (!mode || !category) return out;
         const unsigned category_index = (*category & 0x3fU) ? (*category & 0x3fU) : 0xb8U;
-        tokens = {token_for(row.bank_index), token_for(0x41U + *selected),
+        tokens = {literal ? nullptr : token_for(row.bank_index), token_for(0x41U + *selected),
             token_for(0x110U + *mode), token_for(category_index)};
     }
-    if (std::ranges::find(tokens, nullptr) != tokens.end()) return out;
+    for (unsigned i=0;i<tokens.size();++i) if (!tokens[i] && !(literal && i==0)) {
+        out.error="Command preview missing token "+std::to_string(i);
+        return out;
+    }
     for (unsigned i=0; i<0x40; ++i)
         if (initial.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(0x6e30U+i))
             != game[0x6d30U+i]) return out;
@@ -641,6 +648,10 @@ restore_millennium_dos_command_queue_screen(std::span<const std::uint8_t> game,
         for (unsigned index=0; index<tokens.size(); ++index) {
             const auto* token=tokens[index];
             if (index==1 && !position()) return out;
+            if (literal && index==0) {
+                if (!stream(list->pool,literal->name,literal->literal_name_size)) return out;
+                continue;
+            }
             const auto pos=detail::command_word(memory,driver_segment,0x20);
             const auto fg=mcga ? std::optional<std::uint16_t>{memory.read_dos_owned_byte(driver_segment,0x24).value_or(255)}
                 : detail::command_word(memory,driver_segment,0x688);
