@@ -6,7 +6,7 @@ namespace eon {
 
 // $302b8 selects the new-shuttle callback. $30002/$30b08 select
 // descriptor $40 for a type-zero record; $3fbf8 queues rows 0 and 1.
-// Stop at $30542 before its separate status/display services.
+// The status/display continuation is handled by the shuttle status service.
 [[nodiscard]] inline bool advance_deuteros_shuttle_callback_eon(
     NativeRuntimeMemory& memory, std::uint32_t record, const std::string& identity) {
     using namespace deuteros_action_button_detail;

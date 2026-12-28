@@ -25,7 +25,16 @@ struct SourceExpectation {
 };
 
 bool matches_additional_source(const eon::GameTextDefinition& definition) {
-    constexpr std::array<SourceExpectation, 58> sources{{
+    constexpr std::array<SourceExpectation, 67> sources{{
+        {"deuteros.atari.sidebar.training-en", eon::Platform::atari_st, 0xaa7c, 8, "Training", "Training", "en"},
+        {"deuteros.atari.sidebar.training-fr", eon::Platform::atari_st, 0x21fc7, 9, "Formation", "Training", "fr"},
+        {"deuteros.atari.sidebar.training-de", eon::Platform::atari_st, 0x26c34, 8, "Schulung", "Training", "de"},
+        {"deuteros.atari.training.recruit-en", eon::Platform::atari_st, 0xabdf, 7, "Recruit", "Recruit", "en"},
+        {"deuteros.atari.training.recruit-fr", eon::Platform::atari_st, 0x22158, 8, "Recruter", "Recruit", "fr"},
+        {"deuteros.atari.training.recruit-de", eon::Platform::atari_st, 0x26dd1, 6, "Rekrut", "Recruit", "de"},
+        {"deuteros.atari.production.apprentice-en", eon::Platform::atari_st, 0xad30, 10, "Apprentice", "Apprentice", "en"},
+        {"deuteros.atari.production.apprentice-fr", eon::Platform::atari_st, 0x222ac, 8, "Apprenti", "Apprentice", "fr"},
+        {"deuteros.atari.production.apprentice-de", eon::Platform::atari_st, 0x26f26, 8, "Lehrling", "Apprentice", "de"},
         {"deuteros.atari.sidebar.production-en", eon::Platform::atari_st, 0xaa97, 10, "Production", "Production", "en"},
         {"deuteros.atari.sidebar.production-fr", eon::Platform::atari_st, 0x21fe5, 10, "Production", "Production", "fr"},
         {"deuteros.atari.sidebar.production-de", eon::Platform::atari_st, 0x26c52, 10, "Produktion", "Production", "de"},

@@ -5,6 +5,7 @@
 #include "engine/deuteros_amiga_earth_shuttle_action_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_selection_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_text_overlay_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_craft_overlay_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_display_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_return_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_viewport_eon.hpp"
@@ -806,6 +807,7 @@ void ReleaseRuntimeCoordinator::reset() {
     deuteros_amiga_title_initializer_eon_memory_.reset();
     deuteros_amiga_earth_city_planar_.reset();
     deuteros_amiga_shuttle_planet_text_.reset();
+    deuteros_amiga_shuttle_craft_rendered_ = false;
     deuteros_amiga_shuttle_planet_generation_ = 0;
     deuteros_amiga_earth_city_post_planar_.reset();
     deuteros_amiga_earth_city_after_copy_.reset();
@@ -21354,8 +21356,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->cx == 0x71ca
-                            && ((!process->post_gx_sequence->map_navigation
-                                    && process->post_gx_sequence->next_instruction == 0x76e8
+                            && ((process->post_gx_sequence->next_instruction == 0x76e8
                                     && process->post_gx_sequence->next_target == 0x71ca)
                                 || (process->post_gx_sequence->map_navigation
                                     && process->post_gx_sequence->next_instruction == 0x71d9
@@ -22903,10 +22904,14 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 sequence.game_segment, 0x75ab);
                             const bool energy_return = sequence.map_navigation
                                 && selected_low == 0x4e && selected_high == 0x83;
-                            const auto next = energy_return
+                            const auto next = sequence.cx == 0x71ca
+                                ? finish_millennium_dos_colony_panel_return(*game, *native_runtime_memory_, sequence)
+                                : energy_return
                                 ? resume_millennium_dos_energy_map(*game, sequence, *native_runtime_memory_)
                                 : return_millennium_dos_status_action(*game, sequence, *native_runtime_memory_);
-                            if (energy_return && !next.accepted) { result.error = next.error; return result; }
+                            if ((energy_return || sequence.cx == 0x71ca) && !next.accepted) {
+                                result.error = next.error; return result;
+                            }
                             if (!next.accepted) { result.boundary_reached = true; return result; }
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
                             catch (const std::exception& exception) { result.error = exception.what(); return result; }
@@ -26229,6 +26234,7 @@ ReleaseRuntimeCoordinator::advance_deuteros_amiga_title_program_entry() {
         deuteros_amiga_title_initializer_eon_memory_.reset();
         deuteros_amiga_earth_city_planar_.reset();
         deuteros_amiga_shuttle_planet_text_.reset();
+        deuteros_amiga_shuttle_craft_rendered_ = false;
         deuteros_amiga_shuttle_planet_generation_ = 0;
         deuteros_amiga_earth_city_post_planar_.reset();
         deuteros_amiga_earth_city_after_copy_.reset();
@@ -29807,6 +29813,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 deuteros_amiga_production_status_layout_return_.reset();
                 deuteros_amiga_earth_city_planar_.reset();
                 deuteros_amiga_shuttle_planet_text_.reset();
+                deuteros_amiga_shuttle_craft_rendered_ = false;
                 deuteros_amiga_shuttle_planet_generation_ = 0;
                 deuteros_amiga_earth_city_post_planar_.reset();
                 deuteros_amiga_earth_city_after_copy_.reset();
@@ -30122,6 +30129,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             // continuation so it cannot consume or block later selector input.
             deuteros_amiga_earth_city_planar_.reset();
             deuteros_amiga_shuttle_planet_text_.reset();
+            deuteros_amiga_shuttle_craft_rendered_ = false;
             deuteros_amiga_shuttle_planet_generation_ = 0;
             deuteros_amiga_earth_city_post_planar_.reset();
             deuteros_amiga_earth_city_after_copy_.reset();
@@ -30249,6 +30257,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         if (selected.accepted) {
             earth_click->dispatch.stop_before_address = selected.stop_before_address;
             deuteros_amiga_shuttle_planet_text_ = selected.planet_text;
+            deuteros_amiga_shuttle_craft_rendered_ = selected.stop_before_address == 0x3064c;
             deuteros_amiga_shuttle_planet_generation_ = earth_click->button.generation;
         }
         else result.title_hit_selection_boundary = selected.error;
@@ -30927,6 +30936,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             // Research owns the new callback after the Earth City selection.
             deuteros_amiga_earth_city_planar_.reset();
             deuteros_amiga_shuttle_planet_text_.reset();
+            deuteros_amiga_shuttle_craft_rendered_ = false;
             deuteros_amiga_shuttle_planet_generation_ = 0;
             deuteros_amiga_earth_city_post_planar_.reset();
             deuteros_amiga_earth_city_after_copy_.reset();
@@ -36586,7 +36596,10 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
         const auto color = deuteros_title_text_color(*bg, *fg, std::span<const RgbColor, 16>(colors.data(), 16));
         if (!color || !localize_shuttle_planet_overlay_eon(*surface, *deuteros_amiga_shuttle_planet_text_,
                 deuteros_amiga_shuttle_planet_generation_, active_runtime_generation_, graphics.display_base,
-                deuteros_amiga_->admitted_game_text(), language, translator, colors[0], *color))
+                deuteros_amiga_->admitted_game_text(), language, translator, colors[0], *color)
+            || (deuteros_amiga_shuttle_craft_rendered_ && !localize_shuttle_craft_overlay_eon(*surface, deuteros_amiga_shuttle_planet_generation_,
+                active_runtime_generation_, deuteros_amiga_->admitted_game_text(), language, translator,
+                colors[0], *color)))
             return std::nullopt;
         return surface;
     }
@@ -37843,6 +37856,8 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
             if (deuteros_amiga_shuttle_planet_text_
                 && !copy_rectangle(deuteros_amiga_shuttle_planet_text_->position,
                     deuteros_amiga_shuttle_planet_text_->glyph_count, 8)) return std::nullopt;
+            if (deuteros_amiga_shuttle_craft_rendered_
+                && !copy_rectangle(graphics.display_base + 0x142U, 13, 8)) return std::nullopt;
             if (deuteros_amiga_mode_six_panel_) {
                 if (!copy_rectangle(graphics.display_base + 16U * 40U + 3U, 37, 168)) return std::nullopt;
                 if (deuteros_amiga_callback_hover_text_eon_

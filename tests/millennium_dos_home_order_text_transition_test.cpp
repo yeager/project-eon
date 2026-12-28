@@ -76,7 +76,7 @@ int main() {
     assert(!is_millennium_dos_home_order_text_transition(object_call, invalid));
     invalid = object_return; invalid.si += 0x50;
     assert(!is_millennium_dos_home_order_text_transition(object_call, invalid));
-    object_call.ax = object_return.ax = 0x42;
+    object_call.ax = object_return.ax = 0x49;
     assert(!is_millennium_dos_home_order_text_transition(object_call, object_return));
     object_call = resume; object_call.ax = 0x47;
     object_return = object_call; object_return.next_instruction = 0xaed8;

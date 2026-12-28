@@ -2723,6 +2723,7 @@ private:
     std::optional<DeuterosAmigaTitlePlanarRunEonCheckpoint> deuteros_amiga_title_planar_run_;
     std::optional<DeuterosAmigaEarthCityPlanarEonResult> deuteros_amiga_earth_city_planar_;
     std::optional<DeuterosShuttlePlanetTextEon> deuteros_amiga_shuttle_planet_text_;
+    bool deuteros_amiga_shuttle_craft_rendered_ = false;
     std::uint64_t deuteros_amiga_shuttle_planet_generation_ = 0;
     std::optional<DeuterosAmigaEarthCityPostPlanarEonResult> deuteros_amiga_earth_city_post_planar_;
     std::optional<DeuterosAmigaEarthCityAfterCopyEonResult> deuteros_amiga_earth_city_after_copy_;

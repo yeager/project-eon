@@ -79,6 +79,8 @@ public:
         // The observed post-modal sidebar position has an inactive entry.
         if (x==74 && y==96) return true;
         if (x<33 && y>=88 && y<104) return true;
+        if (x<33 && y>=144 && y<160) return true;
+        if (x>=415 && x<447 && y>=120 && y<136) return true;
         const unsigned destination=0x71100U+(y-7U)*160U+(((x>>1U)&0xfff0U)>>1U);
         if (destination+15U*160U+16U>0x78e00U) return false;
         // $1a680 requires an initialized sidebar table. The bottom strip
@@ -114,7 +116,8 @@ public:
             || ram.callback_pending_ || !ram.read(0x17fc2,2) || !ram.read(0x17fc8,2)
             || !foreground_position_supported(ram.word(0x17fc2),ram.word(0x17fc8))
             || !ram.read(0x1a3f6,4) || (ram.long_at(0x1a3f6)!=0 && ram.long_at(0x1a3f6)!=26
-                && ram.long_at(0x1a3f6)!=13 && ram.long_at(0x1a3f6)!=173)
+                && ram.long_at(0x1a3f6)!=13 && ram.long_at(0x1a3f6)!=15
+                && ram.long_at(0x1a3f6)!=44 && ram.long_at(0x1a3f6)!=173)
             || !ram.read(0x1a422,1)) return false;
         auto next=ram;
         const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
@@ -133,7 +136,8 @@ public:
                     && !admit(0x1a416,4,"df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"))
                 || (next.long_at(0x1a416)!=0
                     && !(next.long_at(0x1a416)==0x197c0 && next.read(0x1d208,2)
-                        && next.word(0x1d208)==13)))
+                        && next.word(0x1d208)==13)
+                    && next.long_at(0x1a416)!=0x1971a))
             || !next.read(0x2a49a,2)
             || !admit(0x1bfc0,0x10,"ced5157946c51607c1b1c0999ee0b064d760398dd5ae57622a2619cf61e09c71")
             || !admit(0x1ad26,0x14,"e7a73f7b446927b8a0e57a6411bf203f60177764380d68719f046aa109bc1be1")
@@ -160,7 +164,10 @@ public:
         }
         next.store(0x1a422,clear); next.store(0x18b69,clear);
         const bool production=x<33 && y>=88 && y<104;
-        if (production) {
+        const bool training=x<33 && y>=144 && y<160;
+        const bool recruit=x>=415 && x<447 && y>=120 && y<136
+            && next.read(0x1a416,4) && next.long_at(0x1a416)==0x1971a;
+        if (production || training) {
             // $1a680 follows two pointers to the right-panel availability mask.
             if (!admit(0x1a680,0x76,"688593a4d4ff7514e7107c1ae4d82f670f13d0d76c9097a6ce77519131f04d4c")
                 || !admit(0x1a412,4,"f1c78ccc70a7fe1f35d77bc7c58186c3c04aec164b564c3c626b1f6f23b77581")
@@ -169,10 +176,14 @@ public:
                 || !admit(0xb01e,2,"5e5c0068d905404b460383a94fd59017c4628df6432916ffcf3be3ada4be7f5d")
                 || !admit(0x19662,0x1c,"4663b8959a0bc6828d5b907f2341f98cc779305068704d43a398ae0436af3562")
                 || next.long_at(0x1a412)!=0x1967e || next.long_at(0x1967e)!=0xb020
-                || next.long_at(0xb020)!=0xb01e || !(next.word(0xb01e)&1U)
-                || next.word(0x19662)!=13) return false;
+                || next.long_at(0xb020)!=0xb01e
+                || !(next.word(0xb01e)&(training ? 64U : 1U))
+                || next.word(training ? 0x1966e : 0x19662)!=(training ? 10 : 13)) return false;
             next.word_at(0x2a498,1);
-            next.word_at(0x1a404,0); next.word_at(0x1a402,9);
+            next.word_at(0x1a404,training ? 6 : 0); next.word_at(0x1a402,training ? 15 : 9);
+        } else if (recruit) {
+            if (!admit(0x1971a,0x56,"b7ed473eb7e95227099c0232bec2a4e1ab7fcf7707ecdfcc91757af6d80c1834")) return false;
+            next.word_at(0x1a404,3); next.word_at(0x1a402,26);
         } else if (x==74 && y==96) {
             // $1a680 reads the second bit of the source sidebar mask.
             // It is clear at this position, so $1a6da selects action zero.
@@ -210,7 +221,8 @@ public:
             next.word_at(0x1a404,0); next.word_at(0x1a402,60);
         }
         const bool active=x<33 && y>=16 && y<32;
-        const unsigned action=send_team ? 173U : production ? 13U : active ? 26U : 0U;
+        const unsigned action=send_team ? 173U : production ? 13U : training ? 15U
+            : recruit ? 44U : active ? 26U : 0U;
         if (next.long_at(0x1a3f6)!=action) {
             if (!admit(0x1a5da,0x24,"67886ef599a38eb5751e939dd626b502050b33cf7f994e67aa4402003d472a0a"))
                 return false;
@@ -236,6 +248,16 @@ public:
                 "53aad5ebbf88a304840c55ca3caaccc191b2ffcbe4cd8867e7f9d825ae0c10b0",
                 "a3a0d2f9dc0e1fc8bf85e41f99d4b65d8c936147af160bb15e6f5eca403e7307"};
             constexpr unsigned send_sources[]={0x15108,0x151e1,0x151eb};
+            constexpr unsigned training_sources[]={0x1487c,0x14893,0x14880};
+            constexpr unsigned recruit_sources[]={0x149df,0x14a24,0x14a1d};
+            constexpr const char* training_hashes[]={
+                "ab200ba809c13e9e5ae4ea670ee24862780f4335c89e87b62d115e524c83d151",
+                "1d7f662a70696b73e9e9da38b9f203b4926aa609496370befda23841085cff46",
+                "9aecddc525a223f298c6316378f8e3fe2514211ec30c7b370d588a862dbe76bb"};
+            constexpr const char* recruit_hashes[]={
+                "b84e1baeeec997e477c2a3dbf4a0fc33b2229204c9f20f7ae8de00bf108d0d13",
+                "fe84af96677153b6561ba9d09ca422200af677ae3f04c3b3dd92b2ee1e5779b4",
+                "cee53d6689828b86a01fd88575e9a6cad7223d528b1beb02af4ce342604eb7cf"};
             constexpr const char* send_hashes[]={
                 "4b7e963fcdf5bde333643ecb70525abed1ef3746d9b4bd8fc624105ecfabf88a",
                 "91ee84e5a0faa7dbef9fa9c187aa66f9756f05653468b0b9b712237e394e51c4",
@@ -245,11 +267,13 @@ public:
                 || !admit(labels[lang],0x80,label_hash[lang])
                 || !admit(advance[lang],0x80,advance_hash[lang])
                 || (production && !admit(production_sources[lang],0x80,production_hashes[lang]))
+                || (training && !admit(training_sources[lang],0x80,training_hashes[lang]))
+                || (recruit && !admit(recruit_sources[lang],0x80,recruit_hashes[lang]))
                 || (send_team && !admit(send_sources[lang],0x80,send_hashes[lang]))) return false;
             next.longword(0x1a3f6,action);
             if (!action) next.word_at(0x1a402,0);
             if (action && !project_sidebar_sound_42(next)) return false;
-            for (const unsigned index:{1U,action}) {
+            for (const unsigned index:{1U,training ? 10U : action}) {
                 const auto text=AtariStartupTextCommandProjection::string(
                     next.bytes_,next.owned_,static_cast<std::uint8_t>(index),next.selection_);
                 if (!text) return false;

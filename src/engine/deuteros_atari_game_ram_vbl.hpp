@@ -185,6 +185,9 @@ private:
     bool startup_prelude_sound_projected_ = false, startup_vbl_sound_projected_ = false;
     bool startup_vbl_initial_services_ = false, startup_vbl_next_services_ = false;
     unsigned startup_map_blocks_completed_ = 0;
+    // Zero until the first Production personnel allocation. Values 1..24
+    // count its pending source ticks, and 25 denotes the completed team.
+    unsigned startup_production_training_steps_ = 0;
 };
 
 // Only the source-proven media writes at $27b62/$27ba6/$27bd6/$27bfa

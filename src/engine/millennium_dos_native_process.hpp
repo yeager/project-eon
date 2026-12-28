@@ -46,7 +46,7 @@ namespace eon {
         || next.game_segment != prior.game_segment || !prior.eon_owned || !next.eon_owned
         || prior.original_execution_observed || next.original_execution_observed
         || prior.cx != 0x71ca || next.cx != prior.cx || !next.map_navigation) return false;
-    if (!prior.map_navigation && prior.next_instruction == 0x76e8 && prior.next_target == 0x71ca)
+    if (prior.next_instruction == 0x76e8 && prior.next_target == 0x71ca)
         return (next.next_instruction == 0x71d9 && next.next_target == 0x09fa && next.ax == prior.ax)
             || (next.next_instruction == 0x71ef && next.next_target == 0x4d2c && next.ax == 0x18);
     if (!prior.map_navigation) return false;

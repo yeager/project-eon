@@ -1,5 +1,44 @@
 # Project Eon preservation record
 
+### Deuteros Atari occupied Production and bay assignment
+
+The first completed Training team becomes available at $11dc6. The
+Production path $1cef0 uses the record at $117c2, its name index and the
+compressed name bank at $2bae4 (1378 bytes, SHA-256
+`5f4bbc34f1775e26524b96c8434dc3c905929a97cd88c8e2ec7322efb97879d6`).
+The $4d role is Apprentice in the English source, with separate French
+and German source mappings. The first-team CPU fixture with name index
+$a6 produces the screen region at rows 156–163, bytes 120–159 per row,
+with SHA-256 `564c772b0c1ebc9c02e8dd321b43bb501648c907ffad276fbfd3870261883dfa`.
+Names are generated source identifiers and retain their original glyphs.
+
+The Send Team To Bay hitbox at (330,168) selects action $ad, selector
+$3c and handler $1d1b2. The initialization at $18f12 points $11d2c at
+$11e0a. The first free bay receives team number 1, the available count
+becomes zero, and $2833e sets the team assignment bytes to $00,$03.
+The screen redraw starts at $1cdb4. This projection admits only the
+first available team and first free bay. Other assignments, full bays
+and further Production operations remain unverified.
+
+### Deuteros Atari Training recruitment
+
+The Training sidebar dispatch reaches $1c438 and draws resources 18 and
+19 through $1c382/$1e772/$1d93e. The source descriptors are $2c31c and
+$2c32a, with streams at $318b6 and $3412a. Their encoded SHA-256 values
+are `5242c409d198dced9196d94e37de16df4351d2bf0a6ff8e9ef13825c9d9da1e5`
+and `1beed10a47bfd7903f4c86acac839957ea5e32bcecd1c4dba16bf1959627a7a1`.
+The fixed hitboxes at $1971a select the second plus at (420,128),
+label 44 and action 26, which reaches $1c4aa. The first allocation
+reduces $11d54 from 6000 to 5999 and increments $11d5c. After 24
+subsequent source time steps $1b0aa/$1b0c4 produces the first team at
+$11dc6 and its personnel record at $117c2. The source CPU and native
+tests cover this bounded route. The source panel region (rows 16–90,
+bytes 24–159 per row) hashes to
+`8c8c2819003d6ed103ec13af87da988aa2292cb4210aebf70dbbde1fd192aa77`.
+Training queue indicator animation, other buttons and subsequent
+allocations remain outside this projection. The Production screen for
+an occupied record and order execution require separate evidence.
+
 ### Deuteros Atari intro interrupt trap
 
 The intro host session can prepare the XBIOS 26 argument stack after its
@@ -22811,8 +22850,14 @@ stops at $302b8 before the next record-dependent callback.
 The admitted new-shuttle callback at $302b8 selects descriptor $40
 through $30002/$30b08, updates its counters and queues the two
 descriptor rows through $3fbf8. The source CPU and native media tests
-cover this prefix. The status and display service at $30542 remains
-unverified.
+cover this prefix. The status service at $30542 follows the even-flags
+branch through $305bc, resolves selector zero at $3161c and sets the
+geometry at $2d41a. The $30ace row shift preserves unknown source
+ownership. The $1fbce index $c9 stream positions the cursor without
+drawing a label. The caller at $3063e draws the resident Shuttle Craft
+name and resumes at $3064c. CPU and native tests cover the prefix.
+The detached presentation uses the admitted craft text key for
+localization while preserving the original planar pixels.
 
 The English Millennium DOS MCGA live route now follows the type-one
 Home order through right-button return to the global map and subsequent
@@ -22821,3 +22866,8 @@ updates the active count and conditionally writes its production flag.
 The live test checks the cleared slot after $b38c. This covers the
 observed probe route and its owned timer policy. Other destinations
 and full campaign completion remain unverified.
+
+After the observed arrival, the live route returns to the global map
+and selects F2 with one colony. The owned $71ca callback follows the
+count-below-two release path and restores map input. The $4d2c list
+and its later construction remain outside this verified route.

@@ -2470,6 +2470,15 @@ if(BUILD_TESTING)
         target_compile_options(eon-shuttle-overlay-test PRIVATE -UNDEBUG)
     endif()
     add_test(NAME shuttle-overlay COMMAND eon-shuttle-overlay-test "${CMAKE_CURRENT_SOURCE_DIR}/po")
+    add_executable(eon-shuttle-craft-overlay-test tests/shuttle_craft_overlay_test.cpp
+        src/game_text_localization.cpp src/i18n.cpp src/platform/resource_paths.cpp src/data/sha256.cpp)
+    target_include_directories(eon-shuttle-craft-overlay-test PRIVATE src)
+    if(MSVC)
+        target_compile_options(eon-shuttle-craft-overlay-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(eon-shuttle-craft-overlay-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME shuttle-craft-overlay COMMAND eon-shuttle-craft-overlay-test "${CMAKE_CURRENT_SOURCE_DIR}/po")
     add_executable(eon-resource-paths-test
         tests/resource_paths_test.cpp
         src/i18n.cpp
@@ -2761,6 +2770,28 @@ if(BUILD_TESTING)
         endif()
         add_test(NAME deuteros-amiga-shuttle-callback-real-media
             COMMAND eon-deuteros-shuttle-callback-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-deuteros-shuttle-status-test tests/shuttle_status_test.cpp
+            src/engine/native_runtime_memory.cpp src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-deuteros-shuttle-status-test PRIVATE src)
+        target_link_libraries(eon-deuteros-shuttle-status-test PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-deuteros-shuttle-status-test PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(eon-deuteros-shuttle-status-test PRIVATE -UNDEBUG)
+        endif()
+        add_test(NAME deuteros-amiga-shuttle-status-real-media
+            COMMAND eon-deuteros-shuttle-status-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-deuteros-shuttle-indexed-test tests/shuttle_indexed_test.cpp
+            src/engine/native_runtime_memory.cpp src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-deuteros-shuttle-indexed-test PRIVATE src)
+        target_link_libraries(eon-deuteros-shuttle-indexed-test PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-deuteros-shuttle-indexed-test PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(eon-deuteros-shuttle-indexed-test PRIVATE -UNDEBUG)
+        endif()
+        add_test(NAME deuteros-amiga-shuttle-indexed-real-media
+            COMMAND eon-deuteros-shuttle-indexed-test "${EON_REAL_DATA_DIR}")
         add_executable(eon-deuteros-shuttle-glyph-test tests/shuttle_glyph_draw_test.cpp
             src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp
             src/engine/native_runtime_memory.cpp)

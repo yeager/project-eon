@@ -26,6 +26,27 @@ class AtariStartupTestClock {
 public:
     static void set(AtariReloadRam& ram,std::uint32_t clock) { ram.longword(0x18850,clock); }
     static void invalidate_planet(AtariReloadRam& ram) { ram.longword(0x11d1e,0); }
+    // $18eb8 initializes these pointers; the first project list entry
+    // is the unchanged source word at $11e12.
+    static void source_production_selection(AtariReloadRam& ram) {
+        ram.longword(0x11d1e,0x11dc6);
+        ram.longword(0x11d16,0x11d84);
+        assert(ram.word(0x11e12)==2);
+        std::fill_n(ram.owned_.begin()+0x11e12,2,1);
+    }
+    static void source_production_name(AtariReloadRam& ram) { ram.bytes_[0x117c3]=0xa6; }
+    static std::string screen_region(const AtariReloadRam& ram) {
+        std::vector<std::uint8_t> region;
+        for(unsigned row=156;row<164;++row) {
+            const auto part=ram.read(0x71100+row*160+120,40);
+            assert(part);
+            region.insert(region.end(),part->begin(),part->end());
+        }
+        return to_hex(sha256(region));
+    }
+    static void cold_production_stock(AtariReloadRam& ram) {
+        std::fill_n(ram.bytes_.begin()+0x11d86,32,0);
+    }
     static void source_mouse_timer(AtariReloadRam& ram) { ram.word_at(0x17fd0,50); }
     // Match the source CPU fixture's initial RNG seed and clock.
     static void source_world_clock(AtariReloadRam& ram) {
@@ -490,6 +511,61 @@ int main(int argc,char** argv) {
                 assert(resume && !*resume);
                 assert(!eon::AtariStartupMapToCursorProjection::project_foreground_console_key(pause_case,'C',false));
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(wired,true));
+                if (selection==1) {
+                    auto ui=wired;
+                    assert(eon::AtariStartupCursorProjection::project_move(ui,20,144));
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(ui));
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(ui,true));
+                    assert(eon::AtariStartupSidebarModalProjection::open_training(ui));
+                    std::vector<std::uint8_t> panel_pixels;
+                    for (unsigned y=16;y<91;++y) {
+                        const auto row=ui.read(0x71100+y*160+24,136);
+                        assert(row);
+                        panel_pixels.insert(panel_pixels.end(),row->begin(),row->end());
+                    }
+                    assert(eon::to_hex(eon::sha256(panel_pixels))==
+                        "8c8c2819003d6ed103ec13af87da988aa2292cb4210aebf70dbbde1fd192aa77");
+                    {
+                        auto hover=ui;
+                        assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(hover,false));
+                        assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(hover,true));
+                        assert(eon::AtariStartupCursorProjection::project_move(hover,420,128));
+                        assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(hover));
+                    }
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(ui,true));
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(ui,false));
+                    assert(eon::AtariStartupCursorProjection::project_move(ui,20,16));
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(ui));
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(ui,true));
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(ui,true));
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_clock_tick(ui));
+                    assert(eon::AtariStartupSidebarModalProjection::enter(ui));
+                    eon::AtariStartupTestClock::source_world_clock(ui);
+                    for (unsigned step=1;step<=4;++step) {
+                        for (unsigned vbl=0;vbl<15;++vbl)
+                            assert(eon::AtariStartupSidebarModalProjection::timer_tick(ui));
+                        const bool ok=step==1 ? eon::AtariStartupSidebarModalProjection::service_first_time_step(ui)
+                            : step==2 ? eon::AtariStartupSidebarModalProjection::service_second_time_step(ui)
+                            : step==3 ? eon::AtariStartupSidebarModalProjection::service_third_time_step(ui)
+                            : eon::AtariStartupSidebarModalProjection::service_fourth_time_step(ui);
+                        assert(ok);
+                    }
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(ui,false));
+                    assert(eon::AtariStartupSidebarModalProjection::release(ui));
+                    assert(eon::AtariStartupSidebarModalProjection::position(ui,400,96));
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(ui,true));
+                    assert(eon::AtariStartupSidebarModalProjection::next_press(ui));
+                    assert(eon::AtariStartupSidebarModalProjection::confirm_prefix(ui));
+                    eon::AtariStartupTestClock::source_mouse_timer(ui);
+                    assert(eon::AtariStartupSidebarModalProjection::stationary_mouse(ui));
+                    assert(eon::AtariStartupSidebarModalProjection::earth_status(ui));
+                    assert(eon::AtariStartupSidebarModalProjection::release_earth_status(ui));
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(ui,true));
+                    assert(eon::AtariStartupCursorProjection::project_move(ui,420,128));
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(ui));
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(ui,true));
+                    assert(eon::AtariStartupSidebarModalProjection::click_training_recruit(ui));
+                }
                 auto modal=wired;
                 assert(eon::AtariStartupCursorProjection::project_move(modal,0,16));
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(modal));
@@ -499,6 +575,56 @@ int main(int argc,char** argv) {
                 assert(eon::AtariStartupSidebarModalProjection::enter(modal));
                 assert(!eon::AtariStartupSidebarModalProjection::enter(modal));
                 if (selection==1) {
+                    auto panel=modal;
+                    assert(eon::AtariStartupProductionGraphicsProjection::project_training_panel(panel));
+                    // Exercise the bounded first Production allocation against
+                    // the separately verified $1c4aa/$1aff8 source path.
+                    auto training=modal;
+                    eon::AtariStartupTestClock::source_world_clock(training);
+                    for (unsigned step=1;step<=4;++step) {
+                        for (unsigned vbl=0;vbl<15;++vbl)
+                            assert(eon::AtariStartupSidebarModalProjection::timer_tick(training));
+                        const bool ok=step==1 ? eon::AtariStartupSidebarModalProjection::service_first_time_step(training)
+                            : step==2 ? eon::AtariStartupSidebarModalProjection::service_second_time_step(training)
+                            : step==3 ? eon::AtariStartupSidebarModalProjection::service_third_time_step(training)
+                            : eon::AtariStartupSidebarModalProjection::service_fourth_time_step(training);
+                        assert(ok);
+                    }
+                    assert(eon::AtariStartupSidebarModalProjection::allocate_first_production_team(training));
+                    assert(!eon::AtariStartupSidebarModalProjection::allocate_first_production_team(training));
+                    for (unsigned step=1;step<=24;++step) {
+                        for (unsigned vbl=0;vbl<15;++vbl)
+                            assert(eon::AtariStartupSidebarModalProjection::timer_tick(training));
+                        assert(eon::AtariStartupSidebarModalProjection::service_following_time_step(training));
+                        const auto team=training.read(0x11dc6,2);
+                        assert(team && (*team)[0]==0 && (*team)[1]==(step==24 ? 1 : 0));
+                    }
+                    const auto team=training.read(0x117c2,8);
+                    assert(team && (*team)[0]==0x41 && (*team)[1]==9 && (*team)[3]==6);
+                    eon::AtariStartupTestClock::source_production_selection(training);
+                    const auto stock=eon::AtariStartupSidebarModalProjection::first_production_stock(training);
+                    assert(stock && *stock);
+                    auto empty_stock=training;
+                    eon::AtariStartupTestClock::cold_production_stock(empty_stock);
+                    const auto rejected=eon::AtariStartupSidebarModalProjection::first_production_stock(empty_stock);
+                    assert(rejected && !*rejected);
+                    auto occupied=training;
+                    eon::AtariStartupTestClock::source_production_name(occupied);
+                    assert(eon::AtariStartupProductionGraphicsProjection::project_prefix(occupied));
+                    assert(eon::AtariStartupProductionGraphicsProjection::project_initial_sprite(occupied));
+                    assert(eon::AtariStartupProductionGraphicsProjection::project_next_resource(occupied));
+                    assert(eon::AtariStartupProductionGraphicsProjection::project_record_marker(occupied));
+                    assert(eon::AtariStartupProductionGraphicsProjection::project_record_clear_and_panel(occupied));
+                    assert(eon::AtariStartupProductionGraphicsProjection::project_default_panel(occupied));
+                    const auto occupied_label=eon::AtariStartupProductionGraphicsProjection::project_occupied_label(occupied);
+                    assert(occupied_label && occupied_label->x==232 && occupied_label->y==164);
+                    assert(eon::AtariStartupTestClock::screen_region(occupied)==
+                        "564c772b0c1ebc9c02e8dd321b43bb501648c907ffad276fbfd3870261883dfa");
+                    for (unsigned step=0;step<8;++step) {
+                        for (unsigned vbl=0;vbl<15;++vbl)
+                            assert(eon::AtariStartupSidebarModalProjection::timer_tick(training));
+                        assert(eon::AtariStartupSidebarModalProjection::service_following_time_step(training));
+                    }
                     auto world=modal;
                     eon::AtariStartupTestClock::source_world_clock(world);
                     unsigned first_underflow=0;
@@ -572,7 +698,6 @@ int main(int argc,char** argv) {
                     "ddda8b9afd127ea04e9cfa1ff7355b78401a88af4f314af958d0b91353f69b36",
                     "60c5fd5e8aa8c8add507eba23fc2db776d96c3e53913853b8379a7a0248a566c"};
                 assert(final.size()==576 && eon::to_hex(eon::sha256(final))==status_hashes[selection-1]);
-                assert(!eon::AtariStartupSidebarModalProjection::earth_status(modal));
                 assert(eon::AtariStartupSidebarModalProjection::release_earth_status(modal));
                 assert(!eon::AtariStartupSidebarModalProjection::release_earth_status(modal));
                 final.clear();

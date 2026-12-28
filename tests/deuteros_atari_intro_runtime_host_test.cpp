@@ -426,6 +426,31 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(modal.observe_deuteros_atari_mouse_position(320,96));
         assert(tick()->stop_before_address==0x17236);
         assert(tick()->stop_before_address==0x1722a);
+        assert(modal.observe_deuteros_atari_mouse_position(20,144));
+        const auto training_hover=tick();
+        assert(training_hover && training_hover->sidebar_text
+            && training_hover->sidebar_text->id.starts_with("deuteros.atari.sidebar.training-"));
+        assert(tick()->stop_before_address==0x1722a);
+        assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+        const auto training_frame=tick();
+        assert(training_frame && training_frame->stop_before_address==0x1722a
+            && training_frame->frame.rgba!=training_hover->frame.rgba);
+        assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+        assert(tick()->stop_before_address==0x17236);
+        assert(tick()->stop_before_address==0x1722a);
+        assert(modal.observe_deuteros_atari_mouse_position(420,128));
+        const auto recruit_hover=tick();
+        assert(recruit_hover && recruit_hover->sidebar_text
+            && recruit_hover->sidebar_text->id.starts_with("deuteros.atari.training.recruit-"));
+        assert(tick()->stop_before_address==0x1722a);
+        assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+        const auto recruited=tick();
+        assert(recruited && recruited->stop_before_address==0x1722a
+            && recruited->presentation_revision>recruit_hover->presentation_revision
+            && recruited->frame.rgba!=recruit_hover->frame.rgba);
+        assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+        assert(tick()->stop_before_address==0x17236);
+        assert(tick()->stop_before_address==0x1722a);
         // Reopening Advance Time retains the world and resumes production.
         assert(modal.observe_deuteros_atari_mouse_position(0,16));
         const auto second_hover=tick();
@@ -542,6 +567,56 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(tick()->stop_before_address==0x1722a);
         assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
         assert(tick()->stop_before_address==0x1c10c);
+        if (language==1) {
+            for(unsigned i=0;i<400;++i) assert(tick()->stop_before_address==0x1c10c);
+            assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+            assert(tick()->stop_before_address==0x1c110);
+            assert(modal.observe_deuteros_atari_mouse_position(400,96));
+            assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+            for(const auto pc:{0x1c12aU,0x18342U,0x1a4f8U,0x16e78U})
+                assert(tick()->stop_before_address==pc);
+            assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+            assert(tick()->stop_before_address==0x17236);
+            assert(tick()->stop_before_address==0x1722a);
+            assert(modal.observe_deuteros_atari_mouse_position(20,96));
+            assert(tick()->stop_before_address==0x17236);
+            assert(tick()->stop_before_address==0x1722a);
+            assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+            auto dispatched=tick();
+            if(dispatched->stop_before_address==0x1722a) dispatched=tick();
+            if(dispatched->stop_before_address!=0x1cdb4)
+                std::fprintf(stderr,"Occupied production dispatch: %x\n",dispatched->stop_before_address);
+            assert(dispatched->stop_before_address==0x1cdb4);
+            for(const auto pc:{0x1cdd2U,0x1cdf6U,0x1ce2eU,0x1ce5cU,0x1cef0U,
+                    0x1d268U,0x1d29aU,0x1a552U}) assert(tick()->stop_before_address==pc);
+            const auto occupied=tick();
+            assert(occupied->stop_before_address==0x16e78
+                && occupied->menu_text.back().id.starts_with("deuteros.atari.production.apprentice-"));
+            const auto localized=localize_admitted_game_text(Game::deuteros,Platform::atari_st,
+                occupied->menu_text.back(),"sv",Translator::from_language("sv"));
+            assert(localized.original_bytes_preserved && !localized.displayed_text.empty());
+            assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+            assert(tick()->stop_before_address==0x17230);
+            assert(tick()->stop_before_address==0x1722a);
+            assert(modal.observe_deuteros_atari_mouse_position(330,168));
+            auto send_hover=tick();
+            for(unsigned n=0;n<8 && !(send_hover->sidebar_text
+                && send_hover->sidebar_text->id.starts_with("deuteros.atari.sidebar.send-team-to-bay-"));++n)
+                send_hover=tick();
+            assert(send_hover->sidebar_text
+                && send_hover->sidebar_text->id.starts_with("deuteros.atari.sidebar.send-team-to-bay-"));
+            if(send_hover->stop_before_address==0x17236) assert(tick()->stop_before_address==0x1722a);
+            assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+            auto sent_dispatch=tick();
+            for(unsigned n=0;n<6 && sent_dispatch->stop_before_address!=0x1cdb4;++n)
+                sent_dispatch=tick();
+            assert(sent_dispatch->stop_before_address==0x1cdb4);
+            for(const auto pc:{0x1cdd2U,0x1cdf6U,0x1ce2eU,0x1ce5cU,0x1cef0U,
+                    0x1d268U,0x1d29aU,0x1a552U}) assert(tick()->stop_before_address==pc);
+            const auto sent=tick();
+            assert(sent->stop_before_address==0x16e78
+                && sent->menu_text.back().id.starts_with("deuteros.atari.production.none-"));
+        }
         modal.begin_source_revocation();
         modal.finish_source_revocation();
     }
