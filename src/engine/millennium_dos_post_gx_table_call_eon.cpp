@@ -472,10 +472,17 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
     const bool research_reentry = sequence.status_action_video && sequence.cx == 0x6f9a
         && read(sequence.game_segment, 0x0121) == 0 && policy && *policy < 3
         && read(sequence.game_segment, 0xd0c7) == 10 && read(sequence.game_segment, 0xd0c8) == 1;
+    // $d104($0001) leaves the prior selector intact and skips the second
+    // call below policy 3. The first call may reach SIBM when sound is enabled.
+    const bool time_after_status = !sequence.status_action_video && sequence.cx == 0x7384
+        && policy && *policy < 3 && read(sequence.game_segment, 0xd0c8) == 1
+        && (read(sequence.game_segment, 0xd0c7) == 6 || read(sequence.game_segment, 0xd0c7) == 10)
+        && read(sequence.game_segment, 0x75aa) == 0x84 && read(sequence.game_segment, 0x75ab) == 0x73;
     if (driver[0x3c] != 0xcf || driver[0x3d] != 0x0a
         || (!(read(sequence.game_segment, 0xd0c7) == 0 && read(sequence.game_segment, 0xd0c8) == 0)
             && !completed_selector && !reset_video_selector && !resource_selector && !base_selector
-            && !research_return_selector && !research_reentry) || (completed_selector && sequence.status_action_video))
+            && !research_return_selector && !research_reentry && !time_after_status)
+        || (completed_selector && sequence.status_action_video))
         return result;
     if (reset_video_selector || (research_return_selector && sequence.cx == 0x7f75))
         for (const auto& [start, count] : {std::pair{0x7f75U, 0x23U}, {0xd0c9U, 0x3bU}})
@@ -786,9 +793,9 @@ MillenniumDosPostGxSequenceResult prepare_millennium_dos_status_video_request(
     // $d104 is called before the selected $7384 handler as well. After
     // Research, $d0c7 can still hold $010a. With policy below three,
     // $d104 only calls $d0c9($0001), leaving that word unchanged.
-    const bool time_after_research = sequence.cx == 0x7384 && saved_lo == 0x0a
+    const bool time_after_research = sequence.cx == 0x7384 && (saved_lo == 0x0a || saved_lo == 6)
         && saved_hi == 1 && sound_policy && *sound_policy < 3 && video_enabled
-        && !*video_enabled && read(0x75aa) == 0x84 && read(0x75ab) == 0x73;
+        && read(0x75aa) == 0x84 && read(0x75ab) == 0x73;
     if (sequence.cx == 0x9dcb && research_return
         && (read(0x75aa) != 0xcb || read(0x75ab) != 0x9d)) return result;
     if (sequence.cx == 0x9d19 && (read(0x75aa) != 0x19 || read(0x75ab) != 0x9d)) return result;

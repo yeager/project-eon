@@ -878,7 +878,7 @@ static void check_millennium_dos_mcga_map_live(
                                 }
                             }
                             assert(assigned);
-                            if (std::getenv("EON_TEST_MCGA_COMPLETED_RESTART")) {
+                            if (std::getenv("EON_TEST_MCGA_COMPLETED_RETURN")) {
                                 bool panel=false;
                                 for(unsigned i=0;i<8192 && !panel;++i) {
                                     drive();

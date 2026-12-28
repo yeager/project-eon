@@ -39,6 +39,13 @@ inline void test_millennium_dos_calendar_callback(std::span<const std::uint8_t> 
         assert(f10.accepted && f10_memory.apply(f10.effects).accepted);
         assert(f10_memory.read_dos_owned_byte(cs, 0xda1d) == 3);
         assert(f10_memory.read_dos_owned_byte(cs, 0x40ef) == 0);
+        // A pending day can defer the callback while the IRQ counter grows
+        // beyond the initial F10 value.
+        auto delayed = memory;
+        counter.id = "test-calendar-delayed";
+        counter.effects[0].value = 0x18;
+        assert(delayed.apply(counter).accepted);
+        assert(advance_millennium_dos_calendar_callback(game, sequence, delayed, D::eon_timer_irq).accepted);
         counter.id = "test-calendar-not-due";
         counter.effects[0].value = 4;
         assert(f10_memory.apply(counter).accepted);

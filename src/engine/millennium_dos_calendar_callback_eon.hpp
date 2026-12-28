@@ -41,12 +41,14 @@ enum class MillenniumDosCalendarDelivery { unconfirmed, eon_timer_irq };
     const auto month_limit = byte(0xda1c), pending = byte(0xda1b);
     if (!counter || !limit || !target || !ticks || !month || !day || !year
         || !month_limit || !pending || *target != 0x4fbb || *limit != 6
-        || (*counter != 5 && *counter != 0x17) || byte(0x40fb) != 0 || *pending != 0
+        || static_cast<std::uint16_t>(*counter + 1U) < *limit
+        || byte(0x40fb) != 0 || *pending != 0
         || *month < 1 || *month > 12 || *day < 1
         || *month_limit != game[0x4ef3U - 0x100U + *month]
         || *day > *month_limit) return out;
     // $41e5 increments AX and $41e8 uses an unsigned below branch.
-    // F10 initializes the counter to $17, already beyond the limit of 6.
+    // F10 initializes the counter to $17. A pending day may let subsequent
+    // interrupts increment it further before the callback is admitted.
     // $4f74 uses the original month-length table, with a fixed February.
     const bool new_month = *day == *month_limit;
     const bool new_year = new_month && *month == 12;
