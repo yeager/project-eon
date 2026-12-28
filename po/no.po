@@ -1338,3 +1338,6 @@ msgstr "ledig"
 
 msgid "MeH"
 msgstr "MeH"
+
+msgid "Solar generator"
+msgstr "Solgenerator"

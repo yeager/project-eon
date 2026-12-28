@@ -548,6 +548,34 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         || word_at(0x19e04) != 1 || (word_at(0x1a378) & 0xffU) != 1
         || word_at(0x1301e) != (lower_before | 0x10U))
         throw std::runtime_error("Deuteros New Shuttle did not consume chassis and unlock selection");
+    const auto earth = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!earth || !earth->native_earth_city_callback_return
+        || !earth->native_earth_city_input_gate
+        || earth->native_earth_city_input_gate->generation != generation
+        || word_at(0x222b2) != 2 || word_at(0x222b4) != 0x16ec)
+        throw std::runtime_error("Deuteros New Shuttle did not return to Earth City");
+    const auto earth_surface = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
+    if (!earth_surface || std::ranges::count_if(earth_surface->text_overlays,
+            [](const auto& cell) { return cell.utf8 == "Ledig"; }) != 4)
+        throw std::runtime_error("Deuteros New Shuttle Earth bays lack localized labels");
+    send(Kind::mouse_button_up, 80, 16);
+    send(Kind::mouse_motion, 32, 24);
+    const auto hovered_time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!hovered_time || !hovered_time->native_earth_city_hover
+        || hovered_time->native_earth_city_hover->selection.selector_index != 1)
+        throw std::runtime_error("Deuteros New Shuttle Earth City Time hover unavailable");
+    send(Kind::mouse_button_down, 32, 24);
+    const auto earth_time = host.deuteros_amiga_title_dependency_chain_checkpoint();
+    if (!earth_time || !earth_time->native_callback_action_wait
+        || earth_time->native_callback_action_wait->generation != generation
+        || earth_time->native_callback_action_wait->phase != DeuterosAmigaActionButtonPhase::waiting_release)
+        throw std::runtime_error("Deuteros New Shuttle Earth City Time did not start");
+    send(Kind::mouse_button_up, 32, 24);
+    for (unsigned pulse = 0; pulse < 64; ++pulse) {
+        const auto tick = host.tick_deuteros_amiga_vblank(generation);
+        if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+            throw std::runtime_error("Deuteros New Shuttle Earth City Time VBL: " + tick.error);
+    }
 }
 
 } // namespace eon::test

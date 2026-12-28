@@ -10,6 +10,12 @@ namespace {
 
 constexpr std::array definitions{
     GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.solar-generator.name", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x65c, 7,
+        "SolaGen", "Solar generator"},
+    GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.solar-generator.mark", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x687, 3,
+        "Mk4", "Mk4"},
+    GameTextDefinition{Game::millennium, Platform::dos,
         "millennium.dos.command-queue.all-done", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0xec2, 8,
         "All Done", "All Done"},
     GameTextDefinition{Game::millennium, Platform::dos,

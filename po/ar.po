@@ -1288,3 +1288,6 @@ msgstr "خالٍ"
 
 msgid "MeH"
 msgstr "MeH"
+
+msgid "Solar generator"
+msgstr "مولد شمسي"

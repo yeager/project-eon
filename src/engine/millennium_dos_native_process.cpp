@@ -3305,7 +3305,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
     if (post_gx_sequence_ && post_gx_sequence_->map_analysis_panel
         && post_gx_sequence_->analysis_research && post_gx_sequence_->analysis_phase == 8
         && post_gx_sequence_->next_instruction == 0x5ac1 && post_gx_sequence_->next_target == 0x5b1f
-        && (post_gx_sequence_->ax == 0x4a || post_gx_sequence_->ax == 0x57) && post_gx_ega_return_
+        && (post_gx_sequence_->ax == 0x4a || post_gx_sequence_->ax == 0x55 || post_gx_sequence_->ax == 0x57) && post_gx_ega_return_
         && ((state_ == MillenniumDosNativeProcessState::startup_post_gx_ega_returned
                 && !post_gx_ega_return_->value_changed && post_gx_ega_return_->next_instruction == 0x5b94)
             || (state_ == MillenniumDosNativeProcessState::startup_post_gx_final_video_returned
@@ -3754,7 +3754,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 || (phase == 8 && next == 8 && prior.analysis_research && checkpoint.analysis_research
                     && ((prior.next_instruction == 0x7f5e && !prior.next_target
                             && checkpoint.next_instruction == 0x5ac1 && checkpoint.next_target == 0x5b1f
-                            && (checkpoint.ax == 0x4a || checkpoint.ax == 0x57))
+                            && (checkpoint.ax == 0x4a || checkpoint.ax == 0x55 || checkpoint.ax == 0x57))
                         || (prior.next_instruction == 0x7f64 && !prior.next_target
                             && ((checkpoint.next_instruction == 0x7f6a && !checkpoint.next_target)
                                 || (checkpoint.next_instruction == 0x0129 && checkpoint.next_target == 0x91

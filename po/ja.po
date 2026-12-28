@@ -1288,3 +1288,6 @@ msgstr "積荷："
 
 msgid "free"
 msgstr "空き"
+
+msgid "Solar generator"
+msgstr "太陽光発電機"

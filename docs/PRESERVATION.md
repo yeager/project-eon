@@ -21761,6 +21761,15 @@ $325b8/$31aec UI draws and $20cee callback remain separate boundaries.
 - ADF $9ff10/2272 SHA-256 `5f6b3702ac56c7992142db83dec8366aacaa704c615b7e254af843f9e94dfc50`.
 - ADF $9e940/1152 SHA-256 `4dddf0c6780f091edd65387aa3818ac8c5ccc54a537124d0c65d68198f450ff1`.
 
+The isolated Earth zoom return also projects the $325b8 panel prefix,
+$31b46 resource and numeric drawing, and the English empty-bay panel through
+$20cee. A bounded M68000 comparison with deterministic initial buffers checks
+the complete 32,000-byte display at each of these boundaries. The panel
+installs map $216ec and callback $20d62. The test does not establish a live
+New Shuttle return or other language tables.
+
+- Projected display at $20cee SHA-256 `9273d216b4897f180dd1b7f45565ac6eb1f676ef9d4c3ebb9fa35569ff9b4bb1`.
+
 ### Millennium Atari second Supexec register save
 
 The second callback at $2aba2 stores D0-D7/A0-A7 at $2ab2c.
@@ -21809,3 +21818,12 @@ A2 is unowned and the memory access is a preservation boundary.
 
 - Runtime $2ac92/$2c SHA-256 `2a7961aeb579f4fc56fc04f8d0a3e272005cd32c15107db372ca11d94542d736`.
 - Runtime $2abf4/$02 SHA-256 `f7480835e50af8454bb2ad39bc1f016bb22fee571341de356c1c3a708899dd89`.
+
+### Millennium DOS loaded Research GX $55
+
+The EGA live test loads the supplied original slot I through the file panel,
+then selects Research. The restored resource words begin with 33 and 229.
+The source-selected $55 descriptor at $57ae specifies (1,109,0); GX.LIB
+record $27c9a is type 2 with dimensions 72 by 120. The live test checks
+the $5ac1 draw and the $7f64 return. It does not establish a completed
+Research turn or successful colonisation from the loaded state.

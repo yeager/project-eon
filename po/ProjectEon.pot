@@ -1548,3 +1548,6 @@ msgstr ""
 
 msgid "New Shuttle"
 msgstr ""
+
+msgid "Solar generator"
+msgstr ""

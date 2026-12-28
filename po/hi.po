@@ -1288,3 +1288,6 @@ msgstr "माल:"
 
 msgid "free"
 msgstr "खाली"
+
+msgid "Solar generator"
+msgstr "सौर जनरेटर"

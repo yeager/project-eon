@@ -1,6 +1,7 @@
 #include "engine/release_runtime.hpp"
 #include "engine/deuteros_amiga_mode_six_redraw_eon.hpp"
 #include "engine/deuteros_amiga_new_shuttle_eon.hpp"
+#include "engine/deuteros_amiga_earth_zoom_callback_eon.hpp"
 #include "engine/deuteros_atari_native_runtime_implementation.hpp"
 #include "engine/millennium_amiga_display_owned_return.hpp"
 #include "engine/deuteros_amiga_research_hover_graphics_return_eon.hpp"
@@ -26912,11 +26913,44 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                         *deuteros_amiga_mode_six_panel_, button.checkpoint, event, result, next);
                     if (!action.accepted) result.title_hit_selection_boundary = action.error;
                     else {
-                        memory = std::move(next);
-                        deuteros_amiga_mode_six_panel_.reset();
-                        deuteros_amiga_mode_six_bay_hit_.reset();
-                        deuteros_amiga_mode_six_bay_highlight_.reset();
-                        deuteros_amiga_callback_hover_text_eon_.reset();
+                        const auto pixels = project_deuteros_amiga_earth_zoom_pixels(action, graphics, next);
+                        const auto prefix = pixels.accepted
+                            ? project_deuteros_amiga_earth_zoom_return_prefix(pixels, graphics, next)
+                            : DeuterosAmigaEarthZoomReturnEon{};
+                        const auto text = prefix.accepted
+                            ? project_deuteros_amiga_earth_zoom_text(prefix, graphics, next)
+                            : DeuterosAmigaEarthZoomTextEon{};
+                        const auto panel = text.accepted
+                            ? project_deuteros_amiga_earth_zoom_panel(text, graphics, next)
+                            : DeuterosAmigaEarthZoomPanelEon{};
+                        const auto callback = panel.accepted
+                            ? advance_deuteros_amiga_earth_zoom_callback_selector(panel, next)
+                            : DeuterosAmigaEarthCityCallbackSelectorEonResult{};
+                        const auto returned = callback.accepted
+                            ? advance_deuteros_amiga_earth_city_callback_return(callback, graphics, next)
+                            : DeuterosAmigaEarthCityCallbackReturnEonResult{};
+                        const auto gate = returned.accepted
+                            ? advance_deuteros_amiga_earth_city_input_gate(returned, next)
+                            : DeuterosAmigaEarthCityInputGateEonResult{};
+                        if (!gate.accepted) {
+                            result.title_hit_selection_boundary = !pixels.accepted ? pixels.error
+                                : !prefix.accepted ? prefix.error : !text.accepted ? text.error
+                                : !panel.accepted ? panel.error : !callback.accepted ? callback.error
+                                : !returned.accepted ? returned.error : gate.error;
+                        } else {
+                            memory = std::move(next);
+                            deuteros_amiga_earth_city_callback_selector_ = callback;
+                            deuteros_amiga_earth_city_callback_return_ = returned;
+                            deuteros_amiga_earth_city_input_gate_ = gate;
+                            deuteros_amiga_earth_city_dispatch_.reset();
+                            deuteros_amiga_earth_city_hover_.reset();
+                            deuteros_amiga_earth_city_click_.reset();
+                            deuteros_amiga_earth_city_released_selector_.reset();
+                            deuteros_amiga_mode_six_panel_.reset();
+                            deuteros_amiga_mode_six_bay_hit_.reset();
+                            deuteros_amiga_mode_six_bay_highlight_.reset();
+                            deuteros_amiga_callback_hover_text_eon_.reset();
+                        }
                     }
                 }
             }
@@ -35364,6 +35398,65 @@ std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
 ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
     const std::string_view language, const Translator& translator) const {
     if (active_ && session_snapshot_ && session_snapshot_->kind == RuntimeSessionKind::deuteros_amiga_title_stage
+        && deuteros_amiga_earth_city_callback_return_ && !deuteros_amiga_mode_six_panel_
+        && deuteros_amiga_graphics_eon_compatibility_ && native_runtime_memory_
+        && deuteros_amiga_ && deuteros_amiga_->title_stage_session()
+        && native_runtime_memory_->read_linear_range(0x222b2, 4)
+            == std::optional{std::vector<std::uint8_t>{0, 2, 0x16, 0xec}}) {
+        const auto& graphics = deuteros_amiga_graphics_eon_compatibility_->checkpoint();
+        if (graphics.generation != active_runtime_generation_) return std::nullopt;
+        auto surface = deuteros_amiga_title_planar_surface();
+        const auto rgb = native_runtime_memory_->read_linear_range(0x1ed24, 32);
+        const auto admitted = deuteros_amiga_->admitted_game_text();
+        if (!surface || !rgb) return std::nullopt;
+        std::array<RgbColor, 16> palette{};
+        for (unsigned i = 0; i < 16; ++i) {
+            const auto v = (unsigned((*rgb)[2U * i]) << 8U) | (*rgb)[2U * i + 1U];
+            if (v & 0xf000U) return std::nullopt;
+            palette[i] = {static_cast<std::uint8_t>(((v >> 8U) & 15U) * 17U),
+                static_cast<std::uint8_t>(((v >> 4U) & 15U) * 17U),
+                static_cast<std::uint8_t>((v & 15U) * 17U)};
+        }
+        const auto add = [&](std::string_view key, std::size_t source, unsigned size,
+                             unsigned x, unsigned y, unsigned bg, unsigned fg) {
+            const auto token = std::ranges::find(admitted, key, &AdmittedGameText::id);
+            if (token == admitted.end() || token->source_offset != source || token->source_size != size
+                || x + size * 8U > 320U || y + 8U > 200U) return false;
+            LocalizedGameText localized;
+            try { localized = localize_admitted_game_text(Game::deuteros, Platform::amiga, *token, language, translator); }
+            catch (const std::runtime_error&) { return false; }
+            if (localized.displayed_text == token->original_text) return true;
+            for (unsigned row = 0; row < 8; ++row) for (unsigned col = 0; col < size * 8U; ++col) {
+                const auto pixel = (y + row) * 320U + x + col;
+                if (!surface->valid_pixels[pixel]) return false;
+                surface->color_indices[pixel] = static_cast<std::uint8_t>(bg);
+                surface->rgba[4U * pixel] = palette[bg].red;
+                surface->rgba[4U * pixel + 1U] = palette[bg].green;
+                surface->rgba[4U * pixel + 2U] = palette[bg].blue;
+                surface->rgba[4U * pixel + 3U] = 255;
+            }
+            const auto color = (std::uint32_t{palette[fg].red} << 24U)
+                | (std::uint32_t{palette[fg].green} << 16U) | (std::uint32_t{palette[fg].blue} << 8U) | 255U;
+            surface->text_overlays.push_back({localized.displayed_text, static_cast<std::uint16_t>(x),
+                static_cast<std::uint16_t>(y), static_cast<std::uint16_t>(size * 8U), 8, color});
+            surface->runtime_memory_checksum ^= 0x9e3779b97f4a7c15ULL + y;
+            return true;
+        };
+        if (!add("deuteros.amiga.earth-shuttle.resource-label", 0x78a39, 3, 88, 172, 0, 15))
+            return std::nullopt;
+        for (const unsigned y : {68U, 96U, 124U, 152U})
+            if (!add("deuteros.amiga.production.bay-vacant", 0x77f31, 8, 80, y, 3, 0))
+                return std::nullopt;
+        if (deuteros_amiga_callback_hover_text_eon_) {
+            const auto& hover = *deuteros_amiga_callback_hover_text_eon_;
+            if (hover.cursor < graphics.display_base) return std::nullopt;
+            const auto offset = hover.cursor - graphics.display_base;
+            if (offset >= 0x1f40U || !add(hover.text_key, hover.source_offset, hover.source_size,
+                    offset % 40U * 8U, offset / 40U, 0, 15)) return std::nullopt;
+        }
+        return surface;
+    }
+    if (active_ && session_snapshot_ && session_snapshot_->kind == RuntimeSessionKind::deuteros_amiga_title_stage
         && deuteros_amiga_mode_six_panel_ && deuteros_amiga_graphics_eon_compatibility_
         && deuteros_amiga_ && deuteros_amiga_->title_stage_session() && native_runtime_memory_) {
         const auto& graphics = deuteros_amiga_graphics_eon_compatibility_->checkpoint();
@@ -36459,6 +36552,17 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
             static_cast<std::uint8_t>(((*color >> 8U) & 15U) * 17U),
             static_cast<std::uint8_t>(((*color >> 4U) & 15U) * 17U),
             static_cast<std::uint8_t>((*color & 15U) * 17U)};
+    }
+    if (deuteros_amiga_earth_city_callback_return_ && !deuteros_amiga_mode_six_panel_
+        && deuteros_amiga_graphics_eon_compatibility_
+        && native_runtime_memory_->read_linear_range(0x222b2, 4)
+            == std::optional{std::vector<std::uint8_t>{0, 2, 0x16, 0xec}}) {
+        const auto& graphics = deuteros_amiga_graphics_eon_compatibility_->checkpoint();
+        if (graphics.generation != active_runtime_generation_) return std::nullopt;
+        auto surface = decode_deuteros_amiga_owned_title_surface(native_runtime_memory_->checkpoint(),
+            graphics.display_base, active_runtime_generation_, 1, palette);
+        if (surface) surface->display_trace_bitplanes_sha256.clear();
+        return surface;
     }
     if (deuteros_amiga_earth_city_planar_ && deuteros_amiga_title_initializer_eon_memory_
         && deuteros_amiga_earth_city_planar_->loop.generation == active_runtime_generation_

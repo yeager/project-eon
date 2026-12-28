@@ -1327,3 +1327,6 @@ msgstr "화물:"
 
 msgid "free"
 msgstr "비어 있음"
+
+msgid "Solar generator"
+msgstr "태양 발전기"

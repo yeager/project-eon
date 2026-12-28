@@ -1299,3 +1299,6 @@ msgstr "vapaa"
 
 msgid "MeH"
 msgstr "MeH"
+
+msgid "Solar generator"
+msgstr "Aurinkogeneraattori"

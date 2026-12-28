@@ -1299,3 +1299,6 @@ msgstr "ελεύθερο"
 
 msgid "MeH"
 msgstr "MeH"
+
+msgid "Solar generator"
+msgstr "Ηλιακή γεννήτρια"

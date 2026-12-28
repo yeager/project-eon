@@ -682,6 +682,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             : research_panel ? 0x7fb0U : 0x7e42U;
         // The global Moon Base action installs the static $300f table. The
         // startup local-system map instead owns the generated $5b95 table.
+        bool loaded_gx55_selected = false, loaded_gx55_completed = false;
         const auto drive = [&]() {
             const auto prior = ega_runtime.millennium_dos_native_process_checkpoint();
             if (object_test && prior && prior->post_gx_sequence
@@ -701,6 +702,11 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             const auto current = ega_runtime.millennium_dos_native_process_checkpoint();
             if (!current || !current->post_gx_sequence) throw std::runtime_error("Missing Moon Base sequence");
             const auto& sequence = *current->post_gx_sequence;
+            if (std::getenv("EON_TEST_EGA_LOADED_RESEARCH")) {
+                loaded_gx55_selected |= sequence.next_instruction == 0x5ac1 && sequence.ax == 0x55;
+                loaded_gx55_completed |= loaded_gx55_selected && sequence.next_instruction == 0x7f64
+                    && sequence.map_analysis_panel && sequence.analysis_research;
+            }
             if (sequence.research_timer_phase == 4 || sequence.research_timer_phase == 5) {
                 const auto memory = ega_runtime.native_runtime_memory_checkpoint();
                 if (!memory || !sequence.research_timer_project)
@@ -1050,6 +1056,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             bool analysis_entered = false, analysis_released = false, analysis_returned = false;
             for (unsigned step = 0; step < 4096 && !analysis_returned; ++step) {
                 const auto sequence = drive();
+                if (loaded_gx55_completed) return;
                 analysis_entered |= sequence.next_instruction == 0x76e8 && sequence.next_target == 0x7e42;
                 if (analysis_entered && sequence.next_instruction == 0x76e8 && !analysis_released) {
                     mouse.buttons = 0;
@@ -1096,6 +1103,7 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             bool opened = false, released = false;
             for (unsigned step = 0; step < 4096 && !opened; ++step) {
                 const auto sequence = drive();
+                if (loaded_gx55_completed) return;
                 if (sequence.next_instruction == 0x76e8 && sequence.next_target == 0x9dcb) {
                     mouse.buttons = 0;
                     ega_runtime.set_millennium_dos_mouse_state(mouse);
@@ -2771,6 +2779,13 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
             if (!returned_to_status) throw std::runtime_error("File save slot did not return to status");
             if (missing_slot && (!failure || !error_rectangle || !error_text || !close || !input || !panel_restart))
                 throw std::runtime_error("Missing file slot did not display and dismiss its not-found message: " + slot_trace);
+            if (test_load && loaded && std::getenv("EON_TEST_EGA_LOADED_RESEARCH")) {
+                refresh_map();
+                if (word(0x130a) != 33 || word(0x130c) != 229)
+                    throw std::runtime_error("Reference load did not restore the owned resource stock");
+                run_research(true);
+                return;
+            }
             if (round_trip && pass < 2) {
                 bool ready = false;
                 for (unsigned step = 0; step < 8192 && !ready; ++step) {

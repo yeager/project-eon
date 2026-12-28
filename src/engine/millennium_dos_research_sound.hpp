@@ -43,8 +43,8 @@ namespace eon {
         : word(0x281cU + record - 1U + 4U);
     if (!progress || *progress < 100 || !expected || index != expected) return out;
     const auto gx = static_cast<std::uint16_t>(0x4aU + (*index & 0x3fU));
-    if (*high_water != 180 || (gx != 0x4a && gx != 0x57)
-        || (*index != 0 && *index != 0x0d)) {
+    if (*high_water != 180 || (gx != 0x4a && gx != 0x55 && gx != 0x57)
+        || (*index != 0 && *index != 0x0b && *index != 0x0d)) {
         out.error = "Research return requires an unadmitted GX descriptor index=" + std::to_string(*index)
             + " gx=" + std::to_string(gx) + " high_water=" + std::to_string(*high_water)
             + " record=" + std::to_string(record);
@@ -71,7 +71,7 @@ namespace eon {
     if (!prior.generation || !prior.game_segment || !prior.eon_owned
         || prior.original_execution_observed || !prior.map_navigation || !prior.map_analysis_panel
         || !prior.analysis_research || prior.analysis_phase != 8 || prior.next_instruction != 0x5ac1
-        || prior.next_target != 0x5b1f || (prior.ax != 0x4a && prior.ax != 0x57) || game.size() != 54391
+        || prior.next_target != 0x5b1f || (prior.ax != 0x4a && prior.ax != 0x55 && prior.ax != 0x57) || game.size() != 54391
         || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57")
         return r;
     const auto byte = [&](std::uint16_t at) { return memory.read_dos_owned_byte(prior.game_segment, at); };

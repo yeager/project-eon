@@ -1300,3 +1300,6 @@ msgstr "libero"
 
 msgid "MeH"
 msgstr "MeH"
+
+msgid "Solar generator"
+msgstr "Generatore solare"

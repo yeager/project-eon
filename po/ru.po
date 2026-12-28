@@ -1326,3 +1326,6 @@ msgstr "свободно"
 
 msgid "MeH"
 msgstr "MeH"
+
+msgid "Solar generator"
+msgstr "Солнечный генератор"

@@ -1338,3 +1338,6 @@ msgstr "vrij"
 
 msgid "MeH"
 msgstr "MeH"
+
+msgid "Solar generator"
+msgstr "Zonnegenerator"

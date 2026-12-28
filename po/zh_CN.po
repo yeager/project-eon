@@ -1327,3 +1327,6 @@ msgstr "货物："
 
 msgid "free"
 msgstr "空闲"
+
+msgid "Solar generator"
+msgstr "太阳能发电机"

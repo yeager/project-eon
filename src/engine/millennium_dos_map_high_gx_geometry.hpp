@@ -36,6 +36,9 @@ millennium_dos_map_high_gx_geometry(const std::uint16_t index) {
     // type-2 header, SHA-256
     // 5db2a1dde7ac534eff5b8f4bdcf67bdcd5186975be26707208f163eb6287c8db.
     if (index == 0x4a) return MillenniumDosMapHighGxGeometry{1, 109, 72, 120};
+    // Research selector $0b selects GX $55. Descriptor $57ae is
+    // (1,109,0); record $27c9a is type 2 with dimensions 72 by 120.
+    if (index == 0x55) return MillenniumDosMapHighGxGeometry{1, 109, 72, 120};
     // Research's $7f5e→$5abb selects GX $57 for the admitted $0d
     // record selector. Its $55b0 descriptor is (1,109,0), and the
     // independently hashed GX.LIB header specifies 72 by 120.

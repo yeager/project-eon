@@ -1338,3 +1338,6 @@ msgstr "boş"
 
 msgid "MeH"
 msgstr "MeH"
+
+msgid "Solar generator"
+msgstr "Güneş jeneratörü"
