@@ -7508,6 +7508,20 @@ int main(int argc, char** argv) {
                     && count_byte(*chain_memory,0x499b1)==60 && count_byte(*chain_memory,0x499b6)==0
                     && count_byte(*chain_memory,0x499b7)==4 && count_byte(*chain_memory,0x499b8)==0x9f
                     && count_byte(*chain_memory,0x499b9)==0xb1 && count_byte(*chain_memory,0x499be)==6);
+                const auto dispatch_result=all_release_runtime.drive_active_native_session(1);
+                if (!dispatch_result.accepted())
+                    std::cerr << "Millennium Amiga palette dispatch: " << dispatch_result.error << '\n';
+                assert(dispatch_result.accepted());
+                const auto dispatch_boundary=all_release_runtime.millennium_amiga_bootstrap_relocator_checkpoint();
+                assert(dispatch_boundary && dispatch_boundary->state
+                    ==eon::MillenniumAmigaBootstrapRelocatorState::first_stage_palette_dispatch_prefix_complete
+                    && dispatch_boundary->boundary.instruction_address==0x498ce);
+                const auto dispatch_memory=all_release_runtime.native_runtime_memory_checkpoint();
+                assert(dispatch_memory && count_byte(*dispatch_memory,0x499b2)==0
+                    && count_byte(*dispatch_memory,0x499b3)==60 && count_byte(*dispatch_memory,0x49998)==0
+                    && count_byte(*dispatch_memory,0x49999)==4 && count_byte(*dispatch_memory,0x4999a)==0x9b
+                    && count_byte(*dispatch_memory,0x4999b)==0x90 && count_byte(*dispatch_memory,0x49f56)==0
+                    && count_byte(*dispatch_memory,0x49f57)==0x20);
                 assert(!all_release_runtime.drive_active_native_session(1).accepted());
                 }
             }else{

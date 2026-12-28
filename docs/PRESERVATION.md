@@ -21319,6 +21319,13 @@ $497f6 without changing memory. Other command paths remain unadmitted.
 
 - First stage [$49662,$4966a), SHA-256 `fd2e733db227e4cb449eb4b11afeedacef9b74ec04f39906868c0838e843bb42`.
 
+The dispatch prefix at $498b8 copies the period to $499b2 and the
+postincremented source pointer to $49998. It initializes $49f52 from
+the owned $49990 fallback and writes length $20 at $49f56. The next
+hardware test at $498ce remains a boundary.
+
+- First stage [$498b8,$498ce), SHA-256 `23312a50d98231e8da674a0407bc30776612ca9e84d4966b050fd721b5e3f4e4`.
+
 The following $e5 and $82 commands use the display mode word $000a.
 The bounded control chain writes the channel table pointer at $499b6,
 attribute at $499be and period $003c at $499b0. It stops before the

@@ -11154,6 +11154,55 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                 result.boundary_reached=true;
             } catch (const std::exception& error) { result.error=error.what(); }
             return result;
+        } else if (state==MillenniumAmigaBootstrapRelocatorState::first_stage_palette_control_chain_complete) {
+            if (!native_runtime_memory_) { result.error="Missing palette dispatch memory"; return result; }
+            const auto read=[this](std::uint32_t address) {
+                return native_runtime_memory_->read_byte({NativeRuntimeAddressSpace::linear,std::nullopt,address});
+            };
+            const auto read_long=[&](std::uint32_t address)->std::optional<std::uint32_t> {
+                std::uint32_t value=0;
+                for (unsigned i=0;i<4;++i) {
+                    const auto byte=read(address+i);
+                    if (!byte) return std::nullopt;
+                    value=(value<<8U)|*byte;
+                }
+                return value;
+            };
+            const auto stage=millennium_amiga_relocator_->first_stage_bytes();
+            for (std::uint32_t i=0x88b8;i<0x88ce;++i) {
+                if (read(0x41000U+i)!=stage[i]) {
+                    result.error="Palette dispatch code is not owned"; return result;
+                }
+            }
+            const auto high=read(0x499b0), low=read(0x499b1);
+            const auto fallback=read_long(0x49990);
+            if (!high || !low || !fallback || read_long(0x499b6)!=0x49fb1 || read(0x499be)!=6
+                || read_long(0x49998)!=0x49b8c || read(0x49b8f)!=0x82) {
+                result.error="Palette dispatch state is detached"; return result;
+            }
+            for (const auto address:{0x499b2U,0x499b3U,0x49f52U,0x49f53U,0x49f54U,0x49f55U,0x49f56U,0x49f57U})
+                if (!read(address)) { result.error="Palette dispatch destination is not owned"; return result; }
+            try {
+                auto next=*millennium_amiga_relocator_;
+                const auto prefix=next.execute_palette_dispatch_prefix(0x49b90,
+                    static_cast<std::uint16_t>((unsigned(*high)<<8U)|*low),*fallback);
+                auto memory=*native_runtime_memory_;
+                const auto applied=memory.apply({"millennium-amiga-palette-dispatch-"
+                    +std::to_string(millennium_amiga_relocator_generation_),true,{
+                    {1,{NativeRuntimeAddressSpace::linear,std::nullopt,0x499b2},
+                        MemoryTransferElementWidth::word,NativeRuntimeByteOrder::big_endian,prefix.period},
+                    {2,{NativeRuntimeAddressSpace::linear,std::nullopt,0x49998},
+                        MemoryTransferElementWidth::longword,NativeRuntimeByteOrder::big_endian,prefix.source_after},
+                    {3,{NativeRuntimeAddressSpace::linear,std::nullopt,0x49f52},
+                        MemoryTransferElementWidth::longword,NativeRuntimeByteOrder::big_endian,prefix.fallback},
+                    {4,{NativeRuntimeAddressSpace::linear,std::nullopt,0x49f56},
+                        MemoryTransferElementWidth::word,NativeRuntimeByteOrder::big_endian,prefix.fallback_length}}});
+                if (!applied.accepted) { result.error=applied.error; return result; }
+                *native_runtime_memory_=std::move(memory);
+                *millennium_amiga_relocator_=std::move(next);
+                result.boundary_reached=true;
+            } catch (const std::exception& error) { result.error=error.what(); }
+            return result;
         } else {
             // Further interrupt handling remains an explicit boundary.
             return result;
