@@ -4,14 +4,14 @@
 
 namespace eon {
 
-// $30172 and $30184 call $41bb4 with $2e and $2f. The first
-// stream uses the plane-major $41d44 branch; the second uses $41c94.
-// Decode only these two source-bound rectangles into the owned display.
+// $30172 and $30184 conditionally call $41bb4 with $2e and $2f.
+// The first stream uses the plane-major $41d44 branch.
 [[nodiscard]] inline bool draw_deuteros_amiga_shuttle_panel_graphics(
-    std::uint64_t generation, std::uint64_t event, NativeRuntimeMemory& memory, std::string& error) {
+    std::uint64_t generation, std::uint64_t event, std::uint8_t flags,
+    NativeRuntimeMemory& memory, std::string& error) {
     using namespace deuteros_action_button_detail;
     using W = MemoryTransferElementWidth;
-    if (!generation || !event || read(memory, 0x1be86, 1) != 2) {
+    if (!generation || !event || (flags & 0x60U) || read(memory, 0x1be86, 1) != 2) {
         error = "shuttle panel mode unowned"; return false;
     }
     for (const auto& [at, size, hash] : {
@@ -77,6 +77,8 @@ namespace eon {
             }
         }
         if (to_hex(sha256(pixels)) != output_hash) return false;
+        add(0x410c8, W::word, width);
+        add(0x410ca, W::word, height | (wide ? 0x8000U : 0U));
         if (wide) {
             add(0x410cc, W::word, width / 4U);
             add(0x410ce, W::word, height);
@@ -92,14 +94,11 @@ namespace eon {
         }
         return true;
     };
-    if (!draw(0x69790, 56, "8fe2d4e25ec63316efdae5998f54890566df8a205798ce9d24427aec69f960af",
-            10, 154, 4, 8, true, "99423289d513c88e0a12cf62862d9b1cd641c581df0c2df5bb2805c6adf8174e")
-        || !draw(0x697c8, 122, "69ec8fcffcbaf82e7a050f5b439d529871860dcdaaf9e35e76726ad48d42183a",
-            8, 171, 8, 11, false, "3b84b78dad2d7df922ceef9df05a9fc7b0edc7097cf78a96bcd3747f0b925c27"))
+    if (((flags & 2U) && !draw(0x69790, 56, "8fe2d4e25ec63316efdae5998f54890566df8a205798ce9d24427aec69f960af",
+            10, 154, 4, 8, true, "99423289d513c88e0a12cf62862d9b1cd641c581df0c2df5bb2805c6adf8174e"))
+        || ((flags & 8U) && !draw(0x697c8, 122, "69ec8fcffcbaf82e7a050f5b439d529871860dcdaaf9e35e76726ad48d42183a",
+            8, 171, 8, 11, false, "3b84b78dad2d7df922ceef9df05a9fc7b0edc7097cf78a96bcd3747f0b925c27")))
         { error = "shuttle panel stream differs"; return false; }
-    // The second call overwrites the shared width and height words.
-    add(0x410c8, W::word, 8);
-    add(0x410ca, W::word, 11);
     const auto applied = memory.apply(effects);
     if (!applied.accepted) error = applied.error;
     return applied.accepted;

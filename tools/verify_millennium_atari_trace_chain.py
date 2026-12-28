@@ -124,7 +124,23 @@ def main():
     assert hashlib.sha256(cpu.mem_read(pc, 4)).hexdigest() == (
         "841287b8dc2372e64d7b4f70a5a12befa3d64e1a1112e3a92db886447e54a6fd"
     )
-    print("Verified 28 Millennium Atari trace branches, vector copy, LEA and MOVEA")
+    cpu.emu_start(pc, 0, count=1)
+    pc = cpu.reg_read(UC_M68K_REG_PC)
+    from unicorn.m68k_const import UC_M68K_REG_A4
+    assert pc == 0x2acd6 and cpu.reg_read(UC_M68K_REG_A4) == 0x2ab9c
+    cpu.reg_write(UC_M68K_REG_SR, 0x2700)
+    cpu.reg_write(UC_M68K_REG_A7, 0xf57f0)
+    write(0xf57f0, 0x2700, 2)
+    write(0xf57f2, pc)
+    cpu.emu_start(0x2ac92, 0x2acbc, count=40)
+    assert cpu.reg_read(UC_M68K_REG_A4) == 0x2ab9c
+    assert read(0x2ab94) == pc
+    # Inspect the stacked return destination after the handler.
+    pc = read(0x2ab94)
+    assert hashlib.sha256(cpu.mem_read(pc, 4)).hexdigest() == (
+        "88328163994d9a69e81ff5f49f5fd56de3cd1d9e38b8c8f77d8a5b02f1f20fd3"
+    )
+    print("Verified 28 Millennium Atari trace branches, vector copy, MOVEA and LEAs")
 
 
 if __name__ == "__main__":

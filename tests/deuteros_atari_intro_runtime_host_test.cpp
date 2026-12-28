@@ -452,6 +452,15 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         const auto production_default=tick();
         assert(production_default && production_default->stop_before_address==0x1cef0
             && production_default->presentation_revision==production_hover->presentation_revision);
+        const auto production_label_step=tick();
+        assert(production_label_step && production_label_step->stop_before_address==0x1d268
+            && production_label_step->presentation_revision==production_hover->presentation_revision);
+        const auto production_return=tick();
+        assert(production_return && production_return->stop_before_address==0x1d29a
+            && production_return->presentation_revision==production_hover->presentation_revision);
+        const auto production_resume=tick();
+        assert(production_resume && production_resume->stop_before_address==0x1a552
+            && production_resume->presentation_revision==production_hover->presentation_revision);
         modal.begin_source_revocation();
         modal.finish_source_revocation();
     }

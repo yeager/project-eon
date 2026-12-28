@@ -22575,18 +22575,60 @@ bytes with SHA-256
 $1cedc sets position $1f27 and $17916 selects foreground $f and
 background $0. The cursor is $772f9 at the $1cef0 boundary.
 Nonempty record branches and subsequent text remain separate.
-The Deuteros Amiga Shuttle panel draws the two source-bound rectangles
+The Deuteros Amiga Shuttle panel conditionally draws source-bound rectangles
 at $30172 and $30184 through $41bb4. The encoded streams at $69790
 and $697c8 have SHA-256
 8fe2d4e25ec63316efdae5998f54890566df8a205798ce9d24427aec69f960af
 and 69ec8fcffcbaf82e7a050f5b439d529871860dcdaaf9e35e76726ad48d42183a.
-The live original-media test checks selected display words and the
-shared dimension fields. The owned return at $301b2 tests bits $0c of
-the panel header and selects $301c0 or $301fc. Drawing after this
-branch remains unverified. The SpaceDock order
+The live new-shuttle record has flags $17 at offset 5, so it draws $2e
+and skips $2f. The original CPU restores A0 to the selected record
+at $301b0. The return at $301b2 tests bits $0c of its byte at offset 3
+and selects $301c0 or $301fc. The live test checks the first display
+rectangle, the unchanged second rectangle and the shared dimensions.
+Drawing after this branch remains unverified. The SpaceDock order
 command remains a separate unverified path.
 The independent `tools/verify_deuteros_amiga_shuttle_panel.py` test runs
 the original $41bb4 drawing routine with an allocated test display and
 return stack. It checks both source streams, the 64 and 176 written
 bytes, and the final dimension words. UI reachability is checked by the
-separate original-media host test.
+separate original-media host test. The verifier also executes the caller
+with test record flags $17 and $01, checks the single draw, restored A0
+and continuation at $3021a.
+The verifier also executes $301b2 with seven test header values and checks
+both branch destinations. Its supplied header is a test allocation.
+
+At $1cef2 the empty record draws string $4a and returns to $1d268.
+The source CPU writes 256, 160 and 160 distinct bytes for English,
+French and German, respectively. Their SHA-256 values are
+de88e041e40aff5cdc2654ce3ae54013e25523d851f865a770c168aa662c26c3,
+f7c193b15a22bc11597572f130a8810693a9250c2b3f99542060c7939dc7e7af
+and e13af38f8f4453cbb4c2b6d77d001c7bf4ba32062d0438c493453a37d51c0e86.
+The presentation keys remain the existing Production None entries.
+
+The return sets $13e86 to 1 and $1aea6 to 4. $1d20a selects
+mode $d and $29fe2 copies the note and four channel tables.
+$1d29a returns to $1a54c, where $18bfc finds the unchanged
+Earth status and reaches $1a552 before the mouse wait. The native
+runtime retains the previous complete frame while these services run.
+The mouse wait and other record branches remain separate boundaries.
+### Millennium DOS home order slot search
+
+The English `2200AD.EXE` (54,391 bytes, SHA-256
+`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`)
+contains the existing-colony home-order call at $b22b to $894a.
+The branch at $b22e selects $b23b when the search finds a free slot.
+The helper at $4241 reads the word indexed by the low ten bits of
+$40ed through the far pointer at $1046. The $894a helper masks the
+result with $1c, adds $88 to the record base, and tests eight words,
+advancing the masked offset by four on each occupied slot. A full table
+returns to $b22e without the nonzero condition and reaches the $10b
+message request at $b234. The source checks include the caller, helper
+and lookup routine, and the search reads only owned memory.
+
+The Eon implementation stops at $b23b or the message call at $b234.
+It does not initialize the selected slot, execute the message service,
+or establish a completed home order. Full and free slot cases and a
+detached request are covered by the focused source test.
+The independent `tools/verify_millennium_dos_home_order_slot.py`
+verifier executes the original x86 call and helper for all eight starting
+offsets and each free-slot position, including a full table.

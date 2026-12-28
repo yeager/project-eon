@@ -79,9 +79,10 @@ struct DeuterosAmigaShuttleSelectionEon {
     if (read(next, address + 5U, 1) != 0x17)
         return fail("Deuteros shuttle panel flags differ");
     std::string graphics_error;
-    if (!draw_deuteros_amiga_shuttle_panel_graphics(button.generation, button.host_event_count, next, graphics_error))
+    if (!draw_deuteros_amiga_shuttle_panel_graphics(button.generation, button.host_event_count,
+            static_cast<std::uint8_t>(read(next, address + 5U, 1).value()), next, graphics_error))
         return fail(graphics_error);
-    const auto panel_return = deuteros_amiga_shuttle_panel_owned_return(next);
+    const auto panel_return = deuteros_amiga_shuttle_panel_owned_return(next, address);
     if (!panel_return) return fail("Deuteros shuttle panel return is detached");
     memory = std::move(next);
     out.record_address = address;

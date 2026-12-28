@@ -1,4 +1,5 @@
 #include "engine/millennium_dos_home_order_return.hpp"
+#include "engine/millennium_dos_home_order_slot.hpp"
 #include "data/zip_archive.hpp"
 
 #include <cassert>
@@ -69,6 +70,26 @@ int main(int argc, char** argv) {
         MillenniumDosPostGxSequenceCheckpoint command;
         command.generation = 1; command.game_segment = cs; command.map_navigation = true;
         command.next_instruction = 0x76e8; command.next_target = command.cx = 0xb145;
+        {
+            auto probe_memory = entry;
+            setup = {"home-slot-probe", true, {}};
+            word(cs, 0xda20, 0x4000); word(cs, 0x40ed, 0);
+            word(cs, 0x1046, 0x5000); word(cs, 0x1048, pool);
+            word(pool, 0x5000, 0);
+            for (unsigned i = 0; i < 8; ++i) word(cs, 0x4088 + 4 * i, 1);
+            assert(probe_memory.apply(setup).accepted);
+            auto request = command;
+            request.next_instruction = 0xb22e; request.next_target = 0x894a;
+            const auto full = probe_millennium_dos_home_order_slot(*game, probe_memory, request);
+            assert(full.accepted && full.checkpoint.next_instruction == 0xb234);
+            setup = {"home-slot-free", true, {}};
+            word(cs, 0x4090, 0);
+            assert(probe_memory.apply(setup).accepted);
+            const auto free = probe_millennium_dos_home_order_slot(*game, probe_memory, request);
+            assert(free.accepted && free.checkpoint.next_instruction == 0xb23b && free.checkpoint.ax == 8);
+            request.next_target = 0;
+            assert(!probe_millennium_dos_home_order_slot(*game, probe_memory, request).accepted);
+        }
         const auto order = begin_millennium_dos_command_home_order(*game, entry, command);
         assert(order.accepted && order.checkpoint.next_instruction == 0xb269);
         assert(entry.apply(order.effects).accepted);

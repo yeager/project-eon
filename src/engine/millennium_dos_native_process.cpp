@@ -46,6 +46,11 @@ bool is_millennium_dos_home_order_text_transition(
                 [](std::uint32_t frame) { return frame == 0; });
     };
     if (prior.next_instruction == 0x76e8 && prior.next_target == 0xb145 && prior.cx == 0xb145)
+        if (no_stream(prior) && no_stream(next) && next.map_navigation
+            && ((next.next_instruction == 0xb23b && !next.next_target)
+                || (next.next_instruction == 0xb234 && next.next_target == 0xae25 && next.ax == 0x10b)))
+            return true;
+    if (prior.next_instruction == 0x76e8 && prior.next_target == 0xb145 && prior.cx == 0xb145)
         return no_stream(prior) && no_stream(next) && next.next_instruction == 0xaebd
             && next.next_target == 0x0666 && next.ax == 0x3b && object(next.si) && category(next.cx);
     // $b0fe jumps through $b269 to $ae89 with state three.

@@ -28,6 +28,7 @@
 #include "engine/millennium_dos_map_target_return.hpp"
 #include "engine/millennium_dos_target_confirmation.hpp"
 #include "engine/millennium_dos_home_order_redraw.hpp"
+#include "engine/millennium_dos_home_order_slot.hpp"
 #include "engine/millennium_dos_home_order_text_presentation.hpp"
 #include "engine/millennium_dos_home_order_object.hpp"
 #include "engine/millennium_dos_home_order_status.hpp"
@@ -11767,6 +11768,17 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                     return result;
                 }
             } else if (c.state == State::game_init_second_config_trace_return_boundary
+                && c.eon_trace_return_pc == 0x2acd2) {
+                auto next = *millennium_atari_config_consumer_;
+                auto memory = *native_runtime_memory_;
+                const auto advanced = next.execute_eon_second_trace_lea_a4(memory);
+                if (!advanced.accepted) {
+                    result.error = advanced.error;
+                    return result;
+                }
+                *millennium_atari_config_consumer_ = std::move(next);
+                *native_runtime_memory_ = std::move(memory);
+            } else if (c.state == State::game_init_second_config_trace_return_boundary
                 && c.eon_trace_return_pc == 0x2accc) {
                 auto next = *millennium_atari_config_consumer_;
                 auto memory = *native_runtime_memory_;
@@ -16641,6 +16653,11 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             auto applied = memory.apply(order.effects);
                             if (!applied.accepted) { result.error = applied.error; return result; }
                             auto next = order.checkpoint;
+                            if (next.next_instruction == 0xb22e && next.next_target == 0x894a) {
+                                const auto slot = probe_millennium_dos_home_order_slot(*game, memory, next);
+                                if (!slot.accepted) { result.error = slot.error; return result; }
+                                next = slot.checkpoint;
+                            }
                             std::optional<MillenniumDosHomeOrderCallerFrame> caller_frame;
                             if (next.next_instruction == 0xb269) {
                                 const auto redraw = begin_millennium_dos_home_order_redraw(*game, memory, order);
@@ -18493,7 +18510,11 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     apply(scan.effects);
                                     checkpoint = scan.checkpoint;
                                 } else if (prior.research_timer_phase == 7) {
-                                    if (prior.next_instruction == 0xb2fb && !prior.next_target) {
+                                    if (prior.next_instruction == 0xb22e && prior.next_target == 0x894a) {
+                                        const auto slot = probe_millennium_dos_home_order_slot(*game, memory, prior);
+                                        if (!slot.accepted) { result.error = slot.error; return result; }
+                                        checkpoint = slot.checkpoint;
+                                    } else if (prior.next_instruction == 0xb2fb && !prior.next_target) {
                                         const auto movement = advance_millennium_dos_object_movement(*game, memory, prior);
                                         if (!movement.accepted) { result.boundary_reached = true; return result; }
                                         apply(movement.effects);

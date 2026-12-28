@@ -594,11 +594,17 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             || hover->native_earth_city_hover->selection.selector_identity != 0x13
             || hover->native_earth_city_hover->selection.dispatch_target != 0x30118)
             throw std::runtime_error("Deuteros shuttle selection hover unavailable");
+        if (!hover->native_graphics_compatibility)
+            throw std::runtime_error("Deuteros shuttle hover lacks display");
+        const auto second_rect = hover->native_graphics_compatibility->display_base + 171U * 40U + 16U;
+        const auto second_before = word_at(second_rect);
+        const auto second_plane_before = word_at(second_rect + 0x1f40U);
         send(Kind::mouse_button_down, 24, 128);
         const auto selected = heap_deuteros_amiga_checkpoint(host);
         if (!selected || !selected->native_earth_city_click
             || selected->native_earth_city_click->dispatch.stop_before_address
-                != ((word_at(0x3fb7c) & 12U) ? 0x301c0U : 0x301fcU)
+                != (((word_at(0x1a376U + 0x18U * (word_at(0x19e08) & 0xffU) + 2U) & 12U) != 0)
+                    ? 0x301c0U : 0x301fcU)
             || !selected->native_graphics_compatibility
             || (word_at(0x1be86) >> 8U) != 2 || word_at(0x19d32) != 0xa376
             || word_at(0x3f77e) != 2 || (word_at(0x3f7be) & 3U) != 3U)
@@ -610,9 +616,9 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         const auto display = selected->native_graphics_compatibility->display_base;
         if (word_at(display + 154U * 40U + 20U) != 0x5fe0
             || word_at(display + 154U * 40U + 20U + 0x1f40U) != 0x3f80
-            || word_at(display + 171U * 40U + 16U) != 0x000d
-            || word_at(display + 171U * 40U + 16U + 0x1f40U) != 0x040d
-            || word_at(0x410c8) != 8 || word_at(0x410ca) != 11
+            || word_at(second_rect) != second_before
+            || word_at(second_rect + 0x1f40U) != second_plane_before
+            || word_at(0x410c8) != 4 || word_at(0x410ca) != 0x8008
             || word_at(0x410cc) != 1 || word_at(0x410ce) != 8)
             throw std::runtime_error("Deuteros shuttle panel source graphics differ");
         return;
