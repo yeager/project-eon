@@ -3,6 +3,7 @@
 #include "engine/millennium_dos_industry_panel_detail.hpp"
 #include "engine/millennium_dos_f4_selected_text.hpp"
 #include "engine/millennium_dos_research_presentation.hpp"
+#include "engine/millennium_dos_mcga_analysis_text.hpp"
 
 namespace eon {
 
@@ -78,13 +79,57 @@ render_millennium_dos_industry_panel_text(
             if (token == admitted.end()) { error += " at source offset " + std::to_string(offset); return std::nullopt; }
             for (unsigned i = offset; i < end; ++i)
                 if (bank[i] != static_cast<std::uint8_t>(token->original_text[i - offset])) return std::nullopt;
-            const auto cursor = word(driver_segment, 0x20), fg = word(driver_segment, 0x688),
-                bg = word(driver_segment, 0x68a);
+            const bool mcga = vga.checkpoint().current_mode == 0x13;
+            const auto color = [&](unsigned at) -> std::optional<std::uint16_t> {
+                if (!mcga) return word(driver_segment, at);
+                const auto value = byte(driver_segment, at);
+                if (!value) return std::nullopt;
+                return *value;
+            };
+            const auto cursor = word(driver_segment, 0x20), fg = color(mcga ? 0x24 : 0x688),
+                bg = color(mcga ? 0x25 : 0x68a);
             if (!cursor || !fg || !bg) return std::nullopt;
-            auto placement = capture_millennium_dos_research_text_placement(memory, driver_segment,
-                *token, *cursor, *fg, *bg);
+            auto placement = mcga
+                ? capture_millennium_dos_mcga_research_text_placement(memory, *token, *cursor,
+                    static_cast<std::uint8_t>(*fg), static_cast<std::uint8_t>(*bg))
+                : capture_millennium_dos_research_text_placement(memory, driver_segment,
+                    *token, *cursor, *fg, *bg);
             if (!placement) return std::nullopt;
             placements.push_back(std::move(*placement));
+        }
+        if (vga.checkpoint().current_mode == 0x13) {
+            std::uint8_t ah = 1;
+            std::uint16_t argument = *op;
+            unsigned length = 1;
+            if (*op == 0) {
+                NativeRuntimeEffectBatch finish{"millennium-industry-indexed-return-" + std::to_string(memory.revision()), true,
+                    {{1, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x5ca},
+                        MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, static_cast<std::uint16_t>(offset + 1U)},
+                     {2, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x5cc},
+                        MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, *bank_segment}}};
+                if (!memory.apply(finish).accepted) return std::nullopt;
+                error.clear(); return placements;
+            }
+            if (*op == 0x16 || *op == 0x10 || *op == 0x11) {
+                length = *op == 0x16 ? 3U : 2U;
+                if (offset + length > bank.size()) return std::nullopt;
+                for (unsigned j = 1; j < length; ++j)
+                    if (byte(*bank_segment, offset + j) != bank[offset + j]) return std::nullopt;
+                ah = *op == 0x16 ? 3 : *op == 0x10 ? 4 : 5;
+                argument = bank[offset + 1U];
+                if (length == 3) argument |= static_cast<std::uint16_t>(bank[offset + 2U] << 8U);
+            } else {
+                if (*op < 0x20) return std::nullopt;
+                const auto transparent = byte(prior.game_segment, 0x5c8);
+                if (!transparent || *transparent > 1) return std::nullopt;
+                ah = *transparent ? 2 : 1;
+            }
+            const auto step = step_millennium_dos_mcga_analysis_text(game, driver, memory, vga.checkpoint(),
+                prior.game_segment, driver_segment, ah, argument);
+            if (!step.accepted) { error = step.error; return std::nullopt; }
+            if (!step.effects.effects.empty() && !memory.apply(step.effects).accepted) return std::nullopt;
+            offset += length;
+            continue;
         }
         const auto step = step_millennium_dos_f4_selected_text(game, bank, driver, memory, vga.checkpoint(),
             prior.game_segment, *bank_segment, driver_segment, index, static_cast<std::uint16_t>(offset),

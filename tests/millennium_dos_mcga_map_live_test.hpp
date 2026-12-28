@@ -226,7 +226,7 @@ static void check_millennium_dos_mcga_map_live(
             }
             throw std::runtime_error("MCGA click did not reach caller");
         };
-        if (std::getenv("EON_TEST_MCGA_INDUSTRY_PANEL")) {
+        if (std::getenv("EON_TEST_MCGA_INDUSTRY_PANEL") || std::getenv("EON_TEST_MCGA_COLONY")) {
             std::optional<MillenniumDosMouseState> point;
             unsigned action=0;
             for(unsigned y=8;y<188 && !point;++y) for(unsigned x=0;x<80 && !point;++x) {
@@ -278,7 +278,94 @@ static void check_millennium_dos_mcga_map_live(
             }
             if(!changed || buffer!=before || std::ranges::any_of(before,[](const auto& v){return !v;}))
                 throw std::runtime_error("MCGA industry screen copy or rectangle differs");
-            return; // Text positioning at $7534 remains a separate service.
+            unsigned seen=0;
+            bool waiting=false, released=false, restored=false, returned=false;
+            for(unsigned i=0;i<8192 && !returned;++i) {
+                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                if(c && c->post_gx_sequence) {
+                    const auto& q=*c->post_gx_sequence;
+                    if(q.next_instruction==0x753a) seen|=1U;
+                    if(q.next_instruction==0x754a) seen|=2U;
+                    if(q.next_instruction==0x7550) seen|=4U;
+                    if(q.next_instruction==0x7569) seen|=8U;
+                    if(q.next_instruction==0x7572) seen|=16U;
+                    if(q.next_instruction==0x7593) {
+                        seen|=32U;
+                        if(!waiting) { waiting=true; point->buttons=0; runtime.set_millennium_dos_mouse_state(*point); }
+                        else if(!released) { released=true; point->buttons=1; runtime.set_millennium_dos_mouse_state(*point); }
+                    }
+                    restored |= q.next_instruction==0x7596;
+                    if(restored && q.next_instruction==0x76e9 && q.next_target==0x0b76) {
+                        const auto after=runtime.native_runtime_memory_checkpoint(); assert(after);
+                        std::vector<std::optional<std::uint8_t>> screen(0xbe00);
+                        for(const auto& cell:after->initialized_bytes) {
+                            const auto& loc=cell.location;
+                            if(loc.address_space==NativeRuntimeAddressSpace::dos_segmented && loc.segment==0xa000
+                                && loc.offset>=0x2d00 && loc.offset<0xeb00) screen[loc.offset-0x2d00]=cell.value;
+                        }
+                        if(screen!=before) throw std::runtime_error("MCGA industry did not restore original map");
+                        returned=true;
+                        break;
+                    }
+                }
+                drive();
+            }
+            if(!returned || seen!=63U) throw std::runtime_error("MCGA industry text/number/return incomplete seen="
+                +std::to_string(seen)+" returned="+std::to_string(returned));
+            point->buttons=0; runtime.set_millennium_dos_mouse_state(*point);
+            if (std::getenv("EON_TEST_MCGA_COLONY")) {
+                bool idle=false;
+                for(unsigned i=0;i<256 && !idle;++i) {
+                    drive();
+                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                    idle=c && c->post_gx_sequence && c->post_gx_sequence->next_instruction==0x760f;
+                }
+                if(!idle) throw std::runtime_error("MCGA industry did not return to map input");
+                refresh();
+                std::optional<MillenniumDosMouseState> colony;
+                unsigned colony_action=0;
+                for(unsigned y=8;y<188 && !colony;++y) for(unsigned x=0;x<80 && !colony;++x) {
+                    if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                        || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                    const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
+                    if(hit!=rects.end() && word(*hit+6)==0x71ca && bytes[*hit+4]) {
+                        colony=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),
+                            static_cast<std::uint16_t>(y),0};
+                        colony_action=*bytes[*hit+4];
+                    }
+                }
+                if(!colony) throw std::runtime_error("MCGA colony callback is unreachable");
+                hover(*colony,colony_action);
+                colony->buttons=1; runtime.set_millennium_dos_mouse_state(*colony);
+                bool selected=false, waiting=false, released_colony=false, returned_colony=false;
+                unsigned last_ip=0,last_target=0;
+                for(unsigned i=0;i<512 && !returned_colony;++i) {
+                    drive();
+                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                    if(!c || !c->post_gx_sequence) continue;
+                    const auto& q=*c->post_gx_sequence;
+                    last_ip=q.next_instruction; last_target=q.next_target;
+                    selected |= q.next_instruction==0x76e8 && q.next_target==0x71ca;
+                    if(selected && q.next_instruction==0x71d9 && q.next_target==0x09fa) {
+                        waiting=true; colony->buttons=0; runtime.set_millennium_dos_mouse_state(*colony);
+                        released_colony=true;
+                    }
+                    returned_colony=selected && released_colony && q.next_instruction==0x76e9
+                        && q.next_target==0x0b76;
+                }
+                if(!waiting || !returned_colony) throw std::runtime_error("MCGA initial colony return incomplete ip="
+                    +std::to_string(last_ip)+" target="+std::to_string(last_target));
+                colony->buttons=0; runtime.set_millennium_dos_mouse_state(*colony);
+                idle=false;
+                for(unsigned i=0;i<256 && !idle;++i) {
+                    drive();
+                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                    idle=c && c->post_gx_sequence && c->post_gx_sequence->next_instruction==0x760f;
+                }
+                if(!idle) throw std::runtime_error("MCGA colony did not restore map input");
+                hover(*point,action);
+            }
+            return;
         }
         if (std::getenv("EON_TEST_MCGA_FILE_PANEL_RETRACE") || std::getenv("EON_TEST_MCGA_FILE_PANEL_SCREEN")
             || std::getenv("EON_TEST_MCGA_FILE_PANEL_LIST") || std::getenv("EON_TEST_MCGA_FILE_PANEL_SELECTION")) {

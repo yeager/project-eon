@@ -549,6 +549,17 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     const auto shuttle_panel = heap_deuteros_amiga_checkpoint(host);
     if (!shuttle_panel || !shuttle_panel->native_mode_six_panel)
         throw std::runtime_error("Deuteros New Shuttle panel unavailable");
+    const auto panel_surface = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
+    if (!panel_surface) throw std::runtime_error("Deuteros New Shuttle panel surface unavailable");
+    for (unsigned slot = 0; slot < 4; ++slot) {
+        const bool occupied = word_at(0x19e0aU + slot * 2U) != 0;
+        const unsigned y = 68U + slot * 24U - (occupied ? 8U : 0U);
+        const auto label = occupied ? "Hantverkare" : "Ledig";
+        if (!std::ranges::any_of(panel_surface->text_overlays, [&](const auto& cell) {
+                return cell.utf8 == label && cell.x == 80 && cell.y == y;
+            }))
+            throw std::runtime_error("Deuteros New Shuttle panel bay localization differs");
+    }
     send(Kind::mouse_button_up, 32, 152);
     const auto chassis_before = word_at(0x19da8) >> 8U;
     const auto lower_before = word_at(0x1301e);
@@ -659,6 +670,24 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             if (!time || !time->native_earth_city_hover
                 || time->native_earth_city_hover->selection.selector_index != 1)
                 throw std::runtime_error("Earth shuttle viewport did not accept host motion");
+            send(Kind::mouse_button_down, 32, 24);
+            const auto time_click = heap_deuteros_amiga_checkpoint(host);
+            if (!time_click || !time_click->native_callback_action_wait
+                || time_click->native_callback_action_wait->phase != DeuterosAmigaActionButtonPhase::waiting_release)
+                throw std::runtime_error("Earth shuttle viewport did not start Time");
+            send(Kind::mouse_button_up, 32, 24);
+            send(Kind::mouse_button_down, 32, 24);
+            send(Kind::mouse_button_up, 32, 24);
+            const auto time_return = heap_deuteros_amiga_checkpoint(host);
+            if (!time_return || !time_return->native_callback_action_resume
+                || !time_return->native_callback_action_input_return
+                || !time_return->native_callback_action_input_return->selector_resumed)
+                throw std::runtime_error("Earth shuttle viewport Time did not resume the selector");
+            for (unsigned pulse = 0; pulse < 64; ++pulse) {
+                const auto tick = host.tick_deuteros_amiga_vblank(generation);
+                if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                    throw std::runtime_error("Earth shuttle viewport Time VBL: " + tick.error);
+            }
         }
         return;
     }

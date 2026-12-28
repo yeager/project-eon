@@ -22098,8 +22098,14 @@ through $7504/$0b0c to $d413 and verifies the restored mouse bounds.
 The teardown calls and DOS termination after $d413 remain unimplemented.
 The MCGA Industry selection at $7521 also admits the $4d2c screen save
 and $4ade frame draw through $7534. The live test checks the saved aperture
-and the visible frame. Text, numeric fields, input and return remain
-separate boundaries.
+and the visible frame. The MCGA continuation also renders the bounded
+Industry text and numeric fields, accepts the release and next press,
+and restores the saved aperture through $7596 to $76e9. The live test
+compares the complete restored aperture with the pre-panel screen.
+The MCGA colony test then selects F2 from the restored map, releases at
+$71d9/$09fa and returns through $76e9 to live map input. This covers the
+empty initial colony list. Nonempty MCGA colony presentation remains
+unverified.
 The 2200AD.EXE windows $7421/$7521/$0d, $49de/$4ade/$0c,
 $4c2c/$4d2c/$0a, $4c33/$4d33/$e4 and $7434/$7534/$16 have SHA-256
 `4eb6855ae394d9b20c73445af0a8e514e034a42fcebb6f90df14e6d71b29baae`,

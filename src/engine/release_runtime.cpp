@@ -20857,8 +20857,11 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto& saved = *millennium_dos_research_saved_screen_;
                             const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
-                            const auto driver = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
-                            if (!game || !driver || video.driver_kind != MillenniumDosVideoDriverKind::ega640
+                            const bool mcga = video.driver_kind == MillenniumDosVideoDriverKind::mcga;
+                            const auto driver = active_media_->borrow(mcga
+                                ? "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228"
+                                : "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                            if (!game || !driver || (!mcga && video.driver_kind != MillenniumDosVideoDriverKind::ega640)
                                 || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
                                 || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment) {
                                 result.error = "Industry restore lacks admitted driver"; return result;
@@ -20868,8 +20871,10 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto restore = restore_millennium_dos_industry_screen(*game, memory, vga.checkpoint(),
                                 sequence, {saved.segment, saved.offset}, saved.generation, saved.sha256);
                             if (!restore) { result.error = "Industry saved screen is detached"; return result; }
-                            const auto ports = vga.execute_ega_f4_screen_restore(*driver, sequence.generation);
-                            if (!ports.accepted) { result.error = ports.error; return result; }
+                            if (!mcga) {
+                                const auto ports = vga.execute_ega_f4_screen_restore(*driver, sequence.generation);
+                                if (!ports.accepted) { result.error = ports.error; return result; }
+                            }
                             const auto applied = memory.apply(*restore);
                             if (!applied.accepted) { result.error = applied.error; return result; }
                             const auto next = advance_millennium_dos_industry_panel_detail(*game, memory, sequence);
@@ -21278,12 +21283,22 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 result.error = "Industry text position lacks admitted driver"; return result;
                             }
                             auto memory = *native_runtime_memory_;
-                            const auto position = position_millennium_dos_f4_selected_text(*game, *driver, memory,
-                                sequence.game_segment, text.mode_file_int93_handler_segment,
-                                0x0612, false, false, false, true);
-                            if (!position.accepted) { result.error = position.error; return result; }
-                            const auto applied = memory.apply(position.effects);
-                            if (!applied.accepted) { result.error = applied.error; return result; }
+                            if (millennium_dos_virtual_vga_eon_compatibility_
+                                && millennium_dos_virtual_vga_eon_compatibility_->checkpoint().current_mode == 0x13) {
+                                const auto position = step_millennium_dos_mcga_analysis_text(*game, *driver, memory,
+                                    millennium_dos_virtual_vga_eon_compatibility_->checkpoint(), sequence.game_segment,
+                                    text.mode_file_int93_handler_segment, 3, 0x0612);
+                                if (!position.accepted) { result.error = position.error; return result; }
+                                const auto applied = memory.apply(position.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                            } else {
+                                const auto position = position_millennium_dos_f4_selected_text(*game, *driver, memory,
+                                    sequence.game_segment, text.mode_file_int93_handler_segment,
+                                    0x0612, false, false, false, true);
+                                if (!position.accepted) { result.error = position.error; return result; }
+                                const auto applied = memory.apply(position.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                            }
                             const auto next = advance_millennium_dos_industry_panel_prefix(*game, memory, sequence);
                             if (!next.accepted) { result.error = next.error; return result; }
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
@@ -36070,11 +36085,11 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
             return true;
         };
         const bool german = deuteros_amiga_mode_six_panel_->german;
-        if (deuteros_amiga_mode_six_panel_->shuttle_viewport) {
+        {
             for (unsigned slot = 0; slot < 4; ++slot) {
                 const auto team = deuteros_action_button_detail::read(*native_runtime_memory_, 0x19e0aU + slot * 2U, 2);
                 if (!team) return std::nullopt;
-                const unsigned y = 68U + slot * 28U;
+                const unsigned y = 68U + slot * (deuteros_amiga_mode_six_panel_->shuttle_viewport ? 28U : 24U);
                 if (!*team) {
                     if (!add(german ? "deuteros.amiga.production.bay-vacant-german"
                                     : "deuteros.amiga.production.bay-vacant",
@@ -36092,15 +36107,6 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
                                        : "deuteros.amiga.research.status-straker",
                         *name == 2 ? 0x9bcc5 : 0x9bccc, 7, 80, y, 8, 15)) return std::nullopt;
             }
-        } else {
-        if (deuteros_amiga_mode_six_panel_->bay_labels[0] == 0x92
-            && !add(german ? "deuteros.amiga.production.bay-artisan-german" : "deuteros.amiga.production.bay-artisan",
-            german ? 0x167fc : 0x77f24, german ? 12 : 8, 80, 60, 8, 15)) return std::nullopt;
-        for (const unsigned y : {60U, 92U, 116U, 140U})
-            if ((y != 60 || deuteros_amiga_mode_six_panel_->bay_labels[0] == 0x93)
-                &&
-                !add(german ? "deuteros.amiga.production.bay-vacant-german" : "deuteros.amiga.production.bay-vacant",
-                german ? 0x1680d : 0x77f31, 8, 80, y, 3, 0)) return std::nullopt;
         }
         if (deuteros_amiga_mode_six_bay_highlight_) {
             const auto cursor = deuteros_amiga_mode_six_bay_highlight_->cursor;

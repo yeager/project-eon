@@ -2,6 +2,7 @@
 
 #include "engine/millennium_dos_industry_panel_detail.hpp"
 #include "engine/millennium_dos_energy_number_draw.hpp"
+#include "engine/millennium_dos_mcga_analysis_text.hpp"
 
 namespace eon {
 
@@ -29,6 +30,15 @@ namespace eon {
         glyphs.push_back(static_cast<std::uint8_t>(prior.ax));
     } else return false;
     for (const auto glyph : glyphs) {
+        if (vga.checkpoint().current_mode == 0x13) {
+            const auto transparent = memory.read_dos_owned_byte(prior.game_segment, 0x05c8);
+            if (!transparent || *transparent > 1) return false;
+            const auto draw = step_millennium_dos_mcga_analysis_text(game, driver, memory, vga.checkpoint(),
+                prior.game_segment, driver_segment, *transparent ? 2 : 1, glyph);
+            if (!draw.accepted) { error = draw.error; return false; }
+            if (!draw.effects.effects.empty() && !memory.apply(draw.effects).accepted) return false;
+            continue;
+        }
         const auto draw = draw_millennium_dos_energy_ega_glyph(game, driver, memory, vga.checkpoint(),
             prior.game_segment, driver_segment, glyph, false, std::nullopt);
         if (!draw.accepted) { error = draw.error; return false; }
