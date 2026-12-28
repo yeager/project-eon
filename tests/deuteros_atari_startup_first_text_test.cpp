@@ -26,6 +26,19 @@ public:
     static std::string hash(const AtariReloadRam& ram,unsigned start,unsigned end) {
         return to_hex(sha256(std::span(ram.bytes_).subspan(start,end-start)));
     }
+    // Test-only source fixture at the prelude screen boundary.
+    static bool move_prelude_cursor(AtariReloadRam& ram) {
+        ram.startup_resource_1e_projected_=true;
+        ram.longword(0x2c056,0x71100);
+        ram.longword(0x17fd6,0x18502);
+        const std::array<std::uint8_t,2> initial{0,1};
+        ram.store(0x17fd3,initial);
+        AtariStartupCursorState cursor{320,96,0x18502,0,1};
+        if (!AtariStartupCursorProjection::project(ram,cursor)) return false;
+        const std::array<std::uint8_t,2> flags{cursor.drawn,cursor.enabled};
+        ram.store(0x17fd3,flags);
+        return AtariStartupCursorProjection::project_move(ram,400,7);
+    }
     static std::string cursor_background(const AtariReloadRam& ram) {
         std::array<std::uint8_t,256> bytes{};
         for(unsigned row=0;row<16;++row)
@@ -82,6 +95,23 @@ int main(int argc,char** argv) {
         const auto config=eon::AtariRamConfiguration::one_mebibyte();
         assert(!eon::AtariStartupCursorEnableProjection::before_vbl(*ram));
         assert(eon::AtariStartupFirstTextProjection::project_prelude(*ram,*machine));
+        const auto prelude_screen=ram->read(0x71100,32000);
+        assert(prelude_screen);
+        constexpr const char* prelude_hashes[]={
+            "aec8fd9c397d12424be7e1ca2a909d290544b0e2a7388f76c7aa664553139e1b",
+            "9f251c566cd52af577df2536b6ccea295f84059856ec2ce82dbc550c22f4f30c",
+            "ae98542021a64822b71f4dc780fa5d0d18789a5947ec056c3d734f6c3c39696f"};
+        assert(eon::to_hex(eon::sha256(*prelude_screen))==prelude_hashes[selection-1]);
+        auto source_cursor_case=*ram;
+        assert(eon::AtariStartupTestClock::move_prelude_cursor(source_cursor_case));
+        constexpr const char* moved_hashes[]={
+            "6b882e21e7d6b0c9160133eadd92d656a429ac77a20c871d4f402d5a90c2a1ce",
+            "8d3f151ea18383a684cbe1b5a9b2c909dac714b4f0918a34fcd70be6850c234a",
+            "b3507f0b1b8a59d7c49639a46d06ca73a2395a00fcdace2145b0427586a1f800"};
+        const auto moved_screen=source_cursor_case.read(0x71100,32000);
+        assert(moved_screen && eon::to_hex(eon::sha256(*moved_screen))==moved_hashes[selection-1]);
+
+
         const auto cursor_flags=ram->read(0x17fd3,2);
         assert(cursor_flags && (*cursor_flags)[0]==0 && (*cursor_flags)[1]==1);
         assert(!eon::AtariStartupCursorEnableProjection::project(*ram));
@@ -329,6 +359,24 @@ int main(int argc,char** argv) {
                 assert(!eon::AtariStartupMapToCursorProjection::project_foreground_console_key(pause_case,'C',false));
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(wired,true));
                 assert(!eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(wired,true));
+                auto moved=wired;
+                const auto old_save=moved.read(0x183f8,256);
+                assert(old_save);
+                const std::vector<std::uint8_t> saved(old_save->begin(),old_save->end());
+                assert(!eon::AtariStartupCursorProjection::project_move(moved,224,7));
+                assert(eon::AtariStartupCursorProjection::project_move(moved,400,7));
+                const auto new_save=moved.read(0x183f8,256), destination=moved.read(0x18604,4);
+                assert(new_save && destination);
+                assert(new_save->size()==256);
+                assert(longword(*destination)==0x71160);
+                for(unsigned row=0;row<16;++row) {
+                    const auto restored=moved.read(0x748f0+row*160,16);
+                    assert(restored && std::equal(restored->begin(),restored->end(),saved.begin()+row*16));
+                }
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(moved));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(moved,true));
+                const auto mx=moved.read(0x170fa,2), mt=moved.read(0x170f6,4);
+                assert(mx && (*mx)[0]==1 && (*mx)[1]==144 && mt && longword(*mt)==0);
                 auto repeated=wired;
                 for (unsigned tick=1;tick<=3;++tick) {
                     assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(repeated));

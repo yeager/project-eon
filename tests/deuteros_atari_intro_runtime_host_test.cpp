@@ -243,6 +243,16 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         const auto map_services = tick();
         assert(map_services && map_services->stop_before_address == 0x17236);
         assert(tick()->stop_before_address == 0x1722a);
+        assert(!right.observe_deuteros_atari_mouse_position(0, 0));
+        assert(right.observe_deuteros_atari_mouse_position(340, 100));
+        const auto moved = tick();
+        assert(moved->stop_before_address == 0x17236
+            && moved->presentation_revision > map_services->presentation_revision
+            && moved->frame.rgba != map_services->frame.rgba);
+        assert(tick()->stop_before_address == 0x1722a);
+        // The next stationary pass must also accept the new X coordinate.
+        assert(tick()->stop_before_address == 0x17236);
+        assert(tick()->stop_before_address == 0x1722a);
         assert(right.observe_deuteros_atari_console_key('x'));
         assert(!right.observe_deuteros_atari_console_key('C'));
         assert(tick()->stop_before_address == 0x17236);

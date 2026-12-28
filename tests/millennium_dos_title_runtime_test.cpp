@@ -7583,10 +7583,12 @@ static int test_millennium_dos_ega_map_start(const std::filesystem::path& root) 
 
 int test_millennium_dos_title_runtime(const std::filesystem::path& root) {
     if (std::getenv("EON_TEST_MCGA_MAP_LIVE") || std::getenv("EON_TEST_MCGA_MOON_DAC")
-        || std::getenv("EON_TEST_MCGA_RESEARCH_RETURN") || std::getenv("EON_TEST_MCGA_FILE_PANEL_RETRACE")) {
+        || std::getenv("EON_TEST_MCGA_RESEARCH_RETURN") || std::getenv("EON_TEST_MCGA_FILE_PANEL_RETRACE")
+        || std::getenv("EON_TEST_MCGA_FILE_PANEL_SCREEN")) {
         check_millennium_dos_mcga_map_live(root, std::getenv("EON_TEST_MCGA_MOON_DAC") != nullptr,
             std::getenv("EON_TEST_MCGA_RESEARCH_RETURN") != nullptr
-                || std::getenv("EON_TEST_MCGA_FILE_PANEL_RETRACE") != nullptr);
+                || std::getenv("EON_TEST_MCGA_FILE_PANEL_RETRACE") != nullptr
+                || std::getenv("EON_TEST_MCGA_FILE_PANEL_SCREEN") != nullptr);
         return 0;
     }
     if (std::getenv("EON_TEST_EGA_ONLY") && std::getenv("EON_TEST_EGA_MAP_START"))

@@ -45,6 +45,11 @@ Selection sound admits the direct return and the EGA retrace with an
 inactive SIBM slot. Active sound, other video modes and a populated
 campaign queue test remain pending.
 
+The separate MCGA file-panel test uses host hover and click input to
+reach the retrace and sound services, save the screen, and draw the
+outer and inner rectangles through $c9e8. List rendering and subsequent
+file-panel interaction remain unverified in MCGA.
+
 The DOS command-list hit and colony record initialization now have
 source-bound tests against the English archive. The record test supplies an
 owned command, so reaching that command from a new game remains a separate
@@ -125,6 +130,15 @@ The selected View presents only owned bitplane pixels with its corresponding pal
 The Atari bootstrap has partial native coverage. Recruit transfers, time
 advancement, research selection, production and resource changes still require
 verified state, input and rendering.
+
+The Atari original-media host test also follows the reloaded map generator
+through its first text and foreground services. Stationary foreground
+passes and the uppercase C console wait are bounded and checked against
+68000 source execution. SDL keyboard input reaches this path. The
+host also accepts bounded map-area mouse movement and publishes the
+source-derived cursor and prelude pixels. The animated continuation,
+sidebar actions, mouse buttons and complete foreground image remain
+unverified.
 
 The Atari right-button path reaches a 7000-step source-clock animation.
 Its slot, raster and palette-event sequence is checked against an independent

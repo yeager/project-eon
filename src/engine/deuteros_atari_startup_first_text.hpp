@@ -71,10 +71,28 @@ public:
         std::optional<std::uint32_t> cursor,line,fg,bg;
         auto p=source;
         unsigned glyphs=0;
-        const auto glyph=[&]() {
+        // $16e5e..$16e6c clears 8000 longwords before the prelude.
+        const std::array<std::uint8_t,32000> black{};
+        next.store(screen,black);
+        if (!admit(0x17b64,0x46,"fc2b20d987358c2a4fde84835327aea241bc2785e22704241cec31f6c99b25d9")
+            || !admit(0x17ba0,0x92,"ce7b8130094465d86ac10f22355218b4d178434a71b77390b4ad9b3ab8bfc590")
+            || !admit(0x173d6,0x300,"97c9f0ceaa5f01ee3fe922f3ab3e628b791600f1338f9da8e1d45fb99b8d6297")
+            || !admit(0x17854,0x80,"b1b2d86ced14101641fe6e59b422bb7ac4ba44306a15c9e33b4397334dd349ee")
+            || !next.read(0x178f6,1) || next.bytes_[0x178f6]) return false;
+        const auto glyph=[&](std::uint8_t ch) {
             if(!cursor || !fg || !bg || ++glyphs>512 || *cursor<screen
                 || *cursor-screen+7*160+6>=32000) return false;
-            *cursor+=(*cursor&1U) ? 7 : 1;
+            next.longword(0x178dc,*cursor); next.longword(0x178d4,*fg); next.longword(0x178d8,*bg);
+            // $17954 selects the typewriter wrapper. Its inner $17ba0
+            // glyph writer is identical to the direct glyph path.
+            const auto mode=next.bytes_[0x178f4];
+            const std::array<std::uint8_t,1> direct{0}, restore{mode};
+            next.store(0x178f4,direct);
+            const auto written=AtariStartupTextGlyphProjection::project(next.bytes_,next.owned_,ch);
+            next.store(0x178f4,restore);
+            if(!written) return false;
+            for(const auto& w:written->writes) next.store(w.address,std::span(&w.value,1));
+            cursor=written->next_cursor;
             return true;
         };
         bool ended=false;
@@ -96,7 +114,7 @@ public:
                 if(!line) return false;
                 cursor=*line+0x500; line=cursor;
             } else if(op>=0x20 && op<0x90) {
-                if(!glyph()) return false;
+                if(!glyph(next.bytes_[p-1])) return false;
             } else return false;
         }
         if(!ended || !cursor || !line || !fg || !bg) return false;

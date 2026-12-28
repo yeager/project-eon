@@ -6939,6 +6939,17 @@ int main(int argc, char** argv) {
             }
             if (screen == Screen::launching && selected == eon::Game::deuteros
                 && active_platform == eon::Platform::atari_st && !show_modern_graphics_settings) {
+                if (event.type == SDL_EVENT_MOUSE_MOTION && event.motion.which != SDL_TOUCH_MOUSEID) {
+                    SDL_FPoint point{};
+                    if (SDL_RenderCoordinatesFromWindow(renderer,event.motion.x,event.motion.y,&point.x,&point.y)
+                        && point.x>=160.0F && point.x<1120.0F && point.y>=0.0F && point.y<720.0F) {
+                        const auto x=static_cast<unsigned>((point.x-160.0F)/3.0F)*2U;
+                        const auto y=static_cast<unsigned>(point.y/3.6F);
+                        if (x>=226 && x<=607 && y>=7 && y<=191)
+                            static_cast<void>(runtime.observe_deuteros_atari_mouse_position(
+                                static_cast<std::uint16_t>(x),static_cast<std::uint16_t>(y)));
+                    }
+                }
                 if ((event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP)
                     && event.button.which != SDL_TOUCH_MOUSEID
                     && (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT)) {

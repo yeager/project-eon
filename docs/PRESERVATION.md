@@ -22023,16 +22023,37 @@ The $172ee/16 source hash is
 The independent source check is
 `tools/verify_deuteros_atari_foreground_console.py`.
 
+The Atari startup prelude now projects the $16e5e screen clear and
+the inner $17ba0 glyph writes of the $17b30 typewriter path. The
+sound and delay wrapper does not change those pixels. Source execution
+and the native test compare complete prelude screen hashes for all
+three language selections.
+
+The VBL cursor path at $185da restores the saved 16-row rectangle
+through $1865a, then $1859c draws at the new coordinates. Source
+ranges $185da/38 and $1865a/60 have SHA-256
+`a105053ad51c76d995d28bb71cc5dd98d3fd4cf32092d401573d8bc377c26591` and
+`95cadc94cdac0652ac0313c7bf76546b7b0a7656ad4d96d3e07c18fb3f9454ef`.
+The SDL bridge admits only the bounded map-area rectangle with
+x=$00e2..$025f and y=7..191. The source cursor and screen checks are
+in `tools/verify_deuteros_atari_foreground_cursor.py`. Sidebar actions,
+mouse buttons, edge clipping, animation and timeout remain separate
+boundaries. The complete foreground screen has not been independently
+compared at the final source checkpoint.
+
 The Millennium MCGA complex bulletin renderer uses the mode-$13 driver
 identity `c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318`.
 The original-media renderer test supplies an explicitly modeled state
 and checks the nested label and framebuffer. The live F3 route now
 admits the MCGA retrace at $0129 and sound service at $cf98 through
-the return to $7422. The screen-save service at $7425 remains
-EGA-limited. The separate file-panel test uses original media and
-host hover and click input.
+the return to $7422. The MCGA path saves the owned aperture at $7425
+and draws the outer and two inner rectangles through $c9e8. The
+separate file-panel test uses original media and host hover and click
+input. The list rendering after $c9e8 remains a boundary.
 
 The Amiga Earth secondary action admits selector $f4/$56 and the
 mode-three descriptor at $3f92e. Its bounded shuttle action follows the
-clear branches and palette queue up to $33386. The display service and
-the complete live action remain separate verification boundaries.
+clear branches and palette queue up to $33386. A live original-ADF test
+follows Research, Time and New Shuttle through release, highlight and
+the action prefix. The display service at $33386 remains a separate
+verification boundary.

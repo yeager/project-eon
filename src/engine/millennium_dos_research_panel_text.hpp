@@ -138,6 +138,25 @@ execute_millennium_dos_research_panel_text(
             if (vga.checkpoint().current_mode == 0x13) {
                 // MCGA uses the same bank controls, but VGATXT owns the
                 // linear aperture and cursor. Admit only these controls.
+                if (index == 0x12e && (*c == 7 || *c == 8)) {
+                    try {
+                        MillenniumDosInt93TextSession session(driver, MillenniumDosTextDriverKind::vga,
+                            {to_hex(sha256(driver)), driver_segment, driver_segment, 0});
+                        const auto cursor=word(driver_segment,0x20), page=word(driver_segment,0x22);
+                        if (!cursor || !page) return false;
+                        const auto call=session.observe_call({1,driver_segment,
+                            session.profile().handler_offsets[*c],*c,0,0,*cursor,*page});
+                        NativeRuntimeEffectBatch effects{"panel-mcga-page-"+std::to_string(memory.revision()),true,{}};
+                        for (const auto& w:call.writes)
+                            effects.effects.push_back({effects.effects.size()+1U,
+                                {NativeRuntimeAddressSpace::dos_segmented,w.segment,w.offset},
+                                w.width_bytes==1 ? MemoryTransferElementWidth::byte : MemoryTransferElementWidth::word,
+                                NativeRuntimeByteOrder::little_endian,w.value});
+                        if (!effects.effects.empty() && !memory.apply(effects).accepted) return false;
+                        ++p;
+                        continue;
+                    } catch (const std::exception&) { return false; }
+                }
                 std::uint8_t ah = 1;
                 std::uint16_t argument = *c;
                 unsigned length = 1;

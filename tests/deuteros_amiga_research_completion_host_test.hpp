@@ -4,6 +4,7 @@
 #include "i18n.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <stdexcept>
 #include <string>
 
@@ -564,6 +565,15 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             [](const auto& cell) { return cell.utf8 == "Hantverkare"; }) != occupied_bays)
         throw std::runtime_error("Deuteros New Shuttle occupied bays lack localized labels");
     send(Kind::mouse_button_up, 80, 16);
+    if (std::getenv("EON_TEST_EARTH_SHUTTLE_ACTION")) {
+        send(Kind::mouse_button_down, 80, 16);
+        const auto shuttle = host.deuteros_amiga_title_dependency_chain_checkpoint();
+        if (!shuttle || !shuttle->native_earth_city_click
+            || shuttle->native_earth_city_click->dispatch.action_target != 0x332f4
+            || shuttle->native_earth_city_click->dispatch.stop_before_address != 0x33386)
+            throw std::runtime_error("Deuteros Earth shuttle action prefix unavailable");
+        return;
+    }
     send(Kind::mouse_motion, 32, 24);
     const auto hovered_time = host.deuteros_amiga_title_dependency_chain_checkpoint();
     if (!hovered_time || !hovered_time->native_earth_city_hover

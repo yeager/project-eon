@@ -226,7 +226,7 @@ static void check_millennium_dos_mcga_map_live(
             }
             throw std::runtime_error("MCGA click did not reach caller");
         };
-        if (std::getenv("EON_TEST_MCGA_FILE_PANEL_RETRACE")) {
+        if (std::getenv("EON_TEST_MCGA_FILE_PANEL_RETRACE") || std::getenv("EON_TEST_MCGA_FILE_PANEL_SCREEN")) {
             std::optional<MillenniumDosMouseState> file;
             unsigned action=0;
             for(unsigned y=8;y<188 && !file;++y) for(unsigned x=0;x<80 && !file;++x) {
@@ -260,6 +260,27 @@ static void check_millennium_dos_mcga_map_live(
                 +std::to_string(ip)+" target="+std::to_string(target)
                 +" selected="+std::to_string(selected)+" video="+std::to_string(video)
                 +" sound="+std::to_string(sound));
+            if (std::getenv("EON_TEST_MCGA_FILE_PANEL_SCREEN")) {
+                bool saved=false,outline=false,first=false,second=false,clear=false,listed=false;
+                for(unsigned i=0;i<8192 && !listed;++i) {
+                    drive();
+                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                    if(!c || !c->post_gx_sequence) continue;
+                    const auto& q=*c->post_gx_sequence;
+                    ip=q.next_instruction; target=q.next_target;
+                    saved |= q.cx==0x7415 && ip==0x4d33 && target==0 && q.ax==0x22;
+                    outline |= saved && q.cx==0x7415 && ip==0x7428 && target==0;
+                    first |= outline && q.cx==0x7415 && ip==0xc989 && target==0x4d36;
+                    second |= first && q.cx==0x7415 && ip==0xc98f && target==0x4d36;
+                    clear |= second && q.cx==0x7415 && ip==0xc995 && target==0x0666;
+                    listed=clear && q.cx==0x7415 && ip==0xc9e8 && target==0;
+                }
+                if(!listed) throw std::runtime_error("MCGA file screen did not reach list ip="
+                    +std::to_string(ip)+" target="+std::to_string(target)
+                    +" saved="+std::to_string(saved)+" outline="+std::to_string(outline)
+                    +" first="+std::to_string(first)+" second="+std::to_string(second)
+                    +" clear="+std::to_string(clear));
+            }
             return;
         }
         click(MillenniumDosMouseState{16,18,0},0x30,0x6f9a,0xd3d8);

@@ -69,6 +69,37 @@ public:
         return AtariStartupCursorReceipt{dest,0x1859a,256,240};
     }
 
+    // VBL $185da erases the previous saved rectangle before $1859c
+    // draws at the current IKBD position. Only in-screen rectangles are admitted.
+    [[nodiscard]] static bool project_move(AtariReloadRam& ram,std::uint16_t x,std::uint16_t y) {
+        if (!ram.startup_cursor_projected_ || ram.callback_pending_ || x<226 || x>607
+            || y<7 || y>191 || !ram.read(0x17fd3,2) || !ram.read(0x17fd6,4)
+            || !ram.read(0x18600,8) || !ram.read(0x183f8,256)
+            || ram.bytes_[0x17fd3]!=1 || ram.bytes_[0x17fd4]!=0
+            || ram.long_at(0x17fd6)!=0x18502 || ram.long_at(0x2c056)!=0x71100)
+            return false;
+        const auto old=0x71100U+((ram.word(0x18600)&0xfff0U)>>1U)
+            +ram.word(0x18602)*160U;
+        if (old!=ram.long_at(0x18604) || old<0x71100 || old+15*160+16>0x78e00
+            || to_hex(sha256(std::span(ram.bytes_).subspan(0x185da,0x26)))!="a105053ad51c76d995d28bb71cc5dd98d3fd4cf32092d401573d8bc377c26591"
+            || !matches(ram,0x1865a,0x3c,"95cadc94cdac0652ac0313c7bf76546b7b0a7656ad4d96d3e07c18fb3f9454ef"))
+            return false;
+        auto next=ram;
+        std::fill_n(next.owned_.begin()+0x185da,0x26,1);
+        for(unsigned row=0;row<16;++row)
+            next.store(old+row*160U,std::span(next.bytes_).subspan(0x183f8+row*16U,16));
+        next.word_at(0x17fc2,x); next.word_at(0x17fc8,y);
+        const std::array<std::uint8_t,1> hidden{0};
+        next.store(0x17fd3,hidden);
+        next.startup_cursor_projected_=false;
+        AtariStartupCursorState cursor{x,y,0x18502,0,1};
+        if (!project(next,cursor)) return false;
+        const std::array<std::uint8_t,2> flags{cursor.drawn,cursor.enabled};
+        next.store(0x17fd3,flags);
+        ram=std::move(next);
+        return true;
+    }
+
 private:
     [[nodiscard]] static bool matches(const AtariReloadRam& ram,std::uint32_t address,
         std::size_t size,const char* hash) {

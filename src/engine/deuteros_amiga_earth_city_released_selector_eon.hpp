@@ -82,7 +82,9 @@ advance_deuteros_amiga_earth_city_released_click(
     const auto& prior = hit.last_selection_outcome();
     const auto& selection = released.selection;
     if (!released.accepted || !released.generation || released.generation != hit.generation()
-        || !prior || *prior != selection || selection.selector_changed
+        || !prior || *prior != selection
+        || (selection.selector_changed && !(selection.selector_identity == 0xf4
+            && selection.selector_index == 0x56 && selection.dispatch_target == 0x332f4))
         || !((selection.selector_identity == 4 && selection.selector_index == 7
                 && selection.dispatch_target == 0x20cfe)
             || (selection.selector_identity == 13 && selection.selector_index == 9
@@ -105,6 +107,19 @@ advance_deuteros_amiga_earth_city_released_click(
     auto next_hit = hit;
     std::optional<DeuterosAmigaGraphicsEonCompatibilityService> next_graphics;
     if (graphics) next_graphics = *graphics;
+    if (selection.selector_changed) {
+        if (!next_graphics) {
+            result.error = "Deuteros Earth City released shuttle lacks owned graphics";
+            return result;
+        }
+        // The release changed the selector. Complete its $22484 highlight
+        // before consuming the following press.
+        const NativeRuntimeEffectScope scope("deuteros-earth-released-shuttle-highlight-"
+            + std::to_string(released.generation) + "-" + std::to_string(input.checkpoint.host_event_count));
+        const auto highlight = deuteros_hover_highlight_detail::advance(
+            {released.generation, 0x223f0, true}, selection, next_graphics->checkpoint(), next);
+        if (!highlight.accepted) { result.error = highlight.error; return result; }
+    }
     const auto button = advance_deuteros_amiga_callback_button_prefix_owned(
         released.generation, 0x222cc, input.checkpoint.host_event_count, next);
     if (!button.accepted || button.checkpoint.stop_before_address != 0x22354

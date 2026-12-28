@@ -659,6 +659,10 @@ bool LauncherRuntimeController::observe_deuteros_atari_mouse_buttons(const bool 
     return coordinator_.observe_deuteros_atari_mouse_buttons(left, right);
 }
 
+bool LauncherRuntimeController::observe_deuteros_atari_mouse_position(std::uint16_t x,std::uint16_t y) {
+    return coordinator_.observe_deuteros_atari_mouse_position(x,y);
+}
+
 bool LauncherRuntimeController::observe_deuteros_atari_console_key(unsigned ascii) {
     return coordinator_.observe_deuteros_atari_console_key(ascii);
 }

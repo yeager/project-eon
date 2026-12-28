@@ -62,6 +62,7 @@ public:
     [[nodiscard]] bool observe_key(unsigned make_code);
     // GEMDOS direct console byte, distinct from an IKBD make code.
     [[nodiscard]] bool observe_console_key(unsigned ascii);
+    [[nodiscard]] bool observe_mouse_position(std::uint16_t x,std::uint16_t y);
     [[nodiscard]] bool select_disk2(std::span<const std::uint8_t> disk);
     [[nodiscard]] const std::optional<DeuterosAtariNativeRuntimeSnapshot>& snapshot() const;
 private:
