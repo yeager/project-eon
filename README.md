@@ -113,8 +113,9 @@ The MCGA completed-Research list now accepts a mouse selection and restores
 the screen before writing the selected index. The Atari Millennium bootstrap
 also presents its decoded frame with source-bound palette passes under an Eon
 display-timing policy. Deuteros shuttle-view labels have source-verified
-localization entries. The shuttle view and subsequent gameplay still require
-live integration.
+localization entries. The English Earth City New Shuttle path now returns to
+the interactive Earth City map and accepts Time input in a live host test.
+Other shuttle language panels and subsequent campaign play remain unverified.
 The live English DOS Moon Base test draws eight vacant slots and returns
 to the map. A separate live test clicks a vacant slot and returns to base
 input. The map can also enter the base-status path through its EGA text
@@ -123,7 +124,9 @@ damage-report heading.
 The MCGA live test reaches the global Moon Base action and verifies the
 game-draw DAC updates and return to the map. A separate live test selects
 Research and reaches the initial empty panel with source-bound MCGA text.
-Other Research selections and diagrams remain unverified.
+Other Research selections and diagrams remain unverified. An EGA live test
+also loads the supplied original save through the file panel and draws the
+source-selected Research GX $55 before returning to the panel.
 Later base interactions remain incomplete. The Deuteros Amiga
 Research path can reopen a completed project after returning to Earth City.
 The live Research reentry test also completes the Shuttle Chassis and

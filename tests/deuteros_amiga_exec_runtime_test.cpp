@@ -4490,8 +4490,12 @@ int test_deuteros_amiga_shuttle_view_labels(const std::filesystem::path& root) {
     const auto media = eon::VerifiedReleaseMedia::open(*release);
     const auto disk = media.borrow("6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38");
     if (!disk) return 77;
-    std::size_t count = 0, resource_labels = 0;
+    std::size_t count = 0, resource_labels = 0, bay_labels = 0;
     for (const auto& definition : eon::game_text_definitions()) {
+        if (definition.id.starts_with("deuteros.amiga.production.bay-vacant")) {
+            if (!eon::verify_game_text_source(definition, *disk)) return 1;
+            ++bay_labels;
+        }
         if (definition.id.starts_with("deuteros.amiga.earth-shuttle.resource-label")) {
             if (!eon::verify_game_text_source(definition, *disk)) return 1;
             ++resource_labels;
@@ -4503,7 +4507,7 @@ int test_deuteros_amiga_shuttle_view_labels(const std::filesystem::path& root) {
         }
         ++count;
     }
-    return count == 23 && resource_labels == 3 ? 0 : 1;
+    return count == 23 && resource_labels == 3 && bay_labels == 3 ? 0 : 1;
 }
 
 int test_deuteros_amiga_exec_runtime(const std::filesystem::path& root) {
