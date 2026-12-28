@@ -3,6 +3,7 @@
 #include "engine/millennium_dos_research_panel_outline.hpp"
 #include "engine/millennium_dos_mcga_analysis_text.hpp"
 #include "engine/millennium_dos_mcga_map_screen.hpp"
+#include <map>
 
 namespace eon {
 
@@ -93,12 +94,25 @@ save_millennium_dos_mcga_research_panel_screen(std::span<const std::uint8_t> gam
         : std::array<std::uint16_t, 6>{62, 176, 76, 128, 0, 0};
     for (unsigned i = 0; i < row.size(); ++i)
         if (word(cs, row_offset + 2U * i) != row[i]) return out;
+    if (panel_fill) {
+        if (word(cs, 0x4b6e) != 40) return out;
+        for (const auto& [start, count] : {std::pair{0x4cd1U,0x38U},{0x4d76U,0xa1U}})
+            for (unsigned i=0;i<count;++i)
+                if (byte(cs,start+i)!=game[start-0x100U+i]) return out;
+    }
     const auto fill = byte(vs, 0xb4), state = byte(vs, 0xb0);
     if (!fill || !state) return out;
     const auto colour = step_millennium_dos_mcga_analysis_text(game, text, memory, vga, cs, ts, 5, 0);
     if (!colour.accepted) { out.error = colour.error; return out; }
     out.effects = {"mcga-research-outline-" + std::to_string(memory.revision()), true, {}};
+    std::map<unsigned, std::uint8_t> video_bytes;
     const auto put = [&](std::uint16_t seg, unsigned at, MemoryTransferElementWidth width, std::uint16_t value) {
+        // Frame copies can overwrite the fill and earlier frame rows.
+        // Admit the final byte once per video address.
+        if (seg == 0xa000 && width == MemoryTransferElementWidth::byte) {
+            video_bytes[at] = static_cast<std::uint8_t>(value);
+            return;
+        }
         out.effects.effects.push_back({out.effects.effects.size() + 1U,
             {NativeRuntimeAddressSpace::dos_segmented, seg, at}, width,
             NativeRuntimeByteOrder::little_endian, value});
@@ -114,6 +128,36 @@ save_millennium_dos_mcga_research_panel_screen(std::span<const std::uint8_t> gam
     for (unsigned y = row[0]; y < row[0] + row[2]; ++y)
         for (unsigned x = row[1]; x < row[1] + row[3]; ++x)
             put(0xa000, y * 320U + x, W::byte, *fill);
+    // $4d76 copies the patterned frame after function 7 fills the
+    // interior. $4cbc's $4c89 path returns directly after function 7.
+    if (panel_fill) {
+        const unsigned stride=*word(cs,0x4b6e);
+        const unsigned origin=(row[0]-4U)*stride+row[1]-4U;
+        const unsigned middle=(row[3]>>3U)*8U-2U;
+        const auto pixel=[&](unsigned dest,unsigned source) {
+            const auto v=byte(cs,source);
+            if (!v) return false;
+            put(0xa000,dest,W::byte,*v); return true;
+        };
+        const auto border=[&](unsigned dest,unsigned source) {
+            for (unsigned x=0;x<4;++x) if (!pixel(dest+x,source+x)) return false;
+            for (unsigned x=0;x<middle;++x) if (!pixel(dest+4U+x,source+4U+(x&1U))) return false;
+            for (unsigned x=0;x<6;++x) if (!pixel(dest+4U+middle+x,source+6U+x)) return false;
+            return true;
+        };
+        for (unsigned y=0;y<4;++y) if (!border(origin+y*stride,0x4cd9U+y*12U)) return {};
+        for (unsigned y=0;y<row[2];++y) {
+            const unsigned dest=origin+(y+4U)*stride;
+            for (unsigned x=0;x<4;++x)
+                if (!pixel(dest+x,0x4cd1U+x) || !pixel(dest+4U+middle+x,0x4cd5U+x)) return {};
+        }
+        for (unsigned y=0;y<4;++y)
+            if (!border(origin+(row[2]+4U+y)*stride,0x4cd9U+(3U-y)*12U)) return {};
+    }
+    for (const auto& [at, value] : video_bytes)
+        out.effects.effects.push_back({out.effects.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, 0xa000, at},
+            W::byte, NativeRuntimeByteOrder::little_endian, value});
     out.next_instruction = outline ? 0x7fd9 : 0x8032;
     out.accepted = true;
     out.error.clear();

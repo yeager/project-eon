@@ -17,6 +17,7 @@
 #include "engine/millennium_dos_research_object_map_return.hpp"
 #include "engine/millennium_dos_map_target_screen.hpp"
 #include "engine/millennium_dos_mcga_map_screen.hpp"
+#include "engine/millennium_dos_mcga_completed_outline.hpp"
 #include "engine/millennium_dos_mcga_bulletin_rectangle.hpp"
 #include "engine/millennium_dos_map_target_return.hpp"
 #include "engine/millennium_dos_target_confirmation.hpp"
@@ -14629,20 +14630,28 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             const auto tb = active_media_->borrow(text.mode_file_sha256);
-                            const auto vb = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                            const bool mcga = video.driver_kind == MillenniumDosVideoDriverKind::mcga;
+                            const auto vb = active_media_->borrow(mcga
+                                ? "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228"
+                                : "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
                             if (!game || !tb || !vb || !text.mode_file_int93_vector_installed_by_eon
                                 || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
                                 || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment
-                                || video.driver_kind != MillenniumDosVideoDriverKind::ega640) {
+                                || (!mcga && video.driver_kind != MillenniumDosVideoDriverKind::ega640)) {
                                 result.error = "Completed outline lacks admitted EGA drivers"; return result;
                             }
                             auto memory = *native_runtime_memory_;
                             auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
-                            const auto outline = finish_millennium_dos_completed_outline(*game, sequence, memory,
-                                *tb, text.mode_file_int93_handler_segment, *vb, video.load_segment, vga.checkpoint());
+                            const auto outline = mcga
+                                ? finish_millennium_dos_mcga_completed_outline(*game, sequence, memory,
+                                    *tb, text.mode_file_int93_handler_segment, *vb, video.load_segment, vga.checkpoint())
+                                : finish_millennium_dos_completed_outline(*game, sequence, memory,
+                                    *tb, text.mode_file_int93_handler_segment, *vb, video.load_segment, vga.checkpoint());
                             if (!outline.accepted) { result.error = outline.error; return result; }
-                            const auto ports = vga.execute_ega_completed_outline_rectangle(*vb, sequence.generation);
-                            if (!ports.accepted) { result.error = ports.error; return result; }
+                            if (!mcga) {
+                                const auto ports = vga.execute_ega_completed_outline_rectangle(*vb, sequence.generation);
+                                if (!ports.accepted) { result.error = ports.error; return result; }
+                            }
                             auto applied = memory.apply(outline.effects);
                             if (!applied.accepted) { result.error = applied.error; return result; }
                             const MillenniumDosCompletedListStep returned{true, {}, 0x9d22, 0x4d2c};
@@ -14681,12 +14690,24 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             if (!game || !text || !driver.mode_file_int93_vector_installed_by_eon) {
                                 result.error = "Completed outline colour lacks admitted driver"; return result;
                             }
-                            const auto color = set_millennium_dos_analysis_color(*game, *text,
-                                *native_runtime_memory_, sequence.game_segment, driver.mode_file_int93_handler_segment,
-                                true, 1);
-                            if (!color.accepted) { result.error = color.error; return result; }
                             auto memory = *native_runtime_memory_;
-                            const auto applied = memory.apply(color.effects);
+                            NativeRuntimeEffectBatch effects;
+                            if (text->size() == 1024) {
+                                if (!millennium_dos_virtual_vga_eon_compatibility_) {
+                                    result.error = "MCGA completed colour lacks owned video"; return result;
+                                }
+                                const auto color = step_millennium_dos_mcga_analysis_text(*game, *text, memory,
+                                    millennium_dos_virtual_vga_eon_compatibility_->checkpoint(), sequence.game_segment,
+                                    driver.mode_file_int93_handler_segment, 5, 1);
+                                if (!color.accepted) { result.error = color.error; return result; }
+                                effects = color.effects;
+                            } else {
+                                const auto color = set_millennium_dos_analysis_color(*game, *text, memory,
+                                    sequence.game_segment, driver.mode_file_int93_handler_segment, true, 1);
+                                if (!color.accepted) { result.error = color.error; return result; }
+                                effects = color.effects;
+                            }
+                            const auto applied = memory.apply(effects);
                             if (!applied.accepted) { result.error = applied.error; return result; }
                             auto next = sequence;
                             next.next_instruction = 0x4d5f;
@@ -15794,20 +15815,33 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             }
                             const auto& sequence = *process->post_gx_sequence;
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
-                            const auto video = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
                             const auto& driver = millennium_dos_video_driver_eon_compatibility_->checkpoint();
+                            const bool mcga = driver.driver_kind == MillenniumDosVideoDriverKind::mcga;
+                            const auto video = active_media_->borrow(mcga
+                                ? "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228"
+                                : "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
                             if (!game || !video || !driver.exact_leaf_hash_admitted || !driver.driver_bytes_loaded
+                                || (!mcga && driver.driver_kind != MillenniumDosVideoDriverKind::ega640)
                                 || !driver.eon_owned_vector_installed || driver.vector_segment != driver.load_segment) {
                                 result.error = "Completed Research outline lacks admitted driver"; return result;
                             }
                             auto memory = *native_runtime_memory_;
                             auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
-                            const auto save = save_millennium_dos_f4_ega_screen(*game, memory, vga.checkpoint(),
-                                sequence.game_segment, 0x9d22, 0x4d2c, 0x11);
-                            if (!save.accepted) { result.error = save.error; return result; }
-                            const auto ports = vga.execute_ega_f4_screen_save(*video, sequence.generation);
-                            if (!ports.accepted) { result.error = ports.error; return result; }
-                            const auto applied = memory.apply(save.effects);
+                            NativeRuntimeEffectBatch effects;
+                            if (mcga) {
+                                const auto save = save_millennium_dos_mcga_completed_screen(
+                                    *game, sequence, memory, vga.checkpoint());
+                                if (!save) { result.error = "MCGA completed screen lacks owned allocation"; return result; }
+                                effects = *save;
+                            } else {
+                                const auto save = save_millennium_dos_f4_ega_screen(*game, memory, vga.checkpoint(),
+                                    sequence.game_segment, 0x9d22, 0x4d2c, 0x11);
+                                if (!save.accepted) { result.error = save.error; return result; }
+                                const auto ports = vga.execute_ega_f4_screen_save(*video, sequence.generation);
+                                if (!ports.accepted) { result.error = ports.error; return result; }
+                                effects = save.effects;
+                            }
+                            const auto applied = memory.apply(effects);
                             if (!applied.accepted) { result.error = applied.error; return result; }
                             auto next = sequence;
                             const auto pointer_word = [&](std::uint16_t at) -> std::optional<std::uint16_t> {
@@ -15827,7 +15861,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             next.research_secondary_saved_segment = *saved_segment;
                             next.research_secondary_saved_offset = *saved_offset;
                             next.research_secondary_saved_sha256 = *fingerprint;
-                            next.next_instruction = save.next_instruction;
+                            next.next_instruction = 0x4d33;
                             next.next_target = 0;
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }

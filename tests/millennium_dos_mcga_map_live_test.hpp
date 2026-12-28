@@ -796,6 +796,47 @@ static void check_millennium_dos_mcga_map_live(
                     assert(returned);
                     refresh();
                     assert(word(0x1302)==0 && bytes[0x07d8]==1 && bytes[0x75a9]==0);
+                    if (std::getenv("EON_TEST_MCGA_COMPLETED_LIST")) {
+                        bool panel_input=false;
+                        for(unsigned i=0;i<8192 && !panel_input;++i) {
+                            drive();
+                            const auto c=runtime.millennium_dos_native_process_checkpoint();
+                            panel_input=c && c->post_gx_sequence
+                                && c->post_gx_sequence->next_instruction==0x760f;
+                        }
+                        assert(panel_input);
+                        refresh();
+                        const auto completed=point_for([&](auto hit){return hit && word(*hit+6)==0x9d19;});
+                        assert(completed);
+                        hover(*completed,0x40);
+                        auto choose=*completed; choose.buttons=1; runtime.set_millennium_dos_mouse_state(choose);
+                        bool selected=false, drawn=false;
+                        for(unsigned i=0;i<8192 && !drawn;++i) {
+                            drive();
+                            const auto c=runtime.millennium_dos_native_process_checkpoint();
+                            if(!c || !c->post_gx_sequence) continue;
+                            const auto& q=*c->post_gx_sequence;
+                            if(q.next_instruction==0x76e8 && q.next_target==0x9d19) {
+                                selected=true; choose.buttons=0; runtime.set_millennium_dos_mouse_state(choose);
+                            }
+                            drawn=selected && q.completed_draw_phase && q.next_instruction==0x067b;
+                        }
+                        assert(drawn);
+                        refresh();
+                        assert(word(0x2aa0).value_or(0)>0 && word(0x972a)==0x9a22
+                            && bytes[0xda13]==0 && bytes[0x07d9]==1);
+                        const auto screen=runtime.native_runtime_memory_checkpoint(); assert(screen);
+                        std::optional<unsigned> top,side,bottom,interior;
+                        for(const auto& cell:screen->initialized_bytes) {
+                            if(cell.location.address_space!=NativeRuntimeAddressSpace::dos_segmented) continue;
+                            if(cell.location.segment==0xa000 && cell.location.offset==(68-4)*40+24-4) top=cell.value;
+                            if(cell.location.segment==0xa000 && cell.location.offset==68*40+24-4) side=cell.value;
+                            if(cell.location.segment==0xa000 && cell.location.offset==(68-4+112+7)*40+24-4) bottom=cell.value;
+                            if(cell.location.segment==0xa000 && cell.location.offset==69*320+25) interior=cell.value;
+                        }
+                        assert(top && side && bottom && interior && top==bytes[0x4cd9]
+                            && side==bytes[0x4cd1] && bottom==bytes[0x4cd9]);
+                    }
                 }
             }
             return;

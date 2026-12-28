@@ -21695,3 +21695,12 @@ production slot remains a separate boundary.
 - Runtime $4c89/$48 SHA-256 `a9576809ba0362306a997559016c780e2f629022ea7614a5f3442fb0f1c6ec37`.
 - Runtime $49d6/$0c SHA-256 `2c08b261ee0cbceed5c26cd99a9e930f1396639eddb9281596b08a432766d99a`.
 - MCGA.BIN $572/$c0 SHA-256 `748d320708ca8bc2dba6830f0a4047d4036bd865437e57ac282f74bbf4e442dc`.
+
+The completed-research list now reaches its first list stream at $067b
+after a real mouse selection. The $9d22 screen save and $4d76 outline
+use the admitted MCGA driver. Direct frame stores use the source's
+40-byte stride, while video function 7 uses 320-byte rows. Overlapping
+stores are resolved in source order before applying the final bytes.
+Selection and allocation from the completed list remain unverified.
+
+- Runtime $4d76/$a1 SHA-256 `923d9fbf4c6d14fbf0eca6db52a98e24ab8ab522f405c2576753e5fdc70af17a`.
