@@ -20,6 +20,65 @@ namespace detail {
 }
 } // namespace detail
 
+// $7500 is No. Unlike Yes ($74fc), it passes a nonzero argument
+// through $0b0c and returns to the saved map list, never to $d413.
+[[nodiscard]] inline std::optional<MillenniumDosPostGxSequenceCheckpoint>
+advance_millennium_dos_file_no(std::span<const std::uint8_t> game,
+    const NativeRuntimeMemory& memory, const MillenniumDosPostGxSequenceCheckpoint& prior) {
+    if (!prior.generation || !prior.eon_owned || prior.original_execution_observed
+        || prior.cx != 0x7500 || prior.next_target != (prior.next_instruction == 0x76e8 ? 0x7500 : 0x0b0c)
+        || (prior.next_instruction != 0x76e8 && prior.next_instruction != 0x7504)
+        || (prior.next_instruction == 0x7504 && prior.ax != 1)
+        || memory.read_dos_owned_byte(prior.game_segment, 0x07d8) != 0
+        || memory.read_dos_owned_byte(prior.game_segment, 0x75a9) != 0xdb
+        || memory.read_dos_owned_byte(prior.game_segment, 0xda13) != 0
+        || !detail::save_panel_code(memory, prior.game_segment, game,
+            {{0x74c4, 3}, {0x74fc, 0x15}, {0x0b0c, 0x2f}})) return std::nullopt;
+    auto next = prior;
+    if (prior.next_instruction == 0x76e8) {
+        next.next_instruction = 0x7504; next.next_target = 0x0b0c; next.ax = 1;
+    } else {
+        next.next_instruction = 0x7455; next.next_target = 0; next.ax = 0x76e9;
+        next.map_navigation = false;
+    }
+    return next;
+}
+
+// $74fc supplies zero to $7503. The shared $0b0c limits are restored
+// before the branch to $d413. Teardown at $d413 remains a separate boundary.
+[[nodiscard]] inline std::optional<MillenniumDosPostGxSequenceCheckpoint>
+advance_millennium_dos_file_yes(std::span<const std::uint8_t> game,
+    NativeRuntimeMemory& memory, const MillenniumDosPostGxSequenceCheckpoint& prior) {
+    if (!prior.generation || !prior.eon_owned || prior.original_execution_observed
+        || prior.cx != 0x74fc
+        || (prior.next_instruction != 0x76e8 && prior.next_instruction != 0x7504)
+        || prior.next_target != (prior.next_instruction == 0x76e8 ? 0x74fc : 0x0b0c)
+        || (prior.next_instruction == 0x7504 && prior.ax != 0)
+        || memory.read_dos_owned_byte(prior.game_segment, 0x07d8) != 0
+        || memory.read_dos_owned_byte(prior.game_segment, 0x75a9) != 0xda
+        || memory.read_dos_owned_byte(prior.game_segment, 0xda13) != 0
+        || !detail::save_panel_code(memory, prior.game_segment, game,
+            {{0x74fc, 0x15}, {0x0b0c, 0x2f}, {0xd413, 6}})) return std::nullopt;
+    auto next = prior;
+    if (prior.next_instruction == 0x76e8) {
+        next.next_instruction = 0x7504; next.next_target = 0x0b0c; next.ax = 0;
+        return next;
+    }
+    NativeRuntimeEffectBatch effects{"millennium-file-yes-bounds-" + std::to_string(memory.revision()), true, {}};
+    for (const auto& [at, value] : {std::pair{0x07e2U, 0U}, {0x07e3U, 0U},
+            {0x07e4U, 0x70U}, {0x07e5U, 2U}, {0x07e6U, 8U}, {0x07e7U, 0U},
+            {0x07e8U, 0xbcU}, {0x07e9U, 0U}}) {
+        if (!memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(at)))
+            return std::nullopt;
+        effects.effects.push_back({effects.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, at},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, value});
+    }
+    if (!memory.apply(effects).accepted) return std::nullopt;
+    next.next_instruction = 0xd413; next.next_target = 0; next.ax = 0;
+    return next;
+}
+
 // Successful $c6ea..$c7e4 with Eon's complete in-memory stream and virtual
 // close. The surviving machine writes are $db47 and the final scratch buffer.
 // String operations use Eon's forward policy. No DOS or host I/O occurs.
@@ -104,7 +163,7 @@ finish_millennium_dos_save_panel_return(std::span<const std::uint8_t> game,
 advance_millennium_dos_save_panel_restore_bounds(std::span<const std::uint8_t> game,
     NativeRuntimeMemory& memory, const MillenniumDosPostGxSequenceCheckpoint& prior) {
     if (!prior.generation || !prior.eon_owned || prior.original_execution_observed
-        || prior.map_navigation || (prior.cx != 0x7511 && prior.cx != 0x7519)
+        || prior.map_navigation || (prior.cx != 0x7511 && prior.cx != 0x7519 && prior.cx != 0x7500)
         || prior.next_instruction != 0x7455 || prior.next_target || prior.ax != 0x76e9
         || memory.read_dos_owned_byte(prior.game_segment, 0x07d8) != 0
         || !detail::save_panel_code(memory, prior.game_segment, game, {{0x7455, 0x19}, {0x0b0c, 0x2f}}))
@@ -140,7 +199,7 @@ begin_millennium_dos_save_panel_redraw(std::span<const std::uint8_t> game,
     NativeRuntimeMemory& memory, const MillenniumDosPostGxSequenceCheckpoint& prior) {
     if (!prior.generation || !prior.eon_owned || prior.original_execution_observed
         || prior.map_navigation || prior.file_slot_redraw_phase
-        || (prior.cx != 0x7511 && prior.cx != 0x7519)
+        || (prior.cx != 0x7511 && prior.cx != 0x7519 && prior.cx != 0x7500)
         || prior.next_instruction != 0x746e || prior.next_target != 0x7b47 || prior.ax != 0x2e
         || !detail::save_panel_code(memory, prior.game_segment, game,
             {{0x746e, 3}, {0x7b43, 0x2c}, {0x7a9d, 0x0e}, {0x7948, 0x54}}))
@@ -153,7 +212,11 @@ begin_millennium_dos_save_panel_redraw(std::span<const std::uint8_t> game,
     NativeRuntimeEffectBatch effects{"millennium-slot-redraw-setup-" + std::to_string(memory.revision()), true, {}};
     for (const auto& [at, value] : {std::pair{0xda39U, 0U}, {0xdb4bU, 0U},
              {0xda0aU, 1U}, {0xdb4cU, 1U}, {0xda09U, 1U}}) {
-        if (!memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(at)))
+        // $7b5d stores the first byte at $db4b and $7b6d copies
+        // the selected table to $db4c. A first No return may be
+        // the first use of these two scratch bytes.
+        if (!memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(at))
+            && !(prior.cx == 0x7500 && (at == 0xdb4b || at == 0xdb4c)))
             return std::nullopt;
         effects.effects.push_back({effects.effects.size() + 1U,
             {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, at},
@@ -182,7 +245,7 @@ finish_millennium_dos_save_panel_redraw(std::span<const std::uint8_t> game,
     auto next = prior;
     next.map_navigation = false;
     next.file_slot_redraw_phase = 2;
-    next.cx = prior.file_slot_redraw_load ? 0x7519 : 0x7511;
+    next.cx = prior.cx == 0x7500 ? 0x7500 : prior.file_slot_redraw_load ? 0x7519 : 0x7511;
     next.next_instruction = 0x7471;
     next.next_target = 0x0edb;
     return next;

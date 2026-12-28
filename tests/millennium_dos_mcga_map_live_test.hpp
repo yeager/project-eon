@@ -369,13 +369,17 @@ static void check_millennium_dos_mcga_map_live(
                         refresh();
                         if(!checked || word(0x75a6)!=0x74e4)
                             throw std::runtime_error("MCGA confirmation list was not installed");
+                        const auto saved_map_list=word(0x7410);
+                        const auto saved_map_count=bytes[0x740f];
                         std::optional<MillenniumDosMouseState> no;
                         unsigned no_action=0;
+                        const bool yes=std::getenv("EON_TEST_MCGA_FILE_PANEL_YES")!=nullptr;
+                        const unsigned choice=yes ? 0x74fcU : 0x7500U;
                         for(unsigned y=8;y<188 && !no;++y) for(unsigned x=0;x<80 && !no;++x) {
                             if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
                                 || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
                             const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
-                            if(hit!=rects.end() && word(*hit+6)==0x7500) {
+                            if(hit!=rects.end() && word(*hit+6)==choice) {
                                 no=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),
                                     static_cast<std::uint16_t>(y),0};
                                 no_action=bytes[*hit+4].value_or(0);
@@ -389,10 +393,64 @@ static void check_millennium_dos_mcga_map_live(
                             drive();
                             const auto c=runtime.millennium_dos_native_process_checkpoint();
                             chosen=c && c->post_gx_sequence && c->post_gx_sequence->next_instruction==0x76dc
-                                && c->post_gx_sequence->next_target==0x0bd7 && c->post_gx_sequence->cx==0x7500;
+                                && c->post_gx_sequence->next_target==0x0bd7 && c->post_gx_sequence->cx==choice;
                         }
                         no->buttons=0; runtime.set_millennium_dos_mouse_state(*no);
                         if(!chosen) throw std::runtime_error("MCGA confirmation choice did not dispatch");
+                        if(yes) {
+                            bool bounds=false, exit_boundary=false;
+                            for(unsigned i=0;i<8192 && !exit_boundary;++i) {
+                                drive();
+                                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                if(!c || !c->post_gx_sequence) continue;
+                                const auto& q=*c->post_gx_sequence;
+                                bounds |= q.cx==0x74fc && q.next_instruction==0x7504
+                                    && q.next_target==0x0b0c && q.ax==0;
+                                exit_boundary=bounds && q.cx==0x74fc && q.next_instruction==0xd413
+                                    && !q.next_target && q.ax==0;
+                            }
+                            if(!exit_boundary) throw std::runtime_error("MCGA Yes did not reach exit boundary");
+                            refresh();
+                            if(word(0x07e2)!=0 || word(0x07e4)!=624 || word(0x07e6)!=8 || word(0x07e8)!=188)
+                                throw std::runtime_error("MCGA Yes did not restore mouse bounds");
+                            return;
+                        }
+                        bool callback=false, redraw=false, returned=false;
+                        unsigned stop=0, stop_target=0;
+                        for(unsigned i=0;i<32768 && !returned;++i) {
+                            drive();
+                            const auto c=runtime.millennium_dos_native_process_checkpoint();
+                            if(!c || !c->post_gx_sequence) continue;
+                            const auto& q=*c->post_gx_sequence;
+                            stop=q.next_instruction; stop_target=q.next_target;
+                            callback |= stop==0x7504 && stop_target==0x0b0c;
+                            redraw |= callback && q.file_slot_redraw_phase==1;
+                            returned=redraw && stop==0x760f && stop_target==0x7610;
+                        }
+                        if(!returned) throw std::runtime_error("MCGA No did not return to map ip="
+                            +std::to_string(stop)+" target="+std::to_string(stop_target)
+                            +" callback="+std::to_string(callback)+" redraw="+std::to_string(redraw));
+                        refresh();
+                        if(!saved_map_list || !saved_map_count || word(0x75ac)!=saved_map_list
+                            || bytes[0x75ae]!=saved_map_count)
+                            throw std::runtime_error("MCGA No did not restore map list saved="
+                                +std::to_string(saved_map_list.value_or(0xffff))+"/"+std::to_string(saved_map_count.value_or(0xff))
+                                +" actual="+std::to_string(word(0x75a6).value_or(0xffff))+"/"
+                                +std::to_string(bytes[0x75ae].value_or(0xff)));
+                        std::optional<MillenniumDosMouseState> map_file;
+                        unsigned map_action=0;
+                        for(unsigned y=8;y<188 && !map_file;++y) for(unsigned x=0;x<80 && !map_file;++x) {
+                            if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                                || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                            const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
+                            if(hit!=rects.end() && word(*hit+6)==0x7415) {
+                                map_file=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),
+                                    static_cast<std::uint16_t>(y),0};
+                                map_action=bytes[*hit+4].value_or(0);
+                            }
+                        }
+                        if(!map_file || !map_action) throw std::runtime_error("MCGA No restored no File input");
+                        hover(*map_file,map_action);
                     }
                 }
             }

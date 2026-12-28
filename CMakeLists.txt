@@ -1829,6 +1829,11 @@ if(BUILD_TESTING)
         set_tests_properties(millennium-dos-mcga-file-panel-restore-real-media PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_FILE_PANEL_SELECTION=1;EON_TEST_MCGA_FILE_PANEL_RESTORE=1"
             TIMEOUT 1200)
+        add_test(NAME millennium-dos-mcga-file-panel-yes-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-mcga-file-panel-yes-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_FILE_PANEL_SELECTION=1;EON_TEST_MCGA_FILE_PANEL_RESTORE=1;EON_TEST_MCGA_FILE_PANEL_YES=1"
+            TIMEOUT 1200)
         add_test(NAME millennium-dos-mcga-research-completion-real-media
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
         set_tests_properties(millennium-dos-mcga-research-completion-real-media PROPERTIES

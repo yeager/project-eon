@@ -2522,8 +2522,24 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 || (prior.next_instruction == 0x74ca && prior.next_target == 0x4d36 && prior.ax == 0x22
                     && checkpoint.next_instruction == 0x74cd && !checkpoint.next_target));
         if (file_restore_call) { post_gx_sequence_ = checkpoint; return; }
+        const bool file_yes = prior.cx == 0x74fc && checkpoint.cx == prior.cx
+            && checkpoint.map_navigation == prior.map_navigation
+            && ((prior.next_instruction == 0x76e8 && prior.next_target == 0x74fc
+                    && checkpoint.next_instruction == 0x7504 && checkpoint.next_target == 0x0b0c
+                    && checkpoint.ax == 0)
+                || (prior.next_instruction == 0x7504 && prior.next_target == 0x0b0c && !prior.ax
+                    && checkpoint.next_instruction == 0xd413 && !checkpoint.next_target && !checkpoint.ax));
+        if (file_yes) { post_gx_sequence_ = checkpoint; return; }
+        const bool file_no = prior.cx == 0x7500 && checkpoint.cx == prior.cx
+            && ((prior.next_instruction == 0x76e8 && prior.next_target == 0x7500
+                    && checkpoint.next_instruction == 0x7504 && checkpoint.next_target == 0x0b0c
+                    && checkpoint.ax == 1 && checkpoint.map_navigation == prior.map_navigation)
+                || (prior.next_instruction == 0x7504 && prior.next_target == 0x0b0c && prior.ax == 1
+                    && checkpoint.next_instruction == 0x7455 && !checkpoint.next_target
+                    && checkpoint.ax == 0x76e9 && !checkpoint.map_navigation));
+        if (file_no) { post_gx_sequence_ = checkpoint; return; }
         const bool slot_redraw_begin = !prior.map_navigation && !prior.file_slot_redraw_phase
-            && (prior.cx == 0x7511 || prior.cx == 0x7519)
+            && (prior.cx == 0x7511 || prior.cx == 0x7519 || prior.cx == 0x7500)
             && prior.next_instruction == 0x746e && prior.next_target == 0x7b47
             && checkpoint.map_navigation && checkpoint.file_slot_redraw_phase == 1
             && checkpoint.file_slot_redraw_load == (prior.cx == 0x7519)
@@ -2612,7 +2628,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 || (prior.cx == 0x7519 && prior.next_instruction == 0xc955 && prior.next_target == 0x9cdd))
             && checkpoint.next_instruction == 0x7455 && !checkpoint.next_target;
         const bool slot_bounds = !prior.map_navigation && !checkpoint.map_navigation
-            && (prior.cx == 0x7511 || prior.cx == 0x7519) && checkpoint.cx == prior.cx
+            && (prior.cx == 0x7511 || prior.cx == 0x7519 || prior.cx == 0x7500) && checkpoint.cx == prior.cx
             && prior.next_instruction == 0x7455 && !prior.next_target && prior.ax == 0x76e9
             && checkpoint.next_instruction == 0x746e && checkpoint.next_target == 0x7b47
             && checkpoint.ax == 0x2e;

@@ -630,11 +630,24 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                 changed |= get_byte(*snapshot, graphics.display_base + i) != before[i];
             if (!changed) throw std::runtime_error("Earth display produced no visible change");
             const auto returned_tick = host.tick_deuteros_amiga_vblank(generation);
-            const auto returned = host.deuteros_amiga_title_dependency_chain_checkpoint();
+            const auto returned = heap_deuteros_amiga_checkpoint(host);
             if (returned_tick.status != DeuterosAmigaVblankTickStatus::tick_applied || !returned
                 || !returned->native_earth_city_click
                 || returned->native_earth_city_click->dispatch.stop_before_address != 0x324f6)
                 throw std::runtime_error("Earth shuttle return: " + returned_tick.error);
+            const auto viewport_tick = host.tick_deuteros_amiga_vblank(generation);
+            const auto viewport = heap_deuteros_amiga_checkpoint(host);
+            if (viewport_tick.status != DeuterosAmigaVblankTickStatus::tick_applied || !viewport
+                || !viewport->native_earth_city_input_gate
+                || viewport->native_earth_city_input_gate->boundary
+                    != DeuterosAmigaEarthCityInputBoundary::waiting_for_release)
+                throw std::runtime_error("Earth shuttle viewport: " + viewport_tick.error);
+            send(Kind::mouse_button_up, 80, 16);
+            send(Kind::mouse_motion, 32, 24);
+            const auto time = heap_deuteros_amiga_checkpoint(host);
+            if (!time || !time->native_earth_city_hover
+                || time->native_earth_city_hover->selection.selector_index != 1)
+                throw std::runtime_error("Earth shuttle viewport did not accept host motion");
         }
         return;
     }

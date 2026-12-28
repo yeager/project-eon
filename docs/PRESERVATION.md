@@ -22090,13 +22090,22 @@ and `9a89005c1cc6630afd95e4fce3ac5e33f6bcb1ad765ff24241e46208aa375253`.
 
 The MCGA file-panel restore continues through $74cd, the localized
 $0666 text call at $74d0, the $74e4 list pointer and the $75f3
-cursor service. A live original-media test hovers and selects No,
-stopping at the $7500 callback. The callback remains unverified.
+cursor service. A live original-media test hovers and selects No.
+The bounded $7500 callback returns through $0b0c and $7455, restores
+$75ac/$75ae from $7410/$740f and redraws through $760f. The test
+then checks a real hover on File. A separate live Yes test follows $74fc
+through $7504/$0b0c to $d413 and verifies the restored mouse bounds.
+The teardown calls and DOS termination after $d413 remain unimplemented.
 The source windows $74cd/$73cd/$17, $74e4/$73e4/$18 and
 $75f3/$74f3/$0b have SHA-256
 `323e1a4e397abe04ae2599cf568c5a101e611b00ff3a036380cb90d5e7392a7d`,
 `b013be210d4b87d6915a956d72b0e2f18da47a40125d3b630f28a7c0f2677916`
 and `361796657e250ae90e28d7f1919500d63da22191d8fc5a2176d1838af8d30bb6`.
+The 2200AD.EXE windows $0a0c/$0b0c/$2f, $7355/$7455/$19 and
+$7a47/$7b47/$28 have SHA-256
+`87b405197f3422b496dc7ae95f472a168763003d982529e221bef79f7eafe78e`,
+`729e45758d794b9d57353db7b24eb23dd48ce34cba84d73686e72311abee77ae`
+and `4c7fa29b4150f38466c82f3df7371c9ee68b93b6c4f64b6c8822ea327318ab56`.
 
 The Amiga Earth secondary action admits selector $f4/$56 and the
 mode-three descriptor at $3f92e. Its bounded shuttle action follows the
@@ -22110,9 +22119,16 @@ owned VBL counter. The empty-record branch at $33394 reaches the forward
 zoom at $2f7e8 and publishes its final frame before $2f872. The live
 original-ADF test checks the wait and a change to the owned display.
 The next VBL projects the bounded return from $2f872 through the
-Earth City callback and stops at $324f6. The test checks this boundary
-after the visible change. The following viewport and input service remain
-unverified.
+Earth City callback and stops at $324f6. The next VBL projects the
+viewport redraw through $31aec, $31cbc and $2d53c, returning at $326c6.
+The original-media test checks the release gate and subsequent Time
+hover. The viewport admits English and German; French and occupied bay
+records remain outside this live test.
+The $324f6/$1d2, $31aec/$2dc, $31cbc/$10c and $2d53c/$40 source
+windows have SHA-256 `598d3dd84496ea4c72b2fe81bf88a73c9c36d37612591be90a83c1336be08d9d`,
+`47fd92187aa6c4bcbd27256a03f39904fb770b566bd2c1c0ca82162db8a8d3fc`,
+`24cc32def21733768f401fab91484cff455cd92c13ef941463716371bcd1b86b`
+and `40f801db808d4d6bfcc33780bc221b08ef4bbfdc1af94db022b8d39f70de9f65`.
 
 For Atari startup, the index-five foreground stream following $17224
 begins with two adjacent credit labels in each admitted language.

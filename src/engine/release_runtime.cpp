@@ -5,6 +5,7 @@
 #include "engine/deuteros_amiga_earth_shuttle_action_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_display_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_return_eon.hpp"
+#include "engine/deuteros_amiga_earth_shuttle_viewport_eon.hpp"
 #include "engine/deuteros_atari_native_runtime_implementation.hpp"
 #include "engine/millennium_amiga_display_owned_return.hpp"
 #include "engine/deuteros_amiga_research_hover_graphics_return_eon.hpp"
@@ -19333,6 +19334,42 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             catch (const std::exception& exception) { result.error = exception.what(); return result; }
                             result.boundary_reached = true; return result;
                         }
+                        if (process->post_gx_sequence && process->post_gx_sequence->cx == 0x74fc
+                            && ((process->post_gx_sequence->next_instruction == 0x76e8
+                                    && process->post_gx_sequence->next_target == 0x74fc)
+                                || (process->post_gx_sequence->next_instruction == 0x7504
+                                    && process->post_gx_sequence->next_target == 0x0b0c))) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "File Yes callback lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "File Yes callback lacks admitted game"; return result; }
+                            auto memory = *native_runtime_memory_;
+                            const auto next = advance_millennium_dos_file_yes(
+                                *game, memory, *process->post_gx_sequence);
+                            if (!next) { result.error = "File Yes callback failed ownership checks"; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(*next); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->cx == 0x7500
+                            && ((process->post_gx_sequence->next_instruction == 0x76e8
+                                    && process->post_gx_sequence->next_target == 0x7500)
+                                || (process->post_gx_sequence->next_instruction == 0x7504
+                                    && process->post_gx_sequence->next_target == 0x0b0c))) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "File No callback lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "File No callback lacks admitted game"; return result; }
+                            const auto next = advance_millennium_dos_file_no(
+                                *game, *native_runtime_memory_, *process->post_gx_sequence);
+                            if (!next) { result.error = "File No callback failed ownership checks"; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(*next); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            result.boundary_reached = true; return result;
+                        }
                         if (process->post_gx_sequence && process->post_gx_sequence->cx == 0x74c7
                             && ((process->post_gx_sequence->next_instruction == 0x74cd
                                     && !process->post_gx_sequence->next_target)
@@ -20460,7 +20497,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         if (process->post_gx_sequence && !process->post_gx_sequence->map_navigation
                             && process->post_gx_sequence->next_instruction == 0x7455
                             && (process->post_gx_sequence->cx == 0x7511
-                                || process->post_gx_sequence->cx == 0x7519)) {
+                                || process->post_gx_sequence->cx == 0x7519
+                                || process->post_gx_sequence->cx == 0x7500)) {
                             if (!native_runtime_memory_ || !active_media_) {
                                 result.error = "File panel restore lacks owned state"; return result;
                             }
@@ -21865,6 +21903,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         || process->post_gx_sequence->cx == 0x79fa
                                         || process->post_gx_sequence->cx == 0x6f9a
                                         || process->post_gx_sequence->cx == 0x6faa
+                                        || process->post_gx_sequence->cx == 0x7500
                                         || process->post_gx_sequence->cx == 0x7e42
                                         || process->post_gx_sequence->cx == 0x834e
                                         || process->post_gx_sequence->cx == 0x8528
@@ -21881,6 +21920,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         || process->post_gx_sequence->cx == 0x7415
                                         || process->post_gx_sequence->cx == 0x74ab
                                         || process->post_gx_sequence->cx == 0x74c7
+                                        || process->post_gx_sequence->cx == 0x74fc
+                                        || process->post_gx_sequence->cx == 0x7500
                                         || process->post_gx_sequence->cx == 0x7511
                                         || process->post_gx_sequence->cx == 0x7519
                                         || process->post_gx_sequence->cx == 0x71ca
@@ -27197,6 +27238,35 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             result.accepted = false; result.error = dispatch.error; return result;
         }
         deuteros_amiga_earth_city_input_gate_ = gate;
+        deuteros_amiga_earth_city_dispatch_ = dispatch;
+        deuteros_amiga_graphics_eon_compatibility_ = std::move(graphics);
+        *native_runtime_memory_ = std::move(memory);
+        deuteros_amiga_input_device_eon_compatibility_ = std::move(input_device);
+        return result;
+    }
+    if (deuteros_amiga_mode_six_panel_ && deuteros_amiga_earth_city_callback_return_
+        && deuteros_amiga_graphics_eon_compatibility_
+        && deuteros_amiga_earth_city_input_gate_
+        && deuteros_amiga_earth_city_input_gate_->boundary == DeuterosAmigaEarthCityInputBoundary::waiting_for_release
+        && memory.read_linear_range(0x222b2, 4) == std::optional{std::vector<std::uint8_t>{0, 2, 0x16, 0x92}}
+        && event.kind == InputKind::mouse_button_up && event.mouse_button == 1 && !event.repeated
+        && result.disposition == DeuterosAmigaInputDeviceEonHostEventDisposition::wrote_rawmouse_state) {
+        const auto gate = advance_deuteros_amiga_earth_city_input_gate(
+            *deuteros_amiga_earth_city_callback_return_, memory);
+        if (!gate.accepted) { result.accepted = false; result.error = gate.error; return result; }
+        auto graphics = *deuteros_amiga_graphics_eon_compatibility_;
+        auto resumed = gate;
+        if (gate.boundary == DeuterosAmigaEarthCityInputBoundary::graphics_service) {
+            const auto service = advance_deuteros_amiga_earth_city_graphics_service(gate, graphics, memory);
+            if (!service.accepted) { result.accepted = false; result.error = service.error; return result; }
+            resumed = service.resumed;
+        }
+        const auto dispatch = advance_deuteros_amiga_earth_city_dispatch(
+            resumed, result.checkpoint.host_event_count, memory);
+        if (!dispatch.accepted || !dispatch.selector_ready) {
+            result.accepted = false; result.error = dispatch.error; return result;
+        }
+        deuteros_amiga_earth_city_input_gate_ = resumed;
         deuteros_amiga_earth_city_dispatch_ = dispatch;
         deuteros_amiga_graphics_eon_compatibility_ = std::move(graphics);
         *native_runtime_memory_ = std::move(memory);
@@ -34106,6 +34176,38 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
             }
             if (deuteros_amiga_earth_city_click_ && deuteros_amiga_graphics_eon_compatibility_) {
                 auto& click = *deuteros_amiga_earth_city_click_;
+                if (click.dispatch.action_target == 0x332f4 && click.dispatch.stop_before_address == 0x324f6
+                    && click.button.generation == expected_generation && click.button.eon_applied) {
+                    auto branch = *native_runtime_memory_;
+                    const auto panel = advance_deuteros_amiga_earth_shuttle_viewport(expected_generation,
+                        click.dispatch.sequence, click.button.host_event_count, click.dispatch.stop_before_address,
+                        deuteros_amiga_graphics_eon_compatibility_->checkpoint(), branch);
+                    if (!panel.accepted) result.error = panel.error;
+                    else if (const auto gate_byte = deuteros_action_button_detail::read(branch, 0x222be, 1);
+                        gate_byte && *gate_byte <= 1) {
+                        // $326c6 returns through the $2238e action call.
+                        DeuterosAmigaEarthCityCallbackReturnEonResult returned;
+                        returned.accepted = true;
+                        returned.returned.generation = expected_generation;
+                        returned.returned.eon_returned = true;
+                        returned.input_gate = static_cast<std::uint8_t>(*gate_byte);
+                        const auto gate = advance_deuteros_amiga_earth_city_input_gate(returned, branch);
+                        if (!gate.accepted) result.error = gate.error;
+                        else {
+                            *native_runtime_memory_ = std::move(branch);
+                            deuteros_amiga_earth_city_callback_return_ = returned;
+                            deuteros_amiga_earth_city_input_gate_ = gate;
+                            deuteros_amiga_mode_six_panel_ = panel;
+                            deuteros_amiga_earth_city_dispatch_.reset();
+                            deuteros_amiga_earth_city_hover_.reset();
+                            deuteros_amiga_earth_city_click_.reset();
+                            deuteros_amiga_earth_city_released_selector_.reset();
+                            deuteros_amiga_callback_hover_text_eon_.reset();
+                            result.stop_before_address = gate.stop_before_address;
+                            return result;
+                        }
+                    } else result.error = "Earth shuttle input gate is unowned";
+                }
                 if (click.dispatch.action_target == 0x332f4 && click.dispatch.stop_before_address == 0x2f872
                     && click.button.generation == expected_generation && click.button.eon_applied) {
                     auto branch = *native_runtime_memory_;
