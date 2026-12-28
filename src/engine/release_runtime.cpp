@@ -19601,6 +19601,30 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto& sequence = *process->post_gx_sequence;
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
+                            if (video.driver_kind == MillenniumDosVideoDriverKind::mcga) {
+                                if (!game || !millennium_dos_research_saved_screen_
+                                    || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
+                                    || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment) {
+                                    result.error = "MCGA bulletin restore lacks owned video and save"; return result;
+                                }
+                                const auto& saved = *millennium_dos_research_saved_screen_;
+                                const auto restore = restore_millennium_dos_mcga_busy_bulletin_screen(*game, sequence,
+                                    *native_runtime_memory_, millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),
+                                    {saved.generation, saved.segment, saved.offset}, saved.sha256);
+                                if (!restore.accepted) { result.error = restore.error; return result; }
+                                auto memory = *native_runtime_memory_;
+                                const auto applied = memory.apply(restore.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                const auto finish = finish_millennium_dos_busy_bulletin(*game, sequence, memory, restore);
+                                if (!finish.accepted) { result.error = finish.error; return result; }
+                                const auto final_effects = memory.apply(finish.effects);
+                                if (!final_effects.accepted) { result.error = final_effects.error; return result; }
+                                try { millennium_dos_native_process_->commit_eon_post_gx_sequence(finish.checkpoint); }
+                                catch (const std::exception& e) { result.error = e.what(); return result; }
+                                *native_runtime_memory_ = std::move(memory);
+                                millennium_dos_research_saved_screen_.reset();
+                                result.boundary_reached = true; return result;
+                            }
                             const auto driver = active_media_->borrow(
                                 "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
                             if (!game || !driver || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
@@ -22059,7 +22083,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 if (plan.accepted && !plan.empty)
                                     cells = capture_millennium_dos_bulletin_record_text(*game, sequence,
                                         *native_runtime_memory_, millennium_dos_->admitted_game_text,
-                                        text.mode_file_int93_handler_segment, row);
+                                        text.mode_file_int93_handler_segment, row,
+                                        millennium_dos_virtual_vga_eon_compatibility_->checkpoint().current_mode == 0x13);
                                 if (plan.accepted && !plan.empty && !cells) {
                                     result.error = "Bulletin text lacks its original background"; return result;
                                 }

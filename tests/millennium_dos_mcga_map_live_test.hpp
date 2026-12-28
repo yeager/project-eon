@@ -490,6 +490,32 @@ static void check_millennium_dos_mcga_map_live(
                 else expected=fill;
                 assert(expected && screen[y*320+x]==expected);
             }
+            bool heading=false, waiting=false, restoring=false, restored=false;
+            for(unsigned i=0;i<512 && !restored;++i) {
+                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                assert(c && c->post_gx_sequence);
+                const auto& q=*c->post_gx_sequence;
+                heading |= q.next_instruction==0xbe3c;
+                if(q.next_instruction==0x73f4 && q.busy_bulletin_wait_phase==2) {
+                    waiting=true;
+                    runtime.set_millennium_dos_mouse_state(MillenniumDosMouseState{320,100,1});
+                }
+                if(q.next_instruction==0x73fe) runtime.set_millennium_dos_mouse_state(MillenniumDosMouseState{320,100,0});
+                restoring |= q.next_instruction==0x7401 && q.next_target==0x4bf7;
+                restored=restoring && q.next_instruction==0x76e9 && q.next_target==0x0b76;
+                if(!restored) drive();
+            }
+            assert(heading && waiting && restoring && restored);
+            const auto restored_pixels=runtime.native_runtime_display_cells(); assert(restored_pixels);
+            std::vector<std::optional<std::uint8_t>> restored_screen(0xbe00);
+            for(const auto& cell:*restored_pixels) {
+                const auto& at=cell.location;
+                if(at.address_space!=NativeRuntimeAddressSpace::linear
+                    && at.address_space!=NativeRuntimeAddressSpace::dos_segmented) continue;
+                const auto physical=at.offset+(at.segment ? std::uint64_t(*at.segment)*16U : 0U);
+                if(physical>=0xa2d00 && physical<0xaeb00) restored_screen[physical-0xa2d00]=cell.value;
+            }
+            assert(restored_screen==source);
             return;
         }
         const auto hour=point_for([&](auto hit){return hit && word(*hit+6)==0x7339;});

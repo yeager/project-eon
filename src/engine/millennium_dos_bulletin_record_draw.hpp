@@ -4,6 +4,7 @@
 #include "engine/millennium_dos_int93_text_session.hpp"
 #include "engine/millennium_dos_f4_label_presentation.hpp"
 #include "engine/millennium_dos_virtual_vga_eon_compatibility.hpp"
+#include "engine/millennium_dos_mcga_analysis_text.hpp"
 
 namespace eon {
 
@@ -25,6 +26,31 @@ struct MillenniumDosBulletinRecordDraw {
     auto& result = out.step;
     result.error = "Bulletin row requires the owned EGA text driver and source record";
     const auto plan = plan_millennium_dos_bulletin_record(game, prior, memory, admitted, row);
+    if (vga.current_mode == 0x13) {
+        if (!plan.accepted || !driver_segment || vga.generation != prior.generation) return out;
+        const auto colour = step_millennium_dos_mcga_analysis_text(game, driver, memory, vga,
+            prior.game_segment, driver_segment, 4, plan.colour);
+        const auto position = step_millennium_dos_mcga_analysis_text(game, driver, memory, vga,
+            prior.game_segment, driver_segment, 3, plan.position);
+        if (!colour.accepted || !position.accepted) return out;
+        result.effects = {"millennium-mcga-bulletin-row-" + std::to_string(memory.revision()), true, {}};
+        for (const auto* batch : {&colour.effects, &position.effects})
+            for (auto effect : batch->effects) {
+                effect.order = result.effects.effects.size() + 1U;
+                result.effects.effects.push_back(effect);
+            }
+        result.checkpoint = prior;
+        auto& next = result.checkpoint;
+        if (plan.empty) {
+            next.helper_segment = next.helper_offset = next.remaining = 0;
+            next.next_instruction = 0xbea2; next.next_target = 0;
+            out.phase = MillenniumDosBulletinRecordPhase::complete;
+        } else {
+            next.helper_segment = plan.bank; next.helper_offset = plan.name_offset;
+            next.next_instruction = 0x067b; next.next_target = 0x05f7; next.remaining = 1;
+        }
+        result.accepted = true; result.error.clear(); return out;
+    }
     if (!plan.accepted || !driver_segment || driver.size() != 2040
         || to_hex(sha256(driver)) != "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20"
         || vga.generation != prior.generation || !vga.function_zero_complete
@@ -89,15 +115,17 @@ struct MillenniumDosBulletinRecordDraw {
 [[nodiscard]] inline std::optional<std::array<MillenniumDosF4LabelPresentation::SelectedText, 2>>
 capture_millennium_dos_bulletin_record_text(std::span<const std::uint8_t> game,
     const MillenniumDosPostGxSequenceCheckpoint& prior, const NativeRuntimeMemory& memory,
-    std::span<const AdmittedGameText> admitted, std::uint16_t driver_segment, unsigned row) {
+    std::span<const AdmittedGameText> admitted, std::uint16_t driver_segment, unsigned row,
+    bool mcga = false) {
     const auto plan = plan_millennium_dos_bulletin_record(game, prior, memory, admitted, row);
     if (!plan.accepted || plan.empty || !plan.name || !plan.suffix || !driver_segment) return std::nullopt;
-    const auto lo = memory.read_dos_owned_byte(driver_segment, 0x068a);
-    const auto hi = memory.read_dos_owned_byte(driver_segment, 0x068b);
+    const auto lo = memory.read_dos_owned_byte(driver_segment, mcga ? 0x0025 : 0x068a);
+    const auto hi = mcga ? std::optional<std::uint8_t>{0}
+                         : memory.read_dos_owned_byte(driver_segment, 0x068b);
     if (!lo || !hi) return std::nullopt;
     const unsigned bg = *lo | (static_cast<unsigned>(*hi) << 8U);
-    if (bg < 0x0608 || bg > 0x0680 || (bg - 0x0608U) % 8U) return std::nullopt;
-    const unsigned background = (bg - 0x0608U) / 8U;
+    if (!mcga && (bg < 0x0608 || bg > 0x0680 || (bg - 0x0608U) % 8U)) return std::nullopt;
+    const unsigned background = mcga ? *lo : (bg - 0x0608U) / 8U;
     const unsigned x = (plan.position & 0xffU) * 16U, y = (plan.position >> 8U) * 8U;
     if (x + (plan.name->source_size + plan.suffix->source_size) * 16U > 640U || y + 8U > 200U)
         return std::nullopt;
@@ -110,6 +138,13 @@ capture_millennium_dos_bulletin_record_text(std::span<const std::uint8_t> game,
         cell.width = static_cast<std::uint16_t>(token.source_size * 16U); cell.height = 8;
         cell.foreground_index = plan.colour; cell.background_index = static_cast<std::uint8_t>(background);
         for (unsigned dy = 0; dy < 8; ++dy) for (unsigned dx = 0; dx < cell.width; ++dx) {
+            if (mcga) {
+                const auto pixel = memory.read_dos_owned_byte(0xa000,
+                    static_cast<std::uint16_t>((y + dy) * 320U + (left + dx) / 2U));
+                if (!pixel) return std::nullopt;
+                cell.background_pixels.push_back(*pixel);
+                continue;
+            }
             const unsigned at = (y + dy) * 80U + (left + dx) / 8U;
             std::uint8_t pixel = 0;
             for (unsigned plane = 0; plane < 4; ++plane) {
@@ -153,8 +188,12 @@ capture_millennium_dos_bulletin_record_text(std::span<const std::uint8_t> game,
     const unsigned preceding = phase == MillenniumDosBulletinRecordPhase::suffix
         ? static_cast<unsigned>(plan.name->source_size) : 0U;
     const unsigned glyph_index = preceding + prior.helper_offset - start;
-    const unsigned cursor = (plan.position >> 8U) * 640U + (plan.position & 0xffU) * 2U + glyph_index * 2U;
-    if (!driver_segment || word(0x0020) != cursor || word(0x0688) != 0x0608U + plan.colour * 8U
+    const bool mcga = vga.current_mode == 0x13;
+    const unsigned cursor = (plan.position >> 8U) * (mcga ? 2560U : 640U)
+        + (plan.position & 0xffU) * (mcga ? 8U : 2U) + glyph_index * (mcga ? 8U : 2U);
+    if (!driver_segment || word(0x0020) != cursor
+        || (mcga ? memory.read_dos_owned_byte(driver_segment, 0x0024) != plan.colour
+                 : word(0x0688) != 0x0608U + plan.colour * 8U)
         || memory.read_dos_owned_byte(prior.game_segment, 0x05c8) != 0) return out;
     const auto byte = memory.read_dos_owned_byte(plan.bank, prior.helper_offset);
     if (!byte) return out;

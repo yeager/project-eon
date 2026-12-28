@@ -21463,9 +21463,10 @@ $12ff. Project completion remains unverified in this profile.
 - 2200AD.EXE runtime [$d515,$d53b), file [$d415,$d43b), SHA-256 `2581fe2e9c4fa34b6a36dbbffbf5269d29977dae46d3cc3bfe66964398faa7ce`.
 - 2200AD.EXE runtime [$774d,$7755), file [$764d,$7655), SHA-256 `775c6fb08fb00a2aee37c6428488ca768144b6ca286174fc01e81e635f018d47`.
 
-The MCGA completion bulletin saves the linear aperture and draws its
-bounded rectangle. The live test compares the saved aperture and each
-rectangle pixel. Text drawing and the later restore remain separate gates.
+The MCGA completion bulletin saves the linear aperture, draws its
+bounded rectangle and source-record text, and restores the aperture after
+mouse acknowledgement. The live test compares the saved and restored
+aperture and each rectangle pixel. Other bulletin records remain unverified.
 
 - 2200AD.EXE runtime [$4cd1,$4e16), file [$4bd1,$4d16), SHA-256 `8e440fe71c7fe61bca010403c5ddafed0502fa593b28816151c4987833c2511b`.
 - 2200AD.EXE runtime [$4d33,$4e17), file [$4c33,$4d17), SHA-256 `78b59d7232fe15a1a37ea08e9cf937e9fd13ebe6be137f877e0c60b21d226d05`.
@@ -21478,6 +21479,15 @@ rectangle pixel. Text drawing and the later restore remain separate gates.
 - Title stage [$34128,$34232), SHA-256 4c0401a6cf575946357228b89dacbe85d5f1c0f6bf2d1011d440f02293cfe086.
 - Title stage [$36858,$3697a), SHA-256 7cf2b5e7bf70c540fe604eb04d87e80014397bad2243484259099b491272aaf0.
 ### Millennium Atari ST second configuration read
+
+The second config's RTS at $2a5ec is now derived from the verified
+JSR at $2ab0a and the balanced nested helper frames. The return is
+$2ab10, followed by the $26 XBIOS trap at $2ab24. The runtime
+records a relative return receipt without assigning an absolute A7.
+The PEA argument points to $2ab2a. No XBIOS result is inferred.
+
+- $2ab04/38 SHA-256 `86a8b0e45836104404d008aaddcbc086a7fda56ab7119f534948f10ad2c7c7dd`.
+- $2aa0c/42 SHA-256 `07136cc8596d80f232ea73eeb130b13cfe6b6fb77d53f490a2c082cca019269a`.
 
 The Equinox caller at $2aa0c uses the filename at $2a634 and the
 GEMDOS helper at $2a5aa. The second call requests $7d42 bytes at

@@ -382,6 +382,7 @@ struct MillenniumAtariConfigConsumerCheckpoint {
     std::uint16_t game_init_d6=0;
     std::uint16_t game_init_d7=0;
     std::uint32_t game_init_a0=0;
+    std::uint32_t game_init_a4=0;
     std::uint32_t game_init_a6=0;
     std::uint16_t game_init_d5=0;
     std::uint16_t game_init_d2=0;
@@ -436,6 +437,7 @@ struct MillenniumAtariConfigConsumerCheckpoint {
     std::uint32_t game_init_second_config_rts_address=0;
     std::uint32_t game_init_second_config_rts_stack_address=0;
     std::uint32_t game_init_second_config_rts_return_address=0;
+    bool game_init_second_config_return_derived=false;
     std::string game_init_second_config_caller_sha256;
     std::uint32_t game_init_second_config_xbios_pointer=0;
     std::uint32_t game_init_second_config_xbios_result_d0=0;
@@ -582,6 +584,10 @@ public:
         const MillenniumAtariGemdosSelector62Observation& observation);
     [[nodiscard]] MillenniumAtariConfigConsumerResult observe_game_init_second_config_rts(
         const MillenniumAtariGameInitSecondConfigRtsObservation& observation);
+    // Derive the return from the verified caller JSR and balanced helper
+    // paths without assigning an unowned absolute stack address.
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_game_init_second_config_rts(
+        const NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariConfigConsumerResult observe_game_init_second_config_xbios_38(
         const MillenniumAtariXbiosSelector38Observation& observation);
     [[nodiscard]] MillenniumAtariConfigConsumerResult observe_game_init_config_final_rts(

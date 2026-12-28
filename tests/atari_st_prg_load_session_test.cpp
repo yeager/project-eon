@@ -1241,8 +1241,8 @@ int main(const int argc, const char* const argv[]) {
             && single_cell_planes.checkpoint().game_init_second_config_rts_return_address==0x2ab10
             && single_cell_planes.checkpoint().game_init_second_config_caller_sha256=="eea2683953b1fe18e3e7b88e1744fa10a9684444fe183d283efee9f54302c1a0"
             && single_cell_planes.checkpoint().game_init_a3==0x2a64c
-            && single_cell_planes.checkpoint().game_init_a0==0x2a66c
-            && single_cell_planes.checkpoint().game_init_second_config_xbios_pointer==0x2ab2c
+            && single_cell_planes.checkpoint().game_init_a4==0x2a66c
+            && single_cell_planes.checkpoint().game_init_second_config_xbios_pointer==0x2ab2a
             && single_cell_planes.checkpoint().xbios_trap_address==0x2ab24
             && single_cell_planes.checkpoint().xbios_selector==0x26);
         assert(!single_cell_planes.observe_game_init_second_config_xbios_38({1,119,0x2ab26,0x26,0xabcdef01}).accepted);

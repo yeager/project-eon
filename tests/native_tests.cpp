@@ -16421,6 +16421,8 @@ int main(int argc, char** argv) {
         check_resident(0x2a634, 12, "75325f4d2d8631e52f548dd60f3221ff9eb140a0c013c2ab7306131a1859ef43");
         check_resident(0x2a5aa, 0x44, "a5b07aba3ae42fbba09508be482d9396e584480d5e0786fccece0f765545e056");
         check_resident(0x2aa0c, 0x2c, "eb3e58905d7b83fb818bb01402e12cae5391d997067d00e317996c48054df440");
+        check_resident(0x2ab04, 0x26, "86a8b0e45836104404d008aaddcbc086a7fda56ab7119f534948f10ad2c7c7dd");
+        check_resident(0x2aa0c, 0x2a, "07136cc8596d80f232ea73eeb130b13cfe6b6fb77d53f490a2c082cca019269a");
         bool rejected = false;
         try {
             static_cast<void>(atari_session.make_second_config_fread_effect_batch(""));

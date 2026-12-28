@@ -59,6 +59,8 @@ advance_millennium_atari_second_config_read(const MillenniumAtariBootstrapSessio
         result = next.observe_game_init_second_config_fclose(
             {generation, sequence + 3U, 0x2a5e6, 0x3e, 0});
         if (!result.accepted) return result;
+        result = next.execute_game_init_second_config_rts(next_memory);
+        if (!result.accepted) return result;
     } catch (const std::exception& error) {
         return {false, error.what()};
     }

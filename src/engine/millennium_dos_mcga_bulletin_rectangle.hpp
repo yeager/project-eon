@@ -2,6 +2,8 @@
 
 #include "engine/millennium_dos_mcga_analysis_text.hpp"
 #include "engine/millennium_dos_post_gx_table_call_eon.hpp"
+#include "engine/millennium_dos_mcga_map_screen.hpp"
+#include "engine/millennium_dos_f9_busy_bulletin.hpp"
 
 namespace eon {
 
@@ -98,6 +100,51 @@ namespace eon {
     out.checkpoint.f5_saved_segment=*segment; out.checkpoint.f5_saved_offset=*offset;
     out.checkpoint.ax=0x15f; out.checkpoint.next_instruction=0xbe39; out.checkpoint.next_target=0x0666;
     out.accepted=true; out.error.clear(); return out;
+}
+
+// $7401 calls the same $4bf7 inverse copy as the map, in MCGA's
+// linear aperture. The saved buffer must still match the $4b70 receipt.
+[[nodiscard]] inline MillenniumDosF4EgaScreenRestore restore_millennium_dos_mcga_busy_bulletin_screen(
+    std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& prior,
+    const NativeRuntimeMemory& memory, const MillenniumDosVirtualVgaEonCheckpoint& vga,
+    MillenniumDosResearchSavedScreen saved, std::string_view saved_sha256) {
+    MillenniumDosF4EgaScreenRestore out;
+    out.error = "MCGA bulletin restore requires the owned $7401 caller and saved aperture";
+    if (!millennium_dos_busy_bulletin_code_owned(game, prior, memory)
+        || !prior.busy_bulletin_active || prior.next_instruction != 0x7401 || prior.next_target != 0x4bf7
+        || !vga.function_zero_complete || vga.original_bios_observed || vga.current_mode != 0x13
+        || vga.generation != prior.generation || saved.generation != prior.generation
+        || !saved.segment || saved.offset > 0x4200U
+        || memory.read_dos_owned_byte(prior.game_segment, 0xda41).value_or(0) == 0
+        || memory.read_dos_owned_byte(prior.game_segment, 0x07d8) != 0
+        || memory.read_dos_owned_byte(prior.game_segment, 0xda05) != 1) return out;
+    const auto word = [&](std::uint16_t at) -> std::optional<std::uint16_t> {
+        const auto lo = memory.read_dos_owned_byte(prior.game_segment, at);
+        const auto hi = memory.read_dos_owned_byte(prior.game_segment, at + 1U);
+        if (!lo || !hi) return std::nullopt;
+        return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
+    };
+    if (word(0x0107) != 0xa000 || word(0x010a) != saved.offset || word(0x010c) != saved.segment)
+        return out;
+    const auto physical = static_cast<std::uint32_t>(saved.segment) * 16U + saved.offset;
+    const auto code = static_cast<std::uint32_t>(prior.game_segment) * 16U;
+    if (physical + 0xbe00U > 0xa0000U || (physical < code + 0x10000U
+        && physical + 0xbe00U > code)) return out;
+    std::vector<std::uint8_t> bytes;
+    bytes.reserve(0xbe00);
+    for (unsigned i = 0; i < 0xbe00U; ++i) {
+        const auto value = memory.read_dos_owned_byte(saved.segment, static_cast<std::uint16_t>(saved.offset + i));
+        if (!value) return out;
+        bytes.push_back(*value);
+    }
+    if (to_hex(sha256(bytes)) != saved_sha256) return out;
+    auto copy = copy_millennium_dos_mcga_map_screen(memory, saved, true);
+    if (!copy) return out;
+    out.effects = std::move(*copy);
+    out.next_instruction = 0x7401;
+    out.accepted = true;
+    out.error.clear();
+    return out;
 }
 
 } // namespace eon
