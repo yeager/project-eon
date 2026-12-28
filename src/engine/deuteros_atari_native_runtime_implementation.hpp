@@ -475,11 +475,29 @@ bool DeuterosAtariNativeRuntime::advance() {
             && state_->reload_ram && snapshot_->stop_before_address == 0x17224) {
             auto next=*state_->reload_ram;
             if (!AtariStartupMapToCursorProjection::project_foreground_text(next)) return false;
+            const auto layout=AtariStartupMapToCursorProjection::foreground_labels(next);
+            if (!layout) return false;
+            std::vector<DeuterosAtariMenuLabel> labels;
+            std::vector<AdmittedGameText> tokens;
+            for (const auto& cell:*layout) {
+                const auto token=std::find_if(state_->menu_tokens.begin(),state_->menu_tokens.end(),
+                    [&](const auto& item) { return item.id==cell.id; });
+                const auto source=next.read(cell.source,cell.width/8U);
+                if (token==state_->menu_tokens.end() || !source
+                    || !std::equal(source->begin(),source->end(),token->original_text.begin(),
+                        token->original_text.end(),[](std::uint8_t a,char b) {
+                            return a==static_cast<unsigned char>(b);
+                        })) return false;
+                labels.push_back({cell.id,cell.x,cell.y,cell.width,cell.height});
+                tokens.push_back(*token);
+            }
             const auto screen=next.read(0x71100,32000);
             if (!screen || snapshot_->presentation_revision==UINT64_MAX) return false;
             auto frame=decode_atari_st_colour_frame(AtariStColourMode::low,*screen,state_->startup_display_palette);
             if (!frame) return false;
             snapshot_->frame=std::move(*frame);
+            snapshot_->menu_labels=std::move(labels);
+            snapshot_->menu_text=std::move(tokens);
             ++snapshot_->presentation_revision;
             state_->reload_ram=std::move(next);
             snapshot_->stop_before_address=0x1722a;
@@ -498,7 +516,22 @@ bool DeuterosAtariNativeRuntime::advance() {
             }
             if (!AtariStartupMapToCursorProjection::project_foreground_idle_services(next)
                 && !AtariStartupMapToCursorProjection::project_foreground_repeat_services(next)) return false;
-            if (moved) {
+            const auto action=next.read(0x1a3f6,4);
+            if (!action) return false;
+            const bool sidebar_active=(*action)[3]==26;
+            std::optional<AdmittedGameText> sidebar;
+            if (sidebar_active) {
+                if (!state_->menu_machine) return false;
+                const auto selection=state_->menu_machine->selection_25d8;
+                if (selection<1 || selection>3) return false;
+                const std::string_view language=selection==1 ? "en" : selection==2 ? "fr" : "de";
+                const auto token=std::find_if(state_->menu_tokens.begin(),state_->menu_tokens.end(),
+                    [&](const auto& t) { return t.id.starts_with("deuteros.atari.sidebar.advance-time-")
+                        && t.source_language==language; });
+                if (token==state_->menu_tokens.end()) return false;
+                sidebar=*token;
+            }
+            if (moved || sidebar_active!=snapshot_->sidebar_text.has_value()) {
                 const auto screen=next.read(0x71100,32000);
                 if (!screen || snapshot_->presentation_revision==UINT64_MAX) return false;
                 auto frame=decode_atari_st_colour_frame(AtariStColourMode::low,*screen,state_->startup_display_palette);
@@ -507,6 +540,7 @@ bool DeuterosAtariNativeRuntime::advance() {
                 ++snapshot_->presentation_revision;
                 state_->startup_mouse_position.reset();
             }
+            snapshot_->sidebar_text=std::move(sidebar);
             state_->startup_mouse_left.reset();
             state_->reload_ram=std::move(next);
             snapshot_->stop_before_address=0x17236;

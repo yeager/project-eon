@@ -22046,6 +22046,31 @@ The source checks in `tools/verify_deuteros_atari_foreground_cursor.py`
 cover edge cursor restoration, inactive sidebar entries and button
 branches. Full foreground screen parity remains unverified.
 
+The active Atari sidebar index 26 admits the source-bound Advance Time
+hover and the return to the cursor background in the three languages.
+The source check is `tools/verify_deuteros_atari_sidebar.py`. The
+projection checks screen hashes and restores the owned pixels. Its
+localized label uses the same presentation selection in both modes.
+Click execution, other active entries and the bottom action remain open.
+
+The initial Atari sidebar entry at (0,16) selects action 26 through
+$1a5da. Returning to the map clears the action and redraws index 0
+after index 1. The source $29fe2 sound request $42 copies the two
+34-byte channel descriptors from $2b7ac/$2b7ce to $29b52/$29bf2.
+This models the request state, with PSG synthesis remaining separate.
+The source screen hashes for the active entry are
+fda59fff1b66e65c59af3ecb346b585bd42b7e3eedc99448dc43e6cc75266234,
+ba0d7b5cef6b085efd686f72b3b827c90b6718301e9ab91d16dd833d60cab25e,
+and bd6abcaea27453620260503797c6be1ee447a1c517f387a749c367d559e57dd1
+for English, French and German respectively. The return restores the
+prelude screen hashes. The visible index-26 labels are admitted by
+language-specific source offsets $148f3/$14922/$1491c and use
+localized presentation in both modes. Index 1 clears the same text
+region. The action's subsequent click, other active entries and the
+bottom action remain outside this projection.
+tools/verify_deuteros_atari_sidebar.py executes the source branches
+for all three languages and checks the screen and channel copies.
+
 The Millennium MCGA complex bulletin renderer uses the mode-$13 driver
 identity `c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318`.
 The original-media renderer test supplies an explicitly modeled state
@@ -22054,11 +22079,33 @@ admits the MCGA retrace at $0129 and sound service at $cf98 through
 the return to $7422. The MCGA path saves the owned aperture at $7425
 and draws the outer and two inner rectangles through $c9e8. The
 separate file-panel test uses original media and host hover and click
-input. The list rendering after $c9e8 remains a boundary.
+input. Slot one selection reaches $760f. The cancel path reaches
+$74c7, calls the $4d36 restore service through $74ca, and stops at
+$74cd after restoring the full $be00 aperture. The following text and
+replacement list remain unverified. Source windows $74c7/$73c7/$1d,
+$4d36/$4c36/$0a and $4bf7/$4af7/$70 have SHA-256
+`194ef5a8d4221467125719d8f35f5a2cde81ab33d210d771438f4c0ab9fd83ad`,
+`08a6a72501adecd0559841549c1246f1ce9c78b8d53dfacf2b39023a014c01b8`
+and `9a89005c1cc6630afd95e4fce3ac5e33f6bcb1ad765ff24241e46208aa375253`.
 
 The Amiga Earth secondary action admits selector $f4/$56 and the
 mode-three descriptor at $3f92e. Its bounded shuttle action follows the
 clear branches and palette queue up to $33386. A live original-ADF test
 follows Research, Time and New Shuttle through release, highlight and
-the action prefix. The display service at $33386 remains a separate
-verification boundary.
+the action prefix. The display service has a separately gated projection.
+
+The separately gated shuttle display projection admits the clear-context
+return at $31e5a and the $1f452 wait after more than $28 ticks of the
+owned VBL counter. The empty-record branch at $33394 reaches the forward
+zoom at $2f7e8 and publishes its final frame before $2f872. The live
+original-ADF test checks the wait and a change to the owned display.
+The remaining palette and return service is unverified.
+
+For Atari startup, the index-five foreground stream following $17224
+begins with two adjacent credit labels in each admitted language.
+The source starts at $14837, $1483c and $14836 for English, French and
+German respectively. The seven-byte control prefix specifies the initial
+position and colors. The runtime validates the source text against the
+admitted localization tokens and exposes the 8-by-8 cell geometry to the
+SDL presentation. The owned source bytes remain unchanged. The later
+foreground services and active sidebar actions remain separate boundaries.

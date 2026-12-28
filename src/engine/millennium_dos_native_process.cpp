@@ -2502,6 +2502,14 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned
         && !checkpoint.original_execution_observed) {
         const auto& prior = *post_gx_sequence_;
+        const bool file_restore_call = prior.cx == 0x74c7 && checkpoint.cx == 0x74c7
+            && checkpoint.map_navigation == prior.map_navigation
+            && ((prior.next_instruction == 0x76e8 && prior.next_target == 0x74c7
+                    && checkpoint.next_instruction == 0x74ca && checkpoint.next_target == 0x4d36
+                    && checkpoint.ax == 0x22)
+                || (prior.next_instruction == 0x74ca && prior.next_target == 0x4d36 && prior.ax == 0x22
+                    && checkpoint.next_instruction == 0x74cd && !checkpoint.next_target));
+        if (file_restore_call) { post_gx_sequence_ = checkpoint; return; }
         const bool slot_redraw_begin = !prior.map_navigation && !prior.file_slot_redraw_phase
             && (prior.cx == 0x7511 || prior.cx == 0x7519)
             && prior.next_instruction == 0x746e && prior.next_target == 0x7b47

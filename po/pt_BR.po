@@ -1348,3 +1348,6 @@ msgstr "Gerador solar"
 
 msgid "© 1991 I. R. Bird"
 msgstr "© 1991 I. R. Bird"
+
+msgid "Advance Time"
+msgstr "Avançar o tempo"

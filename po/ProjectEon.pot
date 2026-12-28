@@ -1557,3 +1557,6 @@ msgstr ""
 
 msgid "© 1991 I. R. Bird"
 msgstr ""
+
+msgid "Advance Time"
+msgstr ""

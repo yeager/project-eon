@@ -56,6 +56,9 @@ struct DeuterosAmigaTitlePreDispatchOutcome {
     std::uint32_t action_target = 0;
     std::uint32_t stop_before_address = 0x2238e;
     bool original_action_call_executed = false;
+    // Low word sampled at the admitted Earth shuttle action. $1f452
+    // compares only the low word of the elapsed VBL counter.
+    std::uint16_t earth_shuttle_clock_low = 0;
 };
 
 struct DeuterosAmigaTitlePreDispatchResult {

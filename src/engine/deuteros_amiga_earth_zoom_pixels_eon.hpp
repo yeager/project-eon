@@ -12,7 +12,8 @@ namespace eon::deuteros_amiga_earth_zoom_detail {
 // outside this caller's tail jump at $2f93c.
 [[nodiscard]] inline bool reconstruct(std::span<std::uint8_t> scratch,
     std::span<std::uint8_t> display,
-    const std::array<std::span<const std::uint8_t>, 3>& sprites) {
+    const std::array<std::span<const std::uint8_t>, 3>& sprites,
+    const bool forward = false) {
     if (scratch.size() != 0x7d00 || display.size() != 0x7d00) return false;
     constexpr std::size_t base = 0x256c0;
     const auto at = [](std::size_t address) { return address - base; };
@@ -90,12 +91,13 @@ namespace eon::deuteros_amiga_earth_zoom_detail {
     if (!draw(sprites[1], 0x25740, 32, 54, 16, 0x6a0)
         || !draw(sprites[2], 0x25aa0, 24, 40, 16, 0x6a0)) return false;
     // $2f8b6 restores the cropped image before the zoom passes.
-    copy(0x28bc0, 0x27140, 0x1a80);
+    if (!forward) copy(0x28bc0, 0x27140, 0x1a80);
     // $2e1ae reads the live mask at a fixed origin for each of the
     // 51 passes. A0 and A2 move back 32 bytes between passes.
-    for (unsigned pass = 0; pass <= 50; ++pass) {
-        const unsigned offset = (100U - 2U * pass) * 16U;
-        const unsigned longs = 0x1a8U - 4U * (100U - 2U * pass);
+    for (unsigned pass = 0; pass < (forward ? 53U : 51U); ++pass) {
+        const unsigned step = forward ? 1U + 2U * pass : 100U - 2U * pass;
+        const unsigned offset = step * 16U;
+        const unsigned longs = 0x1a8U - 4U * step;
         for (unsigned word = 0; word < longs; ++word) {
             const auto pos = word * 4U;
             std::uint32_t mask = 0;

@@ -572,6 +572,54 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             || shuttle->native_earth_city_click->dispatch.action_target != 0x332f4
             || shuttle->native_earth_city_click->dispatch.stop_before_address != 0x33386)
             throw std::runtime_error("Deuteros Earth shuttle action prefix unavailable");
+        if (std::getenv("EON_TEST_EARTH_SHUTTLE_DISPLAY")) {
+            const auto initial = host.native_runtime_memory_checkpoint();
+            if (!initial || !shuttle->native_graphics_compatibility)
+                throw std::runtime_error("Earth display lacks owned graphics or memory");
+            const auto get_byte = [](const auto& snapshot, std::uint32_t at) {
+                const NativeRuntimeLocation loc{NativeRuntimeAddressSpace::linear, std::nullopt, at};
+                const auto& cells = snapshot.initialized_bytes;
+                const auto it = std::lower_bound(cells.begin(), cells.end(), loc,
+                    [](const auto& cell, const auto& key) { return cell.location < key; });
+                if (it == cells.end() || it->location != loc) throw std::runtime_error("unowned byte");
+                return std::uint32_t{it->value};
+            };
+            const auto clock = [&](const auto& snapshot) {
+                std::uint32_t v = 0;
+                for (unsigned i = 0; i < 4; ++i) v = (v << 8U) | get_byte(snapshot, 0x20284U + i);
+                return v;
+            };
+            const auto before_clock = clock(*initial);
+            const auto& graphics = *shuttle->native_graphics_compatibility;
+            std::vector<std::uint8_t> before;
+            for (unsigned i = 0; i < 0x7d00; ++i)
+                before.push_back(static_cast<std::uint8_t>(get_byte(*initial, graphics.display_base + i)));
+            for (unsigned i = 0; i < 10; ++i) {
+                const auto tick = host.tick_deuteros_amiga_vblank(generation);
+                if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied)
+                    throw std::runtime_error("Earth display VBL failed: " + tick.error);
+            }
+            const auto waiting = host.deuteros_amiga_title_dependency_chain_checkpoint();
+            if (!waiting || !waiting->native_earth_city_click
+                || waiting->native_earth_city_click->dispatch.stop_before_address != 0x33386)
+                throw std::runtime_error("Earth display before final pulse: stop="
+                    + std::to_string(waiting && waiting->native_earth_city_click
+                        ? waiting->native_earth_city_click->dispatch.stop_before_address : 0)
+                    + " elapsed=" + std::to_string(static_cast<std::uint16_t>(
+                        clock(*host.native_runtime_memory_checkpoint()) - before_clock)));
+            const auto tick = host.tick_deuteros_amiga_vblank(generation);
+            const auto rendered = host.deuteros_amiga_title_dependency_chain_checkpoint();
+            const auto snapshot = host.native_runtime_memory_checkpoint();
+            if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied || !rendered
+                || !rendered->native_earth_city_click
+                || rendered->native_earth_city_click->dispatch.stop_before_address != 0x2f872
+                || !snapshot || static_cast<std::uint16_t>(clock(*snapshot) - before_clock) <= 0x28)
+                throw std::runtime_error("Earth display did not reach its live boundary: " + tick.error);
+            bool changed = false;
+            for (unsigned i = 0; i < 0x7d00; ++i)
+                changed |= get_byte(*snapshot, graphics.display_base + i) != before[i];
+            if (!changed) throw std::runtime_error("Earth display produced no visible change");
+        }
         return;
     }
     send(Kind::mouse_motion, 32, 24);

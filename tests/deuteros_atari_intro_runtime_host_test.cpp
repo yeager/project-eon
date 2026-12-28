@@ -239,7 +239,17 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         const auto map = tick();
         assert(map && map->stop_before_address == 0x17224);
         const auto map_text = tick();
-        assert(map_text && map_text->stop_before_address == 0x1722a);
+        assert(map_text && map_text->stop_before_address == 0x1722a
+            && map_text->menu_labels.size() == 2 && map_text->menu_text.size() == 2);
+        for (std::size_t i=0;i<map_text->menu_labels.size();++i) {
+            const auto& cell=map_text->menu_labels[i];
+            const auto& token=map_text->menu_text[i];
+            assert(cell.id==token.id && cell.y==4 && cell.height==8
+                && cell.width==token.source_size*8);
+            const auto localized=localize_admitted_game_text(Game::deuteros,Platform::atari_st,
+                token,"sv",Translator::from_language("sv"));
+            assert(localized.id==token.id && localized.original_bytes_preserved);
+        }
         const auto map_services = tick();
         assert(map_services && map_services->stop_before_address == 0x17236);
         assert(tick()->stop_before_address == 0x1722a);
@@ -254,6 +264,20 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(tick()->stop_before_address == 0x17236);
         const auto initial_foreground=tick();
         assert(initial_foreground && initial_foreground->stop_before_address == 0x1722a);
+        assert(right.observe_deuteros_atari_mouse_position(0,16));
+        const auto active_sidebar=tick();
+        assert(active_sidebar && active_sidebar->stop_before_address==0x17236
+            && active_sidebar->sidebar_text
+            && active_sidebar->sidebar_text->id.starts_with("deuteros.atari.sidebar.advance-time-"));
+        const auto sidebar_localized=localize_admitted_game_text(Game::deuteros,Platform::atari_st,
+            *active_sidebar->sidebar_text,"sv",Translator::from_language("sv"));
+        assert(sidebar_localized.original_bytes_preserved && !sidebar_localized.displayed_text.empty());
+        assert(tick()->stop_before_address==0x1722a);
+        assert(right.observe_deuteros_atari_mouse_position(320,96));
+        const auto sidebar_return=tick();
+        assert(sidebar_return && sidebar_return->stop_before_address==0x17236
+            && !sidebar_return->sidebar_text);
+        assert(tick()->stop_before_address==0x1722a);
         assert(right.observe_deuteros_atari_mouse_position(34,32));
         assert(right.observe_deuteros_atari_mouse_buttons(true,false));
         assert(!right.observe_deuteros_atari_mouse_buttons(false,true));
@@ -266,7 +290,7 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(right.observe_deuteros_atari_mouse_position(320,96));
         assert(tick()->stop_before_address==0x17236);
         assert(tick()->stop_before_address==0x1722a);
-        assert(!right.observe_deuteros_atari_mouse_position(0,16));
+        assert(!right.observe_deuteros_atari_mouse_position(1,16));
         assert(!right.observe_deuteros_atari_mouse_position(226,186));
         assert(right.observe_deuteros_atari_console_key('x'));
         assert(!right.observe_deuteros_atari_console_key('C'));

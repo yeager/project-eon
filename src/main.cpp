@@ -13,6 +13,7 @@
 #include "platform/millennium_sdl_scancode.hpp"
 #include "platform/sdl_localized_text_overlay.hpp"
 #include "platform/deuteros_atari_wait_overlay.hpp"
+#include "platform/deuteros_atari_sidebar_overlay.hpp"
 #include "game_text_localization.hpp"
 #include "engine/deuteros_amiga_opening.hpp"
 #include "engine/deuteros_amiga_eon_vblank_sample_gate.hpp"
@@ -8969,6 +8970,15 @@ int main(int argc, char** argv) {
                     if (deuteros_atari_native_texture && deuteros_atari_presentation_revision) {
                         const SDL_FRect bounds{160.0F, 0.0F, 960.0F, 720.0F};
                         SDL_RenderTexture(renderer, deuteros_atari_native_texture, nullptr, &bounds);
+                        if (native->sidebar_text) {
+                            const auto label=eon::make_deuteros_atari_sidebar_overlay(
+                                *native->sidebar_text,request.language,translator,native->display_palette);
+                            if (label) {
+                                const auto fonts=find_font_directory().value_or(std::filesystem::path{});
+                                static_cast<void>(deuteros_atari_wait_overlay.draw(renderer,bounds,320,200,
+                                    fonts,std::span(&*label,1)));
+                            }
+                        }
                         if (native->wait_text) {
                             const auto label = eon::make_deuteros_wait_overlay(
                                 *native->wait_text, request.language, translator, native->display_palette);
@@ -8981,7 +8991,9 @@ int main(int argc, char** argv) {
                                 deuteros_atari_wait_overlay_failed = !ready;
                             } else deuteros_atari_wait_overlay_failed = false;
                         } else deuteros_atari_wait_overlay_failed = false;
-                        if (native->menu_phase == eon::DeuterosAtariMenuPhase::language && active_translator) {
+                        if ((native->menu_phase == eon::DeuterosAtariMenuPhase::language
+                                || (native->menu_phase == eon::DeuterosAtariMenuPhase::source_boundary
+                                    && !native->menu_labels.empty())) && active_translator) {
                             std::vector<eon::SdlLocalizedTextLabel> labels;
                             const auto rgba = [](std::uint16_t color) -> std::uint32_t {
                                 const auto expand = [](unsigned c) { return (c << 5U) | (c << 2U) | (c >> 1U); };
@@ -9028,7 +9040,10 @@ int main(int argc, char** argv) {
                             }
                             draw_text(renderer, 350, 348, "2  /  Enter");
                         }
-                        if (native->menu_phase == eon::DeuterosAtariMenuPhase::source_boundary) {
+                        if (native->menu_phase == eon::DeuterosAtariMenuPhase::source_boundary
+                            && native->stop_before_address != 0x1722a
+                            && native->stop_before_address != 0x17236
+                            && native->stop_before_address != 0x172ee) {
                             const SDL_FRect panel{330.0F, 250.0F, 620.0F, 70.0F};
                             SDL_SetRenderDrawColor(renderer, 12, 16, 24, 255);
                             SDL_RenderFillRect(renderer, &panel);

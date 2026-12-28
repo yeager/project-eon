@@ -1336,3 +1336,6 @@ msgstr "태양 발전기"
 
 msgid "© 1991 I. R. Bird"
 msgstr "© 1991 I. R. Bird"
+
+msgid "Advance Time"
+msgstr "시간 진행"

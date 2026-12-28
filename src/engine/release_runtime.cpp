@@ -3,6 +3,7 @@
 #include "engine/deuteros_amiga_new_shuttle_eon.hpp"
 #include "engine/deuteros_amiga_earth_zoom_callback_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_action_eon.hpp"
+#include "engine/deuteros_amiga_earth_shuttle_display_eon.hpp"
 #include "engine/deuteros_atari_native_runtime_implementation.hpp"
 #include "engine/millennium_amiga_display_owned_return.hpp"
 #include "engine/deuteros_amiga_research_hover_graphics_return_eon.hpp"
@@ -19331,6 +19332,55 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             catch (const std::exception& exception) { result.error = exception.what(); return result; }
                             result.boundary_reached = true; return result;
                         }
+                        if (process->post_gx_sequence && process->post_gx_sequence->cx == 0x74c7
+                            && ((process->post_gx_sequence->next_instruction == 0x76e8
+                                    && process->post_gx_sequence->next_target == 0x74c7)
+                                || (process->post_gx_sequence->next_instruction == 0x74ca
+                                    && process->post_gx_sequence->next_target == 0x4d36))) {
+                            if (!native_runtime_memory_ || !active_media_
+                                || !millennium_dos_virtual_vga_eon_compatibility_
+                                || !millennium_dos_video_driver_eon_compatibility_) {
+                                result.error = "File panel return lacks owned video"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto& sequence = *process->post_gx_sequence;
+                            if (!game || !detail::file_panel_input_code(*native_runtime_memory_, sequence.game_segment, *game)
+                                || detail::file_panel_input_word(*native_runtime_memory_, sequence.game_segment, 0x75aa) != 0x74c7
+                                || detail::file_panel_input_word(*native_runtime_memory_, sequence.game_segment, 0x75a6) != 0x3207
+                                || native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x75a9) != 0xdf
+                                || native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xda13) != 0
+                                || native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x07d8) != 0) {
+                                result.error = "File panel return lacks its owned selection"; return result;
+                            }
+                            const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
+                            if (video.driver_kind != MillenniumDosVideoDriverKind::mcga || !video.exact_leaf_hash_admitted
+                                || !video.driver_bytes_loaded || !video.eon_owned_vector_installed
+                                || video.vector_segment != video.load_segment) {
+                                result.boundary_reached = true; return result;
+                            }
+                            auto next = sequence;
+                            auto memory = *native_runtime_memory_;
+                            if (sequence.next_instruction == 0x76e8) {
+                                next.next_instruction = 0x74ca; next.next_target = 0x4d36; next.ax = 0x22;
+                            } else {
+                                if (!millennium_dos_research_saved_screen_) {
+                                    result.error = "MCGA file restore lacks saved screen"; return result;
+                                }
+                                const auto& saved = *millennium_dos_research_saved_screen_;
+                                const auto restore = restore_millennium_dos_mcga_file_panel_screen(*game, sequence, memory,
+                                    millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),
+                                    {saved.generation, saved.segment, saved.offset}, saved.sha256);
+                                if (!restore.accepted) { result.error = restore.error; return result; }
+                                const auto applied = memory.apply(restore.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                next.next_instruction = restore.next_instruction; next.next_target = 0;
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            if (sequence.next_instruction == 0x74ca) millennium_dos_research_saved_screen_.reset();
+                            result.boundary_reached = true; return result;
+                        }
                         if (process->post_gx_sequence && process->post_gx_sequence->cx == 0x74ab
                             && ((process->post_gx_sequence->next_instruction == 0x76e8
                                     && process->post_gx_sequence->next_target == 0x74ab)
@@ -19834,11 +19884,18 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 auto memory = *native_runtime_memory_;
                                 const auto applied = memory.apply(*save);
                                 if (!applied.accepted) { result.error = applied.error; return result; }
+                                const auto offset = detail::file_panel_input_word(memory, sequence.game_segment, 0x010a);
+                                const auto segment = detail::file_panel_input_word(memory, sequence.game_segment, 0x010c);
+                                const auto hash = offset && segment
+                                    ? fingerprint_millennium_dos_secondary_screen(memory, *segment, *offset) : std::nullopt;
+                                if (!hash) { result.error = "MCGA file screen receipt lacks owned storage"; return result; }
                                 auto next = sequence;
                                 next.next_instruction = 0x4d33; next.next_target = 0;
                                 try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
                                 catch (const std::exception& e) { result.error = e.what(); return result; }
                                 *native_runtime_memory_ = std::move(memory);
+                                millennium_dos_research_saved_screen_ = MillenniumDosResearchSavedScreen{
+                                    sequence.generation, *segment, *offset, *hash, false};
                                 result.boundary_reached = true; return result;
                             }
                             const auto video = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
@@ -21749,6 +21806,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         || process->post_gx_sequence->cx == 0x833c
                                         || process->post_gx_sequence->cx == 0x7415
                                         || process->post_gx_sequence->cx == 0x74ab
+                                        || process->post_gx_sequence->cx == 0x74c7
                                         || process->post_gx_sequence->cx == 0x7511
                                         || process->post_gx_sequence->cx == 0x7519
                                         || process->post_gx_sequence->cx == 0x71ca
@@ -29406,6 +29464,14 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 // Retain the action boundary with the existing click receipt.
                 // The button retains the generation and host event count.
                 earth_click->dispatch.stop_before_address = action.stop_before_address;
+                // Sample here after the admitted action. No VBL can occur
+                // between this call and the source's $1f452 wait.
+                const auto clock = deuteros_action_button_detail::read(branch, 0x20284, 4);
+                if (!clock) {
+                    result.title_hit_selection_boundary = "Earth shuttle clock is unowned";
+                    return result;
+                }
+                earth_click->dispatch.earth_shuttle_clock_low = static_cast<std::uint16_t>(*clock);
                 memory = std::move(branch);
             }
         }
@@ -33959,6 +34025,30 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
                     }else result.error=records.error;
                 }else if(!palette.retry_on_vblank){
                     result.error=palette.error;
+                }
+            }
+            if (deuteros_amiga_earth_city_click_ && deuteros_amiga_graphics_eon_compatibility_) {
+                auto& click = *deuteros_amiga_earth_city_click_;
+                if (click.dispatch.action_target == 0x332f4 && click.dispatch.stop_before_address == 0x33386
+                    && click.button.generation == expected_generation && click.button.eon_applied) {
+                    const auto elapsed = static_cast<std::uint16_t>(
+                        counter.after - click.dispatch.earth_shuttle_clock_low);
+                    if (elapsed > 0x28U && elapsed < 0x8000U) {
+                        DeuterosAmigaEarthShuttleActionEon action;
+                        action.accepted = true;
+                        action.generation = expected_generation;
+                        action.host_event_count = click.button.host_event_count;
+                        action.stop_before_address = click.dispatch.stop_before_address;
+                        action.clock_before = click.dispatch.earth_shuttle_clock_low;
+                        auto branch = *native_runtime_memory_;
+                        const auto rendered = project_deuteros_amiga_earth_shuttle_display(action,
+                            deuteros_amiga_graphics_eon_compatibility_->checkpoint(), branch);
+                        if (rendered.accepted) {
+                            *native_runtime_memory_ = std::move(branch);
+                            click.dispatch.stop_before_address = rendered.stop_before_address;
+                            result.stop_before_address = rendered.stop_before_address;
+                        } else result.error = rendered.error;
+                    }
                 }
             }
         }catch(const std::exception& error){

@@ -14,11 +14,43 @@ struct AtariStartupMapCursorReceipt {
     std::uint32_t score;
 };
 
+struct AtariStartupForegroundLabel {
+    const char* id;
+    std::uint32_t source;
+    unsigned x, y, width, height;
+};
+
 // $171f6..$17224 after the eight source map blocks. The initial
 // cursor background is admitted only if its gathered bytes match the
 // independently observed source screen. The text and input remain pending.
 class AtariStartupMapToCursorProjection {
 public:
+    // The index-five stream starts with two adjacent, source-identified
+    // credit labels. Their native cells are eight pixels wide and high.
+    [[nodiscard]] static std::optional<std::array<AtariStartupForegroundLabel,2>>
+    foreground_labels(const AtariReloadRam& ram) {
+        if (!ram.startup_foreground_text_projected_ || ram.selection_<1 || ram.selection_>3)
+            return std::nullopt;
+        constexpr std::array<std::uint32_t,3> starts{0x14837,0x1483c,0x14836};
+        constexpr std::array<unsigned,3> credit_lengths{16,19,19}, language_lengths{7,8,7};
+        constexpr std::array<const char*,3> credits{
+            "deuteros.atari.start.credit-en","deuteros.atari.start.credit-fr","deuteros.atari.start.credit-de"};
+        constexpr std::array<const char*,3> languages{
+            "deuteros.atari.start.credit-language-en","deuteros.atari.start.credit-language-fr",
+            "deuteros.atari.start.credit-language-de"};
+        const auto i=ram.selection_-1;
+        const auto prefix=ram.read(starts[i],7);
+        if (!prefix || (*prefix)[0]!=0x10 || (*prefix)[1]!=15 || (*prefix)[2]!=0x11
+            || (*prefix)[3]!=0 || (*prefix)[4]!=0x16 || (*prefix)[5]!=0 || (*prefix)[6]!=1)
+            return std::nullopt;
+        const auto source=starts[i]+7U;
+        if (!ram.read(source,credit_lengths[i]+language_lengths[i])) return std::nullopt;
+        return std::array<AtariStartupForegroundLabel,2>{{
+            {credits[i],source,0,4,credit_lengths[i]*8U,8},
+            {languages[i],source+credit_lengths[i],credit_lengths[i]*8U,4,language_lengths[i]*8U,8}
+        }};
+    }
+
     // $17224 calls $17b18 with D0=5 after the comparison at $17208.
     // The following graphics and input services remain outside this receipt.
     [[nodiscard]] static std::optional<AtariStartupTextCommandReceipt> project_foreground_text(AtariReloadRam& ram) {
@@ -53,7 +85,7 @@ public:
             const unsigned index=((y-16U)>>4U)*2U+(x+15U>=48U ? 1U : 0U);
             // The initial source word at $b008 is $0071. Its set bits
             // dispatch text/actions through $1a5da.
-            if (0x71U & (1U<<index)) return false;
+            if (index!=0 && (0x71U & (1U<<index))) return false;
         }
         if (x>=113 && x<=302 && y>=186) return false;
         return true;
@@ -78,7 +110,7 @@ public:
         if (!ram.startup_foreground_text_projected_ || ram.startup_foreground_services_projected_
             || ram.callback_pending_ || !ram.read(0x17fc2,2) || !ram.read(0x17fc8,2)
             || !foreground_position_supported(ram.word(0x17fc2),ram.word(0x17fc8))
-            || !ram.read(0x1a3f6,4) || ram.long_at(0x1a3f6)!=0
+            || !ram.read(0x1a3f6,4) || (ram.long_at(0x1a3f6)!=0 && ram.long_at(0x1a3f6)!=26)
             || !ram.read(0x1a422,1)) return false;
         auto next=ram;
         const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
@@ -105,6 +137,8 @@ public:
         const auto x=next.word(0x17fc2), y=next.word(0x17fc8);
         const std::array<std::uint8_t,1> clear{0};
         if (next.word(0x17fce)) {
+            // The active sidebar invokes a separate game action on press.
+            if (next.long_at(0x1a3f6)!=0) return false;
             if (!admit(0x1a430,0x3c,"792c3410ff824953b1bdcfd8a8cf99f382884d9d6d0f94d6903e9b7e83d23e9c")
                 || !admit(0x1a46c,0x10,"b15b37f7dc636819cb358bd5e526918ea0c0122562443de8aa1b26933da924f8")
                 || !admit(0x18b68,1,"6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"))
@@ -123,14 +157,83 @@ public:
                 || !admit(0xb008,2,"0c85b39d1274655a177d66ec7ccffed81b45d06c4105d61207f36ff51c542499")) return false;
             next.word_at(0x2a498,4);
             if (y>=16) {
-                next.word_at(0x1a404,((y-16U)>>4U)*2U+(x+15U>=48U ? 1U : 0U));
-                next.word_at(0x1a402,0);
+                const unsigned index=((y-16U)>>4U)*2U+(x+15U>=48U ? 1U : 0U);
+                next.word_at(0x1a404,index);
+                next.word_at(0x1a402,index==0 ? 1 : 0);
             }
         } else {
             // $1a746 copies the owned $2a49a word after $1a6fe.
             next.word_at(0x2a498,next.word(0x2a49a));
         }
+        const bool active=x<33 && y>=16 && y<32;
+        const unsigned action=active ? 26U : 0U;
+        if (next.long_at(0x1a3f6)!=action) {
+            if (!admit(0x1a5da,0x24,"67886ef599a38eb5751e939dd626b502050b33cf7f994e67aa4402003d472a0a"))
+                return false;
+            // $17b18 reads the selected language's index 1 and 26 streams.
+            constexpr unsigned labels[]={0x1480d,0x1480d,0x1480d};
+            constexpr unsigned advance[]={0x148f3,0x14922,0x1491c};
+            constexpr const char* empty_hash[]={
+                "fb1dc3427b3fc665573d2db6a6ed9dc0b4e0590089188275fabfd0f554d6d46b",
+                "681f5680127f71cdd6e73c2975beccae09aa1fb2745e38dd755a3ce2946aec8b",
+                "dd4f708a48d0aeb3dcecd7576b1591c087326e75bd1db63216c9de11fb68dcd9"};
+            constexpr const char* label_hash[]={
+                "7306c38cb2526b34086fef37ffde957e178ef8cb1aba81687b6ba250d968c3e2",
+                "7ef1b100ab1b7d1d34fa5d3a5e15a7d3e507850f02c86edfa9df94993431812c",
+                "2a0db80ad0551033c4260733087ce456a41ce5fd154d873b8efdb4b5071140ba"};
+            constexpr const char* advance_hash[]={
+                "193c880949cd97198ee4b7c58d9296f562de6b15e920ffcd41a5b93d19a13dd3",
+                "1fbf699b1f83147e3f0f938908ccdc4c44a5df97f47e746a77ec89777939c7bd",
+                "6c52feed62ebcd265df192e526e552d00387aae04f92b7cabdc96a554e88e859"};
+            const auto lang=next.selection_-1;
+            if (next.selection_<1 || next.selection_>3
+                || !admit(0x1480c,0x80,empty_hash[lang])
+                || !admit(labels[lang],0x80,label_hash[lang])
+                || !admit(advance[lang],0x80,advance_hash[lang])) return false;
+            next.longword(0x1a3f6,action);
+            if (!action) next.word_at(0x1a402,0);
+            if (action && !project_sidebar_sound_42(next)) return false;
+            for (const unsigned index:{1U,action}) {
+                const auto text=AtariStartupTextCommandProjection::string(
+                    next.bytes_,next.owned_,static_cast<std::uint8_t>(index),next.selection_);
+                if (!text) return false;
+                for (const auto& w:text->writes) next.store(w.address,std::span(&w.value,1));
+                next.longword(0x178dc,text->cursor); next.longword(0x178e0,text->line_start);
+                next.longword(0x178d4,text->foreground); next.longword(0x178d8,text->background);
+                next.store(0x178f4,clear);
+            }
+        }
         next.startup_foreground_services_projected_=true;
+        ram=std::move(next);
+        return true;
+    }
+
+    // $29fe2 with D0=$42 uses the negative header and two channel copies.
+    // PSG synthesis remains a separate service.
+    [[nodiscard]] static bool project_sidebar_sound_42(AtariReloadRam& ram) {
+        if (!ram.read(0x298a6,1) || ram.bytes_[0x298a6] || !ram.read(0x298a8,2)
+            || !ram.read(0x29f12,4) || ram.long_at(0x29f12)!=0x2a866
+            || !ram.read(0x29f94,1) || ram.bytes_[0x29f94]) return false;
+        auto next=ram;
+        const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
+            if (a>next.bytes_.size() || n>next.bytes_.size()-a
+                || to_hex(sha256(std::span(next.bytes_).subspan(a,n)))!=hash) return false;
+            std::fill_n(next.owned_.begin()+a,n,1);
+            return true;
+        };
+        if (!admit(0x29fe2,0x194,"173d8abf63354a5be8d0a0b4f00dc18f22acf5a2b25196d0e34d7e693fdb3740")
+            || !admit(0x2ac86,16,"e0a52d14752f52d2407235a2344a183574d23c81a037300c26da8cdc56ae7bbe")
+            || !admit(0x2b7aa,36,"d6fc1ad25603e7fc3a930f7892e7a61a73fdade1111c5625cee623222b815b62")
+            || !admit(0x2b7cc,36,"34d058384ac9352fde8bf62bfd211a34e1ee38a69c8d863e08a16955c0775c6c"))
+            return false;
+        next.word_at(0x298a8,static_cast<std::uint16_t>(next.word(0x298a8)&0xfbU));
+        for (unsigned ch=4;ch<6;++ch) {
+            const unsigned source=ch==4 ? 0x2b7aa : 0x2b7cc;
+            const unsigned destination=0x298d2U+ch*0xa0U;
+            next.longword(0x298b2U+ch*4U,0);
+            next.store(destination,std::span(next.bytes_).subspan(source+2,34));
+            next.longword(0x298b2U+ch*4U,destination);
+        }
         ram=std::move(next);
         return true;
     }

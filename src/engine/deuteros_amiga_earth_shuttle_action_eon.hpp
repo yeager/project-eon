@@ -11,6 +11,7 @@ struct DeuterosAmigaEarthShuttleActionEon {
     std::string error;
     std::uint64_t generation = 0, host_event_count = 0;
     std::uint32_t stop_before_address = 0;
+    std::uint32_t clock_before = 0;
 };
 
 // $332f4: the newly built shuttle has no pending status, fuel counter,
@@ -49,7 +50,8 @@ advance_deuteros_amiga_earth_shuttle_action(
     const auto first = memory.read_linear_range(0x3f8f6, 14); // D0=$12
     const auto last = memory.read_linear_range(0x3f7fa, 14);  // D0=0
     const auto pending = read(memory, 0x3f7be, 2);
-    if (!first || !last || ((*first)[0] & 0x80U) || ((*last)[0] & 0x80U) || !pending)
+    const auto clock = read(memory, 0x20284, 4);
+    if (!first || !last || ((*first)[0] & 0x80U) || ((*last)[0] & 0x80U) || !pending || !clock)
         return fail("Earth shuttle palette rows or queue are unowned");
     // Both calls set bit 3 and write the fourth queue slot. The second
     // replaces the first before the next display service.
@@ -63,6 +65,7 @@ advance_deuteros_amiga_earth_shuttle_action(
     const auto applied = memory.apply(effects);
     if (!applied.accepted) return fail(applied.error);
     out.generation = button.generation; out.host_event_count = button.host_event_count;
+    out.clock_before = *clock;
     out.stop_before_address = 0x33386; out.accepted = true;
     return out;
 }

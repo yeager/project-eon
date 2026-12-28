@@ -26,6 +26,26 @@ public:
     static std::string hash(const AtariReloadRam& ram,unsigned start,unsigned end) {
         return to_hex(sha256(std::span(ram.bytes_).subspan(start,end-start)));
     }
+    static bool sidebar_fixture(AtariReloadRam& ram) {
+        ram.startup_foreground_text_projected_=true;
+        // The text service normally admits these during the foreground prelude.
+        for (const auto [address,size]:std::array<std::pair<unsigned,unsigned>,4>{{
+            {0x17b18,0x18},{0x17968,0xec},{0x17a68,0x44},{0x17df2,0x18}}})
+            std::fill_n(ram.owned_.begin()+address,size,1);
+        std::fill_n(ram.owned_.begin()+0x144cc,0x200,1);
+        ram.word_at(0x17fc2,0); ram.word_at(0x17fc8,16); ram.word_at(0x17fce,0);
+        ram.longword(0x1a3f6,0); ram.longword(0x1a416,0);
+        const std::array<std::uint8_t,1> zero{0};
+        ram.store(0x1a422,zero); ram.store(0x298a6,zero); ram.store(0x29f94,zero);
+        ram.word_at(0x2a49a,3); ram.longword(0xb01a,0xb008);
+        ram.word_at(0x298a8,0xffff); ram.longword(0x29f12,0x2a866);
+        return AtariStartupMapToCursorProjection::project_foreground_idle_services(ram);
+    }
+    static bool sidebar_return(AtariReloadRam& ram) {
+        ram.startup_foreground_services_projected_=false;
+        ram.word_at(0x17fc2,320); ram.word_at(0x17fc8,96);
+        return AtariStartupMapToCursorProjection::project_foreground_idle_services(ram);
+    }
     // Test-only source fixture at the prelude screen boundary.
     static bool move_prelude_cursor(AtariReloadRam& ram) {
         ram.startup_resource_1e_projected_=true;
@@ -102,6 +122,18 @@ int main(int argc,char** argv) {
             "9f251c566cd52af577df2536b6ccea295f84059856ec2ce82dbc550c22f4f30c",
             "ae98542021a64822b71f4dc780fa5d0d18789a5947ec056c3d734f6c3c39696f"};
         assert(eon::to_hex(eon::sha256(*prelude_screen))==prelude_hashes[selection-1]);
+        auto sidebar_case=*ram;
+        assert(eon::AtariStartupTestClock::sidebar_fixture(sidebar_case));
+        constexpr const char* sidebar_hashes[]={
+            "fda59fff1b66e65c59af3ecb346b585bd42b7e3eedc99448dc43e6cc75266234",
+            "ba0d7b5cef6b085efd686f72b3b827c90b6718301e9ab91d16dd833d60cab25e",
+            "bd6abcaea27453620260503797c6be1ee447a1c517f387a749c367d559e57dd1"};
+        auto sidebar_screen=sidebar_case.read(0x71100,32000);
+        assert(sidebar_screen && eon::to_hex(eon::sha256(*sidebar_screen))==sidebar_hashes[selection-1]);
+        assert(eon::AtariStartupTestClock::sidebar_return(sidebar_case));
+        sidebar_screen=sidebar_case.read(0x71100,32000);
+        assert(sidebar_screen && eon::to_hex(eon::sha256(*sidebar_screen))==prelude_hashes[selection-1]);
+
         auto source_cursor_case=*ram;
         assert(eon::AtariStartupTestClock::move_prelude_cursor(source_cursor_case));
         constexpr const char* moved_hashes[]={

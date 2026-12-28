@@ -1336,3 +1336,6 @@ msgstr "太阳能发电机"
 
 msgid "© 1991 I. R. Bird"
 msgstr "© 1991 I. R. Bird"
+
+msgid "Advance Time"
+msgstr "加速时间"

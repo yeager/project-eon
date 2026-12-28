@@ -227,7 +227,7 @@ static void check_millennium_dos_mcga_map_live(
             throw std::runtime_error("MCGA click did not reach caller");
         };
         if (std::getenv("EON_TEST_MCGA_FILE_PANEL_RETRACE") || std::getenv("EON_TEST_MCGA_FILE_PANEL_SCREEN")
-            || std::getenv("EON_TEST_MCGA_FILE_PANEL_LIST")) {
+            || std::getenv("EON_TEST_MCGA_FILE_PANEL_LIST") || std::getenv("EON_TEST_MCGA_FILE_PANEL_SELECTION")) {
             std::optional<MillenniumDosMouseState> file;
             unsigned action=0;
             for(unsigned y=8;y<188 && !file;++y) for(unsigned x=0;x<80 && !file;++x) {
@@ -261,7 +261,8 @@ static void check_millennium_dos_mcga_map_live(
                 +std::to_string(ip)+" target="+std::to_string(target)
                 +" selected="+std::to_string(selected)+" video="+std::to_string(video)
                 +" sound="+std::to_string(sound));
-            if (std::getenv("EON_TEST_MCGA_FILE_PANEL_SCREEN") || std::getenv("EON_TEST_MCGA_FILE_PANEL_LIST")) {
+            if (std::getenv("EON_TEST_MCGA_FILE_PANEL_SCREEN") || std::getenv("EON_TEST_MCGA_FILE_PANEL_LIST")
+                || std::getenv("EON_TEST_MCGA_FILE_PANEL_SELECTION")) {
                 bool saved=false,outline=false,first=false,second=false,clear=false,listed=false;
                 for(unsigned i=0;i<8192 && !listed;++i) {
                     drive();
@@ -281,7 +282,8 @@ static void check_millennium_dos_mcga_map_live(
                     +" saved="+std::to_string(saved)+" outline="+std::to_string(outline)
                     +" first="+std::to_string(first)+" second="+std::to_string(second)
                     +" clear="+std::to_string(clear));
-                if (std::getenv("EON_TEST_MCGA_FILE_PANEL_LIST")) {
+                if (std::getenv("EON_TEST_MCGA_FILE_PANEL_LIST")
+                    || std::getenv("EON_TEST_MCGA_FILE_PANEL_SELECTION")) {
                     bool rendered=false;
                     for(unsigned i=0;i<8192 && !rendered;++i) {
                         drive();
@@ -294,6 +296,75 @@ static void check_millennium_dos_mcga_map_live(
                     }
                     if(!rendered) throw std::runtime_error("MCGA file list did not render ip="
                         +std::to_string(ip)+" target="+std::to_string(target));
+                }
+                if (std::getenv("EON_TEST_MCGA_FILE_PANEL_SELECTION")) {
+                    bool idle=false;
+                    for(unsigned i=0;i<8192 && !idle;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        idle=c && c->post_gx_sequence && c->post_gx_sequence->next_instruction==0x760f
+                            && c->post_gx_sequence->next_target==0x7610;
+                    }
+                    if(!idle) throw std::runtime_error("MCGA file list did not accept input");
+                    refresh();
+                    std::optional<MillenniumDosMouseState> slot;
+                    const bool restore=std::getenv("EON_TEST_MCGA_FILE_PANEL_RESTORE")!=nullptr;
+                    unsigned action=0;
+                    for(unsigned y=8;y<188 && !slot;++y) for(unsigned x=0;x<80 && !slot;++x) {
+                        if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                            || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                        const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
+                        if(hit!=rects.end() && (restore ? word(*hit+6)==0x74c7
+                            : word(*hit+6)==0x7519 && bytes[*hit+5]==1)) {
+                            slot=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),
+                                static_cast<std::uint16_t>(y),0};
+                            action=bytes[*hit+4].value_or(0);
+                        }
+                    }
+                    if(!slot || !action) throw std::runtime_error("MCGA file action is not reachable");
+                    hover(*slot,action);
+                    slot->buttons=1; runtime.set_millennium_dos_mouse_state(*slot);
+                    bool selected_slot=false,restored=false,back=false;
+                    for(unsigned i=0;i<16384 && !back;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(!c || !c->post_gx_sequence) continue;
+                        const auto& q=*c->post_gx_sequence;
+                        ip=q.next_instruction; target=q.next_target;
+                        if(!selected_slot && ip==0x76e8 && target==(restore ? 0x74c7U : 0x7519U)) {
+                            selected_slot=true; slot->buttons=0; runtime.set_millennium_dos_mouse_state(*slot);
+                        }
+                        restored |= selected_slot && ip==(restore ? 0x74cdU : 0x7455U);
+                        back=restored && ip==0x760f && target==0x7610;
+                        if(restore && restored) {
+                            const auto mem=runtime.native_runtime_memory_checkpoint();
+                            if(!mem) throw std::runtime_error("MCGA restored screen lacks owned memory");
+                            std::vector<std::optional<std::uint8_t>> aperture(65536), buffer(65536), code(65536);
+                            for(const auto& cell:mem->initialized_bytes) {
+                                const auto& loc=cell.location;
+                                if(loc.address_space!=NativeRuntimeAddressSpace::dos_segmented || loc.offset>=65536) continue;
+                                if(loc.segment==0xa000) aperture[loc.offset]=cell.value;
+                                if(loc.segment==cs) code[loc.offset]=cell.value;
+                            }
+                            if(!code[0x10a] || !code[0x10b] || !code[0x10c] || !code[0x10d])
+                                throw std::runtime_error("MCGA restored screen pointer is unowned");
+                            const unsigned offset=*code[0x10a] | (unsigned(*code[0x10b])<<8U);
+                            const unsigned segment=*code[0x10c] | (unsigned(*code[0x10d])<<8U);
+                            for(const auto& cell:mem->initialized_bytes) {
+                                const auto& loc=cell.location;
+                                if(loc.address_space==NativeRuntimeAddressSpace::dos_segmented
+                                    && loc.segment==segment && loc.offset<65536) buffer[loc.offset]=cell.value;
+                            }
+                            if(offset>0x4200) throw std::runtime_error("MCGA restored screen pointer is out of bounds");
+                            for(unsigned p=0;p<0xbe00;++p)
+                                if(!buffer[offset+p] || aperture[0x2d00+p]!=buffer[offset+p])
+                                    throw std::runtime_error("MCGA restored aperture differs from saved screen");
+                            back=true;
+                        }
+                    }
+                    if(!back) throw std::runtime_error("MCGA file action did not return ip="
+                        +std::to_string(ip)+" target="+std::to_string(target)
+                        +" selected="+std::to_string(selected_slot)+" restore="+std::to_string(restored));
                 }
             }
             return;

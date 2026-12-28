@@ -7,6 +7,49 @@
 
 namespace eon {
 
+// $74c7 restores the saved aperture through $4d36. The caller's
+// subsequent text and replacement hit-list setup remain separate services.
+[[nodiscard]] inline MillenniumDosF4EgaScreenRestore restore_millennium_dos_mcga_file_panel_screen(
+    std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& prior,
+    const NativeRuntimeMemory& memory, const MillenniumDosVirtualVgaEonCheckpoint& vga,
+    MillenniumDosResearchSavedScreen saved, std::string_view saved_sha256) {
+    MillenniumDosF4EgaScreenRestore out;
+    out.error="MCGA file restore requires the owned callback and saved aperture";
+    if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
+        || prior.cx!=0x74c7 || prior.next_instruction!=0x74ca || prior.next_target!=0x4d36
+        || prior.ax!=0x22 || saved.generation!=prior.generation || !saved.segment || saved.offset>0x4200U
+        || !vga.function_zero_complete || vga.original_bios_observed || vga.current_mode!=0x13
+        || vga.generation!=prior.generation || game.size()!=54391 || to_hex(sha256(game))
+            !="427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57")
+        return out;
+    const auto byte=[&](unsigned at) { return memory.read_dos_owned_byte(prior.game_segment,static_cast<std::uint16_t>(at)); };
+    const auto word=[&](unsigned at)->std::optional<std::uint16_t> {
+        const auto lo=byte(at),hi=byte(at+1U);
+        if (!lo || !hi) return std::nullopt;
+        return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi)<<8U));
+    };
+    for (const auto& [start,count] : {std::pair{0x74c7U,0x0dU},{0x4d36U,0x0aU},
+             {0x4bf7U,0x70U},{0x0bd7U,8U}})
+        for (unsigned i=0;i<count;++i)
+            if (byte(start+i)!=game[start-0x100U+i]) return out;
+    if (word(0x0107)!=0xa000 || word(0x010a)!=saved.offset || word(0x010c)!=saved.segment
+        || word(0x75aa)!=0x74c7 || word(0x75a6)!=0x3207 || byte(0x07d8)!=0 || byte(0xda05)!=1)
+        return out;
+    const auto physical=static_cast<std::uint32_t>(saved.segment)*16U+saved.offset;
+    const auto code=static_cast<std::uint32_t>(prior.game_segment)*16U;
+    if (physical+0xbe00U>0xa0000U || (physical<code+0x10000U && physical+0xbe00U>code))
+        return out;
+    const auto hash=fingerprint_millennium_dos_secondary_screen(memory,saved.segment,saved.offset);
+    if (!hash || *hash!=saved_sha256) return out;
+    auto copy=copy_millennium_dos_mcga_map_screen(memory,saved,true);
+    if (!copy) return out;
+    out.effects=std::move(*copy);
+    out.next_instruction=0x74cd;
+    out.accepted=true;
+    out.error.clear();
+    return out;
+}
+
 // $7425 calls $4d2c. Its $4b70 subcall copies the MCGA aperture.
 [[nodiscard]] inline std::optional<NativeRuntimeEffectBatch>
 save_millennium_dos_mcga_file_panel_screen(std::span<const std::uint8_t> game,

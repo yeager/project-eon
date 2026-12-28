@@ -1309,3 +1309,6 @@ msgstr "Générateur solaire"
 
 msgid "© 1991 I. R. Bird"
 msgstr "© 1991 I. R. Bird"
+
+msgid "Advance Time"
+msgstr "Accélérer le temps"
