@@ -7582,6 +7582,18 @@ int main(int argc, char** argv) {
                     && positive_boundary->boundary.instruction_address==0x49676);
                 const auto positive_memory=all_release_runtime.native_runtime_memory_checkpoint();
                 assert(positive_memory && count_byte(*positive_memory,0x499c6)==0x21);
+                const auto before_pointer=all_release_runtime.native_runtime_memory_diagnostics();
+                const auto pointer_result=all_release_runtime.drive_active_native_session(1);
+                if (!pointer_result.accepted())
+                    std::cerr << "Millennium Amiga palette pointer: " << pointer_result.error << '\n';
+                assert(pointer_result.accepted());
+                const auto pointer_boundary=all_release_runtime.millennium_amiga_bootstrap_relocator_checkpoint();
+                assert(pointer_boundary && pointer_boundary->state
+                    ==eon::MillenniumAmigaBootstrapRelocatorState::first_stage_palette_pointer_load_complete
+                    && pointer_boundary->boundary.instruction_address==0x4967a && before_pointer
+                    && all_release_runtime.native_runtime_memory_diagnostics()->checksum==before_pointer->checksum);
+                assert(count_byte(*positive_memory,0x499e6)==0 && count_byte(*positive_memory,0x499e7)==0
+                    && count_byte(*positive_memory,0x499e8)==0 && count_byte(*positive_memory,0x499e9)==0);
                 assert(!all_release_runtime.drive_active_native_session(1).accepted());
                 }
             }else{

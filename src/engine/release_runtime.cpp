@@ -11411,6 +11411,31 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                 result.boundary_reached=true;
             } catch (const std::exception& error) { result.error=error.what(); }
             return result;
+        } else if (state==MillenniumAmigaBootstrapRelocatorState::first_stage_palette_positive_command_complete) {
+            if (!native_runtime_memory_) { result.error="Missing palette pointer memory"; return result; }
+            const auto read=[this](std::uint32_t address) {
+                return native_runtime_memory_->read_byte({NativeRuntimeAddressSpace::linear,std::nullopt,address});
+            };
+            const auto stage=millennium_amiga_relocator_->first_stage_bytes();
+            for (std::uint32_t i=0x8676;i<0x867c;++i) {
+                if (read(0x41000U+i)!=stage[i]) {
+                    result.error="Palette pointer code is not owned"; return result;
+                }
+            }
+            if (read(0x499c6)!=0x21) { result.error="Palette pointer command is detached"; return result; }
+            std::uint32_t pointer=0;
+            for (unsigned i=0;i<4;++i) {
+                const auto byte=read(0x499e6U+i);
+                if (!byte) { result.error="Palette pointer slot is not owned"; return result; }
+                pointer=(pointer<<8U)|*byte;
+            }
+            try {
+                auto next=*millennium_amiga_relocator_;
+                (void)next.execute_palette_pointer_load(pointer);
+                *millennium_amiga_relocator_=std::move(next);
+                result.boundary_reached=true;
+            } catch (const std::exception& error) { result.error=error.what(); }
+            return result;
         } else {
             // Further interrupt handling remains an explicit boundary.
             return result;

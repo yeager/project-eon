@@ -21352,6 +21352,13 @@ The pointer read at $49676 remains pending.
 
 - First stage [$4966a,$49676), SHA-256 `a9c9789295a17c0c44de312ee6a737887643059a1898759a86013a2d299372a9`.
 
+The pointer load at $49676 reads the owned longword at $499e6.
+The next instruction, $4967a, dereferences the resulting zero address
+in the observed path. Address zero is unowned, so the byte read remains
+an explicit boundary.
+
+- First stage [$49676,$4967a), SHA-256 `4e4fddf0a7ed869b98ecdfe7a74c7743e82e5398cb121db7f0410896254aff96`.
+
 - First stage [$498b8,$498ce), SHA-256 `23312a50d98231e8da674a0407bc30776612ca9e84d4966b050fd721b5e3f4e4`.
 
 The following $e5 and $82 commands use the display mode word $000a.

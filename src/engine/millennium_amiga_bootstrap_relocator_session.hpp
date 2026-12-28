@@ -62,6 +62,7 @@
 #include "engine/millennium_amiga_palette_second_commands.hpp"
 #include "engine/millennium_amiga_palette_second_dispatch.hpp"
 #include "engine/millennium_amiga_palette_positive_command.hpp"
+#include "engine/millennium_amiga_palette_pointer_load.hpp"
 
 #include <array>
 #include <cstdint>
@@ -153,6 +154,7 @@ enum class MillenniumAmigaBootstrapRelocatorState {
     first_stage_palette_second_commands_complete,
     first_stage_palette_second_dispatch_complete,
     first_stage_palette_positive_command_complete,
+    first_stage_palette_pointer_load_complete,
 };
 
 struct MillenniumAmigaBootstrapRelocatorBoundary {
@@ -677,6 +679,7 @@ public:
         std::uint32_t source,std::span<const std::uint8_t> commands,std::uint16_t mode);
     [[nodiscard]] MillenniumAmigaPalettePositiveCommand execute_palette_positive_command(
         std::uint8_t command,std::uint8_t offset,std::uint8_t channel_offset);
+    [[nodiscard]] MillenniumAmigaPalettePointerLoad execute_palette_pointer_load(std::uint32_t pointer);
 
 private:
     MillenniumAmigaBootstrapRelocatorState state_ =
