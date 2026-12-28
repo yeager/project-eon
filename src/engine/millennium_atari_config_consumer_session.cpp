@@ -345,6 +345,64 @@ MillenniumAtariConfigConsumerSession::execute_eon_second_trace_vector_copy(Nativ
 }
 
 MillenniumAtariConfigConsumerResult
+MillenniumAtariConfigConsumerSession::execute_eon_second_trace_movea(NativeRuntimeMemory& memory) {
+    using State = MillenniumAtariConfigConsumerState;
+    const auto& c = checkpoint_;
+    if (c.state != State::game_init_second_config_trace_return_boundary
+        || !c.eon_illegal_trace_enabled || c.eon_supervisor_a7 != 0xf57f6
+        || c.eon_trace_return_pc != 0x2accc
+        || c.last_sequence == std::numeric_limits<std::uint64_t>::max())
+        return {false, "Millennium Atari trace MOVEA unavailable"};
+    const auto ins = memory.read_linear_range(0x2accc, 6);
+    const auto handler = memory.read_linear_range(0x2ac92, 0x2c);
+    const auto saved = memory.read_linear_range(0x2ab98, 4);
+    const auto ptr = memory.read_linear_range(0x2ab94, 4);
+    const auto vector = memory.read_linear_range(0x24, 4);
+    const auto stack = memory.read_linear_range(0xf57f2, 4);
+    const auto key = memory.read_linear_range(0x2acce, 4);
+    const auto target = memory.read_linear_range(0x2acd2, 4);
+    const auto value = [](const auto& bytes) {
+        std::uint32_t n = 0;
+        for (auto b : bytes) n = (n << 8U) | b;
+        return n;
+    };
+    if (!ins || (*ins)[0] != 0x22 || (*ins)[1] != 0x7c
+        || (*ins)[2] != 0 || (*ins)[3] != 0 || (*ins)[4] != 0 || (*ins)[5] != 8
+        || !handler || to_hex(sha256(*handler)) != "2a7961aeb579f4fc56fc04f8d0a3e272005cd32c15107db372ca11d94542d736"
+        || !saved || value(*saved) != 0x22624186U
+        || !ptr || value(*ptr) != 0x2accc || !vector || value(*vector) != 0x2ac92
+        || !stack || value(*stack) != 0x2accc || !key || value(*key) != 8
+        || !target || value(*target) != 0xb60d40b1U)
+        return {false, "Millennium Atari trace MOVEA source changed"};
+    // Restore the previous ciphertext before reading PC-4. The key
+    // overlaps the restored longword by two bytes.
+    constexpr std::uint32_t inverted = ~0x41860008U;
+    constexpr auto decoded = 0xb60d40b1U ^ ((inverted << 16U) | (inverted >> 16U));
+    NativeRuntimeEffectBatch batch{"millennium-atari-eon-trace-movea", true, {}};
+    const auto write = [&batch](std::uint32_t address, std::uint32_t n) {
+        batch.effects.push_back({batch.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, address},
+            MemoryTransferElementWidth::longword, NativeRuntimeByteOrder::big_endian, n});
+    };
+    write(0xf57ec, 8); // MOVEM saved A1
+    write(0xf57f2, 0x2acd2);
+    write(0x2accc, value(*saved));
+    write(0x2ab94, 0x2acd2);
+    write(0x2ab98, value(*target));
+    write(0x2acd2, decoded);
+    auto next = c;
+    const auto applied = memory.apply(batch);
+    if (!applied.accepted) return {false, applied.error};
+    next.eon_trace_a1 = 8;
+    next.eon_trace_return_pc = 0x2acd2;
+    next.game_init_second_config_callback_pc = 0x2acd2;
+    next.local_instruction_count += 15;
+    ++next.last_sequence;
+    checkpoint_ = std::move(next);
+    return {true, {}};
+}
+
+MillenniumAtariConfigConsumerResult
 MillenniumAtariConfigConsumerSession::execute_eon_second_trace_lea(NativeRuntimeMemory& memory) {
     using State = MillenniumAtariConfigConsumerState;
     const auto& c = checkpoint_;

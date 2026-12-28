@@ -273,6 +273,28 @@ public:
         return true;
     }
 
+    // The empty record takes $1cebc, which rewrites descriptor $44.
+    // $1cedc then positions the text cursor and selects colors $f00.
+    [[nodiscard]] static bool project_default_panel(AtariReloadRam& ram) {
+        if (ram.callback_pending_ || !ram.read(0x11d1e,4) || ram.long_at(0x11d1e)!=0x11dc6
+            || !ram.read(0x11dc6,2) || ram.word(0x11dc6)
+            || !ram.read(0x16e40,4) || ram.long_at(0x16e40)!=0x71100) return false;
+        auto next=ram;
+        if (!admit(next,0x1ce5c,0x94,"29219bcb7d35af950d6d929af7a8e2ae87eb671a1b72b3d3a5ff95c6fa1b6302")
+            || !admit(next,0x17a56,0x12,"dc05504ec1a86304649447d99661a0b6f83b7056edb6f1dce55f9c3d424d7938")
+            || !admit(next,0x17916,0x28,"47188eb38da03989ea04bcd7067c050e7372f99ee25f2f65ce694a5574da5fa9")
+            || !prepare_default_descriptor(next)
+            || !resource<1536>(next,{0x2c5d8,"1d646573b84bd14ddf9565cf086c5c6f715f1f9e98db79abb564831c6ea1c540",
+                0x2d13e,"e12e2788145e23f562d22f97696ec488ff622528811245fa7ebc5d79d2dfdb76",
+                0x5adda,1074,"fa45eac94f96957d5d05dede448561adbf6cba617867fb59d1f503a31ca73a23",
+                16,48,4,44,0,160,true})) return false;
+        next.word_at(0x17a54,0x1f27);
+        next.longword(0x178dc,0x71100+39*640+15*8+1);
+        next.longword(0x178d4,0x178cc); next.longword(0x178d8,0x17854);
+        ram=std::move(next);
+        return true;
+    }
+
     // The following resources still have intervening source services.
     [[nodiscard]] static bool project_remaining_resources(AtariReloadRam& ram) {
         auto next=ram;

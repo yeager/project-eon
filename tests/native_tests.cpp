@@ -8172,9 +8172,14 @@ int main(int argc, char** argv) {
                 assert(eon::to_hex(eon::sha256(lea_cipher))
                     == "900c7ed5ba2be85c6bfef03b9dbd49e7eda08c0a570d49e034840beebbdabe57");
                 assert(driven.drive_active_native_session(1).accepted());
+                const auto movea = driven.millennium_atari_bootstrap_presentation();
+                assert(movea && movea->config_consumer.eon_trace_return_pc == 0x2acd2
+                    && movea->config_consumer.eon_trace_a1 == 8
+                    && movea->config_consumer.last_sequence == lea->config_consumer.last_sequence + 1);
+                assert(driven.drive_active_native_session(1).accepted());
                 const auto stopped = driven.millennium_atari_bootstrap_presentation();
-                assert(stopped && stopped->config_consumer.eon_trace_return_pc == 0x2accc
-                    && stopped->config_consumer.last_sequence == lea->config_consumer.last_sequence);
+                assert(stopped && stopped->config_consumer.eon_trace_return_pc == 0x2acd2
+                    && stopped->config_consumer.last_sequence == movea->config_consumer.last_sequence);
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

@@ -22504,7 +22504,12 @@ It also executes the reset-vector copy and LEA at $2acc8. LEA sets A0
 to $2ace8, which the trace handler saves at $f57e8. The next decoded
 instruction at $2accc hashes to
 23e3141170c981e1bb808a56f83af3216b0b064961811751fd42c088c278f03f.
-The native driver stops before executing that instruction.
+The subsequent native step executes MOVEA.L immediate $8 into A1 at
+$2accc and advances to $2acd2. The trace handler restores the prior
+ciphertext before reading its overlapping PC-4 key. The resulting four
+decoded bytes hash to
+841287b8dc2372e64d7b4f70a5a12befa3d64e1a1112e3a92db886447e54a6fd.
+The independent CPU verifier checks the instruction and saved A1.
 The post-config read policy has an independent test and does not prove
 that the live trace reaches it.
 
@@ -22561,13 +22566,24 @@ The 1456 distinct screen writes, including the clear, hash to
 25335f792fb275c304b32f68435ffbaba8b85f1464c1f7fad0e7d85e578eb640.
 The cursor ends at $72541 and the next boundary is $1ce5c.
 Nonempty records and subsequent Production services remain unprojected.
+
+The empty record at $1ce5c branches to $1cebc. This rewrites the
+first six bytes of descriptor $2c5d8 to select $72 at (4,44), then
+decodes resource $44 through $2cb88. The source CPU writes 1536 screen
+bytes with SHA-256
+2d6d28f52a3f2c34e4fe960b78b3f1019da089328ec037612107754aebe07005.
+$1cedc sets position $1f27 and $17916 selects foreground $f and
+background $0. The cursor is $772f9 at the $1cef0 boundary.
+Nonempty record branches and subsequent text remain separate.
 The Deuteros Amiga Shuttle panel draws the two source-bound rectangles
 at $30172 and $30184 through $41bb4. The encoded streams at $69790
 and $697c8 have SHA-256
 8fe2d4e25ec63316efdae5998f54890566df8a205798ce9d24427aec69f960af
 and 69ec8fcffcbaf82e7a050f5b439d529871860dcdaaf9e35e76726ad48d42183a.
 The live original-media test checks selected display words and the
-shared dimension fields. It stops before $301b2. The SpaceDock order
+shared dimension fields. The owned return at $301b2 tests bits $0c of
+the panel header and selects $301c0 or $301fc. Drawing after this
+branch remains unverified. The SpaceDock order
 command remains a separate unverified path.
 The independent `tools/verify_deuteros_amiga_shuttle_panel.py` test runs
 the original $41bb4 drawing routine with an allocated test display and

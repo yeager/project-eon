@@ -108,7 +108,23 @@ def main():
     assert hashlib.sha256(cpu.mem_read(pc, 4)).hexdigest() == (
         "23e3141170c981e1bb808a56f83af3216b0b064961811751fd42c088c278f03f"
     )
-    print("Verified 28 Millennium Atari trace branches, vector copy and LEA")
+    from unicorn.m68k_const import UC_M68K_REG_A1
+    cpu.emu_start(pc, 0, count=1)
+    pc = cpu.reg_read(UC_M68K_REG_PC)
+    assert pc == 0x2acd2 and cpu.reg_read(UC_M68K_REG_A1) == 8
+    previous = read(0x2ab98)
+    cpu.reg_write(UC_M68K_REG_SR, 0x2700)
+    cpu.reg_write(UC_M68K_REG_A7, 0xf57f0)
+    write(0xf57f0, 0x2700, 2)
+    write(0xf57f2, pc)
+    cpu.emu_start(0x2ac92, 0x2acbc, count=40)
+    assert cpu.reg_read(UC_M68K_REG_PC) == 0x2acbc
+    assert read(0xf57ec) == 8 and read(0x2accc) == previous
+    assert read(0x2ab94) == pc and read(0x2ab98) == 0xb60d40b1
+    assert hashlib.sha256(cpu.mem_read(pc, 4)).hexdigest() == (
+        "841287b8dc2372e64d7b4f70a5a12befa3d64e1a1112e3a92db886447e54a6fd"
+    )
+    print("Verified 28 Millennium Atari trace branches, vector copy, LEA and MOVEA")
 
 
 if __name__ == "__main__":

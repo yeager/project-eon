@@ -309,6 +309,7 @@ struct MillenniumAtariConfigConsumerCheckpoint {
     bool eon_illegal_trace_enabled = false;
     std::uint32_t eon_illegal_trace_pc = 0;
     std::uint32_t eon_trace_return_pc = 0;
+    std::uint32_t eon_trace_a1 = 0;
     std::uint32_t eon_vbl_queue_address = 0;
     std::uint32_t eon_clock_200hz = 0;
     std::array<std::uint16_t, 16> eon_palette_words{};
@@ -569,6 +570,8 @@ public:
     [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_second_trace_vector_copy(
         NativeRuntimeMemory& memory);
     [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_second_trace_lea(
+        NativeRuntimeMemory& memory);
+    [[nodiscard]] MillenniumAtariConfigConsumerResult execute_eon_second_trace_movea(
         NativeRuntimeMemory& memory);
     MillenniumAtariConfigConsumerSession(std::uint64_t generation,
         const NativeRuntimeMemory& memory,

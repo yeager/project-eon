@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/deuteros_amiga_shuttle_panel_return_eon.hpp"
 
 #include "engine/deuteros_amiga_callback_button_prefix_eon.hpp"
 #include "engine/deuteros_amiga_title_hit_selection_eon_compatibility_service.hpp"
@@ -80,9 +81,11 @@ struct DeuterosAmigaShuttleSelectionEon {
     std::string graphics_error;
     if (!draw_deuteros_amiga_shuttle_panel_graphics(button.generation, button.host_event_count, next, graphics_error))
         return fail(graphics_error);
+    const auto panel_return = deuteros_amiga_shuttle_panel_owned_return(next);
+    if (!panel_return) return fail("Deuteros shuttle panel return is detached");
     memory = std::move(next);
     out.record_address = address;
-    out.stop_before_address = 0x301b2;
+    out.stop_before_address = panel_return->next_address;
     out.accepted = true;
     return out;
 }
