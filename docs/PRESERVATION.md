@@ -22764,3 +22764,42 @@ The existing game and bank SHA-256 guards remain in force. This test
 covers the English type-one Home order and the prior type-six path
 remains separate. Other object types and campaign completion are
 unverified.
+
+The Millennium Atari trace executes the first table store at $2acde.
+With D1=$2b262 and A1=$8 it writes the longword at $8 and advances
+A1 to $c. The source CPU test checks the write and the trace handler's
+next decode at $2ace0, whose four bytes hash to
+`9ebad37de8d8528138e6157ed1189ffd07350a98217faa97a2116bbdc225ba79`.
+The bounded DBRA loop writes eight entries. Its last entry writes
+$2ac92 back to the trace vector at $24, preserving the handler. The
+source CPU test verifies the eight stores and the final D0.w=$ffff.
+The continuation stops at $2ace4, whose four bytes hash to
+`7253dc34e10ccc9570456553e51e929f7c78f23c05afac503ce7f642bf3d3ef8`.
+
+The Deuteros Amiga shuttle display dispatch now follows $30274 through
+the mode-2 cache comparison. It writes the value and detail at
+$1be88/$1be8c when changed, and stops before $20ae2 or at the unchanged
+return $3027a. The source CPU verifier covers eight combinations of
+source byte and cache state.
+
+The changed mode-2 display path now processes the admitted $ac space
+stream through the 18-column, four-plane background write and stops
+before $1ff08. The source CPU verifier covers nine combinations of
+language and source byte.
+
+The packed text selection at $1ff08 admits the Earth entry when
+the dispatch index is zero. It draws the hash-bound Earth, Erde or
+Terre glyphs into the owned four-plane display and resumes at $20b18.
+The source CPU verifier covers all three language variants. Other
+planet indices remain at $1ff08 until their localized source records
+and drawing paths are admitted.
+The Earth text receipt retains its source key and position for the
+presentation overlay. The selected catalog language is applied to a
+detached surface after source-token and generation checks. Original
+owned plane bytes remain unchanged by the overlay.
+
+The shuttle continuation draws the indexed space at $20b18 and copies
+30 bytes per row across 120 rows and four planes into the owned scratch
+area at $256e0. Source and destination strides are 40 and 64 bytes.
+The CPU verifier checks the copied bytes and untouched gaps. Execution
+stops at $302b8 before the next record-dependent callback.

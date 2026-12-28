@@ -3,6 +3,10 @@
 #include "engine/deuteros_amiga_shuttle_draw_prefix_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_glyph_draw_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_record_return_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_display_dispatch_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_display_stream_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_planet_text_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_panel_copy_eon.hpp"
 
 #include "engine/deuteros_amiga_callback_button_prefix_eon.hpp"
 #include "engine/deuteros_amiga_title_hit_selection_eon_compatibility_service.hpp"
@@ -14,6 +18,7 @@ struct DeuterosAmigaShuttleSelectionEon {
     bool accepted = false, original_execution_observed = false;
     std::string error;
     std::uint32_t record_address = 0, stop_before_address = 0;
+    std::optional<DeuterosShuttlePlanetTextEon> planet_text;
 };
 
 // $30118 selects the shuttle indexed by $19d34+5. For a new shuttle,
@@ -106,6 +111,31 @@ struct DeuterosAmigaShuttleSelectionEon {
                     + "-" + std::to_string(button.host_event_count)))
             return fail("Deuteros shuttle record return is not owned");
         stop = 0x30274;
+        const auto dispatch = advance_deuteros_shuttle_display_dispatch_eon(next,
+            "deuteros-shuttle-display-dispatch-" + std::to_string(button.generation)
+                + "-" + std::to_string(button.host_event_count));
+        if (!dispatch.accepted) return fail("Deuteros shuttle display dispatch is not owned");
+        stop = dispatch.next;
+        if (dispatch.changed) {
+            const auto stream_stop = advance_shuttle_display_stream_eon(dispatch,
+                read(next, 0x1f168, 4).value_or(0), next,
+                "deuteros-shuttle-display-stream-" + std::to_string(button.generation)
+                    + "-" + std::to_string(button.host_event_count));
+            if (!stream_stop) return fail("Deuteros shuttle display stream is not owned");
+            stop = *stream_stop;
+            const auto planet = advance_shuttle_planet_text_eon(dispatch,
+                read(next, 0x1f168, 4).value_or(0), next,
+                "deuteros-shuttle-planet-text-" + std::to_string(button.generation)
+                    + "-" + std::to_string(button.host_event_count));
+            if (planet) {
+                if (!finish_shuttle_panel_copy_eon(*planet, read(next, 0x1f168, 4).value_or(0), next,
+                        "deuteros-shuttle-panel-copy-" + std::to_string(button.generation)
+                            + "-" + std::to_string(button.host_event_count)))
+                    return fail("Deuteros shuttle panel copy is not owned");
+                stop = 0x302b8;
+                out.planet_text = planet;
+            }
+        }
     }
     memory = std::move(next);
     out.record_address = address;

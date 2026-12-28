@@ -8194,6 +8194,53 @@ int main(int argc, char** argv) {
                     && data->config_consumer.eon_trace_a0 == 0x2acea
                     && data->config_consumer.eon_trace_d1 == 0x2b262
                     && data->config_consumer.last_sequence == moveq->config_consumer.last_sequence + 3);
+                const auto store_step = driven.drive_active_native_session(1);
+                if (!store_step.accepted()) std::cerr << "Atari trace store: " << store_step.error << '\n';
+                assert(store_step.accepted());
+                const auto store = driven.millennium_atari_bootstrap_presentation();
+                assert(store && store->config_consumer.eon_trace_return_pc == 0x2ace0
+                    && store->config_consumer.eon_trace_a1 == 12
+                    && store->config_consumer.last_sequence == data->config_consumer.last_sequence + 1);
+                const auto stored = driven.native_runtime_memory_checkpoint();
+                assert(stored);
+                for (unsigned i = 0; i < 4; ++i) {
+                    const auto cell = std::ranges::find_if(stored->initialized_bytes, [i](const auto& b) {
+                        return b.location.address_space == eon::NativeRuntimeAddressSpace::linear
+                            && b.location.offset == 8U + i;
+                    });
+                    assert(cell != stored->initialized_bytes.end()
+                        && cell->value == ((0x2b262U >> (24U - i * 8U)) & 0xffU));
+                }
+                const auto table_step = driven.drive_active_native_session(1);
+                if (!table_step.accepted()) std::cerr << "Atari trace table: " << table_step.error << '\n';
+                assert(table_step.accepted());
+                const auto table = driven.millennium_atari_bootstrap_presentation();
+                assert(table && table->config_consumer.eon_trace_return_pc == 0x2ace4
+                    && table->config_consumer.eon_trace_a0 == 0x2acf8
+                    && table->config_consumer.eon_trace_a1 == 0x28
+                    && table->config_consumer.eon_trace_d0 == 0xffff
+                    && table->config_consumer.last_sequence == store->config_consumer.last_sequence + 36);
+                const auto table_memory = driven.native_runtime_memory_checkpoint();
+                assert(table_memory);
+                const auto table_byte = [](const auto& snapshot, unsigned address) {
+                    const eon::NativeRuntimeLocation location{
+                        eon::NativeRuntimeAddressSpace::linear, std::nullopt, address};
+                    const auto cell = std::lower_bound(snapshot.initialized_bytes.begin(),
+                        snapshot.initialized_bytes.end(), location,
+                        [](const auto& b, const auto& key) { return b.location < key; });
+                    assert(cell != snapshot.initialized_bytes.end());
+                    assert(cell->location == location);
+                    return static_cast<unsigned>(cell->value);
+                };
+                for (unsigned i = 0; i < 8; ++i) {
+                    const auto word = (table_byte(*stored, 0x2ace8U + i * 2U) << 8U)
+                        | table_byte(*stored, 0x2ace9U + i * 2U);
+                    const auto expected = word + 0x2ab9cU;
+                    for (unsigned byte = 0; byte < 4; ++byte) {
+                        assert(table_byte(*table_memory, 8U + i * 4U + byte)
+                            == ((expected >> (24U - byte * 8U)) & 0xffU));
+                    }
+                }
             }
             assert(atari_memory && atari_memory->applied_batch_count == 2
                 && atari_memory->initialized_byte_count

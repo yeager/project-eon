@@ -1,6 +1,9 @@
 #include "data/amiga_adf.hpp"
 #include "data/zip_archive.hpp"
 #include "engine/deuteros_amiga_shuttle_record_return_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_display_dispatch_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_display_stream_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_planet_text_eon.hpp"
 #include <cassert>
 #include <filesystem>
 
@@ -21,8 +24,11 @@ int main(int argc, char** argv) {
         batch.effects.push_back({batch.effects.size()+1,{eon::NativeRuntimeAddressSpace::linear,std::nullopt,at},
             eon::MemoryTransferElementWidth::byte,eon::NativeRuntimeByteOrder::big_endian,value});
     };
-    for (auto [addr,len] : {std::pair{0x3021aU,0x60U},std::pair{0x20a74U,4U}})
+    for (auto [addr,len] : {std::pair{0x3021aU,0x60U},std::pair{0x20a74U,4U},
+            std::pair{0x20aa6U,0x56U},std::pair{0x20b20U,0x1cU},std::pair{0x20b60U,0x10U}})
         for(unsigned i=0;i<len;++i) add(addr+i,stage[addr+i-0x13000]);
+    add(0x1be86,2); add(0x19d48,13);
+    for(unsigned i=0;i<8;++i) add(0x1be88+i,0);
     add(0x1a38c,0x40); add(0x1a38d,0);
     add(0x1a379,0); add(0x1a37a,0); add(0x1a37b,0x17);
     assert(memory.apply(batch).accepted);
@@ -34,6 +40,56 @@ int main(int argc, char** argv) {
     assert(eon::finish_deuteros_shuttle_record_eon(memory,0x1a376,"finish"));
     const auto flags=memory.read_linear_range(0x222a6,2);
     assert(flags && (*flags)[0]==0x83 && (*flags)[1]==0x17);
+    auto dispatch=eon::advance_deuteros_shuttle_display_dispatch_eon(memory,"dispatch");
+    assert(dispatch.accepted && dispatch.changed && dispatch.next==0x20ae2
+        && dispatch.value==0x8000000d && dispatch.detail==0x13);
+    eon::NativeRuntimeEffectBatch stream_seed{"stream-seed",true,{}};
+    auto seed = [&](unsigned at, unsigned value) {
+        stream_seed.effects.push_back({stream_seed.effects.size()+1,
+            {eon::NativeRuntimeAddressSpace::linear,std::nullopt,at},
+            eon::MemoryTransferElementWidth::byte,eon::NativeRuntimeByteOrder::big_endian,value});
+    };
+    for (auto [addr,len] : {std::pair{0x20ae2U,0x3aU},std::pair{0x1fb9aU,0x18U},
+            std::pair{0x1fa00U,0x40U},std::pair{0x1fb00U,0x3aU},
+            std::pair{0x1f9b8U,0x34U},std::pair{0x1fe3cU,0x18U},
+            std::pair{0x1fbe6U,8U},std::pair{0x1fc22U,0xe8U},
+            std::pair{0x1f46eU,8U},std::pair{0x1d0b5U,14U}})
+        for(unsigned i=0;i<len;++i) seed(addr+i,stage[addr+i-0x13000]);
+    seed(0x1c5da,0x0c); seed(0x1c5db,0x33);
+    auto longword = [&](unsigned at,unsigned value) {
+        for(unsigned i=0;i<4;++i) seed(at+i,(value>>(24-8*i))&255);
+    };
+    longword(0x1f97c,0x1c482); seed(0x1f98e,0);
+    longword(0x1f99c,0x1f46e); longword(0x1f9a0,1);
+    longword(0x1f168,0x50000); longword(0x1f96c,0x1f964);
+    for(unsigned i=0;i<8;++i) { seed(0x1f8ec+i,i+1); seed(0x1f964+i,0); }
+    for(unsigned i=0;i<0x7d00;++i) seed(0x50000+i,0);
+    assert(memory.apply(stream_seed).accepted);
+    const auto before=memory.checksum();
+    assert(!eon::advance_shuttle_display_stream_eon(dispatch,0x60000,memory,"invalid"));
+    assert(memory.checksum()==before);
+    assert(eon::advance_shuttle_display_stream_eon(dispatch,0x50000,memory,"stream")==0x1ff08);
+    const auto cursor=0x50000+stage[0x1d0b7-0x13000]*0xa0+stage[0x1d0b6-0x13000];
+    assert(memory.read_linear_range(cursor,1)==std::optional{std::vector<std::uint8_t>{2}});
+    eon::NativeRuntimeEffectBatch planet_seed{"planet-seed",true,{}};
+    auto planet_byte = [&](unsigned at,unsigned value) {
+        planet_seed.effects.push_back({planet_seed.effects.size()+1,
+            {eon::NativeRuntimeAddressSpace::linear,std::nullopt,at},
+            eon::MemoryTransferElementWidth::byte,eon::NativeRuntimeByteOrder::big_endian,value});
+    };
+    for (auto [addr,len] : {std::pair{0x1ff08U,0xc0U},std::pair{0x1e882U,2U},
+            std::pair{0x1e9daU,4U},std::pair{0x1fedeU,32U},std::pair{0x1f46eU,0x2f8U}})
+        for(unsigned i=0;i<len;++i) planet_byte(addr+i,stage[addr+i-0x13000]);
+    planet_byte(0x19d48,0);
+    assert(memory.apply(planet_seed).accepted);
+    dispatch=eon::advance_deuteros_shuttle_display_dispatch_eon(memory,"dispatch-earth");
+    assert(dispatch.accepted && dispatch.value==0x80000000);
+    const auto planet=eon::advance_shuttle_planet_text_eon(dispatch,0x50000,memory,"earth");
+    assert(planet && planet->stop_before==0x20b18 && planet->text_key=="deuteros.amiga.shuttle-view.earth");
+    assert((memory.read_linear_range(0x1f974,4)==std::optional{std::vector<std::uint8_t>{
+        0,5,static_cast<std::uint8_t>((cursor+5)>>8),static_cast<std::uint8_t>(cursor+5)}}));
+    dispatch=eon::advance_deuteros_shuttle_display_dispatch_eon(memory,"dispatch-again");
+    assert(dispatch.accepted && !dispatch.changed && dispatch.next==0x3027a);
     eon::NativeRuntimeEffectBatch clear{"clear-word",true,{}};
     clear.effects.push_back({1,{eon::NativeRuntimeAddressSpace::linear,std::nullopt,0x1a38c},
         eon::MemoryTransferElementWidth::word,eon::NativeRuntimeByteOrder::big_endian,0x1234});

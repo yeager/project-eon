@@ -602,7 +602,8 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         send(Kind::mouse_button_down, 24, 128);
         const auto selected = heap_deuteros_amiga_checkpoint(host);
         if (!selected || !selected->native_earth_city_click
-            || selected->native_earth_city_click->dispatch.stop_before_address != 0x30274
+            || (selected->native_earth_city_click->dispatch.stop_before_address != 0x302b8
+                && selected->native_earth_city_click->dispatch.stop_before_address != 0x3027a)
             || (word_at(0x1a378) & 0xffU) != 1
             || !selected->native_graphics_compatibility
             || (word_at(0x1be86) >> 8U) != 2 || word_at(0x19d32) != 0xa376
@@ -620,6 +621,11 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             || word_at(0x410c8) != 4 || word_at(0x410ca) != 0x8008
             || word_at(0x410cc) != 1 || word_at(0x410ce) != 8)
             throw std::runtime_error("Deuteros shuttle panel source graphics differ");
+        const auto localized = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
+        if (!localized || !std::ranges::any_of(localized->text_overlays, [](const auto& text) {
+                return text.utf8 == "Jorden";
+            }))
+            throw std::runtime_error("Deuteros shuttle Earth localization is unavailable");
         return;
     }
     if (std::getenv("EON_TEST_EARTH_SHUTTLE_ACTION")) {

@@ -182,7 +182,43 @@ def main():
     assert hashlib.sha256(cpu.mem_read(pc, 4)).hexdigest() == (
         "344951c41bc30cc2c9873168d42c8edefeb60f8d403a10871448454c0d85251e"
     )
-    print("Verified 28 Millennium Atari trace branches, vector copy, MOVEA, LEAs, MOVEQ and data")
+    cpu.reg_write(UC_M68K_REG_A7, 0xf57f6)
+    cpu.emu_start(pc, 0, count=1)
+    pc = cpu.reg_read(UC_M68K_REG_PC)
+    assert pc == 0x2ace0 and read(8) == 0x2b262
+    assert cpu.reg_read(UC_M68K_REG_A1) == 12
+    cpu.reg_write(UC_M68K_REG_SR, 0x2700)
+    cpu.reg_write(UC_M68K_REG_A7, 0xf57f0)
+    write(0xf57f0, 0x2700, 2)
+    write(0xf57f2, pc)
+    cpu.emu_start(0x2ac92, 0x2acbc, count=40)
+    assert read(0xf57ec) == 12 and read(0x2ab94) == pc
+    assert hashlib.sha256(cpu.mem_read(pc, 4)).hexdigest() == (
+        "9ebad37de8d8528138e6157ed1189ffd07350a98217faa97a2116bbdc225ba79"
+    )
+    from unicorn.m68k_const import UC_M68K_REG_D0, UC_M68K_REG_D1, UC_M68K_REG_A1
+    expected = [read(0x2ace8 + i * 2, 2) + 0x2ab9c for i in range(8)]
+    for step in range(36):
+        if step == 34:
+            assert pc == 0x2acde and cpu.reg_read(UC_M68K_REG_D1) == 0x2ac92
+        cpu.reg_write(UC_M68K_REG_A7, 0xf57f6)
+        cpu.emu_start(pc, 0, count=1)
+        pc = cpu.reg_read(UC_M68K_REG_PC)
+        cpu.reg_write(UC_M68K_REG_SR, 0x2700)
+        cpu.reg_write(UC_M68K_REG_A7, 0xf57f0)
+        write(0xf57f0, 0x2700, 2)
+        write(0xf57f2, pc)
+        cpu.emu_start(0x2ac92, 0x2acbc, count=40)
+    assert pc == 0x2ace4 and cpu.reg_read(UC_M68K_REG_A1) == 0x28
+    assert cpu.reg_read(UC_M68K_REG_A0) == 0x2acf8
+    assert cpu.reg_read(UC_M68K_REG_D0) == 0xffff
+    assert cpu.reg_read(UC_M68K_REG_D1) == expected[7]
+    assert [read(8 + i * 4) for i in range(8)] == expected
+    assert read(0x24) == 0x2ac92
+    assert hashlib.sha256(cpu.mem_read(pc, 4)).hexdigest() == (
+        "7253dc34e10ccc9570456553e51e929f7c78f23c05afac503ce7f642bf3d3ef8"
+    )
+    print("Verified Millennium Atari trace branches and eight table stores through the trace-vector rewrite")
 
 
 if __name__ == "__main__":
