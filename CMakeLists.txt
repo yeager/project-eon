@@ -1715,6 +1715,13 @@ if(BUILD_TESTING)
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EARTH_SHUTTLE_ACTION=1;EON_TEST_EARTH_SHUTTLE_DISPLAY=1"
             SKIP_RETURN_CODE 77
             TIMEOUT 1200)
+        add_test(NAME deuteros-amiga-shuttle-reentry-click-real-media
+            COMMAND eon-native-tests --deuteros-amiga-research-reentry
+                "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(deuteros-amiga-shuttle-reentry-click-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_EARTH_SHUTTLE_ACTION=1;EON_TEST_EARTH_SHUTTLE_DISPLAY=1;EON_TEST_EARTH_SHUTTLE_REENTRY_CLICK=1"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 1200)
         add_test(NAME deuteros-amiga-production-order-real-media
             COMMAND eon-native-tests --deuteros-amiga-production-order
                 "${EON_DIRECT_DATA_DIR}")
@@ -1908,6 +1915,11 @@ if(BUILD_TESTING)
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
         set_tests_properties(millennium-dos-mcga-target-arrival-real-media PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_FILE_PANEL_SELECTION=1;EON_TEST_MCGA_QUEUE=1;EON_TEST_MCGA_QUEUE_PREVIEW=1;EON_TEST_MCGA_QUEUE_SELECTION=1;EON_TEST_MCGA_QUEUE_ICON=1;EON_TEST_MCGA_QUEUE_CONVERT=1;EON_TEST_MCGA_QUEUE_MAP_RETURN=1;EON_TEST_MCGA_QUEUE_MAP_ICONS=1;EON_TEST_MCGA_QUEUE_MAP_ANNOTATION=1;EON_TEST_MCGA_TARGET_PREVIEW=1;EON_TEST_MCGA_TARGET_ORDER_RETURN=1;EON_TEST_MCGA_TARGET_ARRIVAL=1;EON_TEST_MCGA_TARGET_CONTINUE=1"
+            TIMEOUT 1800)
+        add_test(NAME millennium-dos-mcga-target-arrival-colony-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-mcga-target-arrival-colony-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_FILE_PANEL_SELECTION=1;EON_TEST_MCGA_QUEUE=1;EON_TEST_MCGA_QUEUE_PREVIEW=1;EON_TEST_MCGA_QUEUE_SELECTION=1;EON_TEST_MCGA_QUEUE_ICON=1;EON_TEST_MCGA_QUEUE_CONVERT=1;EON_TEST_MCGA_QUEUE_MAP_RETURN=1;EON_TEST_MCGA_QUEUE_MAP_ICONS=1;EON_TEST_MCGA_QUEUE_MAP_ANNOTATION=1;EON_TEST_MCGA_TARGET_PREVIEW=1;EON_TEST_MCGA_TARGET_ORDER_RETURN=1;EON_TEST_MCGA_TARGET_ARRIVAL=1;EON_TEST_MCGA_TARGET_ARRIVAL_COLONY=1"
             TIMEOUT 1800)
         add_test(NAME millennium-dos-mcga-target-cancel-real-media
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")

@@ -801,7 +801,9 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                         throw std::runtime_error("Shuttle mode label pixels differ");
                 }
             }
-            if (stop==0x1f3ea) {
+            if (stop!=0x1f3ea)
+                throw std::runtime_error("Shuttle display did not reach the input wait");
+            {
                 send(Kind::mouse_button_up, 80, 16);
                 const auto released=heap_deuteros_amiga_checkpoint(host);
                 if (!released || (!released->native_earth_city_released_selector
@@ -809,13 +811,30 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                         || released->native_earth_city_click->dispatch.stop_before_address==0x1f3ea
                         || released->native_earth_city_click->dispatch.stop_before_address==0x40574)))
                     throw std::runtime_error("Shuttle host release did not resume the title loop");
-                if (released->native_earth_city_released_selector) {
+                if (!released->native_earth_city_released_selector)
+                    throw std::runtime_error("Shuttle release did not restore title selection");
+                {
+                    if (std::getenv("EON_TEST_EARTH_SHUTTLE_REENTRY_CLICK")) {
+                        send(Kind::mouse_motion, 32, 24);
+                        send(Kind::mouse_button_down, 32, 24);
+                        const auto time=heap_deuteros_amiga_checkpoint(host);
+                        if (!time || !time->native_callback_action_wait
+                            || time->native_callback_action_wait->phase!=DeuterosAmigaActionButtonPhase::waiting_release)
+                            throw std::runtime_error("Shuttle return did not start Time after title motion");
+                        send(Kind::mouse_button_up, 32, 24);
+                        return;
+                    }
                     send(Kind::mouse_motion, 32, 24);
                     const auto moved=heap_deuteros_amiga_checkpoint(host);
                     if (!moved || !moved->native_earth_city_released_selector
                         || moved->native_earth_city_released_selector->selection.mouse_x!=32
                         || moved->native_earth_city_released_selector->selection.mouse_y!=24)
                         throw std::runtime_error("Shuttle return did not accept the next title motion");
+                    send(Kind::mouse_button_down, 32, 24);
+                    const auto clicked=heap_deuteros_amiga_checkpoint(host);
+                    if (!clicked || !clicked->native_research_entry)
+                        throw std::runtime_error("Shuttle return did not enter Research after title motion");
+                    send(Kind::mouse_button_up, 32, 24);
                 }
             }
         }

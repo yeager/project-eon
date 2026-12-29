@@ -12,6 +12,7 @@
 #include "engine/deuteros_amiga_shuttle_return_label_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_outer_loop_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_reentry_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_reentry_click_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_text_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_craft_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_overlay_eon.hpp"
@@ -29789,6 +29790,20 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                     result.title_hit_selection_boundary = research_route_error(click.error,
                         "Earth City released Research click", deuteros_amiga_earth_city_released_selector_->selection.sequence);
                 }
+            } else if (deuteros_amiga_shuttle_input_return_ && earth_graphics) {
+                const auto& released = *deuteros_amiga_earth_city_released_selector_;
+                const DeuterosShuttleReentryEon selected{
+                    released.accepted, {}, released.generation, released.host_event_count, released.selection};
+                const auto click = advance_shuttle_reentry_click_eon(selected, event, result, *earth_hit,
+                    *deuteros_amiga_title_action_dispatch_profile_, original_stage,
+                    title.stage().destination, memory, *earth_graphics);
+                if (click.accepted)
+                    earth_click = DeuterosAmigaEarthCityClickEonResult{true, {}, click.button, click.dispatch};
+                else {
+                    earth_hit.reset();
+                    earth_graphics.reset();
+                    result.title_hit_selection_boundary = click.error;
+                }
             } else {
                 const auto click = advance_deuteros_amiga_earth_city_released_click(
                     *deuteros_amiga_earth_city_released_selector_, event, result, *earth_hit,
@@ -30995,6 +31010,19 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 } else result.title_hit_selection_boundary = palette.error;
             }
         } else result.title_hit_selection_boundary = entry.error;
+    } else if (earth_click && !deuteros_amiga_earth_city_hover_
+        && deuteros_amiga_earth_city_released_selector_
+        && earth_click->dispatch.selector_index == 0x0d && earth_click->dispatch.action_target == 0x30118) {
+        const auto selected = advance_deuteros_amiga_shuttle_selection(earth_click->button,
+            deuteros_amiga_earth_city_released_selector_->selection, earth_click->dispatch, memory);
+        if (selected.accepted) {
+            earth_click->dispatch.stop_before_address = selected.stop_before_address;
+            deuteros_amiga_shuttle_planet_text_ = selected.planet_text;
+            deuteros_amiga_shuttle_name_text_ = selected.name_text;
+            deuteros_amiga_shuttle_fuel_text_ = selected.fuel_text;
+            deuteros_amiga_shuttle_craft_rendered_ = selected.name_text.has_value();
+            deuteros_amiga_shuttle_planet_generation_ = earth_click->button.generation;
+        } else result.title_hit_selection_boundary = selected.error;
     } else if (earth_click && deuteros_amiga_earth_city_hover_
         && earth_click->dispatch.selector_index == 0x0d && earth_click->dispatch.action_target == 0x30118) {
         const auto selected = advance_deuteros_amiga_shuttle_selection(earth_click->button,
@@ -31057,6 +31085,16 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         const auto entry = advance_deuteros_amiga_earth_city_reentry(
             *deuteros_amiga_earth_city_callback_return_, *deuteros_amiga_earth_city_hover_, earth_click->button,
             earth_click->dispatch, *deuteros_amiga_title_action_dispatch_profile_, original_stage, branch);
+        if (entry.accepted) run_earth_city_candidate(entry.checkpoint, memory, std::move(branch));
+        else result.title_hit_selection_boundary = entry.error;
+    } else if (earth_click && !deuteros_amiga_earth_city_hover_
+        && deuteros_amiga_earth_city_released_selector_ && deuteros_amiga_callback_hover_text_eon_
+        && earth_click->dispatch.selector_index == 7 && earth_click->dispatch.action_target == 0x20cfe) {
+        auto branch = memory;
+        const auto entry = advance_deuteros_amiga_earth_city_entry(
+            *deuteros_amiga_callback_hover_text_eon_, earth_click->button,
+            deuteros_amiga_earth_city_released_selector_->selection, earth_click->dispatch,
+            *deuteros_amiga_title_action_dispatch_profile_, original_stage, branch);
         if (entry.accepted) run_earth_city_candidate(entry.checkpoint, memory, std::move(branch));
         else result.title_hit_selection_boundary = entry.error;
     } else if (earth_click && deuteros_amiga_earth_city_hover_

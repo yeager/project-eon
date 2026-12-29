@@ -23298,3 +23298,19 @@ can re-enter the owned hit map. Motion supplies the host coordinates and
 release uses the existing coordinates. The runtime checks the caller
 and selector bytes before applying the selection. Nonempty response,
 graphics and timer-expiry services remain separate boundaries.
+
+After the Shuttle loop returns, a later left press can dispatch the
+selector produced by the most recent host motion. The adapter verifies
+the $40574 and $222c0 caller spans, the owned hit selection, and the
+callback button prefix before publishing the dispatch. The real-media
+Shuttle display test exercises a subsequent Research selection.
+The separate Shuttle reentry click test exercises the Time callback through
+the new dispatch path.
+
+The live MCGA target-order test follows the type-one probe until the
+$b328 removal path clears its allocation bit. This path can remove the
+probe in the upper map strip before destination arrival, leaving its
+coordinates intact. The test checks the $b2f8 continuation and $db18,
+then acknowledges the bulletin and opens F2. The supplied slot has one
+colony at that point. A live multi-colony selection and creation of a new
+colony remain unverified.

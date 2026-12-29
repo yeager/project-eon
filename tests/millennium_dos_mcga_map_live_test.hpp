@@ -817,7 +817,8 @@ static void check_millennium_dos_mcga_map_live(
                                                         hover(*button,bytes[*hit+4].value());
                                                         auto press=*button; press.buttons=1; runtime.set_millennium_dos_mouse_state(press);
                                                         bool dispatched=false,finished=false;
-                                                        const bool full_order=std::getenv("EON_TEST_MCGA_TARGET_ORDER_RETURN") != nullptr;
+                                                        const bool full_order=std::getenv("EON_TEST_MCGA_TARGET_ORDER_RETURN") != nullptr
+                                                            || std::getenv("EON_TEST_MCGA_TARGET_ARRIVAL_COLONY") != nullptr;
                                                         bool handoff=false;
                                                         bool reentered_map=false;
                                                         for(unsigned i=0;i<32768 && !finished;++i) {
@@ -950,6 +951,9 @@ static void check_millennium_dos_mcga_map_live(
                                                                 refresh();
                                                                 const auto pool=word(0x0114), object=word(0xda2a);
                                                                 assert(pool && object);
+                                                                std::optional<unsigned> target_row;
+                                                                unsigned target_mode=256;
+                                                                unsigned target_type=256;
                                                                 const auto position=[&]() {
                                                                     const auto m=runtime.native_runtime_memory_checkpoint(); assert(m);
                                                                     std::array<unsigned,4> p{256,256,256,256};
@@ -969,6 +973,16 @@ static void check_millennium_dos_mcga_map_live(
                                                                             && cell.location.offset==*object+offset) return cell.value;
                                                                     return 256;
                                                                 };
+                                                                if (std::getenv("EON_TEST_MCGA_TARGET_ARRIVAL_COLONY")) {
+                                                                    const auto kind=object_state(0x0f);
+                                                                    target_mode=kind;
+                                                                    target_type=object_state(0);
+                                                                    if (kind<8 || kind>=46)
+                                                                        throw std::runtime_error("Target destination is unowned");
+                                                                    target_row=word(0x5f9aU+2U*(kind-8U));
+                                                                    if (!target_row)
+                                                                        throw std::runtime_error("Target destination row is unavailable");
+                                                                }
                                                                 assert(object_state()==3);
                                                                 std::optional<MillenniumDosMouseState> hour;
                                                                 unsigned hour_action=0;
@@ -990,7 +1004,25 @@ static void check_millennium_dos_mcga_map_live(
                                                                         blank=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
                                                                 }
                                                                 if(!blank) throw std::runtime_error("Global map lacks idle point");
-                                                                const unsigned hour_limit=std::getenv("EON_TEST_MCGA_TARGET_ARRIVAL") ? 1200U : 2U;
+                                                                bool target_arrival_observed=false;
+                                                                const auto observe_target_arrival=[&](const auto& q) {
+                                                                    if(q.si!=*object) return;
+                                                                    const bool removed=q.next_instruction==0xb2f8 && target_type==1
+                                                                        && object_state(0)==0;
+                                                                    const bool arrived=q.next_instruction==0xb38c && target_type!=1;
+                                                                    if(!removed && !arrived) return;
+                                                                    target_arrival_observed=true;
+                                                                    if(removed) {
+                                                                        refresh();
+                                                                        const unsigned slot=(*object-4U)/0x50U;
+                                                                        if(*object<4 || slot>=32 || bytes[0xdb18]!=1
+                                                                            || !bytes[0x93bbU+slot/8U]
+                                                                            || (*bytes[0x93bbU+slot/8U] & (0x80U>>(slot&7U))))
+                                                                            throw std::runtime_error("Probe removal did not clear its allocation bit");
+                                                                    }
+                                                                };
+                                                                const unsigned hour_limit=(std::getenv("EON_TEST_MCGA_TARGET_ARRIVAL")
+                                                                    || std::getenv("EON_TEST_MCGA_TARGET_ARRIVAL_COLONY")) ? 1200U : 2U;
                                                                 for(unsigned hour_index=0;hour_index<hour_limit && object_state(0)!=0 && object_state()==3;++hour_index) {
                                                                 const auto before=position();
                                                                 assert(std::ranges::all_of(before,[](unsigned v){return v<256;}));
@@ -1005,6 +1037,7 @@ static void check_millennium_dos_mcga_map_live(
                                                                     const auto c=runtime.millennium_dos_native_process_checkpoint();
                                                                     if(!c || !c->post_gx_sequence) continue;
                                                                     const auto& q=*c->post_gx_sequence;
+                                                                    observe_target_arrival(q);
                                                                     entered_hour |= q.map_function_nine && q.next_instruction==0x73cc;
                                                                     if(q.map_function_nine && q.next_instruction==0x73cc && q.next_target==0x7bcb) {
                                                                         const auto tick=runtime.deliver_millennium_dos_int1c(generation,++delivery);
@@ -1068,12 +1101,14 @@ static void check_millennium_dos_mcga_map_live(
                                                                 }
                                                                 if(hour_limit>2 && object_state(0)!=0 && object_state()!=6 && object_state()!=12)
                                                                     throw std::runtime_error("Target did not arrive within the hour bound, state="+std::to_string(object_state()));
-                                                                if(hour_limit>2 && std::getenv("EON_TEST_MCGA_TARGET_CONTINUE")) {
+                                                                if(hour_limit>2 && (std::getenv("EON_TEST_MCGA_TARGET_CONTINUE")
+                                                                    || std::getenv("EON_TEST_MCGA_TARGET_ARRIVAL_COLONY"))) {
                                                                     bool returned=false, bulletin=false;
                                                                     for(unsigned i=0;i<8192 && !returned;++i) {
                                                                         const auto c=runtime.millennium_dos_native_process_checkpoint();
                                                                         if(c && c->post_gx_sequence) {
                                                                             const auto& q=*c->post_gx_sequence;
+                                                                            observe_target_arrival(q);
                                                                             bulletin |= q.busy_bulletin_active;
                                                                             returned=i && q.next_instruction==0x760f
                                                                                 && q.next_target==0x7610;
@@ -1093,6 +1128,90 @@ static void check_millennium_dos_mcga_map_live(
                                                                     }
                                                                     if(!returned) throw std::runtime_error("Arrival did not return to the global map");
                                                                     std::cerr << "Target arrival returned to map, bulletin=" << bulletin << std::endl;
+                                                                    if (std::getenv("EON_TEST_MCGA_TARGET_ARRIVAL_COLONY")) {
+                                                                        refresh();
+                                                                        if(!target_row || !bytes[*target_row+9])
+                                                                            throw std::runtime_error("Target destination row is unavailable");
+                                                                        const unsigned target_index=*bytes[*target_row+9];
+                                                                        if(target_index>=38 || !bytes[*target_row+8]
+                                                                            || !bytes[0x2aa6U+0x1cU*target_index+7U])
+                                                                            throw std::runtime_error("Target destination flag is unowned");
+                                                                        if(!target_arrival_observed || (target_type==1 || target_type==6 ? object_state(0)!=0
+                                                                            : target_mode!=0x2e && (object_state(0x0e)!=target_mode
+                                                                                || object_state(0x1a)!=6)))
+                                                                            throw std::runtime_error("Target arrival did not complete its object path, type="
+                                                                                +std::to_string(target_type)+" state="+std::to_string(object_state())
+                                                                                +" kind="+std::to_string(object_state(0x0e))
+                                                                                +" observed="+std::to_string(target_arrival_observed)
+                                                                                +" type_after="+std::to_string(object_state(0)));
+                                                                        const unsigned colony_count=bytes[0xda26].value_or(0);
+                                                                        std::optional<unsigned> row_number;
+                                                                        for(unsigned n=1;n<colony_count;++n) {
+                                                                            const auto row=word(0x27c4U+2U*n);
+                                                                            if(row && word(*row+2U)==target_mode && bytes[*row]==target_index)
+                                                                                row_number=n;
+                                                                        }
+                                                                        std::optional<MillenniumDosMouseState> colony;
+                                                                        unsigned action=0;
+                                                                        for(unsigned y=8;y<188 && !colony;++y) for(unsigned x=0;x<80 && !colony;++x) {
+                                                                            if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                                                                                || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                                                                            const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
+                                                                            if(hit!=rects.end() && word(*hit+6)==0x71ca && bytes[*hit+4]) {
+                                                                                colony=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
+                                                                                action=*bytes[*hit+4];
+                                                                            }
+                                                                        }
+                                                                        if(!colony) throw std::runtime_error("Target arrival colony unavailable");
+                                                                        hover(*colony,action);
+                                                                        colony->buttons=1; runtime.set_millennium_dos_mouse_state(*colony);
+                                                                        bool selected=false,body=false,released=false,opened=false;
+                                                                        for(unsigned i=0;i<8192 && !opened;++i) {
+                                                                            drive();
+                                                                            const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                            if(!c || !c->post_gx_sequence) continue;
+                                                                            const auto& q=*c->post_gx_sequence;
+                                                                            selected |= q.next_instruction==0x76e8 && q.next_target==0x71ca;
+                                                                            body |= selected && q.next_instruction==0x71f5 && q.next_target==0x4d36;
+                                                                            if((selected && q.next_instruction==0x71d9 && q.next_target==0x09fa)
+                                                                                || (body && q.next_instruction==0x7220 && q.next_target==0x0b76)) {
+                                                                                released=true; colony->buttons=0; runtime.set_millennium_dos_mouse_state(*colony);
+                                                                            }
+                                                                            opened=released && q.next_instruction==0x760f;
+                                                                        }
+                                                                        if(!selected || !released || !opened)
+                                                                            throw std::runtime_error("Target arrival colony panel did not open");
+                                                                        refresh();
+                                                                        if(colony_count>=2) {
+                                                                            if(!body || word(0x6f98)!=0x7221)
+                                                                                throw std::runtime_error("Target colony list was not installed");
+                                                                            const auto list_index=row_number.value_or(1U)-1U;
+                                                                            MillenniumDosMouseState row_mouse{
+                                                                                static_cast<std::uint16_t>(4U+12U*(list_index/10U)),
+                                                                                static_cast<std::uint16_t>(0x38U+8U*(list_index%10U)),0};
+                                                                            bool hovered=false;
+                                                                            for(unsigned i=0;i<8192 && !hovered;++i) {
+                                                                                runtime.set_millennium_dos_mouse_state(row_mouse); drive();
+                                                                                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                                if(c && c->post_gx_sequence && c->post_gx_sequence->next_instruction==0x760f) {
+                                                                                    refresh(); hovered=bytes[0x6e93]==list_index;
+                                                                                }
+                                                                            }
+                                                                            if(!hovered) throw std::runtime_error("Colony list row could not be hovered");
+                                                                            row_mouse.buttons=1; runtime.set_millennium_dos_mouse_state(row_mouse);
+                                                                            bool panel=false;
+                                                                            for(unsigned i=0;i<8192 && !panel;++i) {
+                                                                                drive();
+                                                                                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                                panel=c && c->post_gx_sequence && c->post_gx_sequence->next_instruction==0x7728;
+                                                                            }
+                                                                            row_mouse.buttons=0; runtime.set_millennium_dos_mouse_state(row_mouse);
+                                                                            refresh();
+                                                                            if(!panel || bytes[0xda1f]!=list_index+1U || word(0xda20)!=word(0x27c4U+2U*(list_index+1U)))
+                                                                                throw std::runtime_error("Selected colony panel differs from the list row");
+                                                                        }
+                                                                        std::cerr << "Target arrival F2 returned, colony count=" << colony_count << std::endl;
+                                                                    }
                                                                 }
                                                             }
                                                         }
