@@ -1342,6 +1342,9 @@ msgstr "Yer hangarında"
 msgid "Fuel:"
 msgstr "Yakıt:"
 
+msgid "Engine is"
+msgstr "Motor"
+
 msgid "Crew:"
 msgstr "Mürettebat:"
 

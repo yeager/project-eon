@@ -6,8 +6,54 @@
 #include <cassert>
 
 namespace eon::test {
+inline void check_millennium_dos_save_loader_source_crosscheck(std::span<const std::uint8_t> game) {
+    NativeRuntimeMemory initial;
+    NativeRuntimeEffectBatch seed{"save-loader-source-fixture", true, {}};
+    const auto put = [&](std::uint16_t segment, unsigned at, std::uint8_t value) {
+        seed.effects.push_back({seed.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, segment, at},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, value});
+    };
+    for (unsigned i = 0; i < game.size(); ++i) {
+        const unsigned at = i + 0x100U;
+        auto value = game[i];
+        if (at >= 0x112 && at < 0x116) value = std::array<std::uint8_t, 4>{0x20, 0, 0, 0x50}[at - 0x112];
+        if (at == 0x2fb0 || at == 0x2fb1) value = at == 0x2fb0 ? 0x56 : 0;
+        put(0x3000, at, value);
+    }
+    for (unsigned at = 0xda00; at < 0xdb54; ++at) put(0x3000, at, at == 0xda00 ? 7 : 0);
+    for (unsigned i = 0; i < 0xa50; ++i) put(0x5000, 0x20 + i, 0);
+    assert(initial.apply(seed).accepted);
+    constexpr std::array<std::string_view, 4> expected{
+        "525d357ff3e0f0c806921326c38ddf1b37a8dd8774cc1930b9615b41be1a781f",
+        "429f9a32e06cd1f326ac60fc4b545d4b846bb2720b3912c1d3e6257b6248788c",
+        "4a849abad379e04f9b74e978005fcb7222fcf2e3ddca5353fec5e092ed5aa54b",
+        "245cfa46a0d61703520379db444315893df3ebb09e29091776e3e214f0f326b9"};
+    for (unsigned n = 0; n < expected.size(); ++n) {
+        constexpr std::array<std::uint8_t, 4> flags{0, 4, 0x40, 0x44};
+        std::vector<std::uint8_t> bytes(0x2542);
+        for (unsigned i = 0; i < bytes.size(); ++i) bytes[i] = static_cast<std::uint8_t>(i * 37U + 11U);
+        bytes[0] = 0x56; bytes[1] = 0; bytes[0x43] = flags[n];
+        const MillenniumDosSaveSession save(bytes);
+        auto memory = initial;
+        assert(restore_millennium_dos_save_transaction(save, memory, 0x3000, game, {0x5000, 0x20, 7, true}));
+        std::vector<std::uint8_t> state;
+        const auto append = [&](std::uint16_t segment, unsigned start, unsigned size) {
+            for (unsigned i = 0; i < size; ++i) {
+                const auto value = memory.read_dos_owned_byte(segment, static_cast<std::uint16_t>(start + i));
+                assert(value); state.push_back(*value);
+            }
+        };
+        append(0x3000, 0x100, static_cast<unsigned>(game.size()));
+        append(0x3000, 0xda00, 0x154);
+        append(0x5000, 0x20, 0xa50);
+        assert(to_hex(sha256(state)) == expected[n]);
+    }
+}
+
 inline void check_millennium_dos_save_loader_transaction(std::span<const std::uint8_t> game,
     const MillenniumDosSaveSession& save) {
+    check_millennium_dos_save_loader_source_crosscheck(game);
     NativeRuntimeMemory memory;
     NativeRuntimeEffectBatch seed{"save-loader-transaction-fixture", true, {}};
     const auto put = [&](std::uint16_t segment, unsigned at, std::uint8_t value) {

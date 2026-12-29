@@ -1304,6 +1304,9 @@ msgstr "En soute au sol"
 msgid "Fuel:"
 msgstr "Carburant :"
 
+msgid "Engine is"
+msgstr "Le moteur est"
+
 msgid "Crew:"
 msgstr "Équipage :"
 

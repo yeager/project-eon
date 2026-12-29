@@ -1303,6 +1303,9 @@ msgstr "Maatukikohdan hallissa"
 msgid "Fuel:"
 msgstr "Polttoaine:"
 
+msgid "Engine is"
+msgstr "Moottori on"
+
 msgid "Crew:"
 msgstr "Miehistö:"
 

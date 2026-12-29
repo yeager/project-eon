@@ -1342,6 +1342,9 @@ msgstr "I bakkehangaren"
 msgid "Fuel:"
 msgstr "Drivstoff:"
 
+msgid "Engine is"
+msgstr "Motoren er"
+
 msgid "Crew:"
 msgstr "Mannskap:"
 

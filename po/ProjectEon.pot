@@ -16,6 +16,9 @@ msgstr ""
 msgid "Fuel:"
 msgstr ""
 
+msgid "Engine is"
+msgstr ""
+
 msgid "Crew:"
 msgstr ""
 

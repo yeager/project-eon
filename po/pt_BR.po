@@ -1343,6 +1343,9 @@ msgstr "No hangar terrestre"
 msgid "Fuel:"
 msgstr "Combustível:"
 
+msgid "Engine is"
+msgstr "O motor está"
+
 msgid "Crew:"
 msgstr "Tripulação:"
 

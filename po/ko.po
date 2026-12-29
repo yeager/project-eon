@@ -1334,6 +1334,9 @@ msgstr "지상 격납고 안"
 msgid "Fuel:"
 msgstr "연료:"
 
+msgid "Engine is"
+msgstr "엔진 상태"
+
 msgid "Crew:"
 msgstr "승무원:"
 

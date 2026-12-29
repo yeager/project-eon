@@ -1304,6 +1304,9 @@ msgstr "Nell’hangar a terra"
 msgid "Fuel:"
 msgstr "Carburante:"
 
+msgid "Engine is"
+msgstr "Il motore è"
+
 msgid "Crew:"
 msgstr "Equipaggio:"
 

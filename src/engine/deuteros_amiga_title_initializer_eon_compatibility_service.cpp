@@ -370,6 +370,11 @@ advance_first_command_candidate(
             source_base + (french ? 0xfe6U : 0x1037U), french ? 20U : 22U);
         const auto crew = active_memory.read_linear_range(source_base + (french ? 0xffaU : 0x104dU),
             french ? 20U : 16U);
+        const auto status_word = active_memory.read_linear_range(source_base + 2U * 0xcdU, 2);
+        const auto status_prefix = active_memory.read_linear_range(source_base + (french ? 0x100eU : 0x105dU),
+            french ? 21U : 20U);
+        const auto status = active_memory.read_linear_range(source_base + (french ? 0x10baU : 0x1104U),
+            french ? 15U : 17U);
         const auto indexed = active_memory.read_linear_range(source_base + (french ? 0xfd4U : 0x1025U), 8);
         const auto ground_table = active_memory.read_linear_range(source_base + 0x1a0U, 2);
         const auto ground = active_memory.read_linear_range(source_base + (french ? 0x10e3U : 0x1131U), 15);
@@ -388,6 +393,16 @@ advance_first_command_candidate(
                 ? "04fb4224472528df96124b5d5d3e7bebda8db6b653f504c61099237e7c69715e"
                 : "47d3dfc3e21b80c89f0db47051c464fa1bd9ca6a0cf0ef5ef1726cee54dc2812"))
             throw std::runtime_error("Deuteros selected shuttle crew stream is not owned");
+        if (!status_word || read_be16(*status_word, 0) != (french ? 0x10baU : 0x1104U))
+            throw std::runtime_error("Deuteros selected shuttle engine index is not owned");
+        if (!status_prefix || to_hex(sha256(*status_prefix)) != (french
+                ? "ccf8022356bd3eac5529c430f7dd91d4a86e8646a941cc604132c6b0e0e633f7"
+                : "449fd7700e8d95ec1d619eb31bc2e850c0a631a8bf80582029aab2de6a79a783"))
+            throw std::runtime_error("Deuteros selected shuttle engine prefix is not owned");
+        if (!status || to_hex(sha256(*status)) != (french
+                ? "fb1afe522fe0bdb2adbead463dfbcd508cec302e5f62f1b70ed0105c0db352aa"
+                : "2808e7fb530f8ee6acd0475cac1a4ee6d173b36a7b2426afda7bb26c1ac04338"))
+            throw std::runtime_error("Deuteros selected shuttle engine status is not owned");
         if (!stream || to_hex(sha256(*stream)) != (french
                 ? "6f19b85ec3855ec3cb6c2a423cf06726756728bf456e3ecb8efee6f653cd608d"
                 : "d1f7116c9ec95d14880b733f63423a94ee1e95cbeff5cca5c2848408a097e369"))
@@ -419,6 +434,15 @@ advance_first_command_candidate(
             stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
                 {NativeRuntimeAddressSpace::linear, std::nullopt, (french ? 0x1d47cU : 0x1d4cfU) + i},
                 MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*crew)[i]});
+        for (const auto& [destination, bytes] : {
+            std::pair{0x1c482U + 2U * 0xcdU, &*status_word},
+            {french ? 0x1d490U : 0x1d4dfU, &*status_prefix},
+            {french ? 0x1d53cU : 0x1d586U, &*status}}) {
+            for (std::size_t i = 0; i < bytes->size(); ++i)
+                stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
+                    {NativeRuntimeAddressSpace::linear, std::nullopt, destination + i},
+                    MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*bytes)[i]});
+        }
     }
     if (!english && !french) {
         // The selected German title copy supplies the packed Moon entry

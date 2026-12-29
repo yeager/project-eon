@@ -12,6 +12,10 @@ struct DeuterosShuttleFuelEon {
     std::uint32_t crew_position = 0, crew_value_position = 0;
     std::string_view crew_key;
     std::uint32_t crew_source_offset = 0, crew_source_size = 0;
+    std::uint32_t status_position = 0, status_source_offset = 0, status_source_size = 0;
+    std::string_view status_key;
+    std::uint32_t status_label_position = 0, status_label_source_offset = 0, status_label_source_size = 0;
+    std::string_view status_label_key;
 };
 
 [[nodiscard]] inline bool deuteros_shuttle_fuel_admitted_language(std::uint32_t language) {

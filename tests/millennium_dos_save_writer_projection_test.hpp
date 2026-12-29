@@ -41,6 +41,8 @@ inline void check_millennium_dos_save_writer_projection(std::span<const std::uin
     assert(memory.apply(seed).accepted);
     const auto bytes = project_millennium_dos_save_writer(game, memory, 0x3000);
     assert(bytes && bytes->size() == 0x2542 && (*bytes)[0] == 0x56 && (*bytes)[1] == 0);
+    // Independent original-x86 execution of this fixture, with DOS writes intercepted.
+    assert(to_hex(sha256(*bytes)) == "53e341bf8695641bc13fbde358f2807dec72a2f3990a6c257b7754ce89f3e0ea");
     assert((*bytes)[0x147] == 0x56 && (*bytes)[0x21ee] == 0x56);
     for (unsigned i = 0; i < 0xa50; ++i) assert((*bytes)[0x14cU + i] == value(i));
     for (unsigned i = 0; i < 0x14; ++i) assert((*bytes)[0x2097U + i] == value(0x27fcU + i));

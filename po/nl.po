@@ -1342,6 +1342,9 @@ msgstr "In grondhangar"
 msgid "Fuel:"
 msgstr "Brandstof:"
 
+msgid "Engine is"
+msgstr "Motor is"
+
 msgid "Crew:"
 msgstr "Bemanning:"
 

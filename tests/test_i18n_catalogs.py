@@ -208,20 +208,20 @@ class CatalogTests(unittest.TestCase):
     def test_game_text_map_covers_both_original_celestial_tables(self) -> None:
         document = json.loads((ROOT / "docs" / "game-text-map.json").read_text(encoding="utf-8"))
         entries = document["entries"]
-        self.assertEqual(len(entries), 455)
+        self.assertEqual(len(entries), 458)
         training = [entry for entry in entries if entry["id"].startswith("deuteros.atari.training.recruit-")]
         self.assertEqual([(entry["source_language"], entry["original_text"]) for entry in training],
                          [("en", "Recruit"), ("fr", "Recruter"), ("de", "Rekrut")])
-        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 273)
+        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 274)
         solar = [entry for entry in entries if entry["id"].startswith("millennium.dos.solar-generator.")]
         self.assertEqual([(entry["source_offset"], entry["source_size"], entry["original_text"],
                            entry["catalog_msgid"]) for entry in solar],
                          [(0x65c, 7, "SolaGen", "Solar generator"), (0x687, 3, "Mk4", "Mk4")])
         shuttle = [entry for entry in entries if entry["id"].startswith("deuteros.amiga.shuttle-view.")]
-        self.assertEqual(len(shuttle), 23)
+        self.assertEqual(len(shuttle), 26)
         self.assertEqual({entry["catalog_msgid"] for entry in shuttle},
                          {"Shuttle Craft", "In Ground Bay", "Earth", "Fuel:", "Crew:",
-                          "Not Installed", "Cargo:", "free", "ETA:"})
+                          "Engine is", "Not Installed", "Cargo:", "free", "ETA:"})
         date_labels = [entry for entry in entries if entry["id"].startswith("millennium.dos.home-order.date-")
                        or entry["id"] == "millennium.dos.home-order.eta"]
         self.assertEqual([(entry["source_offset"], entry["source_size"], entry["original_text"])

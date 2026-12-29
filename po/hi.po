@@ -1295,6 +1295,9 @@ msgstr "भूमि हैंगर में"
 msgid "Fuel:"
 msgstr "ईंधन:"
 
+msgid "Engine is"
+msgstr "इंजन है"
+
 msgid "Crew:"
 msgstr "चालक दल:"
 

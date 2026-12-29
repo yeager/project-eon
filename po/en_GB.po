@@ -1304,6 +1304,9 @@ msgstr "In Ground Bay"
 msgid "Fuel:"
 msgstr "Fuel:"
 
+msgid "Engine is"
+msgstr "Engine is"
+
 msgid "Crew:"
 msgstr "Crew:"
 

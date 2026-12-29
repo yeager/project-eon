@@ -101,7 +101,8 @@ struct MillenniumDosSaveLoadInputs {
     copy(inputs.far_segment, inputs.far_offset, 0x14c, 0xa50);
     copy(cs, 0x12cc, 0x0b9c, 0x14f8);
     copy(cs, 0x2aa2, 0x2094, 3);
-    for (unsigned i = 0; i < 5; ++i) copy(cs, 0x27feU + 6U * i, 0x2099U + 4U * i, 2);
+    // $c864..$c86a advances DI by two and STOSW advances it by two more.
+    for (unsigned i = 0; i < 5; ++i) copy(cs, 0x27feU + 4U * i, 0x2099U + 4U * i, 2);
     unsigned source = 0x20ab;
     for (const auto& [base, count] : {std::pair{0x2aa6U, 38U}, {0x281cU, 7U},
             {0x29f8U, 2U}, {0x28e0U, 10U}, {0x2a30U, 4U}}) {

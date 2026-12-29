@@ -1343,6 +1343,9 @@ msgstr "I markhangaren"
 msgid "Fuel:"
 msgstr "Bränsle:"
 
+msgid "Engine is"
+msgstr "Motorn är"
+
 msgid "Crew:"
 msgstr "Besättning:"
 

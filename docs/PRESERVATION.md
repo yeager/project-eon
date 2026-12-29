@@ -18989,7 +18989,7 @@ the $0146-byte read into CS:$da02. Consequently file offset $0005
 cannot be reconstructed from the post-load byte. The partial prefix
 projection preserves that template byte. At $c85b..$c86a the first
 word of each four-byte pair at file $2097 is read and discarded;
-the second is stored at CS:$27fe with stride 6. Only those second
+the second is stored at CS:$27fe with stride 4. Only those second
 words are projected. Focused tests preserve the discarded bytes and
 exercise the mapped words. The helper does not establish the values
 of discarded bytes for a newly created save.
@@ -22943,6 +22943,12 @@ the saved stream pointer and $306c8 skips $24074. The native path draws
 the selected Crew/Equipage stream and the two-position zero, stopping at
 $306ee. The source verifier checks cursor, colour and planar writes.
 Other crew states and the following status branch remain separate boundaries.
+
+At $306ee the next stream selects a status through the record's byte at
+offset 7. The source verifier checks the $cd, $ce, $cf and $30 table choices
+for all three language workspaces. The native new-shuttle path admits the
+zero-byte $cd case and draws the source-bound Engine and Not Installed
+labels through $30720. Other status values remain separate boundaries.
 # Atari Production staffing and local progress
 
 The source Training plus handler at $1c4aa transfers one person per press
@@ -22992,3 +22998,23 @@ The original-CPU verifier checks the completed transfer and a seeded
 resource service independently. Its code hashes cover $1d1b2/0x56,
 $2833e/0x5c and $1b240/0x164. The runtime admits the first unassigned
 team and empty bay only. Further bay management remains unverified.
+
+### Millennium DOS save writer source cross-check
+
+The bounded English writer projection is checked against x86 execution of
+CS:$c6ea through $c7e1. The verifier intercepts the DOS write wrapper at
+$c675 and records the source bytes without writing any files. Distinct
+synthetic bytes in the owned test memory expose the interleaved records,
+scratch tail and far block. The resulting $2542-byte stream has SHA-256
+`53e341bf8695641bc13fbde358f2807dec72a2f3990a6c257b7754ce89f3e0ea`.
+The native fixture checks the same digest. This establishes the writer's
+byte order for the fixture. Ownership of all live new-game bytes and a
+complete playable save round trip remain separate requirements.
+
+The corresponding loader cross-check executes CS:$c814 through $c955 with
+bounded DOS reads intercepted at $c685. Four fixtures cover both tested
+status bits. The native transaction is compared with the original CPU's
+complete executable-sized memory range, $da00..$db53 and the far block.
+The synthetic fixtures establish the modeled writes and branch effects,
+including the untouched bytes in those ranges. They do not establish
+historical allocation contents or a complete new-game save.

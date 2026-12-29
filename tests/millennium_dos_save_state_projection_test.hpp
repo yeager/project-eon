@@ -37,9 +37,11 @@ inline void check_millennium_dos_save_state_projection(std::span<const std::uint
     for (unsigned i = 0; i < 0x117U; ++i)
         if (i != 3) put(0xda02U + i, bytes[2U + i]);
     for (unsigned i = 0; i < 5; ++i) {
-        put(0x27feU + 6U * i, bytes[0x2099U + 4U * i]);
-        put(0x27ffU + 6U * i, bytes[0x209aU + 4U * i]);
+        put(0x27feU + 4U * i, bytes[0x2099U + 4U * i]);
+        put(0x27ffU + 4U * i, bytes[0x209aU + 4U * i]);
     }
+    // The following live pointer is outside the five restored words.
+    put(0x2810, 0xa6); put(0x2811, 0x2a); put(0x2812, 0x27); put(0x2813, 0);
     assert(!restore_millennium_dos_save_projection(save, memory, 0x3000, game));
     assert(memory.apply(seed).accepted);
     NativeRuntimeEffectBatch far_seed{"save-projection-far-fixture", true, {}};
@@ -54,6 +56,10 @@ inline void check_millennium_dos_save_state_projection(std::span<const std::uint
     changed[2] ^= 0xff; changed[0x2099] ^= 0xff;
     const MillenniumDosSaveSession changed_save(changed);
     assert(restore_millennium_dos_save_projection(changed_save, memory, 0x3000, game));
+    constexpr std::array<std::uint8_t, 4> pointer{0xa6, 0x2a, 0x27, 0};
+    for (unsigned i = 0; i < 4; ++i)
+        assert(memory.read_dos_owned_byte(0x3000, static_cast<std::uint16_t>(0x2810U + i))
+            == pointer[i]);
     const auto captured = capture_millennium_dos_save_projection(changed_save, memory, 0x3000, game);
     assert(captured && *captured == changed);
     assert(restore_millennium_dos_save_projection(save, memory, 0x3000, game));

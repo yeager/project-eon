@@ -17,6 +17,7 @@
 #include "engine/deuteros_amiga_shuttle_ground_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_value_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_engine_status_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_crew_value_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_name_eon.hpp"
 
@@ -191,6 +192,23 @@ struct DeuterosAmigaShuttleSelectionEon {
                         out.fuel_text->crew_source_offset = french ? 0x14403U : german ? 0x16cd6U : 0x78398U;
                         out.fuel_text->crew_source_size = french ? 10U : 6U;
                         out.fuel_text->stop_before = stop = 0x306ee;
+                        if (!advance_deuteros_shuttle_engine_status_eon(next, address, *out.fuel_text,
+                                "deuteros-shuttle-engine-status-" + std::to_string(button.generation)
+                                    + "-" + std::to_string(button.host_event_count)))
+                            return fail("Deuteros shuttle engine status is not owned");
+                        out.fuel_text->status_position = read(next, 0x1f168, 4).value() + 21U * 160U + 2U;
+                        out.fuel_text->status_key = french ? "deuteros.amiga.shuttle-view.not-installed-french"
+                            : german ? "deuteros.amiga.shuttle-view.not-installed-german"
+                                     : "deuteros.amiga.shuttle-view.not-installed";
+                        out.fuel_text->status_source_offset = french ? 0x144bcU : german ? 0x16d86U : 0x78441U;
+                        out.fuel_text->status_source_size = french ? 12U : german ? 14U : 13U;
+                        out.fuel_text->status_label_position = read(next, 0x1f168, 4).value() + 19U * 160U + 2U;
+                        out.fuel_text->status_label_key = french ? "deuteros.amiga.shuttle-view.engine-is-french"
+                            : german ? "deuteros.amiga.shuttle-view.engine-is-german"
+                                     : "deuteros.amiga.shuttle-view.engine-is";
+                        out.fuel_text->status_label_source_offset = french ? 0x14413U : german ? 0x16ce2U : 0x783a4U;
+                        out.fuel_text->status_label_source_size = french ? 12U : german ? 11U : 10U;
+                        out.fuel_text->stop_before = stop = 0x30720;
                     }
                 }
                 out.planet_text = planet;

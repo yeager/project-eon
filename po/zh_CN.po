@@ -1334,6 +1334,9 @@ msgstr "在地面机库"
 msgid "Fuel:"
 msgstr "燃料："
 
+msgid "Engine is"
+msgstr "引擎状态"
+
 msgid "Crew:"
 msgstr "乘员："
 

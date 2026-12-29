@@ -30,7 +30,7 @@ capture_millennium_dos_save_partial_prefix(const NativeRuntimeMemory& memory,
         result.status[i] = *value;
     }
     for (unsigned i = 0; i < result.interleaved.size(); ++i) {
-        const auto at = static_cast<std::uint16_t>(0x27feU + 6U * i);
+        const auto at = static_cast<std::uint16_t>(0x27feU + 4U * i);
         const auto lo = memory.read_dos_owned_byte(cs, at);
         const auto hi = memory.read_dos_owned_byte(cs, static_cast<std::uint16_t>(at + 1U));
         if (!lo || !hi) return std::nullopt;

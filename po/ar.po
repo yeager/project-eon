@@ -1292,6 +1292,9 @@ msgstr "في حظيرة الأرض"
 msgid "Fuel:"
 msgstr "الوقود:"
 
+msgid "Engine is"
+msgstr "المحرك"
+
 msgid "Crew:"
 msgstr "الطاقم:"
 

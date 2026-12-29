@@ -1295,6 +1295,9 @@ msgstr "地上格納庫内"
 msgid "Fuel:"
 msgstr "燃料："
 
+msgid "Engine is"
+msgstr "エンジンは"
+
 msgid "Crew:"
 msgstr "乗員："
 

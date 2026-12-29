@@ -1341,6 +1341,9 @@ msgstr "W hangarze naziemnym"
 msgid "Fuel:"
 msgstr "Paliwo:"
 
+msgid "Engine is"
+msgstr "Silnik jest"
+
 msgid "Crew:"
 msgstr "Załoga:"
 

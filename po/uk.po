@@ -1330,6 +1330,9 @@ msgstr "У наземному ангарі"
 msgid "Fuel:"
 msgstr "Паливо:"
 
+msgid "Engine is"
+msgstr "Двигун"
+
 msgid "Crew:"
 msgstr "Екіпаж:"
 

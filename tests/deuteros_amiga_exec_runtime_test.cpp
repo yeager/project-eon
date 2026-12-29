@@ -718,7 +718,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
             assert(eon::verify_game_text_source(definition, *disk_asset));
     }
     assert(training_text_count == 6);
-    assert(shuttle_view_text_count == 23);
+    assert(shuttle_view_text_count == 26);
     test_deuteros_amiga_news_english_report(original_disk);
     test_deuteros_amiga_english_post_language_dispatch(original_disk);
     test_deuteros_amiga_english_initializer_text(original_disk);

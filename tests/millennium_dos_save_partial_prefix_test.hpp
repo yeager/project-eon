@@ -19,8 +19,8 @@ inline void check_millennium_dos_save_partial_prefix(std::span<const std::uint8_
     const auto bytes = save.serialized_bytes();
     for (unsigned i = 0; i < 0x146U; ++i) if (i != 3) put(0xda02U + i, bytes[2U + i]);
     for (unsigned i = 0; i < 5; ++i) {
-        put(0x27feU + i * 6U, bytes[0x2099U + i * 4U]);
-        put(0x27ffU + i * 6U, bytes[0x209aU + i * 4U]);
+        put(0x27feU + i * 4U, bytes[0x2099U + i * 4U]);
+        put(0x27ffU + i * 4U, bytes[0x209aU + i * 4U]);
     }
     assert(!capture_millennium_dos_save_partial_prefix(memory, 0x3000, game));
     assert(memory.apply(seed).accepted);

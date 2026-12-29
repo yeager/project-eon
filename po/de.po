@@ -1304,6 +1304,9 @@ msgstr "Im Bodenhangar"
 msgid "Fuel:"
 msgstr "Treibstoff:"
 
+msgid "Engine is"
+msgstr "Motor ist"
+
 msgid "Crew:"
 msgstr "Besatzung:"
 

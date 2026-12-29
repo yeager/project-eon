@@ -1303,6 +1303,9 @@ msgstr "Στο επίγειο υπόστεγο"
 msgid "Fuel:"
 msgstr "Καύσιμα:"
 
+msgid "Engine is"
+msgstr "Ο κινητήρας είναι"
+
 msgid "Crew:"
 msgstr "Πλήρωμα:"
 

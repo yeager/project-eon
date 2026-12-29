@@ -65,7 +65,7 @@ capture_millennium_dos_save_projection(const MillenniumDosSaveSession& save,
     for (unsigned i = 0; i < 5; ++i) {
         const unsigned at = 0x2099U + 4U * i;
         const auto bytes = save.serialized_bytes();
-        put(0x27feU + 6U * i, W::word,
+        put(0x27feU + 4U * i, W::word,
             static_cast<std::uint16_t>(bytes[at] | (static_cast<unsigned>(bytes[at + 1U]) << 8U)));
     }
     return memory.apply(effects).accepted;
