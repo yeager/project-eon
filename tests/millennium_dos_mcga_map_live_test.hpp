@@ -830,7 +830,7 @@ static void check_millennium_dos_mcga_map_live(
                                                             }
                                                             handoff |= ip==0xb0fe;
                                                             finished=dispatched && (cancel ? q.target_order_map_resume && ip==0x76ef
-                                                                : full_order ? handoff && ip==0xb26e && !target : ip==0xb0fe);
+                                                                : full_order ? handoff && ip==0x760f && target==0x7610 : ip==0xb0fe);
                                                         }
                                                         if(!finished) throw std::runtime_error("Target choice stopped ip="+std::to_string(ip)
                                                             +" target="+std::to_string(target)+" dispatched="+std::to_string(dispatched));

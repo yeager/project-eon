@@ -23153,6 +23153,10 @@ The controlled Unicorn check in tools/verify_millennium_dos_target_handoff.py ex
 The English 2200AD.EXE (SHA-256 427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57) uses the same $aed8..$af4f status and numeric formatter for types 1 and 6. The $05f7 return pointer follows the variable length type-one name. The source template at file $8ae7 contains the PRB prefix, with digits written at $8beb/$8bec. The prefix has a presentation key and the numeric suffix remains native. Saved names outside that prefix remain unchanged. The live test reaches $b26e through actual MCGA input. This is Eon compatibility behavior and does not establish parity.
 
 The bounded Unicorn verifier checks the $af0e nonzero branch for both object types.
+The MCGA live test continues from $b26e through the release wait, cursor
+restoration and $b277 to the next $760f map-input dispatch. The separate
+map-resume fixture also checks the cursor callback's $75a9 context byte.
+This verifies the Eon return path with supplied media and host input.
 
 ### Deuteros Atari Training pool and Research queue
 
