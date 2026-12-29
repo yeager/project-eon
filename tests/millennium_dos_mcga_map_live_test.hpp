@@ -946,6 +946,93 @@ static void check_millennium_dos_mcga_map_live(
                                                                     +" bounds="+std::to_string(word(0x07e6).value_or(0))
                                                                     +"/"+std::to_string(word(0x07e8).value_or(0)));
                                                             }
+                                                            {
+                                                                refresh();
+                                                                const auto pool=word(0x0114), object=word(0xda2a);
+                                                                assert(pool && object);
+                                                                const auto position=[&]() {
+                                                                    const auto m=runtime.native_runtime_memory_checkpoint(); assert(m);
+                                                                    std::array<unsigned,4> p{256,256,256,256};
+                                                                    for(const auto& cell:m->initialized_bytes)
+                                                                        if(cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented
+                                                                            && cell.location.segment==*pool
+                                                                            && cell.location.offset>=*object+0x10U
+                                                                            && cell.location.offset<*object+0x14U)
+                                                                            p[cell.location.offset-*object-0x10U]=cell.value;
+                                                                    return p;
+                                                                };
+                                                                const auto before=position();
+                                                                assert(std::ranges::all_of(before,[](unsigned v){return v<256;}));
+                                                                const auto object_state=[&]() -> unsigned {
+                                                                    const auto m=runtime.native_runtime_memory_checkpoint(); assert(m);
+                                                                    for(const auto& cell:m->initialized_bytes)
+                                                                        if(cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented
+                                                                            && cell.location.segment==*pool
+                                                                            && cell.location.offset==*object+0x1aU) return cell.value;
+                                                                    return 256;
+                                                                };
+                                                                assert(object_state()==3);
+                                                                std::optional<MillenniumDosMouseState> hour;
+                                                                unsigned hour_action=0;
+                                                                for(unsigned y=8;y<188 && !hour;++y) for(unsigned x=0;x<80 && !hour;++x) {
+                                                                    if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                                                                        || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                                                                    const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
+                                                                    if(hit!=rects.end() && word(*hit+6)==0x7339) {
+                                                                        hour=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
+                                                                        hour_action=bytes[*hit+4].value_or(0);
+                                                                    }
+                                                                }
+                                                                if(!hour) throw std::runtime_error("Hour unavailable after target order");
+                                                                std::optional<MillenniumDosMouseState> blank;
+                                                                for(unsigned y=8;y<188 && !blank;++y) for(unsigned x=0;x<80 && !blank;++x) {
+                                                                    if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                                                                        || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                                                                    if(std::ranges::none_of(rects,[&](auto r){return contains(r,x,y);}))
+                                                                        blank=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
+                                                                }
+                                                                if(!blank) throw std::runtime_error("Global map lacks idle point");
+                                                                hover(*blank,0);
+                                                                hour->buttons=0;
+                                                                hover(*hour,hour_action);
+                                                                hour->buttons=1; runtime.set_millennium_dos_mouse_state(*hour);
+                                                                bool entered_hour=false, hour_tick=false, hour_return=false;
+                                                                for(unsigned i=0;i<8192 && !hour_return;++i) {
+                                                                    drive();
+                                                                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                    if(!c || !c->post_gx_sequence) continue;
+                                                                    const auto& q=*c->post_gx_sequence;
+                                                                    entered_hour |= q.map_function_nine && q.next_instruction==0x73cc;
+                                                                    if(q.map_function_nine && q.next_instruction==0x73cc && q.next_target==0x7bcb) {
+                                                                        const auto tick=runtime.deliver_millennium_dos_int1c(generation,++delivery);
+                                                                        if(!tick.accepted) throw std::runtime_error(tick.error);
+                                                                        hour_tick=true; hour->buttons=0; runtime.set_millennium_dos_mouse_state(*hour);
+                                                                    }
+                                                                    if(q.next_instruction==0x73f4 && q.busy_bulletin_wait_phase==2 && !hour->buttons) {
+                                                                        hour->buttons=1; runtime.set_millennium_dos_mouse_state(*hour);
+                                                                    }
+                                                                    if(q.next_instruction==0x73fe && hour->buttons) {
+                                                                        hour->buttons=0; runtime.set_millennium_dos_mouse_state(*hour);
+                                                                    }
+                                                                    hour_return=entered_hour && !q.map_function_nine && q.next_instruction==0x760f;
+                                                                }
+                                                                const auto after=position();
+                                                                if(!hour_tick || !hour_return || (before==after && object_state()==3)) {
+                                                                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                    const auto q=c && c->post_gx_sequence ? &*c->post_gx_sequence : nullptr;
+                                                                    refresh();
+                                                                    throw std::runtime_error("Target hour stopped ip="+std::to_string(q?q->next_instruction:0)
+                                                                        +" target="+std::to_string(q?q->next_target:0)
+                                                                        +" phase="+std::to_string(q?q->research_timer_phase:0)
+                                                                        +" cx="+std::to_string(q?q->cx:0)
+                                                                        +" index="+std::to_string(bytes[0xda1e].value_or(256))
+                                                                        +" action="+std::to_string(word(0x75aa).value_or(65536))
+                                                                        +" label="+std::to_string(bytes[0x75a9].value_or(256))
+                                                                        +" group="+std::to_string(bytes[0xda13].value_or(256))
+                                                                        +" bounds="+std::to_string(word(0x07e6).value_or(0))
+                                                                        +"/"+std::to_string(word(0x07e8).value_or(0)));
+                                                                }
+                                                            }
                                                         }
                                                         return;
                                                     }

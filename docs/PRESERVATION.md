@@ -23225,3 +23225,30 @@ return to map input. The $7384 handler can redraw the global panel
 before the saved $76cf caller returns through $76ef. The return
 checks the global bounds and the source-bound dispatch code.
 Arrival and subsequent target effects remain unverified.
+
+The target-order live test also follows the global Time action after
+the reset and checks that one delivered hourly tick changes the selected
+object's position while it remains in state 3. The $7339 return can
+retain the handler address or dispatch index in CX after the global
+redraw. The adapter checks the saved caller and handler bytes before
+admitting either value. Repeated-hour arrival remains unverified.
+
+### Deuteros Amiga shuttle descriptor and cursor
+
+The $30586 post-blit path selects status 5 through $30962. The
+bounded $30ace operation shifts the second half of each scratch row
+into the first. The descriptor caller at $41b7c selects word 4 at
+$41724. Its $41c32 branch reads a 4,275-byte RLE source at
+workspace+$3ac0, with SHA-256
+`0f8f1a046db29a9dbd957dba0d1484424d638be93dabcec5a92c88824eec189a`.
+The final pattern is read without advancing the source pointer past
+offset 4,273. The decoder writes 12 words per row across 111 rows
+and four planes, using a $1e00-byte plane stride.
+
+The $2df42 conversion and $30514 cursor path are projected into
+owned planar display memory. The cursor replaces colour 14 with 1
+in the bounded 3-byte by 4-row region. The CPU probes under
+`tools/verify_deuteros_amiga_shuttle_*.py` check the post-blit,
+descriptor, conversion and cursor operations. The native live test
+checks the displayed blit outside the overwritten regions.
+The host stops at $30514. Subsequent input remains unverified.

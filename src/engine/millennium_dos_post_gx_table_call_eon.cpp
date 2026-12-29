@@ -4626,11 +4626,14 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_action(
     // $7617 dispatches $7f75 directly on right-click. $7f8b clears
     // the list, $7728 redraws the global panel and $787a clears
     // the map index. The saved $d3d5 caller still returns via $76ef.
-    const bool f9_return = sequence.map_navigation && sequence.cx == 0x0a
+    // The global redraw may leave the dispatch index or the handler in CX.
+    const bool f9_return = sequence.map_navigation && (sequence.cx == 0x0a || sequence.cx == 7
+            || sequence.cx == 0x7339)
         && !sequence.map_function_nine && *index == 7
         && byte(0xda13) == 8 && byte(0xda30) == 0 && byte(0x75a9) == 0x38
         && byte(0x75aa) == 0x39 && byte(0x75ab) == 0x73
-        && byte(0x75a6) == 0x95 && byte(0x75a7) == 0x5b && byte(0x75a8) == 2
+        && (sequence.cx == 7 || sequence.cx == 0x7339
+            || (byte(0x75a6) == 0x95 && byte(0x75a7) == 0x5b && byte(0x75a8) == 2))
         && byte(0x07e6) == 8 && byte(0x07e7) == 0 && byte(0x07e8) == 0xbc && byte(0x07e9) == 0;
     // F10 can redraw the global panel and change the dispatch index while
     // the original $76cf caller is still on the stack.

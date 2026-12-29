@@ -5,6 +5,10 @@
 #include "engine/deuteros_amiga_earth_shuttle_action_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_selection_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_view_blit_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_post_blit_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_screen_convert_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_descriptor_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_cursor_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_text_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_craft_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_overlay_eon.hpp"
@@ -35515,9 +35519,28 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
                         {expected_generation, pulse, 0xd4},
                         deuteros_amiga_graphics_eon_compatibility_->checkpoint(), branch);
                     if (blit.accepted) {
+                        const auto changed = advance_shuttle_post_blit_eon(branch,
+                            deuteros_action_button_detail::read(branch,0x19d30,4).value_or(0),
+                            0x30586,"deuteros-shuttle-post-blit-"+std::to_string(expected_generation)
+                                +"-"+std::to_string(pulse));
+                        const bool drawn = changed && draw_shuttle_descriptor_eon(branch,changed->stop_before,
+                                "deuteros-shuttle-descriptor-"+std::to_string(expected_generation)
+                                    +"-"+std::to_string(pulse));
+                        const bool converted = drawn && convert_shuttle_screen_eon(branch,
+                                deuteros_amiga_graphics_eon_compatibility_->checkpoint().display_base,
+                                "deuteros-shuttle-convert-"+std::to_string(expected_generation)
+                                    +"-"+std::to_string(pulse));
+                        const bool cursor = converted && finish_shuttle_cursor_eon(branch,
+                                deuteros_amiga_graphics_eon_compatibility_->checkpoint().display_base,
+                                "deuteros-shuttle-cursor-"+std::to_string(expected_generation)
+                                    +"-"+std::to_string(pulse));
+                        if (!changed || !drawn || !converted || !cursor) {
+                            result.error="Deuteros shuttle descriptor or screen conversion is not owned";
+                            return result;
+                        }
                         *native_runtime_memory_ = std::move(branch);
-                        click.dispatch.stop_before_address = blit.stop_before_address;
-                        result.stop_before_address = blit.stop_before_address;
+                        click.dispatch.stop_before_address = 0x30514;
+                        result.stop_before_address = 0x30514;
                     } else result.error = blit.error;
                 }
                 if (click.dispatch.action_target == 0x332f4 && click.dispatch.stop_before_address == 0x324f6
@@ -38594,6 +38617,13 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
                     }
                 return true;
             };
+            if (deuteros_amiga_earth_city_click_
+                && deuteros_amiga_earth_city_click_->dispatch.action_target == 0x30118
+                && deuteros_amiga_earth_city_click_->dispatch.stop_before_address == 0x30514
+                && (!copy_rectangle(graphics.display_base + 23U*40U + 8U, 30, 120)
+                    || !copy_rectangle(graphics.display_base + 0x1817U, 8, 30)
+                    || !copy_rectangle(graphics.display_base + 16U*40U + 20U, 3, 4)))
+                return std::nullopt;
             if (deuteros_amiga_shuttle_planet_text_
                 && !copy_rectangle(deuteros_amiga_shuttle_planet_text_->position,
                     deuteros_amiga_shuttle_planet_text_->glyph_count, 8)) return std::nullopt;

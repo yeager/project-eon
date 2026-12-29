@@ -734,12 +734,20 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             const auto tick = host.tick_deuteros_amiga_vblank(generation);
             const auto after = heap_deuteros_amiga_checkpoint(host);
             const auto memory = host.native_runtime_memory_checkpoint();
-            const auto surface = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
+            const auto surface = host.deuteros_amiga_title_planar_surface();
             if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied || !after
-                || !after->native_earth_city_click || after->native_earth_city_click->dispatch.stop_before_address != 0x30586
+                || !after->native_earth_city_click || after->native_earth_city_click->dispatch.stop_before_address != 0x30514
                 || !memory || !surface)
                 throw std::runtime_error("Shuttle view blit did not publish: " + tick.error);
             for (unsigned p=0;p<4;++p) for (unsigned y=0;y<120;++y) for (unsigned x=0;x<30;++x) {
+                // The descriptor conversion and cursor replace parts of the blit.
+                const auto offset=(y+23U)*40U+x+8U;
+                bool overwritten=false;
+                for(unsigned r=0;r<30;++r)
+                    overwritten |= offset>=0x1817U+r*40U && offset<0x1817U+r*40U+8U;
+                for(unsigned r=0;r<4;++r)
+                    overwritten |= offset>=16U*40U+20U+r*40U && offset<16U*40U+23U+r*40U;
+                if(overwritten) continue;
                 const auto expected = byte_at(*snapshot, 0x256c0U + p*7680U + y*64U + x);
                 if (byte_at(*memory, display + p*8000U + (y+23U)*40U + x+8U) != expected)
                     throw std::runtime_error("Shuttle view blit differs from owned source");
@@ -750,7 +758,9 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                     index |= ((byte_at(*memory, display+p*8000U+(y+23U)*40U+x+8U) >> (7U-bit)) & 1U) << p;
                 const auto pixel=(y+23U)*320U+(x+8U)*8U+bit;
                 if (!surface->valid_pixels[pixel] || surface->color_indices[pixel] != index)
-                    throw std::runtime_error("Shuttle view blit is not visible");
+                    throw std::runtime_error("Shuttle view blit is not visible pixel="+std::to_string(pixel)
+                        +" valid="+std::to_string(surface->valid_pixels[pixel])+" actual="
+                        +std::to_string(surface->color_indices[pixel])+" expected="+std::to_string(index));
             }
         }
         return;
