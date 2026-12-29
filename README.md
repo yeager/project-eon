@@ -88,8 +88,10 @@ The MCGA target preview also accepts confirmation and cancellation through
 the native input path. Confirmation reaches the bounded order handoff.
 Type-one and type-six target orders reach their source-selected name
 streams. The live type-one path continues through status, value and date
-to the map-return handoff. The generated probe prefix uses the selected
-language while retaining its original bytes.
+to the map-return handoff. A longer original-media test follows the probe
+through its map-edge removal, acknowledges the bulletin and reopens F2.
+The generated probe prefix uses the selected language while retaining its
+original bytes.
 Deuteros Amiga Research can reach completion, update bounded resource
 stocks and return to Production navigation in the live English test.
 The live Production test can assign a completed Orbital Factory Section to
@@ -170,7 +172,9 @@ both completed shuttle components with localized labels.
 The live Research reentry path also accepts the Shuttle selection through
 the bounded hit service and reaches the source-bound panel preparation.
 The live Shuttle path now draws both source-bound panel rectangles before
-the next panel service. The Atari Production hover and dispatch also reach the bounded
+the next panel service. After returning from Shuttle, live tests also select
+Research or start Time through a new title click. The Atari Production
+hover and dispatch also reach the bounded
 graphics prefix while retaining the last complete screen.
 SpaceDock ordering remains a separate unverified path.
 An active Orbital Factory Section order can return its team to the bay with
