@@ -3266,7 +3266,7 @@ static MillenniumDosPostGxSequenceResult finish_millennium_dos_status_selector_o
     }
     if (byte(0xda09) != (sequence.status_sprite_restore_phase == 4 ? 1 : 0)
         || !count || !*count || *count > 2 || (!stop_at_object_scan && allocated != 0)
-        || word(0x27c4) != 0x12cc || byte(0xdb44) != 0
+        || word(0x27c4) != 0x12cc || !byte(0xdb44)
         || !word(0xda20)) return result;
     result.effects = {"millennium-status-selector-one-" + std::to_string(sequence.generation)
         + "-" + std::to_string(memory.revision()), true, {}};
@@ -3355,6 +3355,37 @@ static MillenniumDosPostGxSequenceResult finish_millennium_dos_status_selector_o
     }
     store(0xda22, w, last_record); store(0xda35, w, total);
     store(0xb28c, w, 0); store(0xb28e, w, 0x100);
+    // $87bb tests the low byte of $db44 after the base loop. Its
+    // $87d0 tail call queues sound 11; $be1e resolves the pending word
+    // through the owned table. This queues a descriptor, it does not
+    // assert that a sample was played.
+    if (*byte(0xdb44)) {
+        for (const auto& [start, size] : {std::pair{0xbcadU, 0x18U}, {0xbcc5U, 0x2fU},
+                 {0xbcf4U, 0x38U}, {0xbd2cU, 0x19U}, {0xbe1eU, 0x0aU}})
+            for (unsigned i = 0; i < size; ++i)
+                if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i])
+                    return result;
+        const auto pending = word(0xdb44), table = word(0x0116);
+        const auto cursor = byte(0xdad7), enabled = byte(0xda41);
+        if (!pending || *pending > 0x7fffU || !table || !*table
+            || !cursor || *cursor > 7 || !enabled
+            || word(0xbcc3) != 0xbe1e || word(0xbd27) != 0xbd2c) return result;
+        const auto lo = memory.read_dos_owned_byte(*table, static_cast<std::uint16_t>(*pending * 2U));
+        const auto hi = memory.read_dos_owned_byte(*table, static_cast<std::uint16_t>(*pending * 2U + 1U));
+        if (!lo || !hi) return result;
+        std::array<std::uint8_t, 0x2a> queue{};
+        for (unsigned i = 0; i < queue.size(); ++i) {
+            const auto v = byte(static_cast<std::uint16_t>(0xda6fU + i));
+            if (!v) return result;
+            queue[i] = *v;
+        }
+        store(0xda2e, w, *pending); store(0xdb44, w, 0);
+        store(0xda41, b, 1);
+        if (*cursor < 7) store(0xdad7, b, static_cast<std::uint8_t>(*cursor + 1U));
+        for (unsigned i = 0; i < queue.size(); ++i) store(0xda75U + i, b, queue[i]);
+        store(0xda46, w, 0x0b); store(0xda48, w, static_cast<std::uint16_t>(*lo | (*hi << 8U)));
+        store(0xda4a, w, 0x15a);
+    }
     result.checkpoint = sequence;
     result.checkpoint.next_instruction = stop_at_object_scan ? 0xb2b4 : 0x7be2;
     result.checkpoint.next_target = 0;
@@ -3964,6 +3995,10 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
         && sequence.next_instruction == 0x9ebf && sequence.next_target == 0x0bd7;
     const bool target_hide = sequence.target_list_active && sequence.next_instruction == 0xb075
         && sequence.next_target == 0x9ebc;
+    // The Research panel wrapper uses the cursor ABI at $7fcd/$7fd0.
+    // Its caller is distinct from the map's $76dc cursor invocation.
+    const bool panel_hide = sequence.map_research_panel && sequence.next_instruction == 0x76dc
+        && sequence.next_target == 0x0bd7 && sequence.cx == 0x7fb0;
     const bool hide = (sequence.next_instruction == 0x76dc && sequence.next_target == 0x0bd7) || target_hide
         || f4_hide || f4_select_hide || research_hide;
     const bool analysis_show = sequence.map_analysis_panel && sequence.analysis_phase == 9
@@ -3975,6 +4010,8 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
         && sequence.next_instruction == 0x8514 && sequence.next_target == 0x0bdf;
     const bool resource_show = sequence.map_resource_panel && sequence.resource_phase == 4
         && sequence.next_instruction == 0x8230 && sequence.next_target == 0x0bdf;
+    const bool panel_show = sequence.map_research_panel && sequence.next_instruction == 0x76ec
+        && sequence.next_target == 0x0bdf;
     const bool slot_show = sequence.file_slot_redraw_phase == 8
         && sequence.next_instruction == 0x74a7 && sequence.next_target == 0x0bdf;
     const bool file_confirm_show = sequence.cx == 0x74c7
@@ -4064,8 +4101,10 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
                     if (byte(start+i)!=game[start-0x100U+i]) return result;
             if (word(0x75a6)!=0x74e4 || byte(0xda1e)!=0 || byte(0x75a9)!=0 || word(0x75aa)!=0)
                 return result;
-        } else for (unsigned i = 0; i < 7; ++i)
-            if (byte(0x76ecU + i) != game[0x76ecU - 0x100U + i]) return result;
+        } else for (unsigned i = 0; i < (panel_show ? 8U : 7U); ++i) {
+            const unsigned start = panel_show ? 0x8142U : 0x76ecU;
+            if (byte(start + i) != game[start - 0x100U + i]) return result;
+        }
         if (analysis_show)
             for (unsigned i = 0; i < 3; ++i)
                 if (byte(0x7f72U + i) != game[0x7f72U - 0x100U + i]) return result;
@@ -4105,8 +4144,8 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
         }
     }
     if (hide) {
-        for (const auto& [start, size] : {std::pair{target_hide ? 0xb075U : f4_select_hide ? 0x4d36U : (f4_hide || research_hide) ? 0x9ebcU : 0x76cfU,
-                 target_hide ? 3U : f4_select_hide ? 5U : (f4_hide || research_hide) ? 0x12U : 0x20U}, {0x0bd7U, 8U}})
+        for (const auto& [start, size] : {std::pair{panel_hide ? 0x7fcdU : target_hide ? 0xb075U : f4_select_hide ? 0x4d36U : (f4_hide || research_hide) ? 0x9ebcU : 0x76cfU,
+                 panel_hide ? 0x0cU : target_hide ? 3U : f4_select_hide ? 5U : (f4_hide || research_hide) ? 0x12U : 0x20U}, {0x0bd7U, 8U}})
             for (unsigned i = 0; i < size; ++i)
                 if (byte(start + i) != game[start - 0x100U + i]) return result;
         const auto visible = byte(0x07d8);

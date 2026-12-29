@@ -696,6 +696,21 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                 assert(samples && !samples->empty());
             }
             const auto result = ega_runtime.drive_active_native_session(1);
+            if ((!result.accepted() || !result.error.empty()) && prior && prior->post_gx_sequence
+                && prior->post_gx_sequence->next_instruction == 0x7fd0) {
+                const auto memory = ega_runtime.native_runtime_memory_checkpoint();
+                const auto& seq = *prior->post_gx_sequence;
+                std::string details;
+                if (memory) for (const auto& cell : memory->initialized_bytes) {
+                    if (cell.location.address_space != eon::NativeRuntimeAddressSpace::dos_segmented
+                        || cell.location.segment != seq.game_segment) continue;
+                    const auto at = cell.location.offset;
+                    if (at == 0xda20 || at == 0xda21 || at == 0xda13 || at == 0x07d8
+                        || at == 0x12e5 || at == 0x12f7 || at == 0x1306)
+                        details += " [" + std::to_string(at) + "=" + std::to_string(cell.value) + "]";
+                }
+                throw std::runtime_error(result.error + details);
+            }
             if (!result.accepted() || !result.error.empty())
                 throw std::runtime_error("Moon Base at " + std::to_string(prior && prior->post_gx_sequence
                     ? prior->post_gx_sequence->next_instruction : 0) + " " + result.error);
@@ -1772,6 +1787,19 @@ static void check_ega_map_start(eon::ReleaseRuntimeCoordinator& ega_runtime) {
                                     + std::to_string(last.next_instruction) + " target=" + std::to_string(last.next_target)
                                     + " opened=" + std::to_string(opened) + " hovered=" + std::to_string(hovered)
                                     + " selected=" + std::to_string(selected));
+                                // The warning returns to the Research panel, which must
+                                // redraw and release its cursor before the map resumes.
+                                bool outline = false, cursor = false, map = false;
+                                for (unsigned step = 0; step < 16384 && !map; ++step) {
+                                    const auto s = last = drive();
+                                    outline |= s.next_instruction == 0x7fd9 && s.next_target == 0x4c89;
+                                    cursor |= outline && s.next_instruction == 0x8142 && s.next_target == 0x0b76;
+                                    map = cursor && s.next_instruction == 0xd3d8 && s.next_target == 0x7bcb
+                                        && !s.map_research_panel;
+                                }
+                                if (!map) throw std::runtime_error("Production warning did not return to map: ip="
+                                    + std::to_string(last.next_instruction) + " target=" + std::to_string(last.next_target)
+                                    + " outline=" + std::to_string(outline) + " cursor=" + std::to_string(cursor));
                                 return;
                             }
                             if (debit_test) {

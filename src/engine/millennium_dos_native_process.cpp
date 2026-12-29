@@ -2451,8 +2451,9 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             || (from(0x7b8c, 0x86c7) && prior.status_sprite_restore_phase == 4);
         const bool clock = clock_call && !checkpoint.status_sprite_restore_phase && (to(0x7b8f, 0xa144)
             || to(0x8823, 0xbcf4) || to(0x88a5, 0) || to(0x87d0, 0xbcf4));
-        const bool resumed_clock = (from(0x8823, 0xbcf4) || from(0x88a5, 0))
+        const bool resumed_clock = (from(0x8823, 0xbcf4) || from(0x88a5, 0) || from(0x87d0, 0xbcf4))
             && (to(0x7b8f, 0xa144) || to(0x88a5, 0) || to(0x87d0, 0xbcf4))
+            && (!from(0x87d0, 0xbcf4) || to(0x7b8f, 0xa144))
             && !checkpoint.status_sprite_restore_phase;
         const bool position = from(0x7b8f, 0xa144) && (to(0x7b92, 0xb29f) || to(0xa19a, 0xd451));
         const bool scan = (from(0x7b92, 0xb29f) && (to(0xb2b4, 0) || to(0x7b95, 0xc3f7)))

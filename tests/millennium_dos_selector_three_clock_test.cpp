@@ -1,4 +1,5 @@
 #include "engine/millennium_dos_selector_three_clock.hpp"
+#include "engine/millennium_dos_selector_three_base_sound.hpp"
 #include "engine/millennium_dos_selector_three_cursor.hpp"
 #include <cassert>
 
@@ -54,6 +55,31 @@ void test_millennium_dos_selector_three_clock(std::span<const std::uint8_t> game
     assert(second.accepted && second.boundary == MillenniumDosSelectorThreeClockBoundary::second_research_dispatch);
     assert(second.memory->read_dos_owned_byte(cs, 0x2838 + 6) == 100);
     assert(second.memory->read_dos_owned_byte(cs, 0x1306) == 100);
+    {
+        auto base = memory;
+        setup = {"selector-three-base-pending", true, {}};
+        word(0x12fa, 0); word(0x1302, 0); word(0xdb44, 2);
+        word(0x0116, 0xb000); put(0xdad7, 0); put(0xda41, 0);
+        for (unsigned i = 0; i < 0x2a; ++i) put(0xda6fU + i, static_cast<std::uint8_t>(i + 1U));
+        for (unsigned i = 0; i < 2; ++i)
+            setup.effects.push_back({setup.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::dos_segmented, 0xb000, 4U + i},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian,
+                static_cast<std::uint16_t>(i ? 0x12 : 0x34)});
+        assert(base.apply(setup).accepted);
+        auto boundary = advance_millennium_dos_selector_three_clock(game, prior, base);
+        assert(boundary.accepted && boundary.memory
+            && boundary.boundary == MillenniumDosSelectorThreeClockBoundary::base_sound);
+        const auto sound = finish_millennium_dos_selector_three_base_sound(game, boundary.checkpoint, *boundary.memory);
+        assert(sound.accepted && sound.checkpoint.next_instruction == 0x7b8f
+            && sound.checkpoint.next_target == 0xa144 && boundary.memory->apply(sound.effects).accepted);
+        const auto read = [&](std::uint16_t at) { return boundary.memory->read_dos_owned_byte(cs, at); };
+        assert(read(0xdb44) == 0 && read(0xda2e) == 2 && read(0xda46) == 11);
+        assert(read(0xda48) == 0x34 && read(0xda49) == 0x12 && read(0xda4a) == 0x5a);
+        assert(read(0xda75) == 1 && read(0xdad7) == 1);
+        auto detached = boundary.checkpoint; detached.next_target = 0;
+        assert(!finish_millennium_dos_selector_three_base_sound(game, detached, *boundary.memory).accepted);
+    }
     setup = {"selector-three-cursor-boundary", true, {}}; put(0xda09, 1);
     assert(memory.apply(setup).accepted);
     assert(!advance_millennium_dos_selector_three_clock(game, prior, memory).accepted);

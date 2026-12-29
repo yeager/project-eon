@@ -41,7 +41,7 @@ struct MillenniumDosResearchPanelBodyCall {
         || instruction == 0x80bb || instruction == 0x80c1 || instruction == 0x8107
         || instruction == 0x810b || instruction == 0x8118 || instruction == 0x811f
         || instruction == 0x8142 || instruction == 0x76e9;
-    if (word(0xda20) != 0x12cc || byte(0xda13) != 0 || !project
+    if (word(0xda20) != 0x12cc || !project
         || (*project && ((*project - 1U) % 0x1cU || (*project - 1U) / 0x1cU >= 23))
         || (byte(0x1306) != 0 && !(instruction == 0x8055 && returned_target == 0x7c68
             && byte(0x7c65) == 0 && byte(0x1306) == 10) && !(active_progress && active_return))) return out;

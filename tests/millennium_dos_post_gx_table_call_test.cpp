@@ -1414,6 +1414,30 @@ void test_millennium_dos_post_gx_table_call(const std::span<const std::uint8_t> 
         const auto resumed = advance_millennium_dos_status_update_idle(game, finished.checkpoint, selector_memory);
         assert(resumed.accepted && resumed.checkpoint.next_instruction == 0xd3db);
         {
+            auto pending = selector_memory;
+            prefix_batch = {"test-status-pending-base-sound", true, {}};
+            for (const auto& [start, count] : {std::pair{0xbcadU, 0x18U}, {0xbcc5U, 0x2fU},
+                     {0xbcf4U, 0x38U}, {0xbd2cU, 0x19U}, {0xbe1eU, 0x0aU}})
+                for (unsigned i = 0; i < count; ++i)
+                    put(static_cast<std::uint16_t>(start + i), game[start - 0x100U + i]);
+            put(0xdb44, 2); put(0xdb45, 0); put(0x0116, 0); put(0x0117, 0xb0);
+            put(0xdad7, 1); put(0xda41, 0);
+            for (unsigned i = 0; i < 0x2a; ++i) put(0xda6fU + i, static_cast<std::uint8_t>(i + 1U));
+            for (unsigned i = 0; i < 2; ++i)
+                prefix_batch.effects.push_back({prefix_batch.effects.size() + 1U,
+                    {NativeRuntimeAddressSpace::dos_segmented, 0xb000, 4U + i},
+                    MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian,
+                    static_cast<std::uint16_t>(i ? 0x12 : 0x34)});
+            assert(pending.apply(prefix_batch).accepted);
+            const auto queued = finish_millennium_dos_status_selector_one(game, after_animation, pending);
+            assert(queued.accepted && pending.apply(queued.effects).accepted);
+            const auto read = [&](std::uint16_t at) { return pending.read_dos_owned_byte(previous.game_segment, at); };
+            assert(read(0xdb44) == 0 && read(0xdb45) == 0 && read(0xda2e) == 2);
+            assert(read(0xda41) == 1 && read(0xdad7) == 2 && read(0xda46) == 11);
+            assert(read(0xda48) == 0x34 && read(0xda49) == 0x12 && read(0xda4a) == 0x5a);
+            assert(read(0xda75) == 1 && read(0xda9e) == 0x2a);
+        }
+        {
             auto after_events_memory = selector_memory;
             prefix_batch = {"test-status-selector-after-events", true, {}};
             put(0x86b4, 1); put(0x86b5, 0);

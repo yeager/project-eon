@@ -14,6 +14,8 @@
 #include "engine/deuteros_amiga_shuttle_display_command_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_display_number_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_display_coordinate_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_display_status_number_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_display_input_gate_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_reentry_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_reentry_click_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_text_overlay_eon.hpp"
@@ -41,6 +43,7 @@
 #include "engine/millennium_amiga_palette_sample_prefix.hpp"
 #include "engine/millennium_dos_selector_three_animation.hpp"
 #include "engine/millennium_dos_selector_three_clock.hpp"
+#include "engine/millennium_dos_selector_three_base_sound.hpp"
 #include "engine/millennium_dos_selector_three_cursor.hpp"
 #include "engine/millennium_dos_resource_status_prefix.hpp"
 #include "engine/millennium_dos_research_screen_save_host.hpp"
@@ -16394,6 +16397,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 next.secondary_assignment_warning_active = false; next.secondary_assignment_saved_dx = 0;
                                 next.secondary_assignment_message = 0;
                                 next.secondary_list_active = false; next.map_research_panel = true;
+                                // The restored EGA/MCGA screen uses the owned A000 aperture.
+                                next.status_video_segment = 0xa000;
                                 next.next_instruction = 0x7fd0; next.next_target = 0x0bd7;
                                 }
                             }
@@ -18657,6 +18662,27 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 checkpoint.research_timer_saved_da20 = 0;
                                 millennium_dos_native_process_->commit_eon_post_gx_sequence(checkpoint);
                                 *native_runtime_memory_ = std::move(*step.memory);
+                            } catch (const std::exception& exception) { result.error = exception.what(); return result; }
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->status_update_dispatch
+                            && !process->post_gx_sequence->status_update_selector_one
+                            && process->post_gx_sequence->next_instruction == 0x87d0
+                            && process->post_gx_sequence->next_target == 0xbcf4) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Selector-three base sound lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Selector-three base sound lacks admitted game"; return result; }
+                            const auto step = finish_millennium_dos_selector_three_base_sound(
+                                *game, *process->post_gx_sequence, *native_runtime_memory_);
+                            if (!step.accepted) { result.error = step.error; return result; }
+                            try {
+                                auto memory = *native_runtime_memory_;
+                                const auto applied = memory.apply(step.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint);
+                                *native_runtime_memory_ = std::move(memory);
                             } catch (const std::exception& exception) { result.error = exception.what(); return result; }
                             result.boundary_reached = true; return result;
                         }
@@ -30447,7 +30473,26 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                             deuteros_amiga_graphics_eon_compatibility_->checkpoint(),memory,
                             "deuteros-shuttle-display-coordinate-"+std::to_string(resumed.generation)
                                 +"-"+std::to_string(resumed.event_count));
-                        if (coordinate) resumed.stop_before=coordinate->stop_before;
+                        if (coordinate) {
+                            resumed.stop_before=coordinate->stop_before;
+                            const auto second=advance_deuteros_shuttle_display_second_coordinate_eon(*coordinate,
+                                deuteros_amiga_graphics_eon_compatibility_->checkpoint(),memory,
+                                "deuteros-shuttle-display-second-coordinate-"+std::to_string(resumed.generation)
+                                    +"-"+std::to_string(resumed.event_count));
+                            if (second) {
+                                resumed.stop_before=second->stop_before;
+                                const auto status=advance_deuteros_shuttle_display_status_number_eon(*second,
+                                    deuteros_amiga_graphics_eon_compatibility_->checkpoint(),memory,
+                                    "deuteros-shuttle-display-status-number-"+std::to_string(resumed.generation)
+                                        +"-"+std::to_string(resumed.event_count));
+                                if (status) {
+                                    resumed.stop_before=status->stop_before;
+                                    if (const auto gate=advance_deuteros_shuttle_display_input_gate_eon(*status,
+                                        deuteros_amiga_graphics_eon_compatibility_->checkpoint(),memory))
+                                        resumed.stop_before=*gate;
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -35877,7 +35922,26 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
                                                 deuteros_amiga_graphics_eon_compatibility_->checkpoint(),*native_runtime_memory_,
                                                 "deuteros-shuttle-display-coordinate-"+std::to_string(input.generation)
                                                     +"-"+std::to_string(input.event_count));
-                                            if (coordinate) input.stop_before=coordinate->stop_before;
+                                            if (coordinate) {
+                                                input.stop_before=coordinate->stop_before;
+                                                const auto second=advance_deuteros_shuttle_display_second_coordinate_eon(*coordinate,
+                                                    deuteros_amiga_graphics_eon_compatibility_->checkpoint(),*native_runtime_memory_,
+                                                    "deuteros-shuttle-display-second-coordinate-"+std::to_string(input.generation)
+                                                        +"-"+std::to_string(input.event_count));
+                                                if (second) {
+                                                    input.stop_before=second->stop_before;
+                                                    const auto status=advance_deuteros_shuttle_display_status_number_eon(*second,
+                                                        deuteros_amiga_graphics_eon_compatibility_->checkpoint(),*native_runtime_memory_,
+                                                        "deuteros-shuttle-display-status-number-"+std::to_string(input.generation)
+                                                            +"-"+std::to_string(input.event_count));
+                                                    if (status) {
+                                                        input.stop_before=status->stop_before;
+                                                        if (const auto gate=advance_deuteros_shuttle_display_input_gate_eon(*status,
+                                                            deuteros_amiga_graphics_eon_compatibility_->checkpoint(),*native_runtime_memory_))
+                                                            input.stop_before=*gate;
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }

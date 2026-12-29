@@ -43,7 +43,11 @@ void test_millennium_dos_research_panel(std::span<const std::uint8_t> game) {
     assert(!advance_millennium_dos_research_panel(game, memory, cs, call, 0x5b1f, 0x7fc7).accepted);
     advance(0x0666, 0x7fc7);
     assert(call.target == 0xd0c9);
-    advance(0xd0c9, 0x7fcd); advance(0x0bd7, 0x7fd0);
+    advance(0xd0c9, 0x7fcd);
+    setup = {"test-research-panel-return-from-list", true, {}};
+    put(0xda13, 6);
+    assert(memory.apply(setup).accepted);
+    advance(0x0bd7, 0x7fd0);
     assert(call.target == 0x4c89);
     advance(0x4c89, 0x7fd9);
     assert(call.target == 0x06a6 && call.count == 14);

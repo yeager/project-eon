@@ -205,6 +205,22 @@ void test_millennium_dos_research_panel_host(std::span<const std::uint8_t> game,
     const auto resolved = finish_millennium_dos_research_panel_cursor_hide(
         game, without_cached_video, memory, vga, MillenniumDosMouseState{112, 56, 0});
     assert(resolved.accepted && resolved.checkpoint.status_video_segment == 0xa000);
+    {
+        // The panel calls $bd7 at $7fcd, independently of the map's $76cf path.
+        auto panel_memory = memory;
+        NativeRuntimeEffectBatch change{"test-panel-caller-source", true, {{1,
+            {NativeRuntimeAddressSpace::dos_segmented, cs, 0x76cf}, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian, static_cast<std::uint8_t>(game[0x75cf] ^ 1U)}}};
+        assert(panel_memory.apply(change).accepted);
+        assert(finish_millennium_dos_research_panel_cursor_hide(
+            game, host, panel_memory, vga, MillenniumDosMouseState{112, 56, 0}).accepted);
+        change.id = "test-panel-caller-detached";
+        change.effects[0].location.offset = 0x7fcd;
+        change.effects[0].value = static_cast<std::uint8_t>(game[0x7ecd] ^ 1U);
+        assert(panel_memory.apply(change).accepted);
+        assert(!finish_millennium_dos_research_panel_cursor_hide(
+            game, host, panel_memory, vga, MillenniumDosMouseState{112, 56, 0}).accepted);
+    }
     auto detached_cursor = host; detached_cursor.next_target = 0xbdf;
     assert(!finish_millennium_dos_research_panel_cursor_hide(
         game, detached_cursor, memory, vga, MillenniumDosMouseState{112, 56, 0}).accepted);

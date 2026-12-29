@@ -78,9 +78,12 @@ struct MillenniumDosResearchPanelCursorReturn {
     out.error = "Research panel cursor hide requires its owned $7fd0 caller";
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
         || !prior.map_navigation || !prior.map_research_panel || prior.next_instruction != 0x7fd0
-        || prior.next_target != 0xbd7 || (prior.status_video_segment && prior.status_video_segment != 0xa000)
-        || !mouse || initial.read_dos_owned_byte(prior.game_segment, 0x0107) != 0
-        || initial.read_dos_owned_byte(prior.game_segment, 0x0108) != 0xa0) return out;
+        || prior.next_target != 0xbd7 || (prior.status_video_segment && prior.status_video_segment != 0xa000)) return out;
+    if (!mouse) { out.error = "Research panel cursor hide lacks owned mouse state"; return out; }
+    if (initial.read_dos_owned_byte(prior.game_segment, 0x0107) != 0
+        || initial.read_dos_owned_byte(prior.game_segment, 0x0108) != 0xa0) {
+        out.error = "Research panel cursor hide lacks owned A000 aperture"; return out;
+    }
     auto memory = initial;
     auto vga = initial_vga;
     auto cursor = prior;
@@ -110,7 +113,7 @@ struct MillenniumDosResearchPanelCursorReturn {
     MillenniumDosResearchPanelCall previous;
     previous.accepted = true; previous.target = 0xbd7; previous.return_instruction = 0x7fd0;
     const auto next = advance_millennium_dos_research_panel(game, memory, prior.game_segment, previous, 0xbd7, 0x7fd0);
-    if (!next.accepted) return out;
+    if (!next.accepted) { out.error = "Research panel drawing after cursor hide is detached"; return out; }
     if (!next.effects.effects.empty()) {
         const auto applied = memory.apply(next.effects);
         if (!applied.accepted) { out.error = applied.error; return out; }

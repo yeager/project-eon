@@ -23376,11 +23376,28 @@ The 14-byte $1fe6c prefix has SHA-256
 `93c1d6525f0f3366074ede0064a68436dd42b1c03525880000d3a758499d3bb9`.
 The ordinary four-plane route formats the owned $1ffc8 word through
 9999 with leading spaces and advances the cursor four bytes. Both
-Shuttle runtime return paths stop at $405f6 before the next coordinate
-when the service is accepted. Rejection retains $405ea. The original-media
+Shuttle runtime return paths advance through the coordinate service
+when accepted. Rejection retains $405ea. The original-media
 test checks glyph pixels for zero, single and multiple digits, and
-rejects 10000 without mutation. The next coordinate remains a separate
-boundary.
+rejects 10000 without mutation.
+
+At $405f6 the next word, $1ffce, is passed to the same $1fe6c
+formatter. The 12-byte caller at ADF $9b5f6 has SHA-256
+`43f4dc32dfdfa0fbcc6d0f2de18eef222e9858a7e35eb88a2d4d9d6974d1a12b`.
+Both runtime return paths use the shared four-plane formatter.
+The test checks the second coordinate's glyph pixels,
+cursor advance and stale cursor rejection without mutation. Rejection
+retains the preceding $405f6 boundary.
+
+The $40602 caller loads $22d34 and calls $1fe7a. Its 12-byte span
+at ADF $9b602 has SHA-256
+`367bcb7ecec24b37bb84e689020b0c7e616bcf24596acde2bae8767b2e717998`.
+The admitted three-position route uses leading spaces and advances
+the cursor three bytes, stopping at $4060e before the input gate.
+Both Shuttle runtime return paths use the shared glyph renderer.
+The original-media test checks 0, 17 and 999 in four planes and
+rejects 1000 and a stale cursor without mutation. Rejection retains
+$40602.
 
 The live MCGA target-order test follows the type-one probe until the
 $b328 removal path clears its allocation bit. This path can remove the
@@ -23435,3 +23452,39 @@ and Staff text fragments.
 The panel host accepts these source-bound requests and the focused
 test checks the corresponding return targets and detached indices.
 This does not establish a complete campaign playthrough.
+
+### Millennium DOS pending base sound after Research status
+
+The English 2200AD.EXE (SHA-256
+`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`)
+checks the low byte of `$db44` at `$87bb` after the base loop.
+When nonzero, `$87c3` copies the word to `$da2e`, clears `$db44`,
+and tail-calls `$bcf4` with AX=11. The `$bcc3` table entry selects
+`$be1e`, which resolves the pending word through the owned `$0116`
+table and supplies queue tag `$015a`. The selector-one status
+transition now models the queue shift and descriptor writes before
+returning to `$86e2`. This is a queued sound request, not evidence of
+sample playback. Unowned table or queue data remain a boundary.
+
+The selector-three clock can also reach the same $87d0 tail call.
+The separate base-sound adapter checks the owned $87bb and $bcf4
+paths and resolves the already saved $da2e descriptor. It returns
+to $7b8f/$a144 without repeating clock or base updates. The focused
+test covers the queued descriptor and a detached return. The runtime
+publishes this transition through the native-process checkpoint guard.
+
+The Amiga Shuttle input gate at `$4060e` tests `$1ffc8`, the low byte
+of `$1ffce`, and bit zero of `$1ffd4` in that order. The 32-byte span
+hashes to `d7141455054c35842c0ae1de9abb316f0a09bcb91b26d89b13b8187955943c97`.
+The gate follows the short path to `$40638` or verifies the relocated
+absolute jump to `$37f56`. Both destinations remain service boundaries.
+The standalone `$40638` and `$40662` adapters cover the owned response
+queue and expose the color-zero presentation effect. Runtime integration
+of these adapters remains pending.
+
+The DOS Research panel calls cursor hide at `$7fcd` and resumes at
+`$7fd0`. Its cursor service validates the panel caller and `$0bd7`
+directly. The map caller at `$76dc` has a separate code check.
+The panel prefix and body do not reference the secondary-list selector
+`$da13`. Returning from a secondary warning can retain that selector.
+The panel cursor show at `$8142` likewise checks its own caller.

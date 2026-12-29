@@ -35,7 +35,8 @@ struct MillenniumDosResearchPanelCall {
              {0x7c20U, 0x0cU}, {0x300fU, 0x38U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(start + i) != game[start - 0x100U + i]) return out;
-    if (word(0xda20) != 0x12cc || byte(0xda13) != 0) return out;
+    // The panel prefix does not read the secondary-list selector $da13.
+    if (word(0xda20) != 0x12cc) return out;
     out.effects = {"millennium-research-panel-" + std::to_string(memory.revision()), true, {}};
     const auto put = [&](unsigned at, MemoryTransferElementWidth width, std::uint16_t value) {
         out.effects.effects.push_back({out.effects.effects.size() + 1U,
