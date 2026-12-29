@@ -23154,7 +23154,8 @@ The English 2200AD.EXE (SHA-256 427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf
 
 The bounded Unicorn verifier checks the $af0e nonzero branch for both object types.
 The MCGA live test continues from $b26e through the release wait, cursor
-restoration and $b277 to the next $760f map-input dispatch. The separate
+restoration and $b277 to the next $760f map-input dispatch and its $d3d8
+return. The separate
 map-resume fixture also checks the cursor callback's $75a9 context byte.
 This verifies the Eon return path with supplied media and host input.
 

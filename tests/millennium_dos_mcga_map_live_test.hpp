@@ -819,6 +819,7 @@ static void check_millennium_dos_mcga_map_live(
                                                         bool dispatched=false,finished=false;
                                                         const bool full_order=std::getenv("EON_TEST_MCGA_TARGET_ORDER_RETURN") != nullptr;
                                                         bool handoff=false;
+                                                        bool reentered_map=false;
                                                         for(unsigned i=0;i<32768 && !finished;++i) {
                                                             drive();
                                                             const auto cp=runtime.millennium_dos_native_process_checkpoint();
@@ -829,8 +830,9 @@ static void check_millennium_dos_mcga_map_live(
                                                                 dispatched=true; press.buttons=0; runtime.set_millennium_dos_mouse_state(press);
                                                             }
                                                             handoff |= ip==0xb0fe;
+                                                            reentered_map |= handoff && ip==0x760f && target==0x7610;
                                                             finished=dispatched && (cancel ? q.target_order_map_resume && ip==0x76ef
-                                                                : full_order ? handoff && ip==0x760f && target==0x7610 : ip==0xb0fe);
+                                                                : full_order ? reentered_map && ip==0xd3d8 && target==0x7bcb : ip==0xb0fe);
                                                         }
                                                         if(!finished) throw std::runtime_error("Target choice stopped ip="+std::to_string(ip)
                                                             +" target="+std::to_string(target)+" dispatched="+std::to_string(dispatched));
