@@ -50,7 +50,22 @@ def main():
     assert cpu.reg_read(UC_M68K_REG_PC) == 0x1d20a
     assert (read(0x11dc6, 2), read(0x11dc8, 2), read(0x11dca, 2)) == (0, 0x0100, 0x4040)
     assert (read(0x11e0a, 2), read(0x117c8, 2), read(0x11dec, 1)) == (1, 3, 1)
-    print("Verified first Production order, stock deduction and bay transfer")
+    # A returned team with status 4 can issue another order. Supply sufficient
+    # stock again to isolate the source handler from world simulation.
+    for address, value, size in (
+        (0x11dc6, 1, 2), (0x11dc8, 0, 2), (0x11e0a, 0, 2),
+        (0x117c5, 4, 1), (0x117c8, 1, 2), (0x11dec, 0, 1),
+    ):
+        write(address, value, size)
+    for i, cost in enumerate(costs):
+        write(0x11d86+2*i, cost+10, 2)
+    cpu.reg_write(UC_M68K_REG_A7, 0x79ffc)
+    cpu.emu_start(0x1cfaa, 0x1d154, count=1_000_000)
+    assert cpu.reg_read(UC_M68K_REG_PC) == 0x1d154
+    assert [read(0x11d86+2*i, 2) for i in range(16)] == [10]*16
+    assert (read(0x11dc6, 2), read(0x11dc8, 2), read(0x117c5, 1),
+            read(0x117c8, 2)) == (1, 0x0102, 4, 1)
+    print("Verified Production orders, stock deduction and bay transfer")
 
 
 if __name__ == "__main__":

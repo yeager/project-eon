@@ -463,6 +463,14 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
         && read(sequence.game_segment, 0xda3a) == 0 && read(sequence.game_segment, 0xda30) == 0
         && read(sequence.game_segment, 0xda1f) == 0 && read(sequence.game_segment, 0xda20) == 0xcc
         && read(sequence.game_segment, 0xda21) == 0x12;
+    const bool target_choice_selector = (sequence.cx == 0xb886 || sequence.cx == 0xb88a)
+        && read(sequence.game_segment, 0x0121) == 0 && policy && *policy == 1
+        && read(sequence.game_segment, 0xd0c7) == 2 && read(sequence.game_segment, 0xd0c8) == 0
+        && read(sequence.game_segment, 0x75aa) == (sequence.cx & 0xffU)
+        && read(sequence.game_segment, 0x75ab) == 0xb8
+        && read(sequence.game_segment, 0xda13) == 0 && read(sequence.game_segment, 0xda1e) == 0
+        && read(sequence.game_segment, 0x75ac) == 0x6e
+        && read(sequence.game_segment, 0x75ad) == 0xb8;
     const bool reset_video_selector = sequence.status_action_video && sequence.cx == 0x7f75
         && read(sequence.game_segment, 0x0121) == 0 && policy && *policy >= 3
         && read(sequence.game_segment, 0xd0c8) == 1
@@ -487,7 +495,8 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
     if (driver[0x3c] != 0xcf || driver[0x3d] != 0x0a
         || (!(read(sequence.game_segment, 0xd0c7) == 0 && read(sequence.game_segment, 0xd0c8) == 0)
             && !completed_selector && !reset_video_selector && !resource_selector && !base_selector
-            && !research_return_selector && !research_reentry && !time_after_status && !list_first && !list_second)
+            && !research_return_selector && !research_reentry && !time_after_status && !list_first && !list_second
+            && !target_choice_selector)
         || (completed_selector && sequence.status_action_video))
         return result;
     if (reset_video_selector || (research_return_selector && sequence.cx == 0x7f75))
@@ -565,7 +574,8 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
                     || sequence.cx == 0x8528 || sequence.cx == 0x85d4 || sequence.cx == 0x8cf9
                     || sequence.cx == 0x8180 || sequence.cx == 0x8233 || sequence.cx == 0x833c || sequence.cx == 0x9dcb
                     || sequence.cx == 0x6faa || sequence.cx == 0xb145 || sequence.cx == 0xb01b || sequence.cx == 0x71ca || sequence.cx == 0x72f9 || sequence.cx == 0x7521 || sequence.cx == 0x7597 || sequence.cx == 0x7306
-                    || sequence.cx == 0x7339 || sequence.cx == 0x7384)))
+                    || sequence.cx == 0x7339 || sequence.cx == 0x7384
+                    || sequence.cx == 0xb886 || sequence.cx == 0xb88a)))
                 && !sequence.status_action_video))) return result;
     }
     // The inactive SIBM entry returns without playback. $d110 restores
@@ -813,12 +823,19 @@ MillenniumDosPostGxSequenceResult prepare_millennium_dos_status_video_request(
     const bool time_after_research = sequence.cx == 0x7384 && (saved_lo == 0x0a || saved_lo == 6)
         && saved_hi == 1 && sound_policy && *sound_policy < 3 && video_enabled
         && read(0x75aa) == 0x84 && read(0x75ab) == 0x73;
+    const bool target_choice = video_enabled && sound_policy
+        && (sequence.cx == 0xb886 || sequence.cx == 0xb88a)
+        && read(0x75ab) == 0xb8
+        && read(0x75aa) == (sequence.cx & 0xffU)
+        && read(0x75a9) == (sequence.cx == 0xb886 ? 0xda : 0xdb)
+        && read(0xda13) == 0 && read(0xda1e) == 0
+        && read(0x75ac) == 0x6e && read(0x75ad) == 0xb8 && read(0x75ae) == 3;
     if (sequence.cx == 0x9dcb && research_return
         && (read(0x75aa) != 0xcb || read(0x75ab) != 0x9d)) return result;
     if (sequence.cx == 0x9d19 && (read(0x75aa) != 0x19 || read(0x75ab) != 0x9d)) return result;
     if (read(0x0120) != 1 || !video_enabled || read(0x07d8) != 0
         || (!(saved_lo == 0 && saved_hi == 0) && !energy_skip && !completed_skip && !resource_toggle && !base_selector
-            && !research_return && !time_after_research)
+            && !research_return && !time_after_research && !target_choice)
         || (energy_skip && !*video_enabled)) return result;
     // $d104 passes AH=0 to $d0c9. With AL=1 the saved word
     // remains unchanged and the second call is skipped.

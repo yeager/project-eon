@@ -13,7 +13,7 @@ namespace eon {
     out.error = "Target map return requires its owned cursor return and callback frame";
     const auto words = stack.words();
     const auto& callback = stack.checkpoint();
-    if (words.size() != 3 || words[0] != 0xd3d8 || words[1] != 0x76e9 || words[2] != 0
+    if (words.size() != 3 || words[0] != 0xd3d8 || words[1] != 0x76e9 || words[2] > 1
         || callback.next_instruction != 0xb88e || callback.next_target != 0x4bf7
         || !prior.generation || prior.generation != callback.generation
         || prior.game_segment != callback.game_segment || !prior.game_segment
@@ -45,7 +45,7 @@ namespace eon {
     put(0x75a8, W::byte, *second);
     put(0xda1e, W::byte, 7);
     out.checkpoint = prior;
-    out.checkpoint.ax = 0;
+    out.checkpoint.ax = words[2];
     out.checkpoint.next_instruction = 0xb8ac;
     out.accepted = true;
     out.error.clear();

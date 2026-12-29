@@ -171,7 +171,7 @@ namespace eon {
     out.error="MCGA target restore requires the owned callback frame and saved linear screen";
     const auto& prior=stack.checkpoint();
     const auto words=stack.words();
-    if (words.size()!=3 || words[0]!=0xd3d8 || words[1]!=0x76e9 || words[2]!=0
+    if (words.size()!=3 || words[0]!=0xd3d8 || words[1]!=0x76e9 || words[2]>1
         || !prior.generation || !prior.game_segment || !prior.eon_owned
         || prior.original_execution_observed || !prior.map_navigation
         || prior.next_instruction!=0xb88e || prior.next_target!=0x4bf7

@@ -89,7 +89,16 @@ def main():
         call(0x1b452)
     assert (read(0x11dc6, 2), read(0x11dc8, 2), read(0x117c5, 1),
             read(0x117c8, 2)) == (1, 0, 4, 1)
-    print("Verified consecutive Production completions and sound 13")
+    write(0x11dc8, 0x0102, 2)
+    write(0x11dca, 0x4040, 2)
+    write(0x1d208, 6, 2)
+    for _ in range(235):
+        cpu.reg_write(UC_M68K_REG_A0, 0x11dc6)
+        cpu.reg_write(UC_M68K_REG_A1, 0x11d84)
+        call(0x1b452)
+    assert (read(0x11dc6, 2), read(0x11dc8, 2), read(0x117c5, 1),
+            read(0x117c8, 2)) == (1, 0, 3, 1)
+    print("Verified three consecutive Production completions and sound 13")
 
 
 if __name__ == "__main__":

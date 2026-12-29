@@ -2599,6 +2599,16 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         post_gx_sequence_ = checkpoint;
         return;
     }
+    // $b868 clears the selector and returns through $b0bf to the main loop.
+    if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_
+        && post_gx_sequence_->target_list_active && post_gx_sequence_->next_instruction == 0xb868
+        && post_gx_sequence_->next_target == 0x0ef7 && checkpoint.generation == post_gx_sequence_->generation
+        && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned
+        && !checkpoint.original_execution_observed && !checkpoint.target_list_active && !checkpoint.map_navigation
+        && checkpoint.next_instruction == 0xd3d8 && checkpoint.next_target == 0x7bcb) {
+        post_gx_sequence_ = checkpoint;
+        return;
+    }
     // The mode-five object list returns through $75f3/$7601 to $b06b.
     // Hover draws return to that same dispatcher. Cursor hide precedes the
     // $b078 comparison; the later preview services remain separate.
@@ -2681,7 +2691,8 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 || (prior.next_instruction == 0xb839 && !prior.next_target
                     && checkpoint.next_instruction == 0xb868 && checkpoint.next_target == 0x0ef7)
                 || (prior.next_instruction == 0xb868 && prior.next_target == 0x0ef7
-                    && checkpoint.next_instruction == 0xb86e && !checkpoint.next_target));
+                    && checkpoint.next_instruction == 0xd3d8 && checkpoint.next_target == 0x7bcb
+                    && !checkpoint.target_list_active));
         if (research_map_clear || research_map_clear_return || map_return_finished || research_entry || screen_saved || research_screen_finished || research_list_begin || begin || poll || hover || hide || released || choice || preview) {
             post_gx_sequence_ = checkpoint;
             return;
@@ -4679,7 +4690,8 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 && checkpoint.cx == 0x7f75 && !checkpoint.ax)
             || (post_gx_sequence_->next_instruction == 0x7f85 && post_gx_sequence_->next_target == 0xd0c9
                 && ((checkpoint.next_instruction == 0x0129 && checkpoint.next_target == 0x91
-                        && checkpoint.ax == 0x13 && checkpoint.status_action_video)
+                            && checkpoint.ax == 0x13 && (checkpoint.status_action_video
+                                || (checkpoint.map_navigation && (checkpoint.cx == 0xb886 || checkpoint.cx == 0xb88a))))
                     || (checkpoint.next_instruction == 0x7f85 && checkpoint.next_target == 0x0bd7)))
             || (post_gx_sequence_->next_instruction == 0xcf98 && post_gx_sequence_->ax == 0x10
                 && post_gx_sequence_->status_action_video && post_gx_sequence_->cx == 0x7f75
@@ -4948,6 +4960,9 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                             && checkpoint.map_navigation && checkpoint.target_order_map_alias)))
                 || (post_gx_sequence_->next_instruction == 0x760f && post_gx_sequence_->next_target == 0x7610
                     && ((checkpoint.next_instruction == 0xd3d8 && checkpoint.next_target == 0x7bcb)
+                        || (checkpoint.next_instruction == 0x0129 && checkpoint.next_target == 0x91
+                            && checkpoint.ax == 0x13 && checkpoint.map_navigation
+                            && (checkpoint.cx == 0xb886 || checkpoint.cx == 0xb88a))
                         || (checkpoint.next_instruction == 0x769d && checkpoint.next_target == 0x0666
                             && checkpoint.map_hover_phase == 1)
                         || (checkpoint.next_instruction == 0x76dc && checkpoint.next_target == 0x0bd7

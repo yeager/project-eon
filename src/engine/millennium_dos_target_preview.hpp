@@ -58,12 +58,21 @@ namespace eon {
     const auto byte = [&](unsigned at) { return memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(at)); };
     for (unsigned i = 0; i < 0x14; ++i)
         if (byte(0xb85aU + i) != game[0xb75aU + i]) return out;
-    if (byte(0xda13) != 1 || byte(0x75ac) != 0x6e || byte(0x75ad) != 0xb8) return out;
+    if (byte(0xda13) != 1 || byte(0x75ac) != 0x6e || byte(0x75ad) != 0xb8
+        || byte(0x0eda) != 0 || byte(0x07d9) != 0) return out;
+    for (const auto& [start, count] : {std::pair{0xb0bcU, 4U}, {0x0eeaU, 13U}})
+        for (unsigned i = 0; i < count; ++i)
+            if (byte(start + i) != game[start - 0x100U + i]) return out;
     out.effects = {"millennium-target-preview-return-" + std::to_string(prior.generation)
         + "-" + std::to_string(memory.revision()), true, {{1,
             {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0xda1e},
-            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 0}}};
-    out.checkpoint = prior; out.checkpoint.next_instruction = 0xb86e; out.checkpoint.next_target = 0;
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 0},
+            {2, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x07d9},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 1}}};
+    out.checkpoint = prior; out.checkpoint.target_list_active = false;
+    out.checkpoint.map_navigation = false;
+    out.checkpoint.target_order_map_alias = false;
+    out.checkpoint.next_instruction = 0xd3d8; out.checkpoint.next_target = 0x7bcb;
     out.accepted = true; out.error.clear(); return out;
 }
 
@@ -82,15 +91,15 @@ namespace eon {
     return true;
 }
 
-// $7681 copies the selected rectangle's context into $da13. The first
-// $b86e rectangle has context zero, replacing the preview's initial one.
+// $7681 copies either preview rectangle's zero context into $da13.
 [[nodiscard]] inline bool millennium_dos_target_context_owned(
     std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& prior,
     const NativeRuntimeMemory& memory) {
     const auto byte = [&](std::uint16_t at) { return memory.read_dos_owned_byte(prior.game_segment, at); };
     if (byte(0xda13) == 1) return true;
-    if (byte(0xda13) != 0 || byte(0x75a9) != 0xda || byte(0x75aa) != 0x86
-        || byte(0x75ab) != 0xb8) return false;
+    if (byte(0xda13) != 0 || byte(0x75ab) != 0xb8
+        || !((byte(0x75a9) == 0xda && byte(0x75aa) == 0x86)
+            || (byte(0x75a9) == 0xdb && byte(0x75aa) == 0x8a))) return false;
     if (millennium_dos_target_map_alias_owned(game, prior, memory)) return true;
     if (game.size() != 54391 || byte(0x75ac) != 0x6e || byte(0x75ad) != 0xb8 || byte(0x75ae) != 3)
         return false;
@@ -104,7 +113,8 @@ namespace eon {
     std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& prior,
     const NativeRuntimeMemory& memory) {
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
-        || !prior.map_navigation || prior.next_instruction != 0x76e8 || prior.next_target != 0xb886
+        || !prior.map_navigation || prior.next_instruction != 0x76e8
+        || (prior.next_target != 0xb886 && prior.next_target != 0xb88a)
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return false;
     const auto byte = [&](unsigned at) { return memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(at)); };
@@ -113,10 +123,12 @@ namespace eon {
             if (byte(start + i) != game[start - 0x100U + i]) return false;
     const bool resumed_target_map = millennium_dos_target_map_alias_owned(game, prior, memory);
     const bool active_preview = byte(0x75ac) == 0x6e && byte(0x75ad) == 0xb8
-        && byte(0x75ae) == 3 && byte(0xda1e) == 0;
+        && byte(0x75ae) == 3 && byte(0xda1e) == 0
+        && ((prior.next_target == 0xb886 && byte(0x75aa) == 0x86 && byte(0x75a9) == 0xda)
+            || (prior.next_target == 0xb88a && byte(0x75aa) == 0x8a && byte(0x75a9) == 0xdb));
     // $b894 restores the previous hit list. $76d8 dispatches the selected
     // callback from $75aa, which survives that restoration.
-    const bool resumed_selection = resumed_target_map && prior.cx == 0xb886
+    const bool resumed_selection = resumed_target_map && prior.next_target == 0xb886 && prior.cx == 0xb886
         && byte(0x75aa) == 0x86 && byte(0x75ab) == 0xb8;
     return millennium_dos_target_context_owned(game, prior, memory) && (active_preview || resumed_selection);
 }
@@ -133,8 +145,9 @@ namespace eon {
         return out;
     out.effects = {"millennium-target-callback-frame-" + std::to_string(memory.revision()), true, {{1,
         {NativeRuntimeAddressSpace::dos_segmented, ss, static_cast<std::uint16_t>(sp - 2U)},
-        MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, 0}}};
-    out.checkpoint = prior; out.checkpoint.ax = 0;
+        MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian,
+        static_cast<std::uint16_t>(prior.next_target == 0xb88a)}}};
+    out.checkpoint = prior; out.checkpoint.ax = prior.next_target == 0xb88a ? 1 : 0;
     out.checkpoint.next_instruction = 0xb88e; out.checkpoint.next_target = 0x4bf7;
     out.accepted = true; out.error.clear(); return out;
 }
@@ -147,10 +160,10 @@ namespace eon {
     const NativeRuntimeMemory& memory, const MillenniumDosVirtualVgaEonCheckpoint& vga,
     MillenniumDosF4SavedScreen saved, std::uint16_t ss, std::uint16_t sp) {
     MillenniumDosF4EgaScreenRestore out;
-    out.error = "Target screen requires the owned zero callback and saved EGA buffer";
+    out.error = "Target screen requires the owned callback and saved EGA buffer";
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
         || !prior.map_navigation || prior.next_instruction != 0xb88e || prior.next_target != 0x4bf7
-        || !ss || sp == 0xffff || memory.read_dos_owned_byte(ss, sp) != 0
+        || !ss || sp == 0xffff || prior.ax > 1 || memory.read_dos_owned_byte(ss, sp) != prior.ax
         || memory.read_dos_owned_byte(ss, static_cast<std::uint16_t>(sp + 1U)) != 0
         || !vga.function_zero_complete || vga.original_bios_observed || vga.current_mode != 0x0e
         || vga.generation != prior.generation || vga.ega_mode_register_profile

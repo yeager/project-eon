@@ -16357,6 +16357,29 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
                             result.boundary_reached = true; return result;
                         }
+                        if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0xb8b3
+                            && !process->post_gx_sequence->next_target && millennium_dos_map_target_stack_) {
+                            const auto& sequence = *process->post_gx_sequence;
+                            const auto& stack = *millennium_dos_map_target_stack_;
+                            const auto words = stack.words();
+                            if (!active_media_ || !native_runtime_memory_ || words.size() != 3
+                                || words[0] != 0xd3d8 || words[1] != 0x76e9 || words[2] != 1
+                                || sequence.ax != 1 || stack.checkpoint().generation != sequence.generation
+                                || stack.checkpoint().game_segment != sequence.game_segment) {
+                                result.error = "Target cancel lacks its owned callback frame"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Target cancel lacks admitted game"; return result; }
+                            auto next = sequence;
+                            next.next_instruction = 0x76e9; next.next_target = 0x0b76;
+                            next.target_order_map_resume = true;
+                            const auto wait = advance_millennium_dos_target_order_map_release(
+                                *game, next, *native_runtime_memory_, millennium_dos_mouse_state_);
+                            if (!wait.accepted) { result.error = wait.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            result.boundary_reached = true; return result;
+                        }
                         if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0xb891
                             && !process->post_gx_sequence->next_target && millennium_dos_map_target_stack_) {
                             if (!native_runtime_memory_ || !active_media_) {
@@ -16863,6 +16886,23 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             millennium_dos_map_target_stack_ = std::move(map_stack);
                             millennium_dos_home_order_caller_frame_ = std::move(caller_frame);
                             millennium_dos_home_order_object_presentation_.reset();
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0x76e8
+                            && (process->post_gx_sequence->next_target == 0xb886
+                                || process->post_gx_sequence->next_target == 0xb88a)
+                            && millennium_dos_map_target_stack_) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Target callback lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Target callback lacks admitted game"; return result; }
+                            auto stack = *millennium_dos_map_target_stack_;
+                            const auto next = stack.resume_target(*game, *process->post_gx_sequence, *native_runtime_memory_);
+                            if (!next) { result.error = "Target callback lacks returned service frame"; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(*next); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            millennium_dos_map_target_stack_ = std::move(stack);
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0xb88e
@@ -23156,7 +23196,9 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         || (process->post_gx_sequence->cx == 0x7339
                                             && (process->post_gx_sequence->energy_status_selector_phase == 0
                                                 || process->post_gx_sequence->energy_status_selector_phase == 2))
-                                        || process->post_gx_sequence->cx == 0x7384)
+                                        || process->post_gx_sequence->cx == 0x7384
+                                        || process->post_gx_sequence->cx == 0xb886
+                                        || process->post_gx_sequence->cx == 0xb88a)
                                     && !process->post_gx_sequence->status_action_video) {
                                     const bool cancel = process->post_gx_sequence->f4_cancel_phase == 1;
                                     const bool research_a = (process->post_gx_sequence->energy_status_selector_phase == 2

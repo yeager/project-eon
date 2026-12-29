@@ -4,7 +4,7 @@
 import argparse
 import hashlib
 
-from unicorn import Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN
+from unicorn import Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN, UC_HOOK_CODE
 from unicorn.m68k_const import (
     UC_CPU_M68K_M68000, UC_M68K_REG_A7, UC_M68K_REG_D0, UC_M68K_REG_PC,
 )
@@ -49,6 +49,33 @@ def main():
         assert cpu.reg_read(UC_M68K_REG_PC) == 0x90000
         assert cpu.reg_read(UC_M68K_REG_D0) & 0xffff == expected
         assert read(0x1a404, 2) == index + 1
+    address = 0x21a3e
+    assert hashlib.sha256(intro[address-0xb000:address-0xb000+0x12a]).hexdigest() == (
+        "21b12a2c1e60580e5dc64a347e82484828c6a8c9126031a74b79cafee2d334ff")
+    for location, value, size in (
+        (0x1a404, 1, 2), (0x11d28, 0x11e04, 4), (0x11d1e, 0x11dc6, 4),
+        (0x11e04, 0, 2), (0x11dc6, 0, 2), (0x11e0a, 1, 2),
+        (0x117c2, 0x41, 1), (0x117c5, 4, 1), (0x117c8, 3, 2),
+        (0x14374, 0, 2),
+    ):
+        write(location, value, size)
+    reached = []
+
+    def return_service(machine, at, _size, _data):
+        if at == 0x2186c:
+            reached.append(at)
+            machine.emu_stop()
+        else:
+            sp = machine.reg_read(UC_M68K_REG_A7)
+            target = int.from_bytes(machine.mem_read(sp, 4), "big")
+            machine.reg_write(UC_M68K_REG_A7, sp+4)
+            machine.reg_write(UC_M68K_REG_PC, target)
+
+    cpu.hook_add(UC_HOOK_CODE, return_service, begin=0x2186c, end=0x2186c)
+    cpu.hook_add(UC_HOOK_CODE, return_service, begin=0x2833e, end=0x2833e)
+    cpu.emu_start(0x21a3e, 0x90000, count=1000)
+    assert reached and (read(0x11dc6, 2), read(0x11e0a, 2),
+                        read(0x117c8, 2), read(0x117c5, 1)) == (1, 0, 3, 4)
     print("Atari Teams source grid checks passed")
 
 

@@ -104,7 +104,7 @@ constexpr const char* hashes[3][5]={
 
     [[nodiscard]] static std::optional<FirstBayReturn> project_first_bay_return(FirstBayReturn s) {
         if (s.queue!=0 || s.bay!=1 || s.assignment!=3 || s.team_flags!=0x41
-            || s.status!=5 || s.closing!=0) return std::nullopt;
+            || (s.status!=5 && s.status!=4) || s.closing!=0) return std::nullopt;
         s.queue=1; s.bay=0; s.assignment=1;
         return s;
     }
@@ -118,7 +118,8 @@ constexpr const char* hashes[3][5]={
             || !value(ram,0x1a404,2,1) || !value(ram,0x17fce,2,1)
             || !value(ram,0x11d1e,4,0x11dc6) || !value(ram,0x11d2c,4,0x11e0a)
             || !value(ram,0x11dc6,2,0) || !value(ram,0x11e0a,2,1)
-            || !value(ram,0x117c2,1,0x41) || !value(ram,0x117c5,1,5)
+            || !value(ram,0x117c2,1,0x41)
+            || (!value(ram,0x117c5,1,5) && !value(ram,0x117c5,1,4))
             || !value(ram,0x117c8,2,3) || !value(ram,0x11d48,1,0)
             || !value(ram,0x1aea6,2,6)) return false;
         auto next=ram;
@@ -451,7 +452,7 @@ constexpr const char* hashes[3][5]={
                 auto cold=std::vector<std::uint8_t>(next.bytes_.begin()+0x117c2,
                     next.bytes_.begin()+0x117c2+170*8);
                 if (cold[0]!=first[0] || cold[1]!=first[1]
-                    || (cold[3]!=4 && cold[3]!=5 && cold[3]!=6)
+                    || (cold[3]!=3 && cold[3]!=4 && cold[3]!=5 && cold[3]!=6)
                     || cold[2]>99 || cold[4]!=0 || cold[5]>15 || cold[6]
                     || (cold[7]!=0 && cold[7]!=3
                         && !(cold[7]==1 && next.word(0x11dc6)==1))) return false;
@@ -731,8 +732,10 @@ constexpr const char* hashes[3][5]={
         const auto stage=next.bytes_[0x11dc8];
         // A completed order leaves the team available (5). An active
         // order retains status 6 until its progress is packed below.
-        if ((stage==0 && !value(next,0x117c5,1,5) && !value(next,0x117c5,1,4))
-            || (stage!=0 && !value(next,0x117c5,1,6))) return false;
+        if ((stage==0 && !value(next,0x117c5,1,5) && !value(next,0x117c5,1,4)
+                && !value(next,0x117c5,1,3))
+            || (stage!=0 && !value(next,0x117c5,1,6) && !value(next,0x117c5,1,5)
+                && !value(next,0x117c5,1,4))) return false;
         if (stage>=1 && stage<=3 && next.bytes_[0x11dc9]==2) {
             if (!source_hash(next,0x1cf64,0x34,"26c9fcd51965823e63e670e8bf316ec7b1e74bcc000983aacd896893638c1557")
                 || !value(next,0x11d1e,4,0x11dc6)
@@ -971,7 +974,8 @@ private:
     // $1b452 completes the first local project on the fourth stage.
     // $1cf64 clears the order and $1af84 advances the team status.
     [[nodiscard]] static bool complete_first_production(AtariReloadRam& ram) {
-        if ((!value(ram,0x117c5,1,6) && !value(ram,0x117c5,1,5))
+        if ((!value(ram,0x117c5,1,6) && !value(ram,0x117c5,1,5)
+                && !value(ram,0x117c5,1,4))
             || !value(ram,0x11d1e,4,0x11dc6)
             || (!ram.read(0x11dec,1) && !source_hash(ram,0x11dec,1,
                 "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"))

@@ -84,6 +84,8 @@ Earth City, Training, Research, bounded Production and time-button paths
 through the next status scan. Millennium also has bounded EGA target
 selection, Research-screen transitions and DOS home-order rendering,
 including the EGA target cursor and its return path.
+The MCGA target preview also accepts confirmation and cancellation through
+the native input path. Confirmation reaches the bounded order handoff.
 Deuteros Amiga Research can reach completion, update bounded resource
 stocks and return to Production navigation in the live English test.
 The live Production test can assign a completed Orbital Factory Section to
@@ -102,7 +104,9 @@ and transfer of the trained team to the first bay when stock suffices.
 Repeated Training presses can staff the team, and Time advances its
 pending local production progress through the verified stages.
 The first local order can complete, changing the team status and issuing
-the source-bound completion sound. Further orders remain unverified.
+the source-bound completion sound. The live test returns a second order
+through Teams and starts a third. The third completion is checked with
+controlled original-CPU state. Unrestricted team simulation remains incomplete.
 The Amiga shuttle route draws the localized Fuel label and follows the
 record's fuel-limit comparison in English, French and German.
 Values below 50 also draw the source-derived numeric field.

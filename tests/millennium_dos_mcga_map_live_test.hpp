@@ -777,18 +777,79 @@ static void check_millennium_dos_mcga_map_live(
                                                         }
                                                         if(!hovered_target) throw std::runtime_error("Target row not selected");
                                                         click.buttons=1; runtime.set_millennium_dos_mouse_state(click);
-                                                        bool preview=false;
+                                                        bool preview=false, returned=false;
                                                         for(unsigned i=0;i<8192 && !preview;++i) {
                                                             drive();
                                                             const auto cp=runtime.millennium_dos_native_process_checkpoint();
                                                             if(!cp || !cp->post_gx_sequence) continue;
                                                             ip=cp->post_gx_sequence->next_instruction; target=cp->post_gx_sequence->next_target;
-                                                            preview=ip==0xb86e;
+                                                            returned |= ip==0xb868;
+                                                            preview=returned && ip==0xd3d8 && target==0x7bcb;
                                                             if(ip==0xb075) {click.buttons=0; runtime.set_millennium_dos_mouse_state(click);}
                                                         }
                                                         if(!preview) throw std::runtime_error("Target preview stopped ip="+std::to_string(ip)+" target="+std::to_string(target));
+                                                        refresh();
+                                                        const bool cancel=std::getenv("EON_TEST_MCGA_TARGET_CANCEL") != nullptr;
+                                                        if(cancel) {
+                                                            std::optional<MillenniumDosMouseState> other;
+                                                            for(unsigned y=8;y<188 && !other;++y) for(unsigned x=0;x<80 && !other;++x) {
+                                                                if(x*8U<word(0x07e2).value_or(0) || x*8U>word(0x07e4).value_or(0xffff)
+                                                                    || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                                                                const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
+                                                                if(hit!=rects.end() && word(*hit+6)==0xb886)
+                                                                    other=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
+                                                            }
+                                                            if(!other) throw std::runtime_error("Target preview confirm button unavailable");
+                                                            hover(*other,0xda);
+                                                        }
+                                                        const unsigned callback=cancel?0xb88a:0xb886;
+                                                        std::optional<MillenniumDosMouseState> button;
+                                                        for(unsigned y=8;y<188 && !button;++y) for(unsigned x=0;x<80 && !button;++x) {
+                                                            if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                                                                || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                                                            const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
+                                                            if(hit!=rects.end() && word(*hit+6)==callback)
+                                                                button=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
+                                                        }
+                                                        if(!button) throw std::runtime_error("Target preview button unavailable");
+                                                        const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,button->x/8U,button->y);});
+                                                        if(hit==rects.end()) throw std::runtime_error("Target preview hit unavailable");
+                                                        hover(*button,bytes[*hit+4].value());
+                                                        auto press=*button; press.buttons=1; runtime.set_millennium_dos_mouse_state(press);
+                                                        bool dispatched=false,finished=false;
+                                                        for(unsigned i=0;i<32768 && !finished;++i) {
+                                                            drive();
+                                                            const auto cp=runtime.millennium_dos_native_process_checkpoint();
+                                                            if(!cp || !cp->post_gx_sequence) continue;
+                                                            const auto& q=*cp->post_gx_sequence;
+                                                            ip=q.next_instruction; target=q.next_target;
+                                                            if((ip==0x76e8 || ip==0x0129) && q.cx==callback) {
+                                                                dispatched=true; press.buttons=0; runtime.set_millennium_dos_mouse_state(press);
+                                                            }
+                                                            finished=dispatched && (cancel ? q.target_order_map_resume && ip==0x76ef : ip==0xb0fe);
+                                                        }
+                                                        if(!finished) throw std::runtime_error("Target choice stopped ip="+std::to_string(ip)
+                                                            +" target="+std::to_string(target)+" dispatched="+std::to_string(dispatched));
+                                                        refresh();
+                                                        if(word(0x75ac)!=word(0x7410) || bytes[0x75ae]!=bytes[0x740f]
+                                                            || bytes[0x75a8]!=bytes[0x7412] || bytes[0xda1e]!=7)
+                                                            throw std::runtime_error("Target choice did not restore the hit table");
+                                                        if(!cancel) {
+                                                            const auto mem=runtime.native_runtime_memory_checkpoint(); assert(mem);
+                                                            const auto pool=word(0x114), object=word(0xda2a);
+                                                            assert(pool && object);
+                                                            const auto read=[&](unsigned at)->std::optional<unsigned> {
+                                                                for(const auto& cell:mem->initialized_bytes)
+                                                                    if(cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented
+                                                                        && cell.location.segment==*pool && cell.location.offset==at) return cell.value;
+                                                                return std::nullopt;
+                                                            };
+                                                            if(read(*object+0x1a)!=3)
+                                                                throw std::runtime_error("Target order did not enter state three");
+                                                        }
                                                         return;
                                                     }
+
                                                     if(std::getenv("EON_TEST_MCGA_HOME_LIVE")) {
                                                         refresh();
                                                         const auto pool=word(0x114), object=word(0xda2a);

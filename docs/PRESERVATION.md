@@ -23096,3 +23096,39 @@ bounded intercepted print calls for ten distances. When the year count is
 nonzero, $b809 clears BX, so the source prints the day count even when
 zero and discards the hour remainder. The native preview follows that
 branch. The other branch retains the hour remainder.
+
+### Deuteros Atari repeated Production orders
+
+The Teams return at $21a3e can leave status 4 in the first team record.
+The source grid verifier follows the return through the intercepted
+$2186c service and checks the resulting queue, bay and team fields.
+The Production order verifier supplies sufficient stock for a further
+order and checks the deductions and transfer. The completion verifier
+also checks the third completion, where the team status changes to 3.
+These CPU checks use controlled state for the stock and strength.
+The native live test returns the second team and issues a third order
+through the visible sidebar and map. Its accelerated completion timing
+does not establish the duration of a full campaign.
+
+### Millennium DOS target preview choices
+
+The English 2200AD.EXE (SHA-256
+`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`,
+54391 bytes) places the preview hit records at runtime $b86e and $b876
+(file offsets $b76e and $b776). Their callbacks are $b886 and $b88a.
+$b868 clears $da1e and returns through $b0bf to the main loop at $d3d8.
+The map dispatcher at $76d7 pushes $76e9 and the selected callback.
+$b88d pushes the choice, $b88e restores the saved screen, and $b891
+calls the cursor bounds helper. $b894 restores the hit table, sets
+$da1e to 7, and pops the choice. Zero branches to $b0c0 and the
+order path; one returns to $76e9. The host models the relative
+call frame and owned screen, without asserting an observed DOS stack.
+The bounded Unicorn check exercises these two branches with service
+calls stubbed. It does not establish original BIOS behavior or gameplay parity.
+The live MCGA path can suspend at $0129 for the owned retrace and $cf98
+for the SIBM service before resuming the selected callback at $76e8.
+The bounded stack retains $d3d8, $76e9 and the selected callback until
+the choice is pushed. Confirmation reaches $b0fe and changes the owned
+object state to 3; cancellation returns through $76ef. The live test uses
+actual pointer input and the admitted English media. Service receipts
+remain Eon compatibility evidence. No original runtime trace is claimed.
