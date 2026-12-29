@@ -35513,6 +35513,33 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
             }
             if (deuteros_amiga_earth_city_click_ && deuteros_amiga_graphics_eon_compatibility_) {
                 auto& click = *deuteros_amiga_earth_city_click_;
+                if (click.dispatch.action_target == 0x30118 && click.dispatch.stop_before_address == 0x223de
+                    && click.button.generation == expected_generation && click.button.eon_applied) {
+                    auto branch = *native_runtime_memory_;
+                    const auto mode = advance_shuttle_mode_return_eon(branch, expected_generation, click.button.host_event_count);
+                    if (!mode.accepted) result.error = "Deuteros shuttle mode return is unowned";
+                    else {
+                        std::optional<DeuterosShuttlePlanetTextEon> planet;
+                        if (mode.cache_updated && mode.value == 0x80000000U) {
+                            const DeuterosShuttleDisplayDispatchEon dispatch{
+                                true, true, mode.value, mode.detail, 0x20ae2};
+                            const auto display=deuteros_amiga_graphics_eon_compatibility_->checkpoint().display_base;
+                            const auto identity="deuteros-shuttle-return-stream-"+std::to_string(expected_generation)
+                                +"-"+std::to_string(click.button.host_event_count);
+                            const auto stream=advance_shuttle_display_stream_eon(dispatch, display, branch, identity);
+                            if (!stream) { result.error="Deuteros shuttle return stream is unowned"; return result; }
+                            planet=advance_shuttle_planet_text_eon(dispatch, display, branch, identity+"-planet");
+                            if (!planet) { result.error="Deuteros shuttle return planet is unowned"; return result; }
+                        }
+                        *native_runtime_memory_ = std::move(branch);
+                        if (planet) {
+                            deuteros_amiga_shuttle_planet_text_=planet;
+                            deuteros_amiga_shuttle_planet_generation_=expected_generation;
+                        }
+                        click.dispatch.stop_before_address = planet ? planet->stop_before : mode.stop_before;
+                        result.stop_before_address = click.dispatch.stop_before_address;
+                    }
+                }
                 if (click.dispatch.action_target == 0x30118 && click.dispatch.stop_before_address == 0x2d4aa
                     && click.button.generation == expected_generation && click.button.eon_applied) {
                     // Eon samples a virtual PAL beam once per delivered frame at
@@ -38624,10 +38651,19 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
             };
             if (deuteros_amiga_earth_city_click_
                 && deuteros_amiga_earth_city_click_->dispatch.action_target == 0x30118
-                && deuteros_amiga_earth_city_click_->dispatch.stop_before_address == 0x223de
+                && (deuteros_amiga_earth_city_click_->dispatch.stop_before_address == 0x223de
+                    || deuteros_amiga_earth_city_click_->dispatch.stop_before_address == 0x223e4
+                    || deuteros_amiga_earth_city_click_->dispatch.stop_before_address == 0x1fb9a
+                    || deuteros_amiga_earth_city_click_->dispatch.stop_before_address == 0x20b18)
                 && (!copy_rectangle(graphics.display_base + 23U*40U + 8U, 30, 120)
                     || !copy_rectangle(graphics.display_base + 0x1817U, 8, 30)
                     || !copy_rectangle(graphics.display_base + 16U*40U + 20U, 3, 4)))
+                return std::nullopt;
+            if (deuteros_amiga_earth_city_click_
+                && deuteros_amiga_earth_city_click_->dispatch.stop_before_address==0x20b18
+                && (!deuteros_amiga_shuttle_planet_text_
+                    || deuteros_amiga_shuttle_planet_text_->position<graphics.display_base+18U
+                    || !copy_rectangle(deuteros_amiga_shuttle_planet_text_->position-18U,18,8)))
                 return std::nullopt;
             if (deuteros_amiga_shuttle_planet_text_
                 && !copy_rectangle(deuteros_amiga_shuttle_planet_text_->position,

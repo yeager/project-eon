@@ -762,6 +762,18 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                         +" valid="+std::to_string(surface->valid_pixels[pixel])+" actual="
                         +std::to_string(surface->color_indices[pixel])+" expected="+std::to_string(index));
             }
+            const auto mode_tick=host.tick_deuteros_amiga_vblank(generation);
+            const auto mode_state=heap_deuteros_amiga_checkpoint(host);
+            const auto mode_memory=host.native_runtime_memory_checkpoint();
+            if (mode_tick.status!=DeuterosAmigaVblankTickStatus::tick_applied || !mode_state
+                || !mode_state->native_earth_city_click || !mode_memory)
+                throw std::runtime_error("Shuttle mode return failed: "+mode_tick.error);
+            const auto stop=mode_state->native_earth_city_click->dispatch.stop_before_address;
+            if ((stop!=0x20b18 && stop!=0x223e4)
+                || byte_at(*mode_memory,0x1be88)!=0x80
+                || byte_at(*mode_memory,0x1be8b)!=byte_at(*mode_memory,0x19d48)
+                || byte_at(*mode_memory,0x1be8f)!=0x13)
+                throw std::runtime_error("Shuttle mode cache or return differs");
         }
         return;
     }

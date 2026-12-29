@@ -72,4 +72,42 @@ namespace eon {
         && matches(memory,0x3036e,0x10,"a814411398c3450e58faf3d0f430970c3bc086c7849a872c584356bff519d323");
 }
 
+struct DeuterosShuttleModeReturnEon {
+    bool accepted=false, cache_updated=false;
+    std::uint32_t stop_before=0, value=0, detail=0;
+};
+
+// $223de calls the mode dispatcher. Mode two selects $20b60,
+// which supplies the high-bit value and the fixed detail $13.
+[[nodiscard]] inline DeuterosShuttleModeReturnEon advance_shuttle_mode_return_eon(
+    NativeRuntimeMemory& memory, std::uint64_t generation, std::uint64_t event_count) {
+    using namespace deuteros_action_button_detail;
+    DeuterosShuttleModeReturnEon out;
+    if (!generation || !event_count || read(memory,0x1be86,1)!=2 || read(memory,0x222be,1)!=0
+        || !matches(memory,0x223de,0x12,"1ce1a9b34b365e64b85f9dc961c634d9ddbd1525c6dc56f46ef080115117ee4a")
+        || !matches(memory,0x20aa6,0x16,"7dfe679963892a22157014066b100aadc35510794cca6b00e09136a42164d4af")
+        || !matches(memory,0x20abc,0x64,"5c666e06f882d040fba79c0826b87292765d1bdfa00843e5a00e58b98ea948bf")
+        || !matches(memory,0x20b20,0x40,"ce37adf4365e9e70ee31e3b23a56ffac125ba5671ac803aeca64b5e571b7a87e")
+        || !matches(memory,0x20b60,0x10,"c021e72f17a634da0a19e07aa95990b3baae22dbe5155ab2a32fcc6359651dd0"))
+        return out;
+    const auto value=read(memory,0x19d48,1), cached=read(memory,0x1be88,4), detail=read(memory,0x1be8c,4);
+    if (!value || !cached || !detail) return out;
+    const auto next=0x80000000U|*value;
+    out.value=next;
+    out.detail=0x13;
+    out.cache_updated=*cached!=next || *detail!=0x13;
+    if (out.cache_updated) {
+        const auto applied=memory.apply({"deuteros-shuttle-mode-return-"+std::to_string(generation)
+            +"-"+std::to_string(event_count),true,{
+            {1,{NativeRuntimeAddressSpace::linear,std::nullopt,0x1be88},MemoryTransferElementWidth::longword,
+                NativeRuntimeByteOrder::big_endian,next},
+            {2,{NativeRuntimeAddressSpace::linear,std::nullopt,0x1be8c},MemoryTransferElementWidth::longword,
+                NativeRuntimeByteOrder::big_endian,0x13}}});
+        if (!applied.accepted) return {};
+    }
+    out.stop_before=out.cache_updated ? 0x1fb9a : 0x223e4;
+    out.accepted=true;
+    return out;
+}
+
 } // namespace eon

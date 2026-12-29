@@ -23271,4 +23271,8 @@ the RTS at $30304 and the Earth City action return at $223de. The bounded CPU pr
 `tools/verify_deuteros_amiga_shuttle_caller_return.py` checks this stack
 return using supplied $302fe and $223de return addresses. The native
 projection checks the action caller and the intervening code. Subsequent
-mode dispatch and input remain unverified.
+mode dispatch selects $20b60 for mode 2. The bounded CPU probe checks
+the unchanged-cache return to $223e4 and the changed-cache entry at
+$20ae2, including detail $13. For the admitted Earth value, the host
+projects the $ac prefix and Earth label and stops at $20b18. The detail
+stream and subsequent input remain unverified.
