@@ -471,7 +471,9 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
         && read(sequence.game_segment, 0xda13) == 0 && read(sequence.game_segment, 0xda1e) == 0
         && read(sequence.game_segment, 0x75ac) == 0x6e
         && read(sequence.game_segment, 0x75ad) == 0xb8;
-    const bool target_map_selector = sequence.cx == 0x7f75
+    const bool target_map_selector = (sequence.cx == 0x7f75 || (sequence.cx == 0x7384
+            && read(sequence.game_segment, 0x75aa) == 0x84
+            && read(sequence.game_segment, 0x75ab) == 0x73))
         && read(sequence.game_segment, 0x0121) == 0 && policy && *policy == 1
         && read(sequence.game_segment, 0xd0c7) == 2 && read(sequence.game_segment, 0xd0c8) == 0;
     const bool reset_video_selector = sequence.status_action_video && sequence.cx == 0x7f75
@@ -809,7 +811,8 @@ MillenniumDosPostGxSequenceResult prepare_millennium_dos_status_video_request(
     // is zero, so $d117 skips the second selector call for any policy.
     const bool target_map_return = sequence.map_navigation && saved_lo == 2 && saved_hi == 0
         && sound_policy && *sound_policy < 3 && video_enabled && !*video_enabled
-        && (sequence.cx == 0x7f75 || sequence.cx == 0xb886 || sequence.cx == 0xb88a);
+        && (sequence.cx == 0x7f75 || sequence.cx == 0xb886 || sequence.cx == 0xb88a
+            || (sequence.cx == 0x7384 && read(0x75aa) == 0x84 && read(0x75ab) == 0x73));
     const bool energy_skip = saved_energy && sound_policy && *sound_policy < 3
         && sequence.cx == 0x834e;
     const bool completed_skip = saved_lo == 6 && saved_hi == 1 && sound_policy
@@ -2031,7 +2034,7 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_map_local_navigation(
         store(0xda06, 2); store(0xda09, 1);
         out.ax = 2; out.next_instruction = 0x7948; out.next_target = 0;
     } else if (sequence.next_instruction == 0x76e8 && sequence.next_target == 0x7384
-        && sequence.cx == 0x7384 && !sequence.status_action_video && !sequence.map_navigation) {
+        && sequence.cx == 0x7384 && !sequence.status_action_video) {
         // F10 can run on the global map or unwind the two F8 levels.
         const auto group = read(0xda06), redraw = read(0xda09);
         const bool direct = group && *group < 2 && redraw && *redraw <= 1;
@@ -4629,6 +4632,17 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_action(
         && byte(0x75aa) == 0x39 && byte(0x75ab) == 0x73
         && byte(0x75a6) == 0x95 && byte(0x75a7) == 0x5b && byte(0x75a8) == 2
         && byte(0x07e6) == 8 && byte(0x07e7) == 0 && byte(0x07e8) == 0xbc && byte(0x07e9) == 0;
+    // F10 can redraw the global panel and change the dispatch index while
+    // the original $76cf caller is still on the stack.
+    const bool f10_global_return = sequence.map_navigation && !sequence.map_function_ten
+        && sequence.cx == 7 && *index == 7 && byte(0x75aa) == 0x84 && byte(0x75ab) == 0x73
+        && byte(0x07e6) == 8 && byte(0x07e7) == 0 && byte(0x07e8) == 0xbc && byte(0x07e9) == 0;
+    if (f10_global_return) {
+        for (const auto& [start, count] : {std::pair{0x7384U, 0x48U}, {0x76cfU, 0x21U},
+                 {0x7610U, 0x0aU}, {0xd3d5U, 6U}})
+            for (unsigned i = 0; i < count; ++i)
+                if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return result;
+    }
     if (f9_return) {
         for (const auto& [start, count] : {std::pair{0x7339U, 0x48U}, {0x737eU, 6U},
                  {0x73ccU, 0x20U}, {0xd3d5U, 6U}})
@@ -4650,7 +4664,7 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_action(
             for (unsigned i = 0; i < count; ++i)
                 if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return result;
     }
-    if (right_reset_return || f9_return ? false : f4_return ? (byte(entry) != 0x77 || byte(entry + 1U) != 0xba)
+    if (right_reset_return || f9_return || f10_global_return ? false : f4_return ? (byte(entry) != 0x77 || byte(entry + 1U) != 0xba)
         : research_return ? (byte(entry) != 0xce || byte(entry + 1U) != 0x9e)
         : !command_queue_return && (byte(entry) != 0x10 || byte(entry + 1U) != 0x76)) return result;
     if (sequence.map_planet_panel && (byte(0x75a9) != 0 || byte(0x75aa) != 0x3c

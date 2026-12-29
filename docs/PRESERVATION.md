@@ -23218,3 +23218,10 @@ The bounded CPU check in
 `tools/verify_millennium_dos_target_map_reset.py` exercises both video
 states and sound policies 1 and 3. It stubs the video and sound interrupt
 services and checks the preserved selector and call order.
+
+The same MCGA live test now selects Time after the target reset,
+delivers an owned INT $1c tick at the waiting boundary and verifies
+return to map input. The $7384 handler can redraw the global panel
+before the saved $76cf caller returns through $76ef. The return
+checks the global bounds and the source-bound dispatch code.
+Arrival and subsequent target effects remain unverified.

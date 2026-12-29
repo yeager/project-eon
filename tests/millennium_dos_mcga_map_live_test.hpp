@@ -901,6 +901,51 @@ static void check_millennium_dos_mcga_map_live(
                                                                     +" selector="+std::to_string(word(0xd0c7).value_or(65536))
                                                                     +" cursor="+std::to_string(bytes[0x07d8].value_or(256)));
                                                             }
+                                                            refresh();
+                                                            std::optional<MillenniumDosMouseState> time;
+                                                            unsigned time_action=0;
+                                                            for(unsigned y=8;y<188 && !time;++y) for(unsigned x=0;x<80 && !time;++x) {
+                                                                if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                                                                    || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                                                                const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
+                                                                if(hit!=rects.end() && word(*hit+6)==0x7384) {
+                                                                    time=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
+                                                                    time_action=bytes[*hit+4].value_or(0);
+                                                                }
+                                                            }
+                                                            if(!time) throw std::runtime_error("Time unavailable after target reset");
+                                                            hover(*time,time_action);
+                                                            const auto generation=runtime.active_runtime_generation();
+                                                            assert(runtime.initialize_millennium_dos_int1c_bios(generation,0).accepted);
+                                                            time->buttons=1; runtime.set_millennium_dos_mouse_state(*time);
+                                                            bool time_entered=false, ticked=false, time_returned=false;
+                                                            std::uint64_t delivery=0;
+                                                            for(unsigned i=0;i<8192 && !time_returned;++i) {
+                                                                drive();
+                                                                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                if(!c || !c->post_gx_sequence) continue;
+                                                                const auto& q=*c->post_gx_sequence;
+                                                                time_entered |= q.map_function_ten && q.next_instruction==0x73cc;
+                                                                if(q.map_function_ten && q.next_instruction==0x73cc && q.next_target==0x7bcb) {
+                                                                    const auto tick=runtime.deliver_millennium_dos_int1c(generation,++delivery);
+                                                                    if(!tick.accepted) throw std::runtime_error(tick.error);
+                                                                    ticked=true; time->buttons=0; runtime.set_millennium_dos_mouse_state(*time);
+                                                                }
+                                                                time_returned=time_entered && !q.map_function_ten && q.next_instruction==0x760f;
+                                                            }
+                                                            if(!ticked || !time_returned) {
+                                                                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                const auto q=c && c->post_gx_sequence ? &*c->post_gx_sequence : nullptr;
+                                                                refresh();
+                                                                throw std::runtime_error("Time after target reset entered="+std::to_string(time_entered)
+                                                                    +" ticked="+std::to_string(ticked)+" ip="+std::to_string(q?q->next_instruction:0)
+                                                                    +" target="+std::to_string(q?q->next_target:0)+" cx="+std::to_string(q?q->cx:0)
+                                                                    +" selector="+std::to_string(word(0xd0c7).value_or(65536))
+                                                                    +" index="+std::to_string(bytes[0xda1e].value_or(256))
+                                                                    +" action="+std::to_string(word(0x75aa).value_or(65536))
+                                                                    +" bounds="+std::to_string(word(0x07e6).value_or(0))
+                                                                    +"/"+std::to_string(word(0x07e8).value_or(0)));
+                                                            }
                                                         }
                                                         return;
                                                     }
