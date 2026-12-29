@@ -602,7 +602,9 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         send(Kind::mouse_button_down, 24, 128);
         const auto selected = heap_deuteros_amiga_checkpoint(host);
         if (!selected || !selected->native_earth_city_click
-            || (selected->native_earth_city_click->dispatch.stop_before_address != 0x30694
+            || (selected->native_earth_city_click->dispatch.stop_before_address != 0x306be
+                && selected->native_earth_city_click->dispatch.stop_before_address != 0x306b8
+                && selected->native_earth_city_click->dispatch.stop_before_address != 0x30694
                 && selected->native_earth_city_click->dispatch.stop_before_address != 0x3027a)
             || (word_at(0x1a378) & 0xffU) != 1
             || !selected->native_graphics_compatibility
@@ -626,6 +628,36 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                 return text.utf8 == "Jorden";
             }))
             throw std::runtime_error("Deuteros shuttle Earth localization is unavailable");
+        // The new shuttle's owned fuel byte is zero. Its numeric field
+        // begins immediately after the source stream's second position.
+        if (selected->native_earth_city_click->dispatch.stop_before_address == 0x306be) {
+            const auto fuel = word_at(0x1a37c) >> 8U;
+            if (fuel != 0 || word_at(0x1f96c) != 0x0001 || word_at(0x1f96e) != 0xf95c)
+                throw std::runtime_error("Deuteros shuttle fuel value lacks its selected colour");
+            const unsigned start = 9U * 160U + ((word_at(0x1c5da) == 0x0d22) ? 11U :
+                (word_at(0x1c5da) == 0x0d0c) ? 8U : 7U);
+            // Check the digit's planar pixels in the actual published frame.
+            const auto snapshot = host.native_runtime_memory_checkpoint();
+            if (!snapshot) throw std::runtime_error("Deuteros shuttle fuel memory unavailable");
+            const auto byte_at = [&](unsigned at) {
+                const NativeRuntimeLocation location{NativeRuntimeAddressSpace::linear, std::nullopt, at};
+                const auto& cells = snapshot->initialized_bytes;
+                const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                    [](const auto& cell, const auto& key) { return cell.location < key; });
+                if (found == cells.end() || found->location != location)
+                    throw std::runtime_error("Deuteros shuttle fuel digit is unowned");
+                return found->value;
+            };
+            const unsigned digit = start + 2U;
+            for (unsigned y = 0; y < 8; ++y) for (unsigned bit = 0; bit < 8; ++bit) {
+                unsigned index = 0;
+                for (unsigned plane = 0; plane < 4; ++plane)
+                    index |= ((byte_at(display + digit + y * 40U + plane * 0x1f40U) >> (7U-bit)) & 1U) << plane;
+                const auto pixel = (9U * 8U + y) * 320U + digit * 8U + bit;
+                if (!localized->valid_pixels[pixel] || localized->color_indices[pixel] != index)
+                    throw std::runtime_error("Deuteros shuttle fuel digit is not published");
+            }
+        }
         return;
     }
     if (std::getenv("EON_TEST_EARTH_SHUTTLE_ACTION")) {

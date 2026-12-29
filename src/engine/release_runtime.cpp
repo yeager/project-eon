@@ -38171,6 +38171,13 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
                     deuteros_amiga_shuttle_fuel_text_->source_size == 9 ? 13 :
                     deuteros_amiga_shuttle_fuel_text_->text_key == "deuteros.amiga.shuttle-view.fuel-french" ? 11 : 10, 8))
                 return std::nullopt;
+            if (deuteros_amiga_shuttle_fuel_text_
+                && deuteros_amiga_shuttle_fuel_text_->stop_before == 0x306be
+                && !copy_rectangle(deuteros_amiga_shuttle_fuel_text_->position
+                    + (deuteros_amiga_shuttle_fuel_text_->source_size == 9 ? 4U :
+                        deuteros_amiga_shuttle_fuel_text_->text_key == "deuteros.amiga.shuttle-view.fuel-french" ? 1U : 0U)
+                    + 5U, 3, 8))
+                return std::nullopt;
             if (deuteros_amiga_shuttle_craft_rendered_
                 && !copy_rectangle(graphics.display_base + 0x142U, 13, 8)) return std::nullopt;
             if (deuteros_amiga_shuttle_craft_rendered_

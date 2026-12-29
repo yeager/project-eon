@@ -22930,6 +22930,13 @@ Their $c9 stream hashes are
 6f19b85ec3855ec3cb6c2a423cf06726756728bf456e3ecb8efee6f653cd608d
 and d1f7116c9ec95d14880b733f63423a94ee1e95cbeff5cca5c2848408a097e369.
 The indexed, ground and Fuel paths use the selected table words.
+
+Below the Fuel limit the source continues at $306ac, selects colour $e,
+and calls the three-position right-aligned decimal printer at $1fe7a.
+The bounded native path publishes the numeric rectangle and stops at $306be
+before the caller restores its saved stream pointer. Values at or above 50
+retain the separate $306b8 boundary. The source verifier checks all 256
+byte values, and the live host test checks the published digit pixels.
 # Atari Production staffing and local progress
 
 The source Training plus handler at $1c4aa transfers one person per press

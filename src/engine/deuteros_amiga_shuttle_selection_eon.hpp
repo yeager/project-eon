@@ -16,6 +16,7 @@
 #include "engine/deuteros_amiga_shuttle_indexed_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_ground_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_fuel_value_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_name_eon.hpp"
 
 namespace eon {
@@ -169,6 +170,14 @@ struct DeuterosAmigaShuttleSelectionEon {
                             + "-" + std::to_string(button.host_event_count));
                     if (!out.fuel_text) return fail("Deuteros shuttle fuel is not owned");
                     stop = out.fuel_text->stop_before;
+                    if (stop == 0x306ac) {
+                        const auto value = advance_deuteros_shuttle_fuel_value_eon(next, address,
+                            *out.fuel_text, "deuteros-shuttle-fuel-value-" + std::to_string(button.generation)
+                                + "-" + std::to_string(button.host_event_count));
+                        if (!value) return fail("Deuteros shuttle fuel value is not owned");
+                        stop = value->stop_before;
+                        out.fuel_text->stop_before = stop;
+                    }
                 }
                 out.planet_text = planet;
             }

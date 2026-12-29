@@ -1,4 +1,5 @@
 #include "engine/deuteros_amiga_shuttle_fuel_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_fuel_value_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_overlay_eon.hpp"
 #include "data/amiga_adf.hpp"
 #include "data/zip_archive.hpp"
@@ -34,18 +35,20 @@ int main(int argc, char** argv) {
                 for(unsigned i=0;i<size;++i) add(at+i,(value>>(8*(size-1-i)))&255);
             };
             for (auto [at,n] : {std::pair{0x30694U,0x24U},{0x1f9f6U,0xaU},{0x1fa06U,0x6aU},
-                    {0x1fabcU,0x30U},{0x1fb00U,0x3aU},{0x1f9b8U,0x1aU},{0x1fc22U,0xe8U},{0x1f46eU,0x2f8U}})
+                    {0x1fabcU,0x30U},{0x1fb00U,0x3aU},{0x1f9b8U,0x1aU},{0x1fc22U,0xe8U},{0x1f46eU,0x2f8U},
+                    {0x1fe7aU,0x64U},{0x1fbe6U,8U},{0x306b8U,6U}})
                 for(unsigned i=0;i<n;++i) add(at+i,stage[at+i]);
             const auto source = disk.bytes(offset, selector==0xd22 ? 22 : selector==0xd0c ? 20 : 19);
             for(unsigned i=0;i<source.size();++i) add(stream+i,source[i]);
             put(0x19d30,0x1a376,4); put(0x1a378,1,2); put(0x1a37c,field,1); put(0x1a382,0,1);
             put(0x1c5da,selector,2); put(0x1c614,displacement,2);
             put(0x1c2c6,50,2); put(0x305ba,50,2);
+            put(0x1fe54,0,1);
             put(0x1f168,0x90000,4); put(0x1f974,0x90295,4);
             put(0x1f98c,1,1); put(0x1f98e,0,1); put(0x1f99c,0x1f46e,4);
             put(0x1f9a0,1,4); put(0x1f97c,0x1c482,4);
             put(0x1f96c,0x1f964,4); put(0x1f970,0x1f8ec,4);
-            for(unsigned i=0;i<8;++i) { add(0x1f964+i,15-i); add(0x1f94c+i,8-i); }
+            for(unsigned i=0;i<8;++i) { add(0x1f964+i,15-i); add(0x1f94c+i,8-i); add(0x1f95c+i,12-i); }
             for(unsigned i=0;i<0x7d00;++i) add(0x90000+i,0xa5);
             assert(memory.apply(seed).accepted);
             const eon::DeuterosShuttlePlanetTextEon name{0x30694,0,0,"",4,0x90290,5};
@@ -64,6 +67,27 @@ int main(int argc, char** argv) {
                     assert(read(memory,0x905a2+x+y*40+p*8000,1)==
                         ((0xa5 & static_cast<unsigned char>(~bits)) | ((7-2*p)&bits)));
                 }
+            const auto fuel_cursor = read(memory,0x1f974,4);
+            assert(fuel_cursor);
+            const auto prior = memory;
+            const auto before_value = memory.checksum();
+            const auto value = eon::advance_deuteros_shuttle_fuel_value_eon(memory,0x1a376,*result,"fuel-value");
+            if (field >= 50) {
+                assert(!value && memory.checksum()==before_value);
+            } else {
+                assert(value && value->stop_before==0x306be && value->value==field && value->position==*fuel_cursor);
+                assert(read(memory,0x1f96c,4)==0x1f95c && read(memory,0x1fe54,1)==0);
+                assert(read(memory,0x1f974,4)==*fuel_cursor+3);
+                const std::array<unsigned,3> digits{' ', field<10 ? unsigned(' ') : unsigned('0'+field/10),
+                    unsigned('0'+field%10)};
+                for(unsigned x=0;x<3;++x) for(unsigned y=0;y<8;++y) for(unsigned p=0;p<4;++p) {
+                    const auto bits=stage[0x1f46e + (digits[x]-0x20)*8+y];
+                    const auto background = read(prior,*fuel_cursor+x+y*40+p*8000,1).value();
+                    const auto foreground = read(memory,0x1f95c+p*2+1,1).value();
+                    assert(read(memory,*fuel_cursor+x+y*40+p*8000,1)==
+                        ((background & static_cast<unsigned char>(~bits)) | (foreground & bits)));
+                }
+            }
             const auto defs=eon::game_text_definitions();
             const auto d=std::ranges::find(defs,result->text_key,&eon::GameTextDefinition::id);
             assert(d!=defs.end());
