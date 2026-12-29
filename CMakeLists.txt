@@ -1294,6 +1294,7 @@ if(BUILD_TESTING)
         tests/millennium_dos_secondary_special_mcga_test.cpp
         tests/millennium_dos_secondary_transition_test.cpp
         tests/millennium_dos_secondary_assignment_test.cpp
+        tests/millennium_dos_secondary_assignment_empty_status_test.cpp
         tests/millennium_dos_post_gx_changed_dispatch_test.cpp
         tests/millennium_dos_post_gx_changed_video_return_test.cpp
         tests/millennium_dos_post_gx_final_video_return_test.cpp

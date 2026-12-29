@@ -20203,6 +20203,15 @@ The focused assignment test covers the owned return and detached target.
 This models the shared panel continuation and does not establish a
 successful original-game playthrough.
 
+The empty second-slot branch at $801f/$8022 reaches $809a. The
+$809a/23-byte span at file $7f9a hashes to
+`084f0bb37c01d457828d48d204327b8e3797c0b0cca028129e3766afec771234`.
+With the owned project and progress both zero, the adapter writes the
+$1715 position and $0c colour and requests $05e9/$7c12, returning at
+$80b1. Its focused real-EXE test also rejects a detached target or
+nonempty slot. Subsequent numeric and cursor services remain separately
+owned.
+
 The DOS command stores the destination pointer minus $12cc at object
 offset $1c. The $b19c table at $5f9a contains pointers to 12-byte
 destination records. Their byte at +9 indexes the separate 28-byte
@@ -23335,6 +23344,18 @@ source check and the new-shuttle record conditions. The real-media record
 test covers all 16 indices, an alternate map entry, an odd pointer,
 an out-of-range index and modified code. It does not establish the
 behaviour of already launched shuttles.
+
+The Shuttle outer loop now follows the nonzero $1bf36 branch through
+the inline command at $405d0. Its 14-byte span (ADF $9b5d0) has
+SHA-256 `b8b86022e5ca4f48098f556d275e94754d4115eab4e542d676876c480c98d9f4`.
+The hash-checked $1f9a4 parser consumes the $16 position command and
+the $10/$11 colour selections through the zero terminator. With
+$1f98e clear, the position uses x=$1a and y=$04, yielding display
+offset $29a. The two colour pointers become $1f964 and $1f8ec.
+The host stops at $405de before the numeric service. The real-media
+test checks the resulting cells and rejects an unrelated return without
+mutation. This path does not render the subsequent numeric fields or
+establish the nonzero display state during ordinary play.
 
 The live MCGA target-order test follows the type-one probe until the
 $b328 removal path clears its allocation bit. This path can remove the

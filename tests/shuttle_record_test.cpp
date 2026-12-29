@@ -2,6 +2,7 @@
 #include "data/zip_archive.hpp"
 #include "engine/deuteros_amiga_shuttle_record_return_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_record_address_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_display_command_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_display_dispatch_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_display_stream_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_planet_text_eon.hpp"
@@ -17,6 +18,45 @@ int main(int argc, char** argv) {
     assert(image);
     eon::AmigaAdf disk(*image);
     auto stage=disk.bytes(0x6e000,0x6ca00);
+    {
+        eon::NativeRuntimeMemory command_memory;
+        eon::NativeRuntimeEffectBatch source{"command-source",true,{}};
+        auto put=[&](unsigned at,unsigned value) {
+            source.effects.push_back({source.effects.size()+1,
+                {eon::NativeRuntimeAddressSpace::linear,std::nullopt,at},
+                eon::MemoryTransferElementWidth::byte,eon::NativeRuntimeByteOrder::big_endian,value});
+        };
+        for(auto [at,size] : {std::pair{0x405d0U,14U},std::pair{0x1f9a4U,10U},
+                std::pair{0x1fa06U,0x24U},std::pair{0x1fa28U,0x18U},
+                std::pair{0x1fb00U,0x3aU},std::pair{0x1f9b8U,0x18U},std::pair{0x1f9d2U,0x1aU}})
+            for(unsigned i=0;i<size;++i) {
+                if (at==0x1fa28U && i<2) continue;
+                put(at+i,stage[at+i-0x13000]);
+            }
+        put(0x1bf36,1); put(0x1f98e,0);
+        for(unsigned i=0;i<4;++i) {
+            put(0x1f168+i,(0x50000U>>(24-8*i))&255U);
+            put(0x1f974+i,0); put(0x1f96c+i,0); put(0x1f970+i,0);
+        }
+        put(0x5029a,0);
+        assert(command_memory.apply(source).accepted);
+        eon::DeuterosShuttleInputReturnEon previous;
+        previous.accepted=true; previous.generation=1; previous.event_count=1; previous.stop_before=0x405d0;
+        auto rejected=command_memory;
+        const auto before=rejected.checksum();
+        previous.stop_before=0x40638;
+        assert(!eon::advance_deuteros_shuttle_display_command_eon(previous,rejected,"bad-command"));
+        assert(rejected.checksum()==before);
+        previous.stop_before=0x405d0;
+        const auto command=eon::advance_deuteros_shuttle_display_command_eon(previous,command_memory,"command");
+        assert(command && command->cursor==0x5029a && command->stop_before==0x405de);
+        assert((command_memory.read_linear_range(0x1f974,4)==
+            std::optional{std::vector<std::uint8_t>{0,5,2,0x9a}}));
+        assert((command_memory.read_linear_range(0x1f96c,4)==
+            std::optional{std::vector<std::uint8_t>{0,1,0xf9,0x64}}));
+        assert((command_memory.read_linear_range(0x1f970,4)==
+            std::optional{std::vector<std::uint8_t>{0,1,0xf8,0xec}}));
+    }
     {
         eon::NativeRuntimeMemory addresses;
         eon::NativeRuntimeEffectBatch source{"address-source",true,{}};

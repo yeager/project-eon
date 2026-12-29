@@ -35,6 +35,7 @@ prepare_millennium_dos_secondary_assignment_return(
     out.checkpoint.secondary_list_active = false;
     out.checkpoint.secondary_assignment_return_active = true;
     out.checkpoint.map_research_panel = true;
+    out.checkpoint.remaining = 0;
     out.checkpoint.next_instruction = 0x7fd0;
     out.checkpoint.next_target = 0x0bd7;
     out.accepted = true;
@@ -74,6 +75,7 @@ advance_millennium_dos_secondary_assignment_status(
     out.checkpoint.next_instruction = 0x7fd9;
     out.checkpoint.next_target = 0x4c89;
     out.checkpoint.ax = 7;
+    out.checkpoint.remaining = 0;
     out.accepted = true;
     out.error.clear();
     return out;

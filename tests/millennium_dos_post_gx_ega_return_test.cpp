@@ -151,6 +151,7 @@ void test_millennium_dos_secondary_special_mcga(std::span<const std::uint8_t> ga
     std::span<const std::uint8_t> sound);
 void test_millennium_dos_secondary_transition();
 void test_millennium_dos_secondary_assignment(std::span<const std::uint8_t> game);
+void test_millennium_dos_secondary_assignment_empty_status(std::span<const std::uint8_t> game);
 void test_millennium_dos_research_secondary_start(std::span<const std::uint8_t> game);
 void test_millennium_dos_research_secondary_rectangle(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> text);
@@ -321,6 +322,7 @@ int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::pat
     test_millennium_dos_secondary_special_rectangle(*game, *text_driver, *driver);
     test_millennium_dos_secondary_transition();
     test_millennium_dos_secondary_assignment(*game);
+    test_millennium_dos_secondary_assignment_empty_status(*game);
     test_millennium_dos_research_secondary_start(*game);
     test_millennium_dos_research_secondary_rectangle(*game, *text_driver);
     test_millennium_dos_research_secondary_geometry(*game);

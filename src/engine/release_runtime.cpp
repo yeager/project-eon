@@ -11,6 +11,7 @@
 #include "engine/deuteros_amiga_shuttle_cursor_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_return_label_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_outer_loop_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_display_command_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_reentry_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_reentry_click_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_text_overlay_eon.hpp"
@@ -107,6 +108,7 @@
 #include "engine/millennium_dos_secondary_assignment.hpp"
 #include "engine/millennium_dos_secondary_assignment_route.hpp"
 #include "engine/millennium_dos_secondary_assignment_return.hpp"
+#include "engine/millennium_dos_secondary_assignment_empty_status.hpp"
 #include "engine/millennium_dos_assignment_warning_presentation.hpp"
 #include "engine/millennium_dos_research_secondary_draw.hpp"
 #include "engine/millennium_dos_save_writer_projection.hpp"
@@ -14634,6 +14636,27 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             && process->post_gx_sequence->next_instruction == 0x809a
                             && !process->post_gx_sequence->next_target) {
                             const auto& sequence = *process->post_gx_sequence;
+                            if (!sequence.remaining) {
+                                if (!native_runtime_memory_ || !active_media_) {
+                                    result.error = "Empty status lacks owned state"; return result;
+                                }
+                                const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                                if (!game) { result.error = "Empty status lacks admitted game"; return result; }
+                                const auto call = advance_millennium_dos_secondary_assignment_empty_status(
+                                    *game, *native_runtime_memory_, sequence);
+                                if (!call.accepted) { result.error = "Empty status is detached"; return result; }
+                                auto memory = *native_runtime_memory_;
+                                const auto applied = memory.apply(call.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                auto next = sequence;
+                                next.next_instruction = call.return_instruction;
+                                next.next_target = call.target;
+                                next.ax = call.argument;
+                                try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                                catch (const std::exception& e) { result.error = e.what(); return result; }
+                                *native_runtime_memory_ = std::move(memory);
+                                result.boundary_reached = true; return result;
+                            }
                             if (!native_runtime_memory_ || !active_media_ || sequence.remaining != 90) {
                                 result.error = "Research status return lacks its owned animation"; return result;
                             }
@@ -30405,6 +30428,12 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             deuteros_amiga_shuttle_input_return_, input_device.checkpoint().host_event_count, memory);
         if (resumed.accepted && resumed.stop_before == 0x4057a)
             resumed = advance_shuttle_outer_loop_eon(resumed, memory);
+        if (resumed.accepted && resumed.stop_before == 0x405d0) {
+            const auto command=advance_deuteros_shuttle_display_command_eon(resumed,memory,
+                "deuteros-shuttle-display-command-"+std::to_string(resumed.generation)
+                    +"-"+std::to_string(resumed.event_count));
+            if (command) resumed.stop_before=command->stop_before;
+        }
         if (resumed.accepted) {
             deuteros_amiga_shuttle_input_return_ = resumed;
             deuteros_amiga_earth_city_click_->dispatch.stop_before_address = resumed.stop_before;
@@ -35813,6 +35842,12 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
                                 click.button.host_event_count, *native_runtime_memory_);
                             if (input.accepted && input.stop_before == 0x4057a)
                                 input = advance_shuttle_outer_loop_eon(input, *native_runtime_memory_);
+                            if (input.accepted && input.stop_before == 0x405d0) {
+                                const auto command=advance_deuteros_shuttle_display_command_eon(input,
+                                    *native_runtime_memory_, "deuteros-shuttle-display-command-"
+                                        +std::to_string(input.generation)+"-"+std::to_string(input.event_count));
+                                if (command) input.stop_before=command->stop_before;
+                            }
                             if (!input.accepted) {
                                 result.error = "Deuteros Shuttle input return is unowned";
                                 return result;

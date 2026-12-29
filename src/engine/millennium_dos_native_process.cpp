@@ -3284,6 +3284,9 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         const bool debit_status_position = prior.next_instruction == 0x809a && !prior.next_target
             && !prior.ax && prior.remaining == 90 && checkpoint.next_instruction == 0x80b1
             && checkpoint.next_target == 0x05e9 && checkpoint.ax == 0x7c12;
+        const bool empty_status_position = prior.next_instruction == 0x809a && !prior.next_target
+            && !prior.ax && !prior.remaining && checkpoint.next_instruction == 0x80b1
+            && checkpoint.next_target == 0x05e9 && checkpoint.ax == 0x7c12;
         const bool empty_position = prior.next_instruction == 0x80b1 && prior.next_target == 0x05e9 && prior.ax == 0x7c12
             && checkpoint.next_instruction == 0x80b5 && checkpoint.next_target == 0x06f6
             && (checkpoint.ax == 0 || checkpoint.ax == 10);
@@ -3316,7 +3319,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         const bool idle_cursor = prior.next_instruction == 0x810b && prior.next_target == 0x5a9c && prior.ax == 0
             && checkpoint.next_instruction == 0x8142 && checkpoint.next_target == 0x0b76 && checkpoint.ax == 3;
         if (prepare || retrace || sound || cursor || outline || position || text_setup || empty_text || project_text || active_project_text
-            || screen || position_label || requirements || requirements_return || debit_status_position || empty_position
+            || screen || position_label || requirements || requirements_return || debit_status_position || empty_status_position || empty_position
             || show || wait || held || number_position || number || status || status_color || cursor_wait
             || idle || idle_return || idle_cursor) {
             post_gx_sequence_ = checkpoint; return;
