@@ -1767,6 +1767,7 @@ int test_deuteros_amiga_research_reentry(const std::filesystem::path& root);
 int test_deuteros_amiga_production_order(const std::filesystem::path& root);
 int test_deuteros_amiga_production_interrupt(const std::filesystem::path& root);
 int test_deuteros_amiga_second_queue_local(const std::filesystem::path& root);
+int test_deuteros_amiga_continuous(const std::filesystem::path& root);
 int test_deuteros_amiga_research_project_completion(const std::filesystem::path& root);
 int test_deuteros_amiga_research_project_skill(const std::filesystem::path& root);
 int test_deuteros_amiga_research_project_special(const std::filesystem::path& root);
@@ -2228,6 +2229,8 @@ int main(int argc, char** argv) {
         return test_deuteros_amiga_production_interrupt(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-second-queue")
         return test_deuteros_amiga_second_queue_local(argv[2]);
+    if (argc == 3 && std::string_view(argv[1]) == "--deuteros-amiga-continuous")
+        return test_deuteros_amiga_continuous(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-research-project-completion")
         return test_deuteros_amiga_research_project_completion(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--deuteros-research-project-skill")

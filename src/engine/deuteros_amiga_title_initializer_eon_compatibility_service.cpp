@@ -342,6 +342,74 @@ advance_first_command_candidate(
             MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian,
             (*outer_word)[index]});
     }
+    if (!english) {
+        // The selected title workspace contains the packed Earth entry
+        // at offset $2558. Preserve it in the detached branch before the
+        // source buffer is reused, just as for the selected streams below.
+        const auto earth = active_memory.read_linear_range(0x1e9daU, 4);
+        const auto old_earth = eon_branch_memory.read_linear_range(0x1e9da, 4);
+        constexpr auto default_earth_hash = "bd4971c53e6d56e2f85e7147bb6d02360c0b018d6862a6e46c2c787ba273c0d5";
+        const auto selected_earth_hash = french
+            ? "b24bec2147aa0f14b4d0b6f4f10072f5051e84e9425c51f1dc07aed094e79fd0"
+            : "77e283c1c169fccaa266bb776f02f20f277782330ed2ed01d290b521c071b7be";
+        if (!earth || to_hex(sha256(*earth)) != selected_earth_hash || !old_earth
+            || (to_hex(sha256(*old_earth)) != default_earth_hash
+                && to_hex(sha256(*old_earth)) != selected_earth_hash))
+            throw std::runtime_error("Deuteros selected packed Earth source is not owned");
+        for (std::size_t index = 0; index < earth->size(); ++index)
+            stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1e9daU + index},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*earth)[index]});
+        // $1fbce($c9) uses the selected workspace's signed table word.
+        // Preserve only that word and its bounded stream before reuse of the
+        // read buffer. This is Eon-owned transfer from the admitted copy.
+        // The selected copy remains resident after the disk read buffer is reused.
+        const auto source_base = 0x1c482U;
+        const auto table = active_memory.read_linear_range(source_base + 0x192U, 2);
+        const auto stream = active_memory.read_linear_range(
+            source_base + (french ? 0xfe6U : 0x1037U), french ? 20U : 22U);
+        const auto indexed = active_memory.read_linear_range(source_base + (french ? 0xfd4U : 0x1025U), 8);
+        const auto ground_table = active_memory.read_linear_range(source_base + 0x1a0U, 2);
+        const auto ground = active_memory.read_linear_range(source_base + (french ? 0x10e3U : 0x1131U), 15);
+        const auto old_table = eon_branch_memory.read_linear_range(0x1c614, 2);
+        if (!table || read_be16(*table, 0) != (french ? 0xfd4U : 0x1025U))
+            throw std::runtime_error("Deuteros selected shuttle index word is not owned");
+        if (!indexed || to_hex(sha256(*indexed)) != "22246318966600a6643e399e492919d38947303d65b057c47492085db5dcc06d")
+            throw std::runtime_error("Deuteros selected shuttle indexed stream is not owned");
+        if (!ground_table || read_be16(*ground_table, 0) != (french ? 0x10e3U : 0x1131U))
+            throw std::runtime_error("Deuteros selected shuttle ground index is not owned");
+        if (!ground || to_hex(sha256(*ground)) != (french
+                ? "f2132c69e06525f2ae8a5000b9011d406242a5a1eca10373666f3fa1a9aa35fa"
+                : "6a97f16c8b00523e0183c207e111b08374462a6d8e3bb20021bde30b8f299fc6"))
+            throw std::runtime_error("Deuteros selected shuttle ground stream is not owned");
+        if (!stream || to_hex(sha256(*stream)) != (french
+                ? "6f19b85ec3855ec3cb6c2a423cf06726756728bf456e3ecb8efee6f653cd608d"
+                : "d1f7116c9ec95d14880b733f63423a94ee1e95cbeff5cca5c2848408a097e369"))
+            throw std::runtime_error("Deuteros selected shuttle fuel stream is not owned");
+        if (!old_table || (read_be16(*old_table, 0) != 0xee8U
+                && read_be16(*old_table, 0) != (french ? 0xfd4U : 0x1025U)))
+            throw std::runtime_error("Deuteros destination shuttle index is not owned");
+        for (std::size_t i = 0; i < table->size(); ++i)
+            stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1c614U + i},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*table)[i]});
+        for (std::size_t i = 0; i < ground_table->size(); ++i)
+            stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::linear, std::nullopt, 0x1c622U + i},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*ground_table)[i]});
+        for (std::size_t i = 0; i < indexed->size(); ++i)
+            stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::linear, std::nullopt, (french ? 0x1d456U : 0x1d4a7U) + i},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*indexed)[i]});
+        for (std::size_t i = 0; i < ground->size(); ++i)
+            stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::linear, std::nullopt, (french ? 0x1d565U : 0x1d5b3U) + i},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*ground)[i]});
+        for (std::size_t i = 0; i < stream->size(); ++i)
+            stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::linear, std::nullopt, (french ? 0x1d468U : 0x1d4b9U) + i},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*stream)[i]});
+    }
     if (!english && !french) {
         // The selected German title copy supplies the packed Moon entry
         // beside Earth. Preserve its bounded destination before the read

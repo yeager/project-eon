@@ -10,7 +10,12 @@ namespace eon {
     NativeRuntimeMemory& memory, std::uint32_t record, const std::string& identity) {
     using namespace deuteros_action_button_detail;
     using W = MemoryTransferElementWidth;
+    const auto language = read(memory, 0x1c5da, 2);
+    const bool en = language == 0x0c33, fr = language == 0x0d0c, de = language == 0x0d22;
+    const auto stream = en ? 0x1d46bU : fr ? 0x1d565U : 0x1d5b3U;
+    const auto displacement = en ? 0xfe9U : fr ? 0x10e3U : 0x1131U;
     if (identity.empty() || record < 0x1a376 || record >= 0x1a376 + 16 * 0x18
+        || !(en || fr || de) || read(memory, 0x1c622, 2) != displacement
         || (record - 0x1a376) % 0x18 || read(memory, 0x19d30, 4) != record
         || read(memory, record + 2, 2) != 1 || read(memory, 0x1f97c, 4) != 0x1c482
         || read(memory, 0x1f98c, 1) != 1 || read(memory, 0x1f98e, 1) != 0
@@ -23,13 +28,14 @@ namespace eon {
         || !memory.read_linear_range(*display, 0x7d00)) return false;
     for (const auto& [at, size, hash] : {
         std::tuple<std::uint32_t, std::size_t, std::string_view>{0x3064c, 0x24, "230036b05d763773035147fd86563d4aa6765d6fd7c09d3422dba5a01c4836b1"},
-        {0x1c622, 2, "f8138cc06eeaf6dd63b3bd80f58cff979651a5d10973363ca563407fec0fcfd5"},
-        {0x1d46b, 15, "6e337e1050d67d5fa4d70ead3d0c4e425374e6d3ffb916c04fb82a19811e79ab"},
+        {stream, 15, en ? "6e337e1050d67d5fa4d70ead3d0c4e425374e6d3ffb916c04fb82a19811e79ab"
+            : fr ? "f2132c69e06525f2ae8a5000b9011d406242a5a1eca10373666f3fa1a9aa35fa"
+                 : "6a97f16c8b00523e0183c207e111b08374462a6d8e3bb20021bde30b8f299fc6"},
         {0x1fbce, 0x18, "2e3e72a406b9cc938d7429a29c7bdd70ab89e0683a6898df77226306d83269c9"},
         {0x1fc22, 0xe8, "462ee99cb31e7973684e15bb0df26b6858f98384b888ca30671fb3928706c548"},
         {0x1f46e, 0x2f8, "78a226e56981c1853a2acab20513aa32966e5e45ec86fde0df8818fd99439438"}})
         if (!matches(memory, at, size, hash)) return false;
-    const auto name = memory.read_linear_range(0x1d46b, 15);
+    const auto name = memory.read_linear_range(stream, 15);
     const auto font = memory.read_linear_range(0x1f46e, 0x2f8);
     const auto fg = memory.read_linear_range(0x1f964, 8);
     if (!name || !font || !fg || (*name)[14] != 0) return false;

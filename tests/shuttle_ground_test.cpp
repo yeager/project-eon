@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
     auto image = zip.extract_asset_by_sha256("6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38");
     assert(image);
     eon::AmigaAdf disk(*image);
-    const auto stage = disk.bytes(0x6e000, 0x6ca00);
+    const auto stage = disk.bytes(0x5b000, 0x7d000);
     eon::NativeRuntimeMemory memory;
     eon::NativeRuntimeEffectBatch seed{"seed",true,{}};
     const auto add = [&](unsigned at, unsigned value) {
@@ -21,13 +21,16 @@ int main(int argc, char** argv) {
             {eon::NativeRuntimeAddressSpace::linear,std::nullopt,at},
             eon::MemoryTransferElementWidth::byte,eon::NativeRuntimeByteOrder::big_endian,value});
     };
-    for (auto [addr,len] : {std::pair{0x3064cU,0x24U},{0x1c622U,2U},{0x1d46bU,15U},
+    for (auto [addr,len] : {std::pair{0x3064cU,0x24U},
             {0x1fbceU,0x18U},{0x1fc22U,0xe8U},{0x1f46eU,0x2f8U}})
-        for(unsigned i=0;i<len;++i) add(addr+i,stage[addr+i-0x13000]);
+        for(unsigned i=0;i<len;++i) add(addr+i,stage[addr+i]);
     const auto put = [&](unsigned at,unsigned value,unsigned size) {
         for(unsigned i=0;i<size;++i) add(at+i,(value>>(8*(size-1-i)))&255);
     };
     put(0x19d30,0x1a376,4); put(0x1a376,1,4);
+    put(0x1c5da,0xc33,2);
+    put(0x1c622,0xfe9,2);
+    for(unsigned i=0;i<15;++i) add(0x1d46b+i,stage[0x1d46b+i]);
     put(0x1f97c,0x1c482,4); put(0x1f168,0x90000,4);
     put(0x1f98c,1,1); put(0x1f98e,0,1); put(0x1f99c,0x1f46e,4);
     put(0x1f9a0,1,4); put(0x1f96c,0x1f964,4); put(0x1f970,0x1f8ec,4);
@@ -42,7 +45,7 @@ int main(int argc, char** argv) {
     using eon::deuteros_action_button_detail::read;
     assert(read(memory,0x1f974,4)==0x90290 && read(memory,0x1f98c,1)==1);
     for(unsigned x=0;x<14;++x) for(unsigned y=0;y<8;++y) for(unsigned p=0;p<4;++p) {
-        const auto bits=stage[0x1f46e - 0x13000+(stage[0x1d46b - 0x13000+x]-0x20)*8+y];
+        const auto bits=stage[0x1f46e + (stage[0x1d46b+x]-0x20)*8+y];
         assert(read(memory,0x90282+x+y*40+p*8000,1)==(static_cast<unsigned char>(15-(2*p+1))&bits));
     }
     const auto defs=eon::game_text_definitions();

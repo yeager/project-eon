@@ -11,10 +11,14 @@ namespace eon {
     DeuterosAmigaTitlePlanarSurfaceSnapshot& surface, std::uint64_t generation,
     std::uint64_t expected_generation, std::span<const AdmittedGameText> admitted,
     std::string_view language, const Translator& translator, RgbColor background,
-    std::uint32_t foreground) {
+    std::uint32_t foreground, std::uint32_t source_language = 0x0c33) {
     if (!generation || generation != expected_generation) return false;
-    const auto token = std::ranges::find(admitted, "deuteros.amiga.shuttle-view.ground", &AdmittedGameText::id);
-    if (token == admitted.end() || token->source_offset != 0x7846b || token->source_size != 14
+    const auto key = source_language == 0x0c33 ? "deuteros.amiga.shuttle-view.ground"
+        : source_language == 0x0d0c ? "deuteros.amiga.shuttle-view.ground-french"
+        : source_language == 0x0d22 ? "deuteros.amiga.shuttle-view.ground-german" : "";
+    const auto offset = source_language == 0x0c33 ? 0x7846bU : source_language == 0x0d0c ? 0x144e3U : 0x16db1U;
+    const auto token = std::ranges::find(admitted, key, &AdmittedGameText::id);
+    if (token == admitted.end() || token->source_offset != offset || token->source_size != 14
         || token->canonical_english != "In Ground Bay") return false;
     LocalizedGameText localized;
     try { localized = localize_admitted_game_text(Game::deuteros, Platform::amiga, *token, language, translator); }

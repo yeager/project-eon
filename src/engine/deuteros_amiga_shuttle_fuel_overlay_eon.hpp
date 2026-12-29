@@ -20,7 +20,8 @@ namespace eon {
     LocalizedGameText localized;
     try { localized = localize_admitted_game_text(Game::deuteros, Platform::amiga, *token, language, translator); }
     catch (const std::runtime_error&) { return false; }
-    const unsigned x = 16, y = 9, width = label.source_size * 8U;
+    const unsigned x = 16, y = 9, width = (label.source_size == 9 ? 9U :
+        label.text_key == "deuteros.amiga.shuttle-view.fuel-french" ? 6U : 5U) * 8U;
     if ((label.source_size != 5 && label.source_size != 9)
         || surface.valid_pixels.size() != 320U * 200U
         || surface.color_indices.size() != 320U * 200U || surface.rgba.size() != 320U * 200U * 4U

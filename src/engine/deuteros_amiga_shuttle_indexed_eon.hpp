@@ -10,12 +10,17 @@ namespace eon {
     NativeRuntimeMemory& memory, std::uint32_t record, const std::string& identity) {
     using namespace deuteros_action_button_detail;
     using W = MemoryTransferElementWidth;
+    const auto language = read(memory, 0x1c5da, 2);
+    const auto stream = language == 0x0c33 ? 0x1d36aU
+        : language == 0x0d0c ? 0x1d456U : language == 0x0d22 ? 0x1d4a7U : 0U;
+    const auto displacement = language == 0x0c33 ? 0xee8U
+        : language == 0x0d0c ? 0xfd4U : 0x1025U;
     if (identity.empty() || record < 0x1a376 || record >= 0x1a376 + 16 * 0x18
         || (record - 0x1a376) % 0x18 || read(memory, 0x19d30, 4) != record
         || read(memory, record + 2, 2) != 1 || read(memory, record + 0xf, 1) != 0
         || read(memory, 0x1f97c, 4) != 0x1c482 || read(memory, 0x1f98e, 1) != 0
         || read(memory, 0x1f98c, 1) != 0 || read(memory, 0x1f99c, 4) != 0x1f46e
-        || read(memory, 0x1f9a0, 4) != 1) return false;
+        || read(memory, 0x1f9a0, 4) != 1 || !stream) return false;
     const auto display = read(memory, 0x1f168, 4);
     if (!display || *display < 0x70000 || *display > 0x1000000U - 0x7d00U
         || !memory.read_linear_range(*display, 0x7d00)
@@ -24,13 +29,13 @@ namespace eon {
     for (const auto& [at, size, hash] : {
         std::tuple<std::uint32_t, std::size_t, std::string_view>{0x305d8, 0x44, "bc21de90de82ff17553c20162f057ebccc1647d9c9d10f6bfe5b960e32076e72"},
         {0x1fbce, 0x18, "2e3e72a406b9cc938d7429a29c7bdd70ab89e0683a6898df77226306d83269c9"},
-        {0x1c614, 2, "618a9439f5d9a009692949080715c38f0ab9dcb31aad67527e5f32430efbeb26"},
-        {0x1d36a, 8, "22246318966600a6643e399e492919d38947303d65b057c47492085db5dcc06d"},
+        {stream, 8, "22246318966600a6643e399e492919d38947303d65b057c47492085db5dcc06d"},
         {0x1f9b8, 0x1a, "d15a4fe158160fd3aee3a439755fa108a403d09bd0d92c72ce0fea3505c1f3e5"},
         {0x1f9d2, 0x1a, "f488d16abd19300d49deeb62d7d4227c0bdbb1b0d40b7bc305383414f1d195d3"},
         {0x1fa00, 0x40, "d059ef11b33642b1552eea10313a2d80200339498892d9d90cfdaf0822cf998e"},
         {0x1fb00, 0x3a, "617e05e145ee984b224a3e2c58bcc7dfaa0cf66b91dfff98ecda2d7aca94a660"}})
         if (!matches(memory, at, size, hash)) return false;
+    if (read(memory, 0x1c614, 2) != displacement) return false;
     const auto font = memory.read_linear_range(0x1f46e, 0x2f8);
     const auto fg = memory.read_linear_range(0x1f94c, 8);
     const auto bg = memory.read_linear_range(0x1f8ec, 8);

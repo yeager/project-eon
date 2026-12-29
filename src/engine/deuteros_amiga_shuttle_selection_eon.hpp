@@ -161,8 +161,7 @@ struct DeuterosAmigaShuttleSelectionEon {
                         + "-" + std::to_string(button.host_event_count));
                 if (!out.name_text) return fail("Deuteros shuttle name is not owned");
                 stop = out.name_text->stop_before;
-                // The indexed helper currently retains the resident English
-                // table. Preserve the prior boundary for other selections.
+                // Continue only for a recognized selected language.
                 if (const auto language = read(next, 0x1c5da, 2);
                     language && deuteros_shuttle_fuel_admitted_language(*language)) {
                     out.fuel_text = advance_deuteros_shuttle_fuel_eon(next, address, *out.name_text,

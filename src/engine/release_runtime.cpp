@@ -36886,6 +36886,7 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
         const auto colors = deuteros_amiga_->title_stage_session()->graphics_setup_palette_evidence();
         const auto color = deuteros_title_text_color(*bg, *fg, std::span<const RgbColor, 16>(colors.data(), 16));
         const auto fuel_fg = native_runtime_memory_->read_linear_range(0x1f94c, 8);
+        const auto shuttle_language = native_runtime_memory_->read_linear_range(0x1c5da, 2);
         const auto fuel_color = fuel_fg ? deuteros_title_text_color(*bg, *fuel_fg,
             std::span<const RgbColor, 16>(colors.data(), 16)) : std::nullopt;
         if (!color || !localize_shuttle_planet_overlay_eon(*surface, *deuteros_amiga_shuttle_planet_text_,
@@ -36896,7 +36897,8 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
                 colors[0], *color))
             || (deuteros_amiga_shuttle_craft_rendered_ && !localize_shuttle_ground_overlay_eon(*surface,
                 deuteros_amiga_shuttle_planet_generation_, active_runtime_generation_,
-                deuteros_amiga_->admitted_game_text(), language, translator, colors[0], *color))
+                deuteros_amiga_->admitted_game_text(), language, translator, colors[0], *color,
+                shuttle_language ? (unsigned((*shuttle_language)[0]) << 8U) | (*shuttle_language)[1] : 0U))
             || (deuteros_amiga_shuttle_name_text_ && !localize_shuttle_planet_overlay_eon(*surface,
                 *deuteros_amiga_shuttle_name_text_, deuteros_amiga_shuttle_planet_generation_,
                 active_runtime_generation_, graphics.display_base, deuteros_amiga_->admitted_game_text(),
@@ -38165,7 +38167,9 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
                 && !copy_rectangle(deuteros_amiga_shuttle_name_text_->position,
                     deuteros_amiga_shuttle_name_text_->glyph_count, 8)) return std::nullopt;
             if (deuteros_amiga_shuttle_fuel_text_
-                && !copy_rectangle(deuteros_amiga_shuttle_fuel_text_->position, 10, 8))
+                && !copy_rectangle(deuteros_amiga_shuttle_fuel_text_->position,
+                    deuteros_amiga_shuttle_fuel_text_->source_size == 9 ? 13 :
+                    deuteros_amiga_shuttle_fuel_text_->text_key == "deuteros.amiga.shuttle-view.fuel-french" ? 11 : 10, 8))
                 return std::nullopt;
             if (deuteros_amiga_shuttle_craft_rendered_
                 && !copy_rectangle(graphics.display_base + 0x142U, 13, 8)) return std::nullopt;

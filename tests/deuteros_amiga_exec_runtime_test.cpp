@@ -1270,6 +1270,17 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
     eon::DeuterosAmigaTitleInitializerEonCompatibilityService::
         advance_first_command_candidate(action_candidate, load_checkpoint,
             active_memory, click_branch);
+    // The German selected workspace supplies the shuttle table and streams
+    // before the title read buffer is reused.
+    assert(click_branch.read_linear_range(0x1e9da, 4) == active_memory.read_linear_range(0x2ba98, 4));
+    assert(active_memory.read_linear_range(0x296d2, 2)
+        && active_memory.read_linear_range(0x2a577, 22)
+        && active_memory.read_linear_range(0x296e0, 2)
+        && active_memory.read_linear_range(0x2a671, 15));
+    assert(click_branch.read_linear_range(0x1c614, 2) == active_memory.read_linear_range(0x296d2, 2));
+    assert(click_branch.read_linear_range(0x1d4b9, 22) == active_memory.read_linear_range(0x2a577, 22));
+    assert(click_branch.read_linear_range(0x1c622, 2) == active_memory.read_linear_range(0x296e0, 2));
+    assert(click_branch.read_linear_range(0x1d5b3, 15) == active_memory.read_linear_range(0x2a671, 15));
     assert(action_candidate.eon_command_candidate
         && action_candidate.command_stream_address == 0x1d807
         && action_candidate.command_opcode == 0x11
@@ -4634,6 +4645,10 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
 
 int test_deuteros_amiga_second_queue_local(const std::filesystem::path& root) {
     return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, false, true, false, true);
+}
+
+int test_deuteros_amiga_continuous(const std::filesystem::path& root) {
+    return test_deuteros_amiga_exec_runtime_impl(root, false, false, false, false, false, false, true);
 }
 
 int test_deuteros_amiga_production_order(const std::filesystem::path& root) {

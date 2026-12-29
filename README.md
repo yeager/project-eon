@@ -100,9 +100,8 @@ scene play remain incomplete.
 The Atari startup route also admits the first Resource Mining Rig order
 and transfer of the trained team to the first bay when stock suffices.
 Production completion on this route remains unverified.
-The Amiga English shuttle route draws the Fuel label and follows the
-record's fuel-limit comparison. French and German currently stop at the
-preceding shuttle-name boundary.
+The Amiga shuttle route draws the localized Fuel label and follows the
+record's fuel-limit comparison in English, French and German.
 Continuous original-media tests exercise Deuteros recruitment,
 Research progress and repeated Time input. The empty Production view can
 return to Earth City and reopen Time. The Amiga runtime also checks

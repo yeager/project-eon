@@ -1652,6 +1652,12 @@ if(BUILD_TESTING)
         add_test(NAME deuteros-amiga-native-exec-compatibility
             COMMAND eon-native-tests --deuteros-amiga-exec-runtime
                 "${EON_DIRECT_DATA_DIR}")
+        add_test(NAME deuteros-amiga-continuous-real-media
+            COMMAND eon-native-tests --deuteros-amiga-continuous "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(deuteros-amiga-continuous-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR}"
+            SKIP_RETURN_CODE 77
+            TIMEOUT 1200)
         add_test(NAME deuteros-amiga-shuttle-view-labels-real-media
             COMMAND eon-native-tests --deuteros-amiga-shuttle-view-labels
                 "${EON_DIRECT_DATA_DIR}")

@@ -22918,10 +22918,15 @@ The German glyph at $176de is admitted by its eight-byte hash.
 Other projects, additional teams and production completion are
 outside this bounded route.
 
-The Amiga shuttle's English $30694 continuation now draws the resident
+The Amiga shuttle's $30694 continuation now draws the selected
 Fuel stream and compares the selected record byte against 50 at $306a4.
 It reaches $306b8 at or above the limit and stops before $306ac below
 it. The source CPU test covers 0, 49, 50 and 255 and checks the planar
-glyph writes. French and German retain the earlier $30694 boundary
-until their indexed table and stream transfers are owned. The CPU test
-checks their original streams independently.
+glyph writes. The selected French and German Disk 1 workspace copies
+supply the $c9/$d0 table words and bounded streams from the resident
+title copy after the disk read buffer is reused. The packed Earth entry
+at offset $2558 is transferred from the same copy.
+Their $c9 stream hashes are
+6f19b85ec3855ec3cb6c2a423cf06726756728bf456e3ecb8efee6f653cd608d
+and d1f7116c9ec95d14880b733f63423a94ee1e95cbeff5cca5c2848408a097e369.
+The indexed, ground and Fuel paths use the selected table words.
