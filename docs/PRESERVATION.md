@@ -23213,3 +23213,8 @@ This covers the tested transition, with the original executable
 identified by SHA-256
 `427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`.
 Further campaign progression remains unverified.
+
+The bounded CPU check in
+`tools/verify_millennium_dos_target_map_reset.py` exercises both video
+states and sound policies 1 and 3. It stubs the video and sound interrupt
+services and checks the preserved selector and call order.
