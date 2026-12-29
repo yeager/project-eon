@@ -15,6 +15,7 @@
 #include "engine/deuteros_amiga_shuttle_status_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_indexed_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_ground_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_fuel_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_name_eon.hpp"
 
 namespace eon {
@@ -25,6 +26,7 @@ struct DeuterosAmigaShuttleSelectionEon {
     std::uint32_t record_address = 0, stop_before_address = 0;
     std::optional<DeuterosShuttlePlanetTextEon> planet_text;
     std::optional<DeuterosShuttlePlanetTextEon> name_text;
+    std::optional<DeuterosShuttleFuelEon> fuel_text;
 };
 
 // $30118 selects the shuttle indexed by $19d34+5. For a new shuttle,
@@ -159,6 +161,16 @@ struct DeuterosAmigaShuttleSelectionEon {
                         + "-" + std::to_string(button.host_event_count));
                 if (!out.name_text) return fail("Deuteros shuttle name is not owned");
                 stop = out.name_text->stop_before;
+                // The indexed helper currently retains the resident English
+                // table. Preserve the prior boundary for other selections.
+                if (const auto language = read(next, 0x1c5da, 2);
+                    language && deuteros_shuttle_fuel_admitted_language(*language)) {
+                    out.fuel_text = advance_deuteros_shuttle_fuel_eon(next, address, *out.name_text,
+                        "deuteros-shuttle-fuel-" + std::to_string(button.generation)
+                            + "-" + std::to_string(button.host_event_count));
+                    if (!out.fuel_text) return fail("Deuteros shuttle fuel is not owned");
+                    stop = out.fuel_text->stop_before;
+                }
                 out.planet_text = planet;
             }
         }

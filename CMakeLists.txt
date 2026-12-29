@@ -2816,6 +2816,18 @@ if(BUILD_TESTING)
         endif()
         add_test(NAME deuteros-amiga-shuttle-name-real-media
             COMMAND eon-deuteros-shuttle-name-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-deuteros-shuttle-fuel-test tests/shuttle_fuel_test.cpp
+            src/engine/native_runtime_memory.cpp src/data/amiga_adf.cpp src/data/zip_archive.cpp
+            src/data/sha256.cpp src/game_text_localization.cpp src/i18n.cpp src/platform/resource_paths.cpp)
+        target_include_directories(eon-deuteros-shuttle-fuel-test PRIVATE src)
+        target_link_libraries(eon-deuteros-shuttle-fuel-test PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-deuteros-shuttle-fuel-test PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(eon-deuteros-shuttle-fuel-test PRIVATE -UNDEBUG)
+        endif()
+        add_test(NAME deuteros-amiga-shuttle-fuel-real-media
+            COMMAND eon-deuteros-shuttle-fuel-test "${EON_REAL_DATA_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/po")
         add_executable(eon-deuteros-shuttle-glyph-test tests/shuttle_glyph_draw_test.cpp
             src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp
             src/engine/native_runtime_memory.cpp)

@@ -13,6 +13,7 @@
 #include "game_text_localization.hpp"
 #include "engine/deuteros_amiga_opening.hpp"
 #include "engine/deuteros_amiga_shuttle_planet_text_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_fuel_eon.hpp"
 #include "engine/deuteros_amiga_research_disk_prompt_eon.hpp"
 #include "engine/deuteros_amiga_research_disk_load_eon.hpp"
 #include "engine/deuteros_amiga_scheduler_view_prefix_eon.hpp"
@@ -2724,6 +2725,7 @@ private:
     std::optional<DeuterosAmigaEarthCityPlanarEonResult> deuteros_amiga_earth_city_planar_;
     std::optional<DeuterosShuttlePlanetTextEon> deuteros_amiga_shuttle_planet_text_;
     std::optional<DeuterosShuttlePlanetTextEon> deuteros_amiga_shuttle_name_text_;
+    std::optional<DeuterosShuttleFuelEon> deuteros_amiga_shuttle_fuel_text_;
     bool deuteros_amiga_shuttle_craft_rendered_ = false;
     std::uint64_t deuteros_amiga_shuttle_planet_generation_ = 0;
     std::optional<DeuterosAmigaEarthCityPostPlanarEonResult> deuteros_amiga_earth_city_post_planar_;

@@ -1,0 +1,86 @@
+#include "engine/deuteros_amiga_shuttle_fuel_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_fuel_overlay_eon.hpp"
+#include "data/amiga_adf.hpp"
+#include "data/zip_archive.hpp"
+#include <cassert>
+#include <filesystem>
+
+int main(int argc, char** argv) {
+    assert(argc == 3);
+    assert(eon::deuteros_shuttle_fuel_admitted_language(0x0c33));
+    assert(!eon::deuteros_shuttle_fuel_admitted_language(0x0d0c));
+    assert(!eon::deuteros_shuttle_fuel_admitted_language(0x0d22));
+    auto zip = eon::ZipArchive::open_verified(std::filesystem::path(argv[1]) /
+        "Deuteros - The Next Millennium (1991)(Activision)(M3)(Disk 1 of 2).zip",
+        "7ecaa0457ad2b61b417bbe62943a4a11b4d164acfbc5a5097e95f8f7d1360533");
+    auto image = zip.extract_asset_by_sha256("6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38");
+    assert(image);
+    eon::AmigaAdf disk(*image);
+    const auto stage = disk.bytes(0x5b000, 0x7d000);
+    for (auto [selector, offset, stream, displacement, key] : {
+            std::tuple{0xc33U,0x7837cU,0x1d37cU,0xee8U,"deuteros.amiga.shuttle-view.fuel"},
+            {0xd0cU,0x143e6U,0x1d468U,0xfd4U,"deuteros.amiga.shuttle-view.fuel-french"},
+            {0xd22U,0x16cb7U,0x1d4b9U,0x1025U,"deuteros.amiga.shuttle-view.fuel-german"}}) {
+        for (unsigned field : {0U, 49U, 50U, 255U}) {
+            eon::NativeRuntimeMemory memory;
+            eon::NativeRuntimeEffectBatch seed{"seed",true,{}};
+            const auto add = [&](unsigned at, unsigned value) {
+                seed.effects.push_back({seed.effects.size()+1,
+                    {eon::NativeRuntimeAddressSpace::linear,std::nullopt,at},
+                    eon::MemoryTransferElementWidth::byte,eon::NativeRuntimeByteOrder::big_endian,value});
+            };
+            const auto put = [&](unsigned at,unsigned value,unsigned size) {
+                for(unsigned i=0;i<size;++i) add(at+i,(value>>(8*(size-1-i)))&255);
+            };
+            for (auto [at,n] : {std::pair{0x30694U,0x24U},{0x1f9f6U,0xaU},{0x1fa06U,0x6aU},
+                    {0x1fabcU,0x30U},{0x1fb00U,0x3aU},{0x1f9b8U,0x1aU},{0x1fc22U,0xe8U},{0x1f46eU,0x2f8U}})
+                for(unsigned i=0;i<n;++i) add(at+i,stage[at+i]);
+            const auto source = disk.bytes(0x7837c, 19);
+            for(unsigned i=0;i<source.size();++i) add(0x1d37c+i,source[i]);
+            put(0x19d30,0x1a376,4); put(0x1a378,1,2); put(0x1a37c,field,1); put(0x1a382,0,1);
+            put(0x1c5da,selector,2); put(0x1c614,0xee8,2);
+            put(0x1c2c6,50,2); put(0x305ba,50,2);
+            put(0x1f168,0x90000,4); put(0x1f974,0x90295,4);
+            put(0x1f98c,1,1); put(0x1f98e,0,1); put(0x1f99c,0x1f46e,4);
+            put(0x1f9a0,1,4); put(0x1f97c,0x1c482,4);
+            put(0x1f96c,0x1f964,4); put(0x1f970,0x1f8ec,4);
+            for(unsigned i=0;i<8;++i) { add(0x1f964+i,15-i); add(0x1f94c+i,8-i); }
+            for(unsigned i=0;i<0x7d00;++i) add(0x90000+i,0xa5);
+            assert(memory.apply(seed).accepted);
+            const eon::DeuterosShuttlePlanetTextEon name{0x30694,0,0,"",4,0x90290,5};
+            const auto checksum=memory.checksum();
+            assert(!eon::advance_deuteros_shuttle_fuel_eon(memory,0x1a38e,name,"invalid"));
+            assert(memory.checksum()==checksum);
+            const auto result=eon::advance_deuteros_shuttle_fuel_eon(memory,0x1a376,name,"fuel");
+            if (!eon::deuteros_shuttle_fuel_admitted_language(selector)) {
+                assert(!result && memory.checksum()==checksum);
+                continue;
+            }
+            assert(result && result->stop_before==(field>=50 ? 0x306b8 : 0x306ac));
+            assert(result->text_key=="deuteros.amiga.shuttle-view.fuel" && result->position==0x905a2);
+            using eon::deuteros_action_button_detail::read;
+            assert(read(memory,0x1f974,4)==0x905a7);
+            assert(read(memory,0x1f96c,4)==0x1f94c && read(memory,0x1f98c,1)==1);
+            for(unsigned x=0;x<10;++x)
+                for(unsigned y=0;y<8;++y) for(unsigned p=0;p<4;++p) {
+                    const auto bits=stage[0x1f46e + (source[5+x]-0x20)*8+y];
+                    assert(read(memory,0x905a2+x+y*40+p*8000,1)==
+                        ((0xa5 & static_cast<unsigned char>(~bits)) | ((7-2*p)&bits)));
+                }
+            const auto defs=eon::game_text_definitions();
+            const auto d=std::ranges::find(defs,result->text_key,&eon::GameTextDefinition::id);
+            assert(d!=defs.end());
+            const std::array admitted{eon::AdmittedGameText{std::string(d->id),std::string(d->original_text),
+                std::string(d->canonical_english),std::string(d->source_leaf),std::string(d->source_sha256),
+                d->source_offset,d->source_size,std::string(d->source_language)}};
+            eon::DeuterosAmigaTitlePlanarSurfaceSnapshot surface;
+            surface.valid_pixels.resize(320*200,1); surface.color_indices.resize(320*200,3);
+            surface.rgba.resize(320*200*4,17);
+            const auto translator=eon::Translator::from_po_file(std::filesystem::path(argv[2])/"fr.po");
+            const auto before=memory.checksum();
+            assert(eon::localize_shuttle_fuel_overlay_eon(surface,*result,1,1,0x90000,admitted,"fr",
+                translator,{1,2,3},0xffffffff));
+            assert(memory.checksum()==before);
+        }
+    }
+}

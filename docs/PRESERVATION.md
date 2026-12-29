@@ -22917,3 +22917,11 @@ and 29a077d34a5706d8d12fd4633827afe07dfc871fa7c90da2c4ccf31f8bc5ccd6.
 The German glyph at $176de is admitted by its eight-byte hash.
 Other projects, additional teams and production completion are
 outside this bounded route.
+
+The Amiga shuttle's English $30694 continuation now draws the resident
+Fuel stream and compares the selected record byte against 50 at $306a4.
+It reaches $306b8 at or above the limit and stops before $306ac below
+it. The source CPU test covers 0, 49, 50 and 255 and checks the planar
+glyph writes. French and German retain the earlier $30694 boundary
+until their indexed table and stream transfers are owned. The CPU test
+checks their original streams independently.
