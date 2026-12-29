@@ -365,6 +365,31 @@ advance_first_command_candidate(
         // read buffer. This is Eon-owned transfer from the admitted copy.
         // The selected copy remains resident after the disk read buffer is reused.
         const auto source_base = 0x1c482U;
+        const auto cargo_at = french ? 0x103aU : 0x107eU;
+        const auto free_at = french ? 0x6cfU : 0x6caU;
+        const auto cargo_index = active_memory.read_linear_range(source_base + 2U * 0xcaU, 2);
+        const auto free_index = active_memory.read_linear_range(source_base + 2U * 0x50U, 2);
+        const auto cargo = active_memory.read_linear_range(source_base + cargo_at, 5U + (french ? 6U : 7U) + 1U);
+        const auto free = active_memory.read_linear_range(source_base + free_at, french ? 6U : 5U);
+        if (!cargo_index || read_be16(*cargo_index, 0) != cargo_at
+            || !free_index || read_be16(*free_index, 0) != free_at
+            || !cargo || to_hex(sha256(*cargo)) != (french
+                ? "9035e27972cb5b2befd9e210d176606da0f9972729c1110bbcfe45f333e4309d"
+                : "315803bda547eb97d2fbf85431504e1e375e2cea370209cbca4e3073315f2cd0")
+            || !free || to_hex(sha256(*free)) != (french
+                ? "8157099f486ecc550d62566c831b07aa30e6415cd63f592997e0324ffdafe928"
+                : "d0d1498949149cddbff475dc4d05bb7a946709286299b3bdf110213d495fe81a"))
+            throw std::runtime_error("Deuteros selected shuttle cargo stream is not owned");
+        for (const auto& [destination, bytes] : {
+            std::pair{source_base + 2U * 0xcaU, &*cargo_index},
+            {source_base + 2U * 0x50U, &*free_index},
+            {source_base + cargo_at, &*cargo},
+            {source_base + free_at, &*free}}) {
+            for (std::size_t i = 0; i < bytes->size(); ++i)
+                stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
+                    {NativeRuntimeAddressSpace::linear, std::nullopt, destination + i},
+                    MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*bytes)[i]});
+        }
         const auto table = active_memory.read_linear_range(source_base + 0x192U, 2);
         const auto stream = active_memory.read_linear_range(
             source_base + (french ? 0xfe6U : 0x1037U), french ? 20U : 22U);

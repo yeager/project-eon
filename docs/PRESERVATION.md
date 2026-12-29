@@ -23018,3 +23018,15 @@ complete executable-sized memory range, $da00..$db53 and the far block.
 The synthetic fixtures establish the modeled writes and branch effects,
 including the untouched bytes in those ranges. They do not establish
 historical allocation contents or a complete new-game save.
+The same fixtures also execute $c955 through $c979 with the callback's
+$c974 return frame. The native index rebuild and $da1b store match the
+resulting memory for all four flag combinations.
+
+### Deuteros Amiga shuttle cargo
+
+For an owned kind-one shuttle with clear status flags, $30720 follows the
+source branch through $307fa. The $3078c instruction patches the text
+position at $1faec to $1002. The $30872 renderer draws Cargo and free from
+the selected language workspace. The source verifier checks the English,
+French and German text and planar writes against 68000 execution. The next
+course label at $307fa remains a separate boundary.

@@ -602,7 +602,8 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         send(Kind::mouse_button_down, 24, 128);
         const auto selected = heap_deuteros_amiga_checkpoint(host);
         if (!selected || !selected->native_earth_city_click
-            || (selected->native_earth_city_click->dispatch.stop_before_address != 0x30720
+            || (selected->native_earth_city_click->dispatch.stop_before_address != 0x307fa
+                && selected->native_earth_city_click->dispatch.stop_before_address != 0x30720
                 && selected->native_earth_city_click->dispatch.stop_before_address != 0x306ee
                 && selected->native_earth_city_click->dispatch.stop_before_address != 0x306be
                 && selected->native_earth_city_click->dispatch.stop_before_address != 0x306b8
@@ -632,7 +633,8 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             throw std::runtime_error("Deuteros shuttle Earth localization is unavailable");
         // The new shuttle's owned fuel byte is zero. Its numeric field
         // begins immediately after the source stream's second position.
-        if (selected->native_earth_city_click->dispatch.stop_before_address == 0x30720) {
+        if (selected->native_earth_city_click->dispatch.stop_before_address == 0x30720
+            || selected->native_earth_city_click->dispatch.stop_before_address == 0x307fa) {
             const auto fuel = word_at(0x1a37c) >> 8U;
             if (fuel != 0 || word_at(0x1f96c) != 0x0001 || word_at(0x1f96e) != 0xf95c)
                 throw std::runtime_error("Deuteros shuttle fuel value lacks its selected colour");

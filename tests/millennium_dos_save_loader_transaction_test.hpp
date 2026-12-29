@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/millennium_dos_save_loader_transaction.hpp"
+#include "engine/millennium_dos_save_load_return.hpp"
 #include "engine/millennium_dos_save_state_projection.hpp"
 #include "engine/millennium_dos_file_panel_session_headers.hpp"
 #include <cassert>
@@ -29,6 +30,11 @@ inline void check_millennium_dos_save_loader_source_crosscheck(std::span<const s
         "429f9a32e06cd1f326ac60fc4b545d4b846bb2720b3912c1d3e6257b6248788c",
         "4a849abad379e04f9b74e978005fcb7222fcf2e3ddca5353fec5e092ed5aa54b",
         "245cfa46a0d61703520379db444315893df3ebb09e29091776e3e214f0f326b9"};
+    constexpr std::array<std::string_view, 4> indexed{
+        "3b8f24c0cfa19ef552c8362bd7a455864fc80bd3c78bbc4fc2c82c179ee586cf",
+        "9c750180a6e361bba45b507d091917bfa70535105b384313e1a118b8305d233b",
+        "5c8dba4c675b9a202aeaeeab5bcf38c7500998957f7897de37882b43fe23d11e",
+        "3206e51fdd6f5f9e5fb380be630a1fcfa15873bd60f0e07dc57898d1ab36a5d0"};
     for (unsigned n = 0; n < expected.size(); ++n) {
         constexpr std::array<std::uint8_t, 4> flags{0, 4, 0x40, 0x44};
         std::vector<std::uint8_t> bytes(0x2542);
@@ -48,6 +54,12 @@ inline void check_millennium_dos_save_loader_source_crosscheck(std::span<const s
         append(0x3000, 0xda00, 0x154);
         append(0x5000, 0x20, 0xa50);
         assert(to_hex(sha256(state)) == expected[n]);
+        assert(rebuild_millennium_dos_save_load_indexes(memory, 0x3000, game));
+        state.clear();
+        append(0x3000, 0x100, static_cast<unsigned>(game.size()));
+        append(0x3000, 0xda00, 0x154);
+        append(0x5000, 0x20, 0xa50);
+        assert(to_hex(sha256(state)) == indexed[n]);
     }
 }
 

@@ -35,7 +35,13 @@ def main():
         "4a849abad379e04f9b74e978005fcb7222fcf2e3ddca5353fec5e092ed5aa54b",
         "245cfa46a0d61703520379db444315893df3ebb09e29091776e3e214f0f326b9",
     )
-    for flags, digest in zip((0, 4, 0x40, 0x44), expected):
+    indexed = (
+        "3b8f24c0cfa19ef552c8362bd7a455864fc80bd3c78bbc4fc2c82c179ee586cf",
+        "9c750180a6e361bba45b507d091917bfa70535105b384313e1a118b8305d233b",
+        "5c8dba4c675b9a202aeaeeab5bcf38c7500998957f7897de37882b43fe23d11e",
+        "3206e51fdd6f5f9e5fb380be630a1fcfa15873bd60f0e07dc57898d1ab36a5d0",
+    )
+    for flags, digest, indexed_digest in zip((0, 4, 0x40, 0x44), expected, indexed):
         cpu = Uc(UC_ARCH_X86, UC_MODE_16)
         cpu.mem_map(0, 0x100000)
         base, far = 0x30000, 0x50000
@@ -78,6 +84,18 @@ def main():
         actual = hashlib.sha256(state).hexdigest()
         assert actual == digest
         print(f"Verified original loader flags {flags:02x}: {actual}")
+        # The file-panel callback supplies $c974 as the return address for
+        # the $9cdd index rebuild. Stop before the cursor service at $c979.
+        sp = cpu.reg_read(UC_X86_REG_SP) - 2
+        cpu.mem_write(base + sp, bytes((0x74, 0xc9)))
+        cpu.reg_write(UC_X86_REG_SP, sp)
+        cpu.emu_start(base + 0xc955, base + 0xc979, count=2000)
+        assert cpu.reg_read(UC_X86_REG_IP) == 0xc979
+        state = bytes(cpu.mem_read(base + 0x100, len(game)))
+        state += bytes(cpu.mem_read(base + 0xda00, 0x154))
+        state += bytes(cpu.mem_read(far + 0x20, 0xa50))
+        assert hashlib.sha256(state).hexdigest() == indexed_digest
+        print(f"Verified original loader and index rebuild, flags {flags:02x}")
 
 
 if __name__ == "__main__":

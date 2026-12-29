@@ -4,6 +4,8 @@
 #include "engine/deuteros_amiga_shuttle_crew_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_engine_status_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_engine_status_overlay_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_cargo_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_cargo_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_overlay_eon.hpp"
 #include "data/amiga_adf.hpp"
 #include "data/zip_archive.hpp"
@@ -41,7 +43,8 @@ int main(int argc, char** argv) {
             for (auto [at,n] : {std::pair{0x30694U,0x24U},{0x1f9f6U,0xaU},{0x1fa06U,0x6aU},
                     {0x1fabcU,0x30U},{0x1fb00U,0x3aU},{0x1f9b8U,0x1aU},{0x1fc22U,0xe8U},{0x1f46eU,0x2f8U},
                     {0x1fe7aU,0x64U},{0x1fbe6U,8U},{0x306b8U,6U},{0x306beU,0x30U},
-                    {0x1fbceU,0x18U},{0x306eeU,0x30U}})
+                    {0x1fbceU,0x18U},{0x306eeU,0x30U},{0x30720U,0x3cU},{0x3075eU,0x2eU},
+                    {0x3078cU,0x26U},{0x30872U,0x1aU},{0x1faecU,0x12U}})
                 for(unsigned i=0;i<n;++i) add(at+i,stage[at+i]);
             const auto source = disk.bytes(offset, selector==0xd22 ? 22 : selector==0xd0c ? 20 : 19);
             for(unsigned i=0;i<source.size();++i) add(stream+i,source[i]);
@@ -55,10 +58,21 @@ int main(int argc, char** argv) {
                 selector==0xd22 ? 17 : selector==0xd0c ? 15 : 16);
             const unsigned status_at=selector==0xd22 ? 0x1d586 : selector==0xd0c ? 0x1d53c : 0x1d43f;
             const unsigned prefix_at=selector==0xd22 ? 0x1d4df : selector==0xd0c ? 0x1d490 : 0x1d39f;
+            const unsigned cargo_disk=selector==0xd22 ? 0x16cfe : selector==0xd0c ? 0x1443a : 0x783c5;
+            const unsigned free_disk=selector==0xd22 ? 0x1634a : selector==0xd0c ? 0x13acf : 0x77b0c;
+            const unsigned cargo_at=selector==0xd22 ? 0x1d500 : selector==0xd0c ? 0x1d4bc : 0x1d3c5;
+            const unsigned free_at=selector==0xd22 ? 0x1cb4c : selector==0xd0c ? 0x1cb51 : 0x1cb0c;
+            const auto cargo=disk.bytes(cargo_disk,selector==0xd22 ? 13 : 12);
+            const auto free=disk.bytes(free_disk,selector==0xd0c ? 6 : 5);
+            for(unsigned i=0;i<cargo.size();++i) add(cargo_at+i,cargo[i]);
+            for(unsigned i=0;i<free.size();++i) add(free_at+i,free[i]);
+            put(0x1c482+2*0xca,cargo_at-0x1c482,2); put(0x1c482+2*0x50,free_at-0x1c482,2);
+            put(0x1f978,0,4);
             for(unsigned i=0;i<prefix.size();++i) add(prefix_at+i,prefix[i]);
             for(unsigned i=0;i<status.size();++i) add(status_at+i,status[i]);
             put(0x1c482+2*0xcd,status_at-0x1c482,2);
             put(0x19d30,0x1a376,4); put(0x1a376,0,2); put(0x1a378,1,2); put(0x1a37c,field,1); put(0x1a37d,0,1); put(0x1a382,0,1);
+            put(0x1a385,0,1);
             put(0x1c5da,selector,2); put(0x1c614,displacement,2);
             put(0x1c2c6,50,2); put(0x305ba,50,2);
             put(0x1fe54,0,1);
@@ -158,6 +172,7 @@ int main(int argc, char** argv) {
                 assert(!surface.text_overlays.empty() && surface.text_overlays.back().utf8=="Besättning:");
                 result->stop_before=0x30720;
                 result->status_position=0x90000+21*160+2;
+                result->status_position=0x90000+21*160+2;
                 result->status_label_position=0x90000+19*160+2;
                 result->status_key=selector==0xd0c ? "deuteros.amiga.shuttle-view.not-installed-french"
                     : selector==0xd22 ? "deuteros.amiga.shuttle-view.not-installed-german"
@@ -207,6 +222,48 @@ int main(int argc, char** argv) {
                         assert(read(memory,pos+x+y*40+p*8000,1)==((0xa5 & static_cast<unsigned char>(~bits)) | (fg & bits)));
                     }
                 }
+                result->stop_before=0x30720;
+                const auto before_cargo=memory.checksum();
+                const auto before_cargo_memory=memory;
+                assert(!eon::advance_deuteros_shuttle_cargo_eon(memory,0x1a38e,*result,"invalid"));
+                assert(memory.checksum()==before_cargo);
+                assert(eon::advance_deuteros_shuttle_cargo_eon(memory,0x1a376,*result,"cargo"));
+                assert(read(memory,0x1faec,2)==0x1002 && read(memory,0x1f96c,4)==0x1f93c);
+                assert(read(memory,0x1f978,4)==0x903d0 && read(memory,0x1f974,4)==0x903d0);
+                for (auto [pos, chars, count, foreground] : {
+                        std::tuple{0x90150U,std::span(cargo).subspan(5,selector==0xd22 ? 7 : 6),
+                            selector==0xd22 ? 7U : 6U,0x1f964U},
+                        {0x90290U,std::span(free).first(selector==0xd0c ? 5 : 4),
+                            selector==0xd0c ? 5U : 4U,0x1f93cU}}) {
+                    for(unsigned x=0;x<count;++x) for(unsigned y=0;y<8;++y) for(unsigned p=0;p<4;++p) {
+                        const auto bits=stage[0x1f46e + (chars[x]-0x20)*8+y];
+                        const auto fg=read(memory,foreground+2*p+1,1).value();
+                        const auto bg=read(before_cargo_memory,pos+x+y*40+p*8000,1).value();
+                        assert(read(memory,pos+x+y*40+p*8000,1)==((bg & static_cast<unsigned char>(~bits)) | (fg & bits)));
+                    }
+                }
+                result->stop_before=0x307fa;
+                result->cargo_position=0x90150; result->free_position=0x90290;
+                result->cargo_key=selector==0xd0c ? "deuteros.amiga.shuttle-view.cargo-french"
+                    : selector==0xd22 ? "deuteros.amiga.shuttle-view.cargo-german" : "deuteros.amiga.shuttle-view.cargo";
+                result->cargo_source_offset=cargo_disk+5; result->cargo_source_size=selector==0xd22 ? 7 : 6;
+                result->free_key=selector==0xd0c ? "deuteros.amiga.shuttle-view.free-french"
+                    : selector==0xd22 ? "deuteros.amiga.shuttle-view.free-german" : "deuteros.amiga.shuttle-view.free";
+                result->free_source_offset=free_disk; result->free_source_size=selector==0xd0c ? 5 : 4;
+                tokens.clear();
+                for (auto k : {result->cargo_key,result->free_key}) {
+                    const auto t=std::ranges::find(defs,k,&eon::GameTextDefinition::id);
+                    assert(t!=defs.end());
+                    tokens.push_back({std::string(t->id),std::string(t->original_text),std::string(t->canonical_english),
+                        std::string(t->source_leaf),std::string(t->source_sha256),t->source_offset,t->source_size,
+                        std::string(t->source_language)});
+                }
+                const auto cargo_surface=surface.runtime_memory_checksum;
+                assert(!eon::localize_shuttle_cargo_overlay_eon(surface,*result,1,1,0x90000,
+                    std::span(tokens).first(1),"sv",sv,{1,2,3},0xffffffff,0xffffffff));
+                assert(surface.runtime_memory_checksum==cargo_surface);
+                assert(eon::localize_shuttle_cargo_overlay_eon(surface,*result,1,1,0x90000,
+                    tokens,"sv",sv,{1,2,3},0xffffffff,0xffffffff));
             }
         }
     }

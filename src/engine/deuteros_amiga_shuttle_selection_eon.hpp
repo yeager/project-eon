@@ -18,6 +18,7 @@
 #include "engine/deuteros_amiga_shuttle_fuel_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_value_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_engine_status_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_cargo_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_crew_value_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_name_eon.hpp"
 
@@ -209,6 +210,22 @@ struct DeuterosAmigaShuttleSelectionEon {
                         out.fuel_text->status_label_source_offset = french ? 0x14413U : german ? 0x16ce2U : 0x783a4U;
                         out.fuel_text->status_label_source_size = french ? 12U : german ? 11U : 10U;
                         out.fuel_text->stop_before = stop = 0x30720;
+                        if (!advance_deuteros_shuttle_cargo_eon(next, address, *out.fuel_text,
+                                "deuteros-shuttle-cargo-" + std::to_string(button.generation)
+                                    + "-" + std::to_string(button.host_event_count)))
+                            return fail("Deuteros shuttle cargo is not owned");
+                        const auto display = read(next, 0x1f168, 4).value();
+                        out.fuel_text->cargo_position = display + 0x150U;
+                        out.fuel_text->free_position = display + 0x290U;
+                        out.fuel_text->cargo_key = french ? "deuteros.amiga.shuttle-view.cargo-french"
+                            : german ? "deuteros.amiga.shuttle-view.cargo-german" : "deuteros.amiga.shuttle-view.cargo";
+                        out.fuel_text->cargo_source_offset = french ? 0x1443fU : german ? 0x16d03U : 0x783caU;
+                        out.fuel_text->cargo_source_size = german ? 7U : 6U;
+                        out.fuel_text->free_key = french ? "deuteros.amiga.shuttle-view.free-french"
+                            : german ? "deuteros.amiga.shuttle-view.free-german" : "deuteros.amiga.shuttle-view.free";
+                        out.fuel_text->free_source_offset = french ? 0x13acfU : german ? 0x1634aU : 0x77b0cU;
+                        out.fuel_text->free_source_size = french ? 5U : 4U;
+                        out.fuel_text->stop_before = stop = 0x307fa;
                     }
                 }
                 out.planet_text = planet;
