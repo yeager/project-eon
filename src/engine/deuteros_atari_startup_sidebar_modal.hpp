@@ -167,10 +167,30 @@ constexpr const char* hashes[3][5]={
         if (!ram.callback_pending_ && ram.startup_production_training_steps_==1
             && ram.read(0x11d5c,2) && ram.word(0x11d5c)<100
             && value(ram,0x11d66,2,0) && ram.read(0x11d54,4)
-            && ram.long_at(0x11d54)==6000U-ram.word(0x11d5c)) {
+            && ram.long_at(0x11d54)==ram.startup_production_training_base_-ram.word(0x11d5c)
+            && (ram.startup_production_training_base_==6000
+                || (ram.read(0x117c4,1) && unsigned(ram.bytes_[0x117c4])+ram.word(0x11d5c)<200))) {
             auto next=ram;
             next.longword(0x11d54,next.long_at(0x11d54)-1);
             next.word_at(0x11d5c,next.word(0x11d5c)+1);
+            ram=std::move(next);
+            return true;
+        }
+        if (!ram.callback_pending_ && ram.startup_production_training_steps_==25
+            && production_training_state(ram) && value(ram,0x11dc6,2,1)
+            && value(ram,0x11dc8,2,0) && value(ram,0x117c2,1,0x41)
+            && ram.read(0x117c4,1) && ram.bytes_[0x117c4]<200
+            && ram.read(0x11d54,4) && ram.long_at(0x11d54)>0
+            && value(ram,0x11d5c,2,0) && value(ram,0x11d66,2,0)) {
+            auto next=ram;
+            if (!source_hash(next,0x1c4aa,0x64,
+                "e1bae6d7d66ebaf582217f56403fa9a45c7c8e7b0412402c68f0af020f4a5436")
+                || !source_hash(next,0x1b0c4,0x66,
+                "c7ee890db29217663664b1dc1a06459c2de7b5278f1f62519b729685fcdd3ba2")) return false;
+            next.startup_production_training_base_=next.long_at(0x11d54);
+            next.longword(0x11d54,next.long_at(0x11d54)-1);
+            next.word_at(0x11d5c,1);
+            next.startup_production_training_steps_=1;
             ram=std::move(next);
             return true;
         }
@@ -378,7 +398,8 @@ constexpr const char* hashes[3][5]={
             record[0]=0; record[1]=0; record[2]=0x17; record[3]=0x70;
             record[0x08]=record[0x09]=record[0x12]=record[0x13]=0;
             record[0x72]=record[0x73]=0;
-            if (next.startup_production_training_steps_==25) {
+            if (next.startup_production_training_steps_==25
+                || next.startup_production_training_base_<6000) {
                 record[0x31]=0;
                 std::fill_n(record.begin()+0x74,4,0);
                 record[0x98]=0;
@@ -445,7 +466,8 @@ constexpr const char* hashes[3][5]={
             // descriptors. A populated descriptor needs its own service.
             if (!admit(0x1b8de,0x6c,"a17633605d407ea17823e645910d684137bda79f6f99d6b5c80b4a4b8b76b3f4"))
                 return false;
-            if (next.startup_production_training_steps_==25) {
+            if (next.startup_production_training_steps_==25
+                || next.startup_production_training_base_<6000) {
                 const std::array<std::uint8_t,8> first{0x41,
                     static_cast<std::uint8_t>(next.word(0xb80e)),0,6,0,0,0,0};
                 if (0x117c2U+170*8>next.bytes_.size()) return false;
@@ -1053,12 +1075,13 @@ private:
 
     static bool production_training_state(const AtariReloadRam& ram) {
         const auto step=ram.startup_production_training_steps_;
-        if (!step || step>25 || !ram.read(0x11d54,4) || ram.long_at(0x11d54)<5900
-            || ram.long_at(0x11d54)>5999 || !ram.read(0x11d5c,2)
+        const auto base=ram.startup_production_training_base_;
+        if (!step || step>25 || !base || base>6000 || !ram.read(0x11d54,4)
+            || !ram.long_at(0x11d54) || ram.long_at(0x11d54)>=base || !ram.read(0x11d5c,2)
             || (step==25 ? ram.word(0x11d5c)!=0
-                : ram.word(0x11d5c)!=6000U-ram.long_at(0x11d54))
+                : ram.word(0x11d5c)!=base-ram.long_at(0x11d54))
             || !value(ram,0x11d66,2,step==1 || step==25 ? 0 : 25-step)
-            || (!value(ram,0x11dc6,2,step==25 ? 1 : 0)
+            || (!value(ram,0x11dc6,2,step==25 || base<6000 ? 1 : 0)
                 && !(step==25 && value(ram,0x11dc6,2,0) && value(ram,0x11e0a,2,1)
                     && value(ram,0x117c8,2,3)))) return false;
         return true;
@@ -1075,6 +1098,17 @@ private:
         if (step==25) return true;
         ram.word_at(0x11d66,step==1 ? 23 : step==24 ? 0 : 24-step);
         if (step==24) {
+            if (ram.startup_production_training_base_<6000) {
+                if (!value(ram,0x117c2,1,0x41) || !ram.read(0x117c4,1)
+                    || !value(ram,0x28758,2,1) || !value(ram,0x11dc6,2,1)) return false;
+                const auto strength=unsigned(ram.bytes_[0x117c4])+ram.word(0x11d5c);
+                if (strength>200) return false;
+                const std::array<std::uint8_t,1> value_byte{static_cast<std::uint8_t>(strength)};
+                ram.store(0x117c4,value_byte);
+                ram.word_at(0x11d5c,0);
+                ++ram.startup_production_training_steps_;
+                return true;
+            }
             if (!value(ram,0xb7f7,1,0) || !ram.read(0xb80e,2)
                 || ram.word(0xb80e)>=170 || !value(ram,0x28758,2,0)) return false;
             const auto team=ram.read(0x117c2,8);

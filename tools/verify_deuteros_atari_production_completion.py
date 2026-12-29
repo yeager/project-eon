@@ -4,7 +4,7 @@ import hashlib
 
 from unicorn import Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN, UC_HOOK_CODE
 from unicorn.m68k_const import (
-    UC_CPU_M68K_M68000, UC_M68K_REG_A0, UC_M68K_REG_A1,
+    UC_CPU_M68K_M68000, UC_M68K_REG_A0, UC_M68K_REG_A1, UC_M68K_REG_A5,
     UC_M68K_REG_A7, UC_M68K_REG_D0, UC_M68K_REG_D1, UC_M68K_REG_PC,
 )
 from verify_deuteros_atari_vbl_prefix import intro_from_archive
@@ -18,6 +18,7 @@ def main():
         (0x1d20a, 0x50, "499be20871d0ea635e66f9dc0af7356e4bd556a984db303295b3926161419dde"),
         (0x29fe2, 0x194, "173d8abf63354a5be8d0a0b4f00dc18f22acf5a2b25196d0e34d7e693fdb3740"),
         (0x2a936, 16, "0b9019436ed3e7b1df51bfcea375f079a1ac85adb13bb540c1dbb7ec63d91e5e"),
+        (0x1b0c4, 0x66, "c7ee890db29217663664b1dc1a06459c2de7b5278f1f62519b729685fcdd3ba2"),
     ):
         assert hashlib.sha256(intro[address-0xb000:address-0xb000+size]).hexdigest() == digest
     cpu = Uc(UC_ARCH_M68K, UC_MODE_BIG_ENDIAN)
@@ -98,6 +99,15 @@ def main():
         call(0x1b452)
     assert (read(0x11dc6, 2), read(0x11dc8, 2), read(0x117c5, 1),
             read(0x117c8, 2)) == (1, 0, 3, 1)
+    # $1b0c4 adds newly trained personnel to the existing first team.
+    write(0x117c4, 19, 1)
+    cpu.reg_write(UC_M68K_REG_A0, 0x11d54)
+    cpu.reg_write(UC_M68K_REG_A5, 0x1e685)
+    cpu.reg_write(UC_M68K_REG_D0, 1)
+    cpu.emu_start(0x1b0c4, 0x1b12a, count=1000)
+    assert cpu.reg_read(UC_M68K_REG_PC) == 0x1b12a
+    assert (read(0x11dc6, 2), read(0x117c4, 1), read(0x117c5, 1),
+            read(0x117c8, 2)) == (1, 20, 3, 1)
     print("Verified three consecutive Production completions and sound 13")
 
 

@@ -23,7 +23,7 @@ render_millennium_dos_target_order_status_prefix(std::span<const std::uint8_t> g
     out.error = "Target order status requires the owned state-three type-six return";
     if (!caller.generation || !caller.game_segment || !caller.eon_owned || caller.original_execution_observed
         || !caller.map_navigation || caller.next_instruction != 0xaed8 || caller.next_target
-        || caller.ax != 0x47 || caller.helper_segment || caller.helper_offset || caller.remaining
+        || (caller.ax != 0x42 && caller.ax != 0x47) || caller.helper_segment || caller.helper_offset || caller.remaining
         || caller.stream_call_depth || game.size() != 54391 || bank.size() != 12494
         || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
         || to_hex(sha256(bank)) != "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d")
@@ -45,7 +45,9 @@ render_millennium_dos_target_order_status_prefix(std::span<const std::uint8_t> g
     const auto pool = word(cs, 0x0114), bank_segment = word(cs, 0x0116);
     if (word(cs, 0x0112) != 4 || !pool || !*pool || !bank_segment || !*bank_segment
         || word(cs, 0xda2a) != caller.si || caller.si < 4 || (caller.si - 4U) % 0x50U
-        || (caller.si - 4U) / 0x50U >= 32 || byte(*pool, caller.si) != 6
+        || (caller.si - 4U) / 0x50U >= 32
+        || (byte(*pool, caller.si) != 1 && byte(*pool, caller.si) != 6)
+        || caller.ax != byte(*pool, caller.si).value_or(0) + 0x41U
         || word(*pool, caller.si + 0x1aU) != 3 || !word(cs, 0xada6)
         || word(cs, 0xada6) != byte(*pool, caller.si + 0x0fU)
         || caller.cx != (0x0300U | *word(cs, 0xada6))

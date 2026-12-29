@@ -36,7 +36,8 @@ begin_millennium_dos_target_order_redraw(std::span<const std::uint8_t> game,
     if (word(cs, 0x0112) != 4 || !pool || !*pool || !selected || *selected < 4
         || (*selected - 4U) % 0x50U || (*selected - 4U) / 0x50U >= 32
         || !target || *target < 8 || *target >= 46 || !x || !y || !byte(cs, 0xda39)
-        || byte(*pool, *selected) != 6 || word(*pool, *selected + 0x1aU) != 3
+        || (byte(*pool, *selected) != 1 && byte(*pool, *selected) != 6)
+        || word(*pool, *selected + 0x1aU) != 3
         || word(*pool, *selected + 0x10U) != x || word(*pool, *selected + 0x12U) != y
         || byte(*pool, *selected + 0x0fU) != *target) return out;
     const auto category = byte(*pool, *selected + 0x0eU);

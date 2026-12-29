@@ -12,7 +12,8 @@ begin_millennium_dos_target_order_text(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> bank, const NativeRuntimeMemory& memory,
     const MillenniumDosPostGxSequenceCheckpoint& caller) {
     const bool first = caller.next_instruction == 0xaebd && caller.next_target == 0x0666 && caller.ax == 0x3b;
-    const bool second = caller.next_instruction == 0xaec5 && caller.next_target == 0x0666 && caller.ax == 0x47;
+    const bool second = caller.next_instruction == 0xaec5 && caller.next_target == 0x0666
+        && (caller.ax == 0x42 || caller.ax == 0x47);
     if ((!first && !second) || !caller.generation || !caller.game_segment || !caller.eon_owned
         || caller.original_execution_observed || !caller.map_navigation || caller.helper_segment
         || caller.helper_offset || caller.remaining || caller.stream_call_depth
@@ -37,7 +38,8 @@ begin_millennium_dos_target_order_text(std::span<const std::uint8_t> game,
     const auto x = word(cs, 0xada8), y = word(cs, 0xadaa);
     if (word(cs, 0x0112) != 4 || !pool || !*pool || !segment || !*segment
         || word(cs, 0xda2a) != caller.si || caller.si < 4 || (caller.si - 4U) % 0x50U
-        || (caller.si - 4U) / 0x50U >= 32 || byte(*pool, caller.si) != 6
+        || (caller.si - 4U) / 0x50U >= 32
+        || (byte(*pool, caller.si) != 1 && byte(*pool, caller.si) != 6)
         || word(*pool, caller.si + 0x1aU) != 3 || !x || !y || word(*pool, caller.si + 0x10U) != x
         || word(*pool, caller.si + 0x12U) != y
         || byte(cs, 0xda39) != byte(*pool, caller.si + 0x0eU)
@@ -45,7 +47,8 @@ begin_millennium_dos_target_order_text(std::span<const std::uint8_t> game,
     const auto category = byte(*pool, caller.si + 0x0eU), target = byte(*pool, caller.si + 0x0fU);
     if (!category || *category < 8 || *category >= 46 || !target || *target < 8 || *target >= 46
         || word(cs, 0xada6) != *target || caller.cx != (0x0300U | *target)) return std::nullopt;
-    const auto index = static_cast<std::uint16_t>(first ? 0x3bU : 0x47U);
+    const auto index = static_cast<std::uint16_t>(first ? 0x3bU : *byte(*pool, caller.si) + 0x41U);
+    if (second && caller.ax != index) return std::nullopt;
     const unsigned table = 2U * index;
     const auto start = word(*segment, table);
     if (!start || table + 1U >= bank.size()
@@ -151,7 +154,11 @@ begin_millennium_dos_target_order_name(std::span<const std::uint8_t> game,
     const auto first = begin_millennium_dos_target_order_text(game, bank, memory, first_call);
     const auto end = word(cs, 0x05ca), segment = word(cs, 0x05cc);
     if (!first || !end || *end != first->end + 1U || !segment || segment != word(cs, 0x0116)) return out;
-    auto next = returned; next.next_instruction = 0xaec5; next.next_target = 0x0666; next.ax = 0x47;
+    const auto pool = word(cs, 0x0114);
+    if (!pool) return out;
+    const auto type = memory.read_dos_owned_byte(*pool, returned.si);
+    if (!type || (*type != 1 && *type != 6)) return out;
+    auto next = returned; next.next_instruction = 0xaec5; next.next_target = 0x0666; next.ax = *type + 0x41U;
     if (!begin_millennium_dos_target_order_text(game, bank, memory, next)) return out;
     out.effects = {"millennium-target-order-name-" + std::to_string(next.generation)
         + "-" + std::to_string(memory.revision()), true, {{1,

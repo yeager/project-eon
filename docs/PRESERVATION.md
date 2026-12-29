@@ -23110,6 +23110,15 @@ The native live test returns the second team and issues a third order
 through the visible sidebar and map. Its accelerated completion timing
 does not establish the duration of a full campaign.
 
+The Training handler can add personnel to the existing first team.
+The source range $1b0c4/0x66 has SHA-256
+`c7ee890db29217663664b1dc1a06459c2de7b5278f1f62519b729685fcdd3ba2`.
+The original-CPU probe checks strength 19 to 20 with one person queued.
+The live host test reopens Training, recruits one person, advances Time,
+and issues and completes a second Production order before sending the
+team to the bay. The projection bounds the first team to strength 200.
+Other teams and unrestricted allocation remain unverified.
+
 ### Millennium DOS target preview choices
 
 The English 2200AD.EXE (SHA-256
@@ -23132,3 +23141,9 @@ the choice is pushed. Confirmation reaches $b0fe and changes the owned
 object state to 3; cancellation returns through $76ef. The live test uses
 actual pointer input and the admitted English media. Service receipts
 remain Eon compatibility evidence. No original runtime trace is claimed.
+
+### Millennium DOS target order type-one handoff
+
+The English 2200AD.EXE (SHA-256 427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57) selects the second indexed text through the object type plus $41 at $aec5. Types 1 and 6 therefore select $42 and $47 respectively. The bounded $05f7 inline stream returns at $aecf. Type 1 names are stored in the object field at +1, whereas type 6 invokes the celestial bank. State 3 and the destination remain owned by the target order. This models the call boundary, not original execution or parity.
+
+The controlled Unicorn check in tools/verify_millennium_dos_target_handoff.py exercises both types from $b0c0. The native live test uses actual input and media.

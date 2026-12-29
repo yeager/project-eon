@@ -79,35 +79,47 @@ bool is_millennium_dos_home_order_text_transition(
     if (target_order && (prior.next_instruction == 0xaebd || prior.next_instruction == 0xaec5)
         && prior.next_target == 0x0666 && no_stream(prior)) {
         const unsigned start = prior.next_instruction == 0xaebd && prior.ax == 0x3b ? 0x5a5U
-            : prior.next_instruction == 0xaec5 && prior.ax == 0x47 ? 0x5fbU : 0U;
+            : prior.next_instruction == 0xaec5 && prior.ax == 0x47 ? 0x5fbU
+            : prior.next_instruction == 0xaec5 && prior.ax == 0x42 ? 0x5cfU : 0U;
         return start && next.next_instruction == 0x067b && next.next_target == 0x05f7
             && next.helper_segment && next.helper_offset == start && next.remaining == 1
             && next.ax == prior.ax;
     }
     if (target_order && prior.next_instruction == 0xaebd && !prior.next_target
         && prior.ax == 0x3b && no_stream(prior) && no_stream(next))
-        return next.next_instruction == 0xaec5 && next.next_target == 0x0666 && next.ax == 0x47;
+        return next.next_instruction == 0xaec5 && next.next_target == 0x0666
+            && (next.ax == 0x42 || next.ax == 0x47);
     if (target_order && prior.next_instruction == 0x067b && prior.next_target == 0x05f7
         && prior.helper_segment && prior.remaining == 1 && no_stream(next)
         && !next.next_target && next.ax == prior.ax) {
         if (prior.ax == 0x3b && prior.helper_offset == 0x5b2)
             return next.next_instruction == 0xaebd;
-        if (prior.ax == 0x47 && prior.helper_offset == 0x604)
+        if ((prior.ax == 0x47 && prior.helper_offset == 0x604)
+            || (prior.ax == 0x42 && prior.helper_offset == 0x5d5))
             return next.next_instruction == 0xaec5;
     }
     // The target order's $aec5 inline call uses the same executable bytes
     // as the home order, with state 3 retained in CX.
     if (target_order && prior.next_instruction == 0xaec5 && !prior.next_target
-        && prior.ax == 0x47 && no_stream(prior))
+        && (prior.ax == 0x42 || prior.ax == 0x47) && no_stream(prior))
         return next.next_instruction == 0x067b && next.next_target == 0x05f7
             && next.helper_segment == prior.game_segment && next.helper_offset == 0xaecb
             && next.remaining == 1 && next.ax == prior.ax;
     if (target_order && prior.next_instruction == 0x067b && prior.next_target == 0x05f7
-        && prior.ax == 0x47 && prior.helper_segment == prior.game_segment && prior.remaining == 1
+        && (prior.ax == 0x42 || prior.ax == 0x47) && prior.helper_segment == prior.game_segment && prior.remaining == 1
         && prior.helper_offset == 0xaece && no_stream(next) && next.ax == prior.ax)
         return next.next_instruction == 0xaecf && !next.next_target;
+    if (target_order && prior.next_instruction == 0x067b && prior.next_target == 0x05f7
+        && (prior.ax == 0x42 || prior.ax == 0x47) && prior.helper_segment == prior.game_segment
+        && prior.remaining == 1 && next.ax == prior.ax && (prior.helper_offset == 0xaecb
+            || prior.helper_offset == 0xaecc)) {
+        const auto offset = static_cast<std::uint16_t>(prior.helper_offset == 0xaecb ? 0xaecc : 0xaece);
+        return next.next_instruction == 0x067b && next.next_target == 0x05f7
+            && next.helper_segment == prior.helper_segment && next.helper_offset == offset
+            && next.remaining == 1;
+    }
     if (target_order && prior.next_instruction == 0xaecf && !prior.next_target
-        && prior.ax == 0x47 && no_stream(prior) && no_stream(next))
+        && (prior.ax == 0x42 || prior.ax == 0x47) && no_stream(prior) && no_stream(next))
         return next.next_instruction == 0xaed8 && !next.next_target && next.ax == prior.ax;
     if (target_order && prior.next_instruction == 0xaed8 && !prior.next_target
         && prior.ax == 0x47 && no_stream(prior) && no_stream(next))

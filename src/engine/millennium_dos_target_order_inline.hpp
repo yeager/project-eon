@@ -11,7 +11,7 @@ namespace eon {
 begin_millennium_dos_target_order_inline(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> bank, const NativeRuntimeMemory& memory,
     const MillenniumDosPostGxSequenceCheckpoint& caller) {
-    if (caller.next_instruction != 0xaec5 || caller.next_target || caller.ax != 0x47)
+    if (caller.next_instruction != 0xaec5 || caller.next_target || (caller.ax != 0x42 && caller.ax != 0x47))
         return std::nullopt;
     auto text_call = caller;
     text_call.next_target = 0x0666;
@@ -36,7 +36,8 @@ advance_millennium_dos_target_order_inline(std::span<const std::uint8_t> game,
     MillenniumDosHomeOrderInlineStep out;
     out.result.error = "Target order inline stream requires its owned state 3 caller";
     auto text_call = cursor.caller;
-    if (text_call.next_instruction != 0xaec5 || text_call.next_target || text_call.ax != 0x47)
+    if (text_call.next_instruction != 0xaec5 || text_call.next_target
+        || (text_call.ax != 0x42 && text_call.ax != 0x47))
         return out;
     text_call.next_target = 0x0666;
     if (!begin_millennium_dos_target_order_text(game, bank, memory, text_call)) return out;

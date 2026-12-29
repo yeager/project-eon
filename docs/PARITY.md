@@ -29,6 +29,9 @@ interactive map. The MCGA profile remains explicitly selectable.
 Its target preview accepts confirmation and cancellation through the
 source-bound callback and owned screen restoration. A live test verifies
 both choices. Confirmation reaches the bounded order handoff.
+The type-one and type-six name streams have bounded source checks.
+The type-one live path reaches $aed8 after the name; subsequent status
+and value handling remain unverified.
 The MCGA original-media test also reaches Moon Base and opens the initial
 Research panel. It checks the hidden cursor return, DAC updates and the
 source-bound text pixels. The live test also selects the second project

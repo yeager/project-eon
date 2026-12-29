@@ -188,6 +188,8 @@ private:
     // Zero until the first Production personnel allocation. Values 1..24
     // count its pending source ticks, and 25 denotes the completed team.
     unsigned startup_production_training_steps_ = 0;
+    // Available personnel when the current allocation began.
+    unsigned startup_production_training_base_ = 6000;
 };
 
 // Only the source-proven media writes at $27b62/$27ba6/$27bd6/$27bfa

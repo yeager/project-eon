@@ -24,11 +24,11 @@ render_millennium_dos_target_order_object(std::span<const std::uint8_t> game,
     std::uint16_t driver_segment, const MillenniumDosPostGxSequenceCheckpoint& caller,
     std::span<const AdmittedGameText> admitted) {
     MillenniumDosTargetOrderObjectResult out;
-    out.error = "Target order object requires its owned state-three type-six template";
+    out.error = "Target order object requires its owned state-three template";
     if (!caller.generation || !caller.game_segment || !caller.eon_owned || caller.original_execution_observed
         || !caller.map_navigation || caller.next_instruction != 0xaecf || caller.next_target
         || caller.helper_segment || caller.helper_offset || caller.remaining || caller.stream_call_depth
-        || caller.ax != 0x47 || game.size() != 54391 || bank.size() != 12494
+        || (caller.ax != 0x42 && caller.ax != 0x47) || game.size() != 54391 || bank.size() != 12494
         || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
         || to_hex(sha256(bank)) != "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d")
         return out;
@@ -48,13 +48,57 @@ render_millennium_dos_target_order_object(std::span<const std::uint8_t> game,
     const auto pool = word(cs, 0x0114), bank_segment = word(cs, 0x0116);
     if (word(cs, 0x0112) != 4 || !pool || !*pool || !bank_segment || !*bank_segment
         || word(cs, 0xda2a) != caller.si || caller.si < 4 || (caller.si - 4U) % 0x50U
-        || (caller.si - 4U) / 0x50U >= 32 || byte(*pool, caller.si) != 6
+        || (caller.si - 4U) / 0x50U >= 32
+        || (byte(*pool, caller.si) != 1 && byte(*pool, caller.si) != 6)
         || word(*pool, caller.si + 0x1aU) != 3 || word(cs, 0xada6) != byte(*pool, caller.si + 0x0fU)
         || word(*pool, caller.si + 0x10U) != word(cs, 0xada8)
         || word(*pool, caller.si + 0x12U) != word(cs, 0xadaa) || word(cs, 0x05ca) != 0xaecf
         || word(cs, 0x05cc) != cs || byte(cs, 0x05c8) != 0) return out;
     const auto category = byte(*pool, caller.si + 0x0eU), target = byte(*pool, caller.si + 0x0fU);
-    if (!category || *category < 8 || *category >= 46 || !target || *target < 8 || *target >= 46
+    if (byte(*pool, caller.si) == 1) {
+        if (caller.ax != 0x42 || !category || *category < 8 || *category >= 46 || !target || *target < 8 || *target >= 46
+            || caller.cx != (0x0300U | *target)) return out;
+        bool terminated = false;
+        for (unsigned i = 1; i <= 10; ++i) {
+            const auto v = byte(*pool, caller.si + i);
+            if (!v || (!*v && i == 1) || (terminated && *v)
+                || (*v && (*v < 0x20 || *v >= 0x80))) return out;
+            if (!*v) terminated = true;
+        }
+        if (byte(*pool, caller.si + 10U) != 0) return out;
+        auto memory = initial;
+        auto stream = caller;
+        stream.next_instruction = 0x067b; stream.next_target = 0x05f7;
+        stream.helper_segment = *pool; stream.helper_offset = static_cast<std::uint16_t>(caller.si + 1U);
+        stream.remaining = 1;
+        for (unsigned budget = 0; budget < 12; ++budget) {
+            const auto op = memory.read_dos_owned_byte(stream.helper_segment, stream.helper_offset);
+            if (!op) return out;
+            if (!*op && !stream.stream_call_depth) {
+                if (stream.helper_offset > caller.si + 10U) return out;
+                NativeRuntimeEffectBatch effects{"target-order-name-return-" + std::to_string(memory.revision()), true, {
+                    {1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x05ca}, MemoryTransferElementWidth::word,
+                        NativeRuntimeByteOrder::little_endian, static_cast<std::uint16_t>(stream.helper_offset + 1U)},
+                    {2, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x05cc}, MemoryTransferElementWidth::word,
+                        NativeRuntimeByteOrder::little_endian, *pool}}};
+                if (!memory.apply(effects).accepted) return out;
+                out.checkpoint = caller; out.checkpoint.next_instruction = 0xaed8;
+                out.memory = std::move(memory);
+                MillenniumDosF4LabelPresentation view; view.generation = caller.generation;
+                out.presentation = std::move(view);
+                out.accepted = true; out.error.clear(); return out;
+            }
+            const auto step = advance_millennium_dos_post_gx_stream(game, stream, memory, driver, driver_segment, &vga);
+            if (!step.accepted || step.checkpoint.next_instruction != 0x067b
+                || step.checkpoint.next_target != 0x05f7 || step.checkpoint.stream_call_depth) {
+                out.error = step.error; return out;
+            }
+            if (!step.effects.effects.empty() && !memory.apply(step.effects).accepted) return out;
+            stream = step.checkpoint;
+        }
+        return out;
+    }
+    if (caller.ax != 0x47 || !category || *category < 8 || *category >= 46 || !target || *target < 8 || *target >= 46
         || caller.cx != (0x0300U | *target) || word(*pool, caller.si + 2U) != (*category << 8U)
         || byte(*pool, caller.si + 1U) != 0x1a || byte(*pool, caller.si + 9U) != 0)
         return out;

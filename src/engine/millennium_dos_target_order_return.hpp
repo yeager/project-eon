@@ -21,7 +21,8 @@ public:
         if (!lo || !hi || !ol || !oh) return std::nullopt;
         const auto pool = static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
         const auto object = static_cast<std::uint16_t>(*ol | (static_cast<unsigned>(*oh) << 8U));
-        if (!pool || memory.read_dos_owned_byte(pool, object) != 6) return std::nullopt;
+        if (!pool || (memory.read_dos_owned_byte(pool, object) != 1
+            && memory.read_dos_owned_byte(pool, object) != 6)) return std::nullopt;
         const auto displacement = static_cast<std::uint16_t>(game[0xb26cU - 0x100U]
             | (static_cast<unsigned>(game[0xb26dU - 0x100U]) << 8U));
         if (game[0xb26bU - 0x100U] != 0xe8

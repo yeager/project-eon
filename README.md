@@ -86,6 +86,8 @@ selection, Research-screen transitions and DOS home-order rendering,
 including the EGA target cursor and its return path.
 The MCGA target preview also accepts confirmation and cancellation through
 the native input path. Confirmation reaches the bounded order handoff.
+Type-one and type-six target orders reach their source-selected name
+streams. The live type-one path stops after the name returns.
 Deuteros Amiga Research can reach completion, update bounded resource
 stocks and return to Production navigation in the live English test.
 The live Production test can assign a completed Orbital Factory Section to
@@ -107,6 +109,8 @@ The first local order can complete, changing the team status and issuing
 the source-bound completion sound. The live test returns a second order
 through Teams and starts a third. The third completion is checked with
 controlled original-CPU state. Unrestricted team simulation remains incomplete.
+The Training panel also admits one additional recruit for the existing first
+team, followed by another Production order in the live test.
 The Amiga shuttle route draws the localized Fuel label and follows the
 record's fuel-limit comparison in English, French and German.
 Values below 50 also draw the source-derived numeric field.
