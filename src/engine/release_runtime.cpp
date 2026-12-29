@@ -10,6 +10,8 @@
 #include "engine/deuteros_amiga_shuttle_descriptor_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_cursor_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_return_label_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_outer_loop_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_reentry_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_text_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_craft_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_overlay_eon.hpp"
@@ -825,6 +827,8 @@ void ReleaseRuntimeCoordinator::reset() {
     deuteros_amiga_title_initializer_eon_memory_.reset();
     deuteros_amiga_earth_city_planar_.reset();
     deuteros_amiga_shuttle_planet_text_.reset();
+    deuteros_amiga_shuttle_input_mode_.reset();
+    deuteros_amiga_shuttle_input_return_.reset();
     deuteros_amiga_shuttle_name_text_.reset();
     deuteros_amiga_shuttle_fuel_text_.reset();
     deuteros_amiga_shuttle_craft_rendered_ = false;
@@ -26887,6 +26891,8 @@ ReleaseRuntimeCoordinator::advance_deuteros_amiga_title_program_entry() {
         deuteros_amiga_title_initializer_eon_memory_.reset();
         deuteros_amiga_earth_city_planar_.reset();
         deuteros_amiga_shuttle_planet_text_.reset();
+        deuteros_amiga_shuttle_input_mode_.reset();
+        deuteros_amiga_shuttle_input_return_.reset();
         deuteros_amiga_shuttle_name_text_.reset();
         deuteros_amiga_shuttle_fuel_text_.reset();
         deuteros_amiga_shuttle_craft_rendered_ = false;
@@ -29366,6 +29372,62 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
     std::optional<DeuterosAmigaResearchClickEon> research_click;
     std::optional<DeuterosAmigaTitleHitSelectionEonCompatibilityService> earth_hit;
     std::optional<DeuterosAmigaGraphicsEonCompatibilityService> earth_graphics;
+    const auto resume_shuttle_selector = [&] {
+        if (!deuteros_amiga_shuttle_input_return_
+            || deuteros_amiga_shuttle_input_return_->stop_before != 0x40574
+            || !deuteros_amiga_title_hit_selection_eon_compatibility_
+            || !deuteros_amiga_graphics_eon_compatibility_) return;
+        auto next_hit = *deuteros_amiga_title_hit_selection_eon_compatibility_;
+        auto next = memory;
+        const auto selected = advance_shuttle_reentry_eon(*deuteros_amiga_shuttle_input_return_,
+            event, result, next_hit, *deuteros_amiga_title_action_dispatch_profile_,
+            original_stage, title.stage().destination, next);
+        if (!selected.accepted) { result.title_hit_selection_boundary = selected.error; return; }
+        if (selected.selection.selector_changed && selected.selection.selector_identity) {
+            const auto& graphics = deuteros_amiga_graphics_eon_compatibility_->checkpoint();
+            const auto highlight = deuteros_hover_highlight_detail::advance(
+                {selected.generation, 0x223f0, true}, selected.selection, graphics, next);
+            if (!highlight.accepted) { result.title_hit_selection_boundary = highlight.error; return; }
+            deuteros_amiga_callback_hover_highlight_eon_ = highlight.checkpoint;
+            deuteros_amiga_callback_hover_text_eon_.reset();
+            const auto id = selected.selection.selector_identity;
+            if (id == 4 || id == 31 || id == 10 || id == 12 || id == 13) {
+                const auto text = id == 4
+                    ? advance_deuteros_amiga_hover_text(highlight.checkpoint, selected.selection, graphics, next)
+                    : id == 31
+                    ? advance_deuteros_amiga_news_bulletins_hover(highlight.checkpoint, selected.selection, graphics, next)
+                    : advance_deuteros_amiga_department_hover_text(highlight.checkpoint, selected.selection, graphics, next);
+                if (!text.accepted) { result.title_hit_selection_boundary = text.error; return; }
+                deuteros_amiga_callback_hover_text_eon_ = text.checkpoint;
+            }
+        } else if (!selected.selection.selector_changed) {
+            const auto returned = deuteros_selector_return_detail::advance(
+                {selected.generation, 0x223f0, true}, selected.selection, next);
+            if (!returned.accepted) { result.title_hit_selection_boundary = returned.error; return; }
+            deuteros_amiga_callback_selector_return_eon_ = returned.checkpoint;
+        }
+        memory = std::move(next);
+        earth_hit = std::move(next_hit);
+        earth_released = DeuterosAmigaEarthCityReleasedSelectorEonResult{
+            true, {}, selected.generation, selected.event_count, selected.selection};
+        DeuterosAmigaEarthCityDispatchEonResult dispatch;
+        dispatch.accepted = dispatch.selector_ready = true;
+        dispatch.generation = selected.generation;
+        dispatch.host_event_count = selected.event_count;
+        dispatch.stop_before_address = 0x223f0;
+        dispatch.pointer_x = selected.selection.mouse_x;
+        dispatch.pointer_y = selected.selection.mouse_y;
+        earth_dispatch = dispatch;
+        deuteros_amiga_shuttle_input_return_->event_count = selected.event_count;
+        deuteros_amiga_earth_city_click_.reset();
+        deuteros_amiga_earth_city_hover_.reset();
+        deuteros_amiga_earth_city_dispatch_ = dispatch;
+    };
+    if (deuteros_amiga_shuttle_input_return_
+        && deuteros_amiga_shuttle_input_return_->stop_before == 0x40574
+        && (event.kind == DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion
+            || (event.kind == DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_up && event.mouse_button == 1)))
+        resume_shuttle_selector();
     const auto finish_research_selection = [&](const DeuterosAmigaResearchSelectorEon& selected) {
         deuteros_amiga_research_selector_ = selected;
         deuteros_amiga_research_hover_loop_.reset();
@@ -29661,7 +29723,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         && deuteros_amiga_earth_city_dispatch_->selector_ready
         && !deuteros_amiga_earth_city_click_ && !event.repeated) {
         using Kind = DeuterosAmigaInputDeviceEonHostEventKind;
-        if (event.kind == Kind::mouse_motion && event.mouse_x < 320 && event.mouse_y < 200
+        if (event.kind == Kind::mouse_motion && !deuteros_amiga_shuttle_input_return_
+            && event.mouse_x < 320 && event.mouse_y < 200
             && deuteros_amiga_earth_city_input_gate_ && deuteros_amiga_graphics_eon_compatibility_) {
             auto branch_memory = memory;
             earth_hit = *deuteros_amiga_title_hit_selection_eon_compatibility_;
@@ -30180,6 +30243,25 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             }
         } else result.title_hit_selection_boundary = input.error;
     }
+    if (deuteros_amiga_shuttle_input_mode_ && deuteros_amiga_shuttle_input_return_
+        && deuteros_amiga_shuttle_input_return_->waiting_for_release
+        && deuteros_amiga_earth_city_click_ && deuteros_amiga_earth_city_click_->button.generation == active_runtime_generation_
+        && event.kind == DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_up
+        && event.mouse_button == 1 && !event.repeated
+        && result.disposition == DeuterosAmigaInputDeviceEonHostEventDisposition::wrote_rawmouse_state) {
+        const auto label = deuteros_amiga_shuttle_input_mode_->cache_updated
+            ? deuteros_amiga_shuttle_planet_text_ : std::nullopt;
+        auto resumed = advance_shuttle_input_return_eon(*deuteros_amiga_shuttle_input_mode_, label,
+            active_runtime_generation_, deuteros_amiga_earth_city_click_->button.host_event_count,
+            deuteros_amiga_shuttle_input_return_, input_device.checkpoint().host_event_count, memory);
+        if (resumed.accepted && resumed.stop_before == 0x4057a)
+            resumed = advance_shuttle_outer_loop_eon(resumed, memory);
+        if (resumed.accepted) {
+            deuteros_amiga_shuttle_input_return_ = resumed;
+            deuteros_amiga_earth_city_click_->dispatch.stop_before_address = resumed.stop_before;
+            if (resumed.stop_before == 0x40574) resume_shuttle_selector();
+        } else result.title_hit_selection_boundary = "Deuteros Shuttle input return is unowned";
+    }
     // A News return can wait on the actual held button. Only a later owned
     // release advances this gate. A changed stream stops at its text boundary.
     if (deuteros_amiga_news_wait_mode_ && deuteros_amiga_news_wait_input_
@@ -30468,6 +30550,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 deuteros_amiga_production_status_layout_return_.reset();
                 deuteros_amiga_earth_city_planar_.reset();
                 deuteros_amiga_shuttle_planet_text_.reset();
+                deuteros_amiga_shuttle_input_mode_.reset();
+                deuteros_amiga_shuttle_input_return_.reset();
                 deuteros_amiga_shuttle_name_text_.reset();
                 deuteros_amiga_shuttle_fuel_text_.reset();
                 deuteros_amiga_shuttle_craft_rendered_ = false;
@@ -30786,6 +30870,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             // continuation so it cannot consume or block later selector input.
             deuteros_amiga_earth_city_planar_.reset();
             deuteros_amiga_shuttle_planet_text_.reset();
+            deuteros_amiga_shuttle_input_mode_.reset();
+            deuteros_amiga_shuttle_input_return_.reset();
             deuteros_amiga_shuttle_name_text_.reset();
             deuteros_amiga_shuttle_fuel_text_.reset();
             deuteros_amiga_shuttle_craft_rendered_ = false;
@@ -31597,6 +31683,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             // Research owns the new callback after the Earth City selection.
             deuteros_amiga_earth_city_planar_.reset();
             deuteros_amiga_shuttle_planet_text_.reset();
+            deuteros_amiga_shuttle_input_mode_.reset();
+            deuteros_amiga_shuttle_input_return_.reset();
             deuteros_amiga_shuttle_name_text_.reset();
             deuteros_amiga_shuttle_fuel_text_.reset();
             deuteros_amiga_shuttle_craft_rendered_ = false;
@@ -31980,6 +32068,10 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         deuteros_amiga_earth_city_input_gate_ = std::move(resumed_earth_city_gate);
         deuteros_amiga_earth_city_hover_.reset();
         deuteros_amiga_earth_city_click_.reset();
+    }
+    if (earth_click || research_click) {
+        deuteros_amiga_shuttle_input_mode_.reset();
+        deuteros_amiga_shuttle_input_return_.reset();
     }
     if (earth_dispatch) deuteros_amiga_earth_city_dispatch_ = std::move(earth_dispatch);
     if (earth_hover) deuteros_amiga_earth_city_hover_ = std::move(earth_hover);
@@ -35542,6 +35634,21 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
                         }
                         click.dispatch.stop_before_address = planet ? planet->stop_before : mode.stop_before;
                         result.stop_before_address = click.dispatch.stop_before_address;
+                        if (click.dispatch.stop_before_address == 0x223e4) {
+                            deuteros_amiga_shuttle_input_mode_ = mode;
+                            auto input = advance_shuttle_input_return_eon(mode, planet,
+                                expected_generation, click.button.host_event_count, std::nullopt,
+                                click.button.host_event_count, *native_runtime_memory_);
+                            if (input.accepted && input.stop_before == 0x4057a)
+                                input = advance_shuttle_outer_loop_eon(input, *native_runtime_memory_);
+                            if (!input.accepted) {
+                                result.error = "Deuteros Shuttle input return is unowned";
+                                return result;
+                            }
+                            deuteros_amiga_shuttle_input_return_ = input;
+                            click.dispatch.stop_before_address = input.stop_before;
+                            result.stop_before_address = input.stop_before;
+                        }
                     }
                 }
                 if (click.dispatch.action_target == 0x30118 && click.dispatch.stop_before_address == 0x2d4aa
@@ -38664,6 +38771,10 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
                 && deuteros_amiga_earth_city_click_->dispatch.action_target == 0x30118
                 && (deuteros_amiga_earth_city_click_->dispatch.stop_before_address == 0x223de
                     || deuteros_amiga_earth_city_click_->dispatch.stop_before_address == 0x223e4
+                    || deuteros_amiga_earth_city_click_->dispatch.stop_before_address == 0x1f3ea
+                    || deuteros_amiga_earth_city_click_->dispatch.stop_before_address == 0x20238
+                    || deuteros_amiga_earth_city_click_->dispatch.stop_before_address == 0x4057a
+                    || deuteros_amiga_shuttle_input_return_
                     || deuteros_amiga_earth_city_click_->dispatch.stop_before_address == 0x1fb9a
                     || deuteros_amiga_earth_city_click_->dispatch.stop_before_address == 0x20b18)
                 && (!copy_rectangle(graphics.display_base + 23U*40U + 8U, 30, 120)
@@ -38671,14 +38782,16 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
                     || !copy_rectangle(graphics.display_base + 16U*40U + 20U, 3, 4)))
                 return std::nullopt;
             if (deuteros_amiga_earth_city_click_
-                && deuteros_amiga_earth_city_click_->dispatch.stop_before_address==0x223e4
+                && (deuteros_amiga_earth_city_click_->dispatch.stop_before_address==0x223e4
+                    || deuteros_amiga_shuttle_input_return_)
                 && deuteros_amiga_shuttle_planet_text_
                 && deuteros_amiga_shuttle_planet_text_->stop_before==0x223e4
                 && !copy_rectangle(deuteros_amiga_shuttle_planet_text_->position
                     +deuteros_amiga_shuttle_planet_text_->glyph_count+1U,8,8))
                 return std::nullopt;
             if (deuteros_amiga_earth_city_click_
-                && deuteros_amiga_earth_city_click_->dispatch.stop_before_address==0x223e4
+                && (deuteros_amiga_earth_city_click_->dispatch.stop_before_address==0x223e4
+                    || deuteros_amiga_shuttle_input_return_)
                 && deuteros_amiga_shuttle_planet_text_
                 && deuteros_amiga_shuttle_planet_text_->stop_before==0x223e4
                 && (deuteros_amiga_shuttle_planet_text_->position<graphics.display_base+18U

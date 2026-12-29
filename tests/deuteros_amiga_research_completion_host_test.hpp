@@ -769,7 +769,9 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                 || !mode_state->native_earth_city_click || !mode_memory)
                 throw std::runtime_error("Shuttle mode return failed: "+mode_tick.error);
             const auto stop=mode_state->native_earth_city_click->dispatch.stop_before_address;
-            if ((stop!=0x20b18 && stop!=0x223e4)
+            if ((stop!=0x1f3ea && stop!=0x20238 && stop!=0x4057a && stop!=0x40574
+                    && stop!=0x405d0 && stop!=0x40638 && stop!=0x405b6
+                    && stop!=0x22bbc && stop!=0x23e60)
                 || byte_at(*mode_memory,0x1be88)!=0x80
                 || byte_at(*mode_memory,0x1be8b)!=byte_at(*mode_memory,0x19d48)
                 || byte_at(*mode_memory,0x1be8f)!=0x13)
@@ -786,7 +788,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                 old_detail=(old_detail<<8U)|byte_at(*memory,0x1be8c+i);
             }
             const bool changed=old_value!=(0x80000000U|byte_at(*mode_memory,0x19d48)) || old_detail!=0x13;
-            if (stop!=0x223e4 || (changed && (end<display+9U || end>display+0x1f40U)))
+            if (changed && (end<display+9U || end>display+0x1f40U))
                 throw std::runtime_error("Shuttle mode label did not return");
             constexpr std::string_view label=" Shuttle ";
             for(unsigned x=0;changed && x<label.size();++x) for(unsigned y=0;y<8;++y) {
@@ -797,6 +799,23 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                     const auto expected=(bg&~glyph)|(fg&glyph);
                     if (byte_at(*mode_memory,end-9U+x+y*40U+p*0x1f40U)!=expected)
                         throw std::runtime_error("Shuttle mode label pixels differ");
+                }
+            }
+            if (stop==0x1f3ea) {
+                send(Kind::mouse_button_up, 80, 16);
+                const auto released=heap_deuteros_amiga_checkpoint(host);
+                if (!released || (!released->native_earth_city_released_selector
+                    && (!released->native_earth_city_click
+                        || released->native_earth_city_click->dispatch.stop_before_address==0x1f3ea
+                        || released->native_earth_city_click->dispatch.stop_before_address==0x40574)))
+                    throw std::runtime_error("Shuttle host release did not resume the title loop");
+                if (released->native_earth_city_released_selector) {
+                    send(Kind::mouse_motion, 32, 24);
+                    const auto moved=heap_deuteros_amiga_checkpoint(host);
+                    if (!moved || !moved->native_earth_city_released_selector
+                        || moved->native_earth_city_released_selector->selection.mouse_x!=32
+                        || moved->native_earth_city_released_selector->selection.mouse_y!=24)
+                        throw std::runtime_error("Shuttle return did not accept the next title motion");
                 }
             }
         }

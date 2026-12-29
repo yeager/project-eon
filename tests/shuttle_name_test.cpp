@@ -1,5 +1,7 @@
 #include "engine/deuteros_amiga_shuttle_name_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_return_label_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_input_return_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_outer_loop_eon.hpp"
 #include "data/amiga_adf.hpp"
 #include "data/zip_archive.hpp"
 #include <cassert>
@@ -67,7 +69,9 @@ int main(int argc, char** argv) {
         };
         for(auto [at,size] : {std::pair{0x1c486U,2U},{0x1c4a8U,2U},{0x1c7d1U,2U},
                 {0x1c888U,9U},{0x1fb9aU,0x18U},{0x1fa00U,0x40U},
-                {0x1fc22U,0xe8U},{0x20af4U,0x2cU},{0x1f46eU,0x2f8U}})
+                {0x1fc22U,0xe8U},{0x20af4U,0x2cU},{0x1f46eU,0x2f8U},
+                {0x223e4U,12U},{0x40560U,0xa0U},{0x1f3e0U,0x18U},{0x2022aU,0xeU},
+                {0x23e4eU,0xeU},{0x22bb4U,22U}})
             for(unsigned i=0;i<size;++i) add(at+i,stage[at+i]);
         put(0x1f168,0x90000,4); put(0x1f974,0x9010c,4);
         put(0x1f97c,0x1c482,4); put(0x1f98c,0,1); put(0x1f98e,0,1);
@@ -85,5 +89,41 @@ int main(int argc, char** argv) {
             const auto bits=stage[0x1f46eU+(static_cast<unsigned char>(text[x])-0x20U)*8U+y];
             assert(read(memory,0x9010cU+x+y*40U+p*0x1f40U,1)==bits);
         }
+        eon::NativeRuntimeEffectBatch state{"shuttle-input-state",true,{}};
+        const auto write=[&](unsigned at,unsigned value,unsigned size) {
+            state.effects.push_back({state.effects.size()+1,
+                {eon::NativeRuntimeAddressSpace::linear,std::nullopt,at},
+                size==4 ? eon::MemoryTransferElementWidth::longword
+                    : size==2 ? eon::MemoryTransferElementWidth::word : eon::MemoryTransferElementWidth::byte,
+                eon::NativeRuntimeByteOrder::big_endian,value});
+        };
+        write(0x1be86,2,1); write(0x222be,0,1); write(0x1be88,0x80000000,4);
+        write(0x1be8c,0x13,4); write(0x1ee16,0,1); write(0x1ffd4,1,2);
+        write(0x1ffd8,1,1); write(0x1ffd9,1,1);
+        assert(memory.apply(state).accepted);
+        const eon::DeuterosShuttleModeReturnEon mode{true,true,0x1fb9a,0x80000000,0x13};
+        const auto held=eon::advance_shuttle_input_return_eon(mode,result,5,10,std::nullopt,10,memory);
+        assert(held.accepted && held.waiting_for_release && held.stop_before==0x1f3ea);
+        assert(!eon::advance_shuttle_input_return_eon(mode,result,5,10,held,10,memory).accepted);
+        eon::NativeRuntimeEffectBatch release{"shuttle-input-release",true,{{1,
+            {eon::NativeRuntimeAddressSpace::linear,std::nullopt,0x1ffd4},
+            eon::MemoryTransferElementWidth::word,eon::NativeRuntimeByteOrder::big_endian,0}}};
+        assert(memory.apply(release).accepted);
+        const auto resumed=eon::advance_shuttle_input_return_eon(mode,result,5,10,held,11,memory);
+        assert(resumed.accepted && resumed.stop_before==0x4057a && read(memory,0x1ffd9,1)==0);
+        eon::NativeRuntimeEffectBatch loop_state{"shuttle-loop-state",true,{}};
+        const auto loop_write=[&](unsigned at,unsigned value,eon::MemoryTransferElementWidth width) {
+            loop_state.effects.push_back({loop_state.effects.size()+1,
+                {eon::NativeRuntimeAddressSpace::linear,std::nullopt,at},width,
+                eon::NativeRuntimeByteOrder::big_endian,value});
+        };
+        using W=eon::MemoryTransferElementWidth;
+        loop_write(0x20291,0,W::byte); loop_write(0x20290,0,W::byte);
+        loop_write(0x1ffc8,12,W::word); loop_write(0x40414,3,W::word);
+        loop_write(0x40410,123,W::longword); loop_write(0x1bf36,1,W::byte);
+        assert(memory.apply(loop_state).accepted);
+        const auto loop=eon::advance_shuttle_outer_loop_eon(resumed,memory);
+        assert(loop.accepted && loop.stop_before==0x405d0);
+        assert(read(memory,0x40414,2)==12 && read(memory,0x40410,4)==0);
     }
 }

@@ -23287,4 +23287,14 @@ SHA-256 `c8b99dfd1d04570bd8663862e87a1050b339b813081f720556d4437c4bfaca4c`.
 The bounded CPU probe in
 `tools/verify_deuteros_amiga_shuttle_input_return.py` checks held and
 released button words, the sprite-already-active path and the stack return
-to $4057a. The runtime has not yet projected this outer return.
+to $4057a.
+
+The Shuttle input projection now follows the wait and requires a later
+host release for held buttons. At $4057a the clear-service path checks
+the pointer and timer, then reaches the response queue. The CPU probe
+also checks the timer reset and the empty-response return to $40574.
+At the empty-response return, the next real motion or button release
+can re-enter the owned hit map. Motion supplies the host coordinates and
+release uses the existing coordinates. The runtime checks the caller
+and selector bytes before applying the selection. Nonempty response,
+graphics and timer-expiry services remain separate boundaries.
