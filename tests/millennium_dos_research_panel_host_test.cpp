@@ -78,6 +78,13 @@ void test_millennium_dos_research_panel_host(std::span<const std::uint8_t> game,
     const auto staff = execute_millennium_dos_research_panel_text(game, bank, driver, memory, vga,
         cs, bs, ds, 0x128, generation, admitted);
     assert(staff.accepted && staff.memory && staff.vga && staff.placements.size() == 2);
+    const auto active_status = execute_millennium_dos_research_panel_text(game, bank, driver, memory, vga,
+        cs, bs, ds, 0x120, generation, admitted);
+    // $120 invokes $a6 for Production, then draws the Running suffix.
+    assert(active_status.accepted && active_status.memory && active_status.vga
+        && active_status.placements.size() == 2
+        && active_status.placements[0].text.id == "millennium.dos.research.production"
+        && active_status.placements[1].text.id == "millennium.dos.research-panel.running");
     MillenniumDosPostGxSequenceCheckpoint host;
     host.generation = generation; host.game_segment = cs; host.status_video_segment = 0xa000;
     const MillenniumDosResearchPanelCheckpoint initial_position{MillenniumDosResearchPanelPhase::prefix,

@@ -109,7 +109,7 @@ struct MillenniumDosResearchPanelHostResult {
     };
     using W = MemoryTransferElementWidth;
     bool serviced = false;
-    if (q.target == 0x0666 && ((q.return_instruction == 0x8107 && q.argument == 0x129)
+    if (q.target == 0x0666 && ((q.return_instruction == 0x8107 && (q.argument == 0x129 || q.argument == 0x120))
         || q.return_instruction == 0x801f
         || (q.return_instruction == 0x7fc7 && q.argument == 0xd6)
         || (q.return_instruction == 0x803e && q.argument == 0x100)

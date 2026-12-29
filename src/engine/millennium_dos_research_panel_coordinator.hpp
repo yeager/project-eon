@@ -154,7 +154,7 @@ struct MillenniumDosResearchPanelTextTransition {
         || (q.return_instruction == 0x7fc7 && q.argument != 0xd6)
         || (q.return_instruction == 0x803e && q.argument != 0x100)
         || (q.return_instruction == 0x8118 && q.argument != 0x121)
-        || (q.return_instruction == 0x811f && q.argument != 0x123)) {
+        || (q.return_instruction == 0x811f && q.argument != 0x123 && q.argument != 0x128)) {
         out.transition.error = "Research panel text request is detached"; return out;
     }
     auto drawn = execute_millennium_dos_research_panel_text(game, bank, driver, memory, vga,

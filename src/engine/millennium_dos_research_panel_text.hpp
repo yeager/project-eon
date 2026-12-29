@@ -20,7 +20,7 @@ execute_millennium_dos_research_panel_text(
     out.error = "Research panel text requires an owned indexed call";
     if (!generation || !game_segment || !bank_segment || !driver_segment
         || (index != 0x42 && index != 0x43 && index != 0x45 && index != 0x46 && index != 0x47
-            && index != 0x100 && index != 0x121 && index != 0x123 && index != 0x128 && index != 0xd6 && index != 0xbf && index != 0x129
+            && index != 0x100 && index != 0x120 && index != 0x121 && index != 0x123 && index != 0x128 && index != 0xd6 && index != 0xbf && index != 0x129
             && index != 0x12e && index != 0x184 && index != 0x185 && index != 0x1a2 && index != 0x2f
             && !(target_preview && ((index >= 0x14b && index <= 0x14f) || (index >= 8 && index <= 45))))
         || game.size() != 54391 || to_hex(sha256(game))

@@ -23410,3 +23410,15 @@ The original-media test covers save, border writes, restore and the
 MCGA retrace service. Screen-copy provenance and the save fingerprint
 remain the caller's responsibility. The projection does not establish
 complete special-dialog gameplay parity.
+
+The DOS Research panel's $80bb–$80df span (file $7fbb, 36 bytes)
+hashes to `bb3df794a641900fa22a90df813aaa6181c85b8f047062eb4a2dd3b8ed2de1b7`.
+The $80c1 branch checks the second slot and available workers.
+The insufficient-staff state selects bank index $128 at $811f; the
+active idle path selects $120 at $8107. Their bank pointers resolve
+to $1488 and $133d respectively. $120 calls the $a6 Production stream
+before its Running suffix, while $128 uses the admitted Insufficient
+and Staff text fragments.
+The panel host accepts these source-bound requests and the focused
+test checks the corresponding return targets and detached indices.
+This does not establish a complete campaign playthrough.
