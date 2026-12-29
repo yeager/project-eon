@@ -303,9 +303,12 @@ public:
                 return false;
             const unsigned work=((unsigned(next.bytes_[0x117c4])<<1U)*0x40U)/0x321U;
             const unsigned progress=next.bytes_[0x11dcb]+work;
-            if (progress>=256 && next.bytes_[0x11dc8]==3) return false;
-            next.bytes_[0x11dcb]=static_cast<std::uint8_t>(progress);
-            if (progress>=256) ++next.bytes_[0x11dc8];
+            if (progress>=256 && next.bytes_[0x11dc8]==3) {
+                if (!complete_first_production(next)) return false;
+            } else {
+                next.bytes_[0x11dcb]=static_cast<std::uint8_t>(progress);
+                if (progress>=256) ++next.bytes_[0x11dc8];
+            }
         }
         const std::array<std::uint8_t,1> fraction{static_cast<std::uint8_t>(carry ? 0 : 0x80)},
             step{static_cast<std::uint8_t>(phase==255 ? 1 : phase+1)},zero{0};
@@ -321,7 +324,7 @@ public:
                 if (0x117c2U+170*8>next.bytes_.size()) return false;
                 auto cold=std::vector<std::uint8_t>(next.bytes_.begin()+0x117c2,
                     next.bytes_.begin()+0x117c2+170*8);
-                if (cold[0]!=first[0] || cold[1]!=first[1] || cold[3]!=first[3]
+                if (cold[0]!=first[0] || cold[1]!=first[1] || (cold[3]!=5 && cold[3]!=6)
                     || cold[2]>99 || cold[4]!=0 || cold[5]>15 || cold[6]
                     || (cold[7]!=0 && cold[7]!=3)) return false;
                 std::fill_n(cold.begin(),8,0);
@@ -830,6 +833,67 @@ public:
     }
 
 private:
+    // $1b452 completes the first local project on the fourth stage.
+    // $1cf64 clears the order and $1af84 advances the team status.
+    [[nodiscard]] static bool complete_first_production(AtariReloadRam& ram) {
+        if (!value(ram,0x117c5,1,6) || !value(ram,0x11d1e,4,0x11dc6)
+            || (!ram.read(0x11dec,1) && !source_hash(ram,0x11dec,1,
+                "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"))
+            || !value(ram,0x11dec,1,0) || !value(ram,0x1aea6,2,4)
+            || !value(ram,0x1d208,2,6)
+            || !source_hash(ram,0x1cf64,0x34,
+                "26c9fcd51965823e63e670e8bf316ec7b1e74bcc000983aacd896893638c1557")
+            || !source_hash(ram,0x1af84,0x14,
+                "ea19f77134f4ac6bd1b789abc8868b503c094afe24e3b3b0280152ac8b6cc04f")
+            || !source_hash(ram,0x1d20a,0x50,
+                "499be20871d0ea635e66f9dc0af7356e4bd556a984db303295b3926161419dde")
+            || !production_completion_sound(ram)) return false;
+        ram.word_at(0x11dc8,0);
+        const std::array<std::uint8_t,1> zero{0},five{5};
+        ram.store(0x11dcb,zero);
+        ram.store(0x117c5,five);
+        ram.word_at(0x18894,0);
+        ram.word_at(0x1d208,13);
+        return true;
+    }
+
+    // $1d20a requests sound 13 through $1d726/$29fe2. Only the
+    // observed idle driver and source streams are admitted.
+    [[nodiscard]] static bool production_completion_sound(AtariReloadRam& ram) {
+        constexpr const char* zero_hash="6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d";
+        const auto idle_byte=[&](unsigned address) {
+            return (ram.read(address,1) || source_hash(ram,address,1,zero_hash))
+                && value(ram,address,1,0);
+        };
+        if (!value(ram,0x29f12,4,0x2a866) || !idle_byte(0x18b68)
+            || !idle_byte(0x298a6) || !idle_byte(0x29f94)
+            || !source_hash(ram,0x1d726,0x20,"b40c6d8b6ac5635e54627ac99ef63cda1b37df77340163d5552c0c4ad9bb7f26")
+            || !source_hash(ram,0x29fe2,0x194,"173d8abf63354a5be8d0a0b4f00dc18f22acf5a2b25196d0e34d7e693fdb3740")
+            || !source_hash(ram,0x2a936,16,"0b9019436ed3e7b1df51bfcea375f079a1ac85adb13bb540c1dbb7ec63d91e5e")
+            || !source_hash(ram,0x2a7ea,4,"abd199458a01f7bbaabf0fb9c2f06afdd2fa0e6209d146058bb9086d12b33f06")
+            || !source_hash(ram,0x2b862,20,"ee697ef71ab8e2f1609efe6cd26f115820551f2ca6e80f06bceff411272f6e49"))
+            return false;
+        ram.store(0x29c92,std::span(ram.bytes_).subspan(0x2b864,18));
+        ram.longword(0x298ca,0x29c92);
+        constexpr unsigned sources[]={0x2ae4e,0x2ae70,0x2ad16,0x2ad16};
+        constexpr unsigned sizes[]={36,132,36,36};
+        constexpr const char* hashes[]={
+            "59e2091a750a165668e0a1ebdfef2ad1aa08b9a860bf744e89bc3ce6314ed8e6",
+            "109536386251004a04b09477b25b5e48accf50a41c633a58057528c204878b0d",
+            "259f1f2d731733265aa2fde89984f3759133afb3f9de2ebb1f9225c6c676aa25",
+            "259f1f2d731733265aa2fde89984f3759133afb3f9de2ebb1f9225c6c676aa25"};
+        for (unsigned ch=0;ch<4;++ch) {
+            if (0x2a866U+ram.word(0x2a93a+2*ch)!=sources[ch]
+                || !source_hash(ram,sources[ch],sizes[ch],hashes[ch])) return false;
+            const auto dest=0x298d2U+ch*0xa0U;
+            ram.store(dest,std::span(ram.bytes_).subspan(sources[ch]+2,sizes[ch]-2));
+            ram.longword(0x298b2U+4*ch,dest);
+        }
+        const std::array<std::uint8_t,1> zero{0};
+        ram.store(0x18b69,zero);
+        ram.word_at(0x298a8,0xf0);
+        return true;
+    }
     [[nodiscard]] static bool draw_training_cursor(AtariReloadRam& ram) {
         if (!ram.read(0x17fc2,2) || !ram.read(0x17fc8,2)) return false;
         AtariStartupCursorState cursor{ram.word(0x17fc2),ram.word(0x17fc8),0x18502,0,1};

@@ -101,9 +101,11 @@ The Atari startup route also admits the first Resource Mining Rig order
 and transfer of the trained team to the first bay when stock suffices.
 Repeated Training presses can staff the team, and Time advances its
 pending local production progress through the verified stages.
-Production completion on this route remains unverified.
+The first local order can complete, changing the team status and issuing
+the source-bound completion sound. Further orders remain unverified.
 The Amiga shuttle route draws the localized Fuel label and follows the
 record's fuel-limit comparison in English, French and German.
+Values below 50 also draw the source-derived numeric field.
 Continuous original-media tests exercise Deuteros recruitment,
 Research progress and repeated Time input. The empty Production view can
 return to Earth City and reopen Time. The Amiga runtime also checks
@@ -126,11 +128,11 @@ display-timing policy. Deuteros shuttle-view labels have source-verified
 localization entries. The English Earth City New Shuttle path now returns to
 the interactive Earth City map and accepts Time input in a live host test.
 The bounded shuttle return also redraws the Earth viewport and accepts
-the next mouse release and Time hover. The viewport admits English and
-German source paths. French shuttle input remains unverified.
+the next mouse release and Time hover. English, French and German
+shuttle selections use their own source streams.
 French and German Earth panels also have source-bound display comparisons.
-The French live path reaches Earth City again through Time. French shuttle
-input and subsequent campaign play remain unverified.
+The French live path reaches Earth City again through Time. Subsequent
+campaign play remains unverified.
 The live English DOS Moon Base test draws eight vacant slots and returns
 to the map. A separate live test clicks a vacant slot and returns to base
 input. The map can also enter the base-status path through its EGA text

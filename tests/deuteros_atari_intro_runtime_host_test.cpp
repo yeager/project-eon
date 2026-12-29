@@ -644,9 +644,9 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
             for(unsigned n=0;n<6 && time_entry->stop_before_address!=0x1c10c;++n)
                 time_entry=tick();
             assert(time_entry->stop_before_address==0x1c10c);
-            // Strength 19 adds 3 per service. At service 64 the
-            // fraction wraps exactly to zero and the next service must run.
-            for(unsigned i=0;i<1040;++i) assert(tick()->stop_before_address==0x1c10c);
+            // Advance long enough for the first order to complete. The
+            // first team becomes available again on the completion branch.
+            for(unsigned i=0;i<4400;++i) assert(tick()->stop_before_address==0x1c10c);
             assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
             assert(tick()->stop_before_address==0x1c110);
             assert(modal.observe_deuteros_atari_mouse_position(400,96));

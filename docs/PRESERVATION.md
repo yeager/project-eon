@@ -22950,10 +22950,24 @@ the byte fraction at $11dcb advances by
 floor((strength << 1) * $40 / $321). A carry increments $11dc8.
 The source range $1b452–$1b591 has SHA-256
 dbf424b5e19f61ebd0df19899651241ab06c6dd2b15c12597c090be6fb71095c.
-The source completion branch at the next carry remains a boundary pending
-the $1d20a sound service. Sending the team early clears the local order
-and puts its ID in the bay queue.
+The next carry enters the completion branch described below. Sending the
+team early clears the local order and puts its ID in the bay queue.
 
 The source verifier runs 200 bounded original-CPU services with a seeded
 strength of 19. These accelerated services do not establish wall-clock
-duration. No completed production or inventory is inferred.
+duration. Inventory changes beyond the first completion remain unverified.
+
+# Atari Production completion
+
+The first local order completes on the carry out of stage 3 in $1b452.
+$1cf64 clears the stage and fraction, and $1af84 changes the selected
+team's status from 6 to 5. The $1d20a call selects sound 13 through
+$1d726/$29fe2. The projection admits only the observed first order
+and idle sound driver, including the source instrument and stream hashes.
+The order remains selected until it is sent to the bay.
+
+The bounded original-CPU verifier reaches completion after 235 services
+with strength 19 held constant and compares the sound service buffer.
+Live strength can change at seconds events, so the accelerated count
+does not establish elapsed game time. Further orders and production
+effects are separate preservation boundaries.
