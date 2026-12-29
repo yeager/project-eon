@@ -6,6 +6,7 @@
 #include "engine/deuteros_amiga_shuttle_selection_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_text_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_craft_overlay_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_ground_overlay_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_display_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_return_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_viewport_eon.hpp"
@@ -62,6 +63,7 @@
 #include "engine/millennium_dos_colony_panel_rectangle.hpp"
 #include "engine/millennium_dos_colony_text_setup.hpp"
 #include "engine/millennium_dos_colony_indexed_text.hpp"
+#include "engine/millennium_dos_colony_list_input.hpp"
 #include "engine/millennium_dos_research_completed_list.hpp"
 #include "engine/millennium_dos_completed_outline_prefix.hpp"
 #include "engine/millennium_dos_completed_outline_draw.hpp"
@@ -807,6 +809,7 @@ void ReleaseRuntimeCoordinator::reset() {
     deuteros_amiga_title_initializer_eon_memory_.reset();
     deuteros_amiga_earth_city_planar_.reset();
     deuteros_amiga_shuttle_planet_text_.reset();
+    deuteros_amiga_shuttle_name_text_.reset();
     deuteros_amiga_shuttle_craft_rendered_ = false;
     deuteros_amiga_shuttle_planet_generation_ = 0;
     deuteros_amiga_earth_city_post_planar_.reset();
@@ -5672,6 +5675,10 @@ ReleaseRuntimeCoordinator::millennium_dos_f4_label_presentation() const {
             view.analysis_digit_patch = millennium_dos_analysis_digit_patch(*native_runtime_memory_, *sequence);
         return view;
     }
+    if (sequence->map_navigation && sequence->cx == 0x71ca
+        && millennium_dos_research_presentation_
+        && millennium_dos_research_presentation_->generation == sequence->generation)
+        return millennium_dos_research_presentation_;
     if (kind != MillenniumDosVideoDriverKind::ega640) return std::nullopt;
     if (sequence->secondary_special_active && sequence->cx == 0x8233
         && (sequence->next_instruction == 0x832c || sequence->next_instruction == 0x8332
@@ -15997,6 +16004,36 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             const auto tb = active_media_->borrow(text.mode_file_sha256);
                             const auto vb = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                            if (video.driver_kind == MillenniumDosVideoDriverKind::mcga) {
+                                const auto mvb = active_media_->borrow("bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228");
+                                if (!game || !tb || !mvb || !text.mode_file_int93_vector_installed_by_eon
+                                    || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
+                                    || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment) {
+                                    result.error = "MCGA colony body lacks admitted drivers"; return result;
+                                }
+                                auto memory = *native_runtime_memory_;
+                                auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
+                                const auto colour = step_millennium_dos_mcga_analysis_text(*game, *tb, memory,
+                                    vga.checkpoint(), sequence.game_segment, text.mode_file_int93_handler_segment, 4, 0);
+                                if (!colour.accepted) { result.error = colour.error; return result; }
+                                auto applied = memory.apply(colour.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                const auto draw = draw_millennium_dos_mcga_file_panel_rectangle(
+                                    *game, memory, vga.checkpoint(), sequence, *mvb, video.load_segment);
+                                if (!draw.accepted) { result.error = "MCGA colony body rectangle is detached"; return result; }
+                                applied = memory.apply(draw.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                const auto next = advance_millennium_dos_colony_panel_setup(
+                                    *game, memory, sequence, 0x4d36, 0x71f5);
+                                if (!next.accepted) { result.error = next.error; return result; }
+                                applied = memory.apply(next.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
+                                catch (const std::exception& e) { result.error = e.what(); return result; }
+                                *native_runtime_memory_ = std::move(memory);
+                                *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
+                                result.boundary_reached = true; return result;
+                            }
                             if (!game || !tb || !vb || !text.mode_file_int93_vector_installed_by_eon
                                 || video.driver_kind != MillenniumDosVideoDriverKind::ega640
                                 || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
@@ -19591,7 +19628,12 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
-                            && process->post_gx_sequence->cx == 0x6faa
+                            && (process->post_gx_sequence->cx == 0x6faa
+                                || (process->post_gx_sequence->cx == 0x71ca && native_runtime_memory_
+                                    && native_runtime_memory_->read_dos_owned_byte(
+                                        process->post_gx_sequence->game_segment,0x6e98)==1
+                                    && detail::command_word(*native_runtime_memory_,
+                                        process->post_gx_sequence->game_segment,0x6f98)==0x7221))
                             && (process->post_gx_sequence->next_instruction == 0x7125
                                 || (process->post_gx_sequence->next_instruction == 0x0129
                                     && process->post_gx_sequence->next_target == 0x91)
@@ -19640,14 +19682,22 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 const auto& sound = *process->sibm_startup_eon_checkpoint;
                                 const auto driver = active_media_->borrow(sound.driver_sha256);
                                 if (!driver) { result.error = "Command sound lacks admitted SIBM"; return result; }
-                                step = finish_millennium_dos_command_queue_stop(*game, memory, prior, *driver, sound.driver_segment);
+                                step = prior.cx == 0x71ca
+                                    ? finish_millennium_dos_colony_sound(*game, memory, prior, *driver, sound.driver_segment)
+                                    : finish_millennium_dos_command_queue_stop(*game, memory, prior, *driver, sound.driver_segment);
                             } else if (prior.next_target == 0xd0c9) {
-                                step = return_millennium_dos_command_queue_sound(*game, memory, prior);
+                                step = prior.cx == 0x71ca
+                                    ? return_millennium_dos_colony_sound(*game, memory, prior)
+                                    : return_millennium_dos_command_queue_sound(*game, memory, prior);
                             } else if (!prior.next_target) {
+                                if (prior.cx == 0x71ca) {
+                                    step = select_millennium_dos_colony(*game, memory, prior);
+                                } else {
                                 auto poll = prior; poll.next_instruction = 0x7041; poll.next_target = 0x09fa;
                                 const auto list = plan_millennium_dos_command_queue_list(*game, *bank, memory, poll, true);
                                 if (!list) { result.error = "Command queue selection lacks owned records"; return result; }
                                 step = dispatch_millennium_dos_command_queue_selection(*game, memory, *list, prior);
+                                }
                             } else { result.boundary_reached = true; return result; }
                             if (!step.accepted) { result.error = step.error; return result; }
                             if (!step.effects.effects.empty()) {
@@ -21553,6 +21603,209 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             millennium_dos_research_presentation_ = std::move(view);
                             result.boundary_reached = true; return result;
                         }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->cx == 0x71ca
+                            && process->post_gx_sequence->next_instruction == 0x760f
+                            && process->post_gx_sequence->next_target == 0x7256) {
+                            if (!native_runtime_memory_ || !active_media_ || !millennium_dos_mouse_state_) {
+                                result.boundary_reached = true; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Colony input lacks admitted game"; return result; }
+                            const auto& prior = *process->post_gx_sequence;
+                            const auto input = poll_millennium_dos_colony_list(
+                                *game, *native_runtime_memory_, prior, *millennium_dos_mouse_state_);
+                            if (!input) { result.boundary_reached = true; return result; }
+                            using A = MillenniumDosColonyListInput::Action;
+                            if (input->action == A::unchanged) { result.boundary_reached = true; return result; }
+                            auto memory = *native_runtime_memory_;
+                            auto next = prior;
+                            if (input->action == A::close) {
+                                next.next_instruction = 0x702f; next.next_target = 0x0bd7;
+                            } else if (input->action == A::select) {
+                                next.next_instruction = 0x7125; next.next_target = 0xd0c9; next.ax = 0;
+                            } else {
+                                NativeRuntimeEffectBatch effects{"colony-hover-" + std::to_string(memory.revision()), true, {{
+                                    1, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x6e93},
+                                    MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, input->index}}};
+                                const auto applied = memory.apply(effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                next.next_instruction = 0x729c; next.next_target = 0;
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->cx == 0x71ca
+                            && process->post_gx_sequence->next_instruction == 0x729c
+                            && !process->post_gx_sequence->next_target) {
+                            if (!native_runtime_memory_ || !active_media_ || !process->startup_allocations_eon_checkpoint
+                                || !millennium_dos_virtual_vga_eon_compatibility_ || !millennium_dos_) {
+                                result.error = "Colony preview lacks owned display"; return result;
+                            }
+                            const auto& prior = *process->post_gx_sequence;
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto bank = active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            const auto index = native_runtime_memory_->read_dos_owned_byte(prior.game_segment, 0x6e93);
+                            if (!game || !bank || !driver || !index || !text.mode_file_int93_vector_installed_by_eon) {
+                                result.error = "Colony preview lacks admitted media"; return result;
+                            }
+                            const auto rendered = render_millennium_dos_colony_preview(*game, *bank, *driver,
+                                *native_runtime_memory_, millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),
+                                text.mode_file_int93_handler_segment, prior, *index, millennium_dos_->admitted_game_text);
+                            if (!rendered.accepted || !rendered.memory) { result.error = rendered.error; return result; }
+                            const auto view = millennium_dos_research_presentation(prior.generation, rendered.placements);
+                            if (!view) { result.error = "Colony preview lacks localized presentation"; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(rendered.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = *rendered.memory;
+                            auto combined = millennium_dos_research_presentation_;
+                            if (!combined || combined->generation != prior.generation) {
+                                result.error = "Colony preview lacks owned list presentation"; return result;
+                            }
+                            const auto count = native_runtime_memory_->read_dos_owned_byte(prior.game_segment, 0x6e95);
+                            if (!count || combined->selected_text.size() < *count) {
+                                result.error = "Colony preview lacks owned list rows"; return result;
+                            }
+                            combined->selected_text.resize(*count);
+                            combined->selected_text.insert(combined->selected_text.end(),
+                                view->selected_text.begin(), view->selected_text.end());
+                            millennium_dos_research_presentation_ = std::move(combined);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->cx == 0x71ca
+                            && ((process->post_gx_sequence->next_instruction == 0x7125
+                                    && !process->post_gx_sequence->next_target)
+                                || (process->post_gx_sequence->next_instruction == 0x702f
+                                    && process->post_gx_sequence->next_target == 0x0bd7)
+                                || (process->post_gx_sequence->next_instruction == 0x7035
+                                    && process->post_gx_sequence->next_target == 0x0b76)
+                                || (process->post_gx_sequence->next_instruction == 0x723b
+                                    && process->post_gx_sequence->next_target == 0x0bd7)
+                                || (process->post_gx_sequence->next_instruction == 0x723e
+                                    && process->post_gx_sequence->next_target == 0x4bf7)
+                                || (process->post_gx_sequence->next_instruction == 0x7241
+                                    && process->post_gx_sequence->next_target == 0x09fa)
+                                || (process->post_gx_sequence->next_instruction == 0x7248
+                                    && process->post_gx_sequence->next_target == 0x0b0c))) {
+                            if (!native_runtime_memory_ || !active_media_
+                                || !millennium_dos_virtual_vga_eon_compatibility_
+                                || !millennium_dos_research_saved_screen_) {
+                                result.error = "Colony selection lacks owned services"; return result;
+                            }
+                            const auto& prior = *process->post_gx_sequence;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Colony selection lacks admitted game"; return result; }
+                            auto memory = *native_runtime_memory_;
+                            auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
+                            auto next = prior;
+                            if (prior.next_instruction == 0x702f) {
+                                if (!millennium_dos_research_saved_screen_) {
+                                    result.error = "Colony close lacks saved screen"; return result;
+                                }
+                                auto cursor = prior; cursor.next_instruction=0x76ec; cursor.next_target=0x0bd7;
+                                cursor.status_video_segment=0xa000;
+                                const auto hide=draw_millennium_dos_status_cursor(*game,cursor,memory,
+                                    vga.checkpoint(),millennium_dos_mouse_state_);
+                                if (!hide.accepted) { result.error=hide.error; return result; }
+                                if (!hide.effects.effects.empty() && !memory.apply(hide.effects).accepted) {
+                                    result.error="Colony cursor is detached"; return result;
+                                }
+                                const auto& saved=*millennium_dos_research_saved_screen_;
+                                const auto restore=restore_millennium_dos_colony_mcga_screen(*game,memory,vga.checkpoint(),
+                                    prior,saved.generation,saved.segment,saved.offset,saved.sha256);
+                                if (!restore || !memory.apply(*restore).accepted) {
+                                    result.error="Colony close screen is detached"; return result;
+                                }
+                                next.next_instruction=0x7035; next.next_target=0x0b76;
+                            } else if (prior.next_instruction == 0x7035) {
+                                if (!millennium_dos_mouse_state_ || millennium_dos_mouse_state_->buttons) {
+                                    result.boundary_reached=true; return result;
+                                }
+                                auto cursor=prior; cursor.next_instruction=0x76ec; cursor.next_target=0x0bdf;
+                                cursor.status_video_segment=0xa000;
+                                const auto shown=draw_millennium_dos_status_cursor(*game,cursor,memory,
+                                    vga.checkpoint(),millennium_dos_mouse_state_);
+                                if (!shown.accepted || (!shown.effects.effects.empty() && !memory.apply(shown.effects).accepted)) {
+                                    result.error="Colony cursor is detached"; return result;
+                                }
+                                using W=MemoryTransferElementWidth;
+                                NativeRuntimeEffectBatch reset{"colony-close-"+std::to_string(memory.revision()),true,{}};
+                                for(const auto& [at,width,value] : {std::tuple{0x07e2U,W::word,0U},
+                                    {0x07e4U,W::word,0x270U},{0x07e6U,W::word,8U},{0x07e8U,W::word,0xbcU},{0xda1eU,W::byte,0U}})
+                                    reset.effects.push_back({reset.effects.size()+1U,
+                                        {NativeRuntimeAddressSpace::dos_segmented,prior.game_segment,at},width,
+                                        NativeRuntimeByteOrder::little_endian,value});
+                                if (!memory.apply(reset).accepted) { result.error="Colony bounds detached"; return result; }
+                                next.map_navigation=false; next.next_instruction=0xd3d8; next.next_target=0x7bcb;
+                            } else
+                            if (prior.next_instruction == 0x7125) {
+                                const auto step = select_millennium_dos_colony(*game, memory, prior);
+                                if (!step.accepted || !memory.apply(step.effects).accepted) {
+                                    result.error = step.error; return result;
+                                }
+                                next = step.checkpoint;
+                            }
+                            if (prior.next_instruction == 0x723b) {
+                                auto cursor=prior; cursor.next_instruction=0x76ec; cursor.next_target=0x0bd7;
+                                cursor.status_video_segment=0xa000;
+                                const auto hide=draw_millennium_dos_status_cursor(*game,cursor,memory,
+                                    vga.checkpoint(),millennium_dos_mouse_state_);
+                                if (!hide.accepted || (!hide.effects.effects.empty() && !memory.apply(hide.effects).accepted)) {
+                                    result.error="Colony cursor is detached"; return result;
+                                }
+                            }
+                            if (prior.next_instruction == 0x7125 || prior.next_instruction == 0x702f
+                                || prior.next_instruction == 0x7035) {
+                                try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                                catch (const std::exception& e) { result.error=e.what(); return result; }
+                                *native_runtime_memory_=std::move(memory);
+                                if (prior.next_instruction==0x702f) {
+                                    millennium_dos_research_saved_screen_.reset();
+                                    millennium_dos_research_presentation_.reset();
+                                }
+                                result.boundary_reached=true; return result;
+                            }
+                            if (prior.next_instruction == 0x723e) {
+                                if (vga.checkpoint().current_mode != 0x13) {
+                                    result.error = "Colony selection EGA restore pending"; return result;
+                                }
+                                const auto& saved = *millennium_dos_research_saved_screen_;
+                                const auto restore = restore_millennium_dos_colony_mcga_screen(
+                                    *game, memory, vga.checkpoint(), prior, saved.generation,
+                                    saved.segment, saved.offset, saved.sha256);
+                                if (!restore || !memory.apply(*restore).accepted) {
+                                    result.error = "Colony selection screen is detached"; return result;
+                                }
+                            }
+                            if (prior.next_instruction == 0x7241) {
+                                if (!millennium_dos_mouse_state_ || millennium_dos_mouse_state_->buttons > 3) {
+                                    result.boundary_reached = true; return result;
+                                }
+                                if (millennium_dos_mouse_state_->buttons & 1U) {
+                                    result.boundary_reached = true; return result;
+                                }
+                            }
+                            const auto step = advance_millennium_dos_colony_selection_return(*game, memory, prior);
+                            if (!step.accepted) { result.error = step.error; return result; }
+                            if (!step.effects.effects.empty() && !memory.apply(step.effects).accepted) {
+                                result.error = "Colony selection state is unowned"; return result;
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
+                            if (prior.next_instruction == 0x723e) {
+                                millennium_dos_research_saved_screen_.reset();
+                                millennium_dos_research_presentation_.reset();
+                            }
+                            result.boundary_reached = true; return result;
+                        }
                         // The colony list owns a logical cursor across its service calls.
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
                             && process->post_gx_sequence->cx == 0x71ca
@@ -21594,7 +21847,9 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 }
                                 if (sequence.next_instruction == 0x72e1 || sequence.next_instruction == 0x72e5) {
                                     const auto effects = plan_millennium_dos_colony_text_setup(*game, *driver, memory, *cursor,
-                                        text.mode_file_int93_handler_segment);
+                                        text.mode_file_int93_handler_segment,
+                                        millennium_dos_virtual_vga_eon_compatibility_
+                                            ? &millennium_dos_virtual_vga_eon_compatibility_->checkpoint() : nullptr);
                                     if (!effects) { result.error = "Colony text setup is detached"; return result; }
                                     const auto applied = memory.apply(*effects);
                                     if (!applied.accepted) { result.error = applied.error; return result; }
@@ -21629,9 +21884,17 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                             if (!lo || !hi) return std::nullopt;
                                             return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
                                         };
-                                        const auto pos = word(0x20), fg = word(0x688), bg = word(0x68a);
-                                        const auto placement = pos && fg && bg ? capture_millennium_dos_research_text_placement(
-                                            memory, text.mode_file_int93_handler_segment, *token, *pos, *fg, *bg) : std::nullopt;
+                                        const bool mcga = driver->size() == 1024;
+                                        const auto pos = word(0x20);
+                                        const auto fg = mcga ? std::optional<std::uint16_t>{
+                                            memory.read_dos_owned_byte(text.mode_file_int93_handler_segment, 0x24).value_or(255)} : word(0x688);
+                                        const auto bg = mcga ? std::optional<std::uint16_t>{
+                                            memory.read_dos_owned_byte(text.mode_file_int93_handler_segment, 0x25).value_or(255)} : word(0x68a);
+                                        const auto placement = pos && fg && bg ? (mcga
+                                            ? capture_millennium_dos_mcga_research_text_placement(memory, *token, *pos,
+                                                static_cast<std::uint8_t>(*fg), static_cast<std::uint8_t>(*bg))
+                                            : capture_millennium_dos_research_text_placement(
+                                                memory, text.mode_file_int93_handler_segment, *token, *pos, *fg, *bg)) : std::nullopt;
                                         if (!placement) { result.error = "Colony text lacks owned pixels"; return result; }
                                         placements.push_back(*placement);
                                     }
@@ -21670,12 +21933,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     result.boundary_reached = true; return result;
                                 } else if (sequence.next_instruction == 0x72f8
                                     && cursor->phase == MillenniumDosColonyListPhase::complete) {
-                                    NativeRuntimeEffectBatch finish{"colony-list-finish-" + std::to_string(memory.revision()), true,
-                                        {{1, {NativeRuntimeAddressSpace::dos_segmented, sequence.game_segment, 0xda1e},
-                                            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 8}}};
-                                    const auto applied = memory.apply(finish);
-                                    if (!applied.accepted) { result.error = applied.error; return result; }
-                                    next.next_instruction = 0x7220; next.next_target = 0x0b76; next.ax = 0x19;
+                                    next.next_instruction = 0x760f; next.next_target = 0x7256;
                                     cursor.reset();
                                 } else { result.error = "Colony indexed text awaits service"; return result; }
                             }
@@ -21747,7 +22005,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto& text = *process->startup_allocations_eon_checkpoint;
                             const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
-                            if (sequence.cx == 0x7521 && video.driver_kind == MillenniumDosVideoDriverKind::mcga) {
+                            if ((sequence.cx == 0x7521 || sequence.cx == 0x71ca) && video.driver_kind == MillenniumDosVideoDriverKind::mcga) {
                                 const auto vb = active_media_->borrow("bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228");
                                 const auto tb = active_media_->borrow(text.mode_file_sha256);
                                 if (!game || !vb || !tb || !text.mode_file_int93_vector_installed_by_eon
@@ -21772,7 +22030,9 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 if (!draw.accepted) { result.error = "MCGA industry rectangle is detached"; return result; }
                                 const auto drawn = memory.apply(draw.effects);
                                 if (!drawn.accepted) { result.error = drawn.error; return result; }
-                                const auto next = advance_millennium_dos_industry_panel_prefix(*game, memory, sequence);
+                                const auto next = sequence.cx == 0x71ca
+                                    ? advance_millennium_dos_colony_panel_setup(*game, memory, sequence, 0x4d2c, 0x71ef)
+                                    : advance_millennium_dos_industry_panel_prefix(*game, memory, sequence);
                                 if (!next.accepted || next.checkpoint.next_instruction != draw.return_instruction) {
                                     result.error = "MCGA industry continuation is detached"; return result;
                                 }
@@ -21791,6 +22051,10 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 *millennium_dos_virtual_vga_eon_compatibility_=std::move(vga);
                                 millennium_dos_research_saved_screen_=MillenniumDosResearchSavedScreen{
                                     sequence.generation,segment,offset,*hash};
+                                if (sequence.cx == 0x71ca) {
+                                    millennium_dos_research_presentation_ =
+                                        millennium_dos_research_presentation(sequence.generation, {});
+                                }
                                 result.boundary_reached=true; return result;
                             }
                             const auto tb = active_media_->borrow(text.mode_file_sha256);
@@ -22818,6 +23082,21 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto& driver_state = *process->startup_allocations_eon_checkpoint;
                             const auto driver = active_media_->borrow(driver_state.mode_file_sha256);
                             if (!game || !driver) { result.error = "Panel decoration lacks admitted media"; return result; }
+                            if (process->post_gx_sequence->cx == 0x71ca
+                                && millennium_dos_virtual_vga_eon_compatibility_
+                                && millennium_dos_virtual_vga_eon_compatibility_->checkpoint().current_mode == 0x13) {
+                                const auto draw=draw_millennium_dos_mcga_file_panel_rectangle(*game,
+                                    *native_runtime_memory_,millennium_dos_virtual_vga_eon_compatibility_->checkpoint(),
+                                    *process->post_gx_sequence,*driver,driver_state.mode_file_int93_handler_segment);
+                                if (!draw.accepted) { result.error="Colony decoration is detached"; return result; }
+                                auto memory=*native_runtime_memory_;
+                                if (!memory.apply(draw.effects).accepted) { result.error="Colony decoration memory is detached"; return result; }
+                                auto next=*process->post_gx_sequence; next.next_instruction=0x7774; next.next_target=0;
+                                try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                                catch(const std::exception& e) { result.error=e.what(); return result; }
+                                *native_runtime_memory_=std::move(memory);
+                                result.boundary_reached=true; return result;
+                            }
                             const auto next = advance_millennium_dos_panel_decoration(*game,
                                 *process->post_gx_sequence, *native_runtime_memory_, *driver,
                                 driver_state.mode_file_int93_handler_segment);
@@ -26234,6 +26513,7 @@ ReleaseRuntimeCoordinator::advance_deuteros_amiga_title_program_entry() {
         deuteros_amiga_title_initializer_eon_memory_.reset();
         deuteros_amiga_earth_city_planar_.reset();
         deuteros_amiga_shuttle_planet_text_.reset();
+        deuteros_amiga_shuttle_name_text_.reset();
         deuteros_amiga_shuttle_craft_rendered_ = false;
         deuteros_amiga_shuttle_planet_generation_ = 0;
         deuteros_amiga_earth_city_post_planar_.reset();
@@ -29813,6 +30093,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 deuteros_amiga_production_status_layout_return_.reset();
                 deuteros_amiga_earth_city_planar_.reset();
                 deuteros_amiga_shuttle_planet_text_.reset();
+                deuteros_amiga_shuttle_name_text_.reset();
                 deuteros_amiga_shuttle_craft_rendered_ = false;
                 deuteros_amiga_shuttle_planet_generation_ = 0;
                 deuteros_amiga_earth_city_post_planar_.reset();
@@ -30129,6 +30410,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             // continuation so it cannot consume or block later selector input.
             deuteros_amiga_earth_city_planar_.reset();
             deuteros_amiga_shuttle_planet_text_.reset();
+            deuteros_amiga_shuttle_name_text_.reset();
             deuteros_amiga_shuttle_craft_rendered_ = false;
             deuteros_amiga_shuttle_planet_generation_ = 0;
             deuteros_amiga_earth_city_post_planar_.reset();
@@ -30257,7 +30539,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         if (selected.accepted) {
             earth_click->dispatch.stop_before_address = selected.stop_before_address;
             deuteros_amiga_shuttle_planet_text_ = selected.planet_text;
-            deuteros_amiga_shuttle_craft_rendered_ = selected.stop_before_address == 0x3064c;
+            deuteros_amiga_shuttle_name_text_ = selected.name_text;
+            deuteros_amiga_shuttle_craft_rendered_ = selected.name_text.has_value();
             deuteros_amiga_shuttle_planet_generation_ = earth_click->button.generation;
         }
         else result.title_hit_selection_boundary = selected.error;
@@ -30936,6 +31219,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             // Research owns the new callback after the Earth City selection.
             deuteros_amiga_earth_city_planar_.reset();
             deuteros_amiga_shuttle_planet_text_.reset();
+            deuteros_amiga_shuttle_name_text_.reset();
             deuteros_amiga_shuttle_craft_rendered_ = false;
             deuteros_amiga_shuttle_planet_generation_ = 0;
             deuteros_amiga_earth_city_post_planar_.reset();
@@ -36599,7 +36883,14 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
                 deuteros_amiga_->admitted_game_text(), language, translator, colors[0], *color)
             || (deuteros_amiga_shuttle_craft_rendered_ && !localize_shuttle_craft_overlay_eon(*surface, deuteros_amiga_shuttle_planet_generation_,
                 active_runtime_generation_, deuteros_amiga_->admitted_game_text(), language, translator,
-                colors[0], *color)))
+                colors[0], *color))
+            || (deuteros_amiga_shuttle_craft_rendered_ && !localize_shuttle_ground_overlay_eon(*surface,
+                deuteros_amiga_shuttle_planet_generation_, active_runtime_generation_,
+                deuteros_amiga_->admitted_game_text(), language, translator, colors[0], *color))
+            || (deuteros_amiga_shuttle_name_text_ && !localize_shuttle_planet_overlay_eon(*surface,
+                *deuteros_amiga_shuttle_name_text_, deuteros_amiga_shuttle_planet_generation_,
+                active_runtime_generation_, graphics.display_base, deuteros_amiga_->admitted_game_text(),
+                language, translator, colors[0], *color)))
             return std::nullopt;
         return surface;
     }
@@ -37856,8 +38147,13 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
             if (deuteros_amiga_shuttle_planet_text_
                 && !copy_rectangle(deuteros_amiga_shuttle_planet_text_->position,
                     deuteros_amiga_shuttle_planet_text_->glyph_count, 8)) return std::nullopt;
+            if (deuteros_amiga_shuttle_name_text_
+                && !copy_rectangle(deuteros_amiga_shuttle_name_text_->position,
+                    deuteros_amiga_shuttle_name_text_->glyph_count, 8)) return std::nullopt;
             if (deuteros_amiga_shuttle_craft_rendered_
                 && !copy_rectangle(graphics.display_base + 0x142U, 13, 8)) return std::nullopt;
+            if (deuteros_amiga_shuttle_craft_rendered_
+                && !copy_rectangle(graphics.display_base + 0x282U, 14, 8)) return std::nullopt;
             if (deuteros_amiga_mode_six_panel_) {
                 if (!copy_rectangle(graphics.display_base + 16U * 40U + 3U, 37, 168)) return std::nullopt;
                 if (deuteros_amiga_callback_hover_text_eon_

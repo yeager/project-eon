@@ -2792,6 +2792,30 @@ if(BUILD_TESTING)
         endif()
         add_test(NAME deuteros-amiga-shuttle-indexed-real-media
             COMMAND eon-deuteros-shuttle-indexed-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-deuteros-shuttle-ground-test tests/shuttle_ground_test.cpp
+            src/engine/native_runtime_memory.cpp src/data/amiga_adf.cpp src/data/zip_archive.cpp
+            src/data/sha256.cpp src/game_text_localization.cpp src/i18n.cpp src/platform/resource_paths.cpp)
+        target_include_directories(eon-deuteros-shuttle-ground-test PRIVATE src)
+        target_link_libraries(eon-deuteros-shuttle-ground-test PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-deuteros-shuttle-ground-test PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(eon-deuteros-shuttle-ground-test PRIVATE -UNDEBUG)
+        endif()
+        add_test(NAME deuteros-amiga-shuttle-ground-real-media
+            COMMAND eon-deuteros-shuttle-ground-test "${EON_REAL_DATA_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/po")
+        add_executable(eon-deuteros-shuttle-name-test tests/shuttle_name_test.cpp
+            src/engine/native_runtime_memory.cpp src/data/amiga_adf.cpp src/data/zip_archive.cpp
+            src/data/sha256.cpp)
+        target_include_directories(eon-deuteros-shuttle-name-test PRIVATE src)
+        target_link_libraries(eon-deuteros-shuttle-name-test PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-deuteros-shuttle-name-test PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(eon-deuteros-shuttle-name-test PRIVATE -UNDEBUG)
+        endif()
+        add_test(NAME deuteros-amiga-shuttle-name-real-media
+            COMMAND eon-deuteros-shuttle-name-test "${EON_REAL_DATA_DIR}")
         add_executable(eon-deuteros-shuttle-glyph-test tests/shuttle_glyph_draw_test.cpp
             src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp
             src/engine/native_runtime_memory.cpp)
@@ -2883,6 +2907,7 @@ if(BUILD_TESTING)
             COMMAND eon-millennium-amiga-boot-illegal-handler-test "${EON_REAL_DATA_DIR}")
         add_executable(eon-millennium-dos-post-gx-ega-bridge-test
             tests/millennium_dos_post_gx_ega_bridge_test.cpp
+            src/engine/millennium_dos_post_gx_record_render_eon.cpp
             src/engine/millennium_dos_title_mcga_function_nineteen_eon.cpp
             src/engine/millennium_dos_post_gx_mcga_video_workspace_eon.cpp
             src/engine/millennium_dos_post_gx_ega_return_eon.cpp

@@ -22,9 +22,25 @@ namespace eon {
              {0x76cfU, 0x21U}, {0x71caU, 0x57U}, {0x75afU, 0x1aU}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(start + i) != game[start - 0x100U + i]) return out;
+    const bool listed = byte(0xda26) && *byte(0xda26) >= 2 && byte(0xda1e) == 8
+        && byte(0x75bf) == 0x41 && byte(0x75c0) == 0x70;
+    // $724b clears the next dispatch index before $7728 draws the
+    // selected record. The saved $76e9 caller remains the F2 callback.
+    const auto selected = byte(0xda1f), count = byte(0xda26);
+    const auto lo = byte(0xda20), hi = byte(0xda21);
+    const auto table_lo = selected ? byte(0x27c4U + 2U * *selected) : std::nullopt;
+    const auto table_hi = selected ? byte(0x27c5U + 2U * *selected) : std::nullopt;
+    const bool selected_return = selected && count && *selected && *selected <= *count
+        && *count <= 27 && byte(0xda1e) == 0 && lo && hi && table_lo && table_hi
+        && lo == table_lo && hi == table_hi;
     const bool empty = byte(0xda26) && *byte(0xda26) < 2 && byte(0xda1e) == 7
         && byte(0xda3a) == 0 && byte(0x75af + 14) == 0xdd && byte(0x75b0 + 14) == 0xaf;
-    if (!empty || byte(0x75aa) != 0xca || byte(0x75ab) != 0x71) return out;
+    if ((!empty && !listed && !selected_return) || byte(0x75aa) != 0xca || byte(0x75ab) != 0x71) return out;
+    if (selected_return) {
+        for (const auto& [start, length] : {std::pair{0x724bU, 0x0bU}, {0x7728U, 0x62U}})
+            for (unsigned i = 0; i < length; ++i)
+                if (byte(start + i) != game[start - 0x100U + i]) return out;
+    }
     out.checkpoint = prior;
     out.checkpoint.map_navigation = false;
     out.checkpoint.next_instruction = 0xd3d8;

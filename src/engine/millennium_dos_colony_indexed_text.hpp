@@ -83,8 +83,9 @@ advance_millennium_dos_colony_indexed_text(std::span<const std::uint8_t> game,
         || cursor.stream.helper_segment != initial->stream.helper_segment
         || cursor.stream.helper_offset < cursor.start || cursor.stream.helper_offset > cursor.end
         || cursor.stream.remaining != 1 || cursor.stream.stream_call_depth
-        || driver.size() != 2040 || to_hex(sha256(driver))
-            != "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20")
+        || (driver.size() != 2040 && driver.size() != 1024) || to_hex(sha256(driver))
+            != (driver.size() == 1024 ? "c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318"
+                : "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20"))
         return out;
     out.result = advance_millennium_dos_post_gx_stream(game, cursor.stream, memory,
         driver, driver_segment, &vga);

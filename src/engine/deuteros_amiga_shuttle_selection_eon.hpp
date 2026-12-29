@@ -14,6 +14,8 @@
 #include "engine/deuteros_amiga_shuttle_callback_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_status_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_indexed_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_ground_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_name_eon.hpp"
 
 namespace eon {
 
@@ -22,6 +24,7 @@ struct DeuterosAmigaShuttleSelectionEon {
     std::string error;
     std::uint32_t record_address = 0, stop_before_address = 0;
     std::optional<DeuterosShuttlePlanetTextEon> planet_text;
+    std::optional<DeuterosShuttlePlanetTextEon> name_text;
 };
 
 // $30118 selects the shuttle indexed by $19d34+5. For a new shuttle,
@@ -147,7 +150,15 @@ struct DeuterosAmigaShuttleSelectionEon {
                         "deuteros-shuttle-indexed-" + std::to_string(button.generation)
                             + "-" + std::to_string(button.host_event_count)))
                     return fail("Deuteros shuttle indexed text is not owned");
-                stop = 0x3064c;
+                if (!advance_deuteros_shuttle_ground_eon(next, address,
+                        "deuteros-shuttle-ground-" + std::to_string(button.generation)
+                            + "-" + std::to_string(button.host_event_count)))
+                    return fail("Deuteros shuttle ground label is not owned");
+                out.name_text = advance_deuteros_shuttle_name_eon(next, address,
+                    "deuteros-shuttle-name-" + std::to_string(button.generation)
+                        + "-" + std::to_string(button.host_event_count));
+                if (!out.name_text) return fail("Deuteros shuttle name is not owned");
+                stop = out.name_text->stop_before;
                 out.planet_text = planet;
             }
         }

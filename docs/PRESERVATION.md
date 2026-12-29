@@ -22858,6 +22858,13 @@ drawing a label. The caller at $3063e draws the resident Shuttle Craft
 name and resumes at $3064c. CPU and native tests cover the prefix.
 The detached presentation uses the admitted craft text key for
 localization while preserving the original planar pixels.
+The next caller at $3064c draws the resident ground-bay label through
+$1d46b and stops before $3065e. The source CPU and native tests check
+the glyphs and cursor. The detached ground-bay label uses its admitted
+catalog key.
+The $3065e continuation selects the localized packed Earth name through
+$1ff08 and draws it in the shuttle panel. The source CPU and native
+tests cover the three original language records through $30694.
 
 The English Millennium DOS MCGA live route now follows the type-one
 Home order through right-button return to the global map and subsequent
@@ -22871,3 +22878,22 @@ After the observed arrival, the live route returns to the global map
 and selects F2 with one colony. The owned $71ca callback follows the
 count-below-two release path and restores map input. The $4d2c list
 and its later construction remain outside this verified route.
+
+### Millennium DOS MCGA selected colony panel
+
+The English executable (SHA-256
+`427574e5f780b2a7b5c4207d167dc44aea3fb67096fbf12a46c4f544a0a57`)
+uses $7221 to select a one-based list entry, $724b to clear the
+dispatch index, and $7728 to draw the selected record. The selected
+pointer at $da20 must match the entry at $27c4 + 2 * $da1f.
+The SHA-256 of runtime span [$724b,$7256) is
+`79a9d539da22065339dea6b9d35e2d889da9fdc35be4b2658e37bc031ff0a6c9`.
+The SHA-256 of [$7728,$778a) is
+`697b014fe19766f1f19c04359eb61a2065563b926b8209ded1521332e22e39cb`.
+
+The MCGA bridge test follows the selected record through the GX
+decoder, caller preparation, driver copy and unchanged comparison
+using each of the 18 original GX records $26 through $37. It supplies
+an explicitly owned test fixture for the selection state. The live
+Home-to-arrival path with one colony was checked separately. A live
+selection with two or more colonies remains unverified.

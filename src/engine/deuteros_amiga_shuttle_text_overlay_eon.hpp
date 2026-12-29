@@ -15,7 +15,7 @@ namespace eon {
     std::span<const AdmittedGameText> admitted, std::string_view language, const Translator& translator,
     RgbColor background, std::uint32_t foreground) {
     if (!generation || generation != expected_generation || text.index != 0
-        || text.stop_before != 0x20b18 || text.source_size != 4 || !text.glyph_count
+        || (text.stop_before != 0x20b18 && text.stop_before != 0x30694) || text.source_size != 4 || !text.glyph_count
         || text.position < display_base) return false;
     const auto token = std::ranges::find(admitted, text.text_key, &AdmittedGameText::id);
     if (token == admitted.end() || token->source_offset != text.source_offset

@@ -50,6 +50,11 @@ namespace eon {
         return (next.next_instruction == 0x71d9 && next.next_target == 0x09fa && next.ax == prior.ax)
             || (next.next_instruction == 0x71ef && next.next_target == 0x4d2c && next.ax == 0x18);
     if (!prior.map_navigation) return false;
+    if (prior.next_instruction == 0x760f && prior.next_target == 0x7256)
+        return (next.next_instruction == 0x729c && !next.next_target)
+            || (next.next_instruction == 0x76e9 && next.next_target == 0x0b76);
+    if (prior.next_instruction == 0x729c && !prior.next_target)
+        return next.next_instruction == 0x760f && next.next_target == 0x7256;
     if (prior.next_instruction == 0x71d9 && prior.next_target == 0x09fa)
         return next.ax == prior.ax
             && ((next.next_instruction == 0x71d9 && next.next_target == 0x09fa)
@@ -79,7 +84,8 @@ namespace eon {
                 && (next.ax == 0x0e || next.ax == 0x0f))
             || (next.next_instruction == 0x72f8 && !next.next_target && next.ax == prior.ax);
     if (prior.next_instruction == 0x72f8 && !prior.next_target)
-        return next.next_instruction == 0x7220 && next.next_target == 0x0b76 && next.ax == 0x19;
+        return next.next_instruction == 0x760f && next.next_target == 0x7256
+            || (next.next_instruction == 0x7220 && next.next_target == 0x0b76 && next.ax == 0x19);
     if (prior.next_instruction == 0x7220 && prior.next_target == 0x0b76)
         return next.ax == prior.ax
             && ((next.next_instruction == 0x7220 && next.next_target == 0x0b76)

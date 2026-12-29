@@ -2,6 +2,7 @@
 
 #include "engine/millennium_dos_colony_list_service.hpp"
 #include "engine/millennium_dos_int93_text_session.hpp"
+#include "engine/millennium_dos_mcga_analysis_text.hpp"
 
 namespace eon {
 
@@ -10,12 +11,15 @@ namespace eon {
 [[nodiscard]] inline std::optional<NativeRuntimeEffectBatch>
 plan_millennium_dos_colony_text_setup(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> driver, const NativeRuntimeMemory& memory,
-    const MillenniumDosColonyListCursor& cursor, std::uint16_t driver_segment) {
+    const MillenniumDosColonyListCursor& cursor, std::uint16_t driver_segment,
+    const MillenniumDosVirtualVgaEonCheckpoint* vga = nullptr) {
     using Phase = MillenniumDosColonyListPhase;
+    const bool mcga = driver.size() == 1024 && vga;
     if (!cursor.generation || cursor.index >= cursor.count || !driver_segment
         || !detail::colony_list_source(game, memory, cursor.cs, cursor.count)
-        || driver.size() != 2040 || to_hex(sha256(driver))
-            != "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20")
+        || (!mcga && driver.size() != 2040) || to_hex(sha256(driver))
+            != (mcga ? "c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318"
+                     : "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20"))
         return std::nullopt;
     const bool color = cursor.phase == Phase::color && cursor.instruction == 0x72e1
         && cursor.target == 0x06c3 && cursor.ax == detail::colony_list_color(cursor.index);
@@ -27,8 +31,14 @@ plan_millennium_dos_colony_text_setup(std::span<const std::uint8_t> game,
     };
     if (byte(0, 0x024c) != 0 || byte(0, 0x024d) != 0
         || byte(0, 0x024e) != (driver_segment & 0xffU)
-        || byte(0, 0x024f) != (driver_segment >> 8U) || byte(cursor.cs, 0xda05) != 4)
+        || byte(0, 0x024f) != (driver_segment >> 8U) || byte(cursor.cs, 0xda05) != (mcga ? 1 : 4))
         return std::nullopt;
+    if (mcga) {
+        const auto step = step_millennium_dos_mcga_analysis_text(game, driver, memory, *vga,
+            cursor.cs, driver_segment, color ? 4 : 3, cursor.ax);
+        if (!step.accepted) return std::nullopt;
+        return step.effects;
+    }
     for (const auto& [start, count] : {std::pair{0x06c3U, 0x0cU}, {0x073cU, 0x42U},
              {0x04efU, 0x2aU}, {0x0131U, 13U}})
         for (unsigned i = 0; i < count; ++i)

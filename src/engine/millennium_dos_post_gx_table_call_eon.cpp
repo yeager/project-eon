@@ -5964,7 +5964,9 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_post_gx_stream(
             result.checkpoint.remaining = 0;
         } else if (sequence.status_panel_init_phase == 1) {
             const auto index = memory.read_dos_owned_byte(sequence.game_segment, 0xda1f);
-            if (!index || *index > 1) return result;
+            const auto count = memory.read_dos_owned_byte(sequence.game_segment, 0x6e95);
+            if (!index || (*index > 1 && (!count || sequence.cx != 0x71ca
+                || !sequence.map_navigation || *index > *count || *count > 27))) return result;
             for (unsigned i = 0; i < 29; ++i)
                 if (memory.read_dos_owned_byte(sequence.game_segment, static_cast<std::uint16_t>(0x7d69U + i))
                     != game[0x7c69U + i]) return result;

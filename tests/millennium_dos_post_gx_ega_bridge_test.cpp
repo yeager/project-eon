@@ -2,6 +2,7 @@
 #include "data/sha256.hpp"
 #include "engine/millennium_dos_post_gx_ega_bridge_eon.hpp"
 #include "engine/millennium_dos_post_gx_mcga_setup_eon.hpp"
+#include "engine/millennium_dos_post_gx_record_render_eon.hpp"
 #include "engine/millennium_dos_post_gx_ega_return_eon.hpp"
 #include "engine/millennium_dos_post_gx_mcga_video_workspace_eon.hpp"
 #include "engine/millennium_dos_title_mcga_function_nineteen_eon.hpp"
@@ -136,6 +137,59 @@ int main(const int argc, char** argv) {
         // Use the same caller preparation as the EGA test, preserving the
         // actual first-render descriptor and all its pointed-to words.
         require(mcga_memory.apply(init).accepted);
+        // Exercise the selected-colony geometry with the real GX records.
+        // This is an isolated source/renderer fixture, not a live colony.
+        for (unsigned index = 0x26; index <= 0x37; ++index) {
+            auto selected_memory = mcga_memory;
+            const auto directory = 0x4bd3cU + 12U * index;
+            const auto offset = static_cast<unsigned>(gx[directory])
+                | (static_cast<unsigned>(gx[directory + 1U]) << 8U)
+                | (static_cast<unsigned>(gx[directory + 2U]) << 16U);
+            const auto end_at = directory + 12U;
+            const auto end = static_cast<unsigned>(gx[end_at])
+                | (static_cast<unsigned>(gx[end_at + 1U]) << 8U)
+                | (static_cast<unsigned>(gx[end_at + 2U]) << 16U);
+            require(end > offset + 28U && end <= gx.size());
+            NativeRuntimeEffectBatch fixture{"selected-colony-fixture-" + std::to_string(index), true, {}};
+            const auto byte = [&](std::uint16_t seg, std::uint16_t at, std::uint8_t v) {
+                fixture.effects.push_back({fixture.effects.size() + 1U,
+                    {NativeRuntimeAddressSpace::dos_segmented, seg, at},
+                    MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, v});
+            };
+            const auto word = [&](std::uint16_t seg, std::uint16_t at, std::uint16_t v) {
+                byte(seg, at, v); byte(seg, at + 1U, v >> 8U);
+            };
+            word(0x2000, 0x010a, 0); word(0x2000, 0x010c, 0x5000);
+            word(0x2000, 0x010e, 0); word(0x2000, 0x0110, 0x6000);
+            word(0x2000, 0x1058, 0); word(0x2000, 0x105a, 0x7000);
+            word(0x2000, 0x4109, 3); word(0x2000, 0x55ac, 3);
+            byte(0x2000, 0xda05, 1);
+            for (unsigned i = offset; i < end; ++i) byte(0x7000, i - offset, gx[i]);
+            for (unsigned i = 0; i < 64000; ++i) byte(0xa000, i, 0);
+            require(selected_memory.apply(fixture).accepted);
+            MillenniumDosPostGxRecordLoadCheckpoint loaded;
+            loaded.generation = 1; loaded.game_segment = 0x2000; loaded.index = index;
+            loaded.buffer_segment = 0x7000; loaded.source_offset = offset;
+            loaded.payload_bytes = end - offset - 28U;
+            const auto rendered = MillenniumDosPostGxRecordRenderEon::execute(
+                game, gx, loaded, 0x5000, 0x1000, 0x6000, 0x0fa1, selected_memory);
+            if (!rendered.accepted) std::cerr << "selected " << index << ": " << rendered.error << '\n';
+            require(rendered.accepted && rendered.checkpoint.mcga);
+            require(selected_memory.apply(rendered.effects).accepted);
+            const auto prep = MillenniumDosPostGxCallerPreparationEon::execute(
+                game, rendered.checkpoint, selected_memory);
+            require(prep.accepted && selected_memory.apply(prep.effects).accepted);
+            const auto selected_prefix = execute_millennium_dos_post_gx_mcga_prefix(
+                game, mcga, prep.checkpoint, 0x4000, scratch, selected_memory);
+            require(selected_memory.apply(selected_prefix.effects).accepted);
+            const auto selected_call = execute_millennium_dos_post_gx_mcga_next(
+                game, mcga, selected_prefix, selected_memory);
+            const auto selected_copy = execute_millennium_dos_post_gx_mcga_copy(mcga, selected_call, selected_memory);
+            const auto selected_return = MillenniumDosPostGxEgaReturnEon::execute_game_comparison(
+                game, 1, 0x2000, selected_memory);
+            require(selected_copy.return_ip == 0x5b85 && selected_return.accepted
+                && !selected_return.checkpoint.value_changed && selected_return.checkpoint.ax == 3);
+        }
         auto prepared = MillenniumDosPostGxCallerPreparationEon::execute(game, render, mcga_memory);
         if (!prepared.accepted) std::cerr << prepared.error << '\n';
         require(prepared.accepted && mcga_memory.apply(prepared.effects).accepted);

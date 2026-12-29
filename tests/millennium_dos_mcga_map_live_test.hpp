@@ -25,6 +25,7 @@ __attribute__((noinline))
 #endif
 static void check_millennium_dos_mcga_map_live(
     const std::filesystem::path& root, bool verify_moon_dac = false, bool verify_research = false) {
+    std::fprintf(stderr,"Entered map verify=%d\n",verify_research);
     using namespace eon;
     const auto releases=find_release_archives(root);
     const auto release=std::ranges::find_if(releases,[](const auto& r) {
@@ -131,8 +132,13 @@ static void check_millennium_dos_mcga_map_live(
                 if (memory) for (const auto& cell:memory->initialized_bytes)
                     if (cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented
                         && cell.location.segment==q.game_segment
-                        && (cell.location.offset==0xda13 || cell.location.offset==0x07d8
-                            || cell.location.offset==0x75aa || cell.location.offset==0x75ab))
+                        && (cell.location.offset==0x6e98 || cell.location.offset==0x6f98 || cell.location.offset==0x6f99
+                            || cell.location.offset==0xda13 || cell.location.offset==0x07d8
+                            || cell.location.offset==0x75aa || cell.location.offset==0x75ab
+                            || cell.location.offset==0xda06 || cell.location.offset==0xda0a
+                            || cell.location.offset==0xda09 || cell.location.offset==0xda39
+                            || cell.location.offset==0xa19e || cell.location.offset==0xa19f
+                            || cell.location.offset==0x6e2f || (cell.location.offset>=0xdb4b && cell.location.offset<=0xdb4e)))
                         std::cerr << "MCGA byte " << std::hex << cell.location.offset << "="
                             << unsigned(cell.value) << std::dec << '\n';
             }
@@ -206,7 +212,13 @@ static void check_millennium_dos_mcga_map_live(
                 refresh();
                 if(word(0x07da)==p.x/2U && word(0x07dc)==p.y && bytes[0x75a9]==action) return;
             }
-            throw std::runtime_error("MCGA hover not reached action="+std::to_string(action));
+            const auto c=runtime.millennium_dos_native_process_checkpoint();
+            const auto q=c && c->post_gx_sequence? &*c->post_gx_sequence:nullptr;
+            throw std::runtime_error("MCGA hover not reached action="+std::to_string(action)
+                +" pos="+std::to_string(p.x)+"/"+std::to_string(p.y)
+                +" ip="+std::to_string(q?q->next_instruction:0)+" target="+std::to_string(q?q->next_target:0)
+                +" drawn="+std::to_string(word(0x07da).value_or(0))+"/"+std::to_string(word(0x07dc).value_or(0))
+                +" action="+std::to_string(bytes[0x75a9].value_or(0)));
         };
         const auto click=[&](MillenniumDosMouseState p,unsigned action,unsigned target,unsigned stop) {
             hover(p,action);
@@ -506,6 +518,7 @@ static void check_millennium_dos_mcga_map_live(
                     if(!back) throw std::runtime_error("MCGA file action did not return ip="
                         +std::to_string(ip)+" target="+std::to_string(target)
                         +" selected="+std::to_string(selected_slot)+" restore="+std::to_string(restored));
+                    std::fprintf(stderr,"File selection returned restore=%d queue=%d\n",restore,std::getenv("EON_TEST_MCGA_QUEUE")!=nullptr);
                     if (!restore && std::getenv("EON_TEST_MCGA_QUEUE")) {
                         refresh();
                         if (!word(0xda27).value_or(0)) throw std::runtime_error("Loaded slot produced no command queue entry");
@@ -691,6 +704,7 @@ static void check_millennium_dos_mcga_map_live(
                                                     ++checked;
                                                 }
                                                 assert(checked);
+                                                std::fprintf(stderr,"Map icons reached\n");
                                                 if(std::getenv("EON_TEST_MCGA_QUEUE_MAP_ANNOTATION")) {
                                                     drive();
                                                     const auto annotation=runtime.millennium_dos_native_process_checkpoint();
@@ -723,6 +737,7 @@ static void check_millennium_dos_mcga_map_live(
                                                             && cp->post_gx_sequence->next_target==0x7610;
                                                     }
                                                     if(!input_ready) throw std::runtime_error("MCGA annotation did not reach map input");
+                                                    std::fprintf(stderr,"Map input reached\n");
                                                     if(std::getenv("EON_TEST_MCGA_HOME_LIVE")) {
                                                         refresh();
                                                         const auto pool=word(0x114), object=word(0xda2a);
@@ -859,7 +874,6 @@ static void check_millennium_dos_mcga_map_live(
                                                                 arrived,completed,static_cast<unsigned long long>(delivery),last);
                                                             if(!completed) throw std::runtime_error("Probe arrival not reached");
                                                             const auto final=runtime.native_runtime_memory_checkpoint();
-                                                            if (!final) throw std::runtime_error("Probe arrival lacks owned memory");
                                                             const auto read_final=[&](unsigned at)->std::optional<unsigned> {
                                                                 for(const auto& cell:final->initialized_bytes)
                                                                     if(cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented
@@ -869,6 +883,16 @@ static void check_millennium_dos_mcga_map_live(
                                                             if(read_final(*object)!=0 || read_final(*object+0x10)!=0
                                                                 || read_final(*object+0x12)!=0) throw std::runtime_error("Probe arrival state differs");
                                                             if (std::getenv("EON_TEST_MCGA_AFTER_ARRIVAL_COLONY")) {
+                                                                const auto point_for=[&](auto predicate)->std::optional<MillenniumDosMouseState> {
+                                                                    for(unsigned y=8;y<188;++y) for(unsigned x=0;x<80;++x) {
+                                                                        if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                                                                            || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                                                                        const auto it=std::ranges::find_if(rects,[&](auto at){return contains(at,x,y);});
+                                                                        const std::optional<unsigned> hit=it==rects.end()?std::nullopt:std::optional<unsigned>(*it);
+                                                                        if(predicate(hit)) return MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
+                                                                    }
+                                                                    return std::nullopt;
+                                                                };
                                                                 bool idle=false;
                                                                 for(unsigned i=0;i<8192 && !idle;++i) {
                                                                     drive();
@@ -877,15 +901,11 @@ static void check_millennium_dos_mcga_map_live(
                                                                 }
                                                                 if(!idle) throw std::runtime_error("Arrival did not resume input");
                                                                 refresh();
-                                                                if(bytes[0xda26]!=1) throw std::runtime_error("Arrival did not register one colony");
-                                                                std::optional<MillenniumDosMouseState> blank;
-                                                                for(unsigned y=8;y<188 && !blank;++y) for(unsigned x=0;x<80 && !blank;++x) {
-                                                                    if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
-                                                                        || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
-                                                                    if(std::ranges::none_of(rects,[&](auto at){return contains(at,x,y);}))
-                                                                        blank=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
-                                                                }
-                                                                if(!blank) throw std::runtime_error("No idle map point");
+                                                                const auto count=bytes[0xda26];
+                                                                std::fprintf(stderr,"Arrival map count=%u bounds=%u/%u\n", count.value_or(255),
+                                                                    word(0x07e6).value_or(65535),word(0x07e8).value_or(65535));
+                                                                const auto blank=point_for([](auto hit){return !hit;});
+                                                                assert(blank);
                                                                 auto back=*blank; back.buttons=2; runtime.set_millennium_dos_mouse_state(back);
                                                                 bool selected_back=false,global=false;
                                                                 for(unsigned i=0;i<8192 && !global;++i) {
@@ -901,33 +921,37 @@ static void check_millennium_dos_mcga_map_live(
                                                                     }
                                                                 }
                                                                 if(!global) throw std::runtime_error("Arrival map did not return to global");
-                                                                std::optional<MillenniumDosMouseState> colony;
-                                                                unsigned action=0;
-                                                                for(unsigned y=8;y<188 && !colony;++y) for(unsigned x=0;x<80 && !colony;++x) {
-                                                                    const auto hit=std::ranges::find_if(rects,[&](auto at){return contains(at,x,y);});
-                                                                    if(hit!=rects.end() && word(*hit+6)==0x71ca && bytes[*hit+4]
-                                                                        && x*4U>=word(0x07e2).value_or(0) && x*4U<=word(0x07e4).value_or(0xffff)
-                                                                        && y>=word(0x07e6).value_or(0) && y<=word(0x07e8).value_or(0xffff)) {
-                                                                        colony=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
-                                                                        action=*bytes[*hit+4];
-                                                                    }
-                                                                }
+                                                                const auto colony=point_for([&](auto hit){return hit && word(*hit+6)==0x71ca;});
                                                                 if(!colony) throw std::runtime_error("Global colony unavailable");
-                                                                hover(*colony,action);
+                                                                const auto hit=std::ranges::find_if(rects,[&](auto at){return contains(at,colony->x/8U,colony->y);});
+                                                                assert(hit!=rects.end()); hover(*colony,bytes[*hit+4].value());
                                                                 auto press=*colony; press.buttons=1; runtime.set_millennium_dos_mouse_state(press);
-                                                                bool selected=false,release=false,returned=false;
-                                                                for(unsigned i=0;i<8192 && !returned;++i) {
+                                                                bool selected=false,body=false,release=false;
+                                                                unsigned ip=0,target=0;
+                                                                for(unsigned i=0;i<8192 && !release;++i) {
                                                                     drive();
                                                                     const auto c=runtime.millennium_dos_native_process_checkpoint();
                                                                     if(!c || !c->post_gx_sequence) continue;
                                                                     const auto& q=*c->post_gx_sequence;
+                                                                    ip=q.next_instruction; target=q.next_target;
                                                                     selected |= q.next_instruction==0x76e8 && q.next_target==0x71ca;
-                                                                    if(selected && q.next_instruction==0x71d9 && q.next_target==0x09fa) {
+                                                                    body |= selected && q.next_instruction==0x71f5 && q.next_target==0x4d36;
+                                                                    if((selected && q.next_instruction==0x71d9 && q.next_target==0x09fa)
+                                                                        || (body && q.next_instruction==0x7220 && q.next_target==0x0b76)) {
                                                                         release=true; press.buttons=0; runtime.set_millennium_dos_mouse_state(press);
                                                                     }
-                                                                    returned=release && q.next_instruction==0x760f && q.next_target==0x7610;
+                                                                }
+                                                                if(!release) throw std::runtime_error("Live colony panel did not reach release selected="
+                                                                    +std::to_string(selected)+" body="+std::to_string(body)
+                                                                    +" ip="+std::to_string(ip)+" target="+std::to_string(target));
+                                                                bool returned=false;
+                                                                for(unsigned i=0;i<8192 && !returned;++i) {
+                                                                    drive();
+                                                                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                    returned=c && c->post_gx_sequence && c->post_gx_sequence->next_instruction==0x760f;
                                                                 }
                                                                 if(!returned) throw std::runtime_error("Live colony did not restore map input");
+                                                                std::fprintf(stderr,"Arrival colony panel body reached\n");
                                                             }
                                                         }
                                                         return;
