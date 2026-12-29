@@ -14,8 +14,8 @@ namespace eon {
     rejected.error = "Minute callback requires the owned idle map timer and valid clock state";
     const bool cursor_wait = sequence.map_navigation && sequence.next_instruction == 0x76e9
         && sequence.next_target == 0x0b76;
-    const bool idle_map = !sequence.map_navigation && sequence.next_instruction == 0x760f
-        && sequence.next_target == 0x7610;
+    const bool idle_map = (!sequence.map_navigation || sequence.target_order_map_alias)
+        && sequence.next_instruction == 0x760f && sequence.next_target == 0x7610;
     if (!sequence.generation || sequence.generation != hook.generation
         || sequence.game_segment != hook.game_segment || !sequence.eon_owned
         || sequence.original_execution_observed || (!cursor_wait && !idle_map)
@@ -32,6 +32,9 @@ namespace eon {
     if (idle_map)
         for (unsigned i = 0; i < 0x19U; ++i)
             if (byte(0x7601U + i) != game[0x7501U + i]) return rejected;
+    if (idle_map && sequence.map_navigation)
+        for (unsigned i = 0; i < 3; ++i)
+            if (byte(0xafddU + i) != game[0xaeddU + i]) return rejected;
     const auto counter_lo = byte(0x40ef), counter_hi = byte(0x40f0);
     const auto second = byte(0xda15);
     if (byte(0x40f1) != 0x44 || byte(0x40f2) != 4

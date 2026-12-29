@@ -34,6 +34,7 @@ struct MillenniumDosComplexBulletinRow {
         || to_hex(sha256(driver)) != (vga.current_mode == 0x13
             ? "c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318"
             : "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20")) return out;
+    out.error = "Complex bulletin source code differs";
     const auto byte = [&](std::uint16_t seg, unsigned at) -> std::optional<std::uint8_t> {
         if (at > 0xffffU) return std::nullopt;
         return initial.read_dos_owned_byte(seg, static_cast<std::uint16_t>(at));
@@ -47,15 +48,23 @@ struct MillenniumDosComplexBulletinRow {
     for (const auto& [start, count] : {std::pair{0xbe3cU, 0x73U}, {0x0666U, 0x1cU},
              {0x05f7U, 0x1bU}, {0x07bdU, 0x19U}})
         for (unsigned i = 0; i < count; ++i)
-            if (byte(cs, start + i) != game[start - 0x100U + i]) return out;
+            if (byte(cs, start + i) != game[start - 0x100U + i]) {
+                out.error += " at " + std::to_string(start + i);
+                return out;
+            }
     const auto kind = word(cs, 0xda46U + row * 6U), name = word(cs, 0xda48U + row * 6U);
     const auto style = word(cs, 0xda4aU + row * 6U), segment = word(cs, 0x0116);
     const auto cursor = byte(cs, 0xdad7);
+    out.error = "Complex bulletin record state differs";
     if (!kind || !name || !style || !segment || !*segment || !cursor || *cursor > 8) return out;
     const bool nested = *kind == 2 && (*name == 0x669 || *name == 0x67b || *name == 0x684)
         && (*style == 0x150 || *style == 0x151);
     const bool far = *kind == 1 && *style == 0xff0a;
-    if (!nested && !far) return out;
+    if (!nested && !far) {
+        out.error += " kind=" + std::to_string(*kind) + " name=" + std::to_string(*name)
+            + " style=" + std::to_string(*style);
+        return out;
+    }
     out.error = "Complex bulletin source tokens differ, row=" + std::to_string(row);
     const auto owned_token = [&](unsigned at, std::string_view id) -> std::optional<AdmittedGameText> {
         const auto it = std::ranges::find_if(admitted, [&](const AdmittedGameText& t) {

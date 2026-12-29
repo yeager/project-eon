@@ -23231,7 +23231,15 @@ the reset and checks that one delivered hourly tick changes the selected
 object's position while it remains in state 3. The $7339 return can
 retain the handler address or dispatch index in CX after the global
 redraw. The adapter checks the saved caller and handler bytes before
-admitting either value. Repeated-hour arrival remains unverified.
+admitting either value.
+
+The extended MCGA target-order probe now drives up to 1,200 hourly
+actions with owned INT $1c delivery. It checks movement and the selected
+record's arrival state or removal. The global map alias at $760f/$7610
+also admits timer delivery after verifying the $afdd caller. Pending
+calendar drawing can run with a visible MCGA cursor. Where glyphs overlap
+the cursor, the projection updates its saved background and retains
+the cursor ink. The extended probe does not establish campaign parity.
 
 ### Deuteros Amiga shuttle descriptor and cursor
 

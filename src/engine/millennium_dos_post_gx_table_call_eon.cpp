@@ -5150,8 +5150,16 @@ MillenniumDosPostGxSequenceResult prepare_millennium_dos_status_setup(
     if ((!mcga && (!matches_driver(video_segment, video_driver, 0x0127, 3)
             || !matches_driver(video_segment, video_driver, 0x0d37, 13)))
         || !mode || *mode != (mcga ? 1 : 4) || !disabled
-        || !playing || *playing || !sound || *sound
+        || !playing || *playing > 1 || (*playing && !(mcga && sequence.calendar_display_active))
+        || !sound || *sound
         || !x || !y || !es) return result;
+    if (*playing) {
+        // The MCGA cursor has a saved 8 by 16 background and an ink mask.
+        const auto cursor_x = word(0x07da), cursor_y = word(0x07dc);
+        if (!cursor_x || !cursor_y || *cursor_x > 312 || *cursor_y > 184) return result;
+        for (unsigned i = 0; i < 128; ++i)
+            if (!byte(0x07faU + i) || !byte(0x08eaU + i)) return result;
+    }
     const auto mcga_geometry = mcga ? millennium_dos_mcga_status_geometry(game, sequence, memory)
                                     : std::optional<MillenniumDosMcgaStatusGeometry>{};
     if (mcga && !mcga_geometry) return result;
@@ -5288,6 +5296,24 @@ MillenniumDosPostGxSequenceResult render_millennium_dos_status(
         }
         result.effects = {"millennium-mcga-status-draw-" + std::to_string(sequence.generation)
             + "-" + std::to_string(memory.revision()), true, {}};
+        if (sequence.calendar_display_active && byte(cs, 0x07d8) == 1) {
+            const auto cx = word(cs, 0x07da), cy = word(cs, 0x07dc);
+            if (!cx || !cy || *cx > 312 || *cy > 184) return result;
+            const unsigned origin = *cy * 320U + *cx;
+            for (unsigned row = 0; row < 16; ++row) for (unsigned col = 0; col < 8; ++col) {
+                const unsigned index = row * 8U + col;
+                const NativeRuntimeLocation loc{NativeRuntimeAddressSpace::dos_segmented,
+                    sequence.status_video_segment, origin + row * 320U + col};
+                const auto found = pixels.find(loc);
+                if (found == pixels.end()) continue;
+                const auto ink = byte(cs, 0x08eaU + index);
+                if (!ink || !byte(cs, 0x07faU + index)) return result;
+                result.effects.effects.push_back({result.effects.effects.size() + 1U,
+                    {NativeRuntimeAddressSpace::dos_segmented, cs, 0x07faU + index},
+                    MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, found->second});
+                if (*ink) found->second = *ink;
+            }
+        }
         for (const auto& [loc, value] : pixels)
             result.effects.effects.push_back({result.effects.effects.size() + 1U, loc,
                 MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, value});

@@ -8001,7 +8001,7 @@ ReleaseRuntimeCoordinator::millennium_dos_int1c_driver_state() const {
     const auto& sequence = millennium_dos_native_process_->post_gx_sequence();
     if (!sequence || !sequence->eon_owned
         || !sequence->generation || !sequence->game_segment) return std::nullopt;
-    const bool ready = (!sequence->map_navigation && sequence->next_instruction == 0x760f
+    const bool ready = ((!sequence->map_navigation || sequence->target_order_map_alias) && sequence->next_instruction == 0x760f
                 && sequence->next_target == 0x7610)
             || (sequence->map_navigation && sequence->next_instruction == 0x76e9 && sequence->next_target == 0x0b76
                 && !sequence->map_function_nine && !sequence->map_function_ten)
@@ -8072,7 +8072,7 @@ ReleaseRuntimeCoordinator::deliver_millennium_dos_int1c(
             if (!applied.accepted) { result.error = applied.error; return result; }
         }
         MillenniumDosInt1cPrefixResult planned;
-        const bool idle_map = !sequence.map_navigation && sequence.next_instruction == 0x760f
+        const bool idle_map = (!sequence.map_navigation || sequence.target_order_map_alias) && sequence.next_instruction == 0x760f
             && sequence.next_target == 0x7610;
         if ((sequence.map_navigation && sequence.next_instruction == 0x76e9 && sequence.next_target == 0x0b76)
             || idle_map)
@@ -24262,7 +24262,11 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto prepared = prepare_millennium_dos_status_setup(*game, *process->post_gx_sequence,
                                 *native_runtime_memory_, *sound_bytes, sound.driver_segment, *video_bytes, video.load_segment,
                                 millennium_dos_virtual_vga_eon_compatibility_->checkpoint());
-                            if (!prepared.accepted) { result.boundary_reached = true; return result; }
+                            if (!prepared.accepted) {
+                                if (process->post_gx_sequence->calendar_display_active) result.error = prepared.error;
+                                else result.boundary_reached = true;
+                                return result;
+                            }
                             auto memory = *native_runtime_memory_;
                             const auto applied = memory.apply(prepared.effects);
                             if (!applied.accepted) { result.error = applied.error; return result; }

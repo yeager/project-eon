@@ -961,14 +961,12 @@ static void check_millennium_dos_mcga_map_live(
                                                                             p[cell.location.offset-*object-0x10U]=cell.value;
                                                                     return p;
                                                                 };
-                                                                const auto before=position();
-                                                                assert(std::ranges::all_of(before,[](unsigned v){return v<256;}));
-                                                                const auto object_state=[&]() -> unsigned {
+                                                                const auto object_state=[&](unsigned offset=0x1aU) -> unsigned {
                                                                     const auto m=runtime.native_runtime_memory_checkpoint(); assert(m);
                                                                     for(const auto& cell:m->initialized_bytes)
                                                                         if(cell.location.address_space==NativeRuntimeAddressSpace::dos_segmented
                                                                             && cell.location.segment==*pool
-                                                                            && cell.location.offset==*object+0x1aU) return cell.value;
+                                                                            && cell.location.offset==*object+offset) return cell.value;
                                                                     return 256;
                                                                 };
                                                                 assert(object_state()==3);
@@ -992,12 +990,17 @@ static void check_millennium_dos_mcga_map_live(
                                                                         blank=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
                                                                 }
                                                                 if(!blank) throw std::runtime_error("Global map lacks idle point");
+                                                                const unsigned hour_limit=std::getenv("EON_TEST_MCGA_TARGET_ARRIVAL") ? 1200U : 2U;
+                                                                for(unsigned hour_index=0;hour_index<hour_limit && object_state(0)!=0 && object_state()==3;++hour_index) {
+                                                                const auto before=position();
+                                                                assert(std::ranges::all_of(before,[](unsigned v){return v<256;}));
                                                                 hover(*blank,0);
                                                                 hour->buttons=0;
                                                                 hover(*hour,hour_action);
                                                                 hour->buttons=1; runtime.set_millennium_dos_mouse_state(*hour);
                                                                 bool entered_hour=false, hour_tick=false, hour_return=false;
                                                                 for(unsigned i=0;i<8192 && !hour_return;++i) {
+                                                                    if(object_state(0)==0) break;
                                                                     drive();
                                                                     const auto c=runtime.millennium_dos_native_process_checkpoint();
                                                                     if(!c || !c->post_gx_sequence) continue;
@@ -1006,7 +1009,7 @@ static void check_millennium_dos_mcga_map_live(
                                                                     if(q.map_function_nine && q.next_instruction==0x73cc && q.next_target==0x7bcb) {
                                                                         const auto tick=runtime.deliver_millennium_dos_int1c(generation,++delivery);
                                                                         if(!tick.accepted) throw std::runtime_error(tick.error);
-                                                                        hour_tick=true; hour->buttons=0; runtime.set_millennium_dos_mouse_state(*hour);
+                                                                        hour_tick=tick.callback==0x4fc4; hour->buttons=0; runtime.set_millennium_dos_mouse_state(*hour);
                                                                     }
                                                                     if(q.next_instruction==0x73f4 && q.busy_bulletin_wait_phase==2 && !hour->buttons) {
                                                                         hour->buttons=1; runtime.set_millennium_dos_mouse_state(*hour);
@@ -1017,7 +1020,8 @@ static void check_millennium_dos_mcga_map_live(
                                                                     hour_return=entered_hour && !q.map_function_nine && q.next_instruction==0x760f;
                                                                 }
                                                                 const auto after=position();
-                                                                if(!hour_tick || !hour_return || (before==after && object_state()==3)) {
+                                                                if(!hour_tick || (!hour_return && object_state(0)!=0)
+                                                                    || (before==after && object_state(0)!=0 && object_state()==3)) {
                                                                     const auto c=runtime.millennium_dos_native_process_checkpoint();
                                                                     const auto q=c && c->post_gx_sequence ? &*c->post_gx_sequence : nullptr;
                                                                     refresh();
@@ -1032,6 +1036,38 @@ static void check_millennium_dos_mcga_map_live(
                                                                         +" bounds="+std::to_string(word(0x07e6).value_or(0))
                                                                         +"/"+std::to_string(word(0x07e8).value_or(0)));
                                                                 }
+                                                                if(object_state(0)!=0 && object_state()==3) {
+                                                                    const auto tick=runtime.deliver_millennium_dos_int1c(generation,++delivery);
+                                                                    if(!tick.accepted) {
+                                                                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                        const auto q=c && c->post_gx_sequence ? &*c->post_gx_sequence : nullptr;
+                                                                        throw std::runtime_error(tick.error+" ip="+std::to_string(q?q->next_instruction:0)
+                                                                            +" target="+std::to_string(q?q->next_target:0)
+                                                                            +" nav="+std::to_string(q?q->map_navigation:0)
+                                                                            +" delivery="+std::to_string(delivery));
+                                                                    }
+                                                                    bool settled=false;
+                                                                    for(unsigned i=0;i<256 && !settled;++i) {
+                                                                        drive(); refresh();
+                                                                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                        const auto q=c && c->post_gx_sequence ? &*c->post_gx_sequence : nullptr;
+                                                                        settled=q && q->next_instruction==0x760f && q->next_target==0x7610
+                                                                            && bytes[0xda1b]==0 && bytes[0xda03]==0;
+                                                                    }
+                                                                    if(!settled) {
+                                                                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                        const auto q=c && c->post_gx_sequence ? &*c->post_gx_sequence : nullptr;
+                                                                        throw std::runtime_error("Calendar update did not settle ip="+std::to_string(q?q->next_instruction:0)
+                                                                            +" target="+std::to_string(q?q->next_target:0)
+                                                                            +" pending="+std::to_string(bytes[0xda1b].value_or(256))
+                                                                            +" clock="+std::to_string(bytes[0xda03].value_or(256))
+                                                                            +" selector="+std::to_string(bytes[0xda1d].value_or(256))
+                                                                            +" callback="+std::to_string(tick.callback));
+                                                                    }
+                                                                }
+                                                                }
+                                                                if(hour_limit>2 && object_state(0)!=0 && object_state()!=6 && object_state()!=12)
+                                                                    throw std::runtime_error("Target did not arrive within the hour bound, state="+std::to_string(object_state()));
                                                             }
                                                         }
                                                         return;

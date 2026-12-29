@@ -627,7 +627,9 @@ struct MillenniumDosDirectionDistance {
         const unsigned index = (prior.si - base) / 0x50U;
         const auto bits = memory.read_dos_owned_byte(prior.game_segment,
             static_cast<std::uint16_t>(0x93bbU + index / 8U));
-        if (base != 4 || continuation != 0xb38c || prior.ax || !bits
+        // The type-one removal returns through $b339/$bcf4 to $b2f8.
+        // The ordinary coordinate-store path returns through $b38c.
+        if (base != 4 || (continuation != 0xb38c && continuation != 0xb2f8) || prior.ax || !bits
             || (*bits & (0x80U >> (index & 7U)))) return out;
         const auto count_lo = memory.read_dos_owned_byte(prior.game_segment, 0xda27);
         const auto count_hi = memory.read_dos_owned_byte(prior.game_segment, 0xda28);
