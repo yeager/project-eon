@@ -1360,3 +1360,27 @@ msgstr "格納庫"
 
 msgid "Remove ship's crew"
 msgstr "船の乗組員を解除"
+
+msgid "Build S.I.O.S. for:"
+msgstr "S.I.O.S. の建造先:"
+
+msgid "Project aborted."
+msgstr "プロジェクト中止。"
+
+msgid "Data analysis for"
+msgstr "データ分析対象"
+
+msgid "prevents"
+msgstr "妨げている"
+
+msgid "colonisation."
+msgstr "植民。"
+
+msgid "Insufficient data"
+msgstr "データ不足"
+
+msgid "on"
+msgstr "について"
+
+msgid "!"
+msgstr "!"

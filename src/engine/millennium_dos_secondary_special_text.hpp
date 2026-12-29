@@ -33,7 +33,9 @@ struct MillenniumDosSecondarySpecialText {
     branch.accepted = true; branch.target = 0x830f; branch.next_instruction = 0x9fa6;
     branch.dx = *dx; branch.ax = *dx == 0x62 ? 0x6f : 0x5e;
     if (sequence.secondary_assignment_warning_active) {
-        branch.next_instruction = 0xa067; branch.ax = 0x16d;
+        branch.next_instruction = 0xa067;
+        branch.ax = sequence.secondary_assignment_message;
+        if (branch.ax != 0x16b && branch.ax != 0x16d && branch.ax != 0x16f) return out;
     }
     if (resource_warning) {
         branch.next_instruction = 0x76e9; branch.ax = sequence.dx;

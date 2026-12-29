@@ -2960,6 +2960,10 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             && !prior.secondary_special_active && !checkpoint.secondary_list_active
             && checkpoint.secondary_special_active && checkpoint.next_instruction == 0x4d33
             && !checkpoint.next_target && checkpoint.ax == 0x0e
+            && (!checkpoint.secondary_assignment_warning_active
+                || checkpoint.secondary_assignment_message == 0x16b
+                || checkpoint.secondary_assignment_message == 0x16d
+                || checkpoint.secondary_assignment_message == 0x16f)
             && checkpoint.research_secondary_saved_generation == checkpoint.generation
             && checkpoint.research_secondary_saved_segment
             && checkpoint.research_secondary_saved_sha256.size() == 64;
@@ -3011,9 +3015,21 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             && prior.next_instruction == 0x9ff1 && !prior.next_target && checkpoint.map_research_panel
             && checkpoint.next_instruction == 0x7fd0 && checkpoint.next_target == 0x0bd7
             && checkpoint.ax >= 8 && checkpoint.ax < 46;
+        const bool navigation_return = prior.secondary_list_active && checkpoint.secondary_list_active
+            && prior.f4_navigation_active && !checkpoint.f4_navigation_active
+            && prior.next_instruction == 0x067b && prior.next_target == 0x05f7 && prior.remaining == 1
+            && prior.f4_navigation_draw.return_instruction == 0xa143
+            && checkpoint.next_instruction == 0x760f && checkpoint.next_target == 0x9fe1
+            && checkpoint.ax == 0x9fe1 && !checkpoint.remaining && checkpoint.si == prior.si;
+        const bool navigation_begin = prior.secondary_list_active && checkpoint.secondary_list_active
+            && !prior.f4_navigation_active && checkpoint.f4_navigation_active
+            && prior.next_instruction == 0xa0d6 && !prior.next_target
+            && checkpoint.next_instruction == 0x067b && checkpoint.next_target == 0x05f7
+            && checkpoint.helper_segment && checkpoint.remaining == 1
+            && checkpoint.f4_navigation_draw.return_instruction == 0xa13b;
         if (start || completed_return || special_screen || special_rectangle || special_text
             || special_sound || special_release || special_press || special_restore || special_return
-            || prefix || stream || wait || cursor || assignment) {
+            || prefix || stream || wait || cursor || assignment || navigation_return || navigation_begin) {
             post_gx_sequence_ = checkpoint; return;
         }
     }
@@ -5269,7 +5285,16 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             && checkpoint.helper_segment == post_gx_sequence_->helper_segment
             && (checkpoint.helper_offset == static_cast<std::uint16_t>(post_gx_sequence_->helper_offset + 1U)
                 || checkpoint.helper_offset == static_cast<std::uint16_t>(post_gx_sequence_->helper_offset + 2U)
-                || checkpoint.helper_offset == static_cast<std::uint16_t>(post_gx_sequence_->helper_offset + 3U))
+                || checkpoint.helper_offset == static_cast<std::uint16_t>(post_gx_sequence_->helper_offset + 3U)
+                // The MCGA list executor commits an entire bounded stream,
+                // including balanced $1a calls, before its outer terminator.
+                || ((post_gx_sequence_->secondary_list_active
+                        || post_gx_sequence_->completed_draw_phase)
+                    && checkpoint.secondary_list_active == post_gx_sequence_->secondary_list_active
+                    && checkpoint.completed_draw_phase == post_gx_sequence_->completed_draw_phase
+                    && checkpoint.f4_navigation_active == post_gx_sequence_->f4_navigation_active
+                    && checkpoint.helper_offset >= post_gx_sequence_->helper_offset
+                    && static_cast<unsigned>(checkpoint.helper_offset - post_gx_sequence_->helper_offset) <= 256U))
             && checkpoint.si == post_gx_sequence_->si && checkpoint.ax == post_gx_sequence_->ax
             && checkpoint.remaining == post_gx_sequence_->remaining && checkpoint.eon_owned
             && !checkpoint.original_execution_observed) {

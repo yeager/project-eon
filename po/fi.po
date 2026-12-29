@@ -1371,3 +1371,27 @@ msgstr "Telakka"
 
 msgid "Remove ship's crew"
 msgstr "Poista aluksen miehistö"
+
+msgid "Build S.I.O.S. for:"
+msgstr "Rakenna S.I.O.S. kohteelle:"
+
+msgid "Project aborted."
+msgstr "Projekti keskeytetty."
+
+msgid "Data analysis for"
+msgstr "Tietoanalyysi kohteelle"
+
+msgid "prevents"
+msgstr "estää"
+
+msgid "colonisation."
+msgstr "asutuksen."
+
+msgid "Insufficient data"
+msgstr "Riittämättömät tiedot"
+
+msgid "on"
+msgstr "tietoja aiheesta"
+
+msgid "!"
+msgstr "!"

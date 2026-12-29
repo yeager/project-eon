@@ -21,7 +21,8 @@ struct MillenniumDosSecondarySpecialDialog {
     if (!cs || !bank_segment || !branch.accepted || branch.target != 0x830f
         || !((branch.next_instruction == 0x9fa6
                 && ((branch.ax == 0x6f && branch.dx == 0x62) || (branch.ax == 0x5e && branch.dx == 0x5f)))
-            || (branch.next_instruction == 0xa067 && branch.ax == 0x16d && branch.dx >= 8 && branch.dx < 46)
+            || (branch.next_instruction == 0xa067 && (branch.ax == 0x16b || branch.ax == 0x16d || branch.ax == 0x16f)
+                && branch.dx >= 8 && branch.dx < 46)
             || (branch.next_instruction == 0x76e9 && (branch.ax == 0x109 || branch.ax == 0x183)
                 && branch.dx < 46))
         || game.size() != 54391 || to_hex(sha256(game))
@@ -117,8 +118,9 @@ struct MillenniumDosSecondarySpecialDialog {
     if (!calls) return false;
     // $d0c9 returns immediately when the video-enable byte is nonzero.
     if (*enabled) return true;
+    const bool mcga = vga.current_mode == 0x13;
     if (!video_segment || !sound_segment || vga.generation != generation
-        || !vga.function_zero_complete || vga.original_bios_observed || vga.current_mode != 0x0e
+        || !vga.function_zero_complete || vga.original_bios_observed || (!mcga && vga.current_mode != 0x0e)
         || sound.size() != 2871 || to_hex(sha256(sound))
             != "f3224caa43c1149907f852fa98816ed68c489b70f1ba795592d684d4e51f31b1") return false;
     if (byte(0, 0x0244) != 0 || byte(0, 0x0245) != 0
@@ -128,18 +130,24 @@ struct MillenniumDosSecondarySpecialDialog {
         || byte(0, 0x0256) != static_cast<std::uint8_t>(sound_segment)
         || byte(0, 0x0257) != static_cast<std::uint8_t>(sound_segment >> 8U)) return false;
     try {
-        const auto profile = parse_millennium_dos_video_driver(video, MillenniumDosVideoDriverKind::ega640);
-        for (const auto& [start, count] : {std::pair{0x0127U, 3U}, {0x0d37U, 13U}}) {
+        const auto kind = mcga ? MillenniumDosVideoDriverKind::mcga : MillenniumDosVideoDriverKind::ega640;
+        const auto profile = parse_millennium_dos_video_driver(video, kind);
+        for (const auto& [start, count] : {std::pair{0x0127U, 3U},
+                 {mcga ? 0x0908U : 0x0d37U, mcga ? 10U : 13U}}) {
             if (start + count > video.size()) return false;
             for (unsigned i = 0; i < count; ++i) if (byte(video_segment, start + i) != video[start + i]) return false;
         }
         for (unsigned i = 0; i < *calls; ++i) {
-            MillenniumDosVideoFunction13InterruptSession retrace(
-                video, MillenniumDosVideoDriverKind::ega640, video_segment);
+            MillenniumDosVideoFunction13InterruptSession retrace(video, kind, video_segment);
             retrace.observe_interrupt_request({1, 0x0127, 0x0013, 0x0129, cs, 0x0202});
             retrace.observe_port_read({2, profile.function_thirteen_first_poll_address, 0x03da, 0});
             retrace.observe_port_read({3, profile.function_thirteen_second_poll_address, 0x03da, 8});
-            retrace.execute_iret(4, 0x0012);
+            if (mcga) {
+                const auto flag = byte(video_segment, 0x1e5);
+                if (!flag || *flag) return false;
+                retrace.observe_mcga_postlude_byte({4, 0x001a, video_segment, 0x01e5, *flag});
+            }
+            retrace.execute_iret(mcga ? 5 : 4, mcga ? 0x0020 : 0x0012);
             if (!retrace.outcome()) return false;
         }
     } catch (const std::exception&) { return false; }

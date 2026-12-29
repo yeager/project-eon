@@ -1360,3 +1360,27 @@ msgstr "حوض"
 
 msgid "Remove ship's crew"
 msgstr "إزالة طاقم السفينة"
+
+msgid "Build S.I.O.S. for:"
+msgstr "بناء S.I.O.S. لـ:"
+
+msgid "Project aborted."
+msgstr "أُلغي المشروع."
+
+msgid "Data analysis for"
+msgstr "تحليل البيانات لـ"
+
+msgid "prevents"
+msgstr "يمنع"
+
+msgid "colonisation."
+msgstr "الاستعمار."
+
+msgid "Insufficient data"
+msgstr "بيانات غير كافية"
+
+msgid "on"
+msgstr "عن"
+
+msgid "!"
+msgstr "!"

@@ -4030,6 +4030,9 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
         } else if (analysis_show) {
             next.analysis_phase = 10;
             next.next_instruction = 0x76e9; next.next_target = 0x0b76;
+        } else if (sequence.secondary_list_active) {
+            next.next_instruction = 0x760f; next.next_target = 0x9fe1;
+            next.ax = 0x9fe1;
         } else {
             if (sequence.map_analysis_panel && sequence.analysis_phase == 11) next.analysis_phase = 12;
             next.next_instruction = 0x76ef; next.next_target = 0;
@@ -5938,8 +5941,9 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_post_gx_stream(
                 MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 0});
         } else {
             next.f4_navigation_active = false;
-            next.next_instruction = sequence.target_list_active ? 0x760f : 0xd3d8;
-            next.next_target = sequence.target_list_active ? 0xb06b : 0x7bcb;
+            next.next_instruction = (sequence.target_list_active || sequence.secondary_list_active) ? 0x760f : 0xd3d8;
+            next.next_target = sequence.secondary_list_active ? 0x9fe1 : sequence.target_list_active ? 0xb06b : 0x7bcb;
+            if (sequence.secondary_list_active) next.ax = 0x9fe1;
         }
         result.accepted = true; result.error.clear(); return result;
     }

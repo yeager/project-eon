@@ -20,8 +20,12 @@
 #include <filesystem>
 #include <stdexcept>
 
+void test_millennium_dos_secondary_list_text(std::span<const std::uint8_t> bank);
+
 void test_millennium_dos_research_secondary_mcga_draw(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> video);
+void test_millennium_dos_secondary_mcga_stream(std::span<const std::uint8_t> game,
+    std::span<const std::uint8_t> bank, std::span<const std::uint8_t> driver);
 
 void test_millennium_dos_post_gx_ega_return(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> driver) {
@@ -142,6 +146,9 @@ void test_millennium_dos_secondary_special_glyph(std::span<const std::uint8_t> g
     std::span<const std::uint8_t> bank, std::span<const std::uint8_t> driver);
 void test_millennium_dos_secondary_special_rectangle(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> text, std::span<const std::uint8_t> video);
+void test_millennium_dos_secondary_special_mcga(std::span<const std::uint8_t> game,
+    std::span<const std::uint8_t> text, std::span<const std::uint8_t> video,
+    std::span<const std::uint8_t> sound);
 void test_millennium_dos_secondary_transition();
 void test_millennium_dos_secondary_assignment(std::span<const std::uint8_t> game);
 void test_millennium_dos_research_secondary_start(std::span<const std::uint8_t> game);
@@ -283,11 +290,15 @@ int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::pat
     const auto mcga_text = archive.extract_asset_by_sha256(
         "c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318");
     if (!mcga_text) throw std::runtime_error("Missing admitted MCGA text driver");
+    if (!sound) throw std::runtime_error("Missing admitted SIBM driver");
     test_millennium_dos_busy_mcga_complex(*game, *static_data, *mcga_text);
     const auto mcga_video = archive.extract_asset_by_sha256(
         "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228");
     if (!mcga_video) throw std::runtime_error("Missing admitted MCGA video driver");
+    test_millennium_dos_secondary_special_mcga(*game, *mcga_text, *mcga_video, *sound);
     test_millennium_dos_research_secondary_mcga_draw(*game, *mcga_video);
+    test_millennium_dos_secondary_mcga_stream(*game, *static_data, *mcga_text);
+    test_millennium_dos_secondary_list_text(*static_data);
     test_millennium_dos_bulletin_record_draw(*game, *static_data, *text_driver);
     test_millennium_dos_f5_bulletin_screen_save(*game);
     test_millennium_dos_f5_inner_rectangle(*game, *text_driver, *driver);

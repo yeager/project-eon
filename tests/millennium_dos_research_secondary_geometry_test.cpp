@@ -27,6 +27,10 @@ void test_millennium_dos_research_secondary_geometry(std::span<const std::uint8_
         && geometry.mouse_requests[1].minimum == 64 && geometry.mouse_requests[1].maximum == 568);
     assert(memory.apply(geometry.effects).accepted);
     assert(memory.read_dos_owned_byte(cs, 0x07e6) == 52 && memory.read_dos_owned_byte(cs, 0x07e2) == 64);
+    setup = {"secondary-geometry-mcga", true, {}};
+    put(0xda05, 1);
+    assert(memory.apply(setup).accepted);
+    assert(finish_millennium_dos_secondary_geometry(game, memory, 1, cs, call).accepted);
     setup = {"secondary-geometry-detached", true, {}};
     put(0xda05, 3);
     assert(memory.apply(setup).accepted);

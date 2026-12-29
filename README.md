@@ -183,7 +183,10 @@ SpaceDock ordering remains a separate unverified path.
 An active Orbital Factory Section order can return its team to the bay with
 its partial progress retained.
 The Millennium MCGA command map now presents localized command annotations
-from the bounded native map state. The Millennium Atari path follows 28
+from the bounded native map state. The MCGA Research path also draws the
+secondary S.I.O.S. destination list with source-bound localized names.
+Production after destination selection remains under verification.
+The Millennium Atari path follows 28
 traced branches, copies the reset vector and executes the recovered LEA.
 Its subsequent
 self-modifying execution remains under verification.

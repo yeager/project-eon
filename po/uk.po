@@ -1398,3 +1398,27 @@ msgstr "Ангар"
 
 msgid "Remove ship's crew"
 msgstr "Вилучити екіпаж корабля"
+
+msgid "Build S.I.O.S. for:"
+msgstr "Побудувати S.I.O.S. для:"
+
+msgid "Project aborted."
+msgstr "Проєкт скасовано."
+
+msgid "Data analysis for"
+msgstr "Аналіз даних для"
+
+msgid "prevents"
+msgstr "перешкоджає"
+
+msgid "colonisation."
+msgstr "колонізації."
+
+msgid "Insufficient data"
+msgstr "Недостатньо даних"
+
+msgid "on"
+msgstr "про"
+
+msgid "!"
+msgstr "!"

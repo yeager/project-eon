@@ -1360,3 +1360,27 @@ msgstr "बे"
 
 msgid "Remove ship's crew"
 msgstr "पोत का दल हटाएँ"
+
+msgid "Build S.I.O.S. for:"
+msgstr "इसके लिए S.I.O.S. बनाएँ:"
+
+msgid "Project aborted."
+msgstr "परियोजना रद्द हुई।"
+
+msgid "Data analysis for"
+msgstr "के लिए डेटा विश्लेषण"
+
+msgid "prevents"
+msgstr "रोकता है"
+
+msgid "colonisation."
+msgstr "उपनिवेशीकरण।"
+
+msgid "Insufficient data"
+msgstr "अपर्याप्त डेटा"
+
+msgid "on"
+msgstr "पर"
+
+msgid "!"
+msgstr "!"

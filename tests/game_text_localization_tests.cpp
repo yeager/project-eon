@@ -579,7 +579,14 @@ int main() {
     assert(warning && warning->selected_text.size() == 5);
     assert(warning->selected_text.front().text.id == "millennium.dos.assignment.colony-ship-for");
     assert(warning->selected_text.back().text.source_offset == 0x2841);
-    assert(!eon::millennium_dos_assignment_warning_presentation(1, 0x12, warning_tokens));
+    const auto other_warning = eon::millennium_dos_assignment_warning_presentation(1, 0x12, warning_tokens);
+    assert(other_warning && other_warning->selected_text[1].text.id == "millennium.dos.celestial.12-phobos");
+    assert(other_warning->selected_text[2].x == 176 + 7 * 16);
+    assert(!eon::millennium_dos_assignment_warning_presentation(1, 0x2e, warning_tokens));
+    const auto incomplete = eon::millennium_dos_assignment_message_presentation(1, 0x16b, 0x11, warning_tokens);
+    const auto invalid = eon::millennium_dos_assignment_message_presentation(1, 0x16f, 0x11, warning_tokens);
+    assert(incomplete && incomplete->selected_text.size() == 5 && incomplete->selected_text[2].x == 224);
+    assert(invalid && invalid->selected_text.size() == 4 && invalid->selected_text[2].x == 256);
     auto detached_warning_tokens = warning_tokens;
     for (auto& token : detached_warning_tokens)
         if (token.id == "millennium.dos.assignment.constructed") token.source_sha256[0] = '0';

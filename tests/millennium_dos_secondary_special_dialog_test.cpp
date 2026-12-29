@@ -41,6 +41,19 @@ void test_millennium_dos_secondary_special_dialog(std::span<const std::uint8_t> 
     assert(dialog.accepted && dialog.screen_target == 0x4d2c && dialog.indices[0] == 0x6e
         && dialog.indices[1] == 0x62 && dialog.indices[2] == 0x6f && dialog.indices[3] == 0x10f);
     for (auto size : dialog.sizes) assert(size > 0);
+    auto assignment_branch = branch;
+    assignment_branch.next_instruction = 0xa067; assignment_branch.dx = 8;
+    setup = {"assignment-dialog-caller", true, {}};
+    put(cs, 0xda2e, 8); put(cs, 0xda2f, 0);
+    assert(memory.apply(setup).accepted);
+    for (const auto message : {0x16bU, 0x16dU, 0x16fU}) {
+        assignment_branch.ax = static_cast<std::uint16_t>(message);
+        const auto planned = plan_millennium_dos_secondary_special_dialog(game, bank, memory, cs, data, assignment_branch);
+        assert(planned.accepted && planned.indices[0] == message - 1U && planned.indices[1] == 8
+            && planned.indices[2] == message && planned.indices[3] == 0x10f);
+    }
+    setup = {"assignment-dialog-caller-restore", true, {}};
+    put(cs, 0xda2e, 0x62); assert(memory.apply(setup).accepted);
     assert(!prepare_millennium_dos_secondary_special_sound(game, memory, 1, cs, 0x8332, dialog).accepted);
     const auto sound = prepare_millennium_dos_secondary_special_sound(game, memory, 1, cs, 0x832c, dialog);
     assert(sound.accepted && sound.target == 0xd104 && sound.ax == 0x0e);

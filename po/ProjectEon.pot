@@ -4,6 +4,9 @@
 msgid ""
 msgstr ""
 
+msgid "Build S.I.O.S. for:"
+msgstr ""
+
 msgid "MeH"
 msgstr ""
 
@@ -1621,4 +1624,25 @@ msgid "Bay"
 msgstr ""
 
 msgid "Remove ship's crew"
+msgstr ""
+
+msgid "Insufficient data"
+msgstr ""
+
+msgid "Project aborted."
+msgstr ""
+
+msgid "Data analysis for"
+msgstr ""
+
+msgid "prevents"
+msgstr ""
+
+msgid "colonisation."
+msgstr ""
+
+msgid "on"
+msgstr ""
+
+msgid "!"
 msgstr ""

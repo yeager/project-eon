@@ -43,7 +43,9 @@ struct MillenniumDosSecondaryGeometry {
     constexpr std::array<std::uint16_t, 6> row{52, 32, 120, 256, 0, 1};
     for (unsigned i = 0; i < row.size(); ++i)
         if (word(0x49caU + 2U*i) != row[i]) return out;
-    if (byte(0xda13) != 6 || byte(0xda05) != 4 || byte(0x07d8) != 0 || byte(0x07d9) != 1)
+    // $4e4f sets the same bounds before the $4d6b video-mode branch.
+    if (byte(0xda13) != 6 || (byte(0xda05) != 4 && byte(0xda05) != 1)
+        || byte(0x07d8) != 0 || byte(0x07d9) != 1)
         return out;
     out.mouse_requests = {{{8, 52, 166}, {7, 64, 568}}};
     out.effects = {"millennium-secondary-geometry-" + std::to_string(generation)

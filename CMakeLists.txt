@@ -1291,6 +1291,7 @@ if(BUILD_TESTING)
         tests/millennium_dos_secondary_special_dialog_test.cpp
         tests/millennium_dos_secondary_special_glyph_test.cpp
         tests/millennium_dos_secondary_special_rectangle_test.cpp
+        tests/millennium_dos_secondary_special_mcga_test.cpp
         tests/millennium_dos_secondary_transition_test.cpp
         tests/millennium_dos_secondary_assignment_test.cpp
         tests/millennium_dos_post_gx_changed_dispatch_test.cpp
@@ -1328,6 +1329,8 @@ if(BUILD_TESTING)
         tests/millennium_dos_research_secondary_geometry_test.cpp
         tests/millennium_dos_research_secondary_draw_test.cpp
         tests/millennium_dos_research_secondary_mcga_draw_test.cpp
+        tests/millennium_dos_secondary_mcga_stream_test.cpp
+        tests/millennium_dos_secondary_list_text_test.cpp
         tests/millennium_dos_research_secondary_hide_test.cpp
         tests/millennium_dos_research_secondary_cursor_hide_test.cpp
         tests/millennium_dos_research_secondary_live_dispatch_test.cpp
@@ -1961,6 +1964,11 @@ if(BUILD_TESTING)
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
         set_tests_properties(millennium-dos-mcga-kind-five-research-real-media PROPERTIES
             ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_RESEARCH_RETURN=1;EON_TEST_MCGA_TIME_COMPLETION=1;EON_TEST_MCGA_KIND_FIVE_RESEARCH=1"
+            TIMEOUT 1200)
+        add_test(NAME millennium-dos-mcga-secondary-list-real-media
+            COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")
+        set_tests_properties(millennium-dos-mcga-secondary-list-real-media PROPERTIES
+            ENVIRONMENT "EON_TEST_TMPDIR=${EON_TEST_TMPDIR};EON_TEST_MCGA_RESEARCH_RETURN=1;EON_TEST_MCGA_TIME_COMPLETION=1;EON_TEST_MCGA_KIND_FIVE_RESEARCH=1;EON_TEST_MCGA_SECONDARY_LIST=1"
             TIMEOUT 1200)
         add_test(NAME millennium-dos-mcga-research-repeat-real-media
             COMMAND eon-native-tests --direct-title-runtime "${EON_DIRECT_DATA_DIR}")

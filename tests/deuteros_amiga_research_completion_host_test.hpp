@@ -2,6 +2,8 @@
 
 #include "engine/runtime_host.hpp"
 #include "i18n.hpp"
+#include "deuteros_amiga_shuttle_time_shuttle_host_test.hpp"
+#include "deuteros_amiga_new_shuttle_resources_host_test.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -562,10 +564,14 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
     }
     send(Kind::mouse_button_up, 32, 152);
     const auto chassis_before = word_at(0x19da8) >> 8U;
+    const DeuterosNewShuttleStocks stocks_before{
+        static_cast<std::uint16_t>(word_at(0x19da8)),static_cast<std::uint16_t>(word_at(0x19db4))};
     const auto lower_before = word_at(0x1301e);
     send(Kind::mouse_motion, 80, 16);
     check_overlay(std::string(translator.translate("New Shuttle")));
     send(Kind::mouse_button_down, 80, 16);
+    check_deuteros_new_shuttle_stocks(stocks_before, {
+        static_cast<std::uint16_t>(word_at(0x19da8)),static_cast<std::uint16_t>(word_at(0x19db4))});
     if (!chassis_before || (word_at(0x19da8) >> 8U) != chassis_before - 1U
         || word_at(0x19e04) != 1 || (word_at(0x1a378) & 0xffU) != 1
         || word_at(0x1301e) != (lower_before | 0x10U))
@@ -822,6 +828,14 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                             || time->native_callback_action_wait->phase!=DeuterosAmigaActionButtonPhase::waiting_release)
                             throw std::runtime_error("Shuttle return did not start Time after title motion");
                         send(Kind::mouse_button_up, 32, 24);
+                        send(Kind::mouse_button_down, 32, 24);
+                        send(Kind::mouse_button_up, 32, 24);
+                        const auto returned=heap_deuteros_amiga_checkpoint(host);
+                        if (!returned || !returned->native_callback_action_resume
+                            || !returned->native_callback_action_input_return
+                            || !returned->native_callback_action_input_return->selector_resumed)
+                            throw std::runtime_error("Shuttle to Time did not resume the title selector");
+                        check_deuteros_shuttle_after_time(host, generation);
                         return;
                     }
                     send(Kind::mouse_motion, 32, 24);

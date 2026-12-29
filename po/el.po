@@ -1371,3 +1371,27 @@ msgstr "Θάλαμος"
 
 msgid "Remove ship's crew"
 msgstr "Αφαίρεση πληρώματος σκάφους"
+
+msgid "Build S.I.O.S. for:"
+msgstr "Κατασκευή S.I.O.S. για:"
+
+msgid "Project aborted."
+msgstr "Το έργο ακυρώθηκε."
+
+msgid "Data analysis for"
+msgstr "Ανάλυση δεδομένων για"
+
+msgid "prevents"
+msgstr "εμποδίζει"
+
+msgid "colonisation."
+msgstr "τον αποικισμό."
+
+msgid "Insufficient data"
+msgstr "Ανεπαρκή δεδομένα"
+
+msgid "on"
+msgstr "για"
+
+msgid "!"
+msgstr "!"

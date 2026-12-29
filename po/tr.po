@@ -1410,3 +1410,27 @@ msgstr "Hangar"
 
 msgid "Remove ship's crew"
 msgstr "Gemi mürettebatını çıkar"
+
+msgid "Build S.I.O.S. for:"
+msgstr "Şunun için S.I.O.S. inşa et:"
+
+msgid "Project aborted."
+msgstr "Proje iptal edildi."
+
+msgid "Data analysis for"
+msgstr "Veri analizi hedefi"
+
+msgid "prevents"
+msgstr "engelliyor"
+
+msgid "colonisation."
+msgstr "kolonileşmeyi."
+
+msgid "Insufficient data"
+msgstr "Yetersiz veri"
+
+msgid "on"
+msgstr "hakkında"
+
+msgid "!"
+msgstr "!"

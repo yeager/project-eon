@@ -23325,5 +23325,26 @@ window and wait state. Later pending-turn services retain their own checks.
 The Millennium MCGA secondary Research rectangle at $9fc2 now has a
 separate mode-$13 drawing path. It checks the original video driver,
 interrupt vector, geometry and descriptor before projecting the fill and
-border pixels. The EGA path retains its port operations. The later MCGA
-secondary list and type-six production remain separate boundaries.
+border pixels. The EGA path retains its port operations.
+
+The MCGA secondary list uses the $9dd5/$9e30 caller and the $05f7/$0666
+text streams. The bounded adapter admits the exact game, text bank and
+MCGA text driver by hash, and stages writes until the stream terminator.
+The $b7 header is at bank offset $b50. The 38 destination names follow
+the graphics indices in the $2aa6 records rather than bank order.
+The presentation maps these source tokens through the shipped catalogs.
+The $4e4f mouse bounds at $4d5f are set before the video-mode branch,
+so both the MCGA and EGA paths admit the same row-six geometry.
+The subsequent production and special-dialog paths have separate
+preservation boundaries.
+
+The MCGA special dialog now projects the $830f → $4d2c save, the
+$4d33 → $4e17 rectangle and the $8335 → $4bf7 restore. The bounded
+path uses the $2d00–$eaff linear aperture and a $be00-byte owned save
+buffer. It verifies the $4a2a descriptor, game code, interrupt vectors,
+and MCGA driver SHA-256
+`bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228`.
+The original-media test covers save, border writes, restore and the
+MCGA retrace service. Screen-copy provenance and the save fingerprint
+remain the caller's responsibility. The projection does not establish
+complete special-dialog gameplay parity.

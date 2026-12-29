@@ -1761,6 +1761,207 @@ static void check_millennium_dos_mcga_map_live(
                 refresh();
                 assert(bytes[project_record+7]==100 && bytes[project_record]==5
                     && word(0x12fa)==project_offset && bytes[project_record+6]==0);
+                if (std::getenv("EON_TEST_MCGA_SECONDARY_LIST")) {
+                    // The bulletin returns to the Research panel. Exit that
+                    // panel before using the Moon Base map hit table.
+                    const auto outside=point_for([](auto hit){return !hit;});
+                    assert(outside);
+                    auto back=*outside; back.buttons=2; runtime.set_millennium_dos_mouse_state(back);
+                    bool exited=false,map=false;
+                    for(unsigned i=0;i<8192 && !map;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(!c || !c->post_gx_sequence) continue;
+                        const auto& q=*c->post_gx_sequence;
+                        if(q.next_instruction==0x76e8 && q.next_target==0x7f75) {
+                            exited=true; back.buttons=0; runtime.set_millennium_dos_mouse_state(back);
+                        }
+                        if(exited && q.next_instruction==0x760f) {
+                            refresh(); map=word(0x07e6)==8 && word(0x07e8)==0xbc;
+                        }
+                    }
+                    assert(map); refresh();
+                    const auto research=point_for([&](auto hit){return hit && word(*hit+6)==0x7fb0;});
+                    assert(research);
+                    const auto research_hit=std::ranges::find_if(rects,[&](auto at) {
+                        return contains(at,research->x/8U,research->y);
+                    });
+                    assert(research_hit!=rects.end());
+                    hover(*research,bytes[*research_hit+4].value());
+                    auto open_panel=*research; open_panel.buttons=1;
+                    runtime.set_millennium_dos_mouse_state(open_panel);
+                    // The panel is transient: $8142 clears map_research_panel
+                    // before the map loop resumes at $760f. Observe its
+                    // completed outline at $7fd9 while it still owns the panel.
+                    bool panel_clicked=false,panel_ready=false;
+                    for(unsigned i=0;i<8192 && !panel_ready;++i) {
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(c && c->post_gx_sequence) {
+                            const auto& q=*c->post_gx_sequence;
+                            if(q.next_instruction==0x76e8 && q.next_target==0x7fb0) {
+                                panel_clicked=true; open_panel.buttons=0;
+                                runtime.set_millennium_dos_mouse_state(open_panel);
+                            }
+                            panel_ready=panel_clicked && q.map_research_panel && q.next_instruction==0x7fd9
+                                && q.next_target==0x4c89;
+                        }
+                        if(!panel_ready) drive();
+                    }
+                    assert(panel_ready); refresh();
+                    bool panel_map=false;
+                    for(unsigned i=0;i<8192 && !panel_map;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(!c || !c->post_gx_sequence) continue;
+                        const auto& q=*c->post_gx_sequence;
+                        panel_map=!q.map_research_panel && q.next_instruction==0x760f
+                            && q.next_target==0x7610;
+                    }
+                    assert(panel_map); refresh();
+                    // Select the actual completed S.I.O.S. row in the second list.
+                    const auto blank=point_for([](auto hit){return !hit;});
+                    const auto list_point=point_for([&](auto hit){return hit && word(*hit+6)==0x9d19;});
+                    if (!blank || !list_point) {
+                        const auto cp=runtime.millennium_dos_native_process_checkpoint();
+                        const auto q=cp && cp->post_gx_sequence ? &*cp->post_gx_sequence : nullptr;
+                        std::string detail="Secondary list hit absent: nav="+std::to_string(q?q->map_navigation:0)
+                            +" ip="+std::to_string(q?q->next_instruction:0)
+                            +" target="+std::to_string(q?q->next_target:0)
+                            +" bounds="+std::to_string(word(0x07e6).value_or(0))+"/"+std::to_string(word(0x07e8).value_or(0));
+                        for(auto r:rects) detail+=" "+std::to_string(r)+"="+std::to_string(word(r+6).value_or(0));
+                        throw std::runtime_error(detail);
+                    }
+                    const auto hit=std::ranges::find_if(rects,[&](auto at) {
+                        return contains(at,list_point->x/8U,list_point->y);
+                    });
+                    assert(hit!=rects.end());
+                    hover(*blank,0); hover(*list_point,bytes[*hit+4].value());
+                    auto click=*list_point; click.buttons=1; runtime.set_millennium_dos_mouse_state(click);
+                    bool dispatch=false, opened=false;
+                    for(unsigned i=0;i<8192 && !opened;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(!c || !c->post_gx_sequence) continue;
+                        const auto& q=*c->post_gx_sequence;
+                        if(q.next_instruction==0x76e8 && q.next_target==0x9d19) {
+                            dispatch=true; click.buttons=0; runtime.set_millennium_dos_mouse_state(click);
+                        }
+                        if(dispatch && q.next_instruction==0x760f && q.next_target==0x9f03) {
+                            refresh(); opened=word(0x972a)==0x9a22;
+                        }
+                    }
+                    assert(opened); refresh();
+                    // The completed-project list is separate from the
+                    // Research list. Selecting its S.I.O.S. row opens $9fcd.
+                    std::optional<unsigned> completed_row;
+                    for(unsigned n=0;n<23;++n)
+                        if(bytes[0x9a22+28*n]==5 && bytes[0x9a28+28*n].has_value()) { completed_row=n; break; }
+                    assert(completed_row);
+                    MillenniumDosMouseState completed_mouse{static_cast<std::uint16_t>(48U+128U*(*completed_row/13U)),
+                        static_cast<std::uint16_t>(72U+8U*(*completed_row%13U)),0};
+                    runtime.set_millennium_dos_mouse_state(completed_mouse);
+                    bool completed_hover=false;
+                    for(unsigned i=0;i<8192 && !completed_hover;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(c && c->post_gx_sequence && c->post_gx_sequence->next_instruction==0x760f
+                            && c->post_gx_sequence->next_target==0x9f03) {
+                            refresh(); completed_hover=word(0x9726)==*completed_row+1U;
+                        }
+                    }
+                    assert(completed_hover);
+                    completed_mouse.buttons=1; runtime.set_millennium_dos_mouse_state(completed_mouse);
+                    bool completed_click=false, secondary_open=false;
+                    for(unsigned i=0;i<8192 && !secondary_open;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(!c || !c->post_gx_sequence) continue;
+                        const auto& q=*c->post_gx_sequence;
+                        if(q.next_instruction==0x9f1a && q.next_target==0x9ebc) {
+                            completed_click=true;
+                            // The next list starts at mouse x=64. Release
+                            // inside its bounds before its first cursor poll.
+                            runtime.set_millennium_dos_mouse_state(MillenniumDosMouseState{80,68,0});
+                        }
+                        secondary_open=completed_click && q.secondary_list_active
+                            && q.next_instruction==0x760f && q.next_target==0x9fe1;
+                    }
+                    assert(secondary_open); refresh();
+                    // This list contains destinations, indexed by graphics
+                    // number, rather than the completed project itself.
+                    std::optional<unsigned> row;
+                    for(unsigned n=0;n<38;++n) {
+                        const auto graphics=word(0x2aa8+28*n);
+                        if(graphics && *graphics>=8 && *graphics<=45) { row=n; break; }
+                    }
+                    if(!row) {
+                        std::string detail="No admitted destination in live secondary list";
+                        for(unsigned n=0;n<3;++n) {
+                            const unsigned at=0x2aa6+28*n;
+                            detail+=" row="+std::to_string(n)+" category="+std::to_string(word(at+2).value_or(65535))
+                                +" progress="+std::to_string(bytes[at+7].value_or(255))
+                                +" kind="+std::to_string(bytes[at+1].value_or(255));
+                        }
+                        throw std::runtime_error(detail);
+                    }
+                    MillenniumDosMouseState row_mouse{static_cast<std::uint16_t>((8+20*(*row/13))*8+4),
+                        static_cast<std::uint16_t>((8+*row%13)*8+4),0};
+                    runtime.set_millennium_dos_mouse_state(row_mouse);
+                    bool hovered=false;
+                    for(unsigned i=0;i<8192 && !hovered;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(c && c->post_gx_sequence && c->post_gx_sequence->next_instruction==0x760f) {
+                            refresh();
+                            hovered=word(0x9726)==*row+1 && word(0x972c)==0x2aa6+28*(*row);
+                        }
+                    }
+                    assert(hovered);
+                    row_mouse.buttons=1; runtime.set_millennium_dos_mouse_state(row_mouse);
+                    bool pressed=false, restored=false;
+                    for(unsigned i=0;i<8192 && !restored;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(!c || !c->post_gx_sequence) continue;
+                        const auto& q=*c->post_gx_sequence;
+                        if(q.next_instruction==0x9fee) {
+                            pressed=true; row_mouse.buttons=0; runtime.set_millennium_dos_mouse_state(row_mouse);
+                        }
+                        restored=pressed && q.next_instruction==0x9ff1;
+                    }
+                    assert(restored); refresh();
+                    assert(bytes[0xda13]==6 && word(0x972c)==0x2aa6+28*(*row));
+                    const auto category=word(0x2aa8+28*(*row));
+                    assert(category);
+                    const auto saved_dx=word(0xda2e), saved_db00=word(0xdb00), saved_db02=word(0xdb02);
+                    bool warning=false, visible_warning=false, dismissed=false, returned=false;
+                    for(unsigned i=0;i<8192 && !returned;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(c && c->post_gx_sequence) {
+                            const auto& q=*c->post_gx_sequence;
+                            warning |= q.secondary_assignment_warning_active && q.secondary_assignment_message==0x16b;
+                            if(warning && q.next_instruction==0x8332) {
+                                const auto view=runtime.millennium_dos_f4_label_presentation();
+                                visible_warning=view && view->generation==q.generation
+                                    && view->selected_text.size()==5
+                                    && view->selected_text.front().text.id=="millennium.dos.assignment.insufficient-data"
+                                    && view->selected_text.back().text.id=="millennium.dos.assignment.project-aborted";
+                            }
+                            if(warning && q.next_instruction==0x8332 && q.secondary_special_wait_released && !dismissed) {
+                                dismissed=true; row_mouse.buttons=1; runtime.set_millennium_dos_mouse_state(row_mouse);
+                            }
+                            if(dismissed && q.next_instruction==0x8335) {
+                                row_mouse.buttons=0; runtime.set_millennium_dos_mouse_state(row_mouse);
+                            }
+                            returned=warning && q.map_research_panel && !q.secondary_list_active
+                                && q.next_instruction==0x7fd0 && q.next_target==0x0bd7;
+                        }
+                    }
+                    assert(warning && visible_warning && dismissed && returned); refresh();
+                    assert(word(0xda2e)==saved_dx && word(0xdb00)==saved_db00 && word(0xdb02)==saved_db02);
+                    std::fprintf(stderr,"Kind-five incomplete destination warning returned via live input\n");
+                }
                 std::fprintf(stderr,"Kind-five primary Research completed via live input; secondary production remains separate\n");
                 return;
             }

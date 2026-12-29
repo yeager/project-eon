@@ -1,4 +1,5 @@
 #include "engine/millennium_dos_secondary_assignment.hpp"
+#include "engine/millennium_dos_secondary_assignment_route.hpp"
 
 #include <cassert>
 
@@ -20,8 +21,38 @@ void test_millennium_dos_secondary_assignment(std::span<const std::uint8_t> game
     put(0xda1e, 0); put(0xda13, 6); word(0xda20, 0x12cc);
     word(0x9726, 1); word(0x972c, row); word(0x972a, row); word(0x972e, 38);
     put(0x288c, 5); word(0x288e, 0x47); put(0x2894, 3);
+    put(0x289c, 0); word(0xdb00, 0); word(0xdb02, 0);
     put(row + 1, 0); word(row + 2, 8); put(row + 4, 0); put(row + 7, 100); put(0xdad8, 0);
     assert(memory.apply(setup).accepted);
+    MillenniumDosPostGxSequenceCheckpoint route_prior;
+    route_prior.generation = 1; route_prior.game_segment = cs; route_prior.eon_owned = true;
+    route_prior.secondary_list_active = true; route_prior.next_instruction = 0x9ff1;
+    auto route = route_millennium_dos_secondary_assignment(game, route_prior, memory);
+    if (!route.accepted) throw std::runtime_error(route.error);
+    assert(route.accepted && route.next_instruction == 0xa025);
+    auto stored_memory = memory;
+    const auto stored = store_millennium_dos_secondary_assignment(game, route_prior, stored_memory);
+    assert(stored.accepted && stored.checkpoint.next_instruction == 0x7fcd);
+    assert(stored_memory.apply(stored.effects).accepted);
+    assert(stored_memory.read_dos_owned_byte(cs, 0x2894) == 0x43);
+    assert(stored_memory.read_dos_owned_byte(cs, 0xdb02) == 1);
+    assert(stored_memory.read_dos_owned_byte(cs, 0xdb03) == 2);
+    assert(stored_memory.read_dos_owned_byte(cs, 0xdb00) == 8);
+    setup = {"test-secondary-assignment-route", true, {}};
+    put(row + 7, 99); assert(memory.apply(setup).accepted);
+    route = route_millennium_dos_secondary_assignment(game, route_prior, memory);
+    assert(route.accepted && route.next_instruction == 0xa04e && route.message == 0x16b);
+    assert(!store_millennium_dos_secondary_assignment(game, route_prior, memory).accepted);
+    setup = {"test-secondary-assignment-route-busy", true, {}};
+    put(row + 7, 100); put(0xdad8, 1); assert(memory.apply(setup).accepted);
+    route = route_millennium_dos_secondary_assignment(game, route_prior, memory);
+    assert(route.accepted && route.next_instruction == 0xa053 && route.message == 0x16d);
+    setup = {"test-secondary-assignment-route-kind", true, {}};
+    put(0xdad8, 0); put(row + 1, 0x80); assert(memory.apply(setup).accepted);
+    route = route_millennium_dos_secondary_assignment(game, route_prior, memory);
+    assert(route.accepted && route.next_instruction == 0xa058 && route.message == 0x16f);
+    setup = {"test-secondary-assignment-route-restore", true, {}};
+    put(row + 1, 0); assert(memory.apply(setup).accepted);
     MillenniumDosPostGxSequenceCheckpoint prior;
     prior.generation = 1; prior.game_segment = cs; prior.eon_owned = true;
     prior.secondary_list_active = true; prior.next_instruction = 0x9ff1;

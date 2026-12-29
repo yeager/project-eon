@@ -2,6 +2,7 @@
 
 #include "engine/millennium_dos_post_gx_table_call_eon.hpp"
 #include "engine/millennium_dos_secondary_special_branch.hpp"
+#include "engine/millennium_dos_secondary_assignment_route.hpp"
 #include "data/sha256.hpp"
 
 namespace eon {
@@ -11,7 +12,7 @@ struct MillenniumDosSecondaryAssignmentWarning {
     std::uint16_t saved_dx = 0;
 };
 
-// $a053 announces an occupied category. $a05b saves $da2e before
+// $a04e/$a053/$a058 select a warning. $a05b saves $da2e before
 // calling $830f, and $a067 restores it before clearing the secondary slot.
 [[nodiscard]] inline MillenniumDosSecondaryAssignmentWarning
 prepare_millennium_dos_secondary_assignment_warning(std::span<const std::uint8_t> game,
@@ -36,13 +37,11 @@ prepare_millennium_dos_secondary_assignment_warning(std::span<const std::uint8_t
     if (byte(0xda1e) != 0 || byte(0xda13) != 6 || word(0xda20) != 0x12cc
         || word(0x972a) != 0x2aa6 || word(0x972e) != 38 || !ordinal || !*ordinal || *ordinal > 38
         || !row || *row != 0x2aa6U + (*ordinal - 1U) * 0x1cU || !saved) return out;
-    const auto progress = byte(*row + 7U);
     const auto category = word(*row + 2U);
-    // Only the Moon category currently has a complete localized warning view.
-    if (!progress || *progress < 100 || category != 0x11
-        || !byte(0xdad8U + *category - 8U) || byte(0xdad8U + *category - 8U) == 0) return out;
+    const auto route = route_millennium_dos_secondary_assignment(game, prior, memory);
+    if (!category || !route.accepted || !route.message) return out;
     out.saved_dx = *saved;
-    out.call.accepted = true; out.call.ax = 0x16d; out.call.dx = *category;
+    out.call.accepted = true; out.call.ax = route.message; out.call.dx = *category;
     out.call.next_instruction = 0xa067; out.call.target = 0x830f;
     out.call.effects = {"millennium-secondary-busy-warning-" + std::to_string(prior.generation)
         + "-" + std::to_string(memory.revision()), true, {{1,

@@ -1410,3 +1410,27 @@ msgstr "Dok"
 
 msgid "Remove ship's crew"
 msgstr "Scheepsbemanning verwijderen"
+
+msgid "Build S.I.O.S. for:"
+msgstr "S.I.O.S. bouwen voor:"
+
+msgid "Project aborted."
+msgstr "Project afgebroken."
+
+msgid "Data analysis for"
+msgstr "Gegevensanalyse voor"
+
+msgid "prevents"
+msgstr "verhindert"
+
+msgid "colonisation."
+msgstr "kolonisatie."
+
+msgid "Insufficient data"
+msgstr "Onvoldoende gegevens"
+
+msgid "on"
+msgstr "over"
+
+msgid "!"
+msgstr "!"

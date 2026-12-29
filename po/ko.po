@@ -1399,3 +1399,27 @@ msgstr "격납고"
 
 msgid "Remove ship's crew"
 msgstr "함선 승무원 제거"
+
+msgid "Build S.I.O.S. for:"
+msgstr "S.I.O.S. 건설 대상:"
+
+msgid "Project aborted."
+msgstr "프로젝트 중단."
+
+msgid "Data analysis for"
+msgstr "데이터 분석 대상"
+
+msgid "prevents"
+msgstr "방해함"
+
+msgid "colonisation."
+msgstr "식민지화."
+
+msgid "Insufficient data"
+msgstr "데이터 부족"
+
+msgid "on"
+msgstr "관련"
+
+msgid "!"
+msgstr "!"

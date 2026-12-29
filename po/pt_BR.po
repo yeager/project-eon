@@ -1411,3 +1411,27 @@ msgstr "Baia"
 
 msgid "Remove ship's crew"
 msgstr "Remover tripulação da nave"
+
+msgid "Build S.I.O.S. for:"
+msgstr "Construir S.I.O.S. para:"
+
+msgid "Project aborted."
+msgstr "Projeto cancelado."
+
+msgid "Data analysis for"
+msgstr "Análise de dados para"
+
+msgid "prevents"
+msgstr "impede"
+
+msgid "colonisation."
+msgstr "a colonização."
+
+msgid "Insufficient data"
+msgstr "Dados insuficientes"
+
+msgid "on"
+msgstr "sobre"
+
+msgid "!"
+msgstr "!"

@@ -1410,3 +1410,27 @@ msgstr "Hangar"
 
 msgid "Remove ship's crew"
 msgstr "Fjern skipets mannskap"
+
+msgid "Build S.I.O.S. for:"
+msgstr "Bygg S.I.O.S. for:"
+
+msgid "Project aborted."
+msgstr "Prosjektet avbrutt."
+
+msgid "Data analysis for"
+msgstr "Dataanalyse for"
+
+msgid "prevents"
+msgstr "hindrer"
+
+msgid "colonisation."
+msgstr "kolonisering."
+
+msgid "Insufficient data"
+msgstr "Utilstrekkelige data"
+
+msgid "on"
+msgstr "om"
+
+msgid "!"
+msgstr "!"

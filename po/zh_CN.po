@@ -1399,3 +1399,27 @@ msgstr "舰库"
 
 msgid "Remove ship's crew"
 msgstr "移除飞船船员"
+
+msgid "Build S.I.O.S. for:"
+msgstr "为以下目标建造 S.I.O.S.："
+
+msgid "Project aborted."
+msgstr "项目已中止。"
+
+msgid "Data analysis for"
+msgstr "数据分析对象"
+
+msgid "prevents"
+msgstr "阻止"
+
+msgid "colonisation."
+msgstr "殖民。"
+
+msgid "Insufficient data"
+msgstr "数据不足"
+
+msgid "on"
+msgstr "关于"
+
+msgid "!"
+msgstr "!"
