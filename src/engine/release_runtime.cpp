@@ -13,6 +13,7 @@
 #include "engine/deuteros_amiga_shuttle_outer_loop_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_display_command_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_display_number_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_display_coordinate_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_reentry_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_reentry_click_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_text_overlay_eon.hpp"
@@ -30440,7 +30441,14 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                         deuteros_amiga_graphics_eon_compatibility_->checkpoint(),memory,
                         "deuteros-shuttle-display-number-"+std::to_string(resumed.generation)
                             +"-"+std::to_string(resumed.event_count));
-                    if (number) resumed.stop_before=number->stop_before;
+                    if (number) {
+                        resumed.stop_before=number->stop_before;
+                        const auto coordinate=advance_deuteros_shuttle_display_coordinate_eon(*number,
+                            deuteros_amiga_graphics_eon_compatibility_->checkpoint(),memory,
+                            "deuteros-shuttle-display-coordinate-"+std::to_string(resumed.generation)
+                                +"-"+std::to_string(resumed.event_count));
+                        if (coordinate) resumed.stop_before=coordinate->stop_before;
+                    }
                 }
             }
         }
@@ -35863,7 +35871,14 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
                                             deuteros_amiga_graphics_eon_compatibility_->checkpoint(),*native_runtime_memory_,
                                             "deuteros-shuttle-display-number-"+std::to_string(input.generation)
                                                 +"-"+std::to_string(input.event_count));
-                                        if (number) input.stop_before=number->stop_before;
+                                        if (number) {
+                                            input.stop_before=number->stop_before;
+                                            const auto coordinate=advance_deuteros_shuttle_display_coordinate_eon(*number,
+                                                deuteros_amiga_graphics_eon_compatibility_->checkpoint(),*native_runtime_memory_,
+                                                "deuteros-shuttle-display-coordinate-"+std::to_string(input.generation)
+                                                    +"-"+std::to_string(input.event_count));
+                                            if (coordinate) input.stop_before=coordinate->stop_before;
+                                        }
                                     }
                                 }
                             }

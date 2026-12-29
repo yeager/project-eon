@@ -2809,6 +2809,18 @@ if(BUILD_TESTING)
         endif()
         add_test(NAME deuteros-amiga-shuttle-display-number-real-media
             COMMAND eon-deuteros-shuttle-display-number-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-deuteros-shuttle-display-coordinate-test tests/shuttle_display_coordinate_test.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp
+            src/engine/native_runtime_memory.cpp)
+        target_include_directories(eon-deuteros-shuttle-display-coordinate-test PRIVATE src)
+        target_link_libraries(eon-deuteros-shuttle-display-coordinate-test PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-deuteros-shuttle-display-coordinate-test PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(eon-deuteros-shuttle-display-coordinate-test PRIVATE -UNDEBUG)
+        endif()
+        add_test(NAME deuteros-amiga-shuttle-display-coordinate-real-media
+            COMMAND eon-deuteros-shuttle-display-coordinate-test "${EON_REAL_DATA_DIR}")
         add_executable(eon-deuteros-shuttle-panel-copy-test tests/shuttle_panel_copy_test.cpp
             src/engine/native_runtime_memory.cpp src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
         target_include_directories(eon-deuteros-shuttle-panel-copy-test PRIVATE src)

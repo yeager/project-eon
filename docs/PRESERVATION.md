@@ -23369,6 +23369,19 @@ checks the glyph pixels, flags 0/1/2, cursor movement and rejection of
 100 without mutation. Larger values and alternate drawing modes remain
 separate boundaries.
 
+The next coordinate service follows $405ea through $1fe6c
+and $1fe7a. The 12-byte caller at ADF $9b5ea has SHA-256
+`ced70f6a01cecad5c9c2a45f5358d8c4ec04670df8769b3b5b6047dcefc945ec`.
+The 14-byte $1fe6c prefix has SHA-256
+`93c1d6525f0f3366074ede0064a68436dd42b1c03525880000d3a758499d3bb9`.
+The ordinary four-plane route formats the owned $1ffc8 word through
+9999 with leading spaces and advances the cursor four bytes. Both
+Shuttle runtime return paths stop at $405f6 before the next coordinate
+when the service is accepted. Rejection retains $405ea. The original-media
+test checks glyph pixels for zero, single and multiple digits, and
+rejects 10000 without mutation. The next coordinate remains a separate
+boundary.
+
 The live MCGA target-order test follows the type-one probe until the
 $b328 removal path clears its allocation bit. This path can remove the
 probe in the upper map strip before destination arrival, leaving its
