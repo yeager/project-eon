@@ -106,6 +106,7 @@
 #include "engine/millennium_dos_secondary_list_input.hpp"
 #include "engine/millennium_dos_secondary_assignment.hpp"
 #include "engine/millennium_dos_secondary_assignment_route.hpp"
+#include "engine/millennium_dos_secondary_assignment_return.hpp"
 #include "engine/millennium_dos_assignment_warning_presentation.hpp"
 #include "engine/millennium_dos_research_secondary_draw.hpp"
 #include "engine/millennium_dos_save_writer_projection.hpp"
@@ -18181,9 +18182,9 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             auto memory = *native_runtime_memory_;
                             const auto applied = memory.apply(assignment.effects);
                             if (!applied.accepted) { result.error = applied.error; return result; }
-                            auto next = assignment.checkpoint;
-                            next.secondary_list_active = false; next.map_research_panel = true;
-                            next.next_instruction = 0x7fd0; next.next_target = 0x0bd7;
+                            const auto returned = prepare_millennium_dos_secondary_assignment_return(*game, assignment, memory);
+                            if (!returned.accepted) { result.error = returned.error; return result; }
+                            auto next = returned.checkpoint;
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }
                             *native_runtime_memory_ = std::move(memory);

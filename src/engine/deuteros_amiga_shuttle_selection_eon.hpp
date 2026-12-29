@@ -3,6 +3,7 @@
 #include "engine/deuteros_amiga_shuttle_draw_prefix_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_glyph_draw_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_record_return_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_record_address_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_display_dispatch_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_display_stream_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_planet_text_eon.hpp"
@@ -55,14 +56,14 @@ struct DeuterosAmigaShuttleSelectionEon {
         || dispatch.selector_identity != 0x13 || dispatch.selector_index != 0x0d
         || dispatch.action_target != 0x30118 || dispatch.stop_before_address != 0x2238e
         || read(memory, 0x22292, 4) != 0x13 || read(memory, 0x2229e, 2) != 0x0d
-        || read(memory, 0x212e4, 4) != 0x30118 || read(memory, 0x19d34, 4) != 0x19e04
+        || read(memory, 0x212e4, 4) != 0x30118
         || read(memory, 0x1301e, 2) != 0x0bd1 || read(memory, 0x1305e, 2) != 0x001f
         || !matches(memory, 0x30118, 0x2c, "2831d52da814d2c11279227fada1c95c6eb01ea62f8e0c91f7b9b52f88dd9efa")
         || !matches(memory, 0x30060, 0x16, "09aa4e7589d285fcb661ee0e7711048935454055bc8f60e21c00d7d2a715f965"))
         return fail("Deuteros shuttle selection lacks its owned input, record or source");
-    const auto index = read(memory, 0x19e09, 1);
-    if (!index || *index >= 16) return fail("Deuteros shuttle index is unowned or out of range");
-    const auto address = 0x1a376U + *index * 0x18U;
+    const auto selected = deuteros_shuttle_record_address_eon(memory);
+    if (!selected) return fail("Deuteros shuttle index is unowned or out of range");
+    const auto address = selected->address;
     if (read(memory, address, 2) != 0 || read(memory, address + 3U, 1) != 1)
         return fail("Deuteros shuttle selection is not the owned new shuttle");
     if (read(memory, 0x3f752, 1) != 0

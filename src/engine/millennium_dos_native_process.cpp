@@ -3014,7 +3014,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             && !prior.secondary_special_active && !checkpoint.secondary_special_active
             && prior.next_instruction == 0x9ff1 && !prior.next_target && checkpoint.map_research_panel
             && checkpoint.next_instruction == 0x7fd0 && checkpoint.next_target == 0x0bd7
-            && checkpoint.ax >= 8 && checkpoint.ax < 46;
+            && checkpoint.ax >= 8 && checkpoint.ax < 46 && checkpoint.secondary_assignment_return_active;
         const bool navigation_return = prior.secondary_list_active && checkpoint.secondary_list_active
             && prior.f4_navigation_active && !checkpoint.f4_navigation_active
             && prior.next_instruction == 0x067b && prior.next_target == 0x05f7 && prior.remaining == 1
@@ -3254,7 +3254,8 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         const bool sound = prior.next_instruction == 0xcf98 && prior.next_target == 0x95 && prior.ax == 0x0e
             && checkpoint.next_instruction == 0x7fd0 && checkpoint.next_target == 0xbd7;
         const bool cursor = prior.next_instruction == 0x7fd0 && prior.next_target == 0xbd7
-            && checkpoint.next_instruction == 0x7fd9 && checkpoint.next_target == 0x4c89 && checkpoint.ax == 7;
+            && checkpoint.next_instruction == 0x7fd9 && checkpoint.next_target == 0x4c89 && checkpoint.ax == 7
+            && !checkpoint.secondary_assignment_return_active;
         const bool outline = prior.next_instruction == 0x7fd9 && prior.next_target == 0x4c89 && prior.ax == 7
             && checkpoint.next_instruction == 0x7fea && checkpoint.next_target == 0x06a6 && checkpoint.ax == 0x1615;
         const bool position = prior.next_instruction == 0x7fea && prior.next_target == 0x06a6 && prior.ax == 0x1615

@@ -1,6 +1,7 @@
 #include "data/amiga_adf.hpp"
 #include "data/zip_archive.hpp"
 #include "engine/deuteros_amiga_shuttle_record_return_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_record_address_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_display_dispatch_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_display_stream_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_planet_text_eon.hpp"
@@ -16,6 +17,45 @@ int main(int argc, char** argv) {
     assert(image);
     eon::AmigaAdf disk(*image);
     auto stage=disk.bytes(0x6e000,0x6ca00);
+    {
+        eon::NativeRuntimeMemory addresses;
+        eon::NativeRuntimeEffectBatch source{"address-source",true,{}};
+        auto put=[&](unsigned at,unsigned value) {
+            source.effects.push_back({source.effects.size()+1,
+                {eon::NativeRuntimeAddressSpace::linear,std::nullopt,at},
+                eon::MemoryTransferElementWidth::byte,eon::NativeRuntimeByteOrder::big_endian,value});
+        };
+        for(unsigned i=0;i<0x24;++i) put(0x30118+i,stage[0x30118+i-0x13000]);
+        for(unsigned i=0;i<4;++i) put(0x19d34+i,(0x19e04U>>(24-8*i))&255U);
+        put(0x19e09,0);
+        for(unsigned i=0;i<16*0x18;++i) put(0x1a376+i,0);
+        assert(addresses.apply(source).accepted);
+        auto change=[&](const std::string& id,unsigned at,unsigned value) {
+            eon::NativeRuntimeEffectBatch update{id,true,{}};
+            update.effects.push_back({1,{eon::NativeRuntimeAddressSpace::linear,std::nullopt,at},
+                eon::MemoryTransferElementWidth::byte,eon::NativeRuntimeByteOrder::big_endian,value});
+            assert(addresses.apply(update).accepted);
+        };
+        for(unsigned i=0;i<16;++i) {
+            change("address-index-"+std::to_string(i),0x19e09,i);
+            const auto before=addresses.checksum();
+            const auto selected=eon::deuteros_shuttle_record_address_eon(addresses);
+            assert(selected && selected->index==i && selected->address==0x1a376+i*0x18);
+            assert(addresses.checksum()==before);
+        }
+        change("address-invalid-index",0x19e09,16);
+        assert(!eon::deuteros_shuttle_record_address_eon(addresses));
+        change("address-valid-index",0x19e09,0);
+        change("address-other-map",0x19d37,0x06);
+        change("address-other-index",0x19e0b,7);
+        const auto other=eon::deuteros_shuttle_record_address_eon(addresses);
+        assert(other && other->index==7 && other->address==0x1a376+7*0x18);
+        change("address-invalid-map",0x19d37,0x05);
+        assert(!eon::deuteros_shuttle_record_address_eon(addresses));
+        change("address-restore-map",0x19d37,0x04);
+        change("address-invalid-code",0x3011e,0);
+        assert(!eon::deuteros_shuttle_record_address_eon(addresses));
+    }
     eon::NativeRuntimeMemory memory;
     assert(!eon::shuttle_record_prefix(memory, 0x1a376));
     assert(!eon::shuttle_record_prefix(memory, 0x1a377));

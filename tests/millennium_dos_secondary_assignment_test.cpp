@@ -1,5 +1,6 @@
 #include "engine/millennium_dos_secondary_assignment.hpp"
 #include "engine/millennium_dos_secondary_assignment_route.hpp"
+#include "engine/millennium_dos_secondary_assignment_return.hpp"
 
 #include <cassert>
 
@@ -16,11 +17,15 @@ void test_millennium_dos_secondary_assignment(std::span<const std::uint8_t> game
     const auto word = [&](unsigned at, std::uint16_t value) {
         put(at, static_cast<std::uint8_t>(value)); put(at + 1U, static_cast<std::uint8_t>(value >> 8U));
     };
-    for (const auto& [start, count] : {std::pair{0x9ff1U, 0x93U}, {0x9750U, 8U}})
+    for (const auto& [start, count] : {std::pair{0x9ff1U, 0x93U}, {0x9750U, 8U},
+             {0x7fcdU, 12U}, {0x863cU, 0x78U}})
         for (unsigned i = 0; i < count; ++i) put(start + i, game[start - 0x100U + i]);
     put(0xda1e, 0); put(0xda13, 6); word(0xda20, 0x12cc);
     word(0x9726, 1); word(0x972c, row); word(0x972a, row); word(0x972e, 38);
     put(0x288c, 5); word(0x288e, 0x47); put(0x2894, 3);
+    put(0x12e5, 0); word(0x7bfc, 10); put(0x12f7, 0); put(0x12f6, 0);
+    word(0x12f0, 0); put(0x1300, 0); put(0x1301, 0); put(0x1306, 0);
+    word(0x1308, 0);
     put(0x289c, 0); word(0xdb00, 0); word(0xdb02, 0);
     put(row + 1, 0); word(row + 2, 8); put(row + 4, 0); put(row + 7, 100); put(0xdad8, 0);
     assert(memory.apply(setup).accepted);
@@ -38,6 +43,23 @@ void test_millennium_dos_secondary_assignment(std::span<const std::uint8_t> game
     assert(stored_memory.read_dos_owned_byte(cs, 0xdb02) == 1);
     assert(stored_memory.read_dos_owned_byte(cs, 0xdb03) == 2);
     assert(stored_memory.read_dos_owned_byte(cs, 0xdb00) == 8);
+    auto successful = stored;
+    successful.checkpoint.map_navigation = true;
+    const auto panel = prepare_millennium_dos_secondary_assignment_return(game, successful, stored_memory);
+    assert(panel.accepted && panel.checkpoint.next_instruction == 0x7fd0
+        && panel.checkpoint.next_target == 0x0bd7 && panel.checkpoint.map_research_panel
+        && !panel.checkpoint.secondary_list_active && panel.checkpoint.secondary_assignment_return_active);
+    // The host must acknowledge cursor hide before requesting the status work.
+    auto hidden = panel.checkpoint;
+    const auto status = advance_millennium_dos_secondary_assignment_status(game, hidden, stored_memory, 0xbd7);
+    if (!status.accepted) throw std::runtime_error(status.error);
+    assert(status.accepted && !status.checkpoint.secondary_assignment_return_active && status.checkpoint.next_instruction == 0x7fd9
+        && status.checkpoint.next_target == 0x4c89 && status.checkpoint.ax == 7);
+    assert(stored_memory.apply(status.effects).accepted);
+    assert(stored_memory.read_dos_owned_byte(cs, 0x12de) == 10);
+    assert(stored_memory.read_dos_owned_byte(cs, 0x12e0) == 7);
+    hidden.next_target = 0;
+    assert(!advance_millennium_dos_secondary_assignment_status(game, hidden, stored_memory, 0xbd7).accepted);
     setup = {"test-secondary-assignment-route", true, {}};
     put(row + 7, 99); assert(memory.apply(setup).accepted);
     route = route_millennium_dos_secondary_assignment(game, route_prior, memory);

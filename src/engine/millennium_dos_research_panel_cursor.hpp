@@ -3,6 +3,7 @@
 #include "engine/millennium_dos_research_panel.hpp"
 #include "engine/millennium_dos_post_gx_table_call_eon.hpp"
 #include "engine/millennium_dos_virtual_vga_eon_compatibility.hpp"
+#include "engine/millennium_dos_secondary_assignment_return.hpp"
 
 namespace eon {
 
@@ -95,6 +96,16 @@ struct MillenniumDosResearchPanelCursorReturn {
         } else if (vga.checkpoint().current_mode != 0x13) return out;
         const auto applied = memory.apply(hidden.effects);
         if (!applied.accepted) { out.error = applied.error; return out; }
+    }
+    if (prior.secondary_assignment_return_active) {
+        const auto status = advance_millennium_dos_secondary_assignment_status(game, prior, memory, 0xbd7);
+        if (!status.accepted) { out.error = status.error; return out; }
+        const auto applied = memory.apply(status.effects);
+        if (!applied.accepted) { out.error = applied.error; return out; }
+        out.checkpoint = status.checkpoint;
+        out.checkpoint.status_video_segment = 0xa000;
+        out.memory = std::move(memory); out.vga = std::move(vga);
+        out.accepted = true; out.error.clear(); return out;
     }
     MillenniumDosResearchPanelCall previous;
     previous.accepted = true; previous.target = 0xbd7; previous.return_instruction = 0x7fd0;

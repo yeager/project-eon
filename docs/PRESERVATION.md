@@ -20188,6 +20188,21 @@ The renderer requires the admitted name and the localized
 and bounded drawing tests cover this path. A complete colonization
 playthrough remains unverified.
 
+### Millennium DOS secondary assignment return
+
+The English 2200AD.EXE runtime $7fcd/12 bytes (file $7ecd) hashes to
+`2c722ba23d664e2aa23923ebc2ace7c6b41677a2d0a6c6f2931d34d6c6912971`.
+The $a04b jump joins $7fcd, which calls $0bd7 before $7fd0 calls
+$863c. The latter's $78-byte span at file $853c hashes to
+`dc271ac96d4c8aad586a3b14d8ad960f12cb9d50449c4bdc17ea4e0982dc31ec`.
+The native adapter retains a distinct assignment-return marker through
+the cursor service. After its owned hide effects, the source-zero energy
+planner applies the status writes before requesting the row-seven $4c89
+outline at $7fd9. Other energy sources remain an explicit boundary.
+The focused assignment test covers the owned return and detached target.
+This models the shared panel continuation and does not establish a
+successful original-game playthrough.
+
 The DOS command stores the destination pointer minus $12cc at object
 offset $1c. The $b19c table at $5f9a contains pointers to 12-byte
 destination records. Their byte at +9 indexes the separate 28-byte
@@ -23306,6 +23321,20 @@ callback button prefix before publishing the dispatch. The real-media
 Shuttle display test exercises a subsequent Research selection.
 The separate Shuttle reentry click test exercises the Time callback through
 the new dispatch path.
+
+The Shuttle selection now resolves the record from the map pointer at
+$19d34. The original $30118 span of 6 bytes has SHA-256
+`fa5929c4f7f09a76ffee05abdd9584b442ae9860335552ffab197a20312ec79d`.
+The $3011e span of $1e bytes has SHA-256
+`33104996eb9fbe88d4d94385081d6eeecd067c43ab7810350ebff5cab038e89b`.
+The latter reads the byte at the selected map entry plus 5 and computes
+$1a376 + index * $18. The adapter admits owned even map pointers in
+$19e04–$19e42 and the 16 owned record slots. These bounds describe the
+implemented subset. The selection still requires the separate $30060
+source check and the new-shuttle record conditions. The real-media record
+test covers all 16 indices, an alternate map entry, an odd pointer,
+an out-of-range index and modified code. It does not establish the
+behaviour of already launched shuttles.
 
 The live MCGA target-order test follows the type-one probe until the
 $b328 removal path clears its allocation bit. This path can remove the
