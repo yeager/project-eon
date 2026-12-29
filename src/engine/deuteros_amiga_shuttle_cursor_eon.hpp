@@ -56,4 +56,20 @@ namespace eon {
     return memory.apply(batch).accepted;
 }
 
+// The $30542 tail jump to the cursor leaves $302fe on the stack.
+// For the new shuttle, $3036e returns immediately on its gate byte.
+// $30304 then returns to the Earth City action caller at $223de.
+[[nodiscard]] inline bool finish_shuttle_callback_return_eon(const NativeRuntimeMemory& memory) {
+    using namespace deuteros_action_button_detail;
+    const auto record=read(memory,0x19d30,4);
+    return record && *record>=0x1a376 && *record<0x1a376+16*0x18
+        && (*record-0x1a376)%0x18==0 && read(memory,*record+3,1)==1
+        && read(memory,0x222b6,4)==0
+        && matches(memory,0x223dc,2,"6394179f6a118c5882b3d75c31a9fe011a2e8fd637e95802e25d3d782704e068")
+        && matches(memory,0x301fc,0x1c,"d83c97b792b472ca94994c2fbc524dbd37299f4352980acf989a7f6f0fc5cd0d")
+        && matches(memory,0x302b8,0x40,"1a1883330190bb714aeb05c3b9b56099248a464b3d88bb084a90b741ce3e9a21")
+        && matches(memory,0x302fe,8,"74d18a767cf9d46c1918bc38cef9866a2b46e896e55e4a91548cee0bafa6e385")
+        && matches(memory,0x3036e,0x10,"a814411398c3450e58faf3d0f430970c3bc086c7849a872c584356bff519d323");
+}
+
 } // namespace eon

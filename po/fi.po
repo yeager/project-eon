@@ -726,6 +726,9 @@ msgstr "@1991 i.r.bird v1 (saksa)"
 msgid "Bulletin board."
 msgstr "Ilmoitustaulu."
 
+msgid "Contact lost"
+msgstr "Yhteys menetetty"
+
 msgid "Orbit achieved"
 msgstr "Kiertorata saavutettu"
 

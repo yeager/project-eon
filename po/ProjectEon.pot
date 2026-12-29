@@ -1085,6 +1085,9 @@ msgstr ""
 msgid "Bulletin board."
 msgstr ""
 
+msgid "Contact lost"
+msgstr ""
+
 msgid "Orbit achieved"
 msgstr ""
 

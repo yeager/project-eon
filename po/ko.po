@@ -754,6 +754,9 @@ msgstr "@1991 i.r.bird v1 (독일어)"
 msgid "Bulletin board."
 msgstr "게시판."
 
+msgid "Contact lost"
+msgstr "연락 두절"
+
 msgid "Orbit achieved"
 msgstr "궤도 도달"
 

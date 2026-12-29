@@ -23241,6 +23241,12 @@ calendar drawing can run with a visible MCGA cursor. Where glyphs overlap
 the cursor, the projection updates its saved background and retains
 the cursor ink. The extended probe does not establish campaign parity.
 
+The target-arrival probe also acknowledges the resulting busy bulletin
+and checks return to global map input. The English bank's $156 table entry
+selects the contact-lost suffix at file offset $1c89. The type-one path
+admits an empty owned name stream only. The original source and subsequent
+campaign behavior remain subject to the same preservation boundaries.
+
 ### Deuteros Amiga shuttle descriptor and cursor
 
 The $30586 post-blit path selects status 5 through $30962. The
@@ -23259,4 +23265,10 @@ in the bounded 3-byte by 4-row region. The CPU probes under
 `tools/verify_deuteros_amiga_shuttle_*.py` check the post-blit,
 descriptor, conversion and cursor operations. The native live test
 checks the displayed blit outside the overwritten regions.
-The host stops at $30514. Subsequent input remains unverified.
+For the admitted new-shuttle record, the cursor tail returns to $302fe.
+The $3036e gate returns immediately when record byte 3 is one, reaching
+the RTS at $30304 and the Earth City action return at $223de. The bounded CPU probe in
+`tools/verify_deuteros_amiga_shuttle_caller_return.py` checks this stack
+return using supplied $302fe and $223de return addresses. The native
+projection checks the action caller and the intervening code. Subsequent
+mode dispatch and input remain unverified.

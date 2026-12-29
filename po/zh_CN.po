@@ -754,6 +754,9 @@ msgstr "@1991 i.r.bird v1 (德语)"
 msgid "Bulletin board."
 msgstr "公告板。"
 
+msgid "Contact lost"
+msgstr "失去联系"
+
 msgid "Orbit achieved"
 msgstr "已进入轨道"
 

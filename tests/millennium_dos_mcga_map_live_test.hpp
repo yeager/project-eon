@@ -1068,6 +1068,32 @@ static void check_millennium_dos_mcga_map_live(
                                                                 }
                                                                 if(hour_limit>2 && object_state(0)!=0 && object_state()!=6 && object_state()!=12)
                                                                     throw std::runtime_error("Target did not arrive within the hour bound, state="+std::to_string(object_state()));
+                                                                if(hour_limit>2 && std::getenv("EON_TEST_MCGA_TARGET_CONTINUE")) {
+                                                                    bool returned=false, bulletin=false;
+                                                                    for(unsigned i=0;i<8192 && !returned;++i) {
+                                                                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                        if(c && c->post_gx_sequence) {
+                                                                            const auto& q=*c->post_gx_sequence;
+                                                                            bulletin |= q.busy_bulletin_active;
+                                                                            returned=i && q.next_instruction==0x760f
+                                                                                && q.next_target==0x7610;
+                                                                            if(q.next_instruction==0x73f4 && q.busy_bulletin_wait_phase==2) {
+                                                                                hour->buttons=1; runtime.set_millennium_dos_mouse_state(*hour);
+                                                                            }
+                                                                            if(q.next_instruction==0x73fe) {
+                                                                                hour->buttons=0; runtime.set_millennium_dos_mouse_state(*hour);
+                                                                            }
+                                                                            if(q.next_instruction==0xbf20) {
+                                                                                const auto down=runtime.observe_millennium_dos_game_sdl_scan_code(0x39,true);
+                                                                                const auto up=runtime.observe_millennium_dos_game_sdl_scan_code(0x39,false);
+                                                                                if(!down.accepted || !up.accepted) throw std::runtime_error("Bulletin space rejected");
+                                                                            }
+                                                                        }
+                                                                        if(!returned) drive();
+                                                                    }
+                                                                    if(!returned) throw std::runtime_error("Arrival did not return to the global map");
+                                                                    std::cerr << "Target arrival returned to map, bulletin=" << bulletin << std::endl;
+                                                                }
                                                             }
                                                         }
                                                         return;

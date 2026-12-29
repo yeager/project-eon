@@ -39,8 +39,53 @@ def verify(adf):
     assert cpu.reg_read(UC_M68K_REG_A0) == 0x1a376
 
 
+def verify_cursor_return(adf):
+    cpu = Uc(UC_ARCH_M68K, UC_MODE_BIG_ENDIAN)
+    cpu.ctl_set_cpu_model(UC_CPU_M68K_M68000)
+    cpu.mem_map(0, 0x1000000)
+    cpu.mem_write(0, adf[0x5b000:])
+    for at, value, size in (
+        (0x19d30, 0x1a376, 4), (0x1a379, 1, 1),
+        (0x1f168, 0x900000, 4), (0xaffff0, 0x302fe, 4),
+        (0xaffff4, 0x223de, 4),
+    ):
+        cpu.mem_write(at, value.to_bytes(size, "big"))
+    cpu.reg_write(UC_M68K_REG_SR, 0x2700)
+    cpu.reg_write(UC_M68K_REG_A7, 0xaffff0)
+    cpu.emu_start(0x30514, 0x30304, count=500000)
+    assert cpu.reg_read(UC_M68K_REG_PC) == 0x30304
+    assert cpu.reg_read(UC_M68K_REG_A7) == 0xaffff4
+    cpu.emu_start(0x30304, 0x223de, count=10)
+    assert cpu.reg_read(UC_M68K_REG_PC) == 0x223de
+    assert cpu.reg_read(UC_M68K_REG_A7) == 0xaffff8
+
+
+def verify_mode_return(adf):
+    for cached in (False, True):
+        cpu = Uc(UC_ARCH_M68K, UC_MODE_BIG_ENDIAN)
+        cpu.ctl_set_cpu_model(UC_CPU_M68K_M68000)
+        cpu.mem_map(0, 0x100000)
+        cpu.mem_write(0, adf[0x5b000:])
+        for at, value, size in (
+            (0x1be86, 2, 1), (0x19d48, 7, 1),
+            (0x1be88, 0x80000007 if cached else 0, 4),
+            (0x1be8c, 0x13 if cached else 0, 4),
+        ):
+            cpu.mem_write(at, value.to_bytes(size, "big"))
+        cpu.reg_write(UC_M68K_REG_SR, 0x2700)
+        cpu.reg_write(UC_M68K_REG_A7, 0xafff0)
+        stop = 0x223e4 if cached else 0x20ae2
+        cpu.emu_start(0x223de, stop, count=100)
+        assert cpu.reg_read(UC_M68K_REG_PC) == stop
+        assert int.from_bytes(cpu.mem_read(0x1be88, 4), "big") == 0x80000007
+        assert int.from_bytes(cpu.mem_read(0x1be8c, 4), "big") == 0x13
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("adf_or_zip")
-    verify(read_adf(parser.parse_args().adf_or_zip))
+    adf = read_adf(parser.parse_args().adf_or_zip)
+    verify(adf)
+    verify_cursor_return(adf)
+    verify_mode_return(adf)
     print("Verified Shuttle caller return to VBeamPos boundary")

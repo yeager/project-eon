@@ -727,6 +727,9 @@ msgstr "@1991 i.r.bird v1 (Deutsch)"
 msgid "Bulletin board."
 msgstr "Pinnwand."
 
+msgid "Contact lost"
+msgstr "Kontakt verloren"
+
 msgid "Orbit achieved"
 msgstr "Orbit erreicht"
 

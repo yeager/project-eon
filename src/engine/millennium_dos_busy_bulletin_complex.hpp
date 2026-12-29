@@ -60,7 +60,8 @@ struct MillenniumDosComplexBulletinRow {
     const bool nested = *kind == 2 && (*name == 0x669 || *name == 0x67b || *name == 0x684)
         && (*style == 0x150 || *style == 0x151);
     const bool far = *kind == 1 && *style == 0xff0a;
-    if (!nested && !far) {
+    const bool lost = *kind == 1 && *style == 0x156;
+    if (!nested && !far && !lost) {
         out.error += " kind=" + std::to_string(*kind) + " name=" + std::to_string(*name)
             + " style=" + std::to_string(*style);
         return out;
@@ -100,7 +101,7 @@ struct MillenniumDosComplexBulletinRow {
         if (byte(*segment, mark_at + 5U) != 0) return out;
         ++mark->source_offset; --mark->source_size; mark->original_text.erase(0, 1);
         labels.push_back(*base); labels.push_back(*mark);
-    } else {
+    } else if (far) {
         const auto pool = word(cs, 0x114);
         if (!pool || !*pool || byte(*pool, *name) != 0 || word(*segment, 0x14) != 0x3f3)
             return out;
@@ -108,11 +109,19 @@ struct MillenniumDosComplexBulletinRow {
         const auto earth = owned_token(0x3f3, "millennium.dos.celestial.04-earth");
         if (!earth) return out;
         labels.push_back(*earth);
+    } else {
+        const auto pool = word(cs, 0x114);
+        // $be7a selects the object-pool segment for a type-one stream.
+        // The removed-contact queue can contain an empty name stream.
+        if (!pool || !*pool || byte(*pool, *name) != 0) return out;
+        first_segment = *pool;
     }
     const unsigned suffix_index = *style >> 8U == 0xff ? 0x157U : *style;
-    const unsigned suffix_at = suffix_index == 0x150 ? 0x1c0fU : suffix_index == 0x151 ? 0x1c22U : 0x1c9bU;
+    const unsigned suffix_at = suffix_index == 0x150 ? 0x1c0fU : suffix_index == 0x151 ? 0x1c22U
+        : suffix_index == 0x156 ? 0x1c89U : 0x1c9bU;
     const auto suffix_id = suffix_index == 0x150 ? "millennium.dos.f5.research-complete"
-        : suffix_index == 0x151 ? "millennium.dos.f5.production-complete" : "millennium.dos.f5.orbit-achieved";
+        : suffix_index == 0x151 ? "millennium.dos.f5.production-complete"
+        : suffix_index == 0x156 ? "millennium.dos.f5.contact-lost" : "millennium.dos.f5.orbit-achieved";
     const auto suffix = owned_token(suffix_at, suffix_id);
     if (!suffix || word(*segment, suffix_index * 2U) != suffix_at) return out;
     labels.push_back(*suffix);

@@ -727,6 +727,9 @@ msgstr "@1991 i.r.bird v1 (allemand)"
 msgid "Bulletin board."
 msgstr "Tableau d’affichage."
 
+msgid "Contact lost"
+msgstr "Contact perdu"
+
 msgid "Orbit achieved"
 msgstr "Orbite atteinte"
 

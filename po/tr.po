@@ -765,6 +765,9 @@ msgstr "@1991 i.r.bird v1 (Almanca)"
 msgid "Bulletin board."
 msgstr "Duyuru panosu."
 
+msgid "Contact lost"
+msgstr "Temas kayboldu"
+
 msgid "Orbit achieved"
 msgstr "Yörüngeye ulaşıldı"
 

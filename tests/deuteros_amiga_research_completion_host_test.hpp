@@ -736,7 +736,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             const auto memory = host.native_runtime_memory_checkpoint();
             const auto surface = host.deuteros_amiga_title_planar_surface();
             if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied || !after
-                || !after->native_earth_city_click || after->native_earth_city_click->dispatch.stop_before_address != 0x30514
+                || !after->native_earth_city_click || after->native_earth_city_click->dispatch.stop_before_address != 0x223de
                 || !memory || !surface)
                 throw std::runtime_error("Shuttle view blit did not publish: " + tick.error);
             for (unsigned p=0;p<4;++p) for (unsigned y=0;y<120;++y) for (unsigned x=0;x<30;++x) {

@@ -726,6 +726,9 @@ msgstr "@1991 i.r.bird v1 (Γερμανικά)"
 msgid "Bulletin board."
 msgstr "Πίνακας ανακοινώσεων."
 
+msgid "Contact lost"
+msgstr "Χάθηκε η επαφή"
+
 msgid "Orbit achieved"
 msgstr "Επιτεύχθηκε τροχιά"
 
