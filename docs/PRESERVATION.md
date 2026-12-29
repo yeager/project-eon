@@ -23199,3 +23199,17 @@ to (64,23) on the display. Its virtual beam sample and synchronous
 copy are host policies. CPU probes check the caller and the text
 address calculation. The native live test checks the copied bytes.
 Further interaction after the return remains unverified.
+
+### Millennium DOS MCGA target order and global map
+
+After the target service, the sound selector can retain $0002.
+The $d104 wrapper saves this word and restores it with POP AX at
+$d110. Its zero AH skips the second selector call at $d123.
+The $7f75 right action can subsequently clear the active map list
+and return through $7728 to the global bounds. The genuine-media
+MCGA target-order test now follows that input and checks the
+$7f8b reset and the restored bounds at $07e6–$07e9.
+This covers the tested transition, with the original executable
+identified by SHA-256
+`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`.
+Further campaign progression remains unverified.

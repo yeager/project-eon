@@ -863,6 +863,45 @@ static void check_millennium_dos_mcga_map_live(
                                                                     throw std::runtime_error("Probe name prefix lacks presentation");
                                                             }
                                                         }
+                                                        if(full_order) {
+                                                            refresh();
+                                                            std::optional<MillenniumDosMouseState> outside;
+                                                            for(unsigned y=8;y<188 && !outside;++y) for(unsigned x=0;x<80 && !outside;++x) {
+                                                                if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                                                                    || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                                                                if(std::ranges::none_of(rects,[&](auto r){return contains(r,x,y);}))
+                                                                    outside=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
+                                                            }
+                                                            if(!outside) throw std::runtime_error("Target order lacks idle map point");
+                                                            auto right=*outside; right.buttons=2; runtime.set_millennium_dos_mouse_state(right);
+                                                            bool back=false, reset=false, global=false;
+                                                            for(unsigned i=0;i<8192 && !global;++i) {
+                                                                drive();
+                                                                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                if(!c || !c->post_gx_sequence) continue;
+                                                                const auto& q=*c->post_gx_sequence;
+                                                                if(q.next_instruction==0x76e8 && q.next_target==0x7f75) {
+                                                                    back=true; right.buttons=0; runtime.set_millennium_dos_mouse_state(right);
+                                                                }
+                                                                reset |= back && q.next_instruction==0x7f8b && !q.next_target;
+                                                                if(reset && (q.next_instruction==0xd3d8 || q.next_instruction==0x760f)) {
+                                                                    refresh(); global=word(0x07e6)==8 && word(0x07e8)==0xbc;
+                                                                }
+                                                            }
+                                                            if(!global) {
+                                                                refresh();
+                                                                const auto c=runtime.millennium_dos_native_process_checkpoint();
+                                                                const auto q=c && c->post_gx_sequence ? &*c->post_gx_sequence : nullptr;
+                                                                throw std::runtime_error("Target global map back="+std::to_string(back)
+                                                                    +" ip="+std::to_string(q?q->next_instruction:0)
+                                                                    +" target="+std::to_string(q?q->next_target:0)
+                                                                    +" alias="+std::to_string(q?q->target_order_map_alias:0)
+                                                                    +" video="+std::to_string(bytes[0x0121].value_or(256))
+                                                                    +" policy="+std::to_string(bytes[0x0122].value_or(256))
+                                                                    +" selector="+std::to_string(word(0xd0c7).value_or(65536))
+                                                                    +" cursor="+std::to_string(bytes[0x07d8].value_or(256)));
+                                                            }
+                                                        }
                                                         return;
                                                     }
 

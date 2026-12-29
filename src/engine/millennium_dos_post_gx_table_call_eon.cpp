@@ -471,6 +471,9 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
         && read(sequence.game_segment, 0xda13) == 0 && read(sequence.game_segment, 0xda1e) == 0
         && read(sequence.game_segment, 0x75ac) == 0x6e
         && read(sequence.game_segment, 0x75ad) == 0xb8;
+    const bool target_map_selector = sequence.cx == 0x7f75
+        && read(sequence.game_segment, 0x0121) == 0 && policy && *policy == 1
+        && read(sequence.game_segment, 0xd0c7) == 2 && read(sequence.game_segment, 0xd0c8) == 0;
     const bool reset_video_selector = sequence.status_action_video && sequence.cx == 0x7f75
         && read(sequence.game_segment, 0x0121) == 0 && policy && *policy >= 3
         && read(sequence.game_segment, 0xd0c8) == 1
@@ -496,7 +499,7 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
         || (!(read(sequence.game_segment, 0xd0c7) == 0 && read(sequence.game_segment, 0xd0c8) == 0)
             && !completed_selector && !reset_video_selector && !resource_selector && !base_selector
             && !research_return_selector && !research_reentry && !time_after_status && !list_first && !list_second
-            && !target_choice_selector)
+            && !target_choice_selector && !target_map_selector)
         || (completed_selector && sequence.status_action_video))
         return result;
     if (reset_video_selector || (research_return_selector && sequence.cx == 0x7f75))
@@ -802,6 +805,11 @@ MillenniumDosPostGxSequenceResult prepare_millennium_dos_status_video_request(
     // the first call also returns immediately.
     const bool saved_energy = saved_lo == 4 && saved_hi == 1;
     const auto sound_policy = read(0x0122);
+    // $d104 saves $0002 after the map target service. Its restored AH
+    // is zero, so $d117 skips the second selector call for any policy.
+    const bool target_map_return = sequence.map_navigation && saved_lo == 2 && saved_hi == 0
+        && sound_policy && *sound_policy < 3 && video_enabled && !*video_enabled
+        && (sequence.cx == 0x7f75 || sequence.cx == 0xb886 || sequence.cx == 0xb88a);
     const bool energy_skip = saved_energy && sound_policy && *sound_policy < 3
         && sequence.cx == 0x834e;
     const bool completed_skip = saved_lo == 6 && saved_hi == 1 && sound_policy
@@ -835,7 +843,7 @@ MillenniumDosPostGxSequenceResult prepare_millennium_dos_status_video_request(
     if (sequence.cx == 0x9d19 && (read(0x75aa) != 0x19 || read(0x75ab) != 0x9d)) return result;
     if (read(0x0120) != 1 || !video_enabled || read(0x07d8) != 0
         || (!(saved_lo == 0 && saved_hi == 0) && !energy_skip && !completed_skip && !resource_toggle && !base_selector
-            && !research_return && !time_after_research && !target_choice)
+            && !research_return && !time_after_research && !target_choice && !target_map_return)
         || (energy_skip && !*video_enabled)) return result;
     // $d104 passes AH=0 to $d0c9. With AL=1 the saved word
     // remains unchanged and the second call is skipped.
