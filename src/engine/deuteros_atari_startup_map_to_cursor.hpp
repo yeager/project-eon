@@ -117,7 +117,8 @@ public:
             || !foreground_position_supported(ram.word(0x17fc2),ram.word(0x17fc8))
             || !ram.read(0x1a3f6,4) || (ram.long_at(0x1a3f6)!=0 && ram.long_at(0x1a3f6)!=26
                 && ram.long_at(0x1a3f6)!=13 && ram.long_at(0x1a3f6)!=15
-                && ram.long_at(0x1a3f6)!=44 && ram.long_at(0x1a3f6)!=173)
+                && ram.long_at(0x1a3f6)!=44 && ram.long_at(0x1a3f6)!=173
+                && ram.long_at(0x1a3f6)!=82)
             || !ram.read(0x1a422,1)) return false;
         auto next=ram;
         const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
@@ -136,7 +137,7 @@ public:
                     && !admit(0x1a416,4,"df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"))
                 || (next.long_at(0x1a416)!=0
                     && !(next.long_at(0x1a416)==0x197c0 && next.read(0x1d208,2)
-                        && next.word(0x1d208)==13)
+                        && (next.word(0x1d208)==13 || next.word(0x1d208)==6))
                     && next.long_at(0x1a416)!=0x1971a))
             || !next.read(0x2a49a,2)
             || !admit(0x1bfc0,0x10,"ced5157946c51607c1b1c0999ee0b064d760398dd5ae57622a2619cf61e09c71")
@@ -213,15 +214,24 @@ public:
         // and Y against $a3..$b2. The first entry selects action 60.
         const bool send_team=x>=321 && x<=368 && y>=163 && y<=178
             && next.read(0x1a416,4) && next.long_at(0x1a416)==0x197c0;
+        const bool mining_rig=x>=533 && x<=595 && y>=18 && y<=145
+            && next.read(0x1a416,4) && next.long_at(0x1a416)==0x197c0;
+        if (mining_rig) {
+            if (!next.read(0x1d208,2) || (next.word(0x1d208)!=13 && next.word(0x1d208)!=6)
+                || !admit(0x197c0,0x1a,"b3b67f49b3526dd29210529e27d953bcf4a24e2e1c48a6320be8cfc4798a1320")
+                || !admit(0x1a740,0x4a,"4d5f36e70f9ddd331fd77c73b908754e13aaeda747ca366f8232852cb8ea96cc"))
+                return false;
+            next.word_at(0x1a404,0); next.word_at(0x1a402,35);
+        }
         if (send_team) {
-            if (!next.read(0x1d208,2) || next.word(0x1d208)!=13
+            if (!next.read(0x1d208,2) || (next.word(0x1d208)!=13 && next.word(0x1d208)!=6)
                 || !admit(0x197c0,0x1a,"b3b67f49b3526dd29210529e27d953bcf4a24e2e1c48a6320be8cfc4798a1320")
                 || !admit(0x1a740,0x4a,"4d5f36e70f9ddd331fd77c73b908754e13aaeda747ca366f8232852cb8ea96cc"))
                 return false;
             next.word_at(0x1a404,0); next.word_at(0x1a402,60);
         }
         const bool active=x<33 && y>=16 && y<32;
-        const unsigned action=send_team ? 173U : production ? 13U : training ? 15U
+        const unsigned action=mining_rig ? 82U : send_team ? 173U : production ? 13U : training ? 15U
             : recruit ? 44U : active ? 26U : 0U;
         if (next.long_at(0x1a3f6)!=action) {
             if (!admit(0x1a5da,0x24,"67886ef599a38eb5751e939dd626b502050b33cf7f994e67aa4402003d472a0a"))
@@ -248,6 +258,11 @@ public:
                 "53aad5ebbf88a304840c55ca3caaccc191b2ffcbe4cd8867e7f9d825ae0c10b0",
                 "a3a0d2f9dc0e1fc8bf85e41f99d4b65d8c936147af160bb15e6f5eca403e7307"};
             constexpr unsigned send_sources[]={0x15108,0x151e1,0x151eb};
+            constexpr unsigned mining_sources[]={0x14b63,0x14bac,0x14bac};
+            constexpr const char* mining_hashes[]={
+                "dbdc5e3c32fdd98a2a89e9b21348b3144795d00ece04cc27b875cefaaf123475",
+                "f2aa668124ae33d88b849537442158f635c916ddd54179122a2bf4bf944e5811",
+                "29a077d34a5706d8d12fd4633827afe07dfc871fa7c90da2c4ccf31f8bc5ccd6"};
             constexpr unsigned training_sources[]={0x1487c,0x14893,0x14880};
             constexpr unsigned recruit_sources[]={0x149df,0x14a24,0x14a1d};
             constexpr const char* training_hashes[]={
@@ -269,7 +284,11 @@ public:
                 || (production && !admit(production_sources[lang],0x80,production_hashes[lang]))
                 || (training && !admit(training_sources[lang],0x80,training_hashes[lang]))
                 || (recruit && !admit(recruit_sources[lang],0x80,recruit_hashes[lang]))
-                || (send_team && !admit(send_sources[lang],0x80,send_hashes[lang]))) return false;
+                || (send_team && !admit(send_sources[lang],0x80,send_hashes[lang]))
+                || (mining_rig && (!admit(mining_sources[lang],lang==0 ? 17 : lang==1 ? 29 : 18,mining_hashes[lang])
+                    || (lang==2 && !admit(0x176de,8,"f5a132d21ff9dccb14b95da887671ed639505c638f17681964410b894ce4d85a"))
+                    || (lang==0 && !admit(0x14875,7,"359b4263614ab63663936695cc29bbc97722c8f4aa2d23b651db3b78a2319092")))))
+                return false;
             next.longword(0x1a3f6,action);
             if (!action) next.word_at(0x1a402,0);
             if (action && !project_sidebar_sound_42(next)) return false;

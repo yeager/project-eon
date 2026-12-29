@@ -957,6 +957,9 @@ msgstr "är inte möjlig."
 msgid "will be inevitable."
 msgstr "blir oundviklig."
 
+msgid "Resource Mining Rig"
+msgstr "Utrustning för resursutvinning"
+
 msgid "Resource analysis:"
 msgstr "Resursanalys:"
 

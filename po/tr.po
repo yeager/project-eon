@@ -956,6 +956,9 @@ msgstr "mümkün değil."
 msgid "will be inevitable."
 msgstr "kaçınılmaz olacak."
 
+msgid "Resource Mining Rig"
+msgstr "Kaynak madenciliği düzeneği"
+
 msgid "Resource analysis:"
 msgstr "Kaynak analizi:"
 

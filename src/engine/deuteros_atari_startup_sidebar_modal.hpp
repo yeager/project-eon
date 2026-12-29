@@ -239,6 +239,12 @@ public:
             record[0]=0; record[1]=0; record[2]=0x17; record[3]=0x70;
             record[0x08]=record[0x09]=record[0x12]=record[0x13]=0;
             record[0x72]=record[0x73]=0;
+            if (next.startup_production_training_steps_==25) {
+                record[0x31]=0;
+                std::fill_n(record.begin()+0x74,4,0);
+                record[0x98]=0;
+                record[0xb6]=record[0xb7]=0;
+            }
         }
         if (to_hex(sha256(record))!=(carry
                 ? "62f4563f5ca717f91e29e86b4502b4fd1ad6f7446f079bd96b189a9143312460"
@@ -510,6 +516,33 @@ public:
         return true;
     }
 
+    // $1cfa0 orders the first project using the selected trained team.
+    // Only the observed initial project and an empty bay queue are admitted.
+    [[nodiscard]] static bool order_first_production_team(AtariReloadRam& ram) {
+        const auto stock=first_production_stock(ram);
+        if (!stock || !*stock) return false;
+        auto next=ram;
+        if (!dispatch_production(next,false,false,true)
+            || !value(next,0x11dc6,4,0x00010000)
+            || !value(next,0x117c2,1,0x41)
+            || !source_hash(next,0x1cfa0,10,"7fd546ee9bbb8fad805730f4238b20089ade112824acbc89d61c47653748de60")
+            || !source_hash(next,0x1d142,18,"4224cc527fef326cacfe9bc0b0798d99f3ec8c388e33f4a251b9362d9e1ccfac")
+            || !source_hash(next,0x1d20a,0x50,"499be20871d0ea635e66f9dc0af7356e4bd556a984db303295b3926161419dde")
+            || !project_order_sound(next)
+            || !value(next,0x11e7c,1,2) || !value(next,0x11e7f,1,1)
+            || !value(next,0x11ea0,2,0x4040)) return false;
+        for (unsigned i=0;i<16;++i)
+            next.word_at(0x11d86+2*i,next.word(0x11d86+2*i)-next.word(0x11e80+2*i));
+        next.word_at(0x11dc8,0x0102);
+        next.word_at(0x11dca,0x4040);
+        const std::array<std::uint8_t,1> project{2};
+        next.store(0x11d85,project);
+        next.word_at(0x1d208,6);
+        next.word_at(0x18894,2);
+        ram=std::move(next);
+        return true;
+    }
+
     // $1d1b2 moves the selected available team to the first free bay.
     // The initial bay and team are the only admitted records here.
     [[nodiscard]] static bool send_first_team_to_bay(AtariReloadRam& ram) {
@@ -531,6 +564,18 @@ public:
             || !source_hash(next,0x2833e,0x5c,"5db98b2792654c05037547798c5dbb717490beda4b35aa27db092652aa2be937")
             || !source_hash(next,0x1cf54,0x10,"a0d0fa20d94d7f5def281dbe1846d51d718e5e8d0454e87b1e7012fcdca38d14"))
             return false;
+        if (next.word(0x11dc8)==0x0102) {
+            if (!source_hash(next,0x1cf64,0x34,"26c9fcd51965823e63e670e8bf316ec7b1e74bcc000983aacd896893638c1557")
+                || !value(next,0x11d1e,4,0x11dc6)
+                || (!next.read(0x11dec,1) && !source_hash(next,0x11dec,1,
+                    "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"))
+                || (next.bytes_[0x11dec]&0x0fU)) return false;
+            const std::array<std::uint8_t,1> packed{
+                static_cast<std::uint8_t>(next.bytes_[0x11dec]|1U)};
+            next.store(0x11dec,packed);
+            next.word_at(0x11dc8,0x0100);
+            next.word_at(0x1d208,0);
+        } else if (next.word(0x11dc8)!=0) return false;
         next.word_at(0x11e0a,1);
         next.word_at(0x11dc6,0);
         const std::array<std::uint8_t,2> assignment{0,3};
@@ -539,11 +584,36 @@ public:
         return true;
     }
 
-    [[nodiscard]] static bool dispatch_production(AtariReloadRam& ram,bool training=false,bool send=false) {
+    // $1d726 selects sound 6 after a successful order. The source's
+    // five non-sentinel streams are copied to the sound service buffers.
+    [[nodiscard]] static bool project_order_sound(AtariReloadRam& ram) {
+        if (!value(ram,0x29f12,4,0x2a866) || !value(ram,0x298a6,1,0)
+            || !value(ram,0x29f94,1,0)
+            || !source_hash(ram,0x1d726,0x20,"b40c6d8b6ac5635e54627ac99ef63cda1b37df77340163d5552c0c4ad9bb7f26")
+            || !source_hash(ram,0x2a8c6,16,"e9ac590875830017af7a0cf1229e8e8fed3346ffd089a0fd4ee90d3276f3f0f9")) return false;
+        constexpr unsigned sources[]={0x2a946,0x2af24,0x2af46,0x2af90,0x2afb2};
+        constexpr unsigned sizes[]={4,36,132,36,132};
+        constexpr const char* hashes[]={
+            "612f31cfa7300327d4e18fe1b6f22f10b94829bddd5dc7750fae898af950d60f",
+            "675b6102b65b4d275e14ac49d275751b07def5698fa732f011d3b7f7e0d2a6a6",
+            "7b5a862060d170f320723d2c5e0bf834fb08b5105b1aa73eb6ead266aeee7fc3",
+            "942e109588aeaf863e256c810dd1a9b0201d092d48cbb5638f8e38e71fff5c5a",
+            "54c923204f38c53f15f3a104c5605b7b17cd660911ad4aa9993839dfca8e3d45"};
+        for (unsigned ch=0;ch<5;++ch) {
+            if (!source_hash(ram,sources[ch],sizes[ch],hashes[ch])) return false;
+            const auto dest=0x298d2U+ch*0xa0U;
+            ram.store(dest,std::span(ram.bytes_).subspan(sources[ch]+2,sizes[ch]-2));
+            ram.longword(0x298b2U+ch*4U,dest);
+        }
+        ram.word_at(0x298a8,0xe0);
+        return true;
+    }
+
+    [[nodiscard]] static bool dispatch_production(AtariReloadRam& ram,bool training=false,bool send=false,bool order=false) {
         if (ram.callback_pending_ || !value(ram,0x17fce,2,1)
-            || !value(ram,0x1a3f6,4,send ? 173 : training ? 15 : 13)
-            || !value(ram,0x1a402,2,send ? 60 : training ? 15 : 9)
-            || !value(ram,0x1a422,1,0) || !value(ram,0x2a498,2,send ? 3 : 1)
+            || !value(ram,0x1a3f6,4,order ? 82 : send ? 173 : training ? 15 : 13)
+            || !value(ram,0x1a402,2,order ? 35 : send ? 60 : training ? 15 : 9)
+            || !value(ram,0x1a422,1,0) || !value(ram,0x2a498,2,(send || order) ? 3 : 1)
             || !value(ram,0x14396,1,0) || !value(ram,0x298a6,1,0)
             || !value(ram,0x29f12,4,0x2a866) || !value(ram,0x29f94,1,0)
             || !ram.read(0x298a8,2) || !value(ram,0x17fd3,1,1)
@@ -557,26 +627,28 @@ public:
         };
         if (!admit(0x2a49c,0x26,"abebd9243a44801130fe8b40ed906582b9ca1a4033b44a87503b9867cc87629a")
             || !admit(0x29fe2,0x194,"173d8abf63354a5be8d0a0b4f00dc18f22acf5a2b25196d0e34d7e693fdb3740")
-            || (!send && (!admit(0x2a9a6,16,"92bfa20651e5fde115c3b274b2daee6661f8ea703246899746e54eb679347b77")
+            || (!send && !order && (!admit(0x2a9a6,16,"92bfa20651e5fde115c3b274b2daee6661f8ea703246899746e54eb679347b77")
                 || !admit(0x2b1b2,36,"84c35d16d515e3673a2d06f0ecf35891b941149f308408e6ebeef4e34a767947")))
-            || (send && (!admit(0x2a9c6,16,"0b36ce3e0d2a6b684e1050978d0699f719d08c3e34fa216bcadfc2f44f14e035")
+            || ((send || order) && (!admit(0x2a9c6,16,"0b36ce3e0d2a6b684e1050978d0699f719d08c3e34fa216bcadfc2f44f14e035")
                 || !admit(0x2b1d4,36,"bbc307ee045f32d1ddbc1bfd3af893d603aab28431278561ccd3368d89d6e512")))
             || !admit(0x2b180,52,"359745e6d4a8209cd545e65e328f212a4916248a67c61e5b10cddeb9ca35c5c8")
             || !admit(0x18582,0x18,"689f812e5eff42a18f96c0c14c105e0706386c4e93de1642d940fd8a8451fb36")
             || !admit(0x1a4bc,0x3c,"fcff65ba600707a99009dba6d1e7d3868ce40f332baa550c9cf7f59f82e483da")
             || !admit(0x19438,4,"d6139b082a142ede1a1de0ff9655bd49bbae7fcf8479fe547f96e6126b21a147")
-            || (!send && (!admit(0x1d25c,0x12,"ec412257b542d4f3365250874698a20d41b93127a5b0102ea3e56531b730df09")
+            || (order && (!admit(0x194a0,4,"eea8835a1c3153334fcb2bcba4dd729489ce4f4b0744c0e7a0795a40e100549c")
+                || next.long_at(0x194a0)!=0x1cfa0))
+            || (!send && !order && (!admit(0x1d25c,0x12,"ec412257b542d4f3365250874698a20d41b93127a5b0102ea3e56531b730df09")
                 || next.long_at(0x19438)!=0x1d25c))
             || (send && (!admit(0x19504,4,"7c26541d1c91f826fb8f219a97ae1ba1bd0b1b07245221cb95e6fd0bb1be38e6")
                 || next.long_at(0x19504)!=0x1d1b2))
-            || next.word(send ? 0x2a9c6 : 0x2a9a6)!=0xffff
-            || next.word(send ? 0x2a9d2 : 0x2a9b2)!=(send ? 0x96e : 0x94c)
-            || next.word(send ? 0x2a9d4 : 0x2a9b4)!=0x91a) return false;
+            || next.word((send || order) ? 0x2a9c6 : 0x2a9a6)!=0xffff
+            || next.word((send || order) ? 0x2a9d2 : 0x2a9b2)!=((send || order) ? 0x96e : 0x94c)
+            || next.word((send || order) ? 0x2a9d4 : 0x2a9b4)!=0x91a) return false;
         // $29fe2 leaves the first four channels unchanged and copies
         // the two final control streams. It does not synthesize audio here.
         next.word_at(0x298a8,next.word(0x298a8)&0xfbU);
         for (unsigned ch=4;ch<6;++ch) {
-            const unsigned source=ch==4 ? (send ? 0x2b1d4 : 0x2b1b2) : 0x2b180;
+            const unsigned source=ch==4 ? ((send || order) ? 0x2b1d4 : 0x2b1b2) : 0x2b180;
             const unsigned destination=0x298d2U+ch*0xa0U;
             const unsigned size=ch==4 ? 34 : 50;
             next.store(destination,std::span(next.bytes_).subspan(source+2,size));
@@ -589,7 +661,7 @@ public:
         const std::array<std::uint8_t,2> flags{0,1};
         next.store(0x17fd3,flags);
         next.startup_cursor_projected_=false;
-        if (!send) next.word_at(0x1d208,0);
+        if (!send && !order) next.word_at(0x1d208,0);
         ram=std::move(next);
         return true;
     }
@@ -746,7 +818,9 @@ private:
         if (!step || step>25 || !value(ram,0x11d54,4,5999)
             || !value(ram,0x11d5c,2,step==25 ? 0 : 1)
             || !value(ram,0x11d66,2,step==1 || step==25 ? 0 : 25-step)
-            || !value(ram,0x11dc6,2,step==25 ? 1 : 0)) return false;
+            || (!value(ram,0x11dc6,2,step==25 ? 1 : 0)
+                && !(step==25 && value(ram,0x11dc6,2,0) && value(ram,0x11e0a,2,1)
+                    && value(ram,0x117c8,2,3)))) return false;
         return true;
     }
 

@@ -917,6 +917,9 @@ msgstr "δεν είναι δυνατή."
 msgid "will be inevitable."
 msgstr "θα είναι αναπόφευκτη."
 
+msgid "Resource Mining Rig"
+msgstr "Εξοπλισμός εξόρυξης πόρων"
+
 msgid "Resource analysis:"
 msgstr "Ανάλυση πόρων:"
 

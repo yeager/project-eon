@@ -945,6 +945,9 @@ msgstr "불가능합니다."
 msgid "will be inevitable."
 msgstr "불가피합니다."
 
+msgid "Resource Mining Rig"
+msgstr "자원 채굴 장비"
+
 msgid "Resource analysis:"
 msgstr "자원 분석:"
 

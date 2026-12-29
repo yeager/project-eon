@@ -918,6 +918,9 @@ msgstr "ist nicht möglich."
 msgid "will be inevitable."
 msgstr "wird unvermeidlich."
 
+msgid "Resource Mining Rig"
+msgstr "Bergbauausrüstung"
+
 msgid "Resource analysis:"
 msgstr "Ressourcenanalyse:"
 

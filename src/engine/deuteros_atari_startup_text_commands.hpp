@@ -82,6 +82,7 @@ public:
         if(!source) return std::nullopt;
         c.bytes[0x178f4]=0; c.known[0x178f4]=1;
         auto p=*source;
+        std::vector<std::uint32_t> returns;
         const auto take=[&]() -> std::optional<std::uint8_t> {
             if(!c.has(p,1)) return std::nullopt;
             return c.bytes[p++];
@@ -89,7 +90,11 @@ public:
         for(unsigned steps=0;steps<1024;++steps) {
             const auto op=take();
             if(!op) return std::nullopt;
-            if(*op==0) return c.finish();
+            if(*op==0) {
+                if(returns.empty()) return c.finish();
+                p=returns.back(); returns.pop_back();
+                continue;
+            }
             if(*op==0x10 || *op==0x11) {
                 const auto color=take();
                 if(!color) return std::nullopt;
@@ -107,12 +112,18 @@ public:
                 const auto at=std::uint64_t(c.longword(0x178e0))+0x500U;
                 if(at>UINT32_MAX) return std::nullopt;
                 c.put(0x178dc,at); c.put(0x178e0,at);
+            } else if(*op==0x1a) {
+                const auto high=take(),low=take();
+                if(!high || !low || *high || *low>=128 || returns.size()>=8) return std::nullopt;
+                const auto nested=c.relative(0x144cc,0x144cc+2U*(*low));
+                if(!nested) return std::nullopt;
+                returns.push_back(p); p=*nested;
             } else if(*op==0x12) {
                 const auto count=take(), ch=take();
                 if(!count || !ch) return std::nullopt;
                 const unsigned n=*count ? *count : 256U;
                 for(unsigned i=0;i<n;++i) if(!c.glyph(*ch)) return std::nullopt;
-            } else if(*op>=0x20 && *op<0x80) {
+            } else if(*op>=0x20 && (*op<0x80 || *op==0x81)) {
                 if(!c.glyph(*op)) return std::nullopt;
             } else return std::nullopt;
         }

@@ -917,6 +917,9 @@ msgstr "ei ole mahdollinen."
 msgid "will be inevitable."
 msgstr "on väistämätön."
 
+msgid "Resource Mining Rig"
+msgstr "Raaka-aineiden kaivoslaite"
+
 msgid "Resource analysis:"
 msgstr "Resurssianalyysi:"
 

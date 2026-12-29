@@ -587,6 +587,18 @@ bool DeuterosAtariNativeRuntime::advance() {
                     state_->next_tick=now+std::chrono::milliseconds(20);
                     return true;
                 }
+                if (action && (*action)[3]==82) {
+                    if (!AtariStartupSidebarModalProjection::order_first_production_team(next)) return false;
+                    state_->startup_production_wait=true;
+                    state_->startup_status_buttons={true,false};
+                    state_->startup_mouse_position.reset();
+                    state_->startup_mouse_left.reset();
+                    snapshot_->sidebar_text.reset();
+                    state_->reload_ram=std::move(next);
+                    snapshot_->stop_before_address=0x1cdb4;
+                    state_->next_tick=now+std::chrono::milliseconds(20);
+                    return true;
+                }
                 if (action && (*action)[3]==26) {
                     if (!AtariStartupMapToCursorProjection::project_foreground_clock_tick(next)
                         || !AtariStartupSidebarModalProjection::enter(next)
@@ -613,7 +625,7 @@ bool DeuterosAtariNativeRuntime::advance() {
             const auto action=next.read(0x1a3f6,4);
             if (!action) return false;
             const bool sidebar_active=(*action)[3]==26 || (*action)[3]==13 || (*action)[3]==15
-                || (*action)[3]==44 || (*action)[3]==173;
+                || (*action)[3]==44 || (*action)[3]==173 || (*action)[3]==82;
             std::optional<AdmittedGameText> sidebar;
             if (sidebar_active) {
                 if (!state_->menu_machine) return false;
@@ -624,6 +636,7 @@ bool DeuterosAtariNativeRuntime::advance() {
                     [&](const auto& t) { return t.id.starts_with((*action)[3]==15 ? "deuteros.atari.sidebar.training-"
                         : (*action)[3]==44 ? "deuteros.atari.training.recruit-"
                         : (*action)[3]==173 ? "deuteros.atari.sidebar.send-team-to-bay-"
+                        : (*action)[3]==82 ? "deuteros.atari.sidebar.resource-mining-rig-"
                         : (*action)[3]==13 ? "deuteros.atari.sidebar.production-" : "deuteros.atari.sidebar.advance-time-")
                         && t.source_language==language; });
                 if (token==state_->menu_tokens.end()) return false;

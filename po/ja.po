@@ -906,6 +906,9 @@ msgstr "不可能です。"
 msgid "will be inevitable."
 msgstr "不可避です。"
 
+msgid "Resource Mining Rig"
+msgstr "資源採掘リグ"
+
 msgid "Resource analysis:"
 msgstr "資源分析："
 

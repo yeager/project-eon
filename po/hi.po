@@ -906,6 +906,9 @@ msgstr "संभव नहीं है।"
 msgid "will be inevitable."
 msgstr "अपरिहार्य होगा।"
 
+msgid "Resource Mining Rig"
+msgstr "संसाधन खनन उपकरण"
+
 msgid "Resource analysis:"
 msgstr "संसाधन विश्लेषण:"
 

@@ -1236,6 +1236,15 @@ constexpr std::array definitions{
         "deuteros.atari.sidebar.send-team-to-bay-de", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0x2759f, 24,
         "Team zum Hangar schicken", "Send Team To Bay", "de"},
     GameTextDefinition{Game::deuteros, Platform::atari_st,
+        "deuteros.atari.sidebar.resource-mining-rig-en", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0xad63, 16,
+        "Resource Mining Rig", "Resource Mining Rig", "en"},
+    GameTextDefinition{Game::deuteros, Platform::atari_st,
+        "deuteros.atari.sidebar.resource-mining-rig-fr", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0x222e0, 29,
+        "Unité d'Exploitation Minière", "Resource Mining Rig", "fr"},
+    GameTextDefinition{Game::deuteros, Platform::atari_st,
+        "deuteros.atari.sidebar.resource-mining-rig-de", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0x26f60, 18,
+        "Bergbauausrüstung", "Resource Mining Rig", "de"},
+    GameTextDefinition{Game::deuteros, Platform::atari_st,
         "deuteros.atari.production.apprentice-en", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0xad30, 10,
         "Apprentice", "Apprentice", "en"},
     GameTextDefinition{Game::deuteros, Platform::atari_st,
@@ -1378,6 +1387,19 @@ LocalizedGameText localize_definition(const GameTextDefinition& definition,
 
 bool game_text_range_matches(const GameTextDefinition& definition,
     const std::span<const std::uint8_t> source_bytes) {
+    if (definition.id.starts_with("deuteros.atari.sidebar.resource-mining-rig-")) {
+        constexpr std::array<std::size_t,3> offsets{0xad63,0x222e0,0x26f60};
+        constexpr std::array<std::size_t,3> sizes{16,29,18};
+        constexpr std::array<const char*,3> hashes{
+            "6ec40452d379e984d80dfb0d76f73a9f03f7b7c355fea8efbe2bf1589ec860a0",
+            "f2aa668124ae33d88b849537442158f635c916ddd54179122a2bf4bf944e5811",
+            "29a077d34a5706d8d12fd4633827afe07dfc871fa7c90da2c4ccf31f8bc5ccd6"};
+        const unsigned i=definition.source_language=="en" ? 0 : definition.source_language=="fr" ? 1 : 2;
+        return definition.source_offset==offsets[i] && definition.source_size==sizes[i]
+            && definition.canonical_english=="Resource Mining Rig"
+            && source_bytes.size()>=offsets[i]+sizes[i]
+            && to_hex(sha256(source_bytes.subspan(offsets[i],sizes[i])))==hashes[i];
+    }
     if (definition.id == "deuteros.atari.production.none-fr") {
         // The Atari font encodes the accented letter as glyph $7d.
         constexpr std::array<std::uint8_t,5> encoded{'N',0x7d,'a','n','t'};

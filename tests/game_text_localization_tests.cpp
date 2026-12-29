@@ -25,7 +25,10 @@ struct SourceExpectation {
 };
 
 bool matches_additional_source(const eon::GameTextDefinition& definition) {
-    constexpr std::array<SourceExpectation, 67> sources{{
+    constexpr std::array<SourceExpectation, 70> sources{{
+        {"deuteros.atari.sidebar.resource-mining-rig-en", eon::Platform::atari_st, 0xad63, 16, "Resource Mining Rig", "Resource Mining Rig", "en"},
+        {"deuteros.atari.sidebar.resource-mining-rig-fr", eon::Platform::atari_st, 0x222e0, 29, "Unité d'Exploitation Minière", "Resource Mining Rig", "fr"},
+        {"deuteros.atari.sidebar.resource-mining-rig-de", eon::Platform::atari_st, 0x26f60, 18, "Bergbauausrüstung", "Resource Mining Rig", "de"},
         {"deuteros.atari.sidebar.training-en", eon::Platform::atari_st, 0xaa7c, 8, "Training", "Training", "en"},
         {"deuteros.atari.sidebar.training-fr", eon::Platform::atari_st, 0x21fc7, 9, "Formation", "Training", "fr"},
         {"deuteros.atari.sidebar.training-de", eon::Platform::atari_st, 0x26c34, 8, "Schulung", "Training", "de"},

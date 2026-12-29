@@ -13,7 +13,8 @@ namespace eon {
     const std::array<std::uint16_t,16>& palette) {
     if (!token.id.starts_with("deuteros.atari.sidebar.advance-time-")
         && !token.id.starts_with("deuteros.atari.sidebar.production-")
-        && !token.id.starts_with("deuteros.atari.sidebar.send-team-to-bay-")) return std::nullopt;
+        && !token.id.starts_with("deuteros.atari.sidebar.send-team-to-bay-")
+        && !token.id.starts_with("deuteros.atari.sidebar.resource-mining-rig-")) return std::nullopt;
     const auto rgba=[](std::uint16_t color) {
         const auto expand=[](unsigned c) { return (c<<5U)|(c<<2U)|(c>>1U); };
         return (expand((color>>8U)&7U)<<24U)|(expand((color>>4U)&7U)<<16U)

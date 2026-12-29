@@ -906,6 +906,9 @@ msgstr "غير ممكنة."
 msgid "will be inevitable."
 msgstr "ستكون حتمية."
 
+msgid "Resource Mining Rig"
+msgstr "منصة تعدين الموارد"
+
 msgid "Resource analysis:"
 msgstr "تحليل الموارد:"
 

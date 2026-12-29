@@ -22897,3 +22897,23 @@ using each of the 18 original GX records $26 through $37. It supplies
 an explicitly owned test fixture for the selection state. The live
 Home-to-arrival path with one colony was checked separately. A live
 selection with two or more colonies remains unverified.
+
+The Atari Production project at the first list position admits the
+resource-rig order when the trained team and sufficient stock are
+present. The source CPU path $1cfa0/$1cfaa checks the sixteen cost
+words, deducts them from $11d86 and queues $0102/$4040 at
+$11dc8/$11dca. Sending the team through $1d1b2 transfers it to the
+first bay. The $1cf54 path stores the pending team count in the low
+nibble at $11dec and clears the pending count. The source CPU test
+uses the original project costs with explicitly seeded stock.
+
+The project hover selects index $52 at $1a402 selector $23. Its
+English text includes a nested index $09. The English, French and
+German source ranges in the first Atari disk are respectively
+$ad63/16, $222e0/29 and $26f60/18. Their SHA-256 digests are
+6ec40452d379e984d80dfb0d76f73a9f03f7b7c355fea8efbe2bf1589ec860a0,
+f2aa668124ae33d88b849537442158f635c916ddd54179122a2bf4bf944e5811
+and 29a077d34a5706d8d12fd4633827afe07dfc871fa7c90da2c4ccf31f8bc5ccd6.
+The German glyph at $176de is admitted by its eight-byte hash.
+Other projects, additional teams and production completion are
+outside this bounded route.

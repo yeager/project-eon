@@ -97,6 +97,9 @@ Deuteros Atari ST also has an isolated Disk 2 selector projection through
 pass 200. Its startup models the first VBL's ordered PSG bus writes on the
 verified non-duration-boundary branch. Audio synthesis, subsequent input and
 scene play remain incomplete.
+The Atari startup route also admits the first Resource Mining Rig order
+and transfer of the trained team to the first bay when stock suffices.
+Production completion on this route remains unverified.
 Continuous original-media tests exercise Deuteros recruitment,
 Research progress and repeated Time input. The empty Production view can
 return to Earth City and reopen Time. The Amiga runtime also checks

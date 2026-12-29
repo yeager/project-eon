@@ -1497,6 +1497,9 @@ msgstr ""
 msgid "Send Team To Bay"
 msgstr ""
 
+msgid "Resource Mining Rig"
+msgstr ""
+
 msgid "Present output of"
 msgstr ""
 

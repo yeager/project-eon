@@ -110,8 +110,9 @@ public:
     // updated palette table until VBL; this receipt does not display it.
     [[nodiscard]] static bool project_palette_request(AtariReloadRam& ram) {
         if (ram.callback_pending_ || !ram.read(0x1d208,2)
-            || (ram.word(0x1d208)!=0 && !(ram.word(0x1d208)==13
-                && ram.read(0x11dc6,2) && ram.word(0x11dc6)==0
+            || (ram.word(0x1d208)!=0 && !((ram.word(0x1d208)==13 || ram.word(0x1d208)==6)
+                && ram.read(0x11dc6,2) && (ram.word(0x11dc6)==0
+                    || (ram.word(0x1d208)==6 && ram.word(0x11dc6)==1))
                 && ram.read(0x1a416,4) && ram.long_at(0x1a416)==0x197c0)))
             return false;
         auto next=ram;
@@ -522,19 +523,19 @@ public:
     [[nodiscard]] static bool project_default_return(AtariReloadRam& ram) {
         if (ram.callback_pending_ || !ram.read(0x11d1e,4) || ram.long_at(0x11d1e)!=0x11dc6
             || !supported_record(ram)
-            || !ram.read(0x1d208,2) || (ram.word(0x1d208)!=0 && ram.word(0x1d208)!=13)
+            || !ram.read(0x1d208,2) || (ram.word(0x1d208)!=0 && ram.word(0x1d208)!=13 && ram.word(0x1d208)!=6)
             || !ram.read(0x29f12,4) || ram.long_at(0x29f12)!=0x2a866
             || !ram.read(0x298a6,1) || ram.bytes_[0x298a6]
             || !ram.read(0x29f94,1) || ram.bytes_[0x29f94]
             || !ram.read(0x298a8,2)) return false;
         auto next=ram;
-        if (next.word(0x1d208)==13) {
+        if (next.word(0x1d208)==13 || next.word(0x1d208)==6) {
             if (!admit(next,0x1d268,0x32,"65e9ee1d7299a8ad1c7ea17b70c1d862b2449cf36ed7770078d926a5fce9004f")
                 || !admit(next,0x1d20a,0x50,"499be20871d0ea635e66f9dc0af7356e4bd556a984db303295b3926161419dde"))
                 return false;
             const std::array<std::uint8_t,1> active{1};
             next.store(0x13e86,active);
-            next.word_at(0x1aea6,4); next.word_at(0x18894,0);
+            next.word_at(0x1aea6,4); next.word_at(0x18894,next.word(0x1d208)==6 ? 2 : 0);
             next.longword(0x1a416,0x197c0);
             ram=std::move(next);
             return true;
@@ -582,7 +583,7 @@ public:
             || !ram.read(0x13e8c,4) || ram.long_at(0x13e8c)!=0xf1
             || !ram.read(0x11d48,1) || ram.bytes_[0x11d48]
             || !ram.read(0x11d1a,1) || ram.bytes_[0x11d1a]
-            || !ram.read(0x1d208,2) || ram.word(0x1d208)!=13) return false;
+            || !ram.read(0x1d208,2) || (ram.word(0x1d208)!=13 && ram.word(0x1d208)!=6)) return false;
         auto next=ram;
         if (!admit(next,0x1a54c,6,"a8f22b17516fa59ee449873a875013f4589fff10809d11cfc2ab5a883ed60432")
             || !admit(next,0x18bfc,0xe4,"e12aca96891e0b38379be5d61b52d272b081e6e53f0d6c8e024fc3e4e6575df1"))
@@ -751,9 +752,10 @@ private:
     // The first completed Production team occupies the selected record.
     // Bytes 2 and 3 still select the same default panel as the empty record.
     [[nodiscard]] static bool supported_record(const AtariReloadRam& ram) {
-        return ram.read(0x11dc6,2) && ram.word(0x11dc6)<=1
-            && to_hex(sha256(std::span(ram.bytes_).subspan(0x11dc8,2)))==
-                "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7";
+        return ram.read(0x11dc6,2) && ram.read(0x11dc8,2) && ram.word(0x11dc6)<=1
+            && (ram.word(0x11dc8)==0 || ((ram.word(0x11dc6)==1 && ram.word(0x11dc8)==0x0102
+                || (ram.word(0x11dc6)==0 && ram.word(0x11dc8)==0x0100))
+                && ram.read(0x11dca,2) && ram.word(0x11dca)==0x4040));
     }
 
     // $1cebc rewrites descriptor $44 on the empty-record branch.
@@ -761,6 +763,8 @@ private:
     [[nodiscard]] static bool prepare_default_descriptor(AtariReloadRam& ram) {
         if ((!ram.read(0x11dc6,2) && !admit(ram,0x11dc6,4,
                 "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"))
+            || (!ram.read(0x11dc8,2) && !admit(ram,0x11dc8,2,
+                "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7"))
             || !supported_record(ram)
             || (!admit(ram,0x2c5d8,14,"8080e75c08f7f1089e7d39bcc385c9defda9395527c980047d8b0252e78d15b7")
                 && !admit(ram,0x2c5d8,14,"1d646573b84bd14ddf9565cf086c5c6f715f1f9e98db79abb564831c6ea1c540")))
