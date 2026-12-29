@@ -92,6 +92,9 @@ to the map-return handoff. A longer original-media test follows the probe
 through its map-edge removal, acknowledges the bulletin and reopens F2.
 The generated probe prefix uses the selected language while retaining its
 original bytes.
+The MCGA path also supports the secondary Research rectangle. A live test
+completes the first stage of a kind-five Research project. The subsequent
+secondary list and type-six production still need end-to-end verification.
 Deuteros Amiga Research can reach completion, update bounded resource
 stocks and return to Production navigation in the live English test.
 The live Production test can assign a completed Orbital Factory Section to

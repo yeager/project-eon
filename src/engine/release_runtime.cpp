@@ -47,6 +47,7 @@
 #include "engine/millennium_dos_mcga_map_screen.hpp"
 #include "engine/millennium_dos_mcga_completed_outline.hpp"
 #include "engine/millennium_dos_mcga_bulletin_rectangle.hpp"
+#include "engine/millennium_dos_research_secondary_mcga_draw.hpp"
 #include "engine/millennium_dos_map_target_return.hpp"
 #include "engine/millennium_dos_target_confirmation.hpp"
 #include "engine/millennium_dos_home_order_redraw.hpp"
@@ -358,6 +359,7 @@
 #include "engine/deuteros_amiga_research_ship_status_dispatch_eon.hpp"
 #include "engine/deuteros_amiga_idle_first_training_queue_eon.hpp"
 #include "engine/deuteros_amiga_time_button_initial_call_eon.hpp"
+#include "engine/deuteros_amiga_time_idle_initial_eon.hpp"
 #include "engine/deuteros_amiga_turn_countdown_expiry_eon.hpp"
 #include "engine/deuteros_amiga_turn_expiry_graphics_eon.hpp"
 #include "engine/deuteros_amiga_turn_expiry_training_entry_eon.hpp"
@@ -18240,11 +18242,16 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             if (!geometry.accepted) { result.error = geometry.error; return result; }
                             applied = memory.apply(geometry.effects);
                             if (!applied.accepted) { result.error = applied.error; return result; }
-                            const auto draw = draw_millennium_dos_secondary_rectangle(*game, memory, vga.checkpoint(),
-                                sequence.generation, sequence.game_segment, geometry, *vb, video.load_segment);
+                            const auto draw = mcga
+                                ? draw_millennium_dos_mcga_secondary_rectangle(*game, memory, vga.checkpoint(),
+                                    sequence.generation, sequence.game_segment, geometry, *vb, video.load_segment)
+                                : draw_millennium_dos_secondary_rectangle(*game, memory, vga.checkpoint(),
+                                    sequence.generation, sequence.game_segment, geometry, *vb, video.load_segment);
                             if (!draw.accepted) { result.error = draw.error; return result; }
-                            const auto ports = vga.execute_ega_f4_rectangle(*vb, sequence.generation);
-                            if (!ports.accepted) { result.error = ports.error; return result; }
+                            if (!mcga) {
+                                const auto ports = vga.execute_ega_f4_rectangle(*vb, sequence.generation);
+                                if (!ports.accepted) { result.error = ports.error; return result; }
+                            }
                             applied = memory.apply(draw.effects);
                             if (!applied.accepted) { result.error = applied.error; return result; }
                             auto next = sequence;
@@ -30508,7 +30515,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                     initial, planar.checkpoint, action_memory);
                             else waiting.error = delivery.error;
                         }
-                    } else waiting = begin_deuteros_amiga_action_button_wait(
+                    } else waiting = begin_deuteros_amiga_time_idle_initial(
                         planar.checkpoint, action_memory);
                     if (!waiting.accepted) result.title_hit_selection_boundary = waiting.error;
                     else {

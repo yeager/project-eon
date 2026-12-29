@@ -123,6 +123,7 @@
 #include "deuteros_amiga_research_ship_status_scan_test.hpp"
 #include "deuteros_amiga_research_ship_status_dispatch_test.hpp"
 #include "deuteros_amiga_time_button_initial_call_test.hpp"
+#include "deuteros_amiga_time_idle_initial_test.hpp"
 #include "deuteros_amiga_turn_secondary_status_scan_test.hpp"
 #include "deuteros_amiga_turn_post_status_test.hpp"
 #include "deuteros_amiga_turn_post_final_status_test.hpp"
@@ -1049,6 +1050,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
     eon::test::check_deuteros_research_ship_status_scan(click_branch);
     eon::test::check_deuteros_research_ship_status_dispatch(click_branch);
     eon::test::check_deuteros_amiga_time_button_initial_call(click_branch);
+    eon::test::check_deuteros_amiga_time_idle_initial(click_branch);
     eon::test::check_deuteros_turn_secondary_status_scan(click_branch);
     eon::test::check_deuteros_turn_post_status(click_branch);
     eon::test::check_deuteros_turn_post_final_status(click_branch);

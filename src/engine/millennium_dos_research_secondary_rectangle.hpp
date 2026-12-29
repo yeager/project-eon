@@ -26,8 +26,10 @@ begin_millennium_dos_secondary_rectangle(std::span<const std::uint8_t> game,
         || caller.target != 0x4d36 || caller.return_instruction != 0x9fcd
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
-        || text.size() != 2040 || to_hex(sha256(text))
-            != "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20") return out;
+        || !((text.size() == 2040 && to_hex(sha256(text))
+            == "063eefa58c98360d0ca2b4eaf9a77f8f9d13c619aee605dff6b0d0ee8b4a6b20")
+            || (text.size() == 1024 && to_hex(sha256(text))
+            == "c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318"))) return out;
     const auto byte = [&](std::uint16_t seg, unsigned at) -> std::optional<std::uint8_t> {
         if (at > 0xffffU) return std::nullopt;
         return memory.read_dos_owned_byte(seg, static_cast<std::uint16_t>(at));
@@ -45,11 +47,13 @@ begin_millennium_dos_secondary_rectangle(std::span<const std::uint8_t> game,
         || byte(0, 0x024e) != static_cast<std::uint8_t>(text_segment)
         || byte(0, 0x024f) != static_cast<std::uint8_t>(text_segment >> 8U)) return out;
     try {
-        MillenniumDosInt93TextSession session(text, MillenniumDosTextDriverKind::ega6,
+        const bool mcga = text.size() == 1024;
+        MillenniumDosInt93TextSession session(text, mcga ? MillenniumDosTextDriverKind::vga : MillenniumDosTextDriverKind::ega6,
             {to_hex(sha256(text)), text_segment, text_segment, 0});
         const auto handler = session.profile().handler_offsets[5];
-        if (handler + 17U > text.size()) return out;
-        for (unsigned i = 0; i < 17; ++i)
+        const unsigned length = mcga ? 5U : 17U;
+        if (handler + length > text.size()) return out;
+        for (unsigned i = 0; i < length; ++i)
             if (byte(text_segment, handler + i) != text[handler + i]) return out;
         const auto color = session.observe_call({1, text_segment, handler, 5, 0, 0, 0});
         out.effects = {"millennium-secondary-rectangle-" + std::to_string(generation)

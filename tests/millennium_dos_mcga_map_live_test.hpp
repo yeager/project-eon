@@ -1641,7 +1641,13 @@ static void check_millennium_dos_mcga_map_live(
             list_open=chose && q.map_research_list && q.next_instruction==0x760f;
         }
         assert(list_open);
-        MillenniumDosMouseState project{112,64,0};
+        const bool kind_five_research = std::getenv("EON_TEST_MCGA_KIND_FIVE_RESEARCH");
+        const unsigned project_record=kind_five_research ? 0x288cU : 0x2838U;
+        const unsigned project_offset=project_record-0x281cU+1U;
+        const auto first_progress=bytes[project_record+7];
+        assert(first_progress && *first_progress<100);
+        if(kind_five_research) assert(bytes[project_record]==5 && bytes[0x9cbd]==4);
+        MillenniumDosMouseState project{112,static_cast<std::uint16_t>(kind_five_research?88:64),0};
         runtime.set_millennium_dos_mouse_state(project);
         bool project_hover=false;
         for(unsigned i=0;i<4096 && !project_hover;++i) {
@@ -1649,7 +1655,7 @@ static void check_millennium_dos_mcga_map_live(
             const auto c=runtime.millennium_dos_native_process_checkpoint();
             if(!c || !c->post_gx_sequence || c->post_gx_sequence->next_instruction!=0x760f
                 || c->post_gx_sequence->next_target!=0x9ece) continue;
-            refresh(); project_hover=word(0x9726)==2 && word(0x972c)==0x2838;
+            refresh(); project_hover=word(0x9726)==(kind_five_research?5U:2U) && word(0x972c)==project_record;
         }
         assert(project_hover);
         project.buttons=1; runtime.set_millennium_dos_mouse_state(project);
@@ -1664,7 +1670,7 @@ static void check_millennium_dos_mcga_map_live(
             }
             if(q.next_instruction==0x7e53) {
                 refresh();
-                selected=clicked && word(0x12fa)==0x1d && bytes[0x12ff]==bytes[0x283f];
+                selected=clicked && word(0x12fa)==project_offset && bytes[0x12ff]==bytes[project_record+7];
             }
         }
         assert(selected);
@@ -1697,8 +1703,8 @@ static void check_millennium_dos_mcga_map_live(
         }
         assert(global_returned);
         refresh();
-        const auto initial_progress=bytes[0x283f];
-        assert(initial_progress && *initial_progress<100 && word(0x12fa)==0x1d);
+        const auto initial_progress=bytes[project_record+7];
+        assert(initial_progress && *initial_progress<100 && word(0x12fa)==project_offset);
         if (std::getenv("EON_TEST_MCGA_TIME_COMPLETION")) {
             const auto time=point_for([&](auto hit){return hit && word(*hit+6)==0x7384;});
             const auto outside=point_for([](auto hit){return !hit;});
@@ -1727,11 +1733,37 @@ static void check_millennium_dos_mcga_map_live(
                 completion |= q.next_instruction==0x8823 && q.next_target==0xbcf4;
                 if(entered && completion && q.next_instruction!=0x8823) {
                     refresh();
-                    finished=bytes[0x283f]==100 && bytes[0x12ff]==100;
+                    finished=bytes[project_record+7]==100 && bytes[0x12ff]==100;
                 }
             }
             time_click.buttons=0; runtime.set_millennium_dos_mouse_state(time_click);
             assert(entered && completion && finished && delivery);
+            if (kind_five_research) {
+                // The first event unlocks the separate production event.
+                // It does not itself allocate a type-six command.
+                bool bulletin=false, acknowledged=false, returned=false;
+                for(unsigned i=0;i<8192 && !returned;++i) {
+                    drive();
+                    const auto c=runtime.millennium_dos_native_process_checkpoint();
+                    if(!c || !c->post_gx_sequence) continue;
+                    const auto& q=*c->post_gx_sequence;
+                    if(q.next_instruction==0x73f4 && q.busy_bulletin_wait_phase==2) {
+                        bulletin=true;
+                        runtime.set_millennium_dos_mouse_state(MillenniumDosMouseState{320,100,1});
+                    }
+                    if(bulletin && q.next_instruction==0x73fe) {
+                        acknowledged=true;
+                        runtime.set_millennium_dos_mouse_state(MillenniumDosMouseState{320,100,0});
+                    }
+                    returned=acknowledged && q.next_instruction==0x760f;
+                }
+                assert(bulletin && acknowledged && returned);
+                refresh();
+                assert(bytes[project_record+7]==100 && bytes[project_record]==5
+                    && word(0x12fa)==project_offset && bytes[project_record+6]==0);
+                std::fprintf(stderr,"Kind-five primary Research completed via live input; secondary production remains separate\n");
+                return;
+            }
             // The MCGA bulletin's linear screen save precedes rectangle
             // drawing. Stop at the owned $4d33 continuation.
             bool bulletin=false,screen_saved=false;

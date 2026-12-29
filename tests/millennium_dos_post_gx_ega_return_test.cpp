@@ -20,6 +20,9 @@
 #include <filesystem>
 #include <stdexcept>
 
+void test_millennium_dos_research_secondary_mcga_draw(std::span<const std::uint8_t> game,
+    std::span<const std::uint8_t> video);
+
 void test_millennium_dos_post_gx_ega_return(std::span<const std::uint8_t> game,
     std::span<const std::uint8_t> driver) {
     using namespace eon;
@@ -281,6 +284,10 @@ int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::pat
         "c31cb760d5f62a21b3baf9c09a6be413514780bd88eeac0273620e81b5d69318");
     if (!mcga_text) throw std::runtime_error("Missing admitted MCGA text driver");
     test_millennium_dos_busy_mcga_complex(*game, *static_data, *mcga_text);
+    const auto mcga_video = archive.extract_asset_by_sha256(
+        "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228");
+    if (!mcga_video) throw std::runtime_error("Missing admitted MCGA video driver");
+    test_millennium_dos_research_secondary_mcga_draw(*game, *mcga_video);
     test_millennium_dos_bulletin_record_draw(*game, *static_data, *text_driver);
     test_millennium_dos_f5_bulletin_screen_save(*game);
     test_millennium_dos_f5_inner_rectangle(*game, *text_driver, *driver);

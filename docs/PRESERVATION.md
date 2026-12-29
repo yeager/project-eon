@@ -23314,3 +23314,16 @@ coordinates intact. The test checks the $b2f8 continuation and $db18,
 then acknowledges the bulletin and opens F2. The supplied slot has one
 colony at that point. A live multi-colony selection and creation of a new
 colony remain unverified.
+
+The Deuteros Amiga Time path also checks the initial idle call at $23ca8.
+The adapter requires the clear pending flag at $20291 and the owned
+18-byte service span with SHA-256
+`85bef4d2ac9fa1f2538b49a527806e47b1856c976c99f4d1428f461d2a0fc6a9`.
+The bounded test checks rejection without memory changes and the resulting
+window and wait state. Later pending-turn services retain their own checks.
+
+The Millennium MCGA secondary Research rectangle at $9fc2 now has a
+separate mode-$13 drawing path. It checks the original video driver,
+interrupt vector, geometry and descriptor before projecting the fill and
+border pixels. The EGA path retains its port operations. The later MCGA
+secondary list and type-six production remain separate boundaries.
