@@ -629,8 +629,9 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             || word_at(0x410c8) != 4 || word_at(0x410ca) != 0x8008
             || word_at(0x410cc) != 1 || word_at(0x410ce) != 8)
             throw std::runtime_error("Deuteros shuttle panel source graphics differ");
-        const auto localized = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
-        if (!localized || !std::ranges::any_of(localized->text_overlays, [](const auto& text) {
+        const auto translated = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
+        const auto localized = host.deuteros_amiga_title_planar_surface();
+        if (!localized || !translated || !std::ranges::any_of(translated->text_overlays, [](const auto& text) {
                 return text.utf8 == "Jorden";
             }))
             throw std::runtime_error("Deuteros shuttle Earth localization is unavailable");
@@ -661,12 +662,12 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                     throw std::runtime_error("Deuteros shuttle fuel digit is unowned");
                 return found->value;
             };
-            const unsigned digit = start + 2U;
+            const unsigned digit = start;
             for (unsigned y = 0; y < 8; ++y) for (unsigned bit = 0; bit < 8; ++bit) {
                 unsigned index = 0;
                 for (unsigned plane = 0; plane < 4; ++plane)
                     index |= ((byte_at(display + digit + y * 40U + plane * 0x1f40U) >> (7U-bit)) & 1U) << plane;
-                const auto pixel = (9U * 8U + y) * 320U + digit * 8U + bit;
+                const auto pixel = (36U + y) * 320U + (digit % 40U) * 8U + bit;
                 if (!localized->valid_pixels[pixel] || localized->color_indices[pixel] != index)
                     throw std::runtime_error("Deuteros shuttle fuel digit is not published");
             }
@@ -678,7 +679,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                     for (unsigned plane = 0; plane < 4; ++plane)
                         index |= ((byte_at(display + crew + x + y * 40U + plane * 0x1f40U)
                             >> (7U-bit)) & 1U) << plane;
-                    const auto pixel = (128U+y)*320U + (16U+x*8U+bit);
+                    const auto pixel = (64U+y)*320U + (16U+x*8U+bit);
                     if (!localized->valid_pixels[pixel] || localized->color_indices[pixel] != index)
                         throw std::runtime_error("Deuteros shuttle crew is not published");
                 }
@@ -690,7 +691,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                     unsigned index=0;
                     for (unsigned plane=0;plane<4;++plane)
                         index |= ((byte_at(display+22U*160U+16U+x+y*40U+plane*0x1f40U) >> (7U-bit)) & 1U) << plane;
-                    const auto pixel=(22U*8U+y)*320U+16U+x*8U+bit;
+                    const auto pixel=(22U*4U+y)*320U+128U+x*8U+bit;
                     if (!localized->valid_pixels[pixel] || localized->color_indices[pixel] != index)
                         throw std::runtime_error("Deuteros shuttle ETA is not published");
                 }
@@ -702,7 +703,7 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                     unsigned index=0;
                     for (unsigned plane=0;plane<4;++plane)
                         index |= ((byte_at(display+24U*160U+16U+x+y*40U+plane*0x1f40U) >> (7U-bit)) & 1U) << plane;
-                    const auto pixel=(24U*8U+y)*320U+16U+x*8U+bit;
+                    const auto pixel=(24U*4U+y)*320U+128U+x*8U+bit;
                     if (!localized->valid_pixels[pixel] || localized->color_indices[pixel] != index)
                         throw std::runtime_error("Deuteros shuttle duration is not published");
                 }
@@ -713,10 +714,44 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                     unsigned index=0;
                     for (unsigned plane=0;plane<4;++plane)
                         index |= ((byte_at(display+row*160U+2U+x+y*40U+plane*0x1f40U) >> (7U-bit)) & 1U) << plane;
-                    const auto pixel=(row*8U+y)*320U+16U+x*8U+bit;
+                    const auto pixel=(row*4U+y)*320U+16U+x*8U+bit;
                     if (!localized->valid_pixels[pixel] || localized->color_indices[pixel] != index)
                         throw std::runtime_error("Deuteros shuttle engine status is not published");
                 }
+        }
+        if (selected->native_earth_city_click->dispatch.stop_before_address == 0x2d4aa) {
+            const auto snapshot = host.native_runtime_memory_checkpoint();
+            if (!snapshot) throw std::runtime_error("Shuttle view source unavailable");
+            const auto byte_at = [&](const auto& state, unsigned at) {
+                const NativeRuntimeLocation location{NativeRuntimeAddressSpace::linear, std::nullopt, at};
+                const auto& cells = state.initialized_bytes;
+                const auto found = std::lower_bound(cells.begin(), cells.end(), location,
+                    [](const auto& cell, const auto& key) { return cell.location < key; });
+                if (found == cells.end() || found->location != location)
+                    throw std::runtime_error("Shuttle view byte unowned");
+                return unsigned(found->value);
+            };
+            const auto tick = host.tick_deuteros_amiga_vblank(generation);
+            const auto after = heap_deuteros_amiga_checkpoint(host);
+            const auto memory = host.native_runtime_memory_checkpoint();
+            const auto surface = host.deuteros_amiga_localized_initializer_title_surface("sv", translator);
+            if (tick.status != DeuterosAmigaVblankTickStatus::tick_applied || !after
+                || !after->native_earth_city_click || after->native_earth_city_click->dispatch.stop_before_address != 0x30586
+                || !memory || !surface)
+                throw std::runtime_error("Shuttle view blit did not publish: " + tick.error);
+            for (unsigned p=0;p<4;++p) for (unsigned y=0;y<120;++y) for (unsigned x=0;x<30;++x) {
+                const auto expected = byte_at(*snapshot, 0x256c0U + p*7680U + y*64U + x);
+                if (byte_at(*memory, display + p*8000U + (y+23U)*40U + x+8U) != expected)
+                    throw std::runtime_error("Shuttle view blit differs from owned source");
+            }
+            for (unsigned y=0;y<120;++y) for (unsigned x=0;x<30;++x) for (unsigned bit=0;bit<8;++bit) {
+                unsigned index=0;
+                for (unsigned p=0;p<4;++p)
+                    index |= ((byte_at(*memory, display+p*8000U+(y+23U)*40U+x+8U) >> (7U-bit)) & 1U) << p;
+                const auto pixel=(y+23U)*320U+(x+8U)*8U+bit;
+                if (!surface->valid_pixels[pixel] || surface->color_indices[pixel] != index)
+                    throw std::runtime_error("Shuttle view blit is not visible");
+            }
         }
         return;
     }

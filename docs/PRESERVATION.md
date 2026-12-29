@@ -23147,3 +23147,50 @@ remain Eon compatibility evidence. No original runtime trace is claimed.
 The English 2200AD.EXE (SHA-256 427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57) selects the second indexed text through the object type plus $41 at $aec5. Types 1 and 6 therefore select $42 and $47 respectively. The bounded $05f7 inline stream returns at $aecf. Type 1 names are stored in the object field at +1, whereas type 6 invokes the celestial bank. State 3 and the destination remain owned by the target order. This models the call boundary, not original execution or parity.
 
 The controlled Unicorn check in tools/verify_millennium_dos_target_handoff.py exercises both types from $b0c0. The native live test uses actual input and media.
+
+### Millennium DOS target status and value
+
+The English 2200AD.EXE (SHA-256 427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57) uses the same $aed8..$af4f status and numeric formatter for types 1 and 6. The $05f7 return pointer follows the variable length type-one name. The source template at file $8ae7 contains the PRB prefix, with digits written at $8beb/$8bec. The prefix has a presentation key and the numeric suffix remains native. Saved names outside that prefix remain unchanged. The live test reaches $b26e through actual MCGA input. This is Eon compatibility behavior and does not establish parity.
+
+The bounded Unicorn verifier checks the $af0e nonzero branch for both object types.
+
+### Deuteros Atari Training pool and Research queue
+
+$1c466/0x44 returns a queued Production trainee before the timer starts.
+Its SHA-256 is `c36182aa3427accdcebb1c5beacebdadc8a800287b750426fde1989014bb8d13`.
+The original-CPU verifier checks empty, pending and timed queues.
+The live test exercises the sidebar action and its localized text.
+
+The Research recruit and return handlers at $1c4ae and $1c46a use
+the separate word at $11d5e. The $1b13a/0x104 service has SHA-256
+`81ab61c2dd1aa51a236457baedfcc0a07a7b240c24b39e076bd6918abc6942e6`.
+The bounded projection admits the first Research queue up to 40 people.
+The live test advances its timer through team creation. Concurrent
+Production training and orders for the completed Research team remain
+unverified.
+
+The repeated Research queue can add personnel to the existing first team.
+The $1b13a service distinguishes a new team from an existing one. The
+bounded CPU verifier checks both completions and the intervening queue
+operation. The live test also returns the last queued Production trainee
+and recruits again before advancing Time. The host resets its allocation
+baseline when the queue becomes empty. This prevents a stale zero baseline
+from stopping the next timer service.
+
+### Deuteros Amiga shuttle view and text positions
+
+The $1fb00 text-position helper computes display + row * $a0 + column.
+The $1fc22 glyph writer advances by $28 bytes per raster line.
+The bounded surface therefore maps the stream coordinates to
+column * 8 and row * 4 pixels. The overlay and native pixel checks
+use that mapping for the shuttle fields.
+
+The $2d4aa caller polls VBeamPos for a low byte of $d4, then calls
+BltBitMap and WaitBlit before returning through $30580. The
+$2d4aa/0x4e range has SHA-256
+`4608068fd2a6c89bd67b8c7c6ece85a60e29479d676b1691dfe850fb0a2bba52`.
+The Eon service copies the owned 240 by 120 four-plane rectangle
+to (64,23) on the display. Its virtual beam sample and synchronous
+copy are host policies. CPU probes check the caller and the text
+address calculation. The native live test checks the copied bytes.
+Further interaction after the return remains unverified.

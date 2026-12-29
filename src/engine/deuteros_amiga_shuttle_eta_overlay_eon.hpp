@@ -19,7 +19,8 @@ namespace eon {
     catch (const std::runtime_error&) { return false; }
     if (localized.displayed_text.empty() || surface.valid_pixels.size() != 320U*200U
         || surface.color_indices.size() != 320U*200U || surface.rgba.size() != 320U*200U*4U) return false;
-    constexpr unsigned x=16, y=22U*8U, width=32;
+    constexpr auto position = deuteros_shuttle_overlay_position_eon(22, 32);
+    constexpr unsigned x=position.x, y=position.y, width=32;
     for (unsigned dy=0;dy<8;++dy) for(unsigned dx=0;dx<width;++dx)
         if (!surface.valid_pixels[(y+dy)*320U+x+dx]) return false;
     if (canonical_launcher_language(language) == token->source_language

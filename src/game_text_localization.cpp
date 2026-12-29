@@ -155,6 +155,9 @@ constexpr std::array definitions{
         "millennium.dos.home-order.base", "2200AD.EXE", "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57", 0x8b5a, 5,
         "Base ", "Base"},
     GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.probe-name-prefix", "2200AD.EXE", "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57", 0x8ae7, 3,
+        "PRB", "Probe"},
+    GameTextDefinition{Game::millennium, Platform::dos,
         "millennium.dos.assignment.colony-ship-for", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x2819, 15,
         "Colony ship for", "Colony ship for"},
     GameTextDefinition{Game::millennium, Platform::dos,
@@ -1245,6 +1248,15 @@ constexpr std::array definitions{
         "deuteros.atari.sidebar.training-de", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0x26c34, 8,
         "Schulung", "Training", "de"},
     GameTextDefinition{Game::deuteros, Platform::atari_st,
+        "deuteros.atari.training.return-to-pool-en", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0xabd0, 14,
+        "Return To Pool", "Return To Pool", "en"},
+    GameTextDefinition{Game::deuteros, Platform::atari_st,
+        "deuteros.atari.training.return-to-pool-fr", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0x22149, 14,
+        "Retour au Pool", "Return To Pool", "fr"},
+    GameTextDefinition{Game::deuteros, Platform::atari_st,
+        "deuteros.atari.training.return-to-pool-de", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0x26dc1, 15,
+        "Zurück zum Pool", "Return To Pool", "de"},
+    GameTextDefinition{Game::deuteros, Platform::atari_st,
         "deuteros.atari.training.recruit-en", "Deuteros (1991)(Activision)(M3)(Disk 1 of 2)[cr Replicants].st", "aba874134807360ccde0ff98d6b82a965f57dcae5800b5b54394472522ef5bee", 0xabdf, 7,
         "Recruit", "Recruit", "en"},
     GameTextDefinition{Game::deuteros, Platform::atari_st,
@@ -1559,11 +1571,13 @@ bool game_text_range_matches(const GameTextDefinition& definition,
         }
         return false;
     }
-    if (definition.id == "deuteros.amiga.training.return-to-pool-german") {
+    if (definition.id == "deuteros.amiga.training.return-to-pool-german"
+        || definition.id == "deuteros.atari.training.return-to-pool-de") {
         // The original Amiga string uses $81 for ü.
         constexpr std::array<std::uint8_t, 15> encoded{
             'Z', 'u', 'r', 0x81, 'c', 'k', ' ', 'z', 'u', 'm', ' ', 'P', 'o', 'o', 'l'};
-        if (definition.source_offset != 90561 || definition.source_size != encoded.size()
+        if (definition.source_offset != (definition.platform == Platform::atari_st ? 0x26dc1U : 90561U)
+            || definition.source_size != encoded.size()
             || definition.source_offset > source_bytes.size()
             || encoded.size() > source_bytes.size() - definition.source_offset) return false;
         const auto source = source_bytes.subspan(definition.source_offset, encoded.size());

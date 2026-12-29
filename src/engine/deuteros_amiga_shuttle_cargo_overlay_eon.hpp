@@ -14,7 +14,8 @@ namespace eon {
         return false;
     auto next = surface;
     const auto draw = [&](std::string_view key, unsigned offset, unsigned size, std::string_view canonical,
-                          unsigned y, std::uint32_t color) {
+                          DeuterosShuttleOverlayPositionEon position, std::uint32_t color) {
+        const unsigned x = position.x, y = position.y;
         const auto token = std::ranges::find(admitted, key, &AdmittedGameText::id);
         if (token == admitted.end() || token->source_offset != offset || token->source_size != size
             || token->canonical_english != canonical) return false;
@@ -22,26 +23,28 @@ namespace eon {
         try { localized = localize_admitted_game_text(Game::deuteros, Platform::amiga, *token, language, translator); }
         catch (const std::runtime_error&) { return false; }
         const unsigned width=size*8U;
-        if (!width || width > 304U || y+8U > 200U || localized.displayed_text.empty()
+        if (!width || width > 192U || y+8U > 200U || localized.displayed_text.empty()
             || next.valid_pixels.size()!=320U*200U || next.color_indices.size()!=320U*200U
             || next.rgba.size()!=320U*200U*4U) return false;
         for(unsigned dy=0;dy<8;++dy) for(unsigned dx=0;dx<width;++dx)
-            if (!next.valid_pixels[(y+dy)*320U+16U+dx]) return false;
+            if (!next.valid_pixels[(y+dy)*320U+x+dx]) return false;
         if (canonical_launcher_language(language)==token->source_language
             || localized.displayed_text==token->original_text) return true;
         for(unsigned dy=0;dy<8;++dy) for(unsigned dx=0;dx<width;++dx) {
-            const auto pixel=(y+dy)*320U+16U+dx;
+            const auto pixel=(y+dy)*320U+x+dx;
             next.color_indices[pixel]=0;
             next.rgba[4U*pixel]=background.red; next.rgba[4U*pixel+1U]=background.green;
             next.rgba[4U*pixel+2U]=background.blue; next.rgba[4U*pixel+3U]=255;
         }
-        next.text_overlays.push_back({localized.displayed_text,16,static_cast<std::uint16_t>(y),
+        next.text_overlays.push_back({localized.displayed_text,static_cast<std::uint16_t>(x),static_cast<std::uint16_t>(y),
             static_cast<std::uint16_t>(width),8,color});
         next.runtime_memory_checksum ^= 0x9e3779b97f4a7c15ULL + offset;
         return true;
     };
-    if (!draw(label.cargo_key, label.cargo_source_offset, label.cargo_source_size, "Cargo:", 8, cargo_color)
-        || !draw(label.free_key,label.free_source_offset,label.free_source_size,"free",16,free_color)) return false;
+    if (!draw(label.cargo_key, label.cargo_source_offset, label.cargo_source_size, "Cargo:",
+              deuteros_shuttle_overlay_position_eon(2, 16), cargo_color)
+        || !draw(label.free_key,label.free_source_offset,label.free_source_size,"free",
+                 deuteros_shuttle_overlay_position_eon(4, 16),free_color)) return false;
     surface=std::move(next);
     return true;
 }

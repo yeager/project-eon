@@ -45,7 +45,7 @@ advance_deuteros_shuttle_fuel_eon(NativeRuntimeMemory& memory, std::uint32_t rec
         || *display > 0x1000000U - 0x7d00U || read(memory, 0x1f974, 4) != name.position + name.glyph_count
         || read(memory, 0x305ba, 2) != read(memory, 0x1c2c6, 2)
         || read(memory, 0x305ba, 2) != 50 || read(memory, 0x1f98c, 1) != 1
-        || read(memory, 0x1f98e, 1) != 0 || read(memory, 0x1f97c, 4) != 0x1c482
+        || read(memory, 0x1f98e, 1) != 1 || read(memory, 0x1f97c, 4) != 0x1c482
         || read(memory, 0x1f99c, 4) != 0x1f46e || read(memory, 0x1f9a0, 4) != 1
         || read(memory, 0x1f96c, 4) != 0x1f964 || read(memory, 0x1f970, 4) != 0x1f8ec
         || read(memory, 0x1c614, 2) != (en ? 0xee8U : fr ? 0xfd4U : 0x1025U))

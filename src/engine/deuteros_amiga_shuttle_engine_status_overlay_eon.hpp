@@ -46,9 +46,9 @@ namespace eon {
     };
     const auto prefix_key = label.status_label_key;
     if (!draw(prefix_key, label.status_label_source_offset, label.status_label_source_size, "Engine is",
-              19U*8U, prefix_color)) return false;
+              deuteros_shuttle_overlay_position_eon(19, 2).y, prefix_color)) return false;
     if (!draw(label.status_key, label.status_source_offset, label.status_source_size, "Not Installed",
-                21U*8U, status_color)) return false;
+                deuteros_shuttle_overlay_position_eon(21, 2).y, status_color)) return false;
     surface = std::move(next);
     return true;
 }

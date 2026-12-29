@@ -4,6 +4,7 @@
 #include "engine/deuteros_amiga_earth_zoom_callback_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_action_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_selection_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_view_blit_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_text_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_craft_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_overlay_eon.hpp"
@@ -35504,6 +35505,21 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
             }
             if (deuteros_amiga_earth_city_click_ && deuteros_amiga_graphics_eon_compatibility_) {
                 auto& click = *deuteros_amiga_earth_city_click_;
+                if (click.dispatch.action_target == 0x30118 && click.dispatch.stop_before_address == 0x2d4aa
+                    && click.button.generation == expected_generation && click.button.eon_applied) {
+                    // Eon samples a virtual PAL beam once per delivered frame at
+                    // line $d4. It does not interpret VERTB as a beam position.
+                    auto branch = *native_runtime_memory_;
+                    const DeuterosShuttleCallerReturnEon caller{0x2d4aa, 0x30586};
+                    const auto blit = advance_deuteros_shuttle_view_blit_eon(caller,
+                        {expected_generation, pulse, 0xd4},
+                        deuteros_amiga_graphics_eon_compatibility_->checkpoint(), branch);
+                    if (blit.accepted) {
+                        *native_runtime_memory_ = std::move(branch);
+                        click.dispatch.stop_before_address = blit.stop_before_address;
+                        result.stop_before_address = blit.stop_before_address;
+                    } else result.error = blit.error;
+                }
                 if (click.dispatch.action_target == 0x332f4 && click.dispatch.stop_before_address == 0x324f6
                     && click.button.generation == expected_generation && click.button.eon_applied) {
                     auto branch = *native_runtime_memory_;
@@ -37233,6 +37249,10 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_language_prompt_surface(
 std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
 ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
     const std::string_view language, const Translator& translator) const {
+    if (deuteros_amiga_earth_city_click_
+        && deuteros_amiga_earth_city_click_->dispatch.action_target == 0x30118
+        && deuteros_amiga_earth_city_click_->dispatch.stop_before_address == 0x30586)
+        return deuteros_amiga_title_planar_surface();
     if (active_ && session_snapshot_ && session_snapshot_->kind == RuntimeSessionKind::deuteros_amiga_title_stage
         && deuteros_amiga_shuttle_planet_text_ && deuteros_amiga_earth_city_planar_
         && !deuteros_amiga_mode_six_panel_ && !deuteros_amiga_news_bulletins_action_
@@ -38510,6 +38530,17 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
             static_cast<std::uint8_t>(((*color >> 4U) & 15U) * 17U),
             static_cast<std::uint8_t>((*color & 15U) * 17U)};
     }
+    if (deuteros_amiga_earth_city_click_
+        && deuteros_amiga_earth_city_click_->dispatch.action_target == 0x30118
+        && deuteros_amiga_earth_city_click_->dispatch.stop_before_address == 0x30586
+        && deuteros_amiga_graphics_eon_compatibility_) {
+        const auto& graphics = deuteros_amiga_graphics_eon_compatibility_->checkpoint();
+        if (graphics.generation != active_runtime_generation_) return std::nullopt;
+        auto surface = decode_deuteros_amiga_owned_title_surface(native_runtime_memory_->checkpoint(),
+            graphics.display_base, active_runtime_generation_, 1, palette);
+        if (surface) surface->display_trace_bitplanes_sha256.clear();
+        return surface;
+    }
     if (deuteros_amiga_earth_city_callback_return_ && !deuteros_amiga_mode_six_panel_
         && deuteros_amiga_graphics_eon_compatibility_
         && native_runtime_memory_->read_linear_range(0x222b2, 4)
@@ -38575,9 +38606,9 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
                     deuteros_amiga_shuttle_fuel_text_->text_key == "deuteros.amiga.shuttle-view.fuel-french" ? 11 : 10, 8))
                 return std::nullopt;
             if (deuteros_amiga_shuttle_fuel_text_
-                && (deuteros_amiga_shuttle_fuel_text_->stop_before == 0x306be
-                    || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x30870
+                && (deuteros_amiga_shuttle_fuel_text_->stop_before == 0x30870
                     || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x3083a
+                    || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x306be
                     || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x306ee
                     || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x30720
                     || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x307fa)

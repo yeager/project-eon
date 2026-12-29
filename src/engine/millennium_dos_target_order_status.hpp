@@ -20,7 +20,7 @@ render_millennium_dos_target_order_status_prefix(std::span<const std::uint8_t> g
     const NativeRuntimeMemory& initial, const MillenniumDosVirtualVgaEonCheckpoint& vga,
     std::uint16_t driver_segment, const MillenniumDosPostGxSequenceCheckpoint& caller) {
     MillenniumDosTargetOrderStatusResult out;
-    out.error = "Target order status requires the owned state-three type-six return";
+    out.error = "Target order status requires the owned state-three object return";
     if (!caller.generation || !caller.game_segment || !caller.eon_owned || caller.original_execution_observed
         || !caller.map_navigation || caller.next_instruction != 0xaed8 || caller.next_target
         || (caller.ax != 0x42 && caller.ax != 0x47) || caller.helper_segment || caller.helper_offset || caller.remaining
@@ -43,6 +43,7 @@ render_millennium_dos_target_order_status_prefix(std::span<const std::uint8_t> g
         for (unsigned i = 0; i < count; ++i)
             if (byte(cs, start + i) != game[start - 0x100U + i]) return out;
     const auto pool = word(cs, 0x0114), bank_segment = word(cs, 0x0116);
+    out.error = "Target status object differs";
     if (word(cs, 0x0112) != 4 || !pool || !*pool || !bank_segment || !*bank_segment
         || word(cs, 0xda2a) != caller.si || caller.si < 4 || (caller.si - 4U) % 0x50U
         || (caller.si - 4U) / 0x50U >= 32
@@ -52,8 +53,22 @@ render_millennium_dos_target_order_status_prefix(std::span<const std::uint8_t> g
         || word(cs, 0xada6) != byte(*pool, caller.si + 0x0fU)
         || caller.cx != (0x0300U | *word(cs, 0xada6))
         || word(*pool, caller.si + 0x10U) != word(cs, 0xada8)
-        || word(*pool, caller.si + 0x12U) != word(cs, 0xadaa) || word(cs, 0x05ca) != caller.si + 0x0aU
+        || word(*pool, caller.si + 0x12U) != word(cs, 0xadaa)
         || word(cs, 0x05cc) != *pool || byte(cs, 0x05c8) != 0) return out;
+    // The type-one name is a variable-length, zero-terminated object field.
+    // $05f7 leaves $05ca just past its terminator. Type six ends at +9.
+    if (byte(*pool, caller.si) == 6) {
+        if (word(cs, 0x05ca) != caller.si + 0x0aU) return out;
+    } else {
+        unsigned end = 1;
+        for (; end <= 11; ++end) {
+            const auto ch = byte(*pool, caller.si + end);
+            if (!ch) return out;
+            if (!*ch) break;
+        }
+        if (end > 11 || word(cs, 0x05ca) != caller.si + end + 1U) return out;
+    }
+    out.error = "Target status bank differs";
     // These are the only two streams admitted for this call. Verify the
     // table entries and every command/operand against the original bank.
     for (const auto& [index, start, size] : {std::tuple{0x6aU, 0x772U, 12U}, {0x69U, 0x76eU, 4U}}) {

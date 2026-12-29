@@ -830,7 +830,7 @@ static void check_millennium_dos_mcga_map_live(
                                                             }
                                                             handoff |= ip==0xb0fe;
                                                             finished=dispatched && (cancel ? q.target_order_map_resume && ip==0x76ef
-                                                                : full_order ? handoff && ip==0xaed8 && !target : ip==0xb0fe);
+                                                                : full_order ? handoff && ip==0xb26e && !target : ip==0xb0fe);
                                                         }
                                                         if(!finished) throw std::runtime_error("Target choice stopped ip="+std::to_string(ip)
                                                             +" target="+std::to_string(target)+" dispatched="+std::to_string(dispatched));
@@ -850,9 +850,16 @@ static void check_millennium_dos_mcga_map_live(
                                                             };
                                                             if(read(*object+0x1a)!=3)
                                                                 throw std::runtime_error("Target order did not enter state three");
-                                                            if(full_order && (!read(*object+0xf)
-                                                                || (read(*object)!=1 && read(*object)!=6)))
-                                                                throw std::runtime_error("Target order lost its object");
+                                                            if(full_order && read(*object)==1 && read(*object+1)=='P'
+                                                                && read(*object+2)=='R' && read(*object+3)=='B') {
+                                                                const auto view=runtime.millennium_dos_f4_label_presentation();
+                                                                if(!view || !std::ranges::any_of(view->selected_text,
+                                                                    [](const auto& cell) {
+                                                                        return cell.text.id=="millennium.dos.probe-name-prefix"
+                                                                            && cell.text.original_text=="PRB";
+                                                                    }))
+                                                                    throw std::runtime_error("Probe name prefix lacks presentation");
+                                                            }
                                                         }
                                                         return;
                                                     }

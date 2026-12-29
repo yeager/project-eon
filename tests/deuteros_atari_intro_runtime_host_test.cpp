@@ -438,6 +438,25 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
         assert(tick()->stop_before_address==0x17236);
         assert(tick()->stop_before_address==0x1722a);
+        if (language==1) {
+            for (const auto [x,key] : {
+                    std::pair{550U,"deuteros.atari.training.recruit-"},
+                    std::pair{520U,"deuteros.atari.training.return-to-pool-"}}) {
+                assert(modal.observe_deuteros_atari_mouse_position(x,128));
+                auto hover=tick();
+                for (unsigned n=0;n<8 && !(hover && hover->sidebar_text
+                        && hover->sidebar_text->id.starts_with(key));++n) hover=tick();
+                assert(hover && hover->sidebar_text && hover->sidebar_text->id.starts_with(key));
+                assert(tick()->stop_before_address==0x1722a);
+                assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+                const auto clicked=tick();
+                assert(clicked && clicked->stop_before_address==0x1722a
+                    && clicked->frame.rgba!=hover->frame.rgba);
+                assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+                assert(tick()->stop_before_address==0x17236);
+                assert(tick()->stop_before_address==0x1722a);
+            }
+        }
         assert(modal.observe_deuteros_atari_mouse_position(420,128));
         const auto recruit_hover=tick();
         assert(recruit_hover && recruit_hover->sidebar_text
@@ -453,6 +472,33 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(tick()->stop_before_address==0x1722a);
         // $1c4aa queues one person per press before the training timer runs.
         // Twenty queued people produce a team with nineteen members.
+        if (language==1) {
+            assert(modal.observe_deuteros_atari_mouse_position(390,128));
+            const auto pool_hover=tick();
+            assert(pool_hover && pool_hover->sidebar_text
+                && pool_hover->sidebar_text->id.starts_with("deuteros.atari.training.return-to-pool-"));
+            const auto localized_pool=localize_admitted_game_text(Game::deuteros,Platform::atari_st,
+                *pool_hover->sidebar_text,"sv",Translator::from_language("sv"));
+            assert(localized_pool.original_bytes_preserved && !localized_pool.displayed_text.empty());
+            assert(tick()->stop_before_address==0x1722a);
+            assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+            const auto returned=tick();
+            assert(returned && returned->stop_before_address==0x1722a
+                && returned->frame.rgba!=pool_hover->frame.rgba);
+            assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+            assert(tick()->stop_before_address==0x17236);
+            assert(tick()->stop_before_address==0x1722a);
+            assert(modal.observe_deuteros_atari_mouse_position(420,128));
+            const auto recruit_again=tick();
+            assert(recruit_again->sidebar_text
+                && recruit_again->sidebar_text->id.starts_with("deuteros.atari.training.recruit-"));
+            assert(tick()->stop_before_address==0x1722a);
+            assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+            assert(tick()->stop_before_address==0x1722a);
+            assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+            assert(tick()->stop_before_address==0x17236);
+            assert(tick()->stop_before_address==0x1722a);
+        }
         if (language==1) for (unsigned i=1;i<20;++i) {
             assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
             const auto added=tick();
@@ -470,13 +516,14 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
         const auto reopened=tick();
         assert(reopened && reopened->stop_before_address==0x1c10c);
-        auto second_step=reopened;
-        for (unsigned i=0;i<15;++i) {
-            second_step=tick();
+        bool resumed_production=false;
+        for (unsigned i=0;i<32 && !resumed_production;++i) {
+            const auto second_step=tick();
             assert(second_step && second_step->stop_before_address==0x1c10c);
+            resumed_production=second_step->presentation_revision>reopened->presentation_revision
+                && second_step->frame.rgba!=reopened->frame.rgba;
         }
-        assert(second_step->presentation_revision>reopened->presentation_revision
-            && second_step->frame.rgba!=reopened->frame.rgba);
+        assert(resumed_production);
         assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
         assert(tick()->stop_before_address==0x1c110);
         assert(modal.observe_deuteros_atari_mouse_position(400,96));

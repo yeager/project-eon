@@ -18,7 +18,8 @@ namespace eon {
     try { localized = localize_admitted_game_text(Game::deuteros, Platform::amiga, *token, language, translator); }
     catch (const std::runtime_error&) { return false; }
     const unsigned width = label.crew_source_size * 8U;
-    constexpr unsigned x = 16, y = 128;
+    constexpr auto position = deuteros_shuttle_overlay_position_eon(16, 2);
+    constexpr unsigned x = position.x, y = position.y;
     if ((label.crew_source_size != 6 && label.crew_source_size != 10)
         || label.crew_value_position != label.crew_position + label.crew_source_size
         || surface.valid_pixels.size() != 320U * 200U

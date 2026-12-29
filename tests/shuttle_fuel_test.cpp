@@ -96,7 +96,7 @@ int main(int argc, char** argv) {
             put(0x1c2c6,50,2); put(0x305ba,50,2);
             put(0x1fe54,0,1);
             put(0x1f168,0x90000,4); put(0x1f974,0x90295,4);
-            put(0x1f98c,1,1); put(0x1f98e,0,1); put(0x1f99c,0x1f46e,4);
+            put(0x1f98c,1,1); put(0x1f98e,1,1); put(0x1f99c,0x1f46e,4);
             put(0x1f9a0,1,4); put(0x1f97c,0x1c482,4);
             put(0x1f96c,0x1f964,4); put(0x1f970,0x1f8ec,4);
             for(unsigned i=0;i<8;++i) { add(0x1f964+i,15-i); add(0x1f94c+i,8-i); add(0x1f95c+i,12-i);

@@ -81,6 +81,8 @@ public:
         if (x<33 && y>=88 && y<104) return true;
         if (x<33 && y>=144 && y<160) return true;
         if (x>=415 && x<447 && y>=120 && y<136) return true;
+        if (x>=383 && x<415 && y>=120 && y<136) return true;
+        if (x>=511 && x<573 && y>=120 && y<136) return true;
         const unsigned destination=0x71100U+(y-7U)*160U+(((x>>1U)&0xfff0U)>>1U);
         if (destination+15U*160U+16U>0x78e00U) return false;
         // $1a680 requires an initialized sidebar table. The bottom strip
@@ -117,7 +119,7 @@ public:
             || !foreground_position_supported(ram.word(0x17fc2),ram.word(0x17fc8))
             || !ram.read(0x1a3f6,4) || (ram.long_at(0x1a3f6)!=0 && ram.long_at(0x1a3f6)!=26
                 && ram.long_at(0x1a3f6)!=13 && ram.long_at(0x1a3f6)!=15
-                && ram.long_at(0x1a3f6)!=44 && ram.long_at(0x1a3f6)!=173
+                && ram.long_at(0x1a3f6)!=44 && ram.long_at(0x1a3f6)!=43 && ram.long_at(0x1a3f6)!=173
                 && ram.long_at(0x1a3f6)!=82 && ram.long_at(0x1a3f6)!=18)
             || !ram.read(0x1a422,1)) return false;
         auto next=ram;
@@ -169,6 +171,12 @@ public:
         const bool teams=x<33 && y>=152 && y<160;
         const bool recruit=x>=415 && x<447 && y>=120 && y<136
             && next.read(0x1a416,4) && next.long_at(0x1a416)==0x1971a;
+        const bool return_to_pool=x>=383 && x<415 && y>=120 && y<136
+            && next.read(0x1a416,4) && next.long_at(0x1a416)==0x1971a;
+        const bool research_minus=x>=511 && x<543 && y>=120 && y<136
+            && next.read(0x1a416,4) && next.long_at(0x1a416)==0x1971a;
+        const bool research_plus=x>=543 && x<573 && y>=120 && y<136
+            && next.read(0x1a416,4) && next.long_at(0x1a416)==0x1971a;
         if (production || training) {
             // $1a680 follows two pointers to the right-panel availability mask.
             if (!admit(0x1a680,0x76,"688593a4d4ff7514e7107c1ae4d82f670f13d0d76c9097a6ce77519131f04d4c")
@@ -183,9 +191,10 @@ public:
                 || next.word(training ? 0x1966e : 0x19662)!=(training ? 10 : 13)) return false;
             next.word_at(0x2a498,1);
             next.word_at(0x1a404,training ? 6 : 0); next.word_at(0x1a402,training ? 15 : 9);
-        } else if (recruit) {
+        } else if (recruit || return_to_pool || research_minus || research_plus) {
             if (!admit(0x1971a,0x56,"b7ed473eb7e95227099c0232bec2a4e1ab7fcf7707ecdfcc91757af6d80c1834")) return false;
-            next.word_at(0x1a404,3); next.word_at(0x1a402,26);
+            next.word_at(0x1a404,3);
+            next.word_at(0x1a402,research_plus ? 28 : research_minus ? 27 : recruit ? 26 : 25);
         } else if (x==74 && y==96) {
             // $1a680 reads the second bit of the source sidebar mask.
             // It is clear at this position, so $1a6da selects action zero.
@@ -234,7 +243,7 @@ public:
         const bool active=x<33 && y>=16 && y<32;
         if (teams) { next.word_at(0x1a404,8); next.word_at(0x1a402,17); next.word_at(0x2a498,1); }
         const unsigned action=mining_rig ? 82U : send_team ? 173U : production ? 13U : training ? 15U : teams ? 18U
-            : recruit ? 44U : active ? 26U : 0U;
+            : (recruit || research_plus) ? 44U : (return_to_pool || research_minus) ? 43U : active ? 26U : 0U;
         if (next.long_at(0x1a3f6)!=action) {
             if (!admit(0x1a5da,0x24,"67886ef599a38eb5751e939dd626b502050b33cf7f994e67aa4402003d472a0a"))
                 return false;
@@ -272,6 +281,11 @@ public:
                 "4eb3f1a582e635fad4b9b4ffa210fa6ce7edb01cb78e23c2994497d92612746f",
                 "3fbb203b1c50ea64417ab8c0685876a81a11dd9d542b92c57635245cb1292b82"};
             constexpr unsigned recruit_sources[]={0x149df,0x14a24,0x14a1d};
+            constexpr unsigned pool_sources[]={0x149d0,0x14a15,0x14a0d};
+            constexpr const char* pool_hashes[]={
+                "bab7996ddca5bd72a899b8f5dcff8b46891917a4e16d1926b0554c2472203921",
+                "d870614b26ef1012f1279f4c541f8700222957184f6b5f472cafd6bbd470eb84",
+                "b3dc49163ed3b7dad6633c66af1161b36f72e2e64aee48d35071e4ce711f8286"};
             constexpr const char* training_hashes[]={
                 "ab200ba809c13e9e5ae4ea670ee24862780f4335c89e87b62d115e524c83d151",
                 "1d7f662a70696b73e9e9da38b9f203b4926aa609496370befda23841085cff46",
@@ -291,7 +305,8 @@ public:
                 || (production && !admit(production_sources[lang],0x80,production_hashes[lang]))
                 || (training && !admit(training_sources[lang],0x80,training_hashes[lang]))
                 || (teams && !admit(teams_sources[lang],0x80,teams_hashes[lang]))
-                || (recruit && !admit(recruit_sources[lang],0x80,recruit_hashes[lang]))
+                || ((recruit || research_plus) && !admit(recruit_sources[lang],0x80,recruit_hashes[lang]))
+                || ((return_to_pool || research_minus) && !admit(pool_sources[lang],0x80,pool_hashes[lang]))
                 || (send_team && !admit(send_sources[lang],0x80,send_hashes[lang]))
                 || (mining_rig && (!admit(mining_sources[lang],lang==0 ? 17 : lang==1 ? 29 : 18,mining_hashes[lang])
                     || (lang==2 && !admit(0x176de,8,"f5a132d21ff9dccb14b95da887671ed639505c638f17681964410b894ce4d85a"))

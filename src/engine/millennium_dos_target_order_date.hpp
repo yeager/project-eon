@@ -48,7 +48,7 @@ render_millennium_dos_target_order_date(std::span<const std::uint8_t> game,
     const auto pool = word(cs, 0x0114), bank_segment = word(cs, 0x0116), object = word(cs, 0xda2a);
     if (word(cs, 0x0112) != 4 || !pool || !*pool || !bank_segment || !*bank_segment || !object
         || *object < 4 || (*object - 4U) % 0x50U || (*object - 4U) / 0x50U >= 32
-        || caller.si != *object + 0x10U || byte(*pool, *object) != 6
+        || caller.si != *object + 0x10U || (byte(*pool, *object) != 1 && byte(*pool, *object) != 6)
         || word(*pool, *object + 0x1aU) != 3 || byte(cs, 0x05c8) != 0
         || word(*bank_segment, 0xd8) != 0x78a || word(*bank_segment, 0xd2) != 0x76e) return out;
     const auto lo = byte(*pool, *object + 0x10U), hi = byte(*pool, *object + 0x11U);

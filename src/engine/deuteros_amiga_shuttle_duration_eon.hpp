@@ -18,7 +18,7 @@ namespace eon {
         || read(memory,record+7,1)!=0 || *display<0x70000U || *display>0x1000000U-0x7d00U
         || fuel.eta_position!=*display+22U*160U+16U || read(memory,0x1f974,4)!=*display+24U*160U+16U
         || read(memory,0x1f96c,4)!=0x1f904 || read(memory,0x1f970,4)!=0x1f8ec
-        || read(memory,0x1f98c,1)!=1 || read(memory,0x1f98e,1)!=0 || read(memory,0x1fe54,1)!=0)
+        || read(memory,0x1f98c,1)!=1 || read(memory,0x1f98e,1)!=1 || read(memory,0x1fe54,1)!=0)
         return false;
     if (!matches(memory,0x3083a,0x38,"66e761d8e8497d5ebdb2a7e5650921b3aaa4aa7ca1f8ef9c828fc34d71e4c7be")
         || !matches(memory,0x316f8,0x8e,"7341cd0e1d2352e6fdecee9112d693bd68c93682fdcd185268c02569386cdb03")
@@ -37,7 +37,7 @@ namespace eon {
     // Restrict to the decimal range for which the source's word divisions
     // and four-digit prefix have the verified ordinary representation.
     const auto sum=std::uint64_t{*aggregate}+std::uint64_t{*duration}*100U;
-    if (sum>=100000000ULL) return false;
+    if (sum>=655360000ULL) return false; // DIVU.W $2710 must fit its quotient.
     const auto total=static_cast<std::uint32_t>(sum);
     const auto high=total/100000U, mid=(total/100U)%1000U, low=total%100U;
     const std::array<unsigned,11> chars{

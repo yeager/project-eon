@@ -122,7 +122,7 @@ bool is_millennium_dos_home_order_text_transition(
         && (prior.ax == 0x42 || prior.ax == 0x47) && no_stream(prior) && no_stream(next))
         return next.next_instruction == 0xaed8 && !next.next_target && next.ax == prior.ax;
     if (target_order && prior.next_instruction == 0xaed8 && !prior.next_target
-        && prior.ax == 0x47 && no_stream(prior) && no_stream(next))
+        && (prior.ax == 0x42 || prior.ax == 0x47) && no_stream(prior) && no_stream(next))
         return next.next_instruction == 0xaede && !next.next_target && next.ax == 0x6a;
     if (target_order && prior.next_instruction == 0xaede && !prior.next_target
         && prior.ax == 0x6a && no_stream(prior) && no_stream(next))

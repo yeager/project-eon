@@ -24,7 +24,7 @@ namespace eon {
         || *display > 0x1000000U - 0x7d00U
         || fuel.status_position != *display + 21U*160U + 2U
         || read(memory, 0x1f974, 4) != fuel.status_position + (fr ? 12U : de ? 14U : 13U)
-        || read(memory, 0x1f98c, 1) != 1 || read(memory, 0x1f98e, 1) != 0
+        || read(memory, 0x1f98c, 1) != 1 || read(memory, 0x1f98e, 1) != 1
         || read(memory, 0x1f99c, 4) != 0x1f46e || read(memory, 0x1f9a0, 4) != 1
         || read(memory, 0x1f96c, 4) != 0x1f95c || read(memory, 0x1f970, 4) != 0x1f8ec
         || read(memory, 0x1f97c, 4) != 0x1c482 || !read(memory, 0x1faec, 2)

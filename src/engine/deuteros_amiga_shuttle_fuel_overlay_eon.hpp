@@ -2,6 +2,7 @@
 
 #include "engine/deuteros_amiga_shuttle_fuel_eon.hpp"
 #include "engine/deuteros_amiga_title_planar_patch.hpp"
+#include "engine/deuteros_amiga_shuttle_overlay_position_eon.hpp"
 #include "game_text_localization.hpp"
 #include <algorithm>
 
@@ -20,7 +21,8 @@ namespace eon {
     LocalizedGameText localized;
     try { localized = localize_admitted_game_text(Game::deuteros, Platform::amiga, *token, language, translator); }
     catch (const std::runtime_error&) { return false; }
-    const unsigned x = 16, y = 9, width = (label.source_size == 9 ? 9U :
+    constexpr auto position = deuteros_shuttle_overlay_position_eon(9, 2);
+    const unsigned x = position.x, y = position.y, width = (label.source_size == 9 ? 9U :
         label.text_key == "deuteros.amiga.shuttle-view.fuel-french" ? 6U : 5U) * 8U;
     if ((label.source_size != 5 && label.source_size != 9)
         || surface.valid_pixels.size() != 320U * 200U

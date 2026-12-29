@@ -50,7 +50,7 @@ render_millennium_dos_target_order_eta_prefix(std::span<const std::uint8_t> game
         || *object < 4 || (*object - 4U) % 0x50U || (*object - 4U) / 0x50U >= 32
         || caller.si != *object + 0x10U) return out;
     out.error = "Target order ETA object fields differ";
-    if (byte(*pool, *object) != 6
+    if ((byte(*pool, *object) != 1 && byte(*pool, *object) != 6)
         || word(*pool, *object + 0x1aU) != 3) return out;
     out.error = "Target order ETA text state differs";
     if (byte(cs, 0x05c8) != 0 || word(cs, 0x05ca) != 0x7b1

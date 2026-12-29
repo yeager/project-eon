@@ -87,7 +87,9 @@ including the EGA target cursor and its return path.
 The MCGA target preview also accepts confirmation and cancellation through
 the native input path. Confirmation reaches the bounded order handoff.
 Type-one and type-six target orders reach their source-selected name
-streams. The live type-one path stops after the name returns.
+streams. The live type-one path continues through status, value and date
+to the map-return handoff. The generated probe prefix uses the selected
+language while retaining its original bytes.
 Deuteros Amiga Research can reach completion, update bounded resource
 stocks and return to Production navigation in the live English test.
 The live Production test can assign a completed Orbital Factory Section to
@@ -111,6 +113,7 @@ through Teams and starts a third. The third completion is checked with
 controlled original-CPU state. Unrestricted team simulation remains incomplete.
 The Training panel also admits one additional recruit for the existing first
 team, followed by another Production order in the live test.
+Production trainees can be returned to the pool before their timer starts.
 The Amiga shuttle route draws the localized Fuel label and follows the
 record's fuel-limit comparison in English, French and German.
 Values below 50 also draw the source-derived numeric field.
@@ -142,6 +145,8 @@ The shuttle view draws the Crew, Engine status, Cargo, free-space and ETA
 labels through $3083a. The source checks cover all three languages. The
 bounded kind-one duration field follows through $30870. The caller returns
 to $30580 before the VBeamPos/BltBitMap/WaitBlit sequence.
+The bounded shuttle view copy now reaches that return under an Eon beam
+policy. Shuttle text positions follow the source display stride.
 French and German Earth panels also have source-bound display comparisons.
 The French live path reaches Earth City again through Time. Subsequent
 campaign play remains unverified.

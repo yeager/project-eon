@@ -19,6 +19,7 @@ def main():
         (0x29fe2, 0x194, "173d8abf63354a5be8d0a0b4f00dc18f22acf5a2b25196d0e34d7e693fdb3740"),
         (0x2a936, 16, "0b9019436ed3e7b1df51bfcea375f079a1ac85adb13bb540c1dbb7ec63d91e5e"),
         (0x1b0c4, 0x66, "c7ee890db29217663664b1dc1a06459c2de7b5278f1f62519b729685fcdd3ba2"),
+        (0x1c466, 0x44, "c36182aa3427accdcebb1c5beacebdadc8a800287b750426fde1989014bb8d13"),
     ):
         assert hashlib.sha256(intro[address-0xb000:address-0xb000+size]).hexdigest() == digest
     cpu = Uc(UC_ARCH_M68K, UC_MODE_BIG_ENDIAN)
@@ -108,7 +109,26 @@ def main():
     assert cpu.reg_read(UC_M68K_REG_PC) == 0x1b12a
     assert (read(0x11dc6, 2), read(0x117c4, 1), read(0x117c5, 1),
             read(0x117c8, 2)) == (1, 20, 3, 1)
-    print("Verified three consecutive Production completions and sound 13")
+    # $1c466 returns one queued Production trainee before the timer starts.
+    # The source redraw service is independent of the queue mutation.
+    def skip_redraw(m, _address, _size, _data):
+        sp = m.reg_read(UC_M68K_REG_A7)
+        target = int.from_bytes(m.mem_read(sp, 4), "big")
+        m.reg_write(UC_M68K_REG_A7, sp+4)
+        m.reg_write(UC_M68K_REG_PC, target)
+
+    cpu.hook_add(UC_HOOK_CODE, skip_redraw, begin=0x1c3a4, end=0x1c3a4)
+    for timer, queued, pool, expected in (
+        (0, 1, 5999, (0, 6000)), (0, 3, 5997, (2, 5998)),
+        (1, 1, 5999, (1, 5999)), (0, 0, 6000, (0, 6000)),
+    ):
+        write(0x11d66, timer, 2)
+        write(0x11d5c, queued, 2)
+        write(0x11d54, pool, 4)
+        write(0x17fce, 0, 2)
+        call(0x1c466)
+        assert (read(0x11d5c, 2), read(0x11d54, 4)) == expected
+    print("Verified Production completions, sound 13 and training returns")
 
 
 if __name__ == "__main__":

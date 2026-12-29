@@ -22,7 +22,7 @@ advance_deuteros_shuttle_fuel_value_eon(NativeRuntimeMemory& memory, std::uint32
         || (record - 0x1a376) % 0x18 || read(memory, 0x19d30, 4) != record
         || read(memory, record + 2, 2) != 1 || read(memory, record + 0xc, 1) != 0
         || read(memory, 0x305ba, 2) != 50
-        || read(memory, 0x1f98c, 1) != 1 || read(memory, 0x1f98e, 1) != 0
+        || read(memory, 0x1f98c, 1) != 1 || read(memory, 0x1f98e, 1) != 1
         || read(memory, 0x1f99c, 4) != 0x1f46e || read(memory, 0x1f9a0, 4) != 1
         || read(memory, 0x1f96c, 4) != 0x1f94c || read(memory, 0x1f970, 4) != 0x1f8ec
         || read(memory, 0x1fe54, 1) != 0)

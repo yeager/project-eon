@@ -59,23 +59,58 @@ render_millennium_dos_target_order_object(std::span<const std::uint8_t> game,
         if (caller.ax != 0x42 || !category || *category < 8 || *category >= 46 || !target || *target < 8 || *target >= 46
             || caller.cx != (0x0300U | *target)) return out;
         bool terminated = false;
-        for (unsigned i = 1; i <= 10; ++i) {
+        for (unsigned i = 1; i <= 11; ++i) {
             const auto v = byte(*pool, caller.si + i);
             if (!v || (!*v && i == 1) || (terminated && *v)
                 || (*v && (*v < 0x20 || *v >= 0x80))) return out;
             if (!*v) terminated = true;
         }
-        if (byte(*pool, caller.si + 10U) != 0) return out;
+        if (byte(*pool, caller.si + 11U) != 0) return out;
         auto memory = initial;
         auto stream = caller;
         stream.next_instruction = 0x067b; stream.next_target = 0x05f7;
         stream.helper_segment = *pool; stream.helper_offset = static_cast<std::uint16_t>(caller.si + 1U);
         stream.remaining = 1;
-        for (unsigned budget = 0; budget < 12; ++budget) {
+        MillenniumDosF4LabelPresentation view; view.generation = caller.generation;
+        // Only the source-generated PRB prefix has a translation. Keep the
+        // number and any saved/custom name pixels owned by the original field.
+        if (byte(*pool, caller.si + 1U) == 'P' && byte(*pool, caller.si + 2U) == 'R'
+            && byte(*pool, caller.si + 3U) == 'B') {
+            const auto token = std::ranges::find_if(admitted, [&](const auto& t) {
+                return t.id == "millennium.dos.probe-name-prefix" && t.source_language == "en"
+                    && t.source_leaf == "2200AD.EXE" && t.source_sha256
+                    == "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
+                    && t.source_offset == 0x8ae7 && t.source_size == 3 && t.original_text == "PRB"
+                    && t.canonical_english == "Probe";
+            });
+            if (token == admitted.end() || game[0x8ae7] != 'P' || game[0x8ae8] != 'R'
+                || game[0x8ae9] != 'B') return out;
+            if (vga.current_mode == 0x13) {
+                const auto cell = capture_millennium_dos_home_order_mcga_text(memory, vga,
+                    caller.generation, cs, driver_segment, *token);
+                if (!cell) return out;
+                view.selected_text.push_back(*cell);
+            } else if (vga.current_mode == 0x0e && vga.generation == caller.generation) {
+                const auto dw = [&](unsigned at) -> std::optional<std::uint16_t> {
+                    const auto lo = byte(driver_segment, at), hi = byte(driver_segment, at + 1U);
+                    if (!lo || !hi) return std::nullopt;
+                    return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
+                };
+                const auto pos = dw(0x20), fg = dw(0x688), bg = dw(0x68a);
+                if (!pos || !fg || !bg) return out;
+                const auto p = capture_millennium_dos_research_text_placement(memory, driver_segment,
+                    *token, *pos, *fg, *bg);
+                if (!p) return out;
+                view.selected_text.push_back({*token, static_cast<std::uint16_t>((*pos % 80U) * 8U),
+                    static_cast<std::uint16_t>(*pos / 80U), 48, 8, 48, p->foreground_index,
+                    p->background_index, true, true, p->background_pixels});
+            } else return out;
+        }
+        for (unsigned budget = 0; budget < 13; ++budget) {
             const auto op = memory.read_dos_owned_byte(stream.helper_segment, stream.helper_offset);
             if (!op) return out;
             if (!*op && !stream.stream_call_depth) {
-                if (stream.helper_offset > caller.si + 10U) return out;
+                if (stream.helper_offset > caller.si + 11U) return out;
                 NativeRuntimeEffectBatch effects{"target-order-name-return-" + std::to_string(memory.revision()), true, {
                     {1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x05ca}, MemoryTransferElementWidth::word,
                         NativeRuntimeByteOrder::little_endian, static_cast<std::uint16_t>(stream.helper_offset + 1U)},
@@ -84,7 +119,6 @@ render_millennium_dos_target_order_object(std::span<const std::uint8_t> game,
                 if (!memory.apply(effects).accepted) return out;
                 out.checkpoint = caller; out.checkpoint.next_instruction = 0xaed8;
                 out.memory = std::move(memory);
-                MillenniumDosF4LabelPresentation view; view.generation = caller.generation;
                 out.presentation = std::move(view);
                 out.accepted = true; out.error.clear(); return out;
             }

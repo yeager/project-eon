@@ -190,6 +190,7 @@ private:
     unsigned startup_production_training_steps_ = 0;
     // Available personnel when the current allocation began.
     unsigned startup_production_training_base_ = 6000;
+    unsigned startup_research_training_steps_ = 0;
 };
 
 // Only the source-proven media writes at $27b62/$27ba6/$27bd6/$27bfa

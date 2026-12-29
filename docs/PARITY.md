@@ -30,8 +30,8 @@ Its target preview accepts confirmation and cancellation through the
 source-bound callback and owned screen restoration. A live test verifies
 both choices. Confirmation reaches the bounded order handoff.
 The type-one and type-six name streams have bounded source checks.
-The type-one live path reaches $aed8 after the name; subsequent status
-and value handling remain unverified.
+The type-one live path reaches $b26e after status, value and date handling.
+The source-generated probe prefix has a localization key.
 The MCGA original-media test also reaches Moon Base and opens the initial
 Research panel. It checks the hidden cursor return, DAC updates and the
 source-bound text pixels. The live test also selects the second project
@@ -176,8 +176,9 @@ shuttle input and SpaceDock assembly remain unverified.
 The shuttle path draws Crew, Engine status, Cargo, free-space and ETA
 labels through the bounded $3083a checkpoint. The French and German
 source streams have separate 68000 checks. The bounded kind-one duration
-field follows through $30870. The caller returns to $30580 and stops
-before the VBeamPos/BltBitMap/WaitBlit sequence at $2d4aa. Subsequent
+field follows through $30870. The caller reaches the VBeamPos/BltBitMap/
+WaitBlit sequence at $2d4aa and returns to $30586 under an Eon beam and
+copy policy. The live test checks the owned display copy. Subsequent
 shuttle actions remain unverified.
 The live title VBL path admits a source-bound clock prefix and its mode
 dispatch when its prerequisites hold. The mode-15 countdown can advance

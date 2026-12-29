@@ -14,7 +14,7 @@ advance_deuteros_shuttle_name_eon(NativeRuntimeMemory& memory, std::uint32_t rec
     if (identity.empty() || record < 0x1a376 || record >= 0x1a376 + 16 * 0x18
         || (record - 0x1a376) % 0x18 || read(memory, 0x19d30, 4) != record
         || read(memory, record + 2, 2) != 1 || read(memory, record + 0xc, 1) != 0
-        || read(memory, 0x1f98c, 1) != 1 || read(memory, 0x1f98e, 1) != 0
+        || read(memory, 0x1f98c, 1) != 1 || read(memory, 0x1f98e, 1) != 1
         || read(memory, 0x1f99c, 4) != 0x1f46e || read(memory, 0x1f9a0, 4) != 1
         || read(memory, 0x1f96c, 4) != 0x1f964 || read(memory, 0x1f970, 4) != 0x1f8ec)
         return std::nullopt;

@@ -657,9 +657,11 @@ bool DeuterosAtariNativeRuntime::advance() {
                     state_->next_tick=now+std::chrono::milliseconds(20);
                     return true;
                 }
-                if (training_panel && action && (*action)[3]==44) {
+                if (training_panel && action && ((*action)[3]==44 || (*action)[3]==43)) {
                     if (!state_->startup_training_click_down) {
-                        if (!AtariStartupSidebarModalProjection::click_training_recruit(next)
+                        const auto index=next.read(0x1a402,2);
+                        if (!index || !AtariStartupSidebarModalProjection::click_training_recruit(
+                                next,(*action)[3]==43,(*index)[1]==27 || (*index)[1]==28)
                             || snapshot_->presentation_revision==UINT64_MAX) return false;
                         const auto screen=next.read(0x71100,32000);
                         if (!screen) return false;
@@ -739,7 +741,7 @@ bool DeuterosAtariNativeRuntime::advance() {
             const auto action=next.read(0x1a3f6,4);
             if (!action) return false;
             const bool sidebar_active=(*action)[3]==26 || (*action)[3]==13 || (*action)[3]==15 || (*action)[3]==18
-                || (*action)[3]==44 || (*action)[3]==173 || (*action)[3]==82;
+                || (*action)[3]==44 || (*action)[3]==43 || (*action)[3]==173 || (*action)[3]==82;
             std::optional<AdmittedGameText> sidebar;
             if (sidebar_active) {
                 if (!state_->menu_machine) return false;
@@ -749,6 +751,7 @@ bool DeuterosAtariNativeRuntime::advance() {
                 const auto token=std::find_if(state_->menu_tokens.begin(),state_->menu_tokens.end(),
                     [&](const auto& t) { return t.id.starts_with((*action)[3]==15 ? "deuteros.atari.sidebar.training-"
                         : (*action)[3]==44 ? "deuteros.atari.training.recruit-"
+                        : (*action)[3]==43 ? "deuteros.atari.training.return-to-pool-"
                         : (*action)[3]==173 ? "deuteros.atari.sidebar.send-team-to-bay-"
                         : (*action)[3]==82 ? "deuteros.atari.sidebar.resource-mining-rig-"
                         : (*action)[3]==13 ? "deuteros.atari.sidebar.production-"

@@ -47,7 +47,8 @@ render_millennium_dos_target_order_category(std::span<const std::uint8_t> game,
     const auto pool = word(cs, 0x0114), bank_segment = word(cs, 0x0116);
     if (word(cs, 0x0112) != 4 || !pool || !*pool || !bank_segment || !*bank_segment
         || word(cs, 0xda2a) != caller.si || caller.si < 4 || (caller.si - 4U) % 0x50U
-        || (caller.si - 4U) / 0x50U >= 32 || byte(*pool, caller.si) != 6
+        || (caller.si - 4U) / 0x50U >= 32
+        || (byte(*pool, caller.si) != 1 && byte(*pool, caller.si) != 6)
         || word(*pool, caller.si + 0x1aU) != 3 || !word(cs, 0xada6)
         || word(cs, 0xada6) != byte(*pool, caller.si + 0x0fU)
         || word(*pool, caller.si + 0x10U) != word(cs, 0xada8)

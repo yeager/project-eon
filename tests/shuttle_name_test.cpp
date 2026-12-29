@@ -32,7 +32,7 @@ int main(int argc, char** argv) {
         for(unsigned i=0;i<4;++i) add(0x1e9da+i,original[i]);
         put(0x19d30,0x1a376,4); put(0x1a378,1,2); put(0x1a382,0,1);
         put(0x1f168,0x90000,4); put(0x1f974,0x90290,4);
-        put(0x1f98c,1,1); put(0x1f98e,0,1); put(0x1f99c,0x1f46e,4);
+        put(0x1f98c,1,1); put(0x1f98e,1,1); put(0x1f99c,0x1f46e,4);
         put(0x1f9a0,1,4); put(0x1f96c,0x1f964,4); put(0x1f970,0x1f8ec,4);
         put(0x1c5da,selector,2);
         for(unsigned i=0;i<8;++i) add(0x1f964+i,15-i);

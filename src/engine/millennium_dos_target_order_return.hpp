@@ -88,7 +88,8 @@ finish_millennium_dos_target_order_return(std::span<const std::uint8_t> game,
         out.error = "Target order final digit differs"; return out;
     }
     if (word(cs, 0x112) != 4 || !pool || !*pool || !bank_segment || !*bank_segment
-        || word(cs, 0xda2a) != frame.object() || byte(*pool, frame.object()) != 6
+        || word(cs, 0xda2a) != frame.object()
+        || (byte(*pool, frame.object()) != 1 && byte(*pool, frame.object()) != 6)
         || !word(*pool, frame.object() + 0x10U)
         || (static_cast<std::uint8_t>(*word(*pool, frame.object() + 0x10U)) % 10U) != caller.dx
         || word(*pool, frame.object() + 0x1aU) != 3 || byte(cs, 0x05c8) != 0

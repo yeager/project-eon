@@ -216,6 +216,7 @@ constexpr const char* hashes[3][5]={
         // $1c4b0 transfers one person from the available population.
         next.longword(0x11d54,5999);
         next.word_at(0x11d5c,1);
+        next.startup_production_training_base_=6000;
         next.startup_production_training_steps_=1;
         ram=std::move(next);
         return true;
@@ -263,7 +264,9 @@ constexpr const char* hashes[3][5]={
             return true;
         };
         if (!admit(0x1b240,0x164,"c3ceb9e8db1d7b61888abc067771e08f28b9fd1f8e9bc9c91fae20d1dead5099")
-            || !admit(0x11d54,0x100,"62f4563f5ca717f91e29e86b4502b4fd1ad6f7446f079bd96b189a9143312460")
+            || !(next.startup_research_training_steps_
+                ? admit_research_record(next,"62f4563f5ca717f91e29e86b4502b4fd1ad6f7446f079bd96b189a9143312460")
+                : admit(0x11d54,0x100,"62f4563f5ca717f91e29e86b4502b4fd1ad6f7446f079bd96b189a9143312460"))
             || !admit(0x14398,32,"e72f6f004b666643f7dae2c05c73861becbf8a91bfc501a1f7c533d3f5db8efa")
             || !value(next,0x11d6e,2,0xff) || !value(next,0x11d6d,1,1)
             || !value(next,0x11d81,1,0x80) || !value(next,0x11d83,1,0x80))
@@ -314,6 +317,7 @@ constexpr const char* hashes[3][5]={
         for (unsigned i=0;i<8;++i)
             if (!(next.word(0x11d70+2*i)&0x8000U)) return false;
         std::fill_n(record.begin()+0x1c,16,0);
+        normalize_research_record(next,record);
         if (to_hex(sha256(record))!="5b58543dc534872a606f6bb128e191f2978cf615abd5b65a7645ee5142db670b"
             || !value(next,0x11d6e,2,0xff) || !value(next,0x11d6d,1,1)) return false;
         const std::array<std::uint8_t,1> half{0x80},three{3},zero{0};
@@ -345,6 +349,7 @@ constexpr const char* hashes[3][5]={
             return false;
         auto record=std::vector<std::uint8_t>(next.bytes_.begin()+0x11d54,next.bytes_.begin()+0x11e54);
         std::fill_n(record.begin()+0x1c,16,0);
+        normalize_research_record(next,record);
         if (to_hex(sha256(record))!="62f4563f5ca717f91e29e86b4502b4fd1ad6f7446f079bd96b189a9143312460"
             || !value(next,0x11d6e,2,0xff) || !value(next,0x11d6d,1,1)) return false;
         // $1b312..$1b344 subtracts the source coefficient and adds it
@@ -406,6 +411,12 @@ constexpr const char* hashes[3][5]={
                 record[0xb6]=record[0xb7]=0;
             }
         }
+        if (next.startup_research_training_steps_) {
+            if (!research_training_state(next)) return false;
+            record[0]=0; record[1]=0; record[2]=0x17; record[3]=0x70;
+            record[0x0a]=record[0x0b]=record[0x14]=record[0x15]=0;
+            record[0xb6]=record[0xb7]=0;
+        }
         if (to_hex(sha256(record))!=(carry
                 ? "62f4563f5ca717f91e29e86b4502b4fd1ad6f7446f079bd96b189a9143312460"
                 : "5b58543dc534872a606f6bb128e191f2978cf615abd5b65a7645ee5142db670b")
@@ -466,17 +477,21 @@ constexpr const char* hashes[3][5]={
             // descriptors. A populated descriptor needs its own service.
             if (!admit(0x1b8de,0x6c,"a17633605d407ea17823e645910d684137bda79f6f99d6b5c80b4a4b8b76b3f4"))
                 return false;
+            const bool active_research=next.startup_research_training_steps_==25
+                || (next.startup_research_training_steps_ && value(next,0x11e0a,2,1));
             if (next.startup_production_training_steps_==25
-                || next.startup_production_training_base_<6000) {
+                || next.startup_production_training_base_<6000
+                || active_research) {
+                const bool research=active_research;
                 const std::array<std::uint8_t,8> first{0x41,
                     static_cast<std::uint8_t>(next.word(0xb80e)),0,6,0,0,0,0};
                 if (0x117c2U+170*8>next.bytes_.size()) return false;
                 auto cold=std::vector<std::uint8_t>(next.bytes_.begin()+0x117c2,
                     next.bytes_.begin()+0x117c2+170*8);
-                if (cold[0]!=first[0] || cold[1]!=first[1]
-                    || (cold[3]!=3 && cold[3]!=4 && cold[3]!=5 && cold[3]!=6)
+                if (cold[0]!=(research ? 1 : first[0]) || cold[1]!=first[1]
+                    || (research ? cold[3]!=10 : (cold[3]!=3 && cold[3]!=4 && cold[3]!=5 && cold[3]!=6))
                     || cold[2]>99 || cold[4]!=0 || cold[5]>15 || cold[6]
-                    || (cold[7]!=0 && cold[7]!=3
+                    || (cold[7]!=0 && cold[7]!=3 && !(research && cold[7]==2)
                         && !(cold[7]==1 && next.word(0x11dc6)==1))) return false;
                 std::fill_n(cold.begin(),8,0);
                 if (to_hex(sha256(cold))!="e5fa86d863f367b89108b44b23ea6b051f772ee32636442cc4dc9f5de35c44d7")
@@ -500,6 +515,8 @@ constexpr const char* hashes[3][5]={
             next.store(0x1885e,zero);
         }
         if (next.startup_production_training_steps_ && !advance_production_training(next))
+            return false;
+        if (next.startup_research_training_steps_ && !advance_research_training(next))
             return false;
         if (!AtariStartupNumericProjection::refresh(next)) return false;
         next.store(0x1885d,zero);
@@ -526,7 +543,9 @@ constexpr const char* hashes[3][5]={
             || !admit(0x1ad26,0x48,"35bcace61ca76f8633642fb2bf1bc5aa70bed57a128764ab5ad3e583def3f47a")
             || !admit(0xb810,98*0xf6,"e5ea10f810e4012f16cce65d5ebca86b3abc962d996acb77bc2c14968b43e415")
             || !admit(0x12376,98*0x18,"f81c4fa3aa1ad49efe00502d9d9a92330a660f1b0325d9184f23bf478e96e22e")
-            || !admit(0x11d54,0x100,"5b58543dc534872a606f6bb128e191f2978cf615abd5b65a7645ee5142db670b"))
+            || !(next.startup_research_training_steps_
+                ? admit_research_record(next,"5b58543dc534872a606f6bb128e191f2978cf615abd5b65a7645ee5142db670b")
+                : admit(0x11d54,0x100,"5b58543dc534872a606f6bb128e191f2978cf615abd5b65a7645ee5142db670b")))
             return false;
         constexpr const char* z1="6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d";
         constexpr const char* z2="96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7";
@@ -683,10 +702,35 @@ constexpr const char* hashes[3][5]={
         return true;
     }
 
-    [[nodiscard]] static bool click_training_recruit(AtariReloadRam& ram) {
-        if (!value(ram,0x1a416,4,0x1971a) || !value(ram,0x1a402,2,26)
-            || !value(ram,0x1a3f6,4,44) || !value(ram,0x17fce,2,1)) return false;
+    [[nodiscard]] static bool click_training_recruit(AtariReloadRam& ram,bool return_to_pool=false,
+        bool research=false) {
+        const unsigned index=research ? (return_to_pool ? 27 : 28) : (return_to_pool ? 25 : 26);
+        if (!value(ram,0x1a416,4,0x1971a) || !value(ram,0x1a402,2,index)
+            || !value(ram,0x1a3f6,4,return_to_pool ? 43 : 44) || !value(ram,0x17fce,2,1)) return false;
         auto next=ram;
+        if (research) {
+            if (!change_research_queue(next,return_to_pool)) return false;
+        } else if (return_to_pool) {
+            // $1c466 refuses changes after the countdown starts or when
+            // the Production personnel queue is empty.
+            if (!source_hash(next,0x1c466,0x44,
+                "c36182aa3427accdcebb1c5beacebdadc8a800287b750426fde1989014bb8d13")
+                || !next.read(0x11d66,2) || !next.read(0x11d5c,2)) return false;
+            if (next.word(0x11d66) || !next.word(0x11d5c)) return true;
+            if (!next.read(0x11d54,4) || next.long_at(0x11d54)>=6000
+                || next.startup_production_training_steps_!=1) return false;
+            next.longword(0x11d54,next.long_at(0x11d54)+1);
+            next.word_at(0x11d5c,next.word(0x11d5c)-1);
+            if (!next.word(0x11d5c)) {
+                if (next.long_at(0x11d54)==6000) {
+                    next.startup_production_training_steps_=0;
+                    next.startup_production_training_base_=6000;
+                } else {
+                    next.startup_production_training_steps_=25;
+                    next.startup_production_training_base_=6000;
+                }
+            }
+        }
         if (!next.read(0x18604,4) || !next.read(0x183f8,256)
             || !value(next,0x17fd3,1,1)) return false;
         const auto old=next.long_at(0x18604);
@@ -695,10 +739,52 @@ constexpr const char* hashes[3][5]={
             next.store(old+r*160,std::span(next.bytes_).subspan(0x183f8+r*16,16));
         const std::array<std::uint8_t,2> flags{0,1};
         next.store(0x17fd3,flags); next.startup_cursor_projected_=false;
-        if (!allocate_first_production_team(next)
+        if ((!research && !return_to_pool && !allocate_first_production_team(next))
             || !AtariStartupProductionGraphicsProjection::project_training_numbers(next)
             || !draw_training_cursor(next)) return false;
         ram=std::move(next);
+        return true;
+    }
+
+    // $1c4ae and $1c46a transfer one person into or out of the third
+    // Training queue. The initial Research team is serviced independently.
+    [[nodiscard]] static bool change_research_queue(AtariReloadRam& ram,bool cancel) {
+        if (ram.startup_production_training_steps_
+            || !value(ram,0x11d54,4,ram.startup_research_training_steps_
+                ? 6000U-ram.word(0x11d5e)
+                    -(value(ram,0x11e0a,2,1) && ram.read(0x117c4,1) ? ram.bytes_[0x117c4]+1U : 0U)
+                : 6000U)
+            || !source_hash(ram,0x1c4ae,0x56,"5e62228d9cba46a0210d7cf941e07c176a484f73e6e8a49abe28e80d4d1406e7")
+            || !source_hash(ram,0x1c46a,0x40,"2c6df52186fef0abbda2b015d1ec75a2b42c99947cc37fe5011798369095211c")
+            || (!ram.read(0x11d5e,2) && !source_hash(ram,0x11d5e,2,
+                "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7"))
+            || (!ram.read(0x11d68,2) && !source_hash(ram,0x11d68,2,
+                "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7"))
+            || (!ram.read(0x11dc6,2) && !source_hash(ram,0x11dc6,2,
+                "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7"))
+            || (!ram.read(0x11e0a,8) && !source_hash(ram,0x11e0a,8,
+                "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"))
+            || (!ram.read(0xb7f7,1) && !source_hash(ram,0xb7f7,1,
+                "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"))
+            || !ram.read(0x11d68,2)) return false;
+        if (ram.word(0x11d68)) return true;
+        const auto count=ram.word(0x11d5e);
+        if (cancel) {
+            if (!count) return true;
+            ram.longword(0x11d54,ram.long_at(0x11d54)+1);
+            ram.word_at(0x11d5e,count-1);
+            if (count==1) ram.startup_research_training_steps_=value(ram,0x11e0a,2,1) ? 25 : 0;
+        } else {
+            if (count>=40 || (ram.startup_research_training_steps_ && ram.startup_research_training_steps_!=1
+                && ram.startup_research_training_steps_!=25))
+                return false;
+            if (ram.startup_research_training_steps_==25
+                && (!value(ram,0x11e0a,2,1) || !ram.read(0x117c4,1)
+                    || ram.bytes_[0x117c4]+count>=39)) return false;
+            ram.longword(0x11d54,ram.long_at(0x11d54)-1);
+            ram.word_at(0x11d5e,count+1);
+            ram.startup_research_training_steps_=1;
+        }
         return true;
     }
 
@@ -1084,6 +1170,87 @@ private:
             || (!value(ram,0x11dc6,2,step==25 || base<6000 ? 1 : 0)
                 && !(step==25 && value(ram,0x11dc6,2,0) && value(ram,0x11e0a,2,1)
                     && value(ram,0x117c8,2,3)))) return false;
+        return true;
+    }
+
+    static bool research_training_state(const AtariReloadRam& ram) {
+        const auto step=ram.startup_research_training_steps_;
+        if (!step || step>25 || !ram.read(0x11d5e,2) || !ram.read(0x11d54,4)
+            || !value(ram,0x11dc6,2,0)
+            || !value(ram,0x11d68,2,step==1 || step==25 ? 0 : 25-step)) return false;
+        const bool existing=value(ram,0x11e0a,2,1)
+            && value(ram,0x117c2,1,1) && value(ram,0x117c5,1,10)
+            && value(ram,0x117c8,2,2);
+        if (step==25)
+            return value(ram,0x11d5e,2,0) && value(ram,0x11e0a,2,1)
+                && value(ram,0x117c2,1,1) && value(ram,0x117c8,2,2);
+        const auto count=ram.word(0x11d5e);
+        const unsigned trained=existing ? ram.bytes_[0x117c4]+1U : 0U;
+        return count && count<=40 && ram.long_at(0x11d54)==6000U-count-trained
+            && (!ram.read(0x11e0a,2) || !ram.word(0x11e0a) || existing);
+    }
+
+    static void normalize_research_record(const AtariReloadRam& ram,std::vector<std::uint8_t>& record) {
+        if (!ram.startup_research_training_steps_) return;
+        record[0]=0; record[1]=0; record[2]=0x17; record[3]=0x70;
+        record[0x0a]=record[0x0b]=record[0x14]=record[0x15]=0;
+        record[0xb6]=record[0xb7]=0;
+    }
+
+    static bool admit_research_record(AtariReloadRam& ram,const char* hash) {
+        if (!research_training_state(ram) || 0x11e54U>ram.bytes_.size()) return false;
+        auto record=std::vector<std::uint8_t>(ram.bytes_.begin()+0x11d54,ram.bytes_.begin()+0x11e54);
+        normalize_research_record(ram,record);
+        if (to_hex(sha256(record))!=hash) return false;
+        std::fill_n(ram.owned_.begin()+0x11d54,0x100,1);
+        return true;
+    }
+
+    // $1b13a services the third queue. The first empty Research slot
+    // receives up to forty trainees at the 24th service.
+    static bool advance_research_training(AtariReloadRam& ram) {
+        if (!research_training_state(ram)) return false;
+        const auto step=ram.startup_research_training_steps_;
+        const std::array<std::uint8_t,1> status{
+            static_cast<std::uint8_t>(step==25 ? 0 : step==24 ? 3 : 1)};
+        ram.store(0x1e686,status);
+        if (step==25) return true;
+        ram.word_at(0x11d68,step==1 ? 23 : step==24 ? 0 : 24-step);
+        if (step==24) {
+            if (value(ram,0x11e0a,2,1)) {
+                if (!source_hash(ram,0x1b13a,0x104,"81ab61c2dd1aa51a236457baedfcc0a07a7b240c24b39e076bd6918abc6942e6")
+                    || !value(ram,0x117c2,1,1) || !value(ram,0x117c5,1,10)
+                    || !value(ram,0x117c8,2,2) || !ram.read(0x117c4,1)) return false;
+                const auto count=ram.word(0x11d5e);
+                if (!count || ram.bytes_[0x117c4]+count>39) return false;
+                const std::array<std::uint8_t,1> size{
+                    static_cast<std::uint8_t>(ram.bytes_[0x117c4]+count)};
+                ram.store(0x117c4,size);
+                ram.word_at(0x11d5e,0);
+                ++ram.startup_research_training_steps_;
+                return true;
+            }
+            if (!source_hash(ram,0x1b13a,0x104,"81ab61c2dd1aa51a236457baedfcc0a07a7b240c24b39e076bd6918abc6942e6")
+                || !source_hash(ram,0x1af48,0x18,"81d6944de544ef1bf35036193acd90616f4b0828b0e23ed07bf668e6c2ce21cc")
+                || !source_hash(ram,0x1af98,0x60,"dd5db56fc41c5ef360331264a99ded66b54e3cc7f101ad5e3b8528db09226eab")
+                || !value(ram,0xb7f7,1,0) || !ram.read(0xb80e,2)
+                || ram.word(0xb80e)>=170 || !value(ram,0x11e0a,2,0)) return false;
+            const auto team=ram.read(0x117c2,8);
+            if (!team || std::any_of(team->begin(),team->end(),[](auto b){return b!=0;})) return false;
+            const auto count=ram.word(0x11d5e);
+            if (!count || count>40) return false;
+            const std::array<std::uint8_t,1> allocated{0x80};
+            ram.store(0xb7f7,allocated);
+            const auto name=ram.word(0xb80e)+1;
+            const auto next_name=static_cast<std::uint16_t>(name>=170 ? 1 : name);
+            ram.word_at(0xb80e,next_name);
+            const std::array<std::uint8_t,8> record{1,static_cast<std::uint8_t>(next_name),
+                static_cast<std::uint8_t>(count-1),10,0,0,0,2};
+            ram.store(0x117c2,record);
+            ram.word_at(0x11e0a,1);
+            ram.word_at(0x11d5e,0);
+        }
+        ++ram.startup_research_training_steps_;
         return true;
     }
 
