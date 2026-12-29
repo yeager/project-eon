@@ -689,6 +689,35 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
             assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
             assert(tick()->stop_before_address==0x1c10c);
             for(unsigned i=0;i<160;++i) assert(tick()->stop_before_address==0x1c10c);
+            assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+            assert(tick()->stop_before_address==0x1c110);
+            assert(modal.observe_deuteros_atari_mouse_position(400,96));
+            assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+            for(const auto pc:{0x1c12aU,0x18342U,0x1a4f8U,0x16e78U})
+                assert(tick()->stop_before_address==pc);
+            assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+            assert(tick()->stop_before_address==0x17236);
+            assert(tick()->stop_before_address==0x1722a);
+            // The bay transfer remains effective after another world step.
+            assert(modal.observe_deuteros_atari_mouse_position(20,96));
+            auto bay_production_hover=tick();
+            for(unsigned n=0;n<8 && !(bay_production_hover->sidebar_text
+                && bay_production_hover->sidebar_text->id.starts_with("deuteros.atari.sidebar.production-"));++n)
+                bay_production_hover=tick();
+            assert(bay_production_hover->sidebar_text
+                && bay_production_hover->sidebar_text->id.starts_with("deuteros.atari.sidebar.production-"));
+            if(bay_production_hover->stop_before_address==0x17236)
+                assert(tick()->stop_before_address==0x1722a);
+            assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+            auto bay_dispatch=tick();
+            for(unsigned n=0;n<6 && bay_dispatch->stop_before_address!=0x1cdb4;++n)
+                bay_dispatch=tick();
+            assert(bay_dispatch->stop_before_address==0x1cdb4);
+            for(const auto pc:{0x1cdd2U,0x1cdf6U,0x1ce2eU,0x1ce5cU,0x1cef0U,
+                    0x1d268U,0x1d29aU,0x1a552U}) assert(tick()->stop_before_address==pc);
+            const auto vacant=tick();
+            assert(vacant->stop_before_address==0x16e78
+                && vacant->menu_text.back().id.starts_with("deuteros.atari.production.none-"));
         }
         modal.begin_source_revocation();
         modal.finish_source_revocation();

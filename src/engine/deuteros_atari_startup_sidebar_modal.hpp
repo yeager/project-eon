@@ -586,6 +586,7 @@ public:
             || !value(next,0x11d1e,4,0x11dc6) || !value(next,0x11dc6,2,1)
             || !value(next,0x117c2,1,0x41) || !next.read(0x117c3,5)
             || !next.bytes_[0x117c3] || next.bytes_[0x117c3]>=170
+            || !value(next,0x117c8,2,0)
             || !value(next,0x11d48,1,0)) return false;
         if (!next.read(0x11d2c,4)) {
             if (!source_hash(next,0x11d2c,4,"df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119")
@@ -600,6 +601,10 @@ public:
             || !source_hash(next,0x1cf54,0x10,"a0d0fa20d94d7f5def281dbe1846d51d718e5e8d0454e87b1e7012fcdca38d14"))
             return false;
         const auto stage=next.bytes_[0x11dc8];
+        // A completed order leaves the team available (5). An active
+        // order retains status 6 until its progress is packed below.
+        if ((stage==0 && !value(next,0x117c5,1,5))
+            || (stage!=0 && !value(next,0x117c5,1,6))) return false;
         if (stage>=1 && stage<=3 && next.bytes_[0x11dc9]==2) {
             if (!source_hash(next,0x1cf64,0x34,"26c9fcd51965823e63e670e8bf316ec7b1e74bcc000983aacd896893638c1557")
                 || !value(next,0x11d1e,4,0x11dc6)

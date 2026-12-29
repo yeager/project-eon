@@ -22971,3 +22971,18 @@ with strength 19 held constant and compares the sound service buffer.
 Live strength can change at seconds events, so the accelerated count
 does not establish elapsed game time. Further orders and production
 effects are separate preservation boundaries.
+
+# Atari completed team transfer to bay
+
+The original $1d1b2 transfer moves the selected team to the first free
+word in the four-slot bay list at $11e0a. It clears the selected order
+at $11dc6 and $2833e sets the assignment word at $117c8 to 3.
+For a completed first order the team status remains 5 and the sound
+selection remains 13. The transfer itself leaves the sixteen resource
+words at $11d86 unchanged. The separate $1b240 resource service can
+increase those words on a later world step.
+
+The original-CPU verifier checks the completed transfer and a seeded
+resource service independently. Its code hashes cover $1d1b2/0x56,
+$2833e/0x5c and $1b240/0x164. The runtime admits the first unassigned
+team and empty bay only. Further bay management remains unverified.
