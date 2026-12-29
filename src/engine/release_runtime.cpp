@@ -12,6 +12,7 @@
 #include "engine/deuteros_amiga_shuttle_return_label_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_outer_loop_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_display_command_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_display_number_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_reentry_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_reentry_click_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_text_overlay_eon.hpp"
@@ -30432,7 +30433,16 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             const auto command=advance_deuteros_shuttle_display_command_eon(resumed,memory,
                 "deuteros-shuttle-display-command-"+std::to_string(resumed.generation)
                     +"-"+std::to_string(resumed.event_count));
-            if (command) resumed.stop_before=command->stop_before;
+            if (command) {
+                resumed.stop_before=command->stop_before;
+                if (deuteros_amiga_graphics_eon_compatibility_) {
+                    const auto number=advance_deuteros_shuttle_display_number_eon(*command,
+                        deuteros_amiga_graphics_eon_compatibility_->checkpoint(),memory,
+                        "deuteros-shuttle-display-number-"+std::to_string(resumed.generation)
+                            +"-"+std::to_string(resumed.event_count));
+                    if (number) resumed.stop_before=number->stop_before;
+                }
+            }
         }
         if (resumed.accepted) {
             deuteros_amiga_shuttle_input_return_ = resumed;
@@ -35846,7 +35856,16 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
                                 const auto command=advance_deuteros_shuttle_display_command_eon(input,
                                     *native_runtime_memory_, "deuteros-shuttle-display-command-"
                                         +std::to_string(input.generation)+"-"+std::to_string(input.event_count));
-                                if (command) input.stop_before=command->stop_before;
+                                if (command) {
+                                    input.stop_before=command->stop_before;
+                                    if (deuteros_amiga_graphics_eon_compatibility_) {
+                                        const auto number=advance_deuteros_shuttle_display_number_eon(*command,
+                                            deuteros_amiga_graphics_eon_compatibility_->checkpoint(),*native_runtime_memory_,
+                                            "deuteros-shuttle-display-number-"+std::to_string(input.generation)
+                                                +"-"+std::to_string(input.event_count));
+                                        if (number) input.stop_before=number->stop_before;
+                                    }
+                                }
                             }
                             if (!input.accepted) {
                                 result.error = "Deuteros Shuttle input return is unowned";

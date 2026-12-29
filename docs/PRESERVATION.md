@@ -23357,6 +23357,18 @@ test checks the resulting cells and rejects an unrelated return without
 mutation. This path does not render the subsequent numeric fields or
 establish the nonzero display state during ordinary play.
 
+The following Shuttle numeric service at $405de loads word $222a0
+and calls $1fe88. The 12-byte caller at ADF $9b5de has SHA-256
+`b3e1009c52db6e3fe77b4b2f1e64be2a16acef5e76b9d5d89af16dae881d129f`.
+The 54-byte $1fea8 formatter has SHA-256
+`403b91aa579587ca205d941e39181972a27121d5c42389f58ca82f962178c3a0`.
+For values 0–99 the bounded path applies the leading-digit flag at
+$1fe54, draws from the owned font in four planes and clears the flag
+before the units glyph. It stops at $405ea. The original-media test
+checks the glyph pixels, flags 0/1/2, cursor movement and rejection of
+100 without mutation. Larger values and alternate drawing modes remain
+separate boundaries.
+
 The live MCGA target-order test follows the type-one probe until the
 $b328 removal path clears its allocation bit. This path can remove the
 probe in the upper map strip before destination arrival, leaving its
