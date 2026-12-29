@@ -77,7 +77,19 @@ def main():
     actual=bytes(cpu.mem_read(0x298a8, 0x500))
     assert actual == expected, [hex(0x298a8+i) for i in range(len(expected))
                                 if actual[i]!=expected[i]][:40]
-    print("Verified first Production completion and sound 13 after 235 source services")
+    # A returned team can start another order with status 5 and assignment 1.
+    # $1af84 decrements its status again when $1b452 completes the order.
+    write(0x11dc8, 0x0102, 2)
+    write(0x11dca, 0x4040, 2)
+    write(0x117c8, 1, 2)
+    write(0x1d208, 6, 2)
+    for _ in range(235):
+        cpu.reg_write(UC_M68K_REG_A0, 0x11dc6)
+        cpu.reg_write(UC_M68K_REG_A1, 0x11d84)
+        call(0x1b452)
+    assert (read(0x11dc6, 2), read(0x11dc8, 2), read(0x117c5, 1),
+            read(0x117c8, 2)) == (1, 0, 4, 1)
+    print("Verified consecutive Production completions and sound 13")
 
 
 if __name__ == "__main__":

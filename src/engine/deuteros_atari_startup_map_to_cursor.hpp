@@ -118,7 +118,7 @@ public:
             || !ram.read(0x1a3f6,4) || (ram.long_at(0x1a3f6)!=0 && ram.long_at(0x1a3f6)!=26
                 && ram.long_at(0x1a3f6)!=13 && ram.long_at(0x1a3f6)!=15
                 && ram.long_at(0x1a3f6)!=44 && ram.long_at(0x1a3f6)!=173
-                && ram.long_at(0x1a3f6)!=82)
+                && ram.long_at(0x1a3f6)!=82 && ram.long_at(0x1a3f6)!=18)
             || !ram.read(0x1a422,1)) return false;
         auto next=ram;
         const auto admit=[&](std::uint32_t a,std::size_t n,const char* hash) {
@@ -165,7 +165,8 @@ public:
         }
         next.store(0x1a422,clear); next.store(0x18b69,clear);
         const bool production=x<33 && y>=88 && y<104;
-        const bool training=x<33 && y>=144 && y<160;
+        const bool training=x<33 && y>=144 && y<152;
+        const bool teams=x<33 && y>=152 && y<160;
         const bool recruit=x>=415 && x<447 && y>=120 && y<136
             && next.read(0x1a416,4) && next.long_at(0x1a416)==0x1971a;
         if (production || training) {
@@ -231,7 +232,8 @@ public:
             next.word_at(0x1a404,0); next.word_at(0x1a402,60);
         }
         const bool active=x<33 && y>=16 && y<32;
-        const unsigned action=mining_rig ? 82U : send_team ? 173U : production ? 13U : training ? 15U
+        if (teams) { next.word_at(0x1a404,8); next.word_at(0x1a402,17); next.word_at(0x2a498,1); }
+        const unsigned action=mining_rig ? 82U : send_team ? 173U : production ? 13U : training ? 15U : teams ? 18U
             : recruit ? 44U : active ? 26U : 0U;
         if (next.long_at(0x1a3f6)!=action) {
             if (!admit(0x1a5da,0x24,"67886ef599a38eb5751e939dd626b502050b33cf7f994e67aa4402003d472a0a"))
@@ -264,6 +266,11 @@ public:
                 "f2aa668124ae33d88b849537442158f635c916ddd54179122a2bf4bf944e5811",
                 "29a077d34a5706d8d12fd4633827afe07dfc871fa7c90da2c4ccf31f8bc5ccd6"};
             constexpr unsigned training_sources[]={0x1487c,0x14893,0x14880};
+            constexpr unsigned teams_sources[]={0x148c6,0x148ec,0x148e4};
+            constexpr const char* teams_hashes[]={
+                "957d6ff47803eea4a20c7f850b425a70563845a2828914543de8a25630c0cb0a",
+                "4eb3f1a582e635fad4b9b4ffa210fa6ce7edb01cb78e23c2994497d92612746f",
+                "3fbb203b1c50ea64417ab8c0685876a81a11dd9d542b92c57635245cb1292b82"};
             constexpr unsigned recruit_sources[]={0x149df,0x14a24,0x14a1d};
             constexpr const char* training_hashes[]={
                 "ab200ba809c13e9e5ae4ea670ee24862780f4335c89e87b62d115e524c83d151",
@@ -283,6 +290,7 @@ public:
                 || !admit(advance[lang],0x80,advance_hash[lang])
                 || (production && !admit(production_sources[lang],0x80,production_hashes[lang]))
                 || (training && !admit(training_sources[lang],0x80,training_hashes[lang]))
+                || (teams && !admit(teams_sources[lang],0x80,teams_hashes[lang]))
                 || (recruit && !admit(recruit_sources[lang],0x80,recruit_hashes[lang]))
                 || (send_team && !admit(send_sources[lang],0x80,send_hashes[lang]))
                 || (mining_rig && (!admit(mining_sources[lang],lang==0 ? 17 : lang==1 ? 29 : 18,mining_hashes[lang])

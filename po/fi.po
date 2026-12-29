@@ -1359,3 +1359,9 @@ msgstr "Vahvista"
 
 msgid "Cancel"
 msgstr "Peruuta"
+
+msgid "Bay"
+msgstr "Telakka"
+
+msgid "Remove ship's crew"
+msgstr "Poista aluksen miehistö"

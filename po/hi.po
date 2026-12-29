@@ -1348,3 +1348,9 @@ msgstr "पुष्टि करें"
 
 msgid "Cancel"
 msgstr "रद्द करें"
+
+msgid "Bay"
+msgstr "बे"
+
+msgid "Remove ship's crew"
+msgstr "पोत का दल हटाएँ"

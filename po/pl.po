@@ -1397,3 +1397,9 @@ msgstr "Potwierdź"
 
 msgid "Cancel"
 msgstr "Anuluj"
+
+msgid "Bay"
+msgstr "Zatoka"
+
+msgid "Remove ship's crew"
+msgstr "Usuń załogę statku"

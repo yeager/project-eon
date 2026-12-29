@@ -1386,3 +1386,9 @@ msgstr "Підтвердити"
 
 msgid "Cancel"
 msgstr "Скасувати"
+
+msgid "Bay"
+msgstr "Ангар"
+
+msgid "Remove ship's crew"
+msgstr "Вилучити екіпаж корабля"

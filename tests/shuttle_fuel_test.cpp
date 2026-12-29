@@ -7,6 +7,8 @@
 #include "engine/deuteros_amiga_shuttle_cargo_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_cargo_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_eta_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_duration_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_caller_return_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_eta_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_overlay_eon.hpp"
 #include "data/amiga_adf.hpp"
@@ -47,7 +49,12 @@ int main(int argc, char** argv) {
                     {0x1fe7aU,0x64U},{0x1fbe6U,8U},{0x306b8U,6U},{0x306beU,0x30U},
                     {0x1fbceU,0x18U},{0x306eeU,0x30U},{0x30720U,0x3cU},{0x3075eU,0x2eU},
                     {0x3078cU,0x26U},{0x30872U,0x1aU},{0x1faecU,0x12U},
-                    {0x307faU,0x40U},{0x1ff08U,0x100U}})
+                    {0x307faU,0x40U},{0x1ff08U,0x100U},{0x3083aU,0x38U},
+                    {0x316f8U,0x8eU},{0x1fe6cU,0xeU},{0x1f9a4U,0xaU},
+                    {0x3518eU,0x12U},{0x351aeU,0x1aU},{0x351f6U,0x46U},
+                    {0x352b0U,0x60U},{0x1c3b8U,0x30U},
+                    {0x302f8U,0xcU},{0x30542U,0x3eU},
+                    {0x305bcU,0x1cU},{0x3036eU,0x10U},{0x30514U,0x2eU}})
                 for(unsigned i=0;i<n;++i) add(at+i,stage[at+i]);
             const auto source = disk.bytes(offset, selector==0xd22 ? 22 : selector==0xd0c ? 20 : 19);
             for(unsigned i=0;i<source.size();++i) add(stream+i,source[i]);
@@ -82,7 +89,9 @@ int main(int argc, char** argv) {
             put(0x1c482+2*0xcd,status_at-0x1c482,2);
             put(0x19d30,0x1a376,4); put(0x1a376,0,2); put(0x1a378,1,2); put(0x1a37c,field,1); put(0x1a37d,0,1); put(0x1a382,0,1);
             put(0x1a385,0,1);
-            put(0x1a37e,0,2);
+            put(0x1a37e,field==49 ? 49 : 0,2);
+            put(0x1a380,0,1); put(0x1378e,123456,4);
+            put(0x222b6,0,4); put(0x222b2,0x21982,4);
             put(0x1c5da,selector,2); put(0x1c614,displacement,2);
             put(0x1c2c6,50,2); put(0x305ba,50,2);
             put(0x1fe54,0,1);
@@ -298,6 +307,27 @@ int main(int argc, char** argv) {
                     et->source_offset,et->source_size,std::string(et->source_language)}};
                 assert(!eon::localize_shuttle_eta_overlay_eon(surface,*result,1,2,0x90000,eta_tokens,"sv",sv,{1,2,3},0xffffffff));
                 assert(eon::localize_shuttle_eta_overlay_eon(surface,*result,1,1,0x90000,eta_tokens,"sv",sv,{1,2,3},0xffffffff));
+                result->stop_before=0x3083a;
+                const auto before_duration=memory;
+                assert(!eon::advance_deuteros_shuttle_duration_eon(memory,0x1a38e,*result,"invalid"));
+                assert(memory.checksum()==before_duration.checksum());
+                assert(eon::advance_deuteros_shuttle_duration_eon(memory,0x1a376,*result,"duration"));
+                assert(read(memory,0x1f974,4)==0x90f1b && read(memory,0x1fe54,1)==0);
+                assert(read(memory,0x1f98c,1)==0 && read(memory,0x1f98e,1)==0);
+                if (!field) assert(read(memory,0x354c6,4)==0 && read(memory,0x354ca,4)==2 && read(memory,0x354ce,2)==0);
+                const std::string expected=field==49 ? "0001 283.56" : "0001 234.56";
+                for(unsigned x=0;x<expected.size();++x) for(unsigned y=0;y<8;++y) for(unsigned p=0;p<4;++p) {
+                    const auto bits=stage[0x1f46e + (expected[x]-0x20)*8+y];
+                    const auto at=0x90f10+x+y*40+p*8000;
+                    const auto bg=read(before_duration,at,1).value(), fg=read(memory,0x1f904+2*p+1,1).value();
+                    assert(read(memory,at,1)==((bg & static_cast<unsigned char>(~bits)) | (fg & bits)));
+                }
+                result->stop_before=0x30870;
+                const auto before_return=memory.checksum();
+                assert(!eon::advance_deuteros_shuttle_caller_return_eon(memory,0x1a38e,*result));
+                const auto caller=eon::advance_deuteros_shuttle_caller_return_eon(memory,0x1a376,*result);
+                assert(caller && caller->next==0x2d4aa && caller->return_address==0x30586);
+                assert(memory.checksum()==before_return);
             }
         }
     }

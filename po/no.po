@@ -1398,3 +1398,9 @@ msgstr "Bekreft"
 
 msgid "Cancel"
 msgstr "Avbryt"
+
+msgid "Bay"
+msgstr "Hangar"
+
+msgid "Remove ship's crew"
+msgstr "Fjern skipets mannskap"

@@ -9,7 +9,7 @@ namespace eon {
     std::uint64_t generation, std::uint64_t expected_generation, std::uint32_t display_base,
     std::span<const AdmittedGameText> admitted, std::string_view language, const Translator& translator,
     RgbColor background, std::uint32_t color) {
-    if (!generation || generation != expected_generation || label.stop_before != 0x3083a
+    if (!generation || generation != expected_generation || (label.stop_before != 0x3083a && label.stop_before != 0x30870)
         || label.eta_position != display_base + 22U*160U + 16U) return false;
     const auto token = std::ranges::find(admitted, label.eta_key, &AdmittedGameText::id);
     if (token == admitted.end() || token->source_offset != label.eta_source_offset

@@ -1360,3 +1360,9 @@ msgstr "Confirmer"
 
 msgid "Cancel"
 msgstr "Annuler"
+
+msgid "Bay"
+msgstr "Baie"
+
+msgid "Remove ship's crew"
+msgstr "Retirer l’équipage du vaisseau"

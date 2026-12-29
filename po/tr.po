@@ -1398,3 +1398,9 @@ msgstr "Onayla"
 
 msgid "Cancel"
 msgstr "İptal"
+
+msgid "Bay"
+msgstr "Hangar"
+
+msgid "Remove ship's crew"
+msgstr "Gemi mürettebatını çıkar"

@@ -1398,3 +1398,9 @@ msgstr "Bevestigen"
 
 msgid "Cancel"
 msgstr "Annuleren"
+
+msgid "Bay"
+msgstr "Dok"
+
+msgid "Remove ship's crew"
+msgstr "Scheepsbemanning verwijderen"

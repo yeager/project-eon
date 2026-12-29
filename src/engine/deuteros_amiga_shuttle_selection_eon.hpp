@@ -20,6 +20,8 @@
 #include "engine/deuteros_amiga_shuttle_engine_status_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_cargo_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_eta_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_duration_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_caller_return_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_crew_value_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_name_eon.hpp"
 
@@ -236,6 +238,22 @@ struct DeuterosAmigaShuttleSelectionEon {
                             : german ? "deuteros.amiga.shuttle-view.eta-german" : "deuteros.amiga.shuttle-view.eta";
                         out.fuel_text->eta_source_offset = french ? 0x14803U : german ? 0x170d2U : 0x78779U;
                         out.fuel_text->stop_before = stop = 0x3083a;
+                        if (!advance_deuteros_shuttle_duration_eon(next, address, *out.fuel_text,
+                                "deuteros-shuttle-duration-" + std::to_string(button.generation)
+                                    + "-" + std::to_string(button.host_event_count)))
+                            return fail("Deuteros shuttle duration is not owned");
+                        out.fuel_text->duration_position = display + 24U*160U + 16U;
+                        const auto total = read(next, 0x1378e, 4).value()
+                            + read(next, address+8U, 2).value()*100U;
+                        const auto high = total/100000U, mid = total/100U%1000U, low = total%100U;
+                        out.fuel_text->duration_glyphs = {
+                            char('0'+high/1000U),char('0'+high/100U%10U),char('0'+high/10U%10U),char('0'+high%10U),
+                            ' ',char('0'+mid/100U),char('0'+mid/10U%10U),char('0'+mid%10U),'.',
+                            char('0'+low/10U),char('0'+low%10U)};
+                        out.fuel_text->stop_before = stop = 0x30870;
+                        const auto caller = advance_deuteros_shuttle_caller_return_eon(next, address, *out.fuel_text);
+                        if (!caller) return fail("Deuteros shuttle caller return is not owned");
+                        stop = caller->next;
                     }
                 }
                 out.planet_text = planet;

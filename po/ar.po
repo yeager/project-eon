@@ -1348,3 +1348,9 @@ msgstr "تأكيد"
 
 msgid "Cancel"
 msgstr "إلغاء"
+
+msgid "Bay"
+msgstr "حوض"
+
+msgid "Remove ship's crew"
+msgstr "إزالة طاقم السفينة"

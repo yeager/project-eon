@@ -2867,6 +2867,13 @@ if(BUILD_TESTING)
         target_link_libraries(eon-millennium-amiga-palette-transition-test PRIVATE ZLIB::ZLIB)
         add_test(NAME millennium-amiga-palette-transition-real-media
             COMMAND eon-millennium-amiga-palette-transition-test "${EON_REAL_DATA_DIR}")
+        add_executable(eon-millennium-amiga-palette-sample-test
+            tests/millennium_amiga_palette_sample_test.cpp src/engine/native_runtime_memory.cpp
+            src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)
+        target_include_directories(eon-millennium-amiga-palette-sample-test PRIVATE src)
+        target_link_libraries(eon-millennium-amiga-palette-sample-test PRIVATE ZLIB::ZLIB)
+        add_test(NAME millennium-amiga-palette-sample-real-media
+            COMMAND eon-millennium-amiga-palette-sample-test "${EON_REAL_DATA_DIR}")
         add_executable(eon-millennium-amiga-palette-return-test
             tests/millennium_amiga_palette_service_return_test.cpp
             src/data/amiga_adf.cpp src/data/zip_archive.cpp src/data/sha256.cpp)

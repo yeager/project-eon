@@ -1360,3 +1360,9 @@ msgstr "Bestätigen"
 
 msgid "Cancel"
 msgstr "Abbrechen"
+
+msgid "Bay"
+msgstr "Hangar"
+
+msgid "Remove ship's crew"
+msgstr "Schiffspersonal entfernen"

@@ -23,6 +23,181 @@ struct AtariProductionTextReceipt {
 
 class AtariStartupProductionGraphicsProjection {
 public:
+    // $20e72/$20c66, with the first team in the first bay or its
+    // subsequent return to Production. The source scratch panel is copied
+    // by $1d90a only after its text and tiles have been drawn.
+    [[nodiscard]] static bool project_teams_panel(AtariReloadRam& ram) {
+        if (ram.callback_pending_ || ram.selection_<1 || ram.selection_>3
+            || !ram.read(0x16e40,4) || ram.long_at(0x16e40)!=0x71100
+            || !ram.read(0x178e4,4) || ram.long_at(0x178e4)!=0x144cc
+            || !ram.read(0x11e0a,2) || ram.word(0x11e0a)>1) return false;
+        auto next=ram;
+        constexpr const char* tables[]={
+            "962294ca51a4cc1f51de1d20d2e930e7794d47e557cf6be95dc0f3c5795b7e11",
+            "d66c348107e517e70ad71df7800e8e2437acf536410a0829c6636a9ed9390555",
+            "579b9e1ea34e64fdfe9d0859d812718a7fef411a8e49b0b48c4d6d1dfa869c44"};
+        constexpr const char* pointers[]={
+            "6dad6dff54660cadb34e911213e9fdba9a5a47365dbffa7b707289f586e9ff04",
+            "dd034bbb7fa96578fb3daacc26a5ab00968a07e3cc93b4b6a4ee7609394e3218",
+            "39fd47ddacec9ce0f0a5397d7c528baa728ec2e58898da7cae2456a1397621df"};
+        constexpr unsigned strings[3][4]={{0x15a8d,0x14f65,0x14ee6,0x14f72},
+            {0x15bc1,0x1502f,0x14fb2,0x1503c},{0x15bf9,0x15037,0x14fbe,0x15044}};
+        constexpr const char* hashes[3][4]={
+            {"9f81df843364bebe28a258e4b0bfdba5761537d5051387669a9bb8dad51941c4",
+             "e0571c542f77d809a3b58efe8a435199caefd5e2f8c65e8190e33b50f3b85591",
+             "3a6a115d5d3a227b4a2198e8395d518b5a970fa2e245b1bef7b2407857d43534",
+             "61fb43a04f583838f604d20591488b6a8a2485aa203788d8c0672e689c4a35aa"},
+            {"700c7d542f719356f0a741965197e8e41651abf26740ce252efc047621bf32d5",
+             "1d7aa0cb66a8bc3acedf9504d1e9de04c7773a263e8a803ceb65693e64c13460",
+             "638d44bbad251a6853047d8427ee068eecb453985f85c4e41bd306e1ccebab5c",
+             "ce006969bd0770b4ff42d571966f2694a4afa8a9614b8b6f385cab282ea84cca"},
+            {"582e87a5ccb58e173cef45066fcbcd8af85c8e8189d7a8829b4ae675ff29c21c",
+             "b1e862f6ee6b5b573787efd787510adbe276d209b41407b41be41b46d3d8a82d",
+             "9f338eb6566620890142feb8fbe79b3c5d38eca8c8982ec9556c5fc670f18064",
+             "689e727d6fa310bb6fb07ee5e3d8a449532e18d92c13a47da770ef178a811740"}};
+        const auto lang=next.selection_-1;
+        constexpr unsigned indices[]={0x134,0x92,0x83,0x93};
+        if (!admit(next,0x20e72,0x100,"e61ab013ac469e2e24f705c709ae31fec3adc0b1647adb1d8fc49054cf6ccdfd")
+            || !admit(next,0x21038,0x196,"d6a43cc8acb794bd111c96ca7103166050f669924bf2c1103f2ca2ff262d2d4c")
+            || !admit(next,0x20f70,0xc6,"7d5d957173cd25027db28c4852bde6416cf85549ec1cc270fcd717a4cc3709ba")
+            || !admit(next,0x1d90a,0x2e,"f3afd653f8c6bf5aad65b667cc4d1586ee5becb6602f4d8b6c27b5fe86a8de81")
+            || !admit(next,0x1df02,0xae,"0d48223818a03d062dd9fc23da3b9361c34de616f4c27456583afbc2c4d6ab77")
+            || !admit(next,0x1da64,12,"42dd38a3c88ec3d6b6f3b598af0c7d644cc7e86938b8f694c9b769b9e7c25fe0")
+            || !admit(next,0x1dfb0,4,"df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119")
+            || !admit(next,0x2ca8e,0x96,"e4acfff57840a8777b3a5580397224553df9b30f4679715a2ec5adce656360fd")
+            || !admit(next,0x2d04a,4,"9315b3ee64db032bb47120d31d00c8f815347f9431ec0aaeac4775e814b20b9a")
+            || !admit(next,0x4e5ca,972,"bc6b0330c1cfb2eb76a9ac49e1c4ab0f410af5a69302982ad58cfaf59042e596")
+            || !admit(next,0x17b18,0x18,"49928151ba16d4d778fc25da6e56f22e55368e6631644cf00b2d2b34edacfd2a")
+            || !admit(next,0x17968,0xec,"28432a945418f5a53975c8489df08da118c1cfff2f2cf5c89f7fdd4734750ccc")
+            || !admit(next,0x17a68,0x44,"c4099f38e050b5af569f08c442f41f92449935d00a940ac4ba36fca8b3c25dc6")
+            || !admit(next,0x17df2,0x18,"87f6568d4270e56cd6fd1e9487d5cd80fd10dfadd5dca5164575f2874133dfe9")
+            || !admit(next,0x17b64,0x46,"fc2b20d987358c2a4fde84835327aea241bc2785e22704241cec31f6c99b25d9")
+            || !admit(next,0x17ba0,0x92,"ce7b8130094465d86ac10f22355218b4d178434a71b77390b4ad9b3ab8bfc590")
+            || !admit(next,0x173d6,0x300,"97c9f0ceaa5f01ee3fe922f3ab3e628b791600f1338f9da8e1d45fb99b8d6297")
+            || !admit(next,0x17854,0x80,"b1b2d86ced14101641fe6e59b422bb7ac4ba44306a15c9e33b4397334dd349ee")
+            || !admit(next,0x144cc,0x200,tables[lang])
+            || !admit(next,0x14734,2,pointers[lang])) return false;
+        for(unsigned i=0;i<4;++i)
+            if (!admit(next,strings[lang][i],64,hashes[lang][i])
+                || 0x144cc+static_cast<std::int16_t>(next.word(0x144cc+indices[i]*2))!=strings[lang][i])
+                return false;
+        if (!resource<22168>(next,{0x2c220,"d64d4e7823d1c53a65011a0755e1e6aef06595fe115a6497c38dc282df608325",
+                0x2cf76,"df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+                0x2d2c6,5702,"1706546ef58367bb59590085ba172f6abf9dac4aceb9292a62593aaedfb63f0e",
+                68,163,3,16,0,160,true})) return false;
+        // $2ca8e draws the source number 35 from its font sheet.
+        for(unsigned row=0;row<16;++row) for(unsigned col=0;col<3;++col)
+            for(unsigned plane=0;plane<4;++plane) {
+                const auto at=0x4e5caU+row*64+col*4+plane;
+                next.store(0x71100+16*160+5*8+row*160+col*8+plane*2,
+                    std::span(next.bytes_).subspan(at,1));
+            }
+        if (!resource<576>(next,{0x2c5ca,"ee501304400f41fe9e02bbd38e22abba5febb11460e7682b60b2a2aa465b2286",
+                0x2d12e,"2fd2d6fb71e37073de8d68272870a0132a58be712faa00eea82d4b7f16df4ef6",
+                0x5a3de,290,"944d0f66e57e51025384b8097ffacf9cb29c1118a1011be424ea46e1cf778a96",
+                24,12,10,170,0,160,true})) return false;
+        const auto text=[&](unsigned index) {
+            const auto result=AtariStartupTextCommandProjection::string(
+                next.bytes_,next.owned_,index,next.selection_);
+            if (!result) return false;
+            for(const auto& w:result->writes) next.store(w.address,std::span(&w.value,1));
+            next.longword(0x178dc,result->cursor); next.longword(0x178e0,result->line_start);
+            next.longword(0x178d4,result->foreground); next.longword(0x178d8,result->background);
+            return true;
+        };
+        const std::array<std::uint8_t,1> direct{0},scratch{1};
+        next.store(0x178f6,direct); next.store(0x178f4,direct);
+        if (!text(0x134)) return false;
+        next.store(0x178f6,scratch); next.longword(0x178fc,224); next.longword(0x17900,6720);
+        // $20c66 selects descriptor $47, whose first word selects data $bc.
+        if (!resource<12992>(next,{0x2c602,"53e7383c5e43c643d78e4aad073a9e0a83fe0c3ea62d90976fce81655be99b18",
+                0x2d266,"a07f8d88508d2d593da957c2e6753a74a7b9fca078333f1ae1ca6ef910023f0c",
+                0x6054e,6305,"6299164c7678ebc242eb73b868e58a5cc7209f74be40ca10db0be4c2b2901b2e",
+                56,116,0,0,0x69400,224,true})) return false;
+        // $21038 calls $1df02 with rectangle 7, after setting its width
+        // to 112 and horizontal position to zero. The source colour table
+        // supplies one byte for each of the four interleaved planes.
+        if (!admit(next,0x1da64,12,"42dd38a3c88ec3d6b6f3b598af0c7d644cc7e86938b8f694c9b769b9e7c25fe0")
+            || !admit(next,0x1dfb0,0x20,"61907e93a5ad8db09b111691c6cf4cb59caf77e28680430403ab5699790b477f"))
+            return false;
+        next.word_at(0x1da66,0); next.word_at(0x1da68,112);
+        next.longword(0x178d8,0x1786c);
+        next.longword(0x178d4,0x17854);
+        for(unsigned row=0;row<112;++row) for(unsigned x=0;x<8;++x)
+            for(unsigned plane=0;plane<4;++plane) {
+                const auto color=next.bytes_[0x1dfbc+plane];
+                next.store(0x69400+(8+row)*224+(x/2)*8+(x&1)+plane*2,std::span(&color,1));
+            }
+        next.word_at(0x2c5a4,32);
+        if (!resource<128>(next,{0x2c5a0,"f39996e1eb47e067315780cd8f77ab5197bb6de63fe914ed672d3b37342c3cd0",
+                0x2d222,"f7e3aa6e781b613e1d2014e67f5694286a2bd1b36c306d24448fd0343746fcc8",
+                0x5f426,31,"1fc920bf9a6832020bd091c7b227f0b158ee73dbe99f772fa2552b09f81d3bc0",
+                16,4,0,32,0x69400,224,true})) return false;
+        for(unsigned row=0;row<4;++row) for(unsigned y:{60U,88U,116U})
+            next.store(0x69400+y*224+row*224,std::span(next.bytes_).subspan(0x69400+32*224+row*224,32));
+        next.word_at(0x2c5a4,116);
+        const auto position=[&](unsigned x,unsigned y) {
+            next.word_at(0x17a54,(x<<8)|y);
+            next.longword(0x178dc,0x69400+y*896+(x/2)*8+(x&1));
+        };
+        position(0,2);
+        if (next.word(0x11e0a)) {
+            if (!next.read(0x117c2,8) || next.bytes_[0x117c2]!=0x41) return false;
+            if (!text(0x92)) return false;
+            position(0,4);
+            if (!admit(next,0x17eb4,0xc0,"b92518836813874ff7e3be1f45c49c0787c3545a6481dbdbb39fb8591e9b95ee")
+                || !admit(next,0x2bae4,1378,"5f4bbc34f1775e26524b96c8434dc3c905929a97cd88c8e2ec7322efb97879d6")
+                || !admit(next,0x17e94,0x20,"c78110568cf04fe18f72181b38ac7b44f56649de55125f84a2e56f5cfaec5560"))
+                return false;
+            const auto name=std::int64_t(0x2bae4)+static_cast<std::int16_t>(
+                next.word(0x2bae4+next.bytes_[0x117c3]*2));
+            if (name<0x2bae4 || name>=0x2c046) return false;
+            const auto glyph=[&](std::uint8_t ch) {
+                const auto g=AtariStartupTextGlyphProjection::project(next.bytes_,next.owned_,ch);
+                if (!g) return false;
+                for(const auto& w:g->writes) next.store(w.address,std::span(&w.value,1));
+                next.longword(0x178dc,g->next_cursor);
+                return true;
+            };
+            unsigned alphabet=0; bool upper=true,ended=false;
+            for(unsigned n=0;n<32;++n) {
+                const auto byte=next.bytes_[name+n/2];
+                const unsigned nibble=n&1 ? byte&15 : byte>>4;
+                if (!nibble) { ended=true; break; }
+                if (nibble==1) { alphabet^=1; continue; }
+                auto ch=next.bytes_[0x17e94+alphabet*16+nibble];
+                if (upper && ch!=32) ch-=32;
+                upper=ch==32;
+                if (!glyph(ch)) return false;
+            }
+            if (!ended) return false;
+            position(0,6);
+            unsigned number=next.bytes_[0x117c4];
+            bool significant=false;
+            for(unsigned divisor:{10000U,1000U,100U,10U,1U}) {
+                const auto digit=number/divisor; number%=divisor;
+                significant=significant || digit || divisor==1;
+                if (!glyph(significant ? static_cast<std::uint8_t>('0'+digit) : ' ')) return false;
+            }
+            if (!text(0x83)) return false;
+        } else {
+            position(0,4);
+            if (!text(0x93)) return false;
+        }
+        for(unsigned row:{11U,18U,25U}) {
+            position(0,row);
+            if (!text(0x93)) return false;
+        }
+        next.store(0x178f6,direct);
+        for(unsigned row=0;row<116;++row) {
+            const auto src=0x69400+row*224;
+            if (!next.read(src,112)) return false;
+            next.store(0x71100+0x20ab+row*160,std::span(next.bytes_).subspan(src,112));
+        }
+        ram=std::move(next);
+        return true;
+    }
+
     // $1c382/$1e772/$1d93e draw the Training panel. The second
     // resource is decoded into the source scratch buffer before the copy.
     [[nodiscard]] static bool project_training_panel(AtariReloadRam& ram) {

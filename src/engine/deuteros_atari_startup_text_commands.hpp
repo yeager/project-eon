@@ -67,7 +67,8 @@ class AtariStartupTextCommandProjection {
 public:
     [[nodiscard]] static std::optional<AtariStartupTextCommandReceipt> string(
         std::span<const std::uint8_t> ram,std::span<const std::uint8_t> owned,
-        std::uint8_t index,unsigned selection=1) {
+        unsigned index,unsigned selection=1) {
+        if (index>0x17f) return std::nullopt;
         auto context=begin(ram,owned);
         if(!context) return std::nullopt;
         auto& c=*context;
@@ -102,14 +103,19 @@ public:
             } else if(*op==0x16) {
                 const auto x=take(), y=take();
                 if(!x || !y || !c.has(0x16e40,4)) return std::nullopt;
-                const auto at=std::uint64_t(c.longword(0x16e40))
-                    +std::min<unsigned>(*y,48)*640U+(*x/2U)*8U+(*x&1U);
+                const bool scratch=c.bytes[0x178f6]!=0;
+                if (scratch && (!c.has(0x178fc,4) || c.longword(0x178fc)!=224)) return std::nullopt;
+                const auto at=scratch
+                    ? std::uint64_t(0x69400U)+unsigned(*y)*896U+(*x/2U)*8U+(*x&1U)
+                    : std::uint64_t(c.longword(0x16e40))
+                        +std::min<unsigned>(*y,48)*640U+(*x/2U)*8U+(*x&1U);
                 if(at>UINT32_MAX) return std::nullopt;
                 c.put(0x178dc,at);
             } else if(*op==0x07) {
                 c.put(0x178e0,c.longword(0x178dc));
             } else if(*op==0x08) {
-                const auto at=std::uint64_t(c.longword(0x178e0))+0x500U;
+                const auto at=std::uint64_t(c.longword(0x178e0))
+                    +(c.bytes[0x178f6] ? 0x700U : 0x500U);
                 if(at>UINT32_MAX) return std::nullopt;
                 c.put(0x178dc,at); c.put(0x178e0,at);
             } else if(*op==0x1a) {
@@ -176,7 +182,7 @@ private:
         if(ram.size()>0x100000 || owned.size()<ram.size()) return std::nullopt;
         Context c(ram,owned);
         if(!c.has(0x178d4,16) || !c.has(0x178f4,1) || !c.has(0x178f6,1)
-            || c.bytes[0x178f6])
+            || c.bytes[0x178f6]>1)
             return std::nullopt;
         return c;
     }

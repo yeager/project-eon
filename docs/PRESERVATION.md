@@ -1,5 +1,46 @@
 # Project Eon preservation record
 
+### Deuteros Amiga shuttle duration
+
+The owned kind-one path at $3083a formats the record duration and
+aggregate through $316f8, then stops at $30870. The bounded projection
+admits totals below 100000000 and checks the source font and drawing
+services. Zero duration additionally follows $3518e for the owned
+zero-coordinate state. The verifier compares five original 68000 paths,
+including planar glyph writes and the zero-coordinate scratch state.
+The $30870 RTS returns to $30580 through the $3057c call. The native
+projection checks the caller and stack ownership and stops at $2d4aa
+before the graphics.library VBeamPos call. The vectors at -$180, -$1e
+and -$e4 identify VBeamPos, BltBitMap and WaitBlit respectively. The
+beam poll and blit effects remain unverified. The
+[graphics autodocs](https://www.theflatnet.de/pub/cbm/amiga/amigadev.elowar.com/read/ADCD_2.1/Includes_and_Autodocs_2._guide/node05A6.html)
+and [vector table](https://anadoxin.org/blog/amigaos-stdlib-vector-tables.html)
+identify the services.
+
+### Millennium Amiga sample setup
+
+The bounded second-channel path at $4967a reads the byte through the
+owned A2 pointer, advances its sample cursor, and computes the volume
+and period through $496dc. The channel descriptor is restricted to
+$49b4e. The source verifier checks four 68000 fixtures, including signed
+sample bytes and the busy-channel branch. Custom-chip register writes
+are recorded as Eon-owned effects. DMA enable and the following channel
+dispatch remain separate boundaries.
+
+### Deuteros Atari Teams
+
+The Teams sidebar dispatch opens the source-bound panel at $21814.
+The $197f6 grid and $1a97c hit service distinguish the occupied first
+bay from vacant rows. The live host test opens Teams and returns the
+first assigned team to Production. The original 68000 panel scratch
+hash for the controlled strength-19 fixture is
+`bedc49f86b49abee81bef725d4519a93433c898158baac1c7eb988e9cd0383bc`.
+Other occupied rows and swaps remain unverified.
+The second Production order can follow the first bay return in the
+bounded live fixture. Completion changes status 5 to 4. The independent
+CPU completion check holds strength at 19. Uncontrolled original simulation
+can exhaust the team before the second completion.
+
 ### Deuteros Atari occupied Production and bay assignment
 
 The first completed Training team becomes available at $11dc6. The

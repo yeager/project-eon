@@ -1610,3 +1610,9 @@ msgstr ""
 
 msgid "Cancel"
 msgstr ""
+
+msgid "Bay"
+msgstr ""
+
+msgid "Remove ship's crew"
+msgstr ""

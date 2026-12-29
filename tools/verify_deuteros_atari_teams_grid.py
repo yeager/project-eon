@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Verify the bounded Atari Teams grid hit test using the original 68000 code."""
+
+import argparse
+import hashlib
+
+from unicorn import Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN
+from unicorn.m68k_const import (
+    UC_CPU_M68K_M68000, UC_M68K_REG_A7, UC_M68K_REG_D0, UC_M68K_REG_PC,
+)
+
+from verify_deuteros_atari_vbl_prefix import intro_from_archive
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("disk1")
+    intro = bytes(intro_from_archive(parser.parse_args().disk1))
+    for address, size, digest in (
+        (0x21814, 0x38, "268589cbf6e8dd3e1fdf2b064d832e6a9f5166b6976146f4479c3cbdb33dd773"),
+        (0x197f6, 0x1a, "bfbdaf96e19e0c9e0fa936ffec431f6311392b62190d8a2d6b4a62456d49b353"),
+        (0x1a97c, 0x3e, "c3c04a8f6961bb1898d445010b559bd3820a4357a7f029d6ab6c1d7c383e64ff"),
+    ):
+        start = address - 0xb000
+        assert hashlib.sha256(intro[start:start + size]).hexdigest() == digest
+    cpu = Uc(UC_ARCH_M68K, UC_MODE_BIG_ENDIAN)
+    cpu.ctl_set_cpu_model(UC_CPU_M68K_M68000)
+    cpu.mem_map(0, 0x100000)
+    cpu.mem_write(0xb000, intro)
+
+    def write(address, value, size):
+        cpu.mem_write(address, value.to_bytes(size, "big"))
+
+    def read(address, size):
+        return int.from_bytes(cpu.mem_read(address, size), "big")
+
+    write(0x11d2c, 0x11e0a, 4)
+    for index, entry, flags, expected in (
+        (0, 1, 0x41, 174), (0, 0, 0x41, 129),
+        (1, 2, 0x01, 130), (1, 2, 0x80, 174),
+    ):
+        write(0x11e0a + index * 2, entry, 2)
+        if entry:
+            write(0x117c2 + (entry - 1) * 8, flags, 1)
+        write(0x79ffc, 0x90000, 4)
+        cpu.reg_write(UC_M68K_REG_A7, 0x79ffc)
+        cpu.reg_write(UC_M68K_REG_D0, index)
+        cpu.emu_start(0x1a97c, 0x90000, count=100)
+        assert cpu.reg_read(UC_M68K_REG_PC) == 0x90000
+        assert cpu.reg_read(UC_M68K_REG_D0) & 0xffff == expected
+        assert read(0x1a404, 2) == index + 1
+    print("Atari Teams source grid checks passed")
+
+
+if __name__ == "__main__":
+    main()

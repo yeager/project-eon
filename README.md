@@ -132,7 +132,8 @@ the next mouse release and Time hover. English, French and German
 shuttle selections use their own source streams.
 The shuttle view draws the Crew, Engine status, Cargo, free-space and ETA
 labels through $3083a. The source checks cover all three languages. The
-following duration field remains unverified.
+bounded kind-one duration field follows through $30870. The caller returns
+to $30580 before the VBeamPos/BltBitMap/WaitBlit sequence.
 French and German Earth panels also have source-bound display comparisons.
 The French live path reaches Earth City again through Time. Subsequent
 campaign play remains unverified.

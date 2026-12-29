@@ -1387,3 +1387,9 @@ msgstr "확인"
 
 msgid "Cancel"
 msgstr "취소"
+
+msgid "Bay"
+msgstr "격납고"
+
+msgid "Remove ship's crew"
+msgstr "함선 승무원 제거"

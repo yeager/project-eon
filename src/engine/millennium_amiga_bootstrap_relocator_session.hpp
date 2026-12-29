@@ -155,6 +155,7 @@ enum class MillenniumAmigaBootstrapRelocatorState {
     first_stage_palette_second_dispatch_complete,
     first_stage_palette_positive_command_complete,
     first_stage_palette_pointer_load_complete,
+    first_stage_palette_sample_prefix_complete,
 };
 
 struct MillenniumAmigaBootstrapRelocatorBoundary {
@@ -680,6 +681,7 @@ public:
     [[nodiscard]] MillenniumAmigaPalettePositiveCommand execute_palette_positive_command(
         std::uint8_t command,std::uint8_t offset,std::uint8_t channel_offset);
     [[nodiscard]] MillenniumAmigaPalettePointerLoad execute_palette_pointer_load(std::uint32_t pointer);
+    void complete_palette_sample_prefix();
 
 private:
     MillenniumAmigaBootstrapRelocatorState state_ =

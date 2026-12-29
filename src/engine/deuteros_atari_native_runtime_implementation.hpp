@@ -90,6 +90,8 @@ struct DeuterosAtariNativeRuntime::State {
     std::pair<bool,bool> startup_status_buttons{true,false};
     bool startup_production_wait=false;
     bool startup_training_click_down=false;
+    bool startup_teams_active=false;
+    bool startup_teams_click_down=false;
     AtariStartupSetpaletteService startup_setpalette;
     std::array<std::uint16_t, 16> startup_display_palette{};
     std::vector<AdmittedGameText> menu_tokens;
@@ -239,6 +241,32 @@ bool DeuterosAtariNativeRuntime::advance() {
     if (snapshot_->required_workspace_address) return false;
     const auto now = std::chrono::steady_clock::now();
     if (now < state_->next_tick) return false;
+    const auto publish_teams_labels=[&](bool panel,bool occupied) {
+        const auto teams_label=[](const auto& t) {
+            return t.id.starts_with("deuteros.atari.teams.artisan-")
+                || t.id.starts_with("deuteros.atari.teams.vacant-");
+        };
+        std::erase_if(snapshot_->menu_text,teams_label);
+        std::erase_if(snapshot_->menu_labels,teams_label);
+        if (!panel) return true;
+        if (!state_->menu_machine) return false;
+        const auto selection=state_->menu_machine->selection_25d8;
+        if (selection<1 || selection>3) return false;
+        constexpr const char* artisan[]={"deuteros.atari.teams.artisan-en",
+            "deuteros.atari.teams.artisan-fr","deuteros.atari.teams.artisan-de"};
+        constexpr const char* vacant[]={"deuteros.atari.teams.vacant-en",
+            "deuteros.atari.teams.vacant-fr","deuteros.atari.teams.vacant-de"};
+        for(unsigned row=0;row<4;++row) {
+            const auto id=std::string_view(row==0 && occupied ? artisan[selection-1] : vacant[selection-1]);
+            const auto token=std::find_if(state_->menu_tokens.begin(),state_->menu_tokens.end(),
+                [&](const auto& t){return t.id==id;});
+            if (token==state_->menu_tokens.end()) return false;
+            snapshot_->menu_labels.push_back({token->id,88,60+28*row,64,8});
+            if (std::none_of(snapshot_->menu_text.begin(),snapshot_->menu_text.end(),
+                    [&](const auto& t){return t.id==id;})) snapshot_->menu_text.push_back(*token);
+        }
+        return true;
+    };
     if (state_->post_wait_reload && !state_->menu) {
         if (!state_->menu_machine || snapshot_->presentation_revision == UINT64_MAX) return false;
         auto menu = AtariReloadMenuContinuation::begin(state_->disk, *state_->post_wait_reload, *state_->menu_machine);
@@ -511,6 +539,67 @@ bool DeuterosAtariNativeRuntime::advance() {
         if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary
             && state_->reload_ram && snapshot_->stop_before_address == 0x1722a) {
             auto next=*state_->reload_ram;
+            if (state_->startup_teams_active) {
+                if (!AtariStartupMapToCursorProjection::project_foreground_clock_tick(next)) return false;
+                bool changed=false;
+                if (state_->startup_mouse_position) {
+                    const auto [x,y]=*state_->startup_mouse_position;
+                    if (!AtariStartupSidebarModalProjection::move_teams_cursor(next,x,y)) return false;
+                    const auto action=next.read(0x1a3f6,4);
+                    if (!action || !state_->menu_machine) return false;
+                    const auto selection=state_->menu_machine->selection_25d8;
+                    if (selection<1 || selection>3) return false;
+                    const unsigned code=(*action)[3];
+                    const char* prefix=code==18 ? "deuteros.atari.sidebar.bay-"
+                        : code==174 ? "deuteros.atari.teams.assign-"
+                        : code==129 ? "deuteros.atari.teams.remove-crew-"
+                        : code==13 ? "deuteros.atari.sidebar.production-" : "";
+                    snapshot_->sidebar_text.reset();
+                    if (*prefix) {
+                        const std::string id=std::string(prefix)+(selection==1 ? "en" : selection==2 ? "fr" : "de");
+                        const auto token=std::find_if(state_->menu_tokens.begin(),state_->menu_tokens.end(),
+                            [&](const auto& t){return t.id==id;});
+                        if (token==state_->menu_tokens.end()) return false;
+                        snapshot_->sidebar_text=*token;
+                    }
+                    changed=true;
+                }
+                if (state_->startup_mouse_left) {
+                    const bool left=*state_->startup_mouse_left;
+                    if (!AtariStartupMapToCursorProjection::project_foreground_left_state(next,left)) return false;
+                    if (left && !state_->startup_teams_click_down) {
+                        const auto action=next.read(0x1a3f6,4);
+                        if (!action) return false;
+                        if ((*action)[3]==174) {
+                            if (!AtariStartupSidebarModalProjection::click_first_bay(next)
+                                || !publish_teams_labels(true,false)) return false;
+                            changed=true;
+                        } else if ((*action)[3]==13) {
+                            if (!AtariStartupSidebarModalProjection::dispatch_production(next)
+                                || !publish_teams_labels(false,false)) return false;
+                            state_->startup_teams_active=false;
+                            state_->startup_production_wait=true;
+                            state_->startup_status_buttons={true,false};
+                            snapshot_->stop_before_address=0x1cdb4;
+                            snapshot_->sidebar_text.reset();
+                            changed=true;
+                        }
+                    }
+                    state_->startup_teams_click_down=left;
+                }
+                if (changed) {
+                    const auto screen=next.read(0x71100,32000);
+                    if (!screen || snapshot_->presentation_revision==UINT64_MAX) return false;
+                    auto frame=decode_atari_st_colour_frame(AtariStColourMode::low,*screen,
+                        state_->startup_display_palette);
+                    if (!frame) return false;
+                    snapshot_->frame=std::move(*frame); ++snapshot_->presentation_revision;
+                }
+                state_->startup_mouse_left.reset(); state_->startup_mouse_position.reset();
+                state_->reload_ram=std::move(next);
+                state_->next_tick=now+std::chrono::milliseconds(20);
+                return true;
+            }
             if (state_->startup_mouse_left
                 && !AtariStartupMapToCursorProjection::project_foreground_left_state(next,*state_->startup_mouse_left))
                 return false;
@@ -524,6 +613,31 @@ bool DeuterosAtariNativeRuntime::advance() {
                 const auto panel=next.read(0x1a416,4);
                 const bool training_panel=panel && (*panel)[0]==0 && (*panel)[1]==1
                     && (*panel)[2]==0x97 && (*panel)[3]==0x1a;
+                if (action && (*action)[3]==18) {
+                    const auto bay_count=next.read(0x11e0a,2);
+                    if (!bay_count) return false;
+                    if (!AtariStartupSidebarModalProjection::open_teams(next)
+                        || snapshot_->presentation_revision==UINT64_MAX
+                        || !publish_teams_labels(true,(*bay_count)[0] || (*bay_count)[1])) return false;
+                    const auto production_label=[](const auto& t) {
+                        return t.id.starts_with("deuteros.atari.production.apprentice-")
+                            || t.id.starts_with("deuteros.atari.production.none-");
+                    };
+                    std::erase_if(snapshot_->menu_text,production_label);
+                    std::erase_if(snapshot_->menu_labels,production_label);
+                    const auto screen=next.read(0x71100,32000);
+                    if (!screen) return false;
+                    auto frame=decode_atari_st_colour_frame(AtariStColourMode::low,*screen,
+                        state_->startup_display_palette);
+                    if (!frame) return false;
+                    snapshot_->frame=std::move(*frame); ++snapshot_->presentation_revision;
+                    snapshot_->sidebar_text.reset();
+                    state_->startup_teams_active=true; state_->startup_teams_click_down=true;
+                    state_->startup_mouse_position.reset(); state_->startup_mouse_left.reset();
+                    state_->reload_ram=std::move(next);
+                    state_->next_tick=now+std::chrono::milliseconds(20);
+                    return true;
+                }
                 if (action && (*action)[3]==15) {
                     if (!AtariStartupSidebarModalProjection::open_training(next)
                         || !AtariStartupMapToCursorProjection::project_foreground_left_state(next,false)
@@ -624,7 +738,7 @@ bool DeuterosAtariNativeRuntime::advance() {
                 && !AtariStartupMapToCursorProjection::project_foreground_repeat_services(next)) return false;
             const auto action=next.read(0x1a3f6,4);
             if (!action) return false;
-            const bool sidebar_active=(*action)[3]==26 || (*action)[3]==13 || (*action)[3]==15
+            const bool sidebar_active=(*action)[3]==26 || (*action)[3]==13 || (*action)[3]==15 || (*action)[3]==18
                 || (*action)[3]==44 || (*action)[3]==173 || (*action)[3]==82;
             std::optional<AdmittedGameText> sidebar;
             if (sidebar_active) {
@@ -637,7 +751,8 @@ bool DeuterosAtariNativeRuntime::advance() {
                         : (*action)[3]==44 ? "deuteros.atari.training.recruit-"
                         : (*action)[3]==173 ? "deuteros.atari.sidebar.send-team-to-bay-"
                         : (*action)[3]==82 ? "deuteros.atari.sidebar.resource-mining-rig-"
-                        : (*action)[3]==13 ? "deuteros.atari.sidebar.production-" : "deuteros.atari.sidebar.advance-time-")
+                        : (*action)[3]==13 ? "deuteros.atari.sidebar.production-"
+                        : (*action)[3]==18 ? "deuteros.atari.sidebar.bay-" : "deuteros.atari.sidebar.advance-time-")
                         && t.source_language==language; });
                 if (token==state_->menu_tokens.end()) return false;
                 sidebar=*token;
@@ -1430,6 +1545,12 @@ bool DeuterosAtariNativeRuntime::observe_mouse_position(std::uint16_t x,std::uin
     if (!state_ || !snapshot_ || snapshot_->menu_phase!=DeuterosAtariMenuPhase::source_boundary
         || (x&1U)) return false;
     const auto pc=snapshot_->stop_before_address;
+    if (state_->startup_teams_active) {
+        if (x>638 || y<7 || y>191 || (x<82 && !(x<33 && ((y>=88 && y<104) || (y>=152 && y<160)))))
+            return false;
+        state_->startup_mouse_position=std::pair{x,y};
+        return true;
+    }
     if (state_->startup_production_wait) {
         if (!AtariStartupMapToCursorProjection::foreground_position_supported(x,y)) return false;
         state_->startup_mouse_position=std::pair{x,y};

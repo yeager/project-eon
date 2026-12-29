@@ -20,7 +20,7 @@ language but must never be silently substituted.
 | Millennium 2.2 | Amiga / English | Corrected original ADF transfers and the first-stage entry are hash-identified | The bounded relocator models local bootstrap, graphics initialization, interrupt control, viewport setup and an Eon-owned interrupt registration. The caller proceeds from `$419b4` through the verified sixth graphics row | The first-stage planar writes are verified in owned memory. No complete original frame is claimed | Subsequent display behaviour, input and game loop remain unverified |
 | Millennium 2.2 | Atari ST / English | FAT12 Equinox disk, PRG, config chain and named auxiliary literals are validated | The bounded bootstrap follows 28 traced branches, the reset-vector copy, LEA and MOVEA through $2accc | The decoded 320×200 frame and seven source-bound palette passes are presented from owned memory. Palette timing uses an Eon host policy | Further self-modifying execution, original VBL execution and interactive gameplay remain unverified |
 | Deuteros | Amiga / English | Clean system/data ADFs, load ranges, bundles, VM records, bitmaps and initial audio descriptors are validated | Starts the recovered opening VM. The Eon-owned title route accepts a host language choice and loads from separately identified disks. The bounded Research turn draws its status, scans the 16 project bars and dispatches the selected descriptor. The zero-selection automatic return reaches the button caller on the immediate shared-service path. These are Eon service policies without a captured original execution | Opening pixels, RGB4 palette and initial PCM are sourced from original ADF data. Prompt and Research glyphs use source-bound pixels and localized presentation keys | The complete interactive gameplay loop, audio and saves remain incomplete |
-| Deuteros | Atari ST / English | Protected/raw disk geometry and recovered boot stages are hash-identified | The host reads the source-selected physical tracks, follows the right-button release through 7000 animation steps, and admits Training, the first Production order, its completion and transfer to the bay | Source-bound palette, sprite, raster, Production and completion sound projections are checked against independent CPU execution | Further orders, inventory effects and subsequent gameplay remain incomplete |
+| Deuteros | Atari ST / English | Protected/raw disk geometry and recovered boot stages are hash-identified | The host reads the source-selected physical tracks, follows the right-button release through 7000 animation steps, and admits Training, Production, bay transfer and return through Teams. A bounded live fixture completes a second order | Source-bound palette, sprite, raster, Production and completion sound projections are checked against independent CPU execution. The second completion CPU fixture holds team strength at 19 | Other occupied bays, swaps, unrestricted team simulation and subsequent gameplay remain incomplete |
 
 ## What “all supported platforms” guarantees
 
@@ -169,8 +169,10 @@ shuttle input and SpaceDock assembly remain unverified.
 
 The shuttle path draws Crew, Engine status, Cargo, free-space and ETA
 labels through the bounded $3083a checkpoint. The French and German
-source streams have separate 68000 checks. The following duration field
-and subsequent shuttle actions remain separate boundaries.
+source streams have separate 68000 checks. The bounded kind-one duration
+field follows through $30870. The caller returns to $30580 and stops
+before the VBeamPos/BltBitMap/WaitBlit sequence at $2d4aa. Subsequent
+shuttle actions remain unverified.
 The live title VBL path admits a source-bound clock prefix and its mode
 dispatch when its prerequisites hold. The mode-15 countdown can advance
 to the next service boundary. Full time advancement and subsequent

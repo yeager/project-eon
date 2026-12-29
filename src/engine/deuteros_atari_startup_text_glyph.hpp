@@ -50,16 +50,20 @@ public:
             || !matches(0x17ba0,0x92,"ce7b8130094465d86ac10f22355218b4d178434a71b77390b4ad9b3ab8bfc590")
             || !matches(0x173d6,0x300,"97c9f0ceaa5f01ee3fe922f3ab3e628b791600f1338f9da8e1d45fb99b8d6297")
             || !matches(0x17854,0x80,"b1b2d86ced14101641fe6e59b422bb7ac4ba44306a15c9e33b4397334dd349ee")
-            || ram[0x178f4] || ram[0x178f6] || longword(0x17904)!=0x173d6
+            || ram[0x178f4] || ram[0x178f6]>1 || longword(0x17904)!=0x173d6
             || longword(0x17908)!=1) return std::nullopt;
         const auto screen=longword(0x16e40), fg=longword(0x178d4);
         const auto bg=longword(0x178d8), cursor=longword(0x178dc);
         const auto color=[](std::uint32_t p) {
             return p>=0x17854 && p<0x178d4 && (p-0x17854)%8==0;
         };
-        if (!color(fg) || !color(bg) || screen>ram.size() || 32000>ram.size()-screen
-            || cursor<screen || cursor-screen>=32000
-            || cursor-screen+7*160+6>=32000) return std::nullopt;
+        const auto target=ram[0x178f6] ? 0x69400U : screen;
+        const unsigned stride=ram[0x178f6] ? 224U : 160U;
+        if (ram[0x178f6] && (!has(0x178fc,4) || longword(0x178fc)!=stride))
+            return std::nullopt;
+        if (!color(fg) || !color(bg) || target>ram.size() || 32000>ram.size()-target
+            || cursor<target || cursor-target>=32000
+            || cursor-target+7*stride+6>=32000) return std::nullopt;
         AtariStartupTextGlyphReceipt result{};
         const auto glyph=0x173d6U+(character-0x20U)*8U;
         unsigned n=0;
@@ -67,7 +71,7 @@ public:
             const auto mask=ram[glyph+row];
             for(unsigned plane=0;plane<4;++plane) {
                 const auto f=ram[fg+plane*2+1], b=ram[bg+plane*2+1];
-                result.writes[n++]={cursor+row*160+plane*2,
+                result.writes[n++]={cursor+row*stride+plane*2,
                     static_cast<std::uint8_t>((f&mask)|(b&~mask))};
             }
         }

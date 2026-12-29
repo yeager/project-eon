@@ -21,6 +21,8 @@ struct DeuterosShuttleFuelEon {
     std::string_view cargo_key, free_key;
     std::uint32_t eta_position = 0, eta_source_offset = 0;
     std::string_view eta_key;
+    std::uint32_t duration_position = 0;
+    std::array<char, 11> duration_glyphs{};
 };
 
 [[nodiscard]] inline bool deuteros_shuttle_fuel_admitted_language(std::uint32_t language) {
