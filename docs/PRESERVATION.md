@@ -23274,5 +23274,17 @@ projection checks the action caller and the intervening code. Subsequent
 mode dispatch selects $20b60 for mode 2. The bounded CPU probe checks
 the unchanged-cache return to $223e4 and the changed-cache entry at
 $20ae2, including detail $13. For the admitted Earth value, the host
-projects the $ac prefix and Earth label and stops at $20b18. The detail
-stream and subsequent input remain unverified.
+projects the $ac prefix and Earth label. The $20b18 and $20af2
+continuation emits the indexed space and Shuttle label, returning to
+$223e4. The bounded CPU probe in
+`tools/verify_deuteros_amiga_shuttle_return_label.py` compares the
+display and cursor for both streams.
+
+The $223e4 input call returns to $223ea, which jumps to $2022a.
+That service returns to the enclosing $222c0 caller, not to $223aa.
+The $40574 call site returns to $4057a. The $223e4 span of 12 bytes has
+SHA-256 `c8b99dfd1d04570bd8663862e87a1050b339b813081f720556d4437c4bfaca4c`.
+The bounded CPU probe in
+`tools/verify_deuteros_amiga_shuttle_input_return.py` checks held and
+released button words, the sprite-already-active path and the stack return
+to $4057a. The runtime has not yet projected this outer return.

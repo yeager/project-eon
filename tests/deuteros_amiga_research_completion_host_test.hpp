@@ -774,6 +774,31 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                 || byte_at(*mode_memory,0x1be8b)!=byte_at(*mode_memory,0x19d48)
                 || byte_at(*mode_memory,0x1be8f)!=0x13)
                 throw std::runtime_error("Shuttle mode cache or return differs");
+            const auto long_at=[&](unsigned at) {
+                unsigned value=0;
+                for(unsigned i=0;i<4;++i) value=(value<<8U)|byte_at(*mode_memory,at+i);
+                return value;
+            };
+            const auto end=long_at(0x1f974);
+            unsigned old_value=0, old_detail=0;
+            for(unsigned i=0;i<4;++i) {
+                old_value=(old_value<<8U)|byte_at(*memory,0x1be88+i);
+                old_detail=(old_detail<<8U)|byte_at(*memory,0x1be8c+i);
+            }
+            const bool changed=old_value!=(0x80000000U|byte_at(*mode_memory,0x19d48)) || old_detail!=0x13;
+            if (stop!=0x223e4 || (changed && (end<display+9U || end>display+0x1f40U)))
+                throw std::runtime_error("Shuttle mode label did not return");
+            constexpr std::string_view label=" Shuttle ";
+            for(unsigned x=0;changed && x<label.size();++x) for(unsigned y=0;y<8;++y) {
+                const auto glyph=byte_at(*mode_memory,0x1f46eU+(unsigned(label[x])-0x20U)*8U+y);
+                for(unsigned p=0;p<4;++p) {
+                    const auto bg=byte_at(*mode_memory,0x1f8edU+p*2U);
+                    const auto fg=byte_at(*mode_memory,0x1f965U+p*2U);
+                    const auto expected=(bg&~glyph)|(fg&glyph);
+                    if (byte_at(*mode_memory,end-9U+x+y*40U+p*0x1f40U)!=expected)
+                        throw std::runtime_error("Shuttle mode label pixels differ");
+                }
+            }
         }
         return;
     }

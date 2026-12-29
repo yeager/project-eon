@@ -7,6 +7,9 @@ msgstr ""
 msgid "MeH"
 msgstr ""
 
+msgid "Shuttle"
+msgstr ""
+
 msgid "Shuttle Craft"
 msgstr ""
 

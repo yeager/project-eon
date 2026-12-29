@@ -1298,6 +1298,9 @@ msgstr "Shuttle Drive Unit"
 msgid "New Shuttle"
 msgstr "New Shuttle"
 
+msgid "Shuttle"
+msgstr "Shuttle"
+
 msgid "Shuttle Craft"
 msgstr "Shuttle Craft"
 

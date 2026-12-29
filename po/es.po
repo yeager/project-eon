@@ -1298,6 +1298,9 @@ msgstr "Unidad de propulsión del transbordador"
 msgid "New Shuttle"
 msgstr "Nueva lanzadera"
 
+msgid "Shuttle"
+msgstr "Lanzadera"
+
 msgid "Shuttle Craft"
 msgstr "Nave lanzadera"
 

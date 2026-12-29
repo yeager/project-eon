@@ -1328,6 +1328,9 @@ msgstr "셔틀 추진 장치"
 msgid "New Shuttle"
 msgstr "새 셔틀"
 
+msgid "Shuttle"
+msgstr "왕복선"
+
 msgid "Shuttle Craft"
 msgstr "왕복선"
 

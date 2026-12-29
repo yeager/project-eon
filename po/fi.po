@@ -1297,6 +1297,9 @@ msgstr "Avaruussukkulan moottoriyksikkö"
 msgid "New Shuttle"
 msgstr "Uusi sukkula"
 
+msgid "Shuttle"
+msgstr "Sukkula"
+
 msgid "Shuttle Craft"
 msgstr "Sukkula-alus"
 

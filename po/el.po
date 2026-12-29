@@ -1297,6 +1297,9 @@ msgstr "Μονάδα προώθησης διαστημικού λεωφορεί�
 msgid "New Shuttle"
 msgstr "Νέο διαστημικό λεωφορείο"
 
+msgid "Shuttle"
+msgstr "Διαστημικό λεωφορείο"
+
 msgid "Shuttle Craft"
 msgstr "Σκάφος μεταφοράς"
 

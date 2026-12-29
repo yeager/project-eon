@@ -9,6 +9,7 @@
 #include "engine/deuteros_amiga_shuttle_screen_convert_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_descriptor_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_cursor_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_return_label_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_text_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_craft_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_overlay_eon.hpp"
@@ -35530,6 +35531,9 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
                             if (!stream) { result.error="Deuteros shuttle return stream is unowned"; return result; }
                             planet=advance_shuttle_planet_text_eon(dispatch, display, branch, identity+"-planet");
                             if (!planet) { result.error="Deuteros shuttle return planet is unowned"; return result; }
+                            const auto label=advance_shuttle_return_label_eon(branch,display,identity+"-label");
+                            if (!label) { result.error="Deuteros shuttle return label is unowned"; return result; }
+                            planet->stop_before=label->stop_before;
                         }
                         *native_runtime_memory_ = std::move(branch);
                         if (planet) {
@@ -37341,6 +37345,13 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
         if (!color || !localize_shuttle_planet_overlay_eon(*surface, *deuteros_amiga_shuttle_planet_text_,
                 deuteros_amiga_shuttle_planet_generation_, active_runtime_generation_, graphics.display_base,
                 deuteros_amiga_->admitted_game_text(), language, translator, colors[0], *color)
+            || (deuteros_amiga_shuttle_planet_text_->stop_before==0x223e4
+                && !localize_shuttle_planet_overlay_eon(*surface,
+                    {0x223e4,0x13,0x77888,"deuteros.amiga.shuttle-view.shuttle",8,
+                        deuteros_amiga_shuttle_planet_text_->position
+                            +deuteros_amiga_shuttle_planet_text_->glyph_count+1U,8},
+                    deuteros_amiga_shuttle_planet_generation_,active_runtime_generation_,graphics.display_base,
+                    deuteros_amiga_->admitted_game_text(),language,translator,colors[0],*color))
             || (deuteros_amiga_shuttle_craft_rendered_ && !localize_shuttle_craft_overlay_eon(*surface, deuteros_amiga_shuttle_planet_generation_,
                 active_runtime_generation_, deuteros_amiga_->admitted_game_text(), language, translator,
                 colors[0], *color))
@@ -38660,9 +38671,17 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
                     || !copy_rectangle(graphics.display_base + 16U*40U + 20U, 3, 4)))
                 return std::nullopt;
             if (deuteros_amiga_earth_city_click_
-                && deuteros_amiga_earth_city_click_->dispatch.stop_before_address==0x20b18
-                && (!deuteros_amiga_shuttle_planet_text_
-                    || deuteros_amiga_shuttle_planet_text_->position<graphics.display_base+18U
+                && deuteros_amiga_earth_city_click_->dispatch.stop_before_address==0x223e4
+                && deuteros_amiga_shuttle_planet_text_
+                && deuteros_amiga_shuttle_planet_text_->stop_before==0x223e4
+                && !copy_rectangle(deuteros_amiga_shuttle_planet_text_->position
+                    +deuteros_amiga_shuttle_planet_text_->glyph_count+1U,8,8))
+                return std::nullopt;
+            if (deuteros_amiga_earth_city_click_
+                && deuteros_amiga_earth_city_click_->dispatch.stop_before_address==0x223e4
+                && deuteros_amiga_shuttle_planet_text_
+                && deuteros_amiga_shuttle_planet_text_->stop_before==0x223e4
+                && (deuteros_amiga_shuttle_planet_text_->position<graphics.display_base+18U
                     || !copy_rectangle(deuteros_amiga_shuttle_planet_text_->position-18U,18,8)))
                 return std::nullopt;
             if (deuteros_amiga_shuttle_planet_text_

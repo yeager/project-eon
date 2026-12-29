@@ -1336,6 +1336,9 @@ msgstr "Mekik itki birimi"
 msgid "New Shuttle"
 msgstr "Yeni mekik"
 
+msgid "Shuttle"
+msgstr "Mekik"
+
 msgid "Shuttle Craft"
 msgstr "Mekik aracı"
 

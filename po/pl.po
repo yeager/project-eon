@@ -1335,6 +1335,9 @@ msgstr "Jednostka napędowa promu"
 msgid "New Shuttle"
 msgstr "Nowy wahadłowiec"
 
+msgid "Shuttle"
+msgstr "Prom"
+
 msgid "Shuttle Craft"
 msgstr "Prom kosmiczny"
 

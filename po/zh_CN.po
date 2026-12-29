@@ -1328,6 +1328,9 @@ msgstr "穿梭机推进单元"
 msgid "New Shuttle"
 msgstr "新穿梭机"
 
+msgid "Shuttle"
+msgstr "穿梭艇"
+
 msgid "Shuttle Craft"
 msgstr "穿梭艇"
 

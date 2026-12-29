@@ -1298,6 +1298,9 @@ msgstr "Unité de propulsion de navette"
 msgid "New Shuttle"
 msgstr "Nouvelle navette"
 
+msgid "Shuttle"
+msgstr "Navette"
+
 msgid "Shuttle Craft"
 msgstr "Navette spatiale"
 

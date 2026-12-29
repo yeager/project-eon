@@ -1336,6 +1336,9 @@ msgstr "Fremdriftsenhet for skyttelen"
 msgid "New Shuttle"
 msgstr "Ny skyttel"
 
+msgid "Shuttle"
+msgstr "Skyttel"
+
 msgid "Shuttle Craft"
 msgstr "Skyttelfartøy"
 

@@ -1289,6 +1289,9 @@ msgstr "シャトルの推進ユニット"
 msgid "New Shuttle"
 msgstr "新しいシャトル"
 
+msgid "Shuttle"
+msgstr "シャトル"
+
 msgid "Shuttle Craft"
 msgstr "シャトル機"
 

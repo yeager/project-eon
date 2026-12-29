@@ -1337,6 +1337,9 @@ msgstr "Skyttelns drivenhet"
 msgid "New Shuttle"
 msgstr "Ny skyttel"
 
+msgid "Shuttle"
+msgstr "Skyttel"
+
 msgid "Shuttle Craft"
 msgstr "Skyttelfarkost"
 

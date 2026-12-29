@@ -14,12 +14,16 @@ namespace eon {
     std::uint64_t generation, std::uint64_t expected_generation, std::uint32_t display_base,
     std::span<const AdmittedGameText> admitted, std::string_view language, const Translator& translator,
     RgbColor background, std::uint32_t foreground) {
-    if (!generation || generation != expected_generation || text.index != 0
-        || (text.stop_before != 0x20b18 && text.stop_before != 0x30694) || text.source_size != 4 || !text.glyph_count
+    const bool planet=text.index==0 && (text.stop_before==0x20b18 || text.stop_before==0x30694
+        || text.stop_before==0x223e4)
+        && text.source_size==4;
+    const bool shuttle=text.index==0x13 && text.stop_before==0x223e4 && text.source_size==8;
+    if (!generation || generation != expected_generation || (!planet && !shuttle) || !text.glyph_count
         || text.position < display_base) return false;
     const auto token = std::ranges::find(admitted, text.text_key, &AdmittedGameText::id);
     if (token == admitted.end() || token->source_offset != text.source_offset
-        || token->source_size != text.source_size || token->canonical_english != "Earth") return false;
+        || token->source_size != text.source_size
+        || token->canonical_english != (shuttle ? "Shuttle" : "Earth")) return false;
     LocalizedGameText localized;
     try { localized = localize_admitted_game_text(Game::deuteros, Platform::amiga, *token, language, translator); }
     catch (const std::runtime_error&) { return false; }

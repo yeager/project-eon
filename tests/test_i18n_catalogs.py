@@ -208,14 +208,14 @@ class CatalogTests(unittest.TestCase):
     def test_game_text_map_covers_both_original_celestial_tables(self) -> None:
         document = json.loads((ROOT / "docs" / "game-text-map.json").read_text(encoding="utf-8"))
         entries = document["entries"]
-        self.assertEqual(len(entries), 487)
+        self.assertEqual(len(entries), 488)
         probe = next(entry for entry in entries if entry["id"] == "millennium.dos.probe-name-prefix")
         self.assertEqual((probe["source_offset"], probe["original_text"], probe["catalog_msgid"]),
                          (0x8ae7, "PRB", "Probe"))
         training = [entry for entry in entries if entry["id"].startswith("deuteros.atari.training.recruit-")]
         self.assertEqual([(entry["source_language"], entry["original_text"]) for entry in training],
                          [("en", "Recruit"), ("fr", "Recruter"), ("de", "Rekrut")])
-        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 285)
+        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 286)
         contact = next(entry for entry in entries if entry["id"] == "millennium.dos.f5.contact-lost")
         self.assertEqual((contact["source_offset"], contact["source_size"],
                           contact["original_text"], contact["catalog_msgid"]),
@@ -225,9 +225,9 @@ class CatalogTests(unittest.TestCase):
                            entry["catalog_msgid"]) for entry in solar],
                          [(0x65c, 7, "SolaGen", "Solar generator"), (0x687, 3, "Mk4", "Mk4")])
         shuttle = [entry for entry in entries if entry["id"].startswith("deuteros.amiga.shuttle-view.")]
-        self.assertEqual(len(shuttle), 26)
+        self.assertEqual(len(shuttle), 27)
         self.assertEqual({entry["catalog_msgid"] for entry in shuttle},
-                         {"Shuttle Craft", "In Ground Bay", "Earth", "Fuel:", "Crew:",
+                         {"Shuttle Craft", "Shuttle", "In Ground Bay", "Earth", "Fuel:", "Crew:",
                           "Engine is", "Not Installed", "Cargo:", "free", "ETA:"})
         date_labels = [entry for entry in entries if entry["id"].startswith("millennium.dos.home-order.date-")
                        or entry["id"] == "millennium.dos.home-order.eta"]

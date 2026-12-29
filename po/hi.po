@@ -1289,6 +1289,9 @@ msgstr "शटल प्रणोदन इकाई"
 msgid "New Shuttle"
 msgstr "नया शटल"
 
+msgid "Shuttle"
+msgstr "शटल"
+
 msgid "Shuttle Craft"
 msgstr "शटल यान"
 

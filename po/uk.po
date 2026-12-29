@@ -1324,6 +1324,9 @@ msgstr "Двигунний блок шатла"
 msgid "New Shuttle"
 msgstr "Новий шатл"
 
+msgid "Shuttle"
+msgstr "Шатл"
+
 msgid "Shuttle Craft"
 msgstr "Шатл"
 

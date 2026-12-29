@@ -1298,6 +1298,9 @@ msgstr "Shuttle-Antriebseinheit"
 msgid "New Shuttle"
 msgstr "Neues Schiff"
 
+msgid "Shuttle"
+msgstr "Raumfähre"
+
 msgid "Shuttle Craft"
 msgstr "Shuttle-Fähre"
 
