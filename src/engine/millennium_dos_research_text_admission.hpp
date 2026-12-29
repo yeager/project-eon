@@ -103,6 +103,12 @@ admit_millennium_dos_research_text(
                 for (const auto& [start, size] : {std::pair{0x159bU, 12U}, {0x15b2U, 9U},
                          {0x1617U, 8U}, {0x1624U, 8U}, {0x1630U, 9U}})
                     if (start >= *run && start + size <= p) range(operation, start, start + size);
+            } else if ((id == 0x14d || id == 0x14f) && depth == 0) {
+                if (id == 0x14d && 0x1bddU >= *run && 0x1be6U <= p)
+                    range(operation, 0x1bddU, 0x1be6U);
+                if (id == 0x14f)
+                for (const auto& [start, size] : {std::pair{0x1bfcU, 7U}, {0x1c08U, 6U}})
+                    if (start >= *run && start + size <= p) range(operation, start, start + size);
             } else if (id == 0x1a2 && depth == 0) {
                 // The two asterisks are selection markers in the layout.
                 // Only the three visible choice phrases are translated.

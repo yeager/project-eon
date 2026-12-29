@@ -1362,3 +1362,27 @@ msgstr "Усі системи"
 
 msgid "functional."
 msgstr "працюють."
+
+msgid "Course and Velocity"
+msgstr "Курс і швидкість"
+
+msgid "Calculated."
+msgstr "Розраховано."
+
+msgid "Target"
+msgstr "Ціль"
+
+msgid "Years"
+msgstr "Роки"
+
+msgid "Days"
+msgstr "Дні"
+
+msgid "Hours"
+msgstr "Години"
+
+msgid "Confirm"
+msgstr "Підтвердити"
+
+msgid "Cancel"
+msgstr "Скасувати"

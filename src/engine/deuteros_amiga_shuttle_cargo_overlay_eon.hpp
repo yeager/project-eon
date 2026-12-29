@@ -9,7 +9,7 @@ namespace eon {
     std::uint64_t generation, std::uint64_t expected_generation, std::uint32_t display_base,
     std::span<const AdmittedGameText> admitted, std::string_view language, const Translator& translator,
     RgbColor background, std::uint32_t cargo_color, std::uint32_t free_color) {
-    if (!generation || generation != expected_generation || label.stop_before != 0x307fa
+    if (!generation || generation != expected_generation || (label.stop_before != 0x307fa && label.stop_before != 0x3083a)
         || label.cargo_position != display_base + 0x150U || label.free_position != display_base + 0x290U)
         return false;
     auto next = surface;

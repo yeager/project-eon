@@ -19,6 +19,7 @@
 #include "engine/deuteros_amiga_shuttle_fuel_value_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_engine_status_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_cargo_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_eta_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_crew_value_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_name_eon.hpp"
 
@@ -226,6 +227,15 @@ struct DeuterosAmigaShuttleSelectionEon {
                         out.fuel_text->free_source_offset = french ? 0x13acfU : german ? 0x1634aU : 0x77b0cU;
                         out.fuel_text->free_source_size = french ? 5U : 4U;
                         out.fuel_text->stop_before = stop = 0x307fa;
+                        if (!advance_deuteros_shuttle_eta_eon(next, address, *out.fuel_text,
+                                "deuteros-shuttle-eta-" + std::to_string(button.generation)
+                                    + "-" + std::to_string(button.host_event_count)))
+                            return fail("Deuteros shuttle ETA is not owned");
+                        out.fuel_text->eta_position = display + 22U*160U + 16U;
+                        out.fuel_text->eta_key = french ? "deuteros.amiga.shuttle-view.eta-french"
+                            : german ? "deuteros.amiga.shuttle-view.eta-german" : "deuteros.amiga.shuttle-view.eta";
+                        out.fuel_text->eta_source_offset = french ? 0x14803U : german ? 0x170d2U : 0x78779U;
+                        out.fuel_text->stop_before = stop = 0x3083a;
                     }
                 }
                 out.planet_text = planet;

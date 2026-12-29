@@ -1324,3 +1324,27 @@ msgstr "すべてのシステムが"
 
 msgid "functional."
 msgstr "正常に動作しています。"
+
+msgid "Course and Velocity"
+msgstr "進路と速度"
+
+msgid "Calculated."
+msgstr "計算済み。"
+
+msgid "Target"
+msgstr "目標"
+
+msgid "Years"
+msgstr "年"
+
+msgid "Days"
+msgstr "日"
+
+msgid "Hours"
+msgstr "時間"
+
+msgid "Confirm"
+msgstr "確認"
+
+msgid "Cancel"
+msgstr "取消"

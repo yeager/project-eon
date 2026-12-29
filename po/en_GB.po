@@ -1336,3 +1336,27 @@ msgstr "All systems are"
 
 msgid "functional."
 msgstr "functional."
+
+msgid "Course and Velocity"
+msgstr "Course and Velocity"
+
+msgid "Calculated."
+msgstr "Calculated."
+
+msgid "Target"
+msgstr "Target"
+
+msgid "Years"
+msgstr "Years"
+
+msgid "Days"
+msgstr "Days"
+
+msgid "Hours"
+msgstr "Hours"
+
+msgid "Confirm"
+msgstr "Confirm"
+
+msgid "Cancel"
+msgstr "Cancel"

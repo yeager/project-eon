@@ -602,7 +602,8 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         send(Kind::mouse_button_down, 24, 128);
         const auto selected = heap_deuteros_amiga_checkpoint(host);
         if (!selected || !selected->native_earth_city_click
-            || (selected->native_earth_city_click->dispatch.stop_before_address != 0x307fa
+            || (selected->native_earth_city_click->dispatch.stop_before_address != 0x3083a
+                && selected->native_earth_city_click->dispatch.stop_before_address != 0x307fa
                 && selected->native_earth_city_click->dispatch.stop_before_address != 0x30720
                 && selected->native_earth_city_click->dispatch.stop_before_address != 0x306ee
                 && selected->native_earth_city_click->dispatch.stop_before_address != 0x306be
@@ -633,7 +634,8 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
             throw std::runtime_error("Deuteros shuttle Earth localization is unavailable");
         // The new shuttle's owned fuel byte is zero. Its numeric field
         // begins immediately after the source stream's second position.
-        if (selected->native_earth_city_click->dispatch.stop_before_address == 0x30720
+        if (selected->native_earth_city_click->dispatch.stop_before_address == 0x3083a
+            || selected->native_earth_city_click->dispatch.stop_before_address == 0x30720
             || selected->native_earth_city_click->dispatch.stop_before_address == 0x307fa) {
             const auto fuel = word_at(0x1a37c) >> 8U;
             if (fuel != 0 || word_at(0x1f96c) != 0x0001 || word_at(0x1f96e) != 0xf95c)
@@ -674,6 +676,18 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
                         throw std::runtime_error("Deuteros shuttle crew is not published");
                 }
             const unsigned lang = word_at(0x1c5da);
+            if (selected->native_earth_city_click->dispatch.stop_before_address == 0x3083a) {
+                if (word_at(0x1f96c) != 1 || word_at(0x1f96e) != 0xf904)
+                    throw std::runtime_error("Deuteros shuttle ETA color is not owned");
+                for (unsigned x=0;x<4;++x) for (unsigned y=0;y<8;++y) for (unsigned bit=0;bit<8;++bit) {
+                    unsigned index=0;
+                    for (unsigned plane=0;plane<4;++plane)
+                        index |= ((byte_at(display+22U*160U+16U+x+y*40U+plane*0x1f40U) >> (7U-bit)) & 1U) << plane;
+                    const auto pixel=(22U*8U+y)*320U+16U+x*8U+bit;
+                    if (!localized->valid_pixels[pixel] || localized->color_indices[pixel] != index)
+                        throw std::runtime_error("Deuteros shuttle ETA is not published");
+                }
+            }
             for (auto [row, width] : {std::pair{19U, lang == 0xd0c ? 12U : lang == 0xd22 ? 11U : 10U},
                                      {21U, lang == 0xd0c ? 12U : lang == 0xd22 ? 14U : 13U}})
                 for (unsigned x=0;x<width;++x) for (unsigned y=0;y<8;++y) for (unsigned bit=0;bit<8;++bit) {

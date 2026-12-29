@@ -1586,3 +1586,27 @@ msgstr ""
 
 msgid "functional."
 msgstr ""
+
+msgid "Course and Velocity"
+msgstr ""
+
+msgid "Calculated."
+msgstr ""
+
+msgid "Target"
+msgstr ""
+
+msgid "Years"
+msgstr ""
+
+msgid "Days"
+msgstr ""
+
+msgid "Hours"
+msgstr ""
+
+msgid "Confirm"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""

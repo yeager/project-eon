@@ -1363,3 +1363,27 @@ msgstr "所有系统"
 
 msgid "functional."
 msgstr "运行正常。"
+
+msgid "Course and Velocity"
+msgstr "航向和速度"
+
+msgid "Calculated."
+msgstr "已计算。"
+
+msgid "Target"
+msgstr "目标"
+
+msgid "Years"
+msgstr "年"
+
+msgid "Days"
+msgstr "天"
+
+msgid "Hours"
+msgstr "小时"
+
+msgid "Confirm"
+msgstr "确认"
+
+msgid "Cancel"
+msgstr "取消"

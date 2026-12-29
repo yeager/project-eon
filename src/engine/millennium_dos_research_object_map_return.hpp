@@ -137,8 +137,9 @@ finish_millennium_dos_research_object_map_return(std::span<const std::uint8_t> g
         || byte(0x75a9) != 0 || byte(0x75aa) != 0 || byte(0x75ab) != 0 || byte(0x07d8) != 1)
         return std::nullopt;
     auto next = prior;
-    next.map_navigation = false; next.f4_draw = {};
-    next.next_instruction = 0xd3d8; next.next_target = 0x7bcb;
+    next.target_list_active = true; next.f4_draw = {};
+    next.next_instruction = 0x760f; next.next_target = 0xb06b;
+    next.ax = 0xb06b;
     return next;
 }
 

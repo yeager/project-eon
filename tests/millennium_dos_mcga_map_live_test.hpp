@@ -737,7 +737,58 @@ static void check_millennium_dos_mcga_map_live(
                                                             && cp->post_gx_sequence->next_target==0x7610;
                                                     }
                                                     if(!input_ready) throw std::runtime_error("MCGA annotation did not reach map input");
-                                                    std::fprintf(stderr,"Map input reached\n");
+                                                    if(std::getenv("EON_TEST_MCGA_TARGET_PREVIEW")) {
+                                                        refresh();
+                                                        const auto first=word(0x75a6);
+                                                        if(first!=0xadb5 || bytes[0x75a8]!=3 || word(*first+6)!=0xb01b)
+                                                            throw std::runtime_error("Generated command map lacks research callback");
+                                                        std::optional<MillenniumDosMouseState> point;
+                                                        for(unsigned y=8;y<188 && !point;++y) for(unsigned x=0;x<80 && !point;++x) {
+                                                            if(x*4U<word(0x07e2).value_or(0) || x*4U>word(0x07e4).value_or(0xffff)
+                                                                || y<word(0x07e6).value_or(0) || y>word(0x07e8).value_or(0xffff)) continue;
+                                                            const auto hit=std::ranges::find_if(rects,[&](auto r){return contains(r,x,y);});
+                                                            if(hit!=rects.end() && *hit==*first)
+                                                                point=MillenniumDosMouseState{static_cast<std::uint16_t>(x*8U),static_cast<std::uint16_t>(y),0};
+                                                        }
+                                                        if(!point) throw std::runtime_error("Research command rectangle unavailable");
+                                                        hover(*point,bytes[*first+4].value());
+                                                        point->buttons=1; runtime.set_millennium_dos_mouse_state(*point);
+                                                        bool list=false; unsigned ip=0,target=0;
+                                                        for(unsigned i=0;i<8192 && !list;++i) {
+                                                            drive();
+                                                            const auto cp=runtime.millennium_dos_native_process_checkpoint();
+                                                            if(!cp || !cp->post_gx_sequence) continue;
+                                                            const auto& q=*cp->post_gx_sequence;
+                                                            ip=q.next_instruction; target=q.next_target;
+                                                            if(ip==0x76e8 && target==0xb01b) {
+                                                                point->buttons=0; runtime.set_millennium_dos_mouse_state(*point);
+                                                            }
+                                                            list=ip==0x760f && target==0xb06b;
+                                                        }
+                                                        if(!list) throw std::runtime_error("Target list stopped ip="+std::to_string(ip)+" target="+std::to_string(target));
+                                                        refresh();
+                                                        if(!word(0x972e).value_or(0)) throw std::runtime_error("Target list empty");
+                                                        auto click=*point; click.buttons=0; click.x=64; click.y=64;
+                                                        runtime.set_millennium_dos_mouse_state(click);
+                                                        bool hovered_target=false;
+                                                        for(unsigned i=0;i<4096 && !hovered_target;++i) {
+                                                            drive(); refresh();
+                                                            hovered_target=word(0x9726).value_or(0)!=0;
+                                                        }
+                                                        if(!hovered_target) throw std::runtime_error("Target row not selected");
+                                                        click.buttons=1; runtime.set_millennium_dos_mouse_state(click);
+                                                        bool preview=false;
+                                                        for(unsigned i=0;i<8192 && !preview;++i) {
+                                                            drive();
+                                                            const auto cp=runtime.millennium_dos_native_process_checkpoint();
+                                                            if(!cp || !cp->post_gx_sequence) continue;
+                                                            ip=cp->post_gx_sequence->next_instruction; target=cp->post_gx_sequence->next_target;
+                                                            preview=ip==0xb86e;
+                                                            if(ip==0xb075) {click.buttons=0; runtime.set_millennium_dos_mouse_state(click);}
+                                                        }
+                                                        if(!preview) throw std::runtime_error("Target preview stopped ip="+std::to_string(ip)+" target="+std::to_string(target));
+                                                        return;
+                                                    }
                                                     if(std::getenv("EON_TEST_MCGA_HOME_LIVE")) {
                                                         refresh();
                                                         const auto pool=word(0x114), object=word(0xda2a);

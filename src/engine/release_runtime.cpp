@@ -10,6 +10,7 @@
 #include "engine/deuteros_amiga_shuttle_crew_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_engine_status_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_cargo_overlay_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_eta_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_ground_overlay_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_display_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_return_eon.hpp"
@@ -20,6 +21,10 @@
 #include "engine/deuteros_amiga_research_named_descriptor_status_eon.hpp"
 #include "engine/deuteros_amiga_completed_restart_eon.hpp"
 #include "engine/millennium_dos_research_object_entry.hpp"
+#include "engine/millennium_dos_live_target_selection.hpp"
+#include "engine/millennium_dos_target_preview_rectangle.hpp"
+#include "engine/millennium_dos_target_preview_mcga.hpp"
+#include "engine/millennium_dos_target_preview_render.hpp"
 #include "engine/millennium_amiga_palette_interrupt_display_prefix.hpp"
 #include "engine/millennium_dos_selector_three_animation.hpp"
 #include "engine/millennium_dos_selector_three_clock.hpp"
@@ -16009,6 +16014,32 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             const auto tb = active_media_->borrow(text.mode_file_sha256);
                             const auto vb = active_media_->borrow("ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                            if (video.driver_kind == MillenniumDosVideoDriverKind::mcga && sequence.cx == 0xb01b) {
+                                const auto mvb = active_media_->borrow("bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228");
+                                if (!game || !tb || !mvb || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
+                                    || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment) {
+                                    result.error = "MCGA research object lacks admitted drivers"; return result;
+                                }
+                                auto memory = *native_runtime_memory_;
+                                auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
+                                const auto colour = step_millennium_dos_mcga_analysis_text(*game, *tb, memory,
+                                    vga.checkpoint(), sequence.game_segment, text.mode_file_int93_handler_segment, 4, 0);
+                                if (!colour.accepted) { result.error = colour.error; return result; }
+                                auto applied = memory.apply(colour.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                const auto draw = draw_millennium_dos_mcga_file_panel_rectangle(
+                                    *game, memory, vga.checkpoint(), sequence, *mvb, video.load_segment);
+                                if (!draw.accepted) { result.error = "MCGA research object rectangle is detached"; return result; }
+                                applied = memory.apply(draw.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                auto next = sequence;
+                                next.next_instruction = 0xb060; next.next_target = 0x9dd5;
+                                try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                                catch (const std::exception& e) { result.error = e.what(); return result; }
+                                *native_runtime_memory_ = std::move(memory);
+                                *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
+                                result.boundary_reached = true; return result;
+                            }
                             if (video.driver_kind == MillenniumDosVideoDriverKind::mcga) {
                                 const auto mvb = active_media_->borrow("bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228");
                                 if (!game || !tb || !mvb || !text.mode_file_int93_vector_installed_by_eon
@@ -16912,6 +16943,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 const auto finish = finish_millennium_dos_research_object_map_return(*game, sequence, memory);
                                 if (!finish) { result.error = "Research map cursor return is detached"; return result; }
                                 next = *finish;
+                                next.target_list_active = true;
                             } else {
                                 const auto step = sequence.next_instruction == 0x75f3
                                     ? begin_millennium_dos_research_object_map_return(*game, sequence, memory)
@@ -16928,6 +16960,271 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             catch (const std::exception& e) { result.error = e.what(); return result; }
                             *native_runtime_memory_ = std::move(memory);
                             result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->target_list_active
+                            && process->post_gx_sequence->next_instruction == 0x760f
+                            && process->post_gx_sequence->next_target == 0xb06b) {
+                            if (!native_runtime_memory_ || !active_media_ || !millennium_dos_mouse_state_) {
+                                result.boundary_reached = true; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Target list lacks admitted game"; return result; }
+                            const auto& prior = *process->post_gx_sequence;
+                            auto memory = *native_runtime_memory_;
+                            auto next = prior;
+                            const auto cs = prior.game_segment;
+                            const auto byte = [&](unsigned at) { return memory.read_dos_owned_byte(cs, static_cast<std::uint16_t>(at)); };
+                            const auto put = [&](NativeRuntimeEffectBatch& effects, unsigned at,
+                                                 MemoryTransferElementWidth width, std::uint16_t value) {
+                                effects.effects.push_back({effects.effects.size()+1U,
+                                    {NativeRuntimeAddressSpace::dos_segmented,cs,at},width,
+                                    NativeRuntimeByteOrder::little_endian,value});
+                            };
+                            if (byte(0x07f9) != 0 || byte(0x07d9) != 1
+                                || millennium_dos_mouse_state_->buttons > 3) {
+                                result.boundary_reached = true; return result;
+                            }
+                            NativeRuntimeEffectBatch effects{"target-list-input-"+std::to_string(memory.revision()),true,{}};
+                            const auto mouse=*millennium_dos_mouse_state_;
+                            const auto clamp_word = [&](unsigned a, unsigned b, unsigned value) -> std::optional<std::uint16_t> {
+                                const auto al=byte(a),ah=byte(a+1),bl=byte(b),bh=byte(b+1);
+                                if (!al||!ah||!bl||!bh) return std::nullopt;
+                                const unsigned lo=*al|(*ah<<8U),hi=*bl|(*bh<<8U);
+                                if (lo>hi) return std::nullopt;
+                                return static_cast<std::uint16_t>(std::clamp(value,lo,hi));
+                            };
+                            const auto x=clamp_word(0x07e2,0x07e4,mouse.x), y=clamp_word(0x07e6,0x07e8,mouse.y);
+                            if (!x || !y) { result.error="Target list lacks input bounds"; return result; }
+                            put(effects,0x07de,MemoryTransferElementWidth::word,*x);
+                            put(effects,0x07e0,MemoryTransferElementWidth::word,*y);
+                            put(effects,0x07da,MemoryTransferElementWidth::word,*x);
+                            put(effects,0x07dc,MemoryTransferElementWidth::word,*y);
+                            if (!memory.apply(effects).accepted) { result.error="Target list input is unowned"; return result; }
+                            if (mouse.buttons & 1U) {
+                                next.next_instruction=0xb075; next.next_target=0x9ebc; next.cx=0xb06b;
+                            } else {
+                                const auto nav=navigate_millennium_dos_target_list(*game,memory,cs);
+                                if (!nav.accepted) { result.error=nav.error; return result; }
+                                if (!memory.apply(nav.effects).accepted) { result.error="Target selection is unowned"; return result; }
+                                if (nav.draw_clear) {
+                                    // The $a134 clear and optional row graphics use the shared stream.
+                                    const auto bank_lo=byte(0x116),bank_hi=byte(0x117);
+                                    if (!bank_lo || !bank_hi) { result.error="Target list lacks graphics bank"; return result; }
+                                    const auto bank=static_cast<std::uint16_t>(*bank_lo|(*bank_hi<<8U));
+                                    const auto lo=memory.read_dos_owned_byte(bank,0x5e),hi=memory.read_dos_owned_byte(bank,0x5f);
+                                    if (!lo||!hi) { result.error="Target list lacks clear stream"; return result; }
+                                    next.f4_navigation_active=true;
+                                    next.f4_navigation_draw={cs,nav.selected,nav.draw_record,0x0666,0x2f,0xa13b};
+                                    next.helper_segment=bank; next.helper_offset=static_cast<std::uint16_t>(*lo|(*hi<<8U));
+                                    next.ax=0x2f; next.remaining=1; next.next_instruction=0x067b; next.next_target=0x05f7;
+                                    NativeRuntimeEffectBatch clear{"target-list-clear-"+std::to_string(memory.revision()),true,{}};
+                                    put(clear,0x05c8,MemoryTransferElementWidth::byte,0);
+                                    if (!memory.apply(clear).accepted) { result.error="Target list clear is unowned"; return result; }
+                                }
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                            catch (const std::exception& e) { result.error=e.what(); return result; }
+                            *native_runtime_memory_=std::move(memory);
+                            result.boundary_reached=true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->target_list_active
+                            && process->post_gx_sequence->next_instruction == 0xb0bc
+                            && process->post_gx_sequence->next_target == 0xb7bc) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Target preview lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Target preview lacks admitted game"; return result; }
+                            const auto step = begin_millennium_dos_target_preview_rectangle(
+                                *game, *process->post_gx_sequence, *native_runtime_memory_);
+                            if (!step.accepted) { result.error = step.error; return result; }
+                            auto memory = *native_runtime_memory_;
+                            if (!memory.apply(step.effects).accepted) { result.error = "Target preview is unowned"; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->target_list_active
+                            && process->post_gx_sequence->next_instruction == 0xb7c7
+                            && process->post_gx_sequence->next_target == 0x4d36) {
+                            if (!native_runtime_memory_ || !active_media_ || !process->startup_allocations_eon_checkpoint
+                                || !millennium_dos_video_driver_eon_compatibility_
+                                || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                result.error = "Target rectangle lacks owned services"; return result;
+                            }
+                            const auto& sequence = *process->post_gx_sequence;
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto tb = active_media_->borrow(text.mode_file_sha256);
+                            const bool mcga = video.driver_kind == MillenniumDosVideoDriverKind::mcga;
+                            const auto vb = active_media_->borrow(mcga
+                                ? "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228"
+                                : "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                            if (!game || !tb || !vb || !text.mode_file_int93_vector_installed_by_eon
+                                || (!mcga && video.driver_kind != MillenniumDosVideoDriverKind::ega640)
+                                || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
+                                || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment) {
+                                result.error = "Target rectangle lacks admitted EGA media"; return result;
+                            }
+                            auto memory = *native_runtime_memory_;
+                            auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
+                            NativeRuntimeEffectBatch effects;
+                            if (mcga) {
+                                const auto draw = draw_millennium_dos_target_preview_mcga(*game, memory,
+                                    vga.checkpoint(), sequence, *vb, video.load_segment);
+                                if (!draw.accepted) { result.error = draw.error; return result; }
+                                effects = draw.effects;
+                            } else {
+                                const auto draw = draw_millennium_dos_target_preview_rectangle(*game, memory,
+                                    vga.checkpoint(), sequence, *tb, text.mode_file_int93_handler_segment, *vb, video.load_segment);
+                                if (!draw.accepted) { result.error = draw.error; return result; }
+                                const auto ports = vga.execute_ega_panel_rectangle(*vb, sequence.generation);
+                                if (!ports.accepted) { result.error = ports.error; return result; }
+                                effects = draw.effects;
+                            }
+                            if (!memory.apply(effects).accepted) {
+                                result.error = "Target rectangle effects rejected"; return result;
+                            }
+                            auto next = sequence;
+                            next.next_instruction = 0xb7c7; next.next_target = 0x0666; next.ax = 0x14b;
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->target_list_active
+                            && process->post_gx_sequence->next_instruction == 0xb7c7
+                            && process->post_gx_sequence->next_target == 0x0666) {
+                            if (!native_runtime_memory_ || !active_media_ || !process->startup_allocations_eon_checkpoint
+                                || !millennium_dos_virtual_vga_eon_compatibility_ || !millennium_dos_) {
+                                result.error="Target preview text lacks owned services"; return result;
+                            }
+                            const auto& sequence=*process->post_gx_sequence;
+                            const auto& text=*process->startup_allocations_eon_checkpoint;
+                            const auto game=active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto bank=active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                            const auto driver=active_media_->borrow(text.mode_file_sha256);
+                            const auto lo=native_runtime_memory_->read_dos_owned_byte(sequence.game_segment,0x116);
+                            const auto hi=native_runtime_memory_->read_dos_owned_byte(sequence.game_segment,0x117);
+                            if (!game || !bank || !driver || !lo || !hi || !text.mode_file_int93_vector_installed_by_eon) {
+                                result.error="Target preview text lacks admitted media"; return result;
+                            }
+                            auto drawn=render_millennium_dos_target_preview_prefix(*game,*bank,*driver,*native_runtime_memory_,
+                                *millennium_dos_virtual_vga_eon_compatibility_,sequence,
+                                static_cast<std::uint16_t>(*lo|(*hi<<8U)),text.mode_file_int93_handler_segment,
+                                millennium_dos_->admitted_game_text);
+                            if (!drawn.accepted || !drawn.memory || !drawn.vga) { result.error=drawn.error; return result; }
+                            auto view=millennium_dos_research_presentation(sequence.generation,drawn.placements);
+                            if (!view) { result.error="Target preview presentation rejected"; return result; }
+                            auto next=sequence; next.next_instruction=0xb839; next.next_target=0;
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                            catch (const std::exception& e) { result.error=e.what(); return result; }
+                            *native_runtime_memory_=std::move(*drawn.memory);
+                            *millennium_dos_virtual_vga_eon_compatibility_=std::move(*drawn.vga);
+                            millennium_dos_research_presentation_=std::move(view);
+                            result.boundary_reached=true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->target_list_active
+                            && process->post_gx_sequence->next_instruction == 0xb839
+                            && !process->post_gx_sequence->next_target) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error="Target preview return lacks owned state"; return result;
+                            }
+                            const auto game=active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error="Target preview return lacks admitted game"; return result; }
+                            auto memory=*native_runtime_memory_;
+                            const auto step=begin_millennium_dos_target_preview(*game,*process->post_gx_sequence,memory);
+                            if (!step.accepted || !memory.apply(step.effects).accepted) { result.error=step.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
+                            catch (const std::exception& e) { result.error=e.what(); return result; }
+                            *native_runtime_memory_=std::move(memory);
+                            result.boundary_reached=true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->target_list_active
+                            && process->post_gx_sequence->next_instruction == 0xb868
+                            && process->post_gx_sequence->next_target == 0x0ef7) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error="Target cursor return lacks owned state"; return result;
+                            }
+                            const auto& sequence=*process->post_gx_sequence;
+                            const auto game=active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            // $0ef7 returns immediately when $0eda is zero.
+                            if (!game || native_runtime_memory_->read_dos_owned_byte(sequence.game_segment,0x0eda)!=0) {
+                                result.error="Target cursor return is detached"; return result;
+                            }
+                            auto memory=*native_runtime_memory_;
+                            const auto step=finish_millennium_dos_target_preview(*game,sequence,memory,true);
+                            if (!step.accepted || !memory.apply(step.effects).accepted) { result.error=step.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
+                            catch (const std::exception& e) { result.error=e.what(); return result; }
+                            *native_runtime_memory_=std::move(memory);
+                            result.boundary_reached=true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->target_list_active
+                            && process->post_gx_sequence->next_instruction == 0x9ec2
+                            && process->post_gx_sequence->next_target == 0x0b0c) {
+                            if (!millennium_dos_mouse_state_ || millennium_dos_mouse_state_->buttons) {
+                                result.boundary_reached = true; return result;
+                            }
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Target release lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Target release lacks admitted game"; return result; }
+                            const auto step = finish_millennium_dos_target_list_hide(*game, *process->post_gx_sequence,
+                                *native_runtime_memory_, millennium_dos_mouse_state_);
+                            if (!step.accepted) { result.error = step.error; return result; }
+                            auto memory = *native_runtime_memory_;
+                            if (!memory.apply(step.effects).accepted) { result.error = "Target release is unowned"; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->target_list_active
+                            && process->post_gx_sequence->next_instruction == 0xb075
+                            && process->post_gx_sequence->next_target == 0x9ebc) {
+                            if (!native_runtime_memory_ || !active_media_ || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                result.error="Target list hide lacks owned video"; return result;
+                            }
+                            const auto game=active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error="Target list hide lacks game"; return result; }
+                            auto memory=*native_runtime_memory_;
+                            auto vga=*millennium_dos_virtual_vga_eon_compatibility_;
+                            const auto hide=draw_millennium_dos_status_cursor(*game,*process->post_gx_sequence,memory,vga.checkpoint());
+                            if (!hide.accepted) { result.error=hide.error; return result; }
+                            if (!hide.effects.effects.empty()) {
+                                if (vga.checkpoint().current_mode==0x0e
+                                    && !vga.execute_ega_status_cursor_ports(*game,hide.checkpoint.generation).accepted) {
+                                    result.error="Target list cursor ports rejected"; return result;
+                                }
+                                if (!memory.apply(hide.effects).accepted) { result.error="Target list cursor is unowned"; return result; }
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(hide.checkpoint); }
+                            catch (const std::exception& e) { result.error=e.what(); return result; }
+                            *native_runtime_memory_=std::move(memory);
+                            *millennium_dos_virtual_vga_eon_compatibility_=std::move(vga);
+                            result.boundary_reached=true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->target_list_active
+                            && process->post_gx_sequence->next_instruction == 0xb078
+                            && !process->post_gx_sequence->next_target) {
+                            if (!native_runtime_memory_ || !active_media_) { result.error="Target choice lacks owned state"; return result; }
+                            const auto game=active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error="Target choice lacks game"; return result; }
+                            const auto choice=advance_millennium_dos_target_list_choice(*game,*process->post_gx_sequence,*native_runtime_memory_);
+                            if (!choice.accepted) { result.error=choice.error; return result; }
+                            auto memory=*native_runtime_memory_;
+                            if (!choice.effects.effects.empty() && !memory.apply(choice.effects).accepted) {
+                                result.error="Target choice effects are unowned"; return result;
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(choice.checkpoint); }
+                            catch (const std::exception& e) { result.error=e.what(); return result; }
+                            *native_runtime_memory_=std::move(memory);
+                            result.boundary_reached=true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
                             && process->post_gx_sequence->next_instruction == 0xb060
@@ -22810,6 +23107,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         || process->post_gx_sequence->cx == 0x6f9a
                                         || process->post_gx_sequence->cx == 0x6faa
                                         || process->post_gx_sequence->cx == 0xb145
+                                        || process->post_gx_sequence->cx == 0xb01b
                                         || process->post_gx_sequence->cx == 0x7500
                                         || process->post_gx_sequence->cx == 0x7e42
                                         || process->post_gx_sequence->cx == 0x834e
@@ -36898,6 +37196,9 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
             std::span<const RgbColor, 16>(colors.data(), 16)) : std::nullopt;
         const auto status_color = status_fg ? deuteros_title_text_color(*bg, *status_fg,
             std::span<const RgbColor, 16>(colors.data(), 16)) : std::nullopt;
+        const auto eta_fg = native_runtime_memory_->read_linear_range(0x1f904, 8);
+        const auto eta_color = eta_fg ? deuteros_title_text_color(*bg, *eta_fg,
+            std::span<const RgbColor, 16>(colors.data(), 16)) : std::nullopt;
         const auto shuttle_language = native_runtime_memory_->read_linear_range(0x1c5da, 2);
         const auto fuel_color = fuel_fg ? deuteros_title_text_color(*bg, *fuel_fg,
             std::span<const RgbColor, 16>(colors.data(), 16)) : std::nullopt;
@@ -36920,6 +37221,7 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
                 active_runtime_generation_, graphics.display_base, deuteros_amiga_->admitted_game_text(),
                 language, translator, colors[0], *fuel_color)))
             || (deuteros_amiga_shuttle_fuel_text_ && (deuteros_amiga_shuttle_fuel_text_->stop_before == 0x306ee
+                    || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x3083a
                     || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x307fa
                     || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x30720)
                 && (!crew_color || !localize_shuttle_crew_overlay_eon(*surface,
@@ -36927,16 +37229,22 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
                     active_runtime_generation_, graphics.display_base, deuteros_amiga_->admitted_game_text(),
                     language, translator, colors[0], *crew_color)))
             || (deuteros_amiga_shuttle_fuel_text_ && (deuteros_amiga_shuttle_fuel_text_->stop_before == 0x30720
+                    || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x3083a
                     || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x307fa)
                 && (!status_prefix_color || !status_color || !localize_shuttle_engine_status_overlay_eon(*surface,
                     *deuteros_amiga_shuttle_fuel_text_, deuteros_amiga_shuttle_planet_generation_,
                     active_runtime_generation_, graphics.display_base, deuteros_amiga_->admitted_game_text(),
                     language, translator, colors[0], *status_prefix_color, *status_color)))
-            || (deuteros_amiga_shuttle_fuel_text_ && deuteros_amiga_shuttle_fuel_text_->stop_before == 0x307fa
+            || (deuteros_amiga_shuttle_fuel_text_ && (deuteros_amiga_shuttle_fuel_text_->stop_before == 0x307fa
+                    || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x3083a)
                 && (!color || !status_prefix_color || !localize_shuttle_cargo_overlay_eon(*surface,
                     *deuteros_amiga_shuttle_fuel_text_, deuteros_amiga_shuttle_planet_generation_,
                     active_runtime_generation_, graphics.display_base, deuteros_amiga_->admitted_game_text(),
-                    language, translator, colors[0], *color, *status_prefix_color))))
+                    language, translator, colors[0], *color, *status_prefix_color)))
+            || (deuteros_amiga_shuttle_fuel_text_ && deuteros_amiga_shuttle_fuel_text_->stop_before == 0x3083a
+                && (!eta_color || !localize_shuttle_eta_overlay_eon(*surface, *deuteros_amiga_shuttle_fuel_text_,
+                    deuteros_amiga_shuttle_planet_generation_, active_runtime_generation_, graphics.display_base,
+                    deuteros_amiga_->admitted_game_text(), language, translator, colors[0], *eta_color))))
             return std::nullopt;
         return surface;
     }
@@ -38203,6 +38511,7 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
                 return std::nullopt;
             if (deuteros_amiga_shuttle_fuel_text_
                 && (deuteros_amiga_shuttle_fuel_text_->stop_before == 0x306be
+                    || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x3083a
                     || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x306ee
                     || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x30720
                     || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x307fa)
@@ -38213,6 +38522,7 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
                 return std::nullopt;
             if (deuteros_amiga_shuttle_fuel_text_
                 && (deuteros_amiga_shuttle_fuel_text_->stop_before == 0x306ee
+                    || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x3083a
                     || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x30720
                     || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x307fa)
                 && (!copy_rectangle(deuteros_amiga_shuttle_fuel_text_->crew_position,
@@ -38221,6 +38531,7 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
                 return std::nullopt;
             if (deuteros_amiga_shuttle_fuel_text_
                 && (deuteros_amiga_shuttle_fuel_text_->stop_before == 0x30720
+                    || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x3083a
                     || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x307fa)
                 && (!copy_rectangle(deuteros_amiga_shuttle_fuel_text_->status_label_position,
                         deuteros_amiga_shuttle_fuel_text_->status_label_source_size, 8)
@@ -38228,11 +38539,16 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
                         deuteros_amiga_shuttle_fuel_text_->status_source_size, 8)))
                 return std::nullopt;
             if (deuteros_amiga_shuttle_fuel_text_
-                && deuteros_amiga_shuttle_fuel_text_->stop_before == 0x307fa
+                && (deuteros_amiga_shuttle_fuel_text_->stop_before == 0x307fa
+                    || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x3083a)
                 && (!copy_rectangle(deuteros_amiga_shuttle_fuel_text_->cargo_position,
                         deuteros_amiga_shuttle_fuel_text_->cargo_source_size, 8)
                     || !copy_rectangle(deuteros_amiga_shuttle_fuel_text_->free_position,
                         deuteros_amiga_shuttle_fuel_text_->free_source_size, 8)))
+                return std::nullopt;
+            if (deuteros_amiga_shuttle_fuel_text_
+                && deuteros_amiga_shuttle_fuel_text_->stop_before == 0x3083a
+                && !copy_rectangle(deuteros_amiga_shuttle_fuel_text_->eta_position, 4, 8))
                 return std::nullopt;
             if (deuteros_amiga_shuttle_craft_rendered_
                 && !copy_rectangle(graphics.display_base + 0x142U, 13, 8)) return std::nullopt;

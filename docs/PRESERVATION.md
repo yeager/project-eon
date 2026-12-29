@@ -23030,3 +23030,28 @@ position at $1faec to $1002. The $30872 renderer draws Cargo and free from
 the selected language workspace. The source verifier checks the English,
 French and German text and planar writes against 68000 execution. The next
 course label at $307fa remains a separate boundary.
+
+### Millennium DOS MCGA target preview
+
+The English 2200AD.EXE (SHA-256
+`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`)
+generates the command map at `$adb5` from the `$af50` path. Its first
+record invokes `$b01b`. This is a generated map, distinct from the
+global map's function-key table. The `$b06b` input loop selects one of
+39 rows of 28 bytes at `$2aa6`. The `$b075..$b0bc` path hides the
+cursor and compares the selected destination with the owned object.
+The unequal branch projects the distance before calling `$b7bc`.
+The `$b7c4` rectangle uses descriptor `$12` at `$4a5a`, followed by
+indexed and inline text through `$b839`. The bank is SHA-256
+`1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d`.
+The live host regression reaches the preview through a generated map
+button and a mouse selection after the original-media queue route.
+The continuation stops at the preview input boundary. Confirmation,
+movement and full game parity remain unverified. Eon models the bounded
+source path and owns its compatibility state.
+
+The duration verifier runs the original $b7e3..$b835 arithmetic with
+bounded intercepted print calls for ten distances. When the year count is
+nonzero, $b809 clears BX, so the source prints the day count even when
+zero and discards the hour remainder. The native preview follows that
+branch. The other branch retains the hour remainder.

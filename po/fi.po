@@ -1335,3 +1335,27 @@ msgstr "Kaikki järjestelmät ovat"
 
 msgid "functional."
 msgstr "toiminnassa."
+
+msgid "Course and Velocity"
+msgstr "Suunta ja nopeus"
+
+msgid "Calculated."
+msgstr "Laskettu."
+
+msgid "Target"
+msgstr "Kohde"
+
+msgid "Years"
+msgstr "Vuodet"
+
+msgid "Days"
+msgstr "Päivät"
+
+msgid "Hours"
+msgstr "Tunnit"
+
+msgid "Confirm"
+msgstr "Vahvista"
+
+msgid "Cancel"
+msgstr "Peruuta"

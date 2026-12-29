@@ -2599,6 +2599,94 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         post_gx_sequence_ = checkpoint;
         return;
     }
+    // The mode-five object list returns through $75f3/$7601 to $b06b.
+    // Hover draws return to that same dispatcher. Cursor hide precedes the
+    // $b078 comparison; the later preview services remain separate.
+    if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_
+        && checkpoint.generation == post_gx_sequence_->generation
+        && checkpoint.game_segment == post_gx_sequence_->game_segment && checkpoint.eon_owned
+        && !checkpoint.original_execution_observed && checkpoint.map_navigation) {
+        const auto& prior = *post_gx_sequence_;
+        const bool research_map_clear = prior.next_instruction == 0x75f3 && !prior.next_target
+            && prior.cx == 0xb01b && prior.f4_draw.call == MillenniumDosF4DrawCall::complete
+            && prior.f4_draw.index == 39 && prior.f4_draw.return_instruction == 0xb063
+            && checkpoint.cx == 0xb01b && checkpoint.next_instruction == 0x067b
+            && checkpoint.next_target == 0x05f7 && checkpoint.remaining == 1
+            && checkpoint.f4_draw.call == MillenniumDosF4DrawCall::complete
+            && checkpoint.f4_draw.index == 39;
+        const bool research_map_clear_return = prior.next_instruction == 0x067b
+            && prior.next_target == 0x05f7 && prior.cx == 0xb01b && prior.remaining == 1
+            && prior.f4_draw.call == MillenniumDosF4DrawCall::complete && prior.f4_draw.index == 39
+            && checkpoint.cx == 0xb01b && checkpoint.next_instruction == 0x76e9
+            && checkpoint.next_target == 0x0b76 && !checkpoint.remaining
+            && checkpoint.f4_draw.call == MillenniumDosF4DrawCall::complete && checkpoint.f4_draw.index == 39;
+        const bool research_entry = prior.next_instruction == 0x76e8
+            && prior.next_target == 0xb01b && prior.cx == 0xb01b
+            && checkpoint.map_navigation && checkpoint.cx == 0xb01b
+            && checkpoint.next_instruction == 0xb060 && checkpoint.next_target == 0x4d2c
+            && checkpoint.ax == 5;
+        const bool screen_saved = prior.next_instruction == 0xb060 && prior.next_target == 0x4d2c
+            && prior.cx == 0xb01b && checkpoint.cx == 0xb01b && checkpoint.map_navigation
+            && ((checkpoint.next_instruction == 0x4d33 && !checkpoint.next_target && checkpoint.ax == 5)
+                || (checkpoint.next_instruction == 0xb060 && checkpoint.next_target == 0x9dd5
+                    && checkpoint.ax == 5));
+        const bool research_screen_finished = prior.next_instruction == 0x4d33
+            && !prior.next_target && prior.ax == 5 && prior.cx == 0xb01b
+            && checkpoint.cx == 0xb01b && checkpoint.map_navigation
+            && checkpoint.next_instruction == 0xb060 && checkpoint.next_target == 0x9dd5;
+        const bool research_list_begin = prior.next_instruction == 0xb060 && prior.next_target == 0x9dd5
+            && prior.cx == 0xb01b && checkpoint.cx == 0xb01b && checkpoint.map_navigation
+            && checkpoint.f4_draw.call == MillenniumDosF4DrawCall::template_stream
+            && checkpoint.f4_draw.return_instruction == 0x9e30
+            && checkpoint.next_instruction == 0x067b && checkpoint.next_target == 0x05f7;
+        const bool map_return_finished = prior.next_instruction == 0x76ef && !prior.next_target
+            && prior.cx == 0xb01b && prior.f4_draw.call == MillenniumDosF4DrawCall::complete
+            && prior.f4_draw.index == 39 && checkpoint.cx == 0xb01b && checkpoint.target_list_active
+            && checkpoint.next_instruction == 0x760f && checkpoint.next_target == 0xb06b
+            && checkpoint.f4_draw.call != MillenniumDosF4DrawCall::complete;
+        const bool begin = prior.next_instruction == 0x76ef && !prior.next_target
+            && prior.cx == 0xb01b && prior.f4_draw.call == MillenniumDosF4DrawCall::complete
+            && prior.f4_draw.index == 39 && checkpoint.target_list_active
+            && checkpoint.next_instruction == 0x760f && checkpoint.next_target == 0xb06b;
+        const bool poll = prior.target_list_active && prior.next_instruction == 0x760f
+            && prior.next_target == 0xb06b
+            && ((checkpoint.next_instruction == 0xb075 && checkpoint.next_target == 0x9ebc)
+                    || (checkpoint.next_instruction == 0x067b && checkpoint.next_target == 0x05f7
+                    && checkpoint.f4_navigation_active && checkpoint.remaining == 1
+                    && checkpoint.f4_navigation_draw.return_instruction == 0xa13b));
+        const bool hover = prior.target_list_active && prior.next_instruction == 0x067b
+            && prior.next_target == 0x05f7 && prior.f4_navigation_active
+            && ((checkpoint.next_instruction == 0x067b && checkpoint.next_target == 0x05f7
+                    && checkpoint.f4_navigation_active && prior.f4_navigation_draw.return_instruction == 0xa13b
+                    && checkpoint.f4_navigation_draw.return_instruction == 0xa143)
+                || (checkpoint.next_instruction == 0x760f && checkpoint.next_target == 0xb06b
+                    && !checkpoint.f4_navigation_active));
+        const bool hide = prior.target_list_active && prior.next_instruction == 0xb075
+            && prior.next_target == 0x9ebc && checkpoint.next_instruction == 0x9ec2
+            && checkpoint.next_target == 0x0b0c;
+        const bool released = prior.target_list_active && prior.next_instruction == 0x9ec2
+            && prior.next_target == 0x0b0c && checkpoint.next_instruction == 0xb078 && !checkpoint.next_target;
+        const bool choice = prior.target_list_active && prior.next_instruction == 0xb078 && !prior.next_target
+            && ((checkpoint.next_instruction == 0xb0a5 && checkpoint.next_target == 0xb88a)
+                || (checkpoint.next_instruction == 0xb0bc && checkpoint.next_target == 0xb7bc));
+        const bool preview = prior.target_list_active
+            && ((prior.next_instruction == 0xb0bc && prior.next_target == 0xb7bc
+                    && checkpoint.next_instruction == 0xb7c7 && checkpoint.next_target == 0x4d36
+                    && checkpoint.ax == 0x12)
+                || (prior.next_instruction == 0xb7c7 && prior.next_target == 0x4d36
+                    && checkpoint.next_instruction == 0xb7c7 && checkpoint.next_target == 0x0666
+                    && checkpoint.ax == 0x14b)
+                || (prior.next_instruction == 0xb7c7 && prior.next_target == 0x0666
+                    && checkpoint.next_instruction == 0xb839 && !checkpoint.next_target)
+                || (prior.next_instruction == 0xb839 && !prior.next_target
+                    && checkpoint.next_instruction == 0xb868 && checkpoint.next_target == 0x0ef7)
+                || (prior.next_instruction == 0xb868 && prior.next_target == 0x0ef7
+                    && checkpoint.next_instruction == 0xb86e && !checkpoint.next_target));
+        if (research_map_clear || research_map_clear_return || map_return_finished || research_entry || screen_saved || research_screen_finished || research_list_begin || begin || poll || hover || hide || released || choice || preview) {
+            post_gx_sequence_ = checkpoint;
+            return;
+        }
+    }
     // Do not admit detached steps in the inline home-order stream through
     // the more general $05f7 progression below.
     if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared && post_gx_sequence_
@@ -4170,12 +4258,14 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             && checkpoint.next_instruction == 0x067b && checkpoint.next_target == 0x05f7
             && checkpoint.f4_draw.return_instruction == 0x9e30 && checkpoint.helper_offset == 0x7c12;
         const bool f4_draw = ((prior.map_function_four && checkpoint.map_function_four)
-                || (prior.map_research_list && checkpoint.map_research_list))
+                || (prior.map_research_list && checkpoint.map_research_list)
+                || (prior.cx == 0xb01b && checkpoint.cx == 0xb01b
+                    && prior.map_navigation && checkpoint.map_navigation))
             && prior.next_instruction == 0x067b && prior.next_target == 0x05f7
             && !prior.stream_call_depth && !checkpoint.stream_call_depth
             && ((checkpoint.next_instruction == 0x067b && checkpoint.next_target == 0x05f7
                     && checkpoint.helper_segment && checkpoint.remaining == 1
-                    && ((prior.map_research_list && prior.f4_draw.return_instruction == 0x9e30
+                    && (((prior.map_research_list || prior.cx == 0xb01b) && prior.f4_draw.return_instruction == 0x9e30
                             && checkpoint.f4_draw.return_instruction == 0x9e7b
                             && prior.f4_draw.index == 0 && checkpoint.f4_draw.index == 0)
                         || (prior.f4_draw.return_instruction == 0x9e30
@@ -4189,16 +4279,29 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                             && checkpoint.f4_draw.return_instruction == 0x9e7b
                             && checkpoint.f4_draw.index == prior.f4_draw.index + 1U)))
                 || (prior.f4_draw.return_instruction == 0x9e7f
-                    && prior.f4_draw.index == (prior.map_research_list ? 4 : 37)
+                    && prior.f4_draw.index == (prior.cx == 0xb01b ? 38 : prior.map_research_list ? 4 : 37)
                     && checkpoint.next_instruction == 0x9ea6 && checkpoint.next_target == 0x0b76
                     && checkpoint.f4_draw.call == MillenniumDosF4DrawCall::wait));
+        const bool research_wait = prior.cx == 0xb01b && checkpoint.cx == 0xb01b
+            && prior.map_navigation && checkpoint.map_navigation && prior.next_instruction == 0x067b
+            && prior.next_target == 0x05f7 && prior.f4_draw.return_instruction == 0x9e30
+            && checkpoint.next_instruction == 0x067b && checkpoint.next_target == 0x05f7
+            && checkpoint.f4_draw.return_instruction == 0x9e3f
+            || (prior.cx == 0xb01b && checkpoint.cx == 0xb01b
+            && prior.map_navigation && checkpoint.map_navigation && prior.next_instruction == 0x9ea6
+            && prior.next_target == 0x0b76
+            && ((checkpoint.next_instruction == 0x9ea6 && checkpoint.next_target == 0x0b76)
+                || (checkpoint.next_instruction == 0x76e9 && checkpoint.next_target == 0x0b76)
+                || (checkpoint.next_instruction == 0x75f3 && !checkpoint.next_target
+                    && checkpoint.f4_draw.call == MillenniumDosF4DrawCall::complete
+                    && checkpoint.f4_draw.index == 39)));
         const bool f4_wait = (prior.map_function_four || prior.map_research_list) && prior.next_instruction == 0x9ea6
             && prior.next_target == 0x0b76
             && ((checkpoint.map_function_four && checkpoint.next_instruction == 0x9ea6
                     && checkpoint.next_target == 0x0b76)
                 || (!checkpoint.map_function_four && checkpoint.next_instruction == 0x76e9
                     && checkpoint.next_target == 0x0b76));
-        if (f4_entry || f4_prefix || f4_draw || f4_wait) {
+        if (f4_entry || f4_prefix || f4_draw || f4_wait || research_wait) {
             post_gx_sequence_ = checkpoint;
             return;
         }
@@ -5195,6 +5298,19 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 + "/" + std::to_string(post_gx_sequence_ ? post_gx_sequence_->next_target : 0)
                 + " si=" + std::to_string(post_gx_sequence_ ? post_gx_sequence_->si : 0)
                 + " remaining=" + std::to_string(post_gx_sequence_ ? post_gx_sequence_->remaining : 0)
+                + " cx=" + std::to_string(post_gx_sequence_ ? post_gx_sequence_->cx : 0)
+                + " nextcx=" + std::to_string(checkpoint.cx)
+                + " map=" + std::to_string(post_gx_sequence_ && post_gx_sequence_->map_navigation)
+                + " draw=" + std::to_string(post_gx_sequence_ ? post_gx_sequence_->f4_draw.return_instruction : 0)
+                + " nextdraw=" + std::to_string(checkpoint.f4_draw.return_instruction)
+                + " active=" + std::to_string(checkpoint.target_list_active)
+                + " nextmap=" + std::to_string(checkpoint.map_navigation)
+                + " drawcall=" + std::to_string(static_cast<int>(post_gx_sequence_->f4_draw.call))
+                + " drawindex=" + std::to_string(post_gx_sequence_->f4_draw.index)
+                + " state=" + std::to_string(static_cast<int>(state_))
+                + " generation=" + std::to_string(post_gx_sequence_->generation) + "/" + std::to_string(checkpoint.generation)
+                + " segment=" + std::to_string(post_gx_sequence_->game_segment) + "/" + std::to_string(checkpoint.game_segment)
+                + " owned=" + std::to_string(checkpoint.eon_owned) + " original=" + std::to_string(checkpoint.original_execution_observed)
                 + " proposed=" + std::to_string(checkpoint.next_instruction)
                 + "/" + std::to_string(checkpoint.next_target)
                 + " si=" + std::to_string(checkpoint.si)

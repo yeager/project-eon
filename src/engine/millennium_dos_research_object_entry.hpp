@@ -24,13 +24,30 @@ advance_millennium_dos_research_object_entry(std::span<const std::uint8_t> game,
         if (!lo || !hi) return std::nullopt;
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     };
+    out.error = "Research object entry code differs";
     for (const auto& [start, count] : {std::pair{0xaf50U, 0x87U}, {0xadacU, 9U},
              {0xade5U, 0x40U}, {0xb01bU, 0x50U}, {0x76d7U, 0x19U}, {0x0bd7U, 8U}})
         for (unsigned i = 0; i < count; ++i)
-            if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return out;
-    if (byte(0xda05) != 4 || byte(0xda3a) != 1 || byte(0xda1e) != 7 || byte(0xda13) != 0
+            if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) {
+                out.error += " offset=" + std::to_string(start + i); return out;
+            }
+    out.error = "Research object entry code or map state differs";
+    // $b01b selects mode five from the command record. The queue entry
+    // can arrive directly from MCGA global view ($da05=1, $da3a=0).
+    const bool ega = byte(0xda05) == 4 && byte(0xda3a) == 1;
+    const bool mcga = byte(0xda05) == 1 && byte(0xda3a) == 0;
+    if ((!ega && !mcga) || byte(0xda1e) != 7 || byte(0xda13) != 0
         || byte(0x07d8) != 0 || byte(0x75a9) != 0x78 || word(0x75aa) != 0xb01b
-        || word(0x75a6) != 0xadb5) return out;
+        || word(0x75a6) != 0xadb5) {
+        out.error += " da05=" + std::to_string(byte(0xda05).value_or(999))
+            + " da3a=" + std::to_string(byte(0xda3a).value_or(999))
+            + " da1e=" + std::to_string(byte(0xda1e).value_or(999))
+            + " da13=" + std::to_string(byte(0xda13).value_or(999))
+            + " cursor=" + std::to_string(byte(0x07d8).value_or(999))
+            + " action=" + std::to_string(byte(0x75a9).value_or(999))
+            + " pointer=" + std::to_string(word(0x75a6).value_or(0));
+        return out;
+    }
     const auto object = word(0xda2a), segment = word(0x0114);
     if (!object || *object > 0xffe5U || !segment || !*segment) return out;
     const auto object_byte = [&](unsigned offset) {

@@ -167,10 +167,10 @@ shuttle return redraws the Earth viewport and accepts a subsequent Time hover
 in the English live test. The viewport admits English and German; French
 shuttle input and SpaceDock assembly remain unverified.
 
-The live English shuttle path also draws the Crew, Engine status, Cargo
-and free-space fields through the bounded $307fa checkpoint. The French
-and German source streams have separate 68000 checks. The following
-course field and subsequent shuttle actions remain separate boundaries.
+The shuttle path draws Crew, Engine status, Cargo, free-space and ETA
+labels through the bounded $3083a checkpoint. The French and German
+source streams have separate 68000 checks. The following duration field
+and subsequent shuttle actions remain separate boundaries.
 The live title VBL path admits a source-bound clock prefix and its mode
 dispatch when its prerequisites hold. The mode-15 countdown can advance
 to the next service boundary. Full time advancement and subsequent

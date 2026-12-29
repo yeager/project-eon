@@ -97,6 +97,10 @@ save_millennium_dos_mcga_file_panel_screen(std::span<const std::uint8_t> game,
     const MillenniumDosPostGxSequenceCheckpoint& prior, std::span<const std::uint8_t> video,
     std::uint16_t vs, bool queue_body=false) {
     MillenniumDosFilePanelDraw out;
+    const bool preview=prior.target_list_active && prior.next_instruction==0xb7c7
+        && prior.next_target==0x4d36 && prior.ax==0x12;
+    const bool research=prior.cx==0xb01b && prior.next_instruction==0x4d33
+        && !prior.next_target && prior.ax==5;
     const bool main=prior.next_instruction==0x4d5f && prior.next_target==0x4e17
         && prior.si==0x4b1a && prior.ax==15;
     const bool industry=prior.cx==0x7521 && prior.next_instruction==0x752e
@@ -110,8 +114,8 @@ save_millennium_dos_mcga_file_panel_screen(std::span<const std::uint8_t> game,
     const bool second=prior.next_instruction==0xc98f && prior.next_target==0x4d36 && prior.ax==0x27;
     const bool colony_detail=prior.cx==0x71ca && prior.next_instruction==0x7771
         && prior.next_target==0x4d36 && prior.ax==0x1f;
-    if ((!main && !first && !second && !industry && !colony && !queue && !colony_detail) || (queue_body && !queue) || !prior.generation || !prior.game_segment || !prior.eon_owned
-        || prior.original_execution_observed || !prior.map_navigation || (!industry && !colony && !queue && !colony_detail && prior.cx!=0x7415) || !vs
+    if ((!main && !first && !second && !industry && !colony && !queue && !colony_detail && !preview && !research) || (queue_body && !queue) || !prior.generation || !prior.game_segment || !prior.eon_owned
+        || prior.original_execution_observed || !prior.map_navigation || (!industry && !colony && !queue && !colony_detail && !preview && !research && prior.cx!=0x7415) || !vs
         || !vga.function_zero_complete || vga.current_mode!=0x13 || vga.original_bios_observed
         || vga.generation!=prior.generation || game.size()!=54391 || video.size()!=4366
         || to_hex(sha256(game))!="427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
@@ -127,7 +131,7 @@ save_millennium_dos_mcga_file_panel_screen(std::span<const std::uint8_t> game,
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi)<<8U));
     };
     const auto cs=prior.game_segment;
-    const unsigned row=colony_detail ? 0x4af6U : queue ? (queue_body ? 0x4a96U : 0x4a8aU) : colony ? (prior.ax==0x18 ? 0x4aa2U : 0x4aaeU) : industry ? 0x4adeU : main ? 0x4b1aU : first ? 0x4b26U : 0x4b56U;
+    const unsigned row=research ? 0x49beU : preview ? 0x4a5aU : colony_detail ? 0x4af6U : queue ? (queue_body ? 0x4a96U : 0x4a8aU) : colony ? (prior.ax==0x18 ? 0x4aa2U : 0x4aaeU) : industry ? 0x4adeU : main ? 0x4b1aU : first ? 0x4b26U : 0x4b56U;
     for (const auto& [start,count] : {std::pair{0x4d36U,0x35U},{0x4e17U,0x38U},
              {0x4d09U,0x17U},{0x04d8U,0x16U},{0x0498U,0x20U},{0x0124U,13U},{row,12U}})
         for (unsigned i=0;i<count;++i)
@@ -135,14 +139,14 @@ save_millennium_dos_mcga_file_panel_screen(std::span<const std::uint8_t> game,
     for (const auto& [start,count] : {std::pair{0U,0x13U},{0x30cU,0x14U},
              {0x319U,7U},{0x572U,0xc0U},{0x815U,0x0bU}})
         for (unsigned i=0;i<count;++i) if (byte(vs,start+i)!=video[start+i]) return out;
-    const std::array<unsigned,6> r=colony_detail ? std::array<unsigned,6>{158,24,26,256,8,0} : colony ? (prior.ax==0x18 ? std::array<unsigned,6>{40,24,8,208,15,0}
+    const std::array<unsigned,6> r=research ? std::array<unsigned,6>{52,32,120,256,0,1} : preview ? std::array<unsigned,6>{68,64,80,184,15,1} : colony_detail ? std::array<unsigned,6>{158,24,26,256,8,0} : colony ? (prior.ax==0x18 ? std::array<unsigned,6>{40,24,8,208,15,0}
             : std::array<unsigned,6>{56,24,82,208,0,1}) : queue ? (queue_body ? std::array<unsigned,6>{64,8,106,304,0,1}
             : std::array<unsigned,6>{40,8,16,304,15,0}) : industry ? std::array<unsigned,6>{44,136,68,168,0,0}
         : main ? std::array<unsigned,6>{38,8,68,304,15,1}
         : std::array<unsigned,6>{56,first ? 24U : 176U,40,120,7,0};
     for (unsigned i=0;i<r.size();++i) if (word(cs,row+i*2U)!=r[i]) return out;
     if (word(0,0x244)!=0 || word(0,0x246)!=vs || word(cs,0x107)!=0xa000
-        || byte(cs,0xda05)!=1 || byte(cs,0x07d8)!=0 || byte(cs,0x07d9)!=1
+        || byte(cs,0xda05)!=1 || byte(cs,0x07d8)!=0 || byte(cs,0x07d9)!=(preview ? 0 : 1)
         || word(vs,0xa0)!=0 || word(vs,0xa2)!=0xa000 || word(vs,0xa4)!=0
         || word(vs,0xa6)!=0 || word(vs,0xa8)!=199 || word(vs,0xaa)!=319) return out;
     const auto fill=byte(vs,0xb4),state=byte(vs,0xb0);
@@ -181,17 +185,17 @@ save_millennium_dos_mcga_file_panel_screen(std::span<const std::uint8_t> game,
         for (unsigned x=0;x<6;++x) if (!pixel(dest+4U+middle+x,source+6U+x)) return false;
         return true;
     };
-    for (unsigned y=0;y<4;++y) if (!border(origin+y*320U,0x4cd9U+y*12U)) return {};
+    for (unsigned y=0;y<4;++y) if (!border(origin+y*320U,0x4cd9U+y*12U)) return out;
     for (unsigned y=0;y<r[2];++y) {
         const unsigned dest=origin+(y+4U)*320U;
         for (unsigned x=0;x<4;++x)
-            if (!pixel(dest+x,0x4cd1U+x) || !pixel(dest+4U+middle+x,0x4cd5U+x)) return {};
+            if (!pixel(dest+x,0x4cd1U+x) || !pixel(dest+4U+middle+x,0x4cd5U+x)) return out;
     }
     for (unsigned y=0;y<4;++y)
-        if (!border(origin+(r[2]+4U+y)*320U,0x4cd9U+(3U-y)*12U)) return {};
+        if (!border(origin+(r[2]+4U+y)*320U,0x4cd9U+(3U-y)*12U)) return out;
     for (const auto& [at,value] : pixels) dos(0xa000,at,W::byte,value);
-    out.return_instruction=colony_detail ? 0x7771 : colony ? (prior.ax==0x18 ? 0x71ef : 0x71f5) : queue ? (queue_body ? 0x6fdd : 0x6fd7) : industry ? 0x7534 : main ? 0x7428 : first ? 0xc98c : 0xc992;
-    out.accepted=true;
+    out.return_instruction=research ? 0x4d6a : preview ? 0xb7c7 : colony_detail ? 0x7771 : colony ? (prior.ax==0x18 ? 0x71ef : 0x71f5) : queue ? (queue_body ? 0x6fdd : 0x6fd7) : industry ? 0x7534 : main ? 0x7428 : first ? 0xc98c : 0xc992;
+    out.accepted=true; out.error.clear();
     return out;
 }
 

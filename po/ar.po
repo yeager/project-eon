@@ -1324,3 +1324,27 @@ msgstr "جميع الأنظمة"
 
 msgid "functional."
 msgstr "تعمل."
+
+msgid "Course and Velocity"
+msgstr "المسار والسرعة"
+
+msgid "Calculated."
+msgstr "تم الحساب."
+
+msgid "Target"
+msgstr "الهدف"
+
+msgid "Years"
+msgstr "السنوات"
+
+msgid "Days"
+msgstr "الأيام"
+
+msgid "Hours"
+msgstr "الساعات"
+
+msgid "Confirm"
+msgstr "تأكيد"
+
+msgid "Cancel"
+msgstr "إلغاء"

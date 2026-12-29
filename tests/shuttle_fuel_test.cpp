@@ -6,6 +6,8 @@
 #include "engine/deuteros_amiga_shuttle_engine_status_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_cargo_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_cargo_overlay_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_eta_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_eta_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_overlay_eon.hpp"
 #include "data/amiga_adf.hpp"
 #include "data/zip_archive.hpp"
@@ -44,7 +46,8 @@ int main(int argc, char** argv) {
                     {0x1fabcU,0x30U},{0x1fb00U,0x3aU},{0x1f9b8U,0x1aU},{0x1fc22U,0xe8U},{0x1f46eU,0x2f8U},
                     {0x1fe7aU,0x64U},{0x1fbe6U,8U},{0x306b8U,6U},{0x306beU,0x30U},
                     {0x1fbceU,0x18U},{0x306eeU,0x30U},{0x30720U,0x3cU},{0x3075eU,0x2eU},
-                    {0x3078cU,0x26U},{0x30872U,0x1aU},{0x1faecU,0x12U}})
+                    {0x3078cU,0x26U},{0x30872U,0x1aU},{0x1faecU,0x12U},
+                    {0x307faU,0x40U},{0x1ff08U,0x100U}})
                 for(unsigned i=0;i<n;++i) add(at+i,stage[at+i]);
             const auto source = disk.bytes(offset, selector==0xd22 ? 22 : selector==0xd0c ? 20 : 19);
             for(unsigned i=0;i<source.size();++i) add(stream+i,source[i]);
@@ -64,6 +67,12 @@ int main(int argc, char** argv) {
             const unsigned free_at=selector==0xd22 ? 0x1cb4c : selector==0xd0c ? 0x1cb51 : 0x1cb0c;
             const auto cargo=disk.bytes(cargo_disk,selector==0xd22 ? 13 : 12);
             const auto free=disk.bytes(free_disk,selector==0xd0c ? 6 : 5);
+            const unsigned eta_disk=selector==0xd22 ? 0x170cd : selector==0xd0c ? 0x147fe : 0x78774;
+            const unsigned eta_at=selector==0xd22 ? 0x1d8cf : selector==0xd0c ? 0x1d880 : 0x1d774;
+            const auto eta=disk.bytes(eta_disk,13);
+            for(unsigned i=0;i<eta.size();++i) add(eta_at+i,eta[i]);
+            put(0x1c482+2*0xfe,eta_at-0x1c482,2);
+            for(unsigned i=0;i<8;++i) add(0x1f904+i,7-i);
             for(unsigned i=0;i<cargo.size();++i) add(cargo_at+i,cargo[i]);
             for(unsigned i=0;i<free.size();++i) add(free_at+i,free[i]);
             put(0x1c482+2*0xca,cargo_at-0x1c482,2); put(0x1c482+2*0x50,free_at-0x1c482,2);
@@ -73,6 +82,7 @@ int main(int argc, char** argv) {
             put(0x1c482+2*0xcd,status_at-0x1c482,2);
             put(0x19d30,0x1a376,4); put(0x1a376,0,2); put(0x1a378,1,2); put(0x1a37c,field,1); put(0x1a37d,0,1); put(0x1a382,0,1);
             put(0x1a385,0,1);
+            put(0x1a37e,0,2);
             put(0x1c5da,selector,2); put(0x1c614,displacement,2);
             put(0x1c2c6,50,2); put(0x305ba,50,2);
             put(0x1fe54,0,1);
@@ -264,6 +274,30 @@ int main(int argc, char** argv) {
                 assert(surface.runtime_memory_checksum==cargo_surface);
                 assert(eon::localize_shuttle_cargo_overlay_eon(surface,*result,1,1,0x90000,
                     tokens,"sv",sv,{1,2,3},0xffffffff,0xffffffff));
+                const auto before_eta=memory;
+                result->stop_before=0x307fa;
+                assert(!eon::advance_deuteros_shuttle_eta_eon(memory,0x1a38e,*result,"invalid"));
+                assert(memory.checksum()==before_eta.checksum());
+                assert(eon::advance_deuteros_shuttle_eta_eon(memory,0x1a376,*result,"eta"));
+                assert(read(memory,0x1f974,4)==0x90f10 && read(memory,0x1f96c,4)==0x1f904);
+                assert(read(memory,0x1f978,4)==0x903d0);
+                for(unsigned x=0;x<4;++x) for(unsigned y=0;y<8;++y) for(unsigned p=0;p<4;++p) {
+                    const auto bits=stage[0x1f46e + (eta[5+x]-0x20)*8+y];
+                    const auto at=0x90dd0+x+y*40+p*8000;
+                    const auto bg=read(before_eta,at,1).value(), fg=read(memory,0x1f904+2*p+1,1).value();
+                    assert(read(memory,at,1)==((bg & static_cast<unsigned char>(~bits)) | (fg & bits)));
+                }
+                result->stop_before=0x3083a; result->eta_position=0x90dd0;
+                result->eta_source_offset=eta_disk+5;
+                result->eta_key=selector==0xd0c ? "deuteros.amiga.shuttle-view.eta-french"
+                    : selector==0xd22 ? "deuteros.amiga.shuttle-view.eta-german" : "deuteros.amiga.shuttle-view.eta";
+                const auto et=std::ranges::find(defs,result->eta_key,&eon::GameTextDefinition::id);
+                assert(et!=defs.end());
+                const std::array eta_tokens{eon::AdmittedGameText{std::string(et->id),std::string(et->original_text),
+                    std::string(et->canonical_english),std::string(et->source_leaf),std::string(et->source_sha256),
+                    et->source_offset,et->source_size,std::string(et->source_language)}};
+                assert(!eon::localize_shuttle_eta_overlay_eon(surface,*result,1,2,0x90000,eta_tokens,"sv",sv,{1,2,3},0xffffffff));
+                assert(eon::localize_shuttle_eta_overlay_eon(surface,*result,1,1,0x90000,eta_tokens,"sv",sv,{1,2,3},0xffffffff));
             }
         }
     }

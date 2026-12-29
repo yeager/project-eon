@@ -1373,3 +1373,27 @@ msgstr "Wszystkie systemy są"
 
 msgid "functional."
 msgstr "sprawne."
+
+msgid "Course and Velocity"
+msgstr "Kurs i prędkość"
+
+msgid "Calculated."
+msgstr "Obliczono."
+
+msgid "Target"
+msgstr "Cel"
+
+msgid "Years"
+msgstr "Lata"
+
+msgid "Days"
+msgstr "Dni"
+
+msgid "Hours"
+msgstr "Godziny"
+
+msgid "Confirm"
+msgstr "Potwierdź"
+
+msgid "Cancel"
+msgstr "Anuluj"

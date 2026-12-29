@@ -130,9 +130,9 @@ the interactive Earth City map and accepts Time input in a live host test.
 The bounded shuttle return also redraws the Earth viewport and accepts
 the next mouse release and Time hover. English, French and German
 shuttle selections use their own source streams.
-The shuttle view draws the Crew, Engine status, Cargo and free-space fields
-through $307fa. The source checks cover all three languages. The following
-course field remains unverified.
+The shuttle view draws the Crew, Engine status, Cargo, free-space and ETA
+labels through $3083a. The source checks cover all three languages. The
+following duration field remains unverified.
 French and German Earth panels also have source-bound display comparisons.
 The French live path reaches Earth City again through Time. Subsequent
 campaign play remains unverified.

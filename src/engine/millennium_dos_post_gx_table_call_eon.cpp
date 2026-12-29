@@ -564,7 +564,7 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_sound_request(
                     || sequence.cx == 0x74c7 || sequence.cx == 0x74fc || sequence.cx == 0x7500 || sequence.cx == 0x7e42 || sequence.cx == 0x7fb0 || sequence.cx == 0x834e || sequence.cx == 0x843c
                     || sequence.cx == 0x8528 || sequence.cx == 0x85d4 || sequence.cx == 0x8cf9
                     || sequence.cx == 0x8180 || sequence.cx == 0x8233 || sequence.cx == 0x833c || sequence.cx == 0x9dcb
-                    || sequence.cx == 0x6faa || sequence.cx == 0xb145 || sequence.cx == 0x71ca || sequence.cx == 0x72f9 || sequence.cx == 0x7521 || sequence.cx == 0x7597 || sequence.cx == 0x7306
+                    || sequence.cx == 0x6faa || sequence.cx == 0xb145 || sequence.cx == 0xb01b || sequence.cx == 0x71ca || sequence.cx == 0x72f9 || sequence.cx == 0x7521 || sequence.cx == 0x7597 || sequence.cx == 0x7306
                     || sequence.cx == 0x7339 || sequence.cx == 0x7384)))
                 && !sequence.status_action_video))) return result;
     }
@@ -3934,7 +3934,9 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
         && sequence.next_target == 0x0bd7;
     const bool research_hide = sequence.map_research_list && sequence.research_list_selection_phase == 1
         && sequence.next_instruction == 0x9ebf && sequence.next_target == 0x0bd7;
-    const bool hide = (sequence.next_instruction == 0x76dc && sequence.next_target == 0x0bd7)
+    const bool target_hide = sequence.target_list_active && sequence.next_instruction == 0xb075
+        && sequence.next_target == 0x9ebc;
+    const bool hide = (sequence.next_instruction == 0x76dc && sequence.next_target == 0x0bd7) || target_hide
         || f4_hide || f4_select_hide || research_hide;
     const bool analysis_show = sequence.map_analysis_panel && sequence.analysis_phase == 9
         && sequence.next_instruction == 0x7f72 && sequence.next_target == 0x0bdf;
@@ -4072,8 +4074,8 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
         }
     }
     if (hide) {
-        for (const auto& [start, size] : {std::pair{f4_select_hide ? 0x4d36U : (f4_hide || research_hide) ? 0x9ebcU : 0x76cfU,
-                 f4_select_hide ? 5U : (f4_hide || research_hide) ? 0x12U : 0x20U}, {0x0bd7U, 8U}})
+        for (const auto& [start, size] : {std::pair{target_hide ? 0xb075U : f4_select_hide ? 0x4d36U : (f4_hide || research_hide) ? 0x9ebcU : 0x76cfU,
+                 target_hide ? 3U : f4_select_hide ? 5U : (f4_hide || research_hide) ? 0x12U : 0x20U}, {0x0bd7U, 8U}})
             for (unsigned i = 0; i < size; ++i)
                 if (byte(start + i) != game[start - 0x100U + i]) return result;
         const auto visible = byte(0x07d8);
@@ -4081,8 +4083,8 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
         if (!*visible) {
             // $0bde returns immediately when the cursor is already hidden.
             result.checkpoint = sequence;
-            result.checkpoint.next_instruction = f4_select_hide ? 0x4d3a : (f4_hide || research_hide) ? 0x9ec2 : 0x76e5;
-            result.checkpoint.next_target = f4_select_hide ? 0x0bd7 : (f4_hide || research_hide) ? 0x0b0c : 0xd104;
+            result.checkpoint.next_instruction = target_hide ? 0x9ec2 : f4_select_hide ? 0x4d3a : (f4_hide || research_hide) ? 0x9ec2 : 0x76e5;
+            result.checkpoint.next_target = target_hide ? 0x0b0c : f4_select_hide ? 0x0bd7 : (f4_hide || research_hide) ? 0x0b0c : 0xd104;
             result.accepted = true;
             result.error.clear();
             return result;
@@ -4107,8 +4109,8 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
                 }
             store(cs, 0x07d8, 0);
             result.checkpoint = sequence;
-            result.checkpoint.next_instruction = research_hide ? 0x9ec2 : 0x76e5;
-            result.checkpoint.next_target = research_hide ? 0x0b0c : 0xd104;
+            result.checkpoint.next_instruction = (target_hide || research_hide) ? 0x9ec2 : 0x76e5;
+            result.checkpoint.next_target = (target_hide || research_hide) ? 0x0b0c : 0xd104;
             result.accepted = true; result.error.clear();
             return result;
         }
@@ -4129,8 +4131,8 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
             {NativeRuntimeAddressSpace::dos_segmented, cs, 0x07d8},
             MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 0});
         result.checkpoint = sequence;
-        result.checkpoint.next_instruction = f4_select_hide ? 0x4d3a : (f4_hide || research_hide) ? 0x9ec2 : 0x76e5;
-        result.checkpoint.next_target = f4_select_hide ? 0x0bd7 : (f4_hide || research_hide) ? 0x0b0c : 0xd104;
+        result.checkpoint.next_instruction = target_hide ? 0x9ec2 : f4_select_hide ? 0x4d3a : (f4_hide || research_hide) ? 0x9ec2 : 0x76e5;
+        result.checkpoint.next_target = target_hide ? 0x0b0c : f4_select_hide ? 0x0bd7 : (f4_hide || research_hide) ? 0x0b0c : 0xd104;
         result.accepted = true;
         result.error.clear();
         return result;
@@ -5868,7 +5870,8 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_post_gx_stream(
                 MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 0});
         } else {
             next.f4_navigation_active = false;
-            next.next_instruction = 0xd3d8; next.next_target = 0x7bcb;
+            next.next_instruction = sequence.target_list_active ? 0x760f : 0xd3d8;
+            next.next_target = sequence.target_list_active ? 0xb06b : 0x7bcb;
         }
         result.accepted = true; result.error.clear(); return result;
     }

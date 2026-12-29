@@ -14,13 +14,15 @@ execute_millennium_dos_research_panel_text(
     std::span<const std::uint8_t> driver, const NativeRuntimeMemory& initial_memory,
     const MillenniumDosVirtualVgaEonCompatibilityService& initial_vga,
     std::uint16_t game_segment, std::uint16_t bank_segment, std::uint16_t driver_segment,
-    std::uint16_t index, std::uint64_t generation, std::span<const AdmittedGameText> admitted) {
+    std::uint16_t index, std::uint64_t generation, std::span<const AdmittedGameText> admitted,
+    bool target_preview = false) {
     MillenniumDosResearchExecution out;
     out.error = "Research panel text requires an owned indexed call";
     if (!generation || !game_segment || !bank_segment || !driver_segment
         || (index != 0x42 && index != 0x43 && index != 0x45 && index != 0x46 && index != 0x47
             && index != 0x100 && index != 0x121 && index != 0x123 && index != 0x128 && index != 0xd6 && index != 0xbf && index != 0x129
-            && index != 0x12e && index != 0x184 && index != 0x185 && index != 0x1a2 && index != 0x2f)
+            && index != 0x12e && index != 0x184 && index != 0x185 && index != 0x1a2 && index != 0x2f
+            && !(target_preview && ((index >= 0x14b && index <= 0x14f) || (index >= 8 && index <= 45))))
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
         || bank.size() != 12494 || to_hex(sha256(bank))

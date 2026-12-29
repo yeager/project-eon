@@ -1324,3 +1324,27 @@ msgstr "सभी प्रणालियाँ"
 
 msgid "functional."
 msgstr "कार्यशील हैं।"
+
+msgid "Course and Velocity"
+msgstr "दिशा और गति"
+
+msgid "Calculated."
+msgstr "गणना की गई।"
+
+msgid "Target"
+msgstr "लक्ष्य"
+
+msgid "Years"
+msgstr "वर्ष"
+
+msgid "Days"
+msgstr "दिन"
+
+msgid "Hours"
+msgstr "घंटे"
+
+msgid "Confirm"
+msgstr "पुष्टि करें"
+
+msgid "Cancel"
+msgstr "रद्द करें"

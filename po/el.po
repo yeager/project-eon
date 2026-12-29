@@ -1335,3 +1335,27 @@ msgstr "Όλα τα συστήματα"
 
 msgid "functional."
 msgstr "λειτουργούν."
+
+msgid "Course and Velocity"
+msgstr "Πορεία και ταχύτητα"
+
+msgid "Calculated."
+msgstr "Υπολογίστηκε."
+
+msgid "Target"
+msgstr "Στόχος"
+
+msgid "Years"
+msgstr "Έτη"
+
+msgid "Days"
+msgstr "Ημέρες"
+
+msgid "Hours"
+msgstr "Ώρες"
+
+msgid "Confirm"
+msgstr "Επιβεβαίωση"
+
+msgid "Cancel"
+msgstr "Ακύρωση"

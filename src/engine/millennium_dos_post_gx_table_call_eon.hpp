@@ -233,6 +233,7 @@ struct MillenniumDosPostGxSequenceCheckpoint {
     std::array<std::uint16_t, 4> f4_text_offsets{}, f4_text_indices{}, f4_text_drawn{};
     std::uint16_t map_pixel_count = 0;
     std::uint16_t map_object_stream_si = 0;
+    bool target_list_active = false;
 };
 
 struct MillenniumDosPostGxSequenceResult {

@@ -1375,3 +1375,27 @@ msgstr "Todos os sistemas estão"
 
 msgid "functional."
 msgstr "funcionais."
+
+msgid "Course and Velocity"
+msgstr "Rumo e velocidade"
+
+msgid "Calculated."
+msgstr "Calculado."
+
+msgid "Target"
+msgstr "Alvo"
+
+msgid "Years"
+msgstr "Anos"
+
+msgid "Days"
+msgstr "Dias"
+
+msgid "Hours"
+msgstr "Horas"
+
+msgid "Confirm"
+msgstr "Confirmar"
+
+msgid "Cancel"
+msgstr "Cancelar"

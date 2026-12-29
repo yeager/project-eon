@@ -97,8 +97,12 @@ millennium_dos_research_presentation(std::uint64_t generation,
         const auto definitions = game_text_definitions();
         const auto def = std::ranges::find_if(definitions, [&](const GameTextDefinition& d) {
             return d.game == Game::millennium && d.platform == Platform::dos && d.id == p.text.id
-                && d.source_leaf == "2200AD4.BIN" && d.source_sha256
-                    == "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d"
+                && ((d.source_leaf == "2200AD4.BIN" && d.source_sha256
+                    == "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d")
+                    || (d.source_leaf == "2200AD.EXE" && d.source_sha256
+                    == "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
+                    && (d.id == "millennium.dos.target-preview.years" || d.id == "millennium.dos.target-preview.days"
+                        || d.id == "millennium.dos.target-preview.hours")))
                 && d.source_language == "en" && d.source_leaf == p.text.source_leaf
                 && d.source_sha256 == p.text.source_sha256 && d.source_language == p.text.source_language
                 && d.source_offset == p.text.source_offset && d.source_size == p.text.source_size

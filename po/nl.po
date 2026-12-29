@@ -1374,3 +1374,27 @@ msgstr "Alle systemen zijn"
 
 msgid "functional."
 msgstr "operationeel."
+
+msgid "Course and Velocity"
+msgstr "Koers en snelheid"
+
+msgid "Calculated."
+msgstr "Berekend."
+
+msgid "Target"
+msgstr "Doel"
+
+msgid "Years"
+msgstr "Jaren"
+
+msgid "Days"
+msgstr "Dagen"
+
+msgid "Hours"
+msgstr "Uren"
+
+msgid "Confirm"
+msgstr "Bevestigen"
+
+msgid "Cancel"
+msgstr "Annuleren"

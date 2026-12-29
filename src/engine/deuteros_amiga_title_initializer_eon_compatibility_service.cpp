@@ -365,6 +365,21 @@ advance_first_command_candidate(
         // read buffer. This is Eon-owned transfer from the admitted copy.
         // The selected copy remains resident after the disk read buffer is reused.
         const auto source_base = 0x1c482U;
+        const auto eta_at = french ? 0x13feU : 0x144dU;
+        const auto eta_index = active_memory.read_linear_range(source_base + 2U * 0xfeU, 2);
+        const auto eta = active_memory.read_linear_range(source_base + eta_at, 13);
+        if (!eta_index || read_be16(*eta_index, 0) != eta_at || !eta
+            || to_hex(sha256(*eta)) != (french
+                ? "daf59bb771b4ab375b39edd400dd9025be7540f83aca81227bb47f9434cc0629"
+                : "3d750ec19e24c6f9cb79df16fb59e0cbd31e26597ee594cd1e28ac2e9abf46fd"))
+            throw std::runtime_error("Deuteros selected shuttle ETA stream is not owned");
+        for (const auto& [destination, bytes] : {
+            std::pair{source_base + 2U * 0xfeU, &*eta_index}, {source_base + eta_at, &*eta}}) {
+            for (std::size_t i = 0; i < bytes->size(); ++i)
+                stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
+                    {NativeRuntimeAddressSpace::linear, std::nullopt, destination + i},
+                    MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*bytes)[i]});
+        }
         const auto cargo_at = french ? 0x103aU : 0x107eU;
         const auto free_at = french ? 0x6cfU : 0x6caU;
         const auto cargo_index = active_memory.read_linear_range(source_base + 2U * 0xcaU, 2);

@@ -1374,3 +1374,27 @@ msgstr "Alle systemer er"
 
 msgid "functional."
 msgstr "operative."
+
+msgid "Course and Velocity"
+msgstr "Kurs og hastighet"
+
+msgid "Calculated."
+msgstr "Beregnet."
+
+msgid "Target"
+msgstr "Mål"
+
+msgid "Years"
+msgstr "År"
+
+msgid "Days"
+msgstr "Dager"
+
+msgid "Hours"
+msgstr "Timer"
+
+msgid "Confirm"
+msgstr "Bekreft"
+
+msgid "Cancel"
+msgstr "Avbryt"

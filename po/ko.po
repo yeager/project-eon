@@ -1363,3 +1363,27 @@ msgstr "모든 시스템이"
 
 msgid "functional."
 msgstr "정상 작동합니다."
+
+msgid "Course and Velocity"
+msgstr "항로와 속도"
+
+msgid "Calculated."
+msgstr "계산됨."
+
+msgid "Target"
+msgstr "목표"
+
+msgid "Years"
+msgstr "년"
+
+msgid "Days"
+msgstr "일"
+
+msgid "Hours"
+msgstr "시간"
+
+msgid "Confirm"
+msgstr "확인"
+
+msgid "Cancel"
+msgstr "취소"

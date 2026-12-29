@@ -1374,3 +1374,27 @@ msgstr "Tüm sistemler"
 
 msgid "functional."
 msgstr "çalışıyor."
+
+msgid "Course and Velocity"
+msgstr "Rota ve hız"
+
+msgid "Calculated."
+msgstr "Hesaplandı."
+
+msgid "Target"
+msgstr "Hedef"
+
+msgid "Years"
+msgstr "Yıllar"
+
+msgid "Days"
+msgstr "Günler"
+
+msgid "Hours"
+msgstr "Saatler"
+
+msgid "Confirm"
+msgstr "Onayla"
+
+msgid "Cancel"
+msgstr "İptal"
