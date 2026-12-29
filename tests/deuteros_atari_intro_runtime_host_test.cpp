@@ -451,6 +451,16 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
         assert(tick()->stop_before_address==0x17236);
         assert(tick()->stop_before_address==0x1722a);
+        // $1c4aa queues one person per press before the training timer runs.
+        // Twenty queued people produce a team with nineteen members.
+        if (language==1) for (unsigned i=1;i<20;++i) {
+            assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+            const auto added=tick();
+            assert(added && added->stop_before_address==0x1722a);
+            assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+            assert(tick()->stop_before_address==0x17236);
+            assert(tick()->stop_before_address==0x1722a);
+        }
         // Reopening Advance Time retains the world and resumes production.
         assert(modal.observe_deuteros_atari_mouse_position(0,16));
         const auto second_hover=tick();
@@ -619,6 +629,34 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
             assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
             assert(tick()->stop_before_address==0x17230);
             assert(tick()->stop_before_address==0x1722a);
+            // Advance the staffed order before sending it to the bay.
+            {
+            assert(modal.observe_deuteros_atari_mouse_position(0,16));
+            auto time_hover=tick();
+            for(unsigned n=0;n<8 && !(time_hover->sidebar_text
+                && time_hover->sidebar_text->id.starts_with("deuteros.atari.sidebar.advance-time-"));++n)
+                time_hover=tick();
+            assert(time_hover->sidebar_text
+                && time_hover->sidebar_text->id.starts_with("deuteros.atari.sidebar.advance-time-"));
+            if(time_hover->stop_before_address==0x17236) assert(tick()->stop_before_address==0x1722a);
+            assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+            auto time_entry=tick();
+            for(unsigned n=0;n<6 && time_entry->stop_before_address!=0x1c10c;++n)
+                time_entry=tick();
+            assert(time_entry->stop_before_address==0x1c10c);
+            // Strength 19 adds 3 per service. At service 64 the
+            // fraction wraps exactly to zero and the next service must run.
+            for(unsigned i=0;i<1040;++i) assert(tick()->stop_before_address==0x1c10c);
+            assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+            assert(tick()->stop_before_address==0x1c110);
+            assert(modal.observe_deuteros_atari_mouse_position(400,96));
+            assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+            for(const auto pc:{0x1c12aU,0x18342U,0x1a4f8U,0x16e78U})
+                assert(tick()->stop_before_address==pc);
+            assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+            assert(tick()->stop_before_address==0x17236);
+            assert(tick()->stop_before_address==0x1722a);
+            }
             assert(modal.observe_deuteros_atari_mouse_position(330,168));
             auto send_hover=tick();
             for(unsigned n=0;n<8 && !(send_hover->sidebar_text

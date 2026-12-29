@@ -99,6 +99,8 @@ verified non-duration-boundary branch. Audio synthesis, subsequent input and
 scene play remain incomplete.
 The Atari startup route also admits the first Resource Mining Rig order
 and transfer of the trained team to the first bay when stock suffices.
+Repeated Training presses can staff the team, and Time advances its
+pending local production progress through the verified stages.
 Production completion on this route remains unverified.
 The Amiga shuttle route draws the localized Fuel label and follows the
 record's fuel-limit comparison in English, French and German.

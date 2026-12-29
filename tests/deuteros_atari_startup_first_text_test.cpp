@@ -591,7 +591,12 @@ int main(int argc,char** argv) {
                         assert(ok);
                     }
                     assert(eon::AtariStartupSidebarModalProjection::allocate_first_production_team(training));
-                    assert(!eon::AtariStartupSidebarModalProjection::allocate_first_production_team(training));
+                    auto staffed=training;
+                    for (unsigned person=1;person<100;++person)
+                        assert(eon::AtariStartupSidebarModalProjection::allocate_first_production_team(staffed));
+                    const auto queued=staffed.read(0x11d5c,2);
+                    assert(queued && (*queued)[0]==0 && (*queued)[1]==100);
+                    assert(!eon::AtariStartupSidebarModalProjection::allocate_first_production_team(staffed));
                     for (unsigned step=1;step<=24;++step) {
                         for (unsigned vbl=0;vbl<15;++vbl)
                             assert(eon::AtariStartupSidebarModalProjection::timer_tick(training));

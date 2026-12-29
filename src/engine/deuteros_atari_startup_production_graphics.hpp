@@ -462,8 +462,13 @@ public:
         next.longword(0x178d4,label->foreground); next.longword(0x178d8,label->background);
         next.word_at(0x17a54,0x1e2b);
         next.longword(0x178dc,0x71100+43*640+15*8);
-        // The first team has zero in byte 2. $17e30 emits two spaces and zero.
-        if (next.bytes_[0x117c4] || !glyph(' ') || !glyph(' ') || !glyph('0')) return std::nullopt;
+        // $17e30 prints the selected team's byte-sized strength in three
+        // columns, suppressing leading zeroes.
+        unsigned strength=next.bytes_[0x117c4];
+        if (strength>99) return std::nullopt;
+        if (!glyph(' ')) return std::nullopt;
+        if (!glyph(strength>=10 ? static_cast<std::uint8_t>('0'+strength/10) : ' ')
+            || !glyph(static_cast<std::uint8_t>('0'+strength%10))) return std::nullopt;
         const std::array<std::uint8_t,1> no_pad{0};
         next.store(0x17e0a,no_pad); next.store(0x178f4,no_pad);
         ram=std::move(next);
@@ -753,9 +758,11 @@ private:
     // Bytes 2 and 3 still select the same default panel as the empty record.
     [[nodiscard]] static bool supported_record(const AtariReloadRam& ram) {
         return ram.read(0x11dc6,2) && ram.read(0x11dc8,2) && ram.word(0x11dc6)<=1
-            && (ram.word(0x11dc8)==0 || ((ram.word(0x11dc6)==1 && ram.word(0x11dc8)==0x0102
-                || (ram.word(0x11dc6)==0 && ram.word(0x11dc8)==0x0100))
-                && ram.read(0x11dca,2) && ram.word(0x11dca)==0x4040));
+            && (ram.word(0x11dc8)==0 || (((ram.word(0x11dc6)==1
+                    && ram.bytes_[0x11dc8]>=1 && ram.bytes_[0x11dc8]<=3 && ram.bytes_[0x11dc9]==2)
+                || (ram.word(0x11dc6)==0 && ram.bytes_[0x11dc8]>=1
+                    && ram.bytes_[0x11dc8]<=3 && ram.bytes_[0x11dc9]==0))
+                && ram.read(0x11dca,2) && ram.bytes_[0x11dca]==0x40));
     }
 
     // $1cebc rewrites descriptor $44 on the empty-record branch.

@@ -22930,3 +22930,23 @@ Their $c9 stream hashes are
 6f19b85ec3855ec3cb6c2a423cf06726756728bf456e3ecb8efee6f653cd608d
 and d1f7116c9ec95d14880b733f63423a94ee1e95cbeff5cca5c2848408a097e369.
 The indexed, ground and Fuel paths use the selected table words.
+# Atari Production staffing and local progress
+
+The source Training plus handler at $1c4aa transfers one person per press
+into the second queue at $11d5c, up to 100. Repeated presses before the
+timer starts are admitted. $1b0aa creates the team on the 24th service and
+places the remaining count in $117c4. The $1b8de seconds event may reduce
+that count by one using $17066.
+
+$1b754 calls $1b452 for the selected local order. For the first project,
+the byte fraction at $11dcb advances by
+floor((strength << 1) * $40 / $321). A carry increments $11dc8.
+The source range $1b452–$1b591 has SHA-256
+dbf424b5e19f61ebd0df19899651241ab06c6dd2b15c12597c090be6fb71095c.
+The source completion branch at the next carry remains a boundary pending
+the $1d20a sound service. Sending the team early clears the local order
+and puts its ID in the bay queue.
+
+The source verifier runs 200 bounded original-CPU services with a seeded
+strength of 19. These accelerated services do not establish wall-clock
+duration. No completed production or inventory is inferred.
