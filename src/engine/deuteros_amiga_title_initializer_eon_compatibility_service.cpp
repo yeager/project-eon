@@ -368,6 +368,8 @@ advance_first_command_candidate(
         const auto table = active_memory.read_linear_range(source_base + 0x192U, 2);
         const auto stream = active_memory.read_linear_range(
             source_base + (french ? 0xfe6U : 0x1037U), french ? 20U : 22U);
+        const auto crew = active_memory.read_linear_range(source_base + (french ? 0xffaU : 0x104dU),
+            french ? 20U : 16U);
         const auto indexed = active_memory.read_linear_range(source_base + (french ? 0xfd4U : 0x1025U), 8);
         const auto ground_table = active_memory.read_linear_range(source_base + 0x1a0U, 2);
         const auto ground = active_memory.read_linear_range(source_base + (french ? 0x10e3U : 0x1131U), 15);
@@ -382,6 +384,10 @@ advance_first_command_candidate(
                 ? "f2132c69e06525f2ae8a5000b9011d406242a5a1eca10373666f3fa1a9aa35fa"
                 : "6a97f16c8b00523e0183c207e111b08374462a6d8e3bb20021bde30b8f299fc6"))
             throw std::runtime_error("Deuteros selected shuttle ground stream is not owned");
+        if (!crew || to_hex(sha256(*crew)) != (french
+                ? "04fb4224472528df96124b5d5d3e7bebda8db6b653f504c61099237e7c69715e"
+                : "47d3dfc3e21b80c89f0db47051c464fa1bd9ca6a0cf0ef5ef1726cee54dc2812"))
+            throw std::runtime_error("Deuteros selected shuttle crew stream is not owned");
         if (!stream || to_hex(sha256(*stream)) != (french
                 ? "6f19b85ec3855ec3cb6c2a423cf06726756728bf456e3ecb8efee6f653cd608d"
                 : "d1f7116c9ec95d14880b733f63423a94ee1e95cbeff5cca5c2848408a097e369"))
@@ -409,6 +415,10 @@ advance_first_command_candidate(
             stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
                 {NativeRuntimeAddressSpace::linear, std::nullopt, (french ? 0x1d468U : 0x1d4b9U) + i},
                 MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*stream)[i]});
+        for (std::size_t i = 0; i < crew->size(); ++i)
+            stream_copy.effects.push_back({stream_copy.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::linear, std::nullopt, (french ? 0x1d47cU : 0x1d4cfU) + i},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, (*crew)[i]});
     }
     if (!english && !french) {
         // The selected German title copy supplies the packed Moon entry

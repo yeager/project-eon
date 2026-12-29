@@ -7,6 +7,7 @@
 #include "engine/deuteros_amiga_shuttle_text_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_craft_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_overlay_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_crew_overlay_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_ground_overlay_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_display_eon.hpp"
 #include "engine/deuteros_amiga_earth_shuttle_return_eon.hpp"
@@ -36886,6 +36887,9 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
         const auto colors = deuteros_amiga_->title_stage_session()->graphics_setup_palette_evidence();
         const auto color = deuteros_title_text_color(*bg, *fg, std::span<const RgbColor, 16>(colors.data(), 16));
         const auto fuel_fg = native_runtime_memory_->read_linear_range(0x1f94c, 8);
+        const auto crew_fg = native_runtime_memory_->read_linear_range(0x1f8f4, 8);
+        const auto crew_color = crew_fg ? deuteros_title_text_color(*bg, *crew_fg,
+            std::span<const RgbColor, 16>(colors.data(), 16)) : std::nullopt;
         const auto shuttle_language = native_runtime_memory_->read_linear_range(0x1c5da, 2);
         const auto fuel_color = fuel_fg ? deuteros_title_text_color(*bg, *fuel_fg,
             std::span<const RgbColor, 16>(colors.data(), 16)) : std::nullopt;
@@ -36906,7 +36910,12 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface(
             || (deuteros_amiga_shuttle_fuel_text_ && (!fuel_color || !localize_shuttle_fuel_overlay_eon(*surface,
                 *deuteros_amiga_shuttle_fuel_text_, deuteros_amiga_shuttle_planet_generation_,
                 active_runtime_generation_, graphics.display_base, deuteros_amiga_->admitted_game_text(),
-                language, translator, colors[0], *fuel_color))))
+                language, translator, colors[0], *fuel_color)))
+            || (deuteros_amiga_shuttle_fuel_text_ && deuteros_amiga_shuttle_fuel_text_->stop_before == 0x306ee
+                && (!crew_color || !localize_shuttle_crew_overlay_eon(*surface,
+                    *deuteros_amiga_shuttle_fuel_text_, deuteros_amiga_shuttle_planet_generation_,
+                    active_runtime_generation_, graphics.display_base, deuteros_amiga_->admitted_game_text(),
+                    language, translator, colors[0], *crew_color))))
             return std::nullopt;
         return surface;
     }
@@ -38172,11 +38181,18 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
                     deuteros_amiga_shuttle_fuel_text_->text_key == "deuteros.amiga.shuttle-view.fuel-french" ? 11 : 10, 8))
                 return std::nullopt;
             if (deuteros_amiga_shuttle_fuel_text_
-                && deuteros_amiga_shuttle_fuel_text_->stop_before == 0x306be
+                && (deuteros_amiga_shuttle_fuel_text_->stop_before == 0x306be
+                    || deuteros_amiga_shuttle_fuel_text_->stop_before == 0x306ee)
                 && !copy_rectangle(deuteros_amiga_shuttle_fuel_text_->position
                     + (deuteros_amiga_shuttle_fuel_text_->source_size == 9 ? 4U :
                         deuteros_amiga_shuttle_fuel_text_->text_key == "deuteros.amiga.shuttle-view.fuel-french" ? 1U : 0U)
                     + 5U, 3, 8))
+                return std::nullopt;
+            if (deuteros_amiga_shuttle_fuel_text_
+                && deuteros_amiga_shuttle_fuel_text_->stop_before == 0x306ee
+                && (!copy_rectangle(deuteros_amiga_shuttle_fuel_text_->crew_position,
+                        deuteros_amiga_shuttle_fuel_text_->crew_source_size, 8)
+                    || !copy_rectangle(deuteros_amiga_shuttle_fuel_text_->crew_value_position, 2, 8)))
                 return std::nullopt;
             if (deuteros_amiga_shuttle_craft_rendered_
                 && !copy_rectangle(graphics.display_base + 0x142U, 13, 8)) return std::nullopt;

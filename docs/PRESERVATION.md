@@ -22937,6 +22937,12 @@ The bounded native path publishes the numeric rectangle and stops at $306be
 before the caller restores its saved stream pointer. Values at or above 50
 retain the separate $306b8 boundary. The source verifier checks all 256
 byte values, and the live host test checks the published digit pixels.
+
+For the newly allocated shuttle with a zero crew word, $306be follows
+the saved stream pointer and $306c8 skips $24074. The native path draws
+the selected Crew/Equipage stream and the two-position zero, stopping at
+$306ee. The source verifier checks cursor, colour and planar writes.
+Other crew states and the following status branch remain separate boundaries.
 # Atari Production staffing and local progress
 
 The source Training plus handler at $1c4aa transfers one person per press

@@ -17,6 +17,7 @@
 #include "engine/deuteros_amiga_shuttle_ground_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_value_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_crew_value_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_name_eon.hpp"
 
 namespace eon {
@@ -177,6 +178,19 @@ struct DeuterosAmigaShuttleSelectionEon {
                         if (!value) return fail("Deuteros shuttle fuel value is not owned");
                         stop = value->stop_before;
                         out.fuel_text->stop_before = stop;
+                        if (!advance_deuteros_shuttle_crew_value_eon(next, address, *out.fuel_text,
+                                "deuteros-shuttle-crew-" + std::to_string(button.generation)
+                                    + "-" + std::to_string(button.host_event_count)))
+                            return fail("Deuteros shuttle crew is not owned");
+                        const auto lang = read(next, 0x1c5da, 2).value();
+                        const bool french = lang == 0xd0c, german = lang == 0xd22;
+                        out.fuel_text->crew_position = read(next, 0x1f168, 4).value() + 16U * 160U + 2U;
+                        out.fuel_text->crew_value_position = out.fuel_text->crew_position + (french ? 10U : 6U);
+                        out.fuel_text->crew_key = french ? "deuteros.amiga.shuttle-view.crew-french"
+                            : german ? "deuteros.amiga.shuttle-view.crew-german" : "deuteros.amiga.shuttle-view.crew";
+                        out.fuel_text->crew_source_offset = french ? 0x14403U : german ? 0x16cd6U : 0x78398U;
+                        out.fuel_text->crew_source_size = french ? 10U : 6U;
+                        out.fuel_text->stop_before = stop = 0x306ee;
                     }
                 }
                 out.planet_text = planet;

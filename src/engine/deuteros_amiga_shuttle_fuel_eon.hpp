@@ -9,6 +9,9 @@ namespace eon {
 struct DeuterosShuttleFuelEon {
     std::uint32_t stop_before = 0, position = 0, source_offset = 0, source_size = 0;
     std::string_view text_key;
+    std::uint32_t crew_position = 0, crew_value_position = 0;
+    std::string_view crew_key;
+    std::uint32_t crew_source_offset = 0, crew_source_size = 0;
 };
 
 [[nodiscard]] inline bool deuteros_shuttle_fuel_admitted_language(std::uint32_t language) {
