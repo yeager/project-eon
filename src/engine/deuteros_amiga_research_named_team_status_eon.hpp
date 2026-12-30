@@ -21,6 +21,7 @@ struct DeuterosResearchNamedTeamStatusEon {
     std::string name;
     std::array<LocalizedGameText, 2> localized;
     DeuterosResearchAfterNoneEon comparison;
+    std::uint32_t previous_progress = 0;
 };
 
 // The live nonzero-team branch at $2530a prints a packed name, a skill
@@ -116,6 +117,7 @@ render_deuteros_research_named_team_status(
         return reject("Deuteros named Research team skill localization differs");
     const auto displayed = read(memory, 0x19e01, 1);
     if (!displayed) return reject("Deuteros named Research cached status is unowned");
+    result.previous_progress = *displayed;
     const auto base = graphics.display_base;
     const auto name_pos = base + 0x186dU, label_pos = base + 0x19abU, value_pos = base + 0x1aedU;
     auto next = memory;
@@ -181,17 +183,19 @@ render_deuteros_research_named_team_status(
 advance_deuteros_research_named_team_status(
     const DeuterosAmigaResearchStatusZeroReturnEon& previous,
     const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory,
-    std::string_view selected_language, const Translator& translator) {
+    std::string_view selected_language, const Translator& translator, std::string_view scope = {}) {
     using namespace deuteros_action_button_detail;
+    const auto team = read(memory, 0x19dfc, 2);
     if (!previous.accepted || !previous.eon_applied || previous.original_execution_observed
-        || previous.stop_before_address != 0x2530a || previous.descriptor != 0x197c2
+        || previous.stop_before_address != 0x2530a || !team || (*team != 1 && *team != 2)
+        || previous.descriptor != 0x197c2U + (*team - 1U) * 8U
         || read(memory, 0x1f974, 4) != previous.cursor) {
         DeuterosResearchNamedTeamStatusEon rejected;
         rejected.error = "Deuteros named Research team lacks its owned zero return";
         return rejected;
     }
     return render_deuteros_research_named_team_status(previous.generation, previous.selection_sequence,
-        0, 0, graphics, memory, selected_language, translator);
+        0, 0, graphics, memory, selected_language, translator, scope);
 }
 
 } // namespace eon

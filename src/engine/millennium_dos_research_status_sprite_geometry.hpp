@@ -4,6 +4,8 @@
 #include "engine/millennium_dos_post_gx_caller_preparation_eon.hpp"
 #include "engine/millennium_dos_map_high_gx_geometry.hpp"
 #include "engine/millennium_dos_post_gx_final_video_return_eon.hpp"
+#include "engine/millennium_dos_post_gx_mcga_setup_eon.hpp"
+#include "engine/millennium_dos_post_gx_mcga_video_workspace_eon.hpp"
 
 namespace eon {
 
@@ -80,7 +82,9 @@ prepare_millennium_dos_research_status_display(std::span<const std::uint8_t> gam
     const MillenniumDosPostGxSequenceCheckpoint& sequence,
     const MillenniumDosPostGxRecordRenderCheckpoint& render,
     const MillenniumDosPostGxEgaReturnCheckpoint& returned,
-    const MillenniumDosPostGxFinalVideoReturnCheckpoint* video = nullptr) {
+    const MillenniumDosPostGxFinalVideoReturnCheckpoint* video = nullptr,
+    const MillenniumDosPostGxMcgaCopy* mcga_copy = nullptr,
+    const MillenniumDosPostGxMcgaVideoWorkspace* mcga_return = nullptr) {
     MillenniumDosPostGxSequenceResult out;
     out.error = "Research status display return is detached";
     if (!sequence.map_research_panel || !sequence.map_navigation || !sequence.eon_owned
@@ -95,11 +99,25 @@ prepare_millennium_dos_research_status_display(std::span<const std::uint8_t> gam
         || render.width != g->rows || render.height != g->columns
         || returned.generation != sequence.generation || returned.game_segment != sequence.game_segment
         || !returned.eon_owned || returned.original_execution_observed
+        || returned.value_changed != (returned.ax != returned.previous_value)
+        || !memory.read_dos_owned_byte(sequence.game_segment, 0x4109)
+        || !memory.read_dos_owned_byte(sequence.game_segment, 0x410a)
+        || returned.ax != (memory.read_dos_owned_byte(sequence.game_segment, 0x4109).value()
+            | (static_cast<unsigned>(memory.read_dos_owned_byte(sequence.game_segment, 0x410a).value()) << 8U))
+        || memory.read_dos_owned_byte(sequence.game_segment, 0x55ac) != (returned.ax & 0xffU)
+        || memory.read_dos_owned_byte(sequence.game_segment, 0x55ad) != (returned.ax >> 8U)
+        || (render.mcga && (!mcga_copy || mcga_copy->generation != sequence.generation
+            || mcga_copy->game_segment != sequence.game_segment || mcga_copy->return_ip != 0x5b85
+            || !mcga_copy->driver_segment || (returned.value_changed && (!mcga_return || !video
+                || mcga_return->generation != sequence.generation || mcga_return->game_segment != sequence.game_segment
+                || mcga_return->driver_segment != mcga_copy->driver_segment || mcga_return->next_address != 0xd52b
+                || video->driver_segment != mcga_copy->driver_segment)) || (!returned.value_changed && mcga_return)))
+        || (!render.mcga && (mcga_copy || mcga_return))
         || (returned.value_changed ? (returned.next_instruction != 0xd52c || !video
             || !video->eon_owned || video->original_interrupt_observed || video->generation != sequence.generation
             || video->game_segment != sequence.game_segment || video->driver_boundary
             || video->returned_ax != (render.mcga ? 0x100 : 0x34) || video->next_address != 0xd52b)
-            : returned.next_instruction != 0x5b94)) return out;
+            : returned.next_instruction != 0x5b94 || video != nullptr)) return out;
     const auto byte = [&](unsigned at) { return memory.read_dos_owned_byte(sequence.game_segment, static_cast<std::uint16_t>(at)); };
     for (unsigned i = 0; i < 0x13; ++i)
         if (byte(0x5b82U + i) != game[0x5a82U + i]) return out;

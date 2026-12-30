@@ -23,6 +23,8 @@ inline void test_millennium_dos_research_status_sprite(std::span<const std::uint
     put(0x434c, W::word, 0); put(0x434e, W::word, 0x5000);
     put(0x283c, W::word, 1); put(0x7bfa, W::word, 2);
     put(0x1306, W::byte, 0); put(0x55ae, W::byte, 0); put(0x105c, W::word, 180);
+    put(0x4109, W::word, 3);
+    put(0x55ac, W::word, 3);
     assert(memory.apply(setup).accepted);
     const auto body = advance_millennium_dos_research_panel_body(game, memory, cs, 0x06e2, 0x80c1, 0);
     assert(body.accepted && body.target == 0x0666);
@@ -61,16 +63,36 @@ inline void test_millennium_dos_research_status_sprite(std::span<const std::uint
     sequence.next_instruction = 0x810b; sequence.next_target = 0x5a9c;
     MillenniumDosPostGxEgaReturnCheckpoint returned;
     returned.generation = 1; returned.game_segment = cs; returned.ax = 3;
+    returned.previous_value = 3;
     returned.next_instruction = 0x5b94;
     auto finished = finish_millennium_dos_research_status_display(game, memory, sequence, rendered, returned);
     assert(finished.accepted && finished.checkpoint.next_instruction == 0x8142);
-    returned.value_changed = true; returned.next_instruction = 0xd52c; returned.ax = 1;
+    NativeRuntimeEffectBatch comparison_mode{"research-comparison-mode", true, {
+        {1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x4109}, MemoryTransferElementWidth::word,
+            NativeRuntimeByteOrder::little_endian, 3}}};
+    assert(memory.apply(comparison_mode).accepted);
+    returned.value_changed = true; returned.next_instruction = 0xd52c; returned.ax = 3; returned.previous_value = 1;
     assert(!finish_millennium_dos_research_status_display(game, memory, sequence, rendered, returned).accepted);
     MillenniumDosPostGxFinalVideoReturnCheckpoint video;
     video.generation = 1; video.game_segment = cs; video.returned_ax = 0x34;
     assert(finish_millennium_dos_research_status_display(game, memory, sequence, rendered, returned, &video).accepted);
     ++video.generation;
     assert(!finish_millennium_dos_research_status_display(game, memory, sequence, rendered, returned, &video).accepted);
+    rendered.mcga = true;
+    MillenniumDosPostGxMcgaCopy copy;
+    copy.generation = 1; copy.game_segment = cs; copy.driver_segment = 0x5800; copy.return_ip = 0x5b85;
+    returned.value_changed = false; returned.previous_value = 3; returned.next_instruction = 0x5b94;
+    assert(!finish_millennium_dos_research_status_display(game, memory, sequence, rendered, returned).accepted);
+    assert(finish_millennium_dos_research_status_display(game, memory, sequence, rendered, returned, nullptr, &copy).accepted);
+    returned.value_changed = true; returned.previous_value = 1; returned.next_instruction = 0xd52c;
+    video.generation = 1; video.driver_segment = 0x5800; video.returned_ax = 0x100;
+    MillenniumDosPostGxMcgaVideoWorkspace workspace;
+    workspace.generation = 1; workspace.game_segment = cs; workspace.driver_segment = 0x5800;
+    workspace.next_address = 0xd52b;
+    assert(!finish_millennium_dos_research_status_display(game, memory, sequence, rendered, returned, &video, &copy).accepted);
+    assert(finish_millennium_dos_research_status_display(game, memory, sequence, rendered, returned, &video, &copy, &workspace).accepted);
+    ++workspace.driver_segment;
+    assert(!finish_millennium_dos_research_status_display(game, memory, sequence, rendered, returned, &video, &copy, &workspace).accepted);
     for (unsigned index = 0x7d; index <= 0x89; ++index) {
         const auto g = millennium_dos_research_status_sprite_geometry(index);
         assert(g && g->plane_stride() && g->row_bytes());

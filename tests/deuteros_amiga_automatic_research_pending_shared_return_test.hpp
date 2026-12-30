@@ -4,7 +4,9 @@
 #include "engine/deuteros_amiga_automatic_research_pending_shared_return_eon.hpp"
 #include "engine/deuteros_amiga_automatic_research_training_caller_eon.hpp"
 #include "engine/deuteros_amiga_automatic_named_research_eon.hpp"
+#include "engine/deuteros_amiga_research_named_comparison_dispatch_eon.hpp"
 #include <cassert>
+#include <iostream>
 
 namespace eon::test {
 inline void check_deuteros_amiga_automatic_research_pending_shared_return(const NativeRuntimeMemory& original) {
@@ -52,10 +54,47 @@ inline void check_deuteros_amiga_automatic_research_pending_shared_return(const 
                     for (unsigned plane=0; plane<4; ++plane)
                         add(0x50000U+offset+row*40U+col+plane*0x1f40U,W::byte,0);
         assert(second_team.apply(fixture).accepted);
-        const auto named=render_deuteros_research_named_team_status(
-            1,1,0,0,display,second_team,"en",Translator{});
+        DeuterosAmigaResearchStatusZeroReturnEon zero;
+        zero.accepted=zero.eon_applied=true; zero.generation=1; zero.selection_sequence=1;
+        zero.stop_before_address=0x2530a; zero.descriptor=0x197ca; zero.cursor=0x5186d;
+        auto wrong=zero;
+        wrong.descriptor=0x197c2;
+        const auto before=second_team.revision();
+        assert(!advance_deuteros_research_named_team_status(wrong,display,second_team,"en",Translator{}).accepted
+            && second_team.revision()==before);
+        const auto named=advance_deuteros_research_named_team_status(zero,display,second_team,"en",Translator{});
         assert(named.accepted && named.team==2 && named.name_source==0x40ccc
             && named.localized[0].id=="deuteros.amiga.research.status-straker");
+        auto detached=named;
+        ++detached.comparison.selection_sequence;
+        const auto revision=second_team.revision();
+        assert(!advance_deuteros_named_research_comparison(detached,display,second_team,"en",Translator{}).accepted
+            && second_team.revision()==revision);
+        const auto dispatched=advance_deuteros_named_research_comparison(named,display,second_team,"en",Translator{});
+        assert(dispatched.accepted && dispatched.stop_before_address==0x25372);
+        auto changed_memory=second_team;
+        assert(changed_memory.apply({"named-progress-change",true,{{1,
+            {NativeRuntimeAddressSpace::linear,std::nullopt,0x19dfe},W::byte,
+            NativeRuntimeByteOrder::big_endian,0}}}).accepted);
+        assert(changed_memory.apply({"named-progress-old-cache",true,{{1,
+            {NativeRuntimeAddressSpace::linear,std::nullopt,0x19e01},W::byte,
+            NativeRuntimeByteOrder::big_endian,1}}}).accepted);
+        assert(changed_memory.apply({"named-redraw-selection",true,{{1,
+            {NativeRuntimeAddressSpace::linear,std::nullopt,0x19dff},W::byte,
+            NativeRuntimeByteOrder::big_endian,0}}}).accepted);
+        assert(changed_memory.apply({"named-redraw-cursor",true,{{1,
+            {NativeRuntimeAddressSpace::linear,std::nullopt,0x1f974},W::longword,
+            NativeRuntimeByteOrder::big_endian,0x5186d}}}).accepted);
+        const auto changed=render_deuteros_research_named_team_status(
+            1,2,0,0,display,changed_memory,"en",Translator{});
+        if (!changed.accepted) std::cerr << changed.error << '\n';
+        assert(changed.accepted && changed.comparison.path==DeuterosResearchAfterNonePath::restart_status);
+        const auto changed_dispatch=advance_deuteros_named_research_comparison(
+            changed,display,changed_memory,"en",Translator{});
+        if (!changed_dispatch.accepted) std::cerr << changed_dispatch.error << '\n';
+        assert(changed_dispatch.accepted && changed_dispatch.redraw && changed_dispatch.final_named
+            && changed_dispatch.final_named->comparison.path==DeuterosResearchAfterNonePath::return_to_caller
+            && changed_dispatch.stop_before_address==0x25372);
     }
     const auto position = advance_deuteros_research_turn_text_position(entry, display, memory);
     const auto color = advance_deuteros_research_turn_color(position, memory);

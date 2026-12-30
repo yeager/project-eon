@@ -20160,6 +20160,15 @@ $197ca with word $c103 and the indexed packed name at $40ccc (seven
 bytes, SHA-256 `6083842237a80f78b09e0f744d96585c671fd4fd6d0aff2273309090e1bb86f8`).
 The Straker source and localization identity are checked separately.
 The focused real-media execution test exercises this second record.
+The direct $2530a return also checks the descriptor against the live
+team index using $197c2 + (team - 1) * 8. The focused test admits
+$197ca for team two and rejects a detached $197c2 receipt.
+The named comparison follows $2534e through the status redraw or marker
+services. The redraw preserves the selected descriptor and resumes its
+status path, with a bounded continuation and separate effect scopes.
+The focused test covers the unchanged return, a detached comparison,
+and an unselected redraw from cached status 1 to status 0. Other
+progress and language combinations remain outside this test's evidence.
 Selecting the observed research rows with the assigned team also reaches
 $252c6 with progress and displayed progress both equal to two. The bounded
 named descriptor path renders the team and reaches the $25374 marker.
@@ -23581,3 +23590,10 @@ with driver Y phase 2, first mask $0f, and trailing masks zero and $c0.
 The overlapping case supplies an explicit owned look-ahead byte. This
 does not prove that the live game has initialized that byte. The VGA
 service test also rejects a mismatched trailing port mask.
+
+The MCGA Research return also checks the $5b82 comparison against the
+owned words at $4109 and $55ac. The unchanged branch requires the $5b85
+MCGA copy receipt; the changed branch additionally requires the matching
+$d52b workspace and final video receipt. The focused test covers both
+branches and rejects missing or mismatched receipts. This check alone does
+not establish live MCGA input or a complete campaign.

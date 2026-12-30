@@ -33,6 +33,7 @@
 #include "engine/millennium_amiga_display_owned_return.hpp"
 #include "engine/deuteros_amiga_research_hover_graphics_return_eon.hpp"
 #include "engine/deuteros_amiga_research_named_descriptor_status_eon.hpp"
+#include "engine/deuteros_amiga_research_named_comparison_dispatch_eon.hpp"
 #include "engine/deuteros_amiga_completed_restart_eon.hpp"
 #include "engine/millennium_dos_research_object_entry.hpp"
 #include "engine/millennium_dos_live_target_selection.hpp"
@@ -13442,11 +13443,17 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                     if (process->state == MillenniumDosNativeProcessState::startup_post_gx_ega_returned) {
                         if (process->post_gx_ega_return && !process->post_gx_ega_return->value_changed) {
                         if (process->post_gx_sequence && process->post_gx_record_render
-                            && process->post_gx_record_render->research_status && native_runtime_memory_ && active_media_) {
+                            && process->post_gx_record_render->research_status && process->post_gx_ega_return
+                            && native_runtime_memory_ && active_media_
+                            && (!process->post_gx_record_render->mcga || !process->post_gx_ega_return->value_changed)) {
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Research sprite return lacks admitted game"; return result; }
+                            const auto mcga_copy = process->post_gx_record_render->mcga
+                                ? millennium_dos_native_process_->post_gx_mcga_copy()
+                                : std::optional<MillenniumDosPostGxMcgaCopy>{};
                             const auto next = finish_millennium_dos_research_status_display(*game, *native_runtime_memory_,
-                                *process->post_gx_sequence, *process->post_gx_record_render, *process->post_gx_ega_return);
+                                *process->post_gx_sequence, *process->post_gx_record_render, *process->post_gx_ega_return,
+                                nullptr, mcga_copy ? &*mcga_copy : nullptr);
                             if (!next.accepted) { result.error = next.error; return result; }
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }
@@ -13940,9 +13947,15 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             && process->post_gx_final_video_return && native_runtime_memory_ && active_media_) {
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Research sprite return lacks admitted game"; return result; }
+                            const auto mcga_copy = process->post_gx_record_render->mcga
+                                ? millennium_dos_native_process_->post_gx_mcga_copy()
+                                : std::optional<MillenniumDosPostGxMcgaCopy>{};
                             const auto next = finish_millennium_dos_research_status_display(*game, *native_runtime_memory_,
                                 *process->post_gx_sequence, *process->post_gx_record_render, *process->post_gx_ega_return,
-                                &*process->post_gx_final_video_return);
+                                &*process->post_gx_final_video_return,
+                                mcga_copy ? &*mcga_copy : nullptr,
+                                process->post_gx_record_render->mcga && process->post_gx_mcga_workspace
+                                    ? &*process->post_gx_mcga_workspace : nullptr);
                             if (!next.accepted) { result.error = next.error; return result; }
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }
@@ -32329,6 +32342,25 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                                     zero, graphics, memory, "en", source_translator);
                                                                 if (named.accepted) {
                                                                     deuteros_amiga_research_named_team_status_ = named;
+                                                                    const auto comparison = advance_deuteros_named_research_comparison(
+                                                                        named, graphics, memory, "en", source_translator);
+                                                                    if (!comparison.accepted) {
+                                                                        result.title_hit_selection_boundary = comparison.error;
+                                                                        return result;
+                                                                    }
+                                                                    if (comparison.marker) {
+                                                                        deuteros_amiga_research_after_none_marker_ = *comparison.marker;
+                                                                        deuteros_amiga_research_marker_first_text_ = comparison.first;
+                                                                        deuteros_amiga_research_marker_second_text_ = comparison.second;
+                                                                        deuteros_amiga_research_marker_progress_ = comparison.progress;
+                                                                        deuteros_amiga_research_marker_suffix_text_ = comparison.suffix;
+                                                                    }
+                                                                    if (comparison.final_named)
+                                                                        deuteros_amiga_research_named_team_status_ = *comparison.final_named;
+                                                                    if (comparison.descriptor)
+                                                                        deuteros_amiga_research_descriptor_service_ = *comparison.descriptor;
+                                                                    if (comparison.completed)
+                                                                        deuteros_amiga_research_completed_text_ = *comparison.completed;
                                                                     const auto returned = advance_deuteros_amiga_research_action_return_detail(
                                                                         entry, graphics, memory);
                                                                     if (returned.accepted) {
