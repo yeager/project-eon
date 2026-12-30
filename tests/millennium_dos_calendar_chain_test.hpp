@@ -55,7 +55,7 @@ inline void test_millennium_dos_calendar_chain(std::span<const std::uint8_t> gam
     auto caller = map;
     caller.status_update_dispatch = true; caller.next_instruction = 0x7be2; caller.next_target = 0;
     const auto begin = begin_millennium_dos_calendar_display(game, caller, memory);
-    assert(begin.accepted && begin.checkpoint.calendar_display_active);
+    assert(begin.accepted && begin.checkpoint.calendar_display_active && memory.apply(begin.effects).accepted);
     // The shared renderer is covered separately. Supply its explicit return
     // boundary and its $4f07 effect for this continuation-only test.
     NativeRuntimeEffectBatch rendered{"test-calendar-render-return", true, {

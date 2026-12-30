@@ -2,6 +2,13 @@
 
 ## Playable-path verification
 
+The DOS F9/F10 host timer remains eligible at the source-bound $73cc,
+$73cf and $73d2 wait checkpoints. The SDL driver previously advertised
+only $73cc, suspending delivery while the native loop advanced. The
+interrupt planner still checks owned instruction bytes and callback state.
+Verify sustained time progression and subsequent Research reentry with
+the live host clock. Original interrupt cadence remains unmeasured.
+
 The live Millennium Research test selects a project, advances time through
 F9 and returns through the map to Research. Keep explicit host interrupt
 delivery separate from any claim about original timing. Verify the longer

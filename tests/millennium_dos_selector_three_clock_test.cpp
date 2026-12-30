@@ -107,4 +107,35 @@ void test_millennium_dos_selector_three_clock(std::span<const std::uint8_t> game
         auto detached = restored.checkpoint; detached.status_sprite_restore_phase = 0;
         assert(!advance_millennium_dos_selector_three_clock(game, detached, cursor_memory).accepted);
     }
+    {
+        // MCGA visible cursor: $0edb saves visibility, $0bd7 restores
+        // the saved background, and $0eea redraws at the host position.
+        auto cursor = memory;
+        setup = {"selector-three-visible-mcga", true, {}};
+        put(0xda05, 1); put(0x07d8, 1); put(0x07d9, 1);
+        word(0x07da, 12); word(0x07dc, 10); word(0x07e2, 0); word(0x07e4, 624);
+        word(0x07e6, 0); word(0x07e8, 184); put(0x07f9, 0);
+        for (unsigned i = 0; i < 128; ++i) { put(0x07fa + i, 0x21); put(0x08ea + i, 0x0f); }
+        for (unsigned row = 0; row < 16; ++row) for (unsigned col = 0; col < 8; ++col) {
+            const unsigned at = (20 + row) * 320U + 15U + col;
+            setup.effects.push_back({setup.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::dos_segmented, 0xa000, at}, MemoryTransferElementWidth::byte,
+                NativeRuntimeByteOrder::little_endian, 0x42});
+        }
+        assert(cursor.apply(setup).accepted);
+        const auto begin = begin_millennium_dos_selector_three_cursor_restore(game, prior, cursor);
+        assert(begin.accepted && cursor.apply(begin.effects).accepted);
+        assert(cursor.read_dos_owned_byte(cs, 0x0eda) == 1 && cursor.read_dos_owned_byte(cs, 0x07d8) == 0);
+        assert(cursor.read_dos_owned_byte(0xa000, 10U * 320U + 12U) == 0x21);
+        auto returned = begin.checkpoint;
+        returned.next_instruction = 0x6bea; returned.next_target = 0x0eea;
+        returned.status_sprite_restore_phase = 3;
+        assert(!finish_millennium_dos_selector_three_cursor_restore(game, returned, cursor).accepted);
+        const auto finish = finish_millennium_dos_selector_three_cursor_restore(
+            game, returned, cursor, MillenniumDosMouseState{30, 20, 0});
+        assert(finish.accepted && cursor.apply(finish.effects).accepted);
+        assert(cursor.read_dos_owned_byte(cs, 0x07d8) == 1
+            && cursor.read_dos_owned_byte(cs, 0x07fa) == 0x21 // old cursor overlaps new position
+            && cursor.read_dos_owned_byte(0xa000, 20U * 320U + 15U) == 0x0f);
+    }
 }

@@ -3423,7 +3423,9 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
         || !((sequence.next_instruction == 0xd3d8 && sequence.next_target == 0x7bcb)
             || ((sequence.map_function_ten || sequence.map_function_nine) && sequence.next_instruction == 0x73cc
                 && sequence.next_target == 0x7bcb)
-            || (sequence.next_instruction == 0x7be2 && !sequence.next_target && sequence.status_update_dispatch))
+            || (sequence.next_instruction == 0x7be2 && !sequence.next_target && sequence.status_update_dispatch)
+            || (sequence.next_instruction == 0x7bf6 && sequence.next_target == 0xa337
+                && sequence.status_update_dispatch && !sequence.calendar_display_active))
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return result;
     const auto byte = [&](std::uint16_t offset) {
@@ -3435,10 +3437,14 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
         if (!lo || !hi) return std::nullopt;
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     };
+    result.error = "Status update requires matching owned code";
     for (const auto& [start, size] : {std::pair{0xd3d8U, 6U}, {0x7bcbU, 0x2fU},
         {0xa337U, 0x0aU}, {0xa370U, 7U}, {0xa386U, 9U}})
         for (unsigned i = 0; i < size; ++i)
-            if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return result;
+            if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) {
+                result.error += " at " + std::to_string(start + i);
+                return result;
+            }
     const bool map_call = (sequence.map_function_nine != sequence.map_function_ten)
         && sequence.map_navigation && sequence.next_instruction == 0x73cc
         && sequence.next_target == 0x7bcb;
@@ -3482,10 +3488,26 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
     }
     const auto pending_clock = byte(0xda03);
     const auto pending_selector = byte(0xda1d);
-    const bool expected_selector = sequence.next_instruction == 0x7be2
+    const bool calendar_return = sequence.next_instruction == 0x7bf6;
+    if (calendar_return) {
+        // $7bf6 calls $a337 after $4f26 cleared the calendar flags.
+        // Admit the inactive branch through the same $a386 counter handling.
+        result.error = "Calendar status return requires matching owned caller";
+        for (unsigned i = 0; i < 4; ++i)
+            if (byte(static_cast<std::uint16_t>(0x7bf6U + i)) != game[0x7af6U + i]) return result;
+        const auto flag_text = [](std::optional<std::uint8_t> v) {
+            return v ? std::to_string(*v) : std::string("unowned");
+        };
+        result.error = "Calendar status return requires cleared flags: selector="
+            + flag_text(selector) + " clock=" + flag_text(pending_clock)
+            + " calendar=" + flag_text(byte(0xda1b));
+        if (selector != 0 || pending_clock != 0 || byte(0xda1b) != 0) return result;
+    }
+    const bool expected_selector = calendar_return ? selector == 0 : sequence.next_instruction == 0x7be2
         ? (sequence.status_update_selector_one ? pending_selector == 1
             : pending_selector == 2 || pending_selector == 3)
         : pending_selector == 0;
+    result.error = "Status update requires matching selector and inactive flags";
     if (!expected_selector
         || !pending_clock || byte(0xa1a0) != 0 || byte(0xda30) != 0)
         return result;
@@ -3498,6 +3520,7 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
                 return result;
     }
     const auto lo = byte(0x40f7), hi = byte(0x40f8);
+    result.error = "Status update requires owned counter";
     if (!lo || !hi) return result;
     const bool reset_counter = *hi || *lo >= 10;
     std::optional<std::uint8_t> next_animation;
@@ -3505,7 +3528,9 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
     std::uint16_t returned_ax = *lo;
     if (reset_counter) {
         const auto animation = byte(0xa1a1);
+        result.error = "Status update requires owned animation";
         if (!animation) return result;
+        result.error = "Status update requires matching owned counter code";
         for (unsigned i = 0; i < 0x0eU; ++i)
             if (byte(static_cast<std::uint16_t>(0xa38fU + i)) != game[0xa28fU + i])
                 return result;
@@ -4947,7 +4972,9 @@ MillenniumDosPostGxSequenceResult finish_millennium_dos_status_sprite_restore(
     for (const auto& [start, size] : {std::pair{0x6beaU, 8U}, {0x0eeaU, 0x16U}})
         for (unsigned i = 0; i < size; ++i)
             if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return result;
-    if (byte(0x0eda) != 0 || byte(0x07d8) != 0 || byte(0x07d9) != 0) return result;
+    const bool selector_three_mcga = sequence.status_update_dispatch && !sequence.status_update_selector_one
+        && byte(0xda1d) == 3 && byte(0xda05) == 1;
+    if ((!selector_three_mcga && byte(0x0eda) != 0) || byte(0x07d8) != 0 || byte(0x07d9) != 0) return result;
     result.effects = {"millennium-status-sprite-restore-" + std::to_string(sequence.generation)
         + "-" + std::to_string(memory.revision()), true, {{1,
         {NativeRuntimeAddressSpace::dos_segmented, sequence.game_segment, 0x07d9},
@@ -5812,7 +5839,10 @@ MillenniumDosPostGxSequenceResult prepare_millennium_dos_post_gx_sprite_postlude
         store(0xda07, Width::word, sequence.si);
         store(0xda09, Width::byte, 1);
     } else if (sequence.status_sprite_restore_phase == 1) {
-        store(0x0eda, Width::byte, 0);
+        // $0edb saved the visible cursor before hiding it. Preserve that
+        // receipt for the matching $0eea show on the MCGA selector-three path.
+        if (!(sequence.status_update_dispatch && !sequence.status_update_selector_one
+            && byte(0xda1d) == 3 && byte(0xda05) == 1)) store(0x0eda, Width::byte, 0);
         store(0x07d9, Width::byte, 0);
     }
     store(0x6132, Width::word, (slot_restore && sequence.file_slot_redraw_phase == 3)

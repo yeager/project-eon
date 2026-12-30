@@ -42,15 +42,19 @@ inline void test_millennium_dos_hour_callback(std::span<const std::uint8_t> game
     sequence.map_navigation = sequence.map_function_nine = true;
     sequence.next_instruction = 0x73cc; sequence.next_target = 0x7bcb;
     const MillenniumDosInt1cDelivery delivery{1, 1, true};
+    assert(millennium_dos_int1c_function_wait_checkpoint(sequence));
     assert(!advance_millennium_dos_int1c_hour(game, hook, sequence, memory, {1, 1, false}).accepted);
     auto wrong = sequence; wrong.map_function_ten = true;
     assert(!advance_millennium_dos_int1c_hour(game, hook, wrong, memory, delivery).accepted);
     auto wait = sequence;
     wait.next_instruction = 0x73cf; wait.next_target = 0xa2a0;
+    assert(millennium_dos_int1c_function_wait_checkpoint(wait));
     assert(advance_millennium_dos_int1c_hour(game, hook, wait, memory, delivery).accepted);
     wait.next_instruction = 0x73d2; wait.next_target = 0;
+    assert(millennium_dos_int1c_function_wait_checkpoint(wait));
     assert(advance_millennium_dos_int1c_hour(game, hook, wait, memory, delivery).accepted);
     wait.next_target = 0xa2a0;
+    assert(!millennium_dos_int1c_function_wait_checkpoint(wait));
     assert(!advance_millennium_dos_int1c_hour(game, hook, wait, memory, delivery).accepted);
     auto midnight = memory;
     NativeRuntimeEffectBatch change{"test-hour-midnight", true, {{1,

@@ -206,6 +206,9 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host, bool i
     }
     const auto initial_progress = word(0x19dc8);
     const auto initial_fraction = word(0x19dca) & 0xffU;
+    if ((initial_progress >> 8U) != 1 || (initial_progress & 0xffU) != 6
+        || word(0x19dc6) != 2)
+        throw std::runtime_error("Production progress test lacks its active orbital order");
     const auto initial_counter = word(0x19daa) & 0xffU;
     send(Kind::mouse_motion, 8, 64);
     send(Kind::mouse_button_down, 8, 64);
@@ -426,6 +429,7 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host, bool i
         return;
     }
     bool advanced = false, produced = false;
+    bool fractional_advance = false, level_carry = false;
     std::map<std::uint32_t, unsigned> stops;
     unsigned clock_status = 0;
     for (unsigned turn = 0; turn < 300; ++turn) {
@@ -439,6 +443,8 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host, bool i
                 throw std::runtime_error("Production VBL: " + tick.error);
         }
         const auto progress = word(0x19dc8);
+        fractional_advance |= (word(0x19dca) & 0xffU) != initial_fraction;
+        level_carry |= (progress >> 8U) > (initial_progress >> 8U);
         advanced |= progress != initial_progress || (word(0x19dca) & 0xffU) != initial_fraction;
         if ((word(0x19daa) & 0xffU) != initial_counter) { produced = true; break; }
         send(Kind::mouse_button_up, 32, 24);
@@ -451,11 +457,12 @@ inline void check_deuteros_amiga_production_order_host(RuntimeHost& host, bool i
     std::string observed_stops;
     for (const auto& [address, count] : stops)
         observed_stops += " " + std::to_string(address) + "=" + std::to_string(count);
-    if (!advanced || !produced || word(0x19dc8) != 0 || word(0x19dc6) != 2
+    if (!advanced || !fractional_advance || !level_carry || !produced || word(0x19dc8) != 0 || word(0x19dc6) != 2
         || (word(0x19daa) & 0xffU) != initial_counter + 1U
         || (word(0x19dee) & 0x0fU) != 0)
         throw std::runtime_error("Production order did not complete its first unit: advanced="
             + std::to_string(advanced) + " produced=" + std::to_string(produced)
+            + " fraction=" + std::to_string(fractional_advance) + " carry=" + std::to_string(level_carry)
             + " progress=" + std::to_string(word(0x19dc8))
             + " fraction=" + std::to_string(word(0x19dca) & 0xffU)
             + " counter=" + std::to_string(word(0x19daa) & 0xffU)

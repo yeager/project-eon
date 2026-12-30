@@ -1994,12 +1994,21 @@ static void check_millennium_dos_mcga_map_live(
                     auto click=*time; click.buttons=1; runtime.set_millennium_dos_mouse_state(click);
                     bool time_entered=false,status=false,returned_to_input=false,timed_status=false;
                     std::uint64_t time_ticks=0;
+                    unsigned last_ip=0, last_target=0;
                     for(unsigned i=0;i<8192 && !returned_to_input;++i) {
                         drive();
                         const auto c=runtime.millennium_dos_native_process_checkpoint();
                         if(!c || !c->post_gx_sequence) continue;
                         const auto& q=*c->post_gx_sequence;
-                        if(q.map_function_ten && q.next_instruction==0x73cc && q.next_target==0x7bcb) {
+                        last_ip=q.next_instruction; last_target=q.next_target;
+                        const bool time_wait = q.map_function_ten
+                            && ((q.next_instruction==0x73cc && q.next_target==0x7bcb)
+                                || (q.next_instruction==0x73cf && q.next_target==0xa2a0)
+                                || (q.next_instruction==0x73d2 && q.next_target==0));
+                        if(time_wait) {
+                            const auto driver=runtime.millennium_dos_int1c_driver_state();
+                            if(!driver || !driver->bios_initialized || !driver->delivery_ready)
+                                throw std::runtime_error("Post-Research Time host clock is suspended");
                             time_entered=true;
                             const auto tick=runtime.deliver_millennium_dos_int1c(generation,++delivery);
                             if(!tick.accepted) throw std::runtime_error(tick.error);
@@ -2007,7 +2016,8 @@ static void check_millennium_dos_mcga_map_live(
                             if(click.buttons) { click.buttons=0; runtime.set_millennium_dos_mouse_state(click); }
                         }
                         status |= time_entered && (q.next_instruction==0x7be1 || q.next_instruction==0x7be2
-                            || q.next_instruction==0x7b75 || q.next_instruction==0x88a5);
+                            || q.next_instruction==0x7b75 || q.next_instruction==0x88a5
+                            || (q.next_instruction==0x73cf && q.next_target==0xa2a0));
                         if(status && q.next_instruction==0xd3db) {
                             refresh(); timed_status |= bytes[0xa1a1]==0 && bytes[0x40fb]==1
                                 && word(0xa19e).value_or(0)>0;
@@ -2015,7 +2025,10 @@ static void check_millennium_dos_mcga_map_live(
                         returned_to_input=time_entered && status && !q.map_function_ten && q.next_instruction==0x760f;
                     }
                     if(!time_entered || !time_ticks || !status || !returned_to_input)
-                        throw std::runtime_error("Post-Research Time action did not return through status update");
+                        throw std::runtime_error("Post-Research Time action did not return through status update entered="
+                            + std::to_string(time_entered) + " status=" + std::to_string(status)
+                            + " ticks=" + std::to_string(time_ticks) + " ip=" + std::to_string(last_ip)
+                            + " target=" + std::to_string(last_target));
                     std::fprintf(stderr,"Post-Research MCGA Time returned after %llu ticks; timed animation=%d\n",
                         static_cast<unsigned long long>(time_ticks),timed_status);
                 }
@@ -2351,12 +2364,21 @@ static void check_millennium_dos_mcga_map_live(
                     bool entered=false, status=false, returned_to_input=false;
                     bool timed_status=false;
                     std::uint64_t time_ticks=0;
+                    unsigned last_ip=0, last_target=0;
                     for(unsigned i=0;i<8192 && !returned_to_input;++i) {
                         drive();
                         const auto c=runtime.millennium_dos_native_process_checkpoint();
                         if(!c || !c->post_gx_sequence) continue;
                         const auto& q=*c->post_gx_sequence;
-                        if(q.map_function_ten && q.next_instruction==0x73cc && q.next_target==0x7bcb) {
+                        last_ip=q.next_instruction; last_target=q.next_target;
+                        const bool time_wait = q.map_function_ten
+                            && ((q.next_instruction==0x73cc && q.next_target==0x7bcb)
+                                || (q.next_instruction==0x73cf && q.next_target==0xa2a0)
+                                || (q.next_instruction==0x73d2 && q.next_target==0));
+                        if(time_wait) {
+                            const auto driver=runtime.millennium_dos_int1c_driver_state();
+                            if(!driver || !driver->bios_initialized || !driver->delivery_ready)
+                                throw std::runtime_error("Post-Research Time host clock is suspended");
                             entered=true;
                             const auto tick=runtime.deliver_millennium_dos_int1c(generation,++delivery);
                             if(!tick.accepted) throw std::runtime_error(tick.error);
@@ -2364,7 +2386,8 @@ static void check_millennium_dos_mcga_map_live(
                             if(click.buttons) { click.buttons=0; runtime.set_millennium_dos_mouse_state(click); }
                         }
                         status |= entered && (q.next_instruction==0x7be1 || q.next_instruction==0x7be2
-                            || q.next_instruction==0x7b75 || q.next_instruction==0x88a5);
+                            || q.next_instruction==0x7b75 || q.next_instruction==0x88a5
+                            || (q.next_instruction==0x73cf && q.next_target==0xa2a0));
                         if(status && q.next_instruction==0xd3db) {
                             refresh();
                             timed_status |= bytes[0xa1a1]==0 && bytes[0x40fb]==1
@@ -2373,7 +2396,10 @@ static void check_millennium_dos_mcga_map_live(
                         returned_to_input=entered && status && !q.map_function_ten && q.next_instruction==0x760f;
                     }
                     if(!entered || !time_ticks || !status || !returned_to_input)
-                        throw std::runtime_error("Post-Research Time action did not return through status update");
+                        throw std::runtime_error("Post-Research Time action did not return through status update entered="
+                            + std::to_string(entered) + " status=" + std::to_string(status)
+                            + " ticks=" + std::to_string(time_ticks) + " ip=" + std::to_string(last_ip)
+                            + " target=" + std::to_string(last_target));
                     std::cout<<"Post-Research MCGA Time action returned after "<<time_ticks
                         <<" timer deliveries; timed animation observed="<<timed_status<<'\n';
                 }

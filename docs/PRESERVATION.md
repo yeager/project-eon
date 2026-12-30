@@ -1,5 +1,31 @@
 # Project Eon preservation record
 
+### Millennium DOS calendar return and status counter
+
+In English 2200AD.EXE (SHA-256
+`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`),
+$7bf6 (file offset $7af6) calls $a337 ($a237). After the calendar
+returns, $a386 checks the $40f7 word. The bounded fast return applies
+below 10. At 10 or above the existing status updater handles the reset
+and animation using the same owned state. The live test exercises
+the F10 return to $73cf after a calendar update.
+The live route also exposed a retained selector at $da1d. The source
+clears it at $7be4 before calling the calendar renderer. The native
+calendar entry now applies that write before rendering.
+
+### Millennium DOS MCGA selector-three cursor
+
+For English 2200AD.EXE (SHA-256
+`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`),
+$7b89 calls $6bc2. With $da09 set, $0edb saves cursor visibility at
+$0eda and $0bd7 hides it. In mode 1, $0c8b copies the saved 8 by 16
+background from $07fa to the display. The matching $0eea uses $0eda
+to decide whether to call $0bdf and show the cursor again. These
+addresses correspond to file offsets $7a89, $0ddb, $0ad7 and $0dea
+for the caller and the three cursor routines. The bounded host path
+uses the current owned mouse position on redisplay. The visible EGA
+branch remains outside this selector-three path.
+
 ### Deuteros Amiga shuttle duration
 
 The owned kind-one path at $3083a formats the record duration and
@@ -21172,6 +21198,18 @@ The separate real-media test advances Time to progress 2, returns the team
 through Production and checks the packed progress and bay. Resuming the
 partially completed order remains outside this admitted path.
 
+The shared team turn service at $235e2 processes the Production team
+before the Research team. Its $232ee..$2331e path uses the team skill
+and rate with the effort byte at $19dca, and adds the quotient's low
+byte to $19dcb. The $235e2 (0x20 bytes) and $232ee (0x30 bytes)
+spans have SHA-256
+`d800ff26168520f9324233e7d3f8be074f4488b32c46bd30f00e43d1b21478a7`
+and `712548909955f4a28b802df7606671b9ef670d137bb41ad093c6b2c4aa0d1c41`.
+The bounded path follows fractional carry through $2331e and the
+admitted project completion and packed-state return. Other completion
+branches remain unverified. The live Production order test checks
+progress and the completed unit counter after Time advances.
+
 ### Deuteros Amiga Research reentry
 
 The completed orbital descriptor can return to the title selector after
@@ -23627,3 +23665,15 @@ admits the owned $73cf/$a2a0 and $73d2 wait points alongside
 $73cc/$7bcb. Other instruction/target pairs remain outside the boundary.
 The live MCGA reentry check observes a timer tick after returning to Time;
 that observation alone does not establish a visible timed animation.
+
+# Millennium DOS timer delivery during F9/F10 waits
+
+For English 2200AD.EXE (SHA-256
+`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`),
+the shared F9/F10 loop calls the status updater at $73cc, calls $a2a0
+at $73cf and tests the held button at $73d2. The corresponding executable
+offsets are $72cc, $72cf and $72d2. The Eon host may deliver an owned
+INT 1Ch frame at these checkpoints while retaining the interrupted caller.
+The planner checks the owned loop bytes and timer/vector state. This is
+host scheduling compatibility and does not establish original interrupt
+cadence or execution of the original program.

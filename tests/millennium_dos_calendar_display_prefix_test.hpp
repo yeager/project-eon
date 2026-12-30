@@ -23,10 +23,11 @@ inline void test_millennium_dos_calendar_display_prefix(std::span<const std::uin
     sequence.next_instruction = 0x7be2;
     const auto step = begin_millennium_dos_calendar_display(game, sequence, memory);
     assert(step.accepted && step.checkpoint.next_instruction == 0x4f3b
-        && step.checkpoint.next_target == 0x52f9 && step.effects.effects.empty());
+        && step.checkpoint.next_target == 0x52f9);
     // Neither acknowledgement is written before the renderer returns.
     assert(memory.read_dos_owned_byte(cs, 0xda03) == 1
         && memory.read_dos_owned_byte(cs, 0xda1b) == 1);
+    assert(memory.apply(step.effects).accepted && memory.read_dos_owned_byte(cs, 0xda1d) == 0);
     auto detached = sequence; detached.status_update_dispatch = false;
     assert(!begin_millennium_dos_calendar_display(game, detached, memory).accepted);
     NativeRuntimeMemory absent;

@@ -31,8 +31,12 @@ namespace eon {
         || *month < 1 || *month > 12 || *day < 1 || *day > *limit
         || *limit != game[0x4ef3U - 0x100U + *month]) return out;
     for (unsigned i = 0; i < 2; ++i) if (!byte(0xda18U + i)) return out;
-    // At $4f38 the CALL is pending. No date acknowledgement has yet
-    // occurred: $4f3b clears $da1b only after the renderer returns.
+    // $7be4 clears the selector before the calendar call. The date
+    // acknowledgement at $4f3b follows the renderer return.
+    out.effects = {"millennium-calendar-selector-clear-" + std::to_string(sequence.generation)
+        + "-" + std::to_string(memory.revision()), true, {{1,
+        {NativeRuntimeAddressSpace::dos_segmented, sequence.game_segment, 0xda1d},
+        MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 0}}};
     out.checkpoint = sequence;
     out.checkpoint.calendar_display_active = true;
     out.checkpoint.next_instruction = 0x4f3b;

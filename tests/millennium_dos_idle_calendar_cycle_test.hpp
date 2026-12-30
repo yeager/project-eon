@@ -70,7 +70,7 @@ inline void test_millennium_dos_idle_calendar_cycle(std::span<const std::uint8_t
         }
         assert(status.accepted && status.checkpoint.next_instruction == 0x7be2);
         const auto begin = begin_millennium_dos_calendar_display(game, status.checkpoint, memory);
-        assert(begin.accepted);
+        assert(begin.accepted && memory.apply(begin.effects).accepted);
         NativeRuntimeEffectBatch renderer{"test-idle-calendar-render-return-" + std::to_string(cycle), true, {
             {1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x4f07},
                 MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 1}}};
