@@ -41,7 +41,7 @@ MillenniumDosPostGxEgaCopyResult MillenniumDosPostGxEgaCopyEon::execute_sprite_u
             || !entry.plane_bitmap || (entry.plane_bitmap & 0xf0U)
             || !entry.source_width_groups || !bridge.prepared.image_byte_count_low
             || entry.shift_count > 6U || (entry.shift_count & 1U)
-            || entry.destination_xchg_count != 1U + entry.interior_full_byte_count
+            || entry.destination_xchg_count != (entry.first_mask != 0xffU ? 1U : 0U) + entry.interior_full_byte_count
                 + (entry.second_mask != 0 ? 1U : 0U))
             return result;
         MillenniumDosPostGxEgaCopyOutcome out;

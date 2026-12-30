@@ -3,6 +3,7 @@
 
 #include "engine/deuteros_amiga_automatic_research_pending_shared_return_eon.hpp"
 #include "engine/deuteros_amiga_automatic_research_training_caller_eon.hpp"
+#include "engine/deuteros_amiga_automatic_named_research_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -76,6 +77,15 @@ inline void check_deuteros_amiga_automatic_research_pending_shared_return(const 
     DeuterosAmigaResearchTurnDeliveryEon delivery;
     delivery.accepted = true; delivery.generation = 1; delivery.pulse = 2; delivery.caller_event = 3;
     delivery.stop_before_address = 0x23cda;
+    {
+        DeuterosResearchTurnColorEon color;
+        auto expired = delivery;
+        expired.stop_before_address = 0x36498;
+        const auto revision = empty.revision();
+        assert(!advance_deuteros_amiga_automatic_named_research(
+            entry, position, color, expired, display, empty).accepted);
+        assert(empty.revision() == revision);
+    }
     for (const auto& test : {std::tuple{0U,0U,1U,0x23f7eU}, std::tuple{0U,0U,0U,0x23fa0U},
                               std::tuple{0U,1U,1U,0x23fe0U}, std::tuple{1U,0U,1U,0x23fe0U}}) {
         auto branch = empty;

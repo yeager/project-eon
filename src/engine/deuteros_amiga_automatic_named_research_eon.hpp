@@ -2,6 +2,7 @@
 
 #include "engine/deuteros_amiga_automatic_research_return_eon.hpp"
 #include "engine/deuteros_amiga_released_training_call_eon.hpp"
+#include "engine/deuteros_amiga_research_turn_delivery_eon.hpp"
 #include "engine/deuteros_amiga_research_named_team_status_eon.hpp"
 #include "engine/deuteros_amiga_research_marker_text_eon.hpp"
 #include "engine/deuteros_amiga_research_marker_progress_eon.hpp"
@@ -23,16 +24,17 @@ struct DeuterosAmigaAutomaticNamedResearchEon : DeuterosAmigaAutomaticResearchRe
 // Follow the nonzero Research descriptor from $252f4 through its named
 // team, progress marker and RTS. The caller remains the live Training turn.
 [[nodiscard]] inline DeuterosAmigaAutomaticNamedResearchEon
-advance_deuteros_amiga_automatic_named_research(
+advance_deuteros_amiga_automatic_named_research_impl(
     const DeuterosResearchTurnModeEntryEon& entry, const DeuterosResearchTurnTextPositionEon& position,
-    const DeuterosResearchTurnColorEon& color, const DeuterosAmigaReleasedTrainingCallEon& call,
+    const DeuterosResearchTurnColorEon& color, std::uint64_t generation, std::uint64_t event,
+    bool caller_valid,
     const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
     using namespace deuteros_action_button_detail;
     DeuterosAmigaAutomaticNamedResearchEon out;
     const auto reject = [&out](std::string error) { out.error = std::move(error); return out; };
     const auto team = read(memory, 0x19dfc, 2), item = read(memory, 0x19dff, 1);
     const auto progress = read(memory, 0x19dfe, 1);
-    if (!deuteros_released_training_call_valid(call) || call.generation != graphics.generation
+    if (!caller_valid || !generation || !event || generation != graphics.generation
         || !entry.accepted || entry.original_execution_observed || entry.status_pointer != 0x19dfc
         || !position.accepted || position.original_execution_observed || position.stop_before_address != 0x252ea
         || !color.accepted || color.original_execution_observed || color.stop_before_address != 0x252f4
@@ -43,7 +45,7 @@ advance_deuteros_amiga_automatic_named_research(
     const Translator translator;
     const auto previous = read(next, 0x19e01, 1);
     if (!previous) return reject("Deuteros automatic named Research cached status is unowned");
-    auto named = render_deuteros_research_named_team_status(call.generation, call.host_event_count,
+    auto named = render_deuteros_research_named_team_status(generation, event,
         *item, *progress, graphics, next, "en", translator);
     if (!named.accepted) return reject(named.error);
     if (named.comparison.path == DeuterosResearchAfterNonePath::restart_status) {
@@ -60,8 +62,8 @@ advance_deuteros_amiga_automatic_named_research(
             return reject("Deuteros automatic named Research redraw lost its selected descriptor");
         DeuterosAmigaResearchStatusReturnEon returned;
         returned.accepted = returned.eon_resolved = true;
-        returned.generation = call.generation;
-        returned.selection_sequence = call.host_event_count;
+        returned.generation = generation;
+        returned.selection_sequence = event;
         returned.selected_record = complete.dispatch.record;
         returned.stop_before_address = complete.dispatch.stop_before_address;
         const auto blit = advance_deuteros_amiga_research_status_blit_eon(returned, graphics, next);
@@ -113,6 +115,26 @@ advance_deuteros_amiga_automatic_named_research(
     out.second = second; out.progress = number; out.suffix = suffix;
     memory = std::move(next);
     return out;
+}
+
+[[nodiscard]] inline DeuterosAmigaAutomaticNamedResearchEon
+advance_deuteros_amiga_automatic_named_research(
+    const DeuterosResearchTurnModeEntryEon& entry, const DeuterosResearchTurnTextPositionEon& position,
+    const DeuterosResearchTurnColorEon& color, const DeuterosAmigaReleasedTrainingCallEon& call,
+    const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
+    return advance_deuteros_amiga_automatic_named_research_impl(entry, position, color,
+        call.generation, call.host_event_count, deuteros_released_training_call_valid(call), graphics, memory);
+}
+
+[[nodiscard]] inline DeuterosAmigaAutomaticNamedResearchEon
+advance_deuteros_amiga_automatic_named_research(
+    const DeuterosResearchTurnModeEntryEon& entry, const DeuterosResearchTurnTextPositionEon& position,
+    const DeuterosResearchTurnColorEon& color, const DeuterosAmigaResearchTurnDeliveryEon& delivery,
+    const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
+    const bool valid = delivery.accepted && !delivery.original_execution_observed
+        && delivery.stop_before_address == 0x23cda;
+    return advance_deuteros_amiga_automatic_named_research_impl(entry, position, color,
+        delivery.generation, delivery.caller_event, valid, graphics, memory);
 }
 
 } // namespace eon

@@ -36,7 +36,7 @@ MillenniumDosPostGxEgaBridgeResult MillenniumDosPostGxEgaBridgeEon::execute(
     if (!caller.generation || !caller.game_segment || !caller.eon_owned
         || caller.original_execution_observed || caller.index != render.index || caller.energy_direct != render.energy_direct
         || caller.research_status != render.research_status
-        || (caller.research_status && (!research || !research->aligned() || caller.energy_direct))
+        || (caller.research_status && (!research || caller.energy_direct))
         || (caller.energy_direct && !energy)
         || (caller.index > 11 && caller.index != 12 && caller.index != 13 && caller.index != 14 && caller.index != 15
             && caller.index != 0x6e && caller.index != 0x65 && caller.index != 0x71
@@ -227,6 +227,10 @@ MillenniumDosPostGxEgaBridgeResult MillenniumDosPostGxEgaBridgeEon::execute(
             read.value = byte(read.es, read.offset);
             alignment.observe_read(read);
         }
+        if (research && alignment.outcome()->endpoint
+                == MillenniumDosVideoFunctionSixEgaAlignmentEndpoint::aligned_setup_boundary
+            && !research->aligned())
+            return reject("Research aligned EGA route with partial first mask is unsupported");
         result.outcome = MillenniumDosPostGxEgaBridgeOutcome{caller.generation, game_segment,
             driver_segment, scratch, scratch_sp, entry_sp, selected, prepared, address_call,
             looked_up, *alignment.outcome(), true, false, std::nullopt, render.width, std::nullopt};

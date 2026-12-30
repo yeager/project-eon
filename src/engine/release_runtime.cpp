@@ -208,6 +208,7 @@
 #include "engine/millennium_dos_research_panel_outline.hpp"
 #include "engine/millennium_dos_research_panel_host.hpp"
 #include "engine/millennium_dos_research_status_sprite_geometry.hpp"
+#include "engine/millennium_dos_research_status_ega_unaligned.hpp"
 #include "engine/millennium_dos_base_view_entry.hpp"
 #include "engine/millennium_dos_base_status_entry.hpp"
 #include "engine/millennium_dos_base_status_position.hpp"
@@ -13309,9 +13310,24 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         }
                         auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
                         if (process->post_gx_ega_bridge->sprite_unaligned) {
-                            const auto copied = MillenniumDosPostGxEgaCopyEon::execute_sprite_unaligned(
-                                *driver, *process->post_gx_ega_bridge, vga.checkpoint(), *native_runtime_memory_);
+                            const bool full_first = process->post_gx_record_render->research_status
+                                && process->post_gx_ega_bridge->sprite_unaligned->first_mask == 0xff;
+                            if (process->post_gx_record_render->research_status) {
+                                const auto& bridge = *process->post_gx_ega_bridge;
+                                const auto port = vga.execute_ega_graphics_controller_write(
+                                    *driver, active_runtime_generation_, 0x08ce, 0x03ce,
+                                    bridge.register_select.port_value);
+                                if (!port.accepted) { result.error = port.error; return result; }
+                            }
+                            auto copied = full_first
+                                ? copy_millennium_dos_research_status_full_first_mask(*driver,
+                                    *process->post_gx_ega_bridge, *process->post_gx_record_render,
+                                    vga.checkpoint(), *native_runtime_memory_)
+                                : MillenniumDosPostGxEgaCopyEon::execute_sprite_unaligned(
+                                    *driver, *process->post_gx_ega_bridge, vga.checkpoint(), *native_runtime_memory_);
                             if (!copied.outcome) { result.error = copied.error; return result; }
+                            copied.outcome->checkpoint.index = process->post_gx_record_render->index;
+                            copied.outcome->checkpoint.research_status = process->post_gx_record_render->research_status;
                             const auto& entry = *process->post_gx_ega_bridge->sprite_unaligned;
                             for (unsigned plane = 0; plane < 4; ++plane) {
                                 const auto mask = static_cast<std::uint8_t>(1U << plane);
@@ -13324,7 +13340,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         std::pair{std::uint16_t{0x0adc}, entry.first_mask},
                                         std::pair{std::uint16_t{0x0af0}, std::uint8_t{0xff}},
                                         std::pair{std::uint16_t{0x0b0a}, entry.second_mask}}) {
-                                        if ((instruction == 0x0af0 && !entry.interior_full_byte_count)
+                                        if ((instruction == 0x0adc && entry.first_mask == 0xff)
+                                            || (instruction == 0x0af0 && !entry.interior_full_byte_count)
                                             || (instruction == 0x0b0a && !value)) continue;
                                         const auto written = vga.execute_ega_unaligned_bit_mask_write(
                                             *driver, active_runtime_generation_, instruction, value);
@@ -13341,6 +13358,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             }
                             auto checkpoint = copied.outcome->checkpoint;
                             checkpoint.index = process->post_gx_record_render->index;
+                            checkpoint.research_status = process->post_gx_record_render->research_status;
                             try { millennium_dos_native_process_->commit_eon_post_gx_ega_copy(checkpoint); }
                             catch (const std::exception& exception) { result.error = exception.what(); return result; }
                             *native_runtime_memory_ = std::move(memory);
@@ -25048,13 +25066,6 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     {MillenniumDosResearchPanelPhase::body, sequence.game_segment, sequence.generation,
                                     {sequence.next_target, sequence.ax, sequence.next_instruction, 0, 0,
                                      sequence.generation, native_runtime_memory_->revision()}});
-                                if (plan.accepted && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xda05) == 4) {
-                                    const auto geometry = millennium_dos_research_status_sprite_geometry(plan.index.index);
-                                    if (!geometry || !geometry->aligned()) {
-                                        result.error = "Research EGA status sprite requires an unaligned copy";
-                                        return result;
-                                    }
-                                }
                                 index.accepted = plan.accepted; index.error = plan.error; index.checkpoint = plan.index;
                             } else if (sequence.map_planet_panel && sequence.next_instruction == 0x843f) {
                                 const auto gx = active_media_->borrow(
@@ -28377,20 +28388,32 @@ static std::uint32_t finish_deuteros_amiga_training_after_second(
                                                                                                                             const auto color = advance_deuteros_research_turn_color(position, memory);
                                                                                                                             if (color.accepted) {
                                                                                                                                 stop_before_address = color.stop_before_address;
-                                                                                                                    if (training_caller && training_caller->released
+                                                                                                                    bool named_rendered = false;
+                                                                                                                    if (training_caller && (training_caller->released || training_caller->delivery)
                                                                                                                         && deuteros_action_button_detail::read(memory, 0x19dfc, 2).value_or(0) != 0) {
-                                                                                                                        const auto named = advance_deuteros_amiga_automatic_named_research(
-                                                                                                                            entry, position, color, *training_caller->released, *display, memory);
+                                                                                                                        const auto named = training_caller->released
+                                                                                                                            ? advance_deuteros_amiga_automatic_named_research(entry, position, color, *training_caller->released, *display, memory)
+                                                                                                                            : advance_deuteros_amiga_automatic_named_research(entry, position, color, *training_caller->delivery, *display, memory);
                                                                                                                         if (named.accepted) {
+                                                                                                                            named_rendered = true;
                                                                                                                             if (text_receipts) {
                                                                                                                                 text_receipts->replace = true;
                                                                                                                                 text_receipts->named = named;
                                                                                                                             }
                                                                                                                             stop_before_address = named.stop_before_address;
-                                                                                                                            if (advance_deuteros_amiga_released_mode_zero_pause(*training_caller->released, *display, memory))
+                                                                                                                            if (training_caller->released && advance_deuteros_amiga_released_mode_zero_pause(*training_caller->released, *display, memory))
                                                                                                                                 stop_before_address = 0x23fb0;
+                                                                                                                            else if (training_caller->delivery) {
+                                                                                                                                auto shared = advance_deuteros_amiga_automatic_research_shared_return(
+                                                                                                                                    named, *training_caller, *display, memory);
+                                                                                                                                if (!shared.accepted)
+                                                                                                                                    shared = advance_deuteros_amiga_automatic_research_training_pending_shared_return(
+                                                                                                                                        named, *training_caller, *display, memory);
+                                                                                                                                if (shared.accepted) stop_before_address = shared.stop_before_address;
+                                                                                                                            }
                                                                                                                         }
                                                                                                                     }
+                                                                                                                    if (!named_rendered) {
                                                                                                                                 const auto glyph = advance_deuteros_research_turn_first_glyph(entry, position, color, *display, memory);
                                                                                                                                 if (glyph.accepted) {
                                                                                                                                     if (text_receipts) {
@@ -28451,6 +28474,7 @@ static std::uint32_t finish_deuteros_amiga_training_after_second(
                                                                                                                                     }
                                                                                                                                 }
                                                                                                                             }
+                                                                                                                    }
                                                                                                                         }
                                                                                                                     }
                                                                                                                 }
@@ -28645,12 +28669,13 @@ static std::uint32_t finish_deuteros_amiga_training_delivery(
     const DeuterosAmigaResearchTurnDeliveryEon& delivery, NativeRuntimeMemory& memory,
     const DeuterosAmigaGraphicsEonCheckpoint* display, const AmigaAdf* mounted_disk,
     std::optional<DeuterosResearchDiskPromptSessionEon>* disk_prompt,
-    const DeuterosAmigaProductionThirdViewEon* production_view) {
+    const DeuterosAmigaProductionThirdViewEon* production_view,
+    DeuterosTrainingTurnTextReceipts* text_receipts = nullptr) {
     const auto second = advance_deuteros_second_training_queue(delivery, memory);
     const auto caller = make_deuteros_research_training_caller(delivery);
     return finish_deuteros_amiga_training_after_second(second, delivery.stop_before_address,
         memory, display, mounted_disk, disk_prompt, nullptr, caller.accepted ? &caller : nullptr,
-        nullptr, production_view);
+        text_receipts, production_view);
 }
 
 // Continue the countdown's source-bound draw into the Training queues.
@@ -30783,6 +30808,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
     const bool earth_city_click_consumed_event = earth_click.has_value() || research_click.has_value();
     const auto advance_time_action = [&](const DeuterosAmigaCallbackButtonPrefixEonCheckpoint& button,
         const DeuterosAmigaTitleHitSelectionOutcome& selection, const DeuterosAmigaTitlePreDispatchOutcome& dispatch) {
+        DeuterosTrainingTurnTextReceipts time_text;
         const auto entry = advance_deuteros_amiga_callback_action_entry(
             button, selection,
             dispatch, memory);
@@ -30836,7 +30862,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                         selected_deuteros_research_disk(deuteros_amiga_.get(),
                                             deuteros_amiga_trackdisk_eon_compatibility_, deuteros_amiga_research_inserted_disk_),
                                         &deuteros_amiga_research_disk_prompt_,
-                                        deuteros_amiga_production_third_view_ ? &*deuteros_amiga_production_third_view_ : nullptr));
+                                        deuteros_amiga_production_third_view_ ? &*deuteros_amiga_production_third_view_ : nullptr, &time_text));
                                 }
                                 waiting = retain_deuteros_amiga_time_button_wait(
                                     initial, planar.checkpoint, action_memory);
@@ -30857,6 +30883,29 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                         deuteros_amiga_callback_action_label_eon_.reset();
                         deuteros_amiga_callback_action_resume_eon_.reset();
                         memory = std::move(action_memory);
+                        if (time_text.replace) {
+                            deuteros_amiga_research_named_team_status_.reset();
+                            deuteros_amiga_research_completed_text_.reset();
+                            deuteros_amiga_research_after_none_marker_.reset();
+                            deuteros_amiga_research_marker_first_text_.reset();
+                            deuteros_amiga_research_marker_second_text_.reset();
+                            deuteros_amiga_research_marker_progress_.reset();
+                            deuteros_amiga_research_marker_suffix_text_.reset();
+                            if (time_text.named) {
+                                const auto& named = *time_text.named;
+                                deuteros_amiga_research_descriptor_title_.reset();
+                                deuteros_amiga_research_descriptor_service_.reset();
+                                deuteros_amiga_research_descriptor_tail_.reset();
+                                deuteros_amiga_research_named_team_status_ = named.named;
+                                if (named.descriptor.accepted) deuteros_amiga_research_descriptor_service_ = named.descriptor;
+                                if (named.completed.accepted) deuteros_amiga_research_completed_text_ = named.completed;
+                                deuteros_amiga_research_after_none_marker_ = named.marker;
+                                deuteros_amiga_research_marker_first_text_ = named.first;
+                                deuteros_amiga_research_marker_second_text_ = named.second;
+                                deuteros_amiga_research_marker_progress_ = named.progress;
+                                deuteros_amiga_research_marker_suffix_text_ = named.suffix;
+                            }
+                        }
                     }
                 }
             } else result.title_hit_selection_boundary = "Deuteros action has no owned graphics";

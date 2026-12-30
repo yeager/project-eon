@@ -1801,13 +1801,25 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_ega_copy(
         ? millennium_dos_energy_gx_geometry(checkpoint.index) : std::nullopt;
     const auto* unaligned = post_gx_ega_bridge_ && post_gx_ega_bridge_->sprite_unaligned
         ? &*post_gx_ega_bridge_->sprite_unaligned : nullptr;
+    const bool research_unaligned = checkpoint.research_status && high && unaligned
+        && unaligned->height == high->rows && checkpoint.height == high->rows
+        && checkpoint.destination_offset == unaligned->destination_offset
+        && checkpoint.width_bytes == unaligned->destination_xchg_count
+        && static_cast<std::uint64_t>(checkpoint.planar_write_count) + checkpoint.unknown_planar_write_count
+            == static_cast<unsigned>(checkpoint.width_bytes) * checkpoint.height
+                * static_cast<unsigned>(std::popcount(static_cast<unsigned>(unaligned->plane_bitmap & 15U)))
+        && checkpoint.port_write_count == static_cast<unsigned>(std::popcount(static_cast<unsigned>(unaligned->plane_bitmap & 15U)))
+            * (1U + checkpoint.height * ((unaligned->first_mask != 0xffU ? 1U : 0U)
+                + (unaligned->interior_full_byte_count ? 1U : 0U) + (unaligned->second_mask ? 1U : 0U)))
+            + (unaligned->first_mask == 0xffU ? 0U : 3U);
     const bool panel_unaligned = unaligned && post_gx_record_render_
-        && ((checkpoint.index >= 40 && checkpoint.index <= 55)
+        && (research_unaligned || (checkpoint.index >= 40 && checkpoint.index <= 55)
             || (high && !high->aligned() && checkpoint.width_bytes == high->row_bytes()
                 && checkpoint.height == high->rows && checkpoint.destination_offset == high->destination()))
         && checkpoint.destination_offset == unaligned->destination_offset
         && checkpoint.width_bytes == unaligned->destination_xchg_count && checkpoint.height == unaligned->height
-        && checkpoint.planar_write_count == static_cast<unsigned>(checkpoint.width_bytes) * checkpoint.height
+        && static_cast<std::uint64_t>(checkpoint.planar_write_count) + checkpoint.unknown_planar_write_count
+            == static_cast<unsigned>(checkpoint.width_bytes) * checkpoint.height
             * static_cast<unsigned>(std::popcount(static_cast<unsigned>(unaligned->plane_bitmap & 15U)));
     if (state_ != MillenniumDosNativeProcessState::startup_post_gx_ega_bridged
         || !post_gx_ega_bridge_ || !post_gx_record_render_

@@ -23550,12 +23550,18 @@ loader, decoder, descriptor preparation, video service and return to
 $810b. The $5b08 path uses the four-byte table at $5916 for
 X/Y and preserves the mode word at $4109. The thirteen descriptor
 positions and corresponding type-2 record dimensions are checked against
-the admitted game and GX library. The EGA bridge currently admits only
-byte-aligned X positions. Unaligned EGA positions stop before the GX
-request is committed. MCGA uses the existing function-six path.
+the admitted game and GX library. MCGA uses the existing function-six path.
 The focused original-game test checks the descriptor writes and both
 comparison return branches with controlled receipts. The registered EGA
 return test also runs the loader, decoder, preparation, bridge, copy and
 return for selector 2 using original EXE, GX and driver data in controlled
 owned memory. This does not establish an end-to-end live display or observe
 the original DOS video interrupt.
+
+The EGA driver compares the low bits of X with the separate descriptor word
+at $4360, rather than display Y at $435a. The Research bridge now follows
+that owned driver branch. The unaligned path distinguishes a full first
+mask, where $0ada skips the leading exchange, from a partial first mask.
+The registered controlled-memory chain covers the aligned route and
+unaligned routes with full and partial first masks. An aligned driver branch
+with a partial first mask remains an explicit boundary.

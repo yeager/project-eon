@@ -176,8 +176,10 @@ MillenniumDosEgaUnalignedEntryOutcome MillenniumDosEgaUnalignedEntrySession::der
     const auto source_advance_at_push = static_cast<std::uint16_t>(source_advance - 1U);
     const auto plane_selector = std::uint8_t{0x01};
     const bool selected_plane = (plane_bitmap & plane_selector) != 0;
+    // $0ada skips the first edge when the mask is already $ff.
+    // In that case $0af0 runs the entire positive BX count.
     const auto full_byte_count = static_cast<std::uint8_t>(
-        adjusted_ax > 1U ? adjusted_ax - 1U : 0U);
+        first_mask == 0xffU ? adjusted_ax : (adjusted_ax > 1U ? adjusted_ax - 1U : 0U));
     const auto first_xchg_count = static_cast<std::uint8_t>(first_mask != 0xffU ? 1U : 0U);
     const auto trailing_xchg_count = static_cast<std::uint8_t>(second_mask != 0 ? 1U : 0U);
     const auto destination_xchg_count = static_cast<std::uint8_t>(

@@ -28,7 +28,13 @@ MillenniumDosPostGxEgaReturnResult MillenniumDosPostGxEgaReturnEon::execute(
                 && copy.destination_offset == energy->destination()
                 && copy.planar_write_count == 4U * energy->plane_stride()
                 && copy.port_write_count == 8U + 4U * copy.height)
-            || (high && (!copy.research_status || high->aligned())
+            || (copy.research_status && high && copy.height == high->rows
+                && copy.width_bytes && copy.width_bytes <= 80
+                && static_cast<unsigned>(copy.destination_offset) + (copy.height - 1U) * 80U
+                    + copy.width_bytes <= 65536U
+                && static_cast<std::uint64_t>(copy.planar_write_count) + copy.unknown_planar_write_count
+                    == 4U * copy.height * copy.width_bytes)
+            || (high && !copy.research_status
                 && copy.height == high->rows && copy.width_bytes == high->row_bytes()
                 && copy.destination_offset == high->destination()
                 && copy.planar_write_count == 4U * high->rows * high->row_bytes()))
