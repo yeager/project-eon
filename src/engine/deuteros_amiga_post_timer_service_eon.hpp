@@ -1,7 +1,9 @@
 #pragma once
 
 #include "engine/deuteros_amiga_turn_post_timer_streams_eon.hpp"
-#include "engine/deuteros_amiga_turn_post_timer_ship_remove_display_eon.hpp"
+#include "engine/deuteros_amiga_turn_post_timer_ship_status_nested_eon.hpp"
+#include "engine/deuteros_amiga_turn_post_timer_ship_status_return_eon.hpp"
+#include "engine/deuteros_amiga_turn_post_timer_ship_timer_resume_eon.hpp"
 
 namespace eon {
 
@@ -59,7 +61,80 @@ namespace eon {
                         if (queued.accepted) {
                             timer.stop_before_address = queued.stop_before_address;
                             const auto displayed = advance_deuteros_post_ship_remove_display(queued, memory);
-                            if (displayed.accepted) timer.stop_before_address = displayed.stop_before_address;
+                            if (displayed.accepted) {
+                                timer.stop_before_address = displayed.stop_before_address;
+                                const auto scan = advance_deuteros_post_ship_remove_scan(displayed, memory);
+                                if (scan.accepted) {
+                                    timer.stop_before_address = scan.stop_before_address;
+                                    auto returned = scan;
+                                    if (scan.stop_before_address == 0x36188) {
+                                        returned = resume_deuteros_post_ship_remove_ignored(scan);
+                                        if (!returned.accepted)
+                                            returned = resume_deuteros_post_ship_remove_nested(scan, memory);
+                                        if (returned.accepted) timer.stop_before_address = returned.stop_before_address;
+                                    }
+                                    if (returned.accepted && returned.stop_before_address == 0x36288) {
+                                        const auto finished = finish_deuteros_post_ship_remove_scan(returned, memory);
+                                        if (finished.accepted) {
+                                            timer.stop_before_address = finished.stop_before_address;
+                                            const auto resumed = return_deuteros_post_ship_remove(finished, memory);
+                                            if (resumed.accepted) timer.stop_before_address = resumed.stop_before_address;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (timer.stop_before_address == 0x360fe) {
+                auto ship = group;
+                ship.stop_before_address = 0x360fe;
+                auto scan = advance_deuteros_post_ship_status_scan(ship, memory);
+                for (unsigned index = 0; scan.accepted && index <= 4; ++index) {
+                    timer.stop_before_address = scan.stop_before_address;
+                    if (scan.stop_before_address != 0x36188) break;
+                    auto resumed = resume_deuteros_post_ship_status_scan_ignored(scan, memory);
+                    if (!resumed.accepted)
+                        resumed = resume_deuteros_post_ship_status_scan_nested(scan, memory);
+                    if (!resumed.accepted) break;
+                    scan = resumed;
+                }
+                if (scan.accepted && scan.stop_before_address == 0x36156) {
+                    const auto finished = finish_deuteros_post_ship_status(scan, memory);
+                    if (finished.accepted) {
+                        timer.stop_before_address = finished.stop_before_address;
+                        const auto returned = return_deuteros_post_ship_status(finished, memory);
+                        if (returned.accepted) timer.stop_before_address = returned.stop_before_address;
+                    }
+                }
+            }
+            if (timer.stop_before_address == 0x38eb2) {
+                const auto initialized = begin_deuteros_post_ship_reinitialize(timer, group, memory);
+                if (initialized.accepted) {
+                    timer.stop_before_address = initialized.stop_before_address;
+                    const auto fields = finish_deuteros_post_ship_reinitialize_fields(initialized, memory);
+                    if (fields.accepted) {
+                        timer.stop_before_address = fields.stop_before_address;
+                        const auto returned = return_deuteros_post_ship_reinitialize(fields, memory);
+                        if (returned.accepted) {
+                            timer = returned;
+                            auto outer = fields;
+                            outer.timer = returned; outer.stop_before_address = returned.stop_before_address;
+                            const auto resumed = resume_deuteros_post_ship_reinitialize(outer, memory);
+                            if (resumed.accepted) {
+                                timer = resumed;
+                                const auto initialized_timer = initialize_deuteros_post_ship_timer(timer, memory);
+                                if (initialized_timer.accepted) {
+                                    timer = initialized_timer;
+                                    const auto scan = resume_deuteros_post_ship_timer_scan(timer, memory);
+                                    if (scan.accepted) {
+                                        timer = scan;
+                                        if (timer.stop_before_address == 0x38d16
+                                            || timer.stop_before_address == 0x38e18) continue;
+                                    }
+                                }
+                            }
                         }
                     }
                 }

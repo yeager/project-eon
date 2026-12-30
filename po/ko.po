@@ -1433,6 +1433,9 @@ msgstr "활성화"
 msgid "Targets"
 msgstr "목표"
 
+msgid "Destroyed"
+msgstr "파괴됨"
+
 msgid "Locked"
 msgstr "고정"
 

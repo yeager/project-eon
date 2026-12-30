@@ -1433,6 +1433,9 @@ msgstr "已激活"
 msgid "Targets"
 msgstr "目标"
 
+msgid "Destroyed"
+msgstr "已摧毁"
+
 msgid "Locked"
 msgstr "已锁定"
 

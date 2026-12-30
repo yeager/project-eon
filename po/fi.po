@@ -1405,6 +1405,9 @@ msgstr "Aktivoitu"
 msgid "Targets"
 msgstr "Kohteet"
 
+msgid "Destroyed"
+msgstr "Tuhottu"
+
 msgid "Locked"
 msgstr "Lukittu"
 

@@ -23713,8 +23713,15 @@ update and the no-dispatch return. The admitted dispatch prefix checks
 the active bitmap, resolves the group, updates its counter and handles
 the non-random $35c5c branch. The $36078 mapping update stops at the
 conditional $36210 service or $360fe. The removal prefix and queue update
-reach $36200. The shared display preparation returns at $36262. Random group
-reset and the remaining ship services are separate
+reach $36200. The shared display preparation returns at $36262. Its one-word
+scan reaches $36288 or the nested $36188 call with the low fourteen bits.
+The bounded nested queue and display path resumes at $36288 and prepares
+the final display through $362ac. The ship status scan handles four queued
+words and the first status word. Its bounded nested queue path and $36156
+cleanup return to $38eb2. The non-relocating ship initialization reaches
+$38ef0 when the selected category is nonzero. Nonzero high-byte nested
+arguments, type-nine relocation and zero-category initialization remain
+separate boundaries. Random group reset and the remaining ship services are separate
 boundaries. Other mapped ship types return
 after the timer clear. The non-expiring display resolves two owned
 streams and draws bounded glyphs with the owned palette and cursor.
@@ -23734,8 +23741,12 @@ $a386. Values above 999 remain outside this formatter contract.
 The counter at $a386 advances to the return at $a367 or the
 animation-five and text-call boundaries at $a3b7 and $a3b6/$0666.
 The four $0666 animation streams use seven admitted text fragments.
-The $a3b7 reset admits the zero-remainder branch. Its sound and display
-continuation for a nonzero remainder remains a boundary.
+The $a3b7 reset admits the zero-remainder branch. The nonzero path saves
+the 3–10 increment across $d0c9, the $4d3b colour operation, the $068a
+control stream, $0700 number rendering and the $05ce positioned stream.
+The latter text fragments at bank offsets $0d3a and $0d44 have separate
+localization keys. The bounded subtraction returns to $a40c/$acfe or
+$a3fc/$4111. Those subsequent services remain separate boundaries.
 The $a367 return retains the verified $73cc or $d3d8 caller through
 status and calendar services. An absent caller receipt rejects the return.
 These paths have controlled-state tests and do not establish full gameplay.

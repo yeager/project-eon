@@ -119,6 +119,12 @@ struct MillenniumDosPostGxTableLoopCheckpoint {
     std::span<const std::uint8_t> game, std::uint16_t segment, const NativeRuntimeMemory& memory);
 
 enum class MillenniumDosStatusCallsite : std::uint8_t { none, main_loop, map_loop };
+enum class MillenniumDosStatusAnimationStage : std::uint8_t {
+    none, sound_pending, sound_returned, rectangle_pending, rectangle_returned,
+    controls_pending, controls_returned, number_pending, number_returned,
+    stream_pending, stream_returned, marker_pending, marker_returned,
+    background_pending, background_returned, foreground_pending, foreground_returned
+};
 
 struct MillenniumDosPostGxSequenceCheckpoint {
     std::uint64_t generation = 0;
@@ -144,6 +150,10 @@ struct MillenniumDosPostGxSequenceCheckpoint {
     bool status_action_return = false;
     bool status_update_dispatch = false;
     MillenniumDosStatusCallsite status_callsite = MillenniumDosStatusCallsite::none;
+    // The word pushed at $a3d7 belongs to this invocation until $a3f2.
+    // A pending service is distinct from its acknowledged return.
+    MillenniumDosStatusAnimationStage status_animation_stage = MillenniumDosStatusAnimationStage::none;
+    std::uint16_t status_animation_saved_increment = 0;
     bool calendar_display_active = false;
     bool status_update_selector_one = false;
     std::uint8_t research_timer_phase = 0;

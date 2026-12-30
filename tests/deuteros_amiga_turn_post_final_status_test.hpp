@@ -13,6 +13,16 @@
 #include "deuteros_amiga_turn_post_timer_ship_remove_test.hpp"
 #include "deuteros_amiga_turn_post_timer_ship_remove_queue_test.hpp"
 #include "deuteros_amiga_turn_post_timer_ship_remove_display_test.hpp"
+#include "deuteros_amiga_turn_post_timer_ship_remove_scan_test.hpp"
+#include "deuteros_amiga_turn_post_timer_ship_remove_scan_return_test.hpp"
+#include "deuteros_amiga_turn_post_timer_ship_status_scan_test.hpp"
+#include "deuteros_amiga_turn_post_timer_ship_status_nested_test.hpp"
+#include "deuteros_amiga_turn_post_timer_ship_status_finish_test.hpp"
+#include "deuteros_amiga_turn_post_timer_ship_reinitialize_test.hpp"
+#include "deuteros_amiga_turn_post_timer_ship_reinitialize_fields_test.hpp"
+#include "deuteros_amiga_turn_post_timer_ship_reinitialize_return_test.hpp"
+#include "deuteros_amiga_turn_post_timer_ship_timer_init_test.hpp"
+#include "deuteros_amiga_turn_post_timer_ship_timer_resume_test.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -26,6 +36,16 @@ inline void check_deuteros_turn_post_final_status(const NativeRuntimeMemory& ori
     check_deuteros_post_ship_remove(original);
     check_deuteros_post_ship_remove_queue(original);
     check_deuteros_post_ship_remove_display(original);
+    check_deuteros_post_ship_remove_scan(original);
+    check_deuteros_post_ship_remove_scan_return(original);
+    check_deuteros_post_ship_status_scan(original);
+    check_deuteros_post_ship_status_nested(original);
+    check_deuteros_post_ship_status_finish(original);
+    check_deuteros_post_ship_reinitialize(original);
+    check_deuteros_post_ship_reinitialize_fields(original);
+    check_deuteros_post_ship_reinitialize_return(original);
+    check_deuteros_post_ship_timer_init(original);
+    check_deuteros_post_ship_timer_resume(original);
     using namespace deuteros_action_button_detail;
     using Width = MemoryTransferElementWidth;
     {

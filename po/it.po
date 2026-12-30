@@ -1406,6 +1406,9 @@ msgstr "Attivato"
 msgid "Targets"
 msgstr "Bersagli"
 
+msgid "Destroyed"
+msgstr "Distrutti"
+
 msgid "Locked"
 msgstr "Agganciati"
 

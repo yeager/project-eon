@@ -1445,6 +1445,9 @@ msgstr "Ativado"
 msgid "Targets"
 msgstr "Alvos"
 
+msgid "Destroyed"
+msgstr "Destruídos"
+
 msgid "Locked"
 msgstr "Travados"
 

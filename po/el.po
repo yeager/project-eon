@@ -1405,6 +1405,9 @@ msgstr "Ενεργό"
 msgid "Targets"
 msgstr "Στόχοι"
 
+msgid "Destroyed"
+msgstr "Καταστράφηκε"
+
 msgid "Locked"
 msgstr "Κλειδωμένοι"
 

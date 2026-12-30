@@ -2137,6 +2137,101 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_table_loop(
 
 void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
     const MillenniumDosPostGxSequenceCheckpoint& checkpoint) {
+    // Each pending target must be serviced before its matching return is
+    // committed. The runtime executes the service and applies its effects
+    // before submitting the returned checkpoint.
+    if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared
+        && post_gx_sequence_ && post_gx_sequence_->generation == checkpoint.generation
+        && post_gx_sequence_->game_segment == checkpoint.game_segment
+        && checkpoint.eon_owned && !checkpoint.original_execution_observed
+        && post_gx_sequence_->status_update_dispatch && checkpoint.status_update_dispatch
+        && post_gx_sequence_->status_callsite != MillenniumDosStatusCallsite::none
+        && checkpoint.status_callsite == post_gx_sequence_->status_callsite
+        && !post_gx_sequence_->remaining && !checkpoint.remaining
+        && !post_gx_sequence_->stream_call_depth && !checkpoint.stream_call_depth) {
+        using S = MillenniumDosStatusAnimationStage;
+        const auto& prior = *post_gx_sequence_;
+        const auto at = [](const auto& p, unsigned ip, unsigned target) {
+            return p.next_instruction == ip && p.next_target == target;
+        };
+        const bool same_increment = prior.status_animation_saved_increment >= 3
+            && prior.status_animation_saved_increment <= 10
+            && checkpoint.status_animation_saved_increment == prior.status_animation_saved_increment;
+        const bool begin = prior.status_animation_stage == S::none
+            && !prior.status_animation_saved_increment && at(prior, 0xa3b7, 0)
+            && checkpoint.status_animation_stage == S::sound_pending && at(checkpoint, 0xa3de, 0xd0c9)
+            && checkpoint.status_animation_saved_increment >= 3
+            && checkpoint.status_animation_saved_increment <= 10 && checkpoint.ax == 0x0b;
+        const bool step = same_increment && (
+            (prior.status_animation_stage == S::sound_pending && at(prior, 0xa3de, 0xd0c9)
+                && checkpoint.status_animation_stage == S::sound_returned && at(checkpoint, 0xa3de, 0))
+            || (prior.status_animation_stage == S::sound_returned && at(prior, 0xa3de, 0)
+                && checkpoint.status_animation_stage == S::rectangle_pending && at(checkpoint, 0xa3e4, 0x4d3b)
+                && checkpoint.ax == 0x26)
+            || (prior.status_animation_stage == S::rectangle_pending && at(prior, 0xa3e4, 0x4d3b)
+                && checkpoint.status_animation_stage == S::rectangle_returned && at(checkpoint, 0xa3de, 0))
+            || (prior.status_animation_stage == S::rectangle_returned && at(prior, 0xa3de, 0)
+                && checkpoint.status_animation_stage == S::controls_pending && at(checkpoint, 0xa3ea, 0x068a)
+                && checkpoint.ax == 0xcf)
+            || (prior.status_animation_stage == S::controls_pending && at(prior, 0xa3ea, 0x068a)
+                && checkpoint.status_animation_stage == S::controls_returned && at(checkpoint, 0xa3ea, 0))
+            || (prior.status_animation_stage == S::controls_returned && at(prior, 0xa3ea, 0)
+                && checkpoint.status_animation_stage == S::number_pending && at(checkpoint, 0xa3ef, 0x0700)
+                && checkpoint.ax == prior.status_animation_saved_increment)
+            || (prior.status_animation_stage == S::number_pending && at(prior, 0xa3ef, 0x0700)
+                && checkpoint.status_animation_stage == S::number_returned && at(checkpoint, 0xa3ef, 0))
+            || (prior.status_animation_stage == S::number_returned && at(prior, 0xa3ef, 0)
+                && checkpoint.status_animation_stage == S::stream_pending && at(checkpoint, 0xa3f2, 0x05ce))
+            || (prior.status_animation_stage == S::stream_pending && at(prior, 0xa3f2, 0x05ce)
+                && checkpoint.status_animation_stage == S::stream_returned && at(checkpoint, 0xa3f2, 0))
+            || (prior.status_animation_stage == S::stream_returned && at(prior, 0xa3f2, 0)
+                && checkpoint.status_animation_stage == S::marker_pending && at(checkpoint, 0xa40c, 0xacfe)
+                && checkpoint.ax == prior.status_animation_saved_increment));
+        const bool finished = prior.status_animation_stage == S::stream_returned && at(prior, 0xa3f2, 0)
+            && prior.status_animation_saved_increment >= 3 && prior.status_animation_saved_increment <= 10
+            && checkpoint.status_animation_stage == S::none && !checkpoint.status_animation_saved_increment
+            && at(checkpoint, 0xa3fc, 0x4111) && checkpoint.ax == prior.status_animation_saved_increment;
+        if (begin || step || finished) {
+            post_gx_sequence_ = checkpoint;
+            return;
+        }
+        if (prior.status_animation_stage != S::none && prior.status_animation_stage < S::marker_pending)
+            throw std::runtime_error("Rejected detached status animation transition");
+    }
+    if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared
+        && post_gx_sequence_ && post_gx_sequence_->generation == checkpoint.generation
+        && post_gx_sequence_->game_segment == checkpoint.game_segment
+        && checkpoint.eon_owned && !checkpoint.original_execution_observed
+        && post_gx_sequence_->status_update_dispatch && checkpoint.status_update_dispatch
+        && post_gx_sequence_->status_callsite != MillenniumDosStatusCallsite::none
+        && checkpoint.status_callsite == post_gx_sequence_->status_callsite
+        && !post_gx_sequence_->remaining && !checkpoint.remaining
+        && !post_gx_sequence_->stream_call_depth && !checkpoint.stream_call_depth) {
+        using S = MillenniumDosStatusAnimationStage;
+        const auto& prior = *post_gx_sequence_;
+        const auto at = [](const auto& p, unsigned ip, unsigned target) {
+            return p.next_instruction == ip && p.next_target == target;
+        };
+        const bool same_increment = prior.status_animation_saved_increment >= 3
+            && prior.status_animation_saved_increment <= 10
+            && checkpoint.status_animation_saved_increment == prior.status_animation_saved_increment;
+        const bool step = same_increment && (
+            (prior.status_animation_stage == S::marker_pending && at(prior, 0xa40c, 0xacfe)
+                && checkpoint.status_animation_stage == S::marker_returned && at(checkpoint, 0xa40c, 0))
+            || (prior.status_animation_stage == S::marker_returned && at(prior, 0xa40c, 0)
+                && checkpoint.status_animation_stage == S::background_pending && at(checkpoint, 0xa412, 0x06cf)
+                && checkpoint.ax == 1)
+            || (prior.status_animation_stage == S::background_pending && at(prior, 0xa412, 0x06cf)
+                && checkpoint.status_animation_stage == S::background_returned && at(checkpoint, 0xa412, 0))
+            || (prior.status_animation_stage == S::background_returned && at(prior, 0xa412, 0)
+                && checkpoint.status_animation_stage == S::foreground_pending && at(checkpoint, 0xa418, 0x06c3)
+                && checkpoint.ax == 15)
+            || (prior.status_animation_stage == S::foreground_pending && at(prior, 0xa418, 0x06c3)
+                && checkpoint.status_animation_stage == S::foreground_returned && at(checkpoint, 0xa418, 0)));
+        if (step) { post_gx_sequence_ = checkpoint; return; }
+        if (prior.status_animation_stage >= S::marker_pending)
+            throw std::runtime_error("Rejected detached status animation tail");
+    }
     if (post_gx_sequence_ && post_gx_record_render_ && post_gx_record_render_->research_status
         && post_gx_ega_return_ && post_gx_sequence_->map_research_panel
         && post_gx_sequence_->map_navigation && post_gx_sequence_->next_instruction == 0x810b

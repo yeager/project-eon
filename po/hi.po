@@ -1394,6 +1394,9 @@ msgstr "सक्रिय"
 msgid "Targets"
 msgstr "लक्ष्य"
 
+msgid "Destroyed"
+msgstr "नष्ट"
+
 msgid "Locked"
 msgstr "लॉक"
 

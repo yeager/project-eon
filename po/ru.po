@@ -1432,6 +1432,9 @@ msgstr "Активирован"
 msgid "Targets"
 msgstr "Цели"
 
+msgid "Destroyed"
+msgstr "Уничтожено"
+
 msgid "Locked"
 msgstr "Захвачены"
 

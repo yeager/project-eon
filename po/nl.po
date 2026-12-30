@@ -1444,6 +1444,9 @@ msgstr "Geactiveerd"
 msgid "Targets"
 msgstr "Doelen"
 
+msgid "Destroyed"
+msgstr "Vernietigd"
+
 msgid "Locked"
 msgstr "Vastgezet"
 

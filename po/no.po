@@ -1444,6 +1444,9 @@ msgstr "Aktivert"
 msgid "Targets"
 msgstr "Mål"
 
+msgid "Destroyed"
+msgstr "Ødelagt"
+
 msgid "Locked"
 msgstr "Låst"
 

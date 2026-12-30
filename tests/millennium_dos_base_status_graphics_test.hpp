@@ -20,6 +20,13 @@
 #include "engine/millennium_dos_status_inline_counter.hpp"
 #include "engine/millennium_dos_status_animation_text.hpp"
 #include "millennium_dos_status_animation_reset_test.hpp"
+#include "millennium_dos_status_animation_nonzero_test.hpp"
+#include "millennium_dos_status_animation_continue_test.hpp"
+#include "millennium_dos_status_animation_rectangle_test.hpp"
+#include "millennium_dos_status_animation_controls_test.hpp"
+#include "millennium_dos_status_animation_number_stream_test.hpp"
+#include "millennium_dos_status_animation_sibm_test.hpp"
+#include "millennium_dos_status_animation_tail_test.hpp"
 #include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
 #include <cassert>
 #include <stdexcept>
@@ -154,6 +161,11 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
     using namespace eon;
     constexpr std::uint16_t cs = 0x4000, bs = 0x5000, ds = 0x6000;
     test_millennium_dos_status_animation_reset(game);
+    test_millennium_dos_status_animation_sibm(game, sound_driver);
+    test_millennium_dos_status_animation_tail(game, driver);
+    test_millennium_dos_status_animation_nonzero(game);
+    test_millennium_dos_status_animation_continue(game);
+    test_millennium_dos_status_animation_rectangle(game, driver);
     constexpr std::uint64_t generation = 1;
     MillenniumDosVideoDriverEonCheckpoint video;
     video.provenance = MillenniumDosVideoDriverEonProvenance::eon_explicit_profile_preference;
@@ -219,6 +231,8 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
     assert(result.memory->read_dos_owned_byte(cs, 0x05cd) == 0x50);
     {
         const auto tokens = admit_all_game_text_from_source(Game::millennium, Platform::dos, "2200AD4.BIN", bank);
+        test_millennium_dos_status_animation_controls(game, bank, driver, *result.memory, result.vga->checkpoint(), cs, bs, ds);
+        test_millennium_dos_status_animation_number_stream(game, bank, driver, title, video_driver, tokens);
         auto animation_memory = *result.memory;
         NativeRuntimeEffectBatch screen{"test-status-animation-screen", true, {}};
         for (unsigned plane = 0; plane < 4; ++plane)

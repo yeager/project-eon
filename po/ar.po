@@ -1394,6 +1394,9 @@ msgstr "نشط"
 msgid "Targets"
 msgstr "أهداف"
 
+msgid "Destroyed"
+msgstr "مدمّر"
+
 msgid "Locked"
 msgstr "مقفل"
 

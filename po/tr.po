@@ -1444,6 +1444,9 @@ msgstr "Etkin"
 msgid "Targets"
 msgstr "Hedefler"
 
+msgid "Destroyed"
+msgstr "Yok edilen"
+
 msgid "Locked"
 msgstr "Kilitli"
 

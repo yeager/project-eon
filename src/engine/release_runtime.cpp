@@ -270,6 +270,10 @@
 #include "engine/millennium_dos_status_inline_counter.hpp"
 #include "engine/millennium_dos_status_animation_text.hpp"
 #include "engine/millennium_dos_status_animation_reset.hpp"
+#include "engine/millennium_dos_status_animation_number_stream.hpp"
+#include "engine/millennium_dos_status_animation_rectangle.hpp"
+#include "engine/millennium_dos_status_animation_controls.hpp"
+#include "engine/millennium_dos_status_animation_tail.hpp"
 #include "engine/deuteros_amiga_post_timer_service_eon.hpp"
 #include "engine/millennium_dos_active_status_refresh.hpp"
 #include "engine/millennium_dos_minute_callback_eon.hpp"
@@ -19362,6 +19366,176 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->status_update_dispatch
+                            && process->post_gx_sequence->status_animation_stage == MillenniumDosStatusAnimationStage::sound_pending) {
+                            if (!native_runtime_memory_ || !active_media_ || !process->sibm_startup_eon_checkpoint
+                                || !process->sibm_startup_eon_checkpoint->int08_vector_installed_eon_owned) {
+                                result.error = "Status animation lacks owned sound"; return result;
+                            }
+                            const auto& sequence = *process->post_gx_sequence;
+                            const auto& sound = *process->sibm_startup_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto driver = active_media_->borrow(sound.driver_sha256);
+                            if (!game || !driver) { result.error = "Status sound lacks admitted media"; return result; }
+                            auto step = prepare_millennium_dos_status_animation_sibm(*game, sequence, *native_runtime_memory_);
+                            if (!step.accepted) { result.error = step.error; return result; }
+                            if (step.checkpoint.next_target == 0x91) {
+                                if (!millennium_dos_video_driver_eon_compatibility_ || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                    result.error = "Status sound lacks owned video"; return result;
+                                }
+                                const auto& video = millennium_dos_video_driver_eon_compatibility_->checkpoint();
+                                const auto video_driver = active_media_->borrow(video.driver_kind == MillenniumDosVideoDriverKind::mcga
+                                    ? "bb5106d7412a9f139b74ffdcacfc4f8dcdf25595aa90565eaec114a4301fb228"
+                                    : "ba003dd155fee868980f6ece933c33f9b22af68ed376cd64f4e027abd65baf6a");
+                                if (!video_driver || !video.exact_leaf_hash_admitted || !video.driver_bytes_loaded
+                                    || !video.eon_owned_vector_installed || video.vector_segment != video.load_segment) {
+                                    result.error = "Status sound lacks admitted video driver"; return result;
+                                }
+                                step = advance_millennium_dos_status_animation_retrace(*game, step.checkpoint,
+                                    *native_runtime_memory_, *video_driver, video.load_segment, video.driver_kind,
+                                    millennium_dos_virtual_vga_eon_compatibility_->checkpoint());
+                                if (!step.accepted) { result.error = step.error; return result; }
+                            }
+                            if (!step.checkpoint.next_target) {
+                                step.checkpoint.status_animation_stage = MillenniumDosStatusAnimationStage::sound_returned;
+                                try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
+                                catch (const std::exception& e) { result.error = e.what(); return result; }
+                                result.boundary_reached = true; return result;
+                            }
+                            auto* playback = millennium_dos_sibm_sample_playback_ ? &*millennium_dos_sibm_sample_playback_ : nullptr;
+                            if (playback && (!playback->belongs_to(sequence.generation, sound.driver_segment)
+                                || playback->voice_index() != 1)) {
+                                result.error = "Status sound has detached playback"; return result;
+                            }
+                            if (playback && !playback->complete()) { result.boundary_reached = true; return result; }
+                            step = finish_millennium_dos_status_animation_sibm(*game, step.checkpoint,
+                                *native_runtime_memory_, *driver, sound.driver_segment, playback);
+                            if (!step.accepted && !playback && step.error == "Status sound request requires active playback") {
+                                const auto voc = active_media_->borrow("5f796a7fe8bcf5113a65087f76853061f8d96065f9a3cbe66b6c61303b677a88");
+                                if (!voc) { result.error = "Status sound lacks admitted SFX1"; return result; }
+                                auto admitted = prepare_millennium_dos_sibm_sample_playback(*driver, sound.driver_segment,
+                                    *voc, sound.generation, *native_runtime_memory_, millennium_dos_pc_speaker_.port_61(), 1);
+                                if (!admitted.playback) { result.error = admitted.error; return result; }
+                                millennium_dos_sibm_sample_playback_ = std::move(admitted.playback);
+                                result.boundary_reached = true; return result;
+                            }
+                            if (!step.accepted) { result.error = step.error; return result; }
+                            auto memory = *native_runtime_memory_;
+                            if (playback) {
+                                const auto applied = memory.apply(playback->completion_effects(memory));
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                            }
+                            step.checkpoint.status_animation_stage = MillenniumDosStatusAnimationStage::sound_returned;
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(step.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            if (playback) millennium_dos_sibm_sample_playback_.reset();
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->status_update_dispatch
+                            && process->post_gx_sequence->status_animation_stage != MillenniumDosStatusAnimationStage::none
+                            && process->post_gx_sequence->status_animation_stage != MillenniumDosStatusAnimationStage::sound_pending) {
+                            using S = MillenniumDosStatusAnimationStage;
+                            if (!native_runtime_memory_ || !active_media_ || !millennium_dos_ || !process->startup_allocations_eon_checkpoint
+                                || !process->startup_allocations_eon_checkpoint->mode_file_int93_vector_installed_by_eon
+                                || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                result.error = "Status animation lacks owned services"; return result;
+                            }
+                            const auto& sequence = *process->post_gx_sequence;
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto bank = active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !bank || !driver) { result.error = "Status animation lacks admitted media"; return result; }
+                            auto memory = *native_runtime_memory_;
+                            auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
+                            auto presentation = millennium_dos_research_presentation_;
+                            const auto segment = text.mode_file_int93_handler_segment;
+                            const auto stamp = [&](MillenniumDosPostGxSequenceCheckpoint& p, S stage) {
+                                p.status_animation_stage = stage;
+                            };
+                            MillenniumDosPostGxSequenceCheckpoint next;
+                            if (sequence.status_animation_stage == S::rectangle_pending) {
+                                const auto entry = prepare_millennium_dos_status_animation_rectangle(*game, sequence, memory);
+                                if (!entry.accepted) { result.error = entry.error; return result; }
+                                const auto done = finish_millennium_dos_status_animation_rectangle(
+                                    *game, entry.checkpoint, memory, *driver, segment);
+                                if (!done.accepted) { result.error = done.error; return result; }
+                                if (!done.effects.effects.empty()) {
+                                    const auto applied = memory.apply(done.effects);
+                                    if (!applied.accepted) { result.error = applied.error; return result; }
+                                }
+                                next = done.checkpoint; stamp(next, S::rectangle_returned);
+                            } else if (sequence.status_animation_stage == S::controls_pending) {
+                                auto done = advance_millennium_dos_status_animation_controls(*game, *bank, *driver,
+                                    segment, vga.checkpoint(), sequence, memory);
+                                if (!done.accepted || !done.memory) { result.error = done.error; return result; }
+                                memory = std::move(*done.memory); next = done.checkpoint; stamp(next, S::controls_returned);
+                            } else if (sequence.status_animation_stage == S::number_pending) {
+                                auto done = render_millennium_dos_status_animation_number(*game, sequence, memory,
+                                    vga, *driver, segment, sequence.status_animation_saved_increment);
+                                if (!done.accepted || !done.memory || !done.vga) { result.error = done.error; return result; }
+                                memory = std::move(*done.memory); vga = std::move(*done.vga);
+                                next = done.checkpoint; stamp(next, S::number_returned);
+                            } else if (sequence.status_animation_stage == S::marker_pending) {
+                                const auto done = finish_millennium_dos_status_animation_marker(*game, sequence, memory);
+                                if (!done.accepted) { result.error = done.error; return result; }
+                                next = done.checkpoint; stamp(next, S::marker_returned);
+                            } else if (sequence.status_animation_stage == S::marker_returned
+                                || sequence.status_animation_stage == S::background_returned) {
+                                const bool background = sequence.status_animation_stage == S::marker_returned;
+                                const auto step = background
+                                    ? prepare_millennium_dos_status_animation_tail_background(*game, sequence, memory)
+                                    : prepare_millennium_dos_status_animation_tail_foreground(*game, sequence, memory);
+                                if (!step.accepted) { result.error = step.error; return result; }
+                                next = step.checkpoint; stamp(next, background ? S::background_pending : S::foreground_pending);
+                            } else if (sequence.status_animation_stage == S::background_pending
+                                || sequence.status_animation_stage == S::foreground_pending) {
+                                const auto done = finish_millennium_dos_status_animation_colour(
+                                    *game, sequence, memory, *driver, segment);
+                                if (!done.accepted) { result.error = done.error; return result; }
+                                const auto applied = memory.apply(done.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                next = done.checkpoint;
+                                stamp(next, sequence.status_animation_stage == S::background_pending
+                                    ? S::background_returned : S::foreground_returned);
+                            } else if (sequence.status_animation_stage == S::stream_pending) {
+                                auto done = resume_millennium_dos_status_animation_stream(*game, *bank, *driver,
+                                    memory, vga, segment, sequence, millennium_dos_->admitted_game_text);
+                                if (!done.accepted || !done.memory || !done.vga || !done.presentation) {
+                                    result.error = done.error; return result;
+                                }
+                                memory = std::move(*done.memory); vga = std::move(*done.vga);
+                                presentation = std::move(*done.presentation); next = done.checkpoint; stamp(next, S::stream_returned);
+                            } else {
+                                const auto step = advance_millennium_dos_status_animation_services(
+                                    *game, sequence, memory, sequence.status_animation_saved_increment);
+                                if (!step.accepted) { result.error = step.error; return result; }
+                                if (!step.effects.effects.empty()) {
+                                    const auto applied = memory.apply(step.effects);
+                                    if (!applied.accepted) { result.error = applied.error; return result; }
+                                }
+                                next = step.checkpoint;
+                                switch (sequence.status_animation_stage) {
+                                case S::sound_returned: stamp(next, S::rectangle_pending); break;
+                                case S::rectangle_returned: stamp(next, S::controls_pending); break;
+                                case S::controls_returned: stamp(next, S::number_pending); break;
+                                case S::number_returned: stamp(next, S::stream_pending); break;
+                                case S::stream_returned:
+                                    if (next.next_instruction == 0xa40c && next.next_target == 0xacfe)
+                                        stamp(next, S::marker_pending);
+                                    else { stamp(next, S::none); next.status_animation_saved_increment = 0; }
+                                    break;
+                                default: result.error = "Unsupported status animation stage"; return result;
+                                }
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
+                            millennium_dos_research_presentation_ = std::move(presentation);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->status_update_dispatch
                             && process->post_gx_sequence->next_instruction == 0xa3b7
                             && !process->post_gx_sequence->next_target) {
                             if (!native_runtime_memory_ || !active_media_) {
@@ -19369,8 +19543,17 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             }
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Status animation reset lacks admitted game"; return result; }
-                            const auto reset = reset_millennium_dos_status_animation(
+                            auto reset = reset_millennium_dos_status_animation(
                                 *game, *process->post_gx_sequence, *native_runtime_memory_);
+                            if (!reset.accepted) {
+                                const auto entry = begin_millennium_dos_status_animation_sound(
+                                    *game, *process->post_gx_sequence, *native_runtime_memory_);
+                                if (entry.result.accepted) {
+                                    reset = entry.result;
+                                    reset.checkpoint.status_animation_stage = MillenniumDosStatusAnimationStage::sound_pending;
+                                    reset.checkpoint.status_animation_saved_increment = entry.saved_increment;
+                                }
+                            }
                             if (!reset.accepted) { result.error = reset.error; return result; }
                             auto memory = *native_runtime_memory_;
                             const auto applied = memory.apply(reset.effects);

@@ -1406,6 +1406,9 @@ msgstr "Activé"
 msgid "Targets"
 msgstr "Cibles"
 
+msgid "Destroyed"
+msgstr "Détruits"
+
 msgid "Locked"
 msgstr "Verrouillées"
 
