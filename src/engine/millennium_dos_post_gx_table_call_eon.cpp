@@ -11,6 +11,7 @@
 #include "engine/millennium_dos_post_gx_ega_copy_eon.hpp"
 #include "engine/millennium_dos_post_gx_mcga_setup_eon.hpp"
 #include "engine/millennium_dos_mcga_timed_status_background.hpp"
+#include "engine/millennium_dos_status_animation_step_eon.hpp"
 #include "engine/millennium_dos_shared_helper_session.hpp"
 #include "engine/millennium_dos_int93_text_session.hpp"
 #include "engine/millennium_dos_virtual_vga_eon_compatibility.hpp"
@@ -3547,6 +3548,24 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
     // then calls $a553. Its sound service and subsequent drawing are
     // separate boundaries. Never skip them to enter the animation step.
     const auto active = byte(0xa1a0);
+    // $a370 calls $a43e while the status panel is busy. Phase two
+    // calls $ad4c and returns to the text setup at $a37a.
+    if (expected_selector && pending_clock == 0 && active == 0
+        && byte(0xda30) == 1 && word(0x40f9) == 0x0102) {
+        auto caller = sequence;
+        caller.status_update_dispatch = true;
+        caller.status_update_selector_one = false;
+        caller.next_instruction = 0xa456;
+        caller.next_target = 0xad4c;
+        auto phase = advance_millennium_dos_status_animation_step(game, caller, memory);
+        if (!phase.accepted) return phase;
+        for (const auto offset : {0xda1dU, 0xda03U})
+            phase.effects.effects.push_back({phase.effects.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::dos_segmented, sequence.game_segment, offset},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 0});
+        phase.checkpoint.si = 0xa368;
+        return phase;
+    }
     if (expected_selector && pending_clock && active && *active && byte(0xda30) != 0) {
         result.error = "Active status update requires owned timer reset";
         if (*pending_clock || byte(0xda30) != 1) return result;

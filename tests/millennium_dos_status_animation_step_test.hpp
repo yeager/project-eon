@@ -39,4 +39,26 @@ inline void test_millennium_dos_status_animation_step(std::span<const std::uint8
         && memory.read_dos_owned_byte(cs, 0xa6c0) == 0x60);
     prior.next_target = 0;
     assert(!advance_millennium_dos_status_animation_step(game, prior, memory).accepted);
+
+    // Enter phase two through the real status caller rather than invoking
+    // only the isolated callee.
+    auto caller_memory = memory;
+    NativeRuntimeEffectBatch caller_code{"test-status-animation-caller", true, {}};
+    const auto seed = [&](unsigned at, std::uint8_t value) {
+        caller_code.effects.push_back({caller_code.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, cs, at}, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian, value});
+    };
+    for (const auto& [start, count] : {std::pair{0xd3d8U, 6U}, {0x7bcbU, 0x2fU}, {0xa386U, 9U}})
+        for (unsigned i = 0; i < count; ++i) seed(start + i, game[start - 0x100U + i]);
+    seed(0xa1a0, 0); seed(0xda1d, 0); seed(0xda03, 0);
+    seed(0x40f9, 2); seed(0x40fa, 1);
+    assert(caller_memory.apply(caller_code).accepted);
+    prior.next_instruction = 0xd3d8; prior.next_target = 0x7bcb;
+    prior.status_update_dispatch = false;
+    const auto dispatched = advance_millennium_dos_status_update_idle(game, prior, caller_memory);
+    assert(dispatched.accepted && dispatched.checkpoint.next_instruction == 0xa37a
+        && dispatched.checkpoint.si == 0xa368 && dispatched.checkpoint.status_update_dispatch);
+    assert(caller_memory.apply(dispatched.effects).accepted
+        && caller_memory.read_dos_owned_byte(cs, 0x40fa) == 0);
 }

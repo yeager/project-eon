@@ -24,9 +24,11 @@ struct MillenniumDosBaseStatusGraphics {
     const MillenniumDosPostGxSequenceCheckpoint& prior, std::span<const AdmittedGameText> admitted) {
     MillenniumDosBaseStatusGraphics out;
     out.error = "Base status heading requires the owned EGA position return";
+    const bool active = prior.status_update_dispatch && prior.next_instruction == 0xa35b
+        && prior.next_target == 0xa248;
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
-        || !prior.map_navigation || prior.cx != 0x85d4 || prior.next_instruction != 0x85f9
-        || prior.next_target || prior.ax != 0x72 || prior.remaining || prior.stream_call_depth
+        || (!active && (!prior.map_navigation || prior.cx != 0x85d4 || prior.next_instruction != 0x85f9
+            || prior.next_target || prior.ax != 0x72)) || prior.remaining || prior.stream_call_depth
         || !driver_segment || game.size() != 54391 || bank.size() != 12494 || driver.size() != 2040
         || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
         || to_hex(sha256(bank)) != "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d"
@@ -41,13 +43,14 @@ struct MillenniumDosBaseStatusGraphics {
         if (!lo || !hi) return std::nullopt;
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     };
-    for (const auto& [start, count] : {std::pair{0x85f9U, 0x0aU}, {0xa248U, 0x1dU},
+    for (const auto& [start, count] : {std::pair{active ? 0xa358U : 0x85f9U, active ? 3U : 0x0aU}, {0xa248U, 0x1dU},
              {0x0666U, 28U}, {0x05f7U, 27U}, {0x073cU, 0x42U}, {0x06cfU, 12U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(cs, start + i) != game[start - 0x100U + i]) return out;
     const auto segment = word(cs, 0x0116), record = word(cs, 0xda20);
     if (!segment || !*segment || !record || *record > 0xffe5U || !byte(cs, *record + 0x1aU)
-        || word(cs, 0x75a6) != 0x30cf || byte(cs, 0x75a8) != 3 || byte(cs, 0x07d8) != 0
+        || (!active && (word(cs, 0x75a6) != 0x30cf || byte(cs, 0x75a8) != 3))
+        || byte(cs, 0x07d8) != 0
         || word(cs, 0x0107) != 0xa000 || word(*segment, 0x190) != 0x0c98
         || (bank[0x190] | (static_cast<unsigned>(bank[0x191]) << 8U)) != 0x0c98) return out;
     for (unsigned i = 0; i < 21; ++i) if (byte(*segment, 0x0c98U + i) != bank[0x0c98U + i]) return out;

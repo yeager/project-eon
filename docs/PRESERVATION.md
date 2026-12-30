@@ -23706,3 +23706,18 @@ and $38e18..$38e47 to
 `c4cd1dfc5ceb13e54e025d5c67538f4cca9ea58b5aad62c5eb90d29be20e3860`.
 These checks use controlled owned state and do not establish live execution
 of the expiry or display paths.
+
+The signed Deuteros timer at $38e18 decrements its low byte independently
+of the sign byte. At low byte one, $38e4a clears the timer. The no-ship
+mapping returns at $38e16 and resumes the saved scan index. The ship
+service and non-expiring numeric display remain boundaries. Controlled
+tests cover the signed expiry and rejection of unowned source.
+
+For English Millennium 2200AD.EXE
+(`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`),
+the active EGA status call at $a35b/$a248 shares the recovered base fields
+renderer. Its return continues at $a1a8. The busy-panel phase-two
+call at $a456/$ad4c is also connected to the status dispatcher and
+returns to $a37a with SI=$a368. The status text stream at that address
+and other unimplemented status services remain separate boundaries.
+These paths have controlled-state tests and do not establish full gameplay.

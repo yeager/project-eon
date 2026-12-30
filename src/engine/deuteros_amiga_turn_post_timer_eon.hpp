@@ -24,15 +24,46 @@ struct DeuterosPostTimerEon {
     }
     const auto at = 0x1c282U + timer.index * 2U;
     const auto value = read(memory, at, 2);
-    if (!value || !(*value & 0x8000U) || (*value & 0xffU) <= 1) {
-        out.error = "Post-status active timer requires its display or expiry service";
+    if (!value || !(*value & 0x8000U)) {
+        out.error = "Post-status active timer requires its owned signed value";
+        return out;
+    }
+    if ((*value & 0xffU) == 1) {
+        out.index = timer.index; out.stop_before_address = 0x38e4a; out.accepted = true;
         return out;
     }
     const auto applied = memory.apply({"deuteros-post-active-timer-" + std::to_string(memory.revision()), true,
         {{1, {NativeRuntimeAddressSpace::linear, std::nullopt, at}, MemoryTransferElementWidth::word,
-            NativeRuntimeByteOrder::big_endian, *value - 1U}}});
+            NativeRuntimeByteOrder::big_endian, (*value & 0xff00U) | ((*value - 1U) & 0xffU)}}});
     if (!applied.accepted) { out.error = applied.error; return out; }
     out.index = timer.index; out.stop_before_address = 0x38e20; out.accepted = true;
+    return out;
+}
+
+// $38e4a clears a signed timer before testing the same ship mapping as
+// $38d16. Only the no-ship branch returns without further service calls.
+[[nodiscard]] inline DeuterosPostTimerEon advance_deuteros_post_timer_active_empty_expiry(
+    const DeuterosPostTimerEon& timer, NativeRuntimeMemory& memory) {
+    using namespace deuteros_action_button_detail;
+    DeuterosPostTimerEon out;
+    if (!timer.accepted || timer.stop_before_address != 0x38e4a || timer.index >= 9
+        || !matches(memory, 0x38e4a, 0x24, "8aaf2ec906aa62a100a8425816173494fe5a52080c0ea4f989359ca8bd1fc4e8")) {
+        out.error = "Post-status active expiry lacks its owned source";
+        return out;
+    }
+    const auto at = 0x1c282U + timer.index * 2U;
+    const auto value = read(memory, at, 2);
+    const auto mapping = read(memory, 0x1c270U + timer.index * 2U, 2);
+    if (!value || !(*value & 0x8000U) || (*value & 0xffU) != 1
+        || !mapping || *mapping >= 160 || read(memory, 0x1965aU + *mapping, 1) != 0) {
+        out.error = "Post-status active expiry requires its owned empty ship mapping";
+        return out;
+    }
+    const auto applied = memory.apply({"deuteros-post-active-expiry-" + std::to_string(memory.revision()), true,
+        {{1, {NativeRuntimeAddressSpace::linear, std::nullopt, at}, MemoryTransferElementWidth::word,
+            NativeRuntimeByteOrder::big_endian, 0}}});
+    if (!applied.accepted) { out.error = applied.error; return out; }
+    out.index = timer.index; out.stop_before_address = 0x38e16; out.accepted = true;
     return out;
 }
 

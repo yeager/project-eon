@@ -5026,6 +5026,19 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         if (post_gx_sequence_ && checkpoint.generation == post_gx_sequence_->generation
             && checkpoint.game_segment == post_gx_sequence_->game_segment
             && checkpoint.eon_owned && !checkpoint.original_execution_observed
+            && checkpoint.status_update_dispatch && !checkpoint.status_update_selector_one
+            && checkpoint.next_instruction == 0xa37a && !checkpoint.next_target && checkpoint.si == 0xa368
+            && ((post_gx_sequence_->next_instruction == 0xd3d8 && post_gx_sequence_->next_target == 0x7bcb)
+                || (post_gx_sequence_->next_instruction == 0x73cc && post_gx_sequence_->next_target == 0x7bcb
+                    && post_gx_sequence_->map_function_nine != post_gx_sequence_->map_function_ten)
+                || (post_gx_sequence_->next_instruction == 0x7be2 && post_gx_sequence_->status_update_dispatch)
+                || (post_gx_sequence_->next_instruction == 0x7bf6 && post_gx_sequence_->status_update_dispatch))) {
+            post_gx_sequence_ = checkpoint;
+            return;
+        }
+        if (post_gx_sequence_ && checkpoint.generation == post_gx_sequence_->generation
+            && checkpoint.game_segment == post_gx_sequence_->game_segment
+            && checkpoint.eon_owned && !checkpoint.original_execution_observed
             && checkpoint.status_update_dispatch && checkpoint.next_instruction == 0xa344
             && checkpoint.next_target == 0xa553
             && ((post_gx_sequence_->next_instruction == 0xd3d8 && post_gx_sequence_->next_target == 0x7bcb)

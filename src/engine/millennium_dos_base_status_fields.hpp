@@ -14,8 +14,9 @@ namespace eon {
     std::uint16_t driver_segment, const MillenniumDosPostGxSequenceCheckpoint& prior) {
     MillenniumDosBaseStatusGraphics out;
     out.error = "Base status fields require the owned EGA heading return";
+    const bool active = prior.status_update_dispatch && prior.next_instruction == 0xa265;
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
-        || !prior.map_navigation || prior.cx != 0x85d4 || prior.next_instruction != 0xa265
+        || (!active && (!prior.map_navigation || prior.cx != 0x85d4)) || prior.next_instruction != 0xa265
         || prior.next_target || prior.ax != 0xc8 || prior.remaining || prior.stream_call_depth
         || !driver_segment || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return out;
@@ -37,7 +38,8 @@ namespace eon {
     const auto flag = byte(cs, 0x06db);
     if (!record || !*record || *record > 0xffe5U || !flag || *flag > 2
         || byte(cs, 0xda05) != 4 || byte(cs, 0x05c8) != 0
-        || word(cs, 0x75a6) != 0x30cf || byte(cs, 0x75a8) != 3) return out;
+        || (!active && (word(cs, 0x75a6) != 0x30cf || byte(cs, 0x75a8) != 3))
+        || (active && (byte(cs, 0xda30) != 1 || byte(cs, 0x07d8) != 0))) return out;
     const auto kind = byte(cs, *record + 0x1aU);
     const auto first = word(cs, *record + 0x22U), second = word(cs, *record + 0x20U);
     if (!kind || !first || !second) return out;
@@ -84,7 +86,9 @@ namespace eon {
         {NativeRuntimeAddressSpace::dos_segmented, cs, 0xda30}, MemoryTransferElementWidth::byte,
         NativeRuntimeByteOrder::little_endian, static_cast<std::uint16_t>(*kind == 1 ? 1 : 0)}}};
     if (!apply(finish)) return out;
-    out.checkpoint = prior; out.checkpoint.next_instruction = 0x8603;
+    out.checkpoint = prior; out.checkpoint.next_instruction = active ? 0xa35b : 0x8603;
+    // $a248 returns to its caller; $a35b next calls $a1a8.
+    out.checkpoint.next_target = active ? 0xa1a8 : 0;
     out.checkpoint.ax = static_cast<std::uint16_t>(*kind == 1 ? 1 : 0);
     out.memory = std::move(memory); out.vga = std::move(vga);
     out.accepted = true; out.error.clear(); return out;

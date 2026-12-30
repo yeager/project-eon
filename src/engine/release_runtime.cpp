@@ -22876,10 +22876,14 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             *native_runtime_memory_ = std::move(memory);
                             result.boundary_reached = true; return result;
                         }
-                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
-                            && process->post_gx_sequence->cx == 0x85d4
-                            && process->post_gx_sequence->next_instruction == 0x85f9
-                            && !process->post_gx_sequence->next_target) {
+                        if (process->post_gx_sequence
+                            && ((process->post_gx_sequence->map_navigation
+                                    && process->post_gx_sequence->cx == 0x85d4
+                                    && process->post_gx_sequence->next_instruction == 0x85f9
+                                    && !process->post_gx_sequence->next_target)
+                                || (process->post_gx_sequence->status_update_dispatch
+                                    && process->post_gx_sequence->next_instruction == 0xa35b
+                                    && process->post_gx_sequence->next_target == 0xa248))) {
                             if (!native_runtime_memory_ || !active_media_ || !millennium_dos_
                                 || !process->startup_allocations_eon_checkpoint
                                 || !process->startup_allocations_eon_checkpoint->mode_file_int93_vector_installed_by_eon
@@ -22904,8 +22908,10 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             millennium_dos_research_presentation_ = std::move(*rendered.presentation);
                             result.boundary_reached = true; return result;
                         }
-                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
-                            && process->post_gx_sequence->cx == 0x85d4
+                        if (process->post_gx_sequence
+                            && ((process->post_gx_sequence->map_navigation
+                                    && process->post_gx_sequence->cx == 0x85d4)
+                                || process->post_gx_sequence->status_update_dispatch)
                             && process->post_gx_sequence->next_instruction == 0xa265
                             && !process->post_gx_sequence->next_target) {
                             if (!native_runtime_memory_ || !active_media_
@@ -28391,16 +28397,22 @@ static std::uint32_t finish_deuteros_amiga_training_after_second(
                                                                         if (!final.record_found) {
                                                                             auto post = advance_deuteros_turn_post_final_status(
                                                                                 final, memory);
-                                                                            if (post.accepted && post.stop_before_address == 0x38d16) {
+                                                                            if (post.accepted && (post.stop_before_address == 0x38d16
+                                                                                || post.stop_before_address == 0x38e18)) {
                                                                                 const auto index = deuteros_action_button_detail::read(memory, 0x38cb8, 2);
                                                                                 if (index && *index < 9) {
                                                                                     DeuterosPostTimerEon timer;
                                                                                     timer.accepted = true;
                                                                                     timer.index = *index;
-                                                                                    timer.stop_before_address = 0x38d16;
+                                                                                    timer.stop_before_address = post.stop_before_address;
                                                                                     for (unsigned step = 0; step < 9 && timer.accepted
-                                                                                        && timer.stop_before_address == 0x38d16; ++step) {
-                                                                                        const auto expired = advance_deuteros_post_timer_empty_expiry(timer, memory);
+                                                                                        && (timer.stop_before_address == 0x38d16
+                                                                                            || timer.stop_before_address == 0x38e18); ++step) {
+                                                                                        if (timer.stop_before_address == 0x38e18)
+                                                                                            timer = advance_deuteros_post_timer_active(timer, memory);
+                                                                                        const auto expired = timer.stop_before_address == 0x38e4a
+                                                                                            ? advance_deuteros_post_timer_active_empty_expiry(timer, memory)
+                                                                                            : advance_deuteros_post_timer_empty_expiry(timer, memory);
                                                                                         if (!expired.accepted) break;
                                                                                         timer = resume_deuteros_post_timer_empty_expiry(expired, memory);
                                                                                     }

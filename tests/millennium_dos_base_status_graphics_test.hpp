@@ -224,6 +224,27 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
     assert(fields.accepted && fields.memory && fields.vga && fields.checkpoint.next_instruction == 0x8603
         && fields.checkpoint.ax == 1 && fields.memory->read_dos_owned_byte(cs, 0xda30) == 1
         && fields.memory->read_dos_owned_byte(cs, 0x06db) == 0);
+    // The active status callback uses the same $a248 fields without the
+    // Moon Base map selector. Its return is the distinct $a35b caller.
+    auto active_fields = result.checkpoint;
+    active_fields.status_update_dispatch = true;
+    active_fields.next_instruction = 0xa265;
+    active_fields.cx = 0;
+    NativeRuntimeEffectBatch active_state{"test-active-status-fields", true, {{1,
+        {NativeRuntimeAddressSpace::dos_segmented, cs, 0x75a8}, MemoryTransferElementWidth::byte,
+        NativeRuntimeByteOrder::little_endian, 0}, {2,
+        {NativeRuntimeAddressSpace::dos_segmented, cs, 0xda30}, MemoryTransferElementWidth::byte,
+        NativeRuntimeByteOrder::little_endian, 1}}};
+    auto active_memory = fields_memory;
+    assert(active_memory.apply(active_state).accepted);
+    const auto active_result = render_millennium_dos_base_status_fields(game, driver, active_memory,
+        *result.vga, ds, active_fields);
+    assert(active_result.accepted && active_result.memory && active_result.vga
+        && active_result.checkpoint.next_instruction == 0xa35b && active_result.checkpoint.next_target == 0xa1a8
+        && active_result.checkpoint.ax == 1);
+    active_fields.status_update_dispatch = false;
+    assert(!render_millennium_dos_base_status_fields(game, driver, active_memory,
+        *result.vga, ds, active_fields).accepted);
     const auto animation = begin_millennium_dos_base_status_animation(game, *fields.memory, fields.checkpoint);
     assert(animation.accepted && animation.checkpoint.next_instruction == 0xa1cb
         && animation.checkpoint.next_target == 0x5b1f && animation.checkpoint.ax == 0x8b);

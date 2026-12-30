@@ -44,6 +44,15 @@ inline void check_deuteros_turn_post_final_status(const NativeRuntimeMemory& ori
         const auto printed = advance_deuteros_post_timer_active(active, timers);
         assert(printed.accepted && printed.stop_before_address == 0x38e20
             && read(timers, 0x1c282, 2) == 0x8004);
+        write(0x1c282, Width::word, 0x8001);
+        write(0x1965a, Width::byte, 0);
+        const auto active_last = advance_deuteros_post_timer(caller, timers);
+        const auto active_expiry = advance_deuteros_post_timer_active(active_last, timers);
+        assert(active_expiry.accepted && active_expiry.stop_before_address == 0x38e4a);
+        const auto active_cleared = advance_deuteros_post_timer_active_empty_expiry(active_expiry, timers);
+        assert(active_cleared.accepted && active_cleared.stop_before_address == 0x38e16
+            && read(timers, 0x1c282, 2) == 0);
+        assert(resume_deuteros_post_timer_empty_expiry(active_cleared, timers).accepted);
     }
     const auto set = [](NativeRuntimeMemory& target, std::string id, std::uint32_t at, Width width, std::uint32_t value) {
         assert(target.apply({std::move(id), true, {{1, {NativeRuntimeAddressSpace::linear, std::nullopt, at},
