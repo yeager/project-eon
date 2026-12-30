@@ -19476,6 +19476,21 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 if (!done.accepted || !done.memory || !done.vga) { result.error = done.error; return result; }
                                 memory = std::move(*done.memory); vga = std::move(*done.vga);
                                 next = done.checkpoint; stamp(next, S::number_returned);
+                            } else if (sequence.status_animation_stage == S::foreground_returned
+                                || sequence.status_animation_stage == S::position_returned) {
+                                const bool position = sequence.status_animation_stage == S::foreground_returned;
+                                const auto step = position
+                                    ? prepare_millennium_dos_status_animation_position(*game, sequence, memory)
+                                    : prepare_millennium_dos_status_animation_progress(*game, sequence, memory);
+                                if (!step.accepted) { result.error = step.error; return result; }
+                                next = step.checkpoint; stamp(next, position ? S::position_pending : S::progress_pending);
+                            } else if (sequence.status_animation_stage == S::position_pending) {
+                                const auto done = finish_millennium_dos_status_animation_position(
+                                    *game, sequence, memory, *driver, segment, vga.checkpoint());
+                                if (!done.accepted) { result.error = done.error; return result; }
+                                const auto applied = memory.apply(done.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                next = done.checkpoint; stamp(next, S::position_returned);
                             } else if (sequence.status_animation_stage == S::marker_pending) {
                                 const auto done = finish_millennium_dos_status_animation_marker(*game, sequence, memory);
                                 if (!done.accepted) { result.error = done.error; return result; }

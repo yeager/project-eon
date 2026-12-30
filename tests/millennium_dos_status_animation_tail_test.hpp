@@ -4,7 +4,7 @@
 #include <cassert>
 
 inline void test_millennium_dos_status_animation_tail(std::span<const std::uint8_t> game,
-    std::span<const std::uint8_t> driver) {
+    std::span<const std::uint8_t> driver, const eon::MillenniumDosVirtualVgaEonCheckpoint& vga) {
     using namespace eon;
     constexpr std::uint16_t cs = 0x4000;
     NativeRuntimeMemory memory;
@@ -18,7 +18,9 @@ inline void test_millennium_dos_status_animation_tail(std::span<const std::uint8
     for (const auto& [start, count] : {std::pair{0xa3f2U, 0x4cU}, {0xacfeU, 8U}})
         for (unsigned i = 0; i < count; ++i) put(start + i, game[start - 0x100U + i]);
     for (unsigned i = 0; i < 0x18; ++i) put(0x6c3 + i, game[0x5c3 + i]);
-    put(0xabc4, 0); put(0xda30, 1);
+    for (const auto& [start, count] : {std::pair{0x073cU, 0x42U}, {0x04efU, 0x4bU}})
+        for (unsigned i = 0; i < count; ++i) put(start + i, game[start - 0x100U + i]);
+    put(0xabc4, 0); put(0xda30, 1); put(0xda05, 4);
     assert(memory.apply(setup).accepted);
     MillenniumDosPostGxSequenceCheckpoint prior;
     prior.generation = 1; prior.game_segment = cs; prior.status_update_dispatch = true;
@@ -58,6 +60,28 @@ inline void test_millennium_dos_status_animation_tail(std::span<const std::uint8
     const auto fg = finish_millennium_dos_status_animation_colour(game, call, colour_memory, driver, ds);
     assert(fg.accepted && colour_memory.apply(fg.effects).accepted
         && colour_memory.read_dos_owned_byte(cs, 0x11e) == 15);
+    call = fg.checkpoint; call.status_animation_stage = MillenniumDosStatusAnimationStage::foreground_returned;
+    const auto position = prepare_millennium_dos_status_animation_position(game, call, colour_memory);
+    assert(position.accepted && position.checkpoint.next_instruction == 0xa41e
+        && position.checkpoint.next_target == 0x073c && position.checkpoint.ax == 0x121e);
+    call = position.checkpoint; call.status_animation_stage = MillenniumDosStatusAnimationStage::position_pending;
+    const auto positioned = finish_millennium_dos_status_animation_position(game, call, colour_memory, driver, ds, vga);
+    assert(positioned.accepted && colour_memory.apply(positioned.effects).accepted
+        && colour_memory.read_dos_owned_byte(cs, 0x5c8) == 0);
+    auto positioned_memory = colour_memory;
+    NativeRuntimeEffectBatch record{"status-tail-record", true, {{1,
+        {NativeRuntimeAddressSpace::dos_segmented, cs, 0xda20}, W::word,
+        NativeRuntimeByteOrder::little_endian, 0x8000}, {2,
+        {NativeRuntimeAddressSpace::dos_segmented, cs, 0x8020}, W::word,
+        NativeRuntimeByteOrder::little_endian, 123}, {3,
+        {NativeRuntimeAddressSpace::dos_segmented, cs, 0x5c8}, W::byte,
+        NativeRuntimeByteOrder::little_endian, 0}}};
+    assert(positioned_memory.apply(record).accepted);
+    call = fg.checkpoint; call.status_animation_stage = MillenniumDosStatusAnimationStage::position_returned;
+    call.next_instruction = 0xa41e; call.next_target = 0;
+    const auto progress = prepare_millennium_dos_status_animation_progress(game, call, positioned_memory);
+    assert(progress.accepted && progress.checkpoint.ax == 99
+        && progress.checkpoint.next_instruction == 0xa438 && progress.checkpoint.next_target == 0x0700);
     NativeRuntimeEffectBatch visible{"status-animation-marker-visible", true, {{1,
         {NativeRuntimeAddressSpace::dos_segmented, cs, 0xabc4}, W::byte,
         NativeRuntimeByteOrder::little_endian, 1}}};

@@ -23721,7 +23721,10 @@ words and the first status word. Its bounded nested queue path and $36156
 cleanup return to $38eb2. The non-relocating ship initialization reaches
 $38ef0 when the selected category is nonzero. Nonzero high-byte nested
 arguments, type-nine relocation and zero-category initialization remain
-separate boundaries. Random group reset and the remaining ship services are separate
+separate boundaries. The nonempty bitmap timer path resumes the saved scan
+index at $38f7a. The empty bitmap path prepares the UI and copies the direct
+graphics row through $41a68, whose draw service remains separate.
+Random group reset and the remaining ship services are separate
 boundaries. Other mapped ship types return
 after the timer clear. The non-expiring display resolves two owned
 streams and draws bounded glyphs with the owned palette and cursor.
@@ -23746,7 +23749,10 @@ the 3–10 increment across $d0c9, the $4d3b colour operation, the $068a
 control stream, $0700 number rendering and the $05ce positioned stream.
 The latter text fragments at bank offsets $0d3a and $0d44 have separate
 localization keys. The bounded subtraction returns to $a40c/$acfe or
-$a3fc/$4111. Those subsequent services remain separate boundaries.
+$a3fc/$4111. With the marker flag clear, the former path executes the
+background, foreground and cursor-position services and clamps the selected
+record's progress to 99 before $a438/$0700. Other marker states and the
+remaining progress rendering are separate boundaries.
 The $a367 return retains the verified $73cc or $d3d8 caller through
 status and calendar services. An absent caller receipt rejects the return.
 These paths have controlled-state tests and do not establish full gameplay.

@@ -2227,7 +2227,17 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 && checkpoint.status_animation_stage == S::foreground_pending && at(checkpoint, 0xa418, 0x06c3)
                 && checkpoint.ax == 15)
             || (prior.status_animation_stage == S::foreground_pending && at(prior, 0xa418, 0x06c3)
-                && checkpoint.status_animation_stage == S::foreground_returned && at(checkpoint, 0xa418, 0)));
+                && checkpoint.status_animation_stage == S::foreground_returned && at(checkpoint, 0xa418, 0))
+            || (prior.status_animation_stage == S::foreground_returned && at(prior, 0xa418, 0)
+                && checkpoint.status_animation_stage == S::position_pending && at(checkpoint, 0xa41e, 0x073c)
+                && checkpoint.ax == 0x121e)
+            || (prior.status_animation_stage == S::position_pending && at(prior, 0xa41e, 0x073c)
+                && checkpoint.status_animation_stage == S::position_returned && at(checkpoint, 0xa41e, 0))
+            || (prior.status_animation_stage == S::position_returned && at(prior, 0xa41e, 0)
+                && checkpoint.status_animation_stage == S::progress_pending && at(checkpoint, 0xa438, 0x0700)
+                && checkpoint.ax <= 99)
+            || (prior.status_animation_stage == S::progress_pending && at(prior, 0xa438, 0x0700)
+                && checkpoint.status_animation_stage == S::progress_returned && at(checkpoint, 0xa438, 0)));
         if (step) { post_gx_sequence_ = checkpoint; return; }
         if (prior.status_animation_stage >= S::marker_pending)
             throw std::runtime_error("Rejected detached status animation tail");

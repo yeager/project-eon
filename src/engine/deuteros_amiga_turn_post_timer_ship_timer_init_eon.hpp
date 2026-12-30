@@ -36,10 +36,6 @@ namespace eon {
     bool any = false;
     for (unsigned i = 0; i < all->size(); ++i)
         if (0x1c13cU + i == bitmap_at ? new_bit != 0 : (*all)[i] != 0) any = true;
-    if (!any) {
-        out.error = "Post-ship timer initialization requires the empty-bitmap UI service";
-        return out;
-    }
     using W = MemoryTransferElementWidth;
     const auto applied = memory.apply({"deuteros-post-ship-timer-init-" + std::to_string(memory.revision()), true, {
         {1, {NativeRuntimeAddressSpace::linear, std::nullopt, *ship + 0xf2U}, W::word,
@@ -51,7 +47,7 @@ namespace eon {
         {4, {NativeRuntimeAddressSpace::linear, std::nullopt, bitmap_at}, W::byte,
             NativeRuntimeByteOrder::big_endian, new_bit}}});
     if (!applied.accepted) { out.error = applied.error; return out; }
-    out = returned; out.stop_before_address = (*mapping & 0xffU) ? 0x38f7a : 0x38062;
+    out = returned; out.stop_before_address = any && (*mapping & 0xffU) ? 0x38f7a : 0x38062;
     return out;
 }
 

@@ -3,7 +3,7 @@
 #include "engine/deuteros_amiga_turn_post_timer_streams_eon.hpp"
 #include "engine/deuteros_amiga_turn_post_timer_ship_status_nested_eon.hpp"
 #include "engine/deuteros_amiga_turn_post_timer_ship_status_return_eon.hpp"
-#include "engine/deuteros_amiga_turn_post_timer_ship_timer_resume_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_empty_bitmap_graphics_eon.hpp"
 
 namespace eon {
 
@@ -127,6 +127,14 @@ namespace eon {
                                 const auto initialized_timer = initialize_deuteros_post_ship_timer(timer, memory);
                                 if (initialized_timer.accepted) {
                                     timer = initialized_timer;
+                                    if (timer.stop_before_address == 0x38062) {
+                                        const auto ui = advance_deuteros_post_timer_empty_bitmap_ui(timer, memory);
+                                        if (ui.accepted) {
+                                            timer = ui;
+                                            const auto draw = draw_deuteros_post_timer_empty_bitmap(ui, memory);
+                                            if (draw.accepted) timer.stop_before_address = draw.stop_before_address;
+                                        }
+                                    }
                                     const auto scan = resume_deuteros_post_ship_timer_scan(timer, memory);
                                     if (scan.accepted) {
                                         timer = scan;

@@ -24,8 +24,9 @@ inline void check_deuteros_post_ship_timer_init(const NativeRuntimeMemory& origi
     assert(result.accepted && result.stop_before_address == 0x38f7a
         && read(memory, 0x13810 + 0xf2, 2) == 50 && read(memory, 0x1c298, 2) == 0
         && read(memory, 0x1c1d5, 1) == 0 && read(memory, 0x1c13d, 1) == 0);
-    write(0x1c13c, W::byte, 0);
-    const auto revision = memory.revision();
-    assert(!initialize_deuteros_post_ship_timer(returned, memory).accepted && memory.revision() == revision);
+    for (unsigned i = 0; i < 10; ++i) write(0x1c13c + 4 * i, W::longword, 0);
+    const auto empty = initialize_deuteros_post_ship_timer(returned, memory);
+    assert(empty.accepted && empty.stop_before_address == 0x38062
+        && read(memory, 0x13810 + 0xf2, 2) == 50);
 }
 } // namespace eon::test
