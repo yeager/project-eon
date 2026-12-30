@@ -265,6 +265,12 @@
 #include "engine/millennium_dos_resource_status.hpp"
 #include "engine/millennium_dos_calendar_display_return_eon.hpp"
 #include "engine/millennium_dos_calendar_display_resume_eon.hpp"
+#include "engine/millennium_dos_status_inline_stream.hpp"
+#include "engine/millennium_dos_status_inline_number.hpp"
+#include "engine/millennium_dos_status_inline_counter.hpp"
+#include "engine/deuteros_amiga_turn_post_timer_streams_eon.hpp"
+#include "engine/deuteros_amiga_turn_post_timer_ship_expiry_eon.hpp"
+#include "engine/deuteros_amiga_turn_post_timer_ship_gate_eon.hpp"
 #include "engine/millennium_dos_active_status_refresh.hpp"
 #include "engine/millennium_dos_minute_callback_eon.hpp"
 #include "engine/millennium_dos_hour_callback_eon.hpp"
@@ -19355,6 +19361,70 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->status_update_dispatch
+                            && process->post_gx_sequence->next_instruction == 0xa386
+                            && !process->post_gx_sequence->next_target) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Status counter lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Status counter lacks admitted game"; return result; }
+                            const auto advanced = advance_millennium_dos_status_inline_counter(
+                                *game, *process->post_gx_sequence, *native_runtime_memory_);
+                            if (!advanced.accepted) { result.error = advanced.error; return result; }
+                            auto memory = *native_runtime_memory_;
+                            if (!advanced.effects.effects.empty()) {
+                                const auto applied = memory.apply(advanced.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                            }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(advanced.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->status_update_dispatch
+                            && process->post_gx_sequence->next_instruction == 0xa380
+                            && !process->post_gx_sequence->next_target) {
+                            if (!native_runtime_memory_ || !active_media_ || !process->startup_allocations_eon_checkpoint
+                                || !process->startup_allocations_eon_checkpoint->mode_file_int93_vector_installed_by_eon
+                                || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                result.error = "Status number lacks owned services"; return result;
+                            }
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !driver) { result.error = "Status number lacks admitted media"; return result; }
+                            auto drawn = render_millennium_dos_status_inline_number(*game, *process->post_gx_sequence,
+                                *native_runtime_memory_, *millennium_dos_virtual_vga_eon_compatibility_, *driver,
+                                text.mode_file_int93_handler_segment);
+                            if (!drawn.accepted || !drawn.memory || !drawn.vga) { result.error = drawn.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(drawn.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(*drawn.memory);
+                            *millennium_dos_virtual_vga_eon_compatibility_ = std::move(*drawn.vga);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->status_update_dispatch
+                            && process->post_gx_sequence->next_instruction == 0xa37a
+                            && !process->post_gx_sequence->next_target) {
+                            if (!native_runtime_memory_ || !active_media_ || !process->startup_allocations_eon_checkpoint
+                                || !process->startup_allocations_eon_checkpoint->mode_file_int93_vector_installed_by_eon
+                                || !millennium_dos_virtual_vga_eon_compatibility_) {
+                                result.error = "Status inline stream lacks owned services"; return result;
+                            }
+                            const auto& text = *process->startup_allocations_eon_checkpoint;
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto driver = active_media_->borrow(text.mode_file_sha256);
+                            if (!game || !driver) { result.error = "Status inline stream lacks admitted media"; return result; }
+                            auto rendered = render_millennium_dos_status_inline_stream(*game,
+                                *process->post_gx_sequence, *native_runtime_memory_, *driver,
+                                text.mode_file_int93_handler_segment, millennium_dos_virtual_vga_eon_compatibility_->checkpoint());
+                            if (!rendered.accepted || !rendered.memory) { result.error = rendered.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(rendered.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(*rendered.memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->status_update_dispatch
                             && process->post_gx_sequence->next_instruction == 0xa352
                             && process->post_gx_sequence->next_target == 0x0bd7) {
                             if (!native_runtime_memory_ || !active_media_
@@ -28408,11 +28478,31 @@ static std::uint32_t finish_deuteros_amiga_training_after_second(
                                                                                     for (unsigned step = 0; step < 9 && timer.accepted
                                                                                         && (timer.stop_before_address == 0x38d16
                                                                                             || timer.stop_before_address == 0x38e18); ++step) {
-                                                                                        if (timer.stop_before_address == 0x38e18)
+                                                                                        if (timer.stop_before_address == 0x38e18) {
                                                                                             timer = advance_deuteros_post_timer_active(timer, memory);
-                                                                                        const auto expired = timer.stop_before_address == 0x38e4a
+                                                                                            if (!timer.accepted) break;
+                                                                                            if (timer.stop_before_address == 0x38e20) {
+                                                                                                stop_before_address = 0x38e20;
+                                                                                                if (!display) break;
+                                                                                                const auto rendered = render_deuteros_post_timer_streams(
+                                                                                                    timer, *display, memory);
+                                                                                                if (!rendered.accepted) break;
+                                                                                                timer = resume_deuteros_post_timer_rendered(rendered, memory);
+                                                                                                continue;
+                                                                                            }
+                                                                                        }
+                                                                                        auto expired = timer.stop_before_address == 0x38e4a
                                                                                             ? advance_deuteros_post_timer_active_empty_expiry(timer, memory)
                                                                                             : advance_deuteros_post_timer_empty_expiry(timer, memory);
+                                                                                        if (!expired.accepted)
+                                                                                            expired = advance_deuteros_post_timer_ship_expiry(timer, memory);
+                                                                                        if (!expired.accepted) {
+                                                                                            expired = advance_deuteros_post_timer_ship_gate(timer, memory);
+                                                                                            if (expired.accepted && expired.stop_before_address == 0x3601a) {
+                                                                                                timer = expired;
+                                                                                                break;
+                                                                                            }
+                                                                                        }
                                                                                         if (!expired.accepted) break;
                                                                                         timer = resume_deuteros_post_timer_empty_expiry(expired, memory);
                                                                                     }

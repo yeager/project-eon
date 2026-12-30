@@ -29,7 +29,10 @@ original interrupt cadence, a complete production cycle, or save/load.
 
 The DOS file panel also has a bounded missing-slot error and reentry path.
 The live tests exercise unavailable slots and a fresh input after the error.
-Persistent save/load and the complete simulation remain unverified.
+The EGA slot roundtrip checks saving and loading Eon-owned slot files.
+Loaded-state tests also advance Research through an hour and through
+completion, including its bulletin and return to the map. Complete
+simulation and compatibility with every original save remain unverified.
 
 The English DOS F7 control log has a live open-and-return test. F2 returns
 after release when the initial state contains only one colony. The separate
@@ -104,6 +107,9 @@ unverified.
 The continuous live test also checks that completing Hydrogen raises the fuel
 count from 14 to 15 and advances the resource-production phase on the next
 Time turn. An active extraction site is not established by this test.
+The post-status timer now has bounded owned-state paths for ordinary expiry,
+non-type-eight mapped ships and two-stream display. Live coverage of these
+particular timer branches remains outstanding.
 The second Training control pair has a separate live test. Its input
 changes the second queue, and Time/VBL allocates the selected team
 without changing the Research team.

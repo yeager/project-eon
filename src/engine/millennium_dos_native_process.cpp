@@ -4787,7 +4787,18 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 && checkpoint.next_instruction == 0x7f85 && checkpoint.next_target == 0x0bd7
                 && checkpoint.ax == 0 && !checkpoint.status_action_video)
             || (post_gx_sequence_->status_update_dispatch
-                && ((post_gx_sequence_->next_instruction == 0xa352 && post_gx_sequence_->next_target == 0x0bd7
+                && ((post_gx_sequence_->next_instruction == 0xa386 && !post_gx_sequence_->next_target
+                        && checkpoint.status_update_dispatch
+                        && ((checkpoint.next_instruction == 0xa367 && !checkpoint.next_target)
+                            || (checkpoint.next_instruction == 0xa3b7 && !checkpoint.next_target)
+                            || (checkpoint.next_instruction == 0xa3b6 && checkpoint.next_target == 0x0666)))
+                    || (post_gx_sequence_->next_instruction == 0xa380 && !post_gx_sequence_->next_target
+                        && checkpoint.next_instruction == 0xa386 && !checkpoint.next_target
+                        && checkpoint.status_update_dispatch)
+                    || (post_gx_sequence_->next_instruction == 0xa37a && !post_gx_sequence_->next_target
+                        && post_gx_sequence_->si == 0xa368 && checkpoint.next_instruction == 0xa380
+                        && !checkpoint.next_target && checkpoint.status_update_dispatch)
+                    || (post_gx_sequence_->next_instruction == 0xa352 && post_gx_sequence_->next_target == 0x0bd7
                         && checkpoint.next_instruction == 0xa355 && checkpoint.next_target == 0x0b0c)
                     || (post_gx_sequence_->next_instruction == 0xa355 && post_gx_sequence_->next_target == 0x0b0c
                         && checkpoint.next_instruction == 0xa358 && checkpoint.next_target == 0xacfe)

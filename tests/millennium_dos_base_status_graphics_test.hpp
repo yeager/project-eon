@@ -15,9 +15,13 @@
 #include "engine/millennium_dos_base_status_last.hpp"
 #include "engine/millennium_dos_post_gx_index_setup_eon.hpp"
 #include "engine/millennium_dos_base_status_animation.hpp"
+#include "engine/millennium_dos_status_inline_stream.hpp"
+#include "engine/millennium_dos_status_inline_number.hpp"
+#include "engine/millennium_dos_status_inline_counter.hpp"
 #include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
 #include <cassert>
 #include <stdexcept>
+#include <tuple>
 
 #if defined(_MSC_VER)
 __declspec(noinline)
@@ -224,6 +228,86 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
     assert(fields.accepted && fields.memory && fields.vga && fields.checkpoint.next_instruction == 0x8603
         && fields.checkpoint.ax == 1 && fields.memory->read_dos_owned_byte(cs, 0xda30) == 1
         && fields.memory->read_dos_owned_byte(cs, 0x06db) == 0);
+    auto inline_memory = *fields.memory;
+    NativeRuntimeEffectBatch inline_setup{"test-status-inline-code", true, {}};
+    for (unsigned i = 0; i < 0x18; ++i)
+        inline_setup.effects.push_back({inline_setup.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, cs, 0xa368U + i},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, game[0xa268U + i]});
+    assert(inline_memory.apply(inline_setup).accepted);
+    auto inline_prior = fields.checkpoint;
+    inline_prior.status_update_dispatch = true; inline_prior.si = 0xa368;
+    inline_prior.next_instruction = 0xa37a;
+    const auto inline_result = render_millennium_dos_status_inline_stream(game, inline_prior, inline_memory,
+        driver, ds, fields.vga->checkpoint());
+    assert(inline_result.accepted && inline_result.memory && inline_result.checkpoint.next_instruction == 0xa380
+        && inline_result.memory->read_dos_owned_byte(cs, 0x05ca) == 0x70
+        && inline_result.memory->read_dos_owned_byte(cs, 0x05cb) == 0xa3);
+    auto inline_number_memory = *inline_result.memory;
+    NativeRuntimeEffectBatch number_setup{"test-status-inline-number", true, {{1,
+        {NativeRuntimeAddressSpace::dos_segmented, cs, 0xa19e}, MemoryTransferElementWidth::word,
+        NativeRuntimeByteOrder::little_endian, 42}, {2,
+        {NativeRuntimeAddressSpace::dos_segmented, cs, 0x06db}, MemoryTransferElementWidth::byte,
+        NativeRuntimeByteOrder::little_endian, 0}}};
+    assert(inline_number_memory.apply(number_setup).accepted);
+    auto number_prior = inline_result.checkpoint; number_prior.ax = 42;
+    const auto inline_number = render_millennium_dos_status_inline_number(game, number_prior, inline_number_memory,
+        *fields.vga, driver, ds);
+    assert(inline_number.accepted && inline_number.memory && inline_number.vga && inline_number.checkpoint.next_instruction == 0xa386
+        && inline_number.memory->read_dos_owned_byte(cs, 0x06db) == 0);
+    {
+        auto fixture = *inline_number.memory;
+        NativeRuntimeEffectBatch code{"test-status-counter-code", true, {}};
+        for (const auto& [start, count] : {std::pair{0xa386U, 0x31U}, {0xa367U, 1U}, {0xa383U, 3U}})
+            for (unsigned i = 0; i < count; ++i)
+                code.effects.push_back({code.effects.size() + 1U,
+                    {NativeRuntimeAddressSpace::dos_segmented, cs, start + i},
+                    MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian,
+                    game[start - 0x100U + i]});
+        assert(fixture.apply(code).accepted);
+        for (const auto& [counter, animation, busy, instruction, target] : {
+                 std::tuple{9U, 1U, 1U, 0xa367U, 0U},
+                 std::tuple{10U, 0U, 1U, 0xa367U, 0U},
+                 std::tuple{10U, 1U, 1U, 0xa3b6U, 0x0666U},
+                 std::tuple{10U, 1U, 0U, 0xa367U, 0U},
+                 std::tuple{10U, 5U, 1U, 0xa3b7U, 0U}}) {
+            auto state = fixture;
+            NativeRuntimeEffectBatch setup{"test-status-counter-state", true, {{1,
+                {NativeRuntimeAddressSpace::dos_segmented, cs, 0x40f7}, MemoryTransferElementWidth::word,
+                NativeRuntimeByteOrder::little_endian, static_cast<std::uint16_t>(counter)}, {2,
+                {NativeRuntimeAddressSpace::dos_segmented, cs, 0xa1a1}, MemoryTransferElementWidth::byte,
+                NativeRuntimeByteOrder::little_endian, static_cast<std::uint16_t>(animation)}, {3,
+                {NativeRuntimeAddressSpace::dos_segmented, cs, 0xda30}, MemoryTransferElementWidth::byte,
+                NativeRuntimeByteOrder::little_endian, static_cast<std::uint16_t>(busy)}}};
+            assert(state.apply(setup).accepted);
+            const auto step = advance_millennium_dos_status_inline_counter(game, inline_number.checkpoint, state);
+            assert(step.accepted && step.checkpoint.next_instruction == instruction && step.checkpoint.next_target == target);
+            if (counter >= 10) {
+                assert(state.apply(step.effects).accepted);
+                assert(state.read_dos_owned_byte(cs, 0x40f7) == 0);
+                assert(state.read_dos_owned_byte(cs, 0xa1a1) == (animation == 1 ? 2 : animation));
+            } else assert(step.effects.effects.empty());
+        }
+    }
+    for (const std::uint16_t value : {0, 100, 110, 999, 1000}) {
+        auto fixture = *inline_result.memory;
+        NativeRuntimeEffectBatch setup_number{"test-inline-decimal-" + std::to_string(value), true, {{1,
+            {NativeRuntimeAddressSpace::dos_segmented, cs, 0xa19e}, MemoryTransferElementWidth::word,
+            NativeRuntimeByteOrder::little_endian, value}, {2,
+            {NativeRuntimeAddressSpace::dos_segmented, cs, 0x06db}, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian, 0}}};
+        assert(fixture.apply(setup_number).accepted);
+        auto caller = inline_result.checkpoint; caller.ax = value;
+        const auto rendered = render_millennium_dos_status_inline_number(game, caller, fixture, *fields.vga, driver, ds);
+        assert(rendered.accepted == (value < 1000));
+        if (rendered.accepted) assert(rendered.memory->read_dos_owned_byte(cs, 0x06db) == 0);
+    }
+    ++number_prior.ax;
+    assert(!render_millennium_dos_status_inline_number(game, number_prior, inline_number_memory, *fields.vga,
+        driver, ds).accepted);
+    ++inline_prior.si;
+    assert(!render_millennium_dos_status_inline_stream(game, inline_prior, inline_memory,
+        driver, ds, fields.vga->checkpoint()).accepted);
     // The active status callback uses the same $a248 fields without the
     // Moon Base map selector. Its return is the distinct $a35b caller.
     auto active_fields = result.checkpoint;

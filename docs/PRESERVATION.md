@@ -23698,9 +23698,7 @@ and $38d00..$38d15 has SHA-256
 The helper stops at $38d16 for expiry and $38e18 for signed timers.
 The no-ship expiry branch clears the timer and returns at $38e16;
 the saved index is restored before the scan continues. The signed branch
-decrements the low byte and stops before its display service. Ship expiry,
-the final low-byte expiry branch, and the numeric display remain explicit
-boundaries. The $38d16..$38e17 span hashes to
+decrements the low byte before its display service. The $38d16..$38e17 span hashes to
 `5fd04ccd36a372065298f03f0ad04d70a4c76efbfa3f90c737dbca874338ff45`
 and $38e18..$38e47 to
 `c4cd1dfc5ceb13e54e025d5c67538f4cca9ea58b5aad62c5eb90d29be20e3860`.
@@ -23710,7 +23708,12 @@ of the expiry or display paths.
 The signed Deuteros timer at $38e18 decrements its low byte independently
 of the sign byte. At low byte one, $38e4a clears the timer. The no-ship
 mapping returns at $38e16 and resumes the saved scan index. The ship
-service and non-expiring numeric display remain boundaries. Controlled
+type-eight service retains a separate dispatch boundary at $3601a.
+Its $38e80 gate reproduces the owned random-seed update and the
+no-dispatch return. Other mapped ship types return
+after the timer clear. The non-expiring display resolves two owned
+streams and draws bounded glyphs with the owned palette and cursor.
+Unsupported controls and display state remain boundaries. Controlled
 tests cover the signed expiry and rejection of unowned source.
 
 For English Millennium 2200AD.EXE
@@ -23718,6 +23721,11 @@ For English Millennium 2200AD.EXE
 the active EGA status call at $a35b/$a248 shares the recovered base fields
 renderer. Its return continues at $a1a8. The busy-panel phase-two
 call at $a456/$ad4c is also connected to the status dispatcher and
-returns to $a37a with SI=$a368. The status text stream at that address
-and other unimplemented status services remain separate boundaries.
+returns to $a37a with SI=$a368. Its inline stream services controls
+$10, $11 and $16 at $a368..$a36f, then records the $a370 stream
+position and returns at $a380 with AX loaded from $a19e.
+The $06f6 formatter then draws the bounded decimal value and returns at
+$a386. Values above 999 remain outside this formatter contract.
+The counter at $a386 advances to the return at $a367 or the
+animation-five and text-call boundaries at $a3b7 and $a3b6/$0666.
 These paths have controlled-state tests and do not establish full gameplay.
