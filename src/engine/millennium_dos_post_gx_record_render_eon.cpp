@@ -2,6 +2,7 @@
 #include "engine/millennium_dos_gx_mode4_planar.hpp"
 #include "engine/millennium_dos_gx_type_two_decode.hpp"
 #include "engine/millennium_dos_energy_gx.hpp"
+#include "engine/millennium_dos_research_status_sprite_geometry.hpp"
 #include "data/sha256.hpp"
 
 #include <algorithm>
@@ -32,6 +33,10 @@ MillenniumDosPostGxRecordRenderResult MillenniumDosPostGxRecordRenderEon::execut
         return reject("Post-GX rendering is detached from the admitted record or buffers");
     if (loaded.base_direct && (loaded.energy_direct || loaded.index >= 180))
         return reject("Base occupied GX is detached");
+    const auto research = loaded.research_status
+        ? millennium_dos_research_status_sprite_geometry(loaded.index) : std::nullopt;
+    if (loaded.research_status && (!research || loaded.energy_direct || loaded.base_direct))
+        return reject("Research status GX is detached");
     if (loaded.energy_direct && !admit_millennium_dos_energy_gx(game, gx, memory, loaded.game_segment, loaded.index))
         return reject("Energy direct GX rendering is detached from its source");
 
@@ -59,7 +64,8 @@ MillenniumDosPostGxRecordRenderResult MillenniumDosPostGxRecordRenderEon::execut
     if (!decoded_offset || *decoded_offset || !decoded_owner || *decoded_owner != decoded_segment
         || !planar_offset || *planar_offset || !planar_owner || *planar_owner != planar_segment
         || !record_offset || *record_offset || !record_owner || *record_owner != loaded.buffer_segment
-        || !mode || (*mode != 1 && *mode != 4) || ((loaded.energy_direct || loaded.base_direct) && *mode != 4) || !matches(0x44a6, 0xe3)
+        || !mode || (*mode != 1 && *mode != 4)
+        || ((loaded.energy_direct || loaded.base_direct) && *mode != 4) || !matches(0x44a6, 0xe3)
         || !matches(0x4589, 0x3e) || !matches(0x45ce, 0x14c))
         return reject("Post-GX rendering code or buffer pointers are not owned");
 
@@ -81,6 +87,7 @@ MillenniumDosPostGxRecordRenderResult MillenniumDosPostGxRecordRenderEon::execut
         && width == 167 && height == 320 && unwritten_tail == 2;
     const auto energy_geometry = loaded.energy_direct ? millennium_dos_energy_gx_geometry(loaded.index) : std::nullopt;
     if (record[4] != 2 || !width || !height || width * height > 0xffffU || (unwritten_tail && !gx11_tail)
+        || (research && (width != research->rows || height != research->columns || unwritten_tail))
         || (loaded.energy_direct && (!energy_geometry || width != energy_geometry->rows || height != energy_geometry->columns))
         || (loaded.index == 0 && (width != 33 || height != 240))
         || compressed > record.size() - 28U)
@@ -125,7 +132,8 @@ MillenniumDosPostGxRecordRenderResult MillenniumDosPostGxRecordRenderEon::execut
         out.index = loaded.index;
         out.energy_direct = loaded.energy_direct;
         out.base_direct = loaded.base_direct;
-        if (loaded.energy_direct || loaded.base_direct) out.next_address = 0x5b08;
+        out.research_status = loaded.research_status;
+        if (loaded.energy_direct || loaded.base_direct || loaded.research_status) out.next_address = 0x5b08;
         out.decoded_segment = decoded_segment;
         out.planar_segment = planar_segment;
         out.width = static_cast<std::uint16_t>(width);

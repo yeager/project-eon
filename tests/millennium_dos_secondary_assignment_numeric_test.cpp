@@ -20,7 +20,8 @@ void test_millennium_dos_secondary_assignment_numeric(std::span<const std::uint8
             {NativeRuntimeAddressSpace::dos_segmented, cs, 0x7c68U + i}, MemoryTransferElementWidth::byte,
             NativeRuntimeByteOrder::little_endian, game[0x7b68U + i]});
     for (const auto& [at, value] : {std::pair{0xda20U, 0xccU}, {0xda21U, 0x12U}, {0xda13U, 0U},
-             {0x1300U, 1U}, {0x1301U, 7U}, {0x1302U, 0U}, {0x1303U, 0U}, {0x1306U, 0U}})
+             {0x1300U, 1U}, {0x1301U, 7U}, {0x1302U, 0U}, {0x1303U, 0U}, {0x1306U, 0U},
+             {0x7bfaU, 0U}, {0x7bfbU, 0U}})
         setup.effects.push_back({setup.effects.size() + 1U,
             {NativeRuntimeAddressSpace::dos_segmented, cs, at}, MemoryTransferElementWidth::byte,
             NativeRuntimeByteOrder::little_endian, static_cast<std::uint16_t>(value)});

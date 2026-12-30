@@ -4,6 +4,7 @@
 #include "engine/millennium_dos_map_high_gx_geometry.hpp"
 #include "engine/millennium_dos_base_status_gx.hpp"
 #include "engine/millennium_dos_energy_gx.hpp"
+#include "engine/millennium_dos_research_status_sprite_geometry.hpp"
 #include "engine/millennium_dos_post_gx_table_call_eon.hpp"
 
 #include <bit>
@@ -25,20 +26,25 @@ MillenniumDosPostGxEgaBridgeResult MillenniumDosPostGxEgaBridgeEon::execute(
     const MillenniumDosPostGxRecordRenderCheckpoint& render,
     const MillenniumDosParagraphAllocation& scratch, const NativeRuntimeMemory& memory) {
     MillenniumDosPostGxEgaBridgeResult result;
-    const auto high = millennium_dos_map_or_base_status_gx_geometry(caller.index);
+    const auto high = caller.research_status ? std::nullopt
+        : millennium_dos_map_or_base_status_gx_geometry(caller.index);
+    const auto research = caller.research_status
+        ? millennium_dos_research_status_sprite_geometry(caller.index) : std::nullopt;
     const bool probe = render.base_direct && (caller.index == 0x7c || caller.index == 0x7d);
     const auto energy = caller.energy_direct ? millennium_dos_energy_gx_geometry(caller.index) : std::nullopt;
     const auto reject = [&result](const char* reason) { result.error = reason; return result; };
     if (!caller.generation || !caller.game_segment || !caller.eon_owned
         || caller.original_execution_observed || caller.index != render.index || caller.energy_direct != render.energy_direct
+        || caller.research_status != render.research_status
+        || (caller.research_status && (!research || !research->aligned() || caller.energy_direct))
         || (caller.energy_direct && !energy)
         || (caller.index > 11 && caller.index != 12 && caller.index != 13 && caller.index != 14 && caller.index != 15
             && caller.index != 0x6e && caller.index != 0x65 && caller.index != 0x71
-            && (caller.index < 40 || caller.index > 55) && !high && !energy) || caller.ax != 6
+            && (caller.index < 40 || caller.index > 55) && !high && !energy && !research) || caller.ax != 6
         || caller.next_call != 0x5b82 || caller.next_target != 0x0124
         || render.generation != caller.generation || render.game_segment != caller.game_segment
         || !render.eon_owned || render.original_execution_observed
-        || render.next_address != ((energy || probe) ? 0x5b08 : 0x5b3a)
+        || render.next_address != ((energy || probe || research) ? 0x5b08 : 0x5b3a)
         || !((caller.index == 0 && render.width == 33 && render.height == 240 && render.plane_stride == 1980)
             || (((caller.index >= 1 && caller.index <= 15) || caller.index == 0x6e) && render.width == 167
                 && render.height == 320 && render.plane_stride == 13360)
@@ -49,7 +55,9 @@ MillenniumDosPostGxEgaBridgeResult MillenniumDosPostGxEgaBridgeEon::execute(
             || (energy && render.width == energy->rows && render.height == energy->columns
                 && render.plane_stride == energy->plane_stride())
             || (high && render.width == high->rows && render.height == high->columns
-                && render.plane_stride == high->plane_stride()))
+                && render.plane_stride == high->plane_stride())
+            || (research && render.width == research->rows && render.height == research->columns
+                && render.plane_stride == research->plane_stride()))
         || !render.decoded_segment || !render.planar_segment
         || driver.driver_kind != MillenniumDosVideoDriverKind::ega640 || !driver.load_segment
         || !driver.exact_leaf_hash_admitted || !driver.driver_bytes_loaded
@@ -107,7 +115,8 @@ MillenniumDosPostGxEgaBridgeResult MillenniumDosPostGxEgaBridgeEon::execute(
         };
         const auto game_segment = caller.game_segment;
         const auto driver_segment = driver.load_segment;
-        const auto descriptor = static_cast<std::uint16_t>(probe
+        const auto descriptor = static_cast<std::uint16_t>(research
+            ? 0x5916U + 4U * (caller.index - 0x7dU) : probe
             ? (caller.index == 0x7c ? 0x5902U : 0x5906U) : energy
             ? (caller.index == 0x89 ? 0x5ae9U : 0x5aedU) : 0x55b0U + caller.index * 6U);
         if ((caller.index == 11 && (word(game_segment, descriptor) != 0
@@ -132,6 +141,8 @@ MillenniumDosPostGxEgaBridgeResult MillenniumDosPostGxEgaBridgeEon::execute(
             || (high && (word(game_segment, descriptor) != high->x
                 || word(game_segment, static_cast<std::uint16_t>(descriptor + 2U)) != high->y
                 || (!probe && word(game_segment, static_cast<std::uint16_t>(descriptor + 4U)) != 0)))
+            || (research && (word(game_segment, descriptor) != research->x
+                || word(game_segment, static_cast<std::uint16_t>(descriptor + 2U)) != research->y))
             || word(0, 0x0244) != 0 || word(0, 0x0246) != driver_segment
             || !match(game_segment, game, 0x0124, 0x24, 13)
             || !match(game_segment, game, 0x5b3a, 0x5a3a, 0x4b)

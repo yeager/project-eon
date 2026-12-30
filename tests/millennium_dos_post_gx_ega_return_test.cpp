@@ -2,6 +2,7 @@
 #include "millennium_dos_busy_mcga_test.hpp"
 #include "millennium_dos_base_status_position_test.hpp"
 #include "engine/millennium_dos_post_gx_ega_return_eon.hpp"
+#include "millennium_dos_research_status_sprite_chain_test.hpp"
 #include "millennium_dos_base_empty_slot_render_test.hpp"
 #include "millennium_dos_base_occupied_slot_render_test.hpp"
 #include "data/zip_archive.hpp"
@@ -390,6 +391,7 @@ int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::pat
     test_millennium_dos_base_occupied_gx(*game, *gx);
     test_millennium_dos_base_occupied_aligned(*game, *gx, *driver);
     test_millennium_dos_base_probe_sprite_entry(*game, *gx, *driver);
+    test_millennium_dos_research_status_sprite_chain_impl(*game, *gx, *driver);
     test_millennium_dos_planet_after_decimal(*game, *static_data, *gx);
     test_millennium_dos_resource_panel_plan(*game, *static_data, *gx);
     test_millennium_dos_planet_info_plan(*game, *static_data, *gx);

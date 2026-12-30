@@ -34,5 +34,13 @@ inline void check_deuteros_amiga_time_idle_initial(const NativeRuntimeMemory& or
     assert(read(memory,0x38cba,2)==0 && read(memory,0x20276,2)==17
         && read(memory,0x2027c,2)==0x38 && read(memory,0x2027e,2)==0x3c
         && read(memory,0x20280,4)==0x64);
+    // The idle call has returned without delivering a pending turn.
+    assert(!waiting.checkpoint.initial_time_called);
+    assert(read(memory,0x20291,1)==0);
+    auto pending=original;
+    set(pending,0x20291,W::byte,1);
+    const auto pending_checksum=pending.checksum();
+    assert(!begin_deuteros_amiga_time_idle_initial(planar,pending).accepted);
+    assert(pending.checksum()==pending_checksum);
 }
 } // namespace eon::test

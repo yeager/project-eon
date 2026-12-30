@@ -207,6 +207,7 @@
 #include "engine/millennium_dos_research_panel_map_wait.hpp"
 #include "engine/millennium_dos_research_panel_outline.hpp"
 #include "engine/millennium_dos_research_panel_host.hpp"
+#include "engine/millennium_dos_research_status_sprite_geometry.hpp"
 #include "engine/millennium_dos_base_view_entry.hpp"
 #include "engine/millennium_dos_base_status_entry.hpp"
 #include "engine/millennium_dos_base_status_position.hpp"
@@ -13105,6 +13106,22 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             result.boundary_reached = true; return result;
                         }
                         auto memory = *native_runtime_memory_;
+                        if (process->post_gx_record_render->research_status) {
+                            if (!process->post_gx_sequence) { result.error = "Research sprite lacks its caller"; return result; }
+                            const auto& seq = *process->post_gx_sequence;
+                            const auto plan = plan_millennium_dos_research_status_sprite(*game, memory,
+                                {MillenniumDosResearchPanelPhase::body, seq.game_segment, seq.generation,
+                                 {seq.next_target, seq.ax, seq.next_instruction, 0, 0, seq.generation, memory.revision()}});
+                            const auto prepared = prepare_millennium_dos_research_status_display(
+                                *game, memory, plan, *process->post_gx_record_render);
+                            if (!prepared.accepted) { result.error = prepared.error; return result; }
+                            const auto applied = memory.apply(prepared.effects);
+                            if (!applied.accepted) { result.error = applied.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_caller_preparation(prepared.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_planet_panel
                             && process->post_gx_record_render->index == 0x0c) {
                             if (!process->post_gx_index_setup) {
@@ -13399,6 +13416,17 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                     }
                     if (process->state == MillenniumDosNativeProcessState::startup_post_gx_ega_returned) {
                         if (process->post_gx_ega_return && !process->post_gx_ega_return->value_changed) {
+                        if (process->post_gx_sequence && process->post_gx_record_render
+                            && process->post_gx_record_render->research_status && native_runtime_memory_ && active_media_) {
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Research sprite return lacks admitted game"; return result; }
+                            const auto next = finish_millennium_dos_research_status_display(*game, *native_runtime_memory_,
+                                *process->post_gx_sequence, *process->post_gx_record_render, *process->post_gx_ega_return);
+                            if (!next.accepted) { result.error = next.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            result.boundary_reached = true; return result;
+                        }
                         if (process->post_gx_sequence && process->post_gx_ega_return
                             && process->post_gx_sequence->map_navigation && process->post_gx_sequence->cx == 0x85d4
                             && process->post_gx_sequence->next_target == 0x5b1f
@@ -13812,7 +13840,12 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     && (process->post_gx_sequence->next_instruction == 0x7fb6
                                         || process->post_gx_sequence->next_instruction == 0x813d)
                                     && process->post_gx_sequence->next_target == 0x5b1f
-                                    && process->post_gx_changed_dispatch->prior_ax == 2))) {
+                                    && process->post_gx_changed_dispatch->prior_ax == 2)
+                                || (process->post_gx_sequence->map_research_panel
+                                    && process->post_gx_record_render && process->post_gx_record_render->research_status
+                                    && process->post_gx_sequence->next_instruction == 0x810b
+                                    && process->post_gx_sequence->next_target == 0x5a9c
+                                    && process->post_gx_changed_dispatch->prior_ax == 1))) {
                                 const auto& changed=*process->post_gx_changed_video_return;
                                 if (changed.generation != resumed.checkpoint.generation
                                     || changed.game_segment != resumed.checkpoint.game_segment
@@ -13877,6 +13910,19 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         return result;
                     }
                     if (process->state == MillenniumDosNativeProcessState::startup_post_gx_final_video_returned) {
+                        if (process->post_gx_sequence && process->post_gx_record_render
+                            && process->post_gx_record_render->research_status && process->post_gx_ega_return
+                            && process->post_gx_final_video_return && native_runtime_memory_ && active_media_) {
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Research sprite return lacks admitted game"; return result; }
+                            const auto next = finish_millennium_dos_research_status_display(*game, *native_runtime_memory_,
+                                *process->post_gx_sequence, *process->post_gx_record_render, *process->post_gx_ega_return,
+                                &*process->post_gx_final_video_return);
+                            if (!next.accepted) { result.error = next.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            result.boundary_reached = true; return result;
+                        }
                         if (process->post_gx_sequence && process->post_gx_ega_return
                             && process->post_gx_sequence->map_navigation && process->post_gx_sequence->cx == 0x85d4
                             && process->post_gx_sequence->next_target == 0x5b1f
@@ -24964,6 +25010,10 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 || process->post_gx_sequence->base_occupied_phase == 1)
                                 && process->post_gx_sequence->next_instruction == 0x5b05
                                 && process->post_gx_sequence->next_target == 0x44a6)
+                            || (process->post_gx_sequence->map_research_panel
+                                && process->post_gx_sequence->next_instruction == 0x810b
+                                && process->post_gx_sequence->next_target == 0x5a9c
+                                && process->post_gx_sequence->ax != 0)
                             || ((process->post_gx_sequence->next_instruction == 0x7da8
                                 || process->post_gx_sequence->next_instruction == 0x7dca
                                 || process->post_gx_sequence->next_instruction == 0x7df1
@@ -24993,6 +25043,19 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 && sequence.next_instruction == 0x5ac1) {
                                 index = prepare_millennium_dos_research_gx_index(
                                     *game, sequence, *native_runtime_memory_);
+                            } else if (sequence.map_research_panel && sequence.next_instruction == 0x810b) {
+                                const auto plan = plan_millennium_dos_research_status_sprite(*game, *native_runtime_memory_,
+                                    {MillenniumDosResearchPanelPhase::body, sequence.game_segment, sequence.generation,
+                                    {sequence.next_target, sequence.ax, sequence.next_instruction, 0, 0,
+                                     sequence.generation, native_runtime_memory_->revision()}});
+                                if (plan.accepted && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xda05) == 4) {
+                                    const auto geometry = millennium_dos_research_status_sprite_geometry(plan.index.index);
+                                    if (!geometry || !geometry->aligned()) {
+                                        result.error = "Research EGA status sprite requires an unaligned copy";
+                                        return result;
+                                    }
+                                }
+                                index.accepted = plan.accepted; index.error = plan.error; index.checkpoint = plan.index;
                             } else if (sequence.map_planet_panel && sequence.next_instruction == 0x843f) {
                                 const auto gx = active_media_->borrow(
                                     "4adf9991226deab4749ac07ad637851994f57d11f6dc45f3f5ce862b5bc34c2f");
@@ -28041,28 +28104,16 @@ struct DeuterosTrainingTurnTextReceipts {
     std::string production_error;
 };
 
-static std::uint32_t finish_deuteros_amiga_training_turn(
-    const DeuterosActiveTrainingQueueEon& queue, NativeRuntimeMemory& memory,
+static std::uint32_t finish_deuteros_amiga_training_after_second(
+    const DeuterosSecondTrainingQueueEon& second, std::uint32_t stop_before_address,
+    NativeRuntimeMemory& memory,
     const DeuterosAmigaGraphicsEonCheckpoint* display, const AmigaAdf* mounted_disk,
     std::optional<DeuterosResearchDiskPromptSessionEon>* disk_prompt,
     const DeuterosTurnExpiryDrawEon* expiry_draw = nullptr,
     const DeuterosAmigaResearchTrainingCallerEon* training_caller = nullptr,
     DeuterosTrainingTurnTextReceipts* text_receipts = nullptr,
     const DeuterosAmigaProductionThirdViewEon* production_view = nullptr) {
-    std::uint32_t stop_before_address = queue.stop_before_address;
-    if (queue.accepted) {
-        stop_before_address = queue.stop_before_address;
-        DeuterosSecondTrainingQueueEon second;
-        if (queue.stop_before_address == 0x22eca) {
-            const auto resumed = advance_deuteros_active_training_resume(queue, memory);
-            if (resumed.accepted) {
-                stop_before_address = resumed.stop_before_address;
-                second = advance_deuteros_second_training_queue(resumed, memory);
-            }
-        } else if (queue.stop_before_address == 0x22f28) {
-            second = advance_deuteros_second_training_queue(queue, memory);
-        }
-        if (second.accepted) {
+    if (second.accepted) {
             stop_before_address = second.stop_before_address;
             const auto third = advance_deuteros_third_training_queue(second, memory);
             if (third.accepted) {
@@ -28562,9 +28613,44 @@ static std::uint32_t finish_deuteros_amiga_training_turn(
                     }
                 }
             }
-        }
     }
     return stop_before_address;
+}
+
+static std::uint32_t finish_deuteros_amiga_training_turn(
+    const DeuterosActiveTrainingQueueEon& queue, NativeRuntimeMemory& memory,
+    const DeuterosAmigaGraphicsEonCheckpoint* display, const AmigaAdf* mounted_disk,
+    std::optional<DeuterosResearchDiskPromptSessionEon>* disk_prompt,
+    const DeuterosTurnExpiryDrawEon* expiry_draw = nullptr,
+    const DeuterosAmigaResearchTrainingCallerEon* training_caller = nullptr,
+    DeuterosTrainingTurnTextReceipts* text_receipts = nullptr,
+    const DeuterosAmigaProductionThirdViewEon* production_view = nullptr) {
+    if (!queue.accepted) return queue.stop_before_address;
+    auto stop = queue.stop_before_address;
+    DeuterosSecondTrainingQueueEon second;
+    if (stop == 0x22eca) {
+        const auto resumed = advance_deuteros_active_training_resume(queue, memory);
+        if (resumed.accepted) {
+            stop = resumed.stop_before_address;
+            second = advance_deuteros_second_training_queue(resumed, memory);
+        }
+    } else if (stop == 0x22f28) {
+        second = advance_deuteros_second_training_queue(queue, memory);
+    }
+    return finish_deuteros_amiga_training_after_second(second, stop, memory, display,
+        mounted_disk, disk_prompt, expiry_draw, training_caller, text_receipts, production_view);
+}
+
+static std::uint32_t finish_deuteros_amiga_training_delivery(
+    const DeuterosAmigaResearchTurnDeliveryEon& delivery, NativeRuntimeMemory& memory,
+    const DeuterosAmigaGraphicsEonCheckpoint* display, const AmigaAdf* mounted_disk,
+    std::optional<DeuterosResearchDiskPromptSessionEon>* disk_prompt,
+    const DeuterosAmigaProductionThirdViewEon* production_view) {
+    const auto second = advance_deuteros_second_training_queue(delivery, memory);
+    const auto caller = make_deuteros_research_training_caller(delivery);
+    return finish_deuteros_amiga_training_after_second(second, delivery.stop_before_address,
+        memory, display, mounted_disk, disk_prompt, nullptr, caller.accepted ? &caller : nullptr,
+        nullptr, production_view);
 }
 
 // Continue the countdown's source-bound draw into the Training queues.
@@ -30743,9 +30829,18 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                     }
                                     else waiting.error = graphics.error;
                                 } else waiting.error = expiry.error;
-                            } else if (delivery.accepted)
+                            } else if (delivery.accepted) {
+                                if (deuteros_amiga_graphics_eon_compatibility_) {
+                                    static_cast<void>(finish_deuteros_amiga_training_delivery(delivery,
+                                        action_memory, &deuteros_amiga_graphics_eon_compatibility_->checkpoint(),
+                                        selected_deuteros_research_disk(deuteros_amiga_.get(),
+                                            deuteros_amiga_trackdisk_eon_compatibility_, deuteros_amiga_research_inserted_disk_),
+                                        &deuteros_amiga_research_disk_prompt_,
+                                        deuteros_amiga_production_third_view_ ? &*deuteros_amiga_production_third_view_ : nullptr));
+                                }
                                 waiting = retain_deuteros_amiga_time_button_wait(
                                     initial, planar.checkpoint, action_memory);
+                            }
                             else waiting.error = delivery.error;
                         }
                     } else waiting = begin_deuteros_amiga_time_idle_initial(

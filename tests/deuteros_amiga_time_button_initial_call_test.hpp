@@ -1,5 +1,9 @@
 #pragma once
 
+#include "engine/deuteros_amiga_second_training_queue_eon.hpp"
+#include "engine/deuteros_amiga_automatic_research_training_caller_eon.hpp"
+
+
 #include "engine/deuteros_amiga_idle_first_training_queue_eon.hpp"
 #include <cassert>
 
@@ -55,6 +59,23 @@ inline void check_deuteros_amiga_time_button_initial_call(const NativeRuntimeMem
     auto delivered_memory = memory;
     const auto delivery = advance_deuteros_amiga_initial_time_turn_delivery(call, delivered_memory);
     assert(delivery.accepted && delivery.stop_before_address == 0x23cda);
+    const auto caller=make_deuteros_research_training_caller(delivery);
+    assert(deuteros_research_training_caller_valid(caller));
+    auto invalid=delivery;
+    invalid.stop_before_address=0x36498;
+    assert(!make_deuteros_research_training_caller(invalid).accepted);
+    auto detached=caller;
+    ++detached.caller_event;
+    assert(!deuteros_research_training_caller_valid(detached));
+    auto invalid_delivery=delivery;
+    invalid_delivery.stop_before_address=0x36498;
+    const auto revision=delivered_memory.revision();
+    assert(!advance_deuteros_second_training_queue(invalid_delivery,delivered_memory).accepted
+        && delivered_memory.revision()==revision);
+    const auto countdown=read(delivered_memory,0x1c397,1);
+    const auto second=advance_deuteros_second_training_queue(delivery,delivered_memory);
+    assert(second.accepted && second.stop_before_address==0x22fc0
+        && read(delivered_memory,0x1c397,1)==countdown);
     const auto queue = advance_deuteros_idle_first_training_queue(call, memory);
     assert(queue.accepted && queue.stop_before_address == 0x22f28);
 

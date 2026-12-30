@@ -23408,6 +23408,15 @@ colony at that point. A live multi-colony selection and creation of a new
 colony remain unverified.
 
 The Deuteros Amiga Time path also checks the initial idle call at $23ca8.
+The non-expiring idle delivery has already processed the first Training
+queue. The second queue now accepts that $23cda receipt directly and
+continues at $22f28 without decrementing the countdown again. The existing
+real-media execution test checks the continuation and rejects an expiry
+receipt. The active first queue retains its separate continuation.
+The initial Time button path now feeds this continuation into the shared
+training and Research services. Its caller identity is retained as a delivery
+receipt, without constructing an active first-queue receipt. Rejection at a
+later service preserves the last admitted instruction boundary.
 The adapter requires the clear pending flag at $20291 and the owned
 18-byte service span with SHA-256
 `85bef4d2ac9fa1f2538b49a527806e47b1856c976c99f4d1428f461d2a0fc6a9`.
@@ -23518,3 +23527,35 @@ adapter checks the owned caller, index loader and slot state before
 admitting the request and its return. The focused original-media test
 covers the request and rejects a detached index. Actual graphics and
 any changed-video return still require the host's GX services.
+### Millennium DOS Research status sprite selector
+
+In English `2200AD.EXE` (SHA-256
+`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`),
+`$80c4` loads the word at `$7bfa` and `$8103` saves it across
+the status label. The `$8107` POP supplies the argument to `$5a9c`.
+Zero returns immediately. For a nonzero selector n, `$5aa1` uses
+`$5916 + 4*(n-1)` as its table pointer and passes `n+$7c` to
+`$5b04`. The latter calls `$44a6` at `$5b05`. The selector
+comes from the project position plus one at `$7ff0`.
+The bounded planner checks owned code, the table entry, the saved selector
+and its project position. It does not assert that the sprite was displayed.
+The `GX.LIB` directory records `$7d..$89` have type 2 and zero
+unwritten tail. Their dimensions vary, so display and return require
+separate geometry checks. The `$5a9c` route bypasses the mode descriptor
+update at `$5b3f`. The registered Research coordinator test covers
+selector 2 and rejects detached requests and render receipts.
+
+The status display now carries a distinct owned route through the GX
+loader, decoder, descriptor preparation, video service and return to
+$810b. The $5b08 path uses the four-byte table at $5916 for
+X/Y and preserves the mode word at $4109. The thirteen descriptor
+positions and corresponding type-2 record dimensions are checked against
+the admitted game and GX library. The EGA bridge currently admits only
+byte-aligned X positions. Unaligned EGA positions stop before the GX
+request is committed. MCGA uses the existing function-six path.
+The focused original-game test checks the descriptor writes and both
+comparison return branches with controlled receipts. The registered EGA
+return test also runs the loader, decoder, preparation, bridge, copy and
+return for selector 2 using original EXE, GX and driver data in controlled
+owned memory. This does not establish an end-to-end live display or observe
+the original DOS video interrupt.

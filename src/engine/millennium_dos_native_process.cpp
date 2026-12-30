@@ -2,6 +2,7 @@
 #include "data/sha256.hpp"
 #include "engine/millennium_dos_map_high_gx_geometry.hpp"
 #include "engine/millennium_dos_base_status_gx.hpp"
+#include "engine/millennium_dos_research_status_sprite_geometry.hpp"
 #include "engine/millennium_dos_energy_gx.hpp"
 #include "engine/millennium_dos_planet_info_render.hpp"
 #include "engine/millennium_dos_secondary_transition.hpp"
@@ -1526,6 +1527,9 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_index_setup(
             && post_gx_sequence_->map_navigation && (post_gx_sequence_->cx == 0x8528 || post_gx_sequence_->cx == 0x8cf9)
             && post_gx_sequence_->next_instruction == 0x5b05 && post_gx_sequence_->next_target == 0x44a6
             && checkpoint.base_direct && !checkpoint.energy_direct;
+        const bool research_status = post_gx_sequence_ && post_gx_sequence_->map_research_panel
+            && post_gx_sequence_->next_instruction == 0x810b && post_gx_sequence_->next_target == 0x5a9c
+            && post_gx_sequence_->ax >= 1 && post_gx_sequence_->ax <= 13;
         const bool panel_geometry = post_gx_sequence_ && ((post_gx_sequence_->next_instruction == 0x7da8
                 && post_gx_sequence_->ax == 0) || (post_gx_sequence_->next_instruction == 0x7dca
                 && post_gx_sequence_->ax == 2) || (post_gx_sequence_->next_instruction == 0x7df1
@@ -1535,9 +1539,10 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_index_setup(
                 && post_gx_sequence_->ax == 5))
             && post_gx_sequence_->next_target == 0x5ac4 && post_gx_sequence_->status_panel_init_level <= 2
             && post_gx_sequence_->status_panel_init_bx;
-        if (!post_gx_sequence_ || (!panel_geometry && !energy_direct && !base_direct && post_gx_sequence_->next_target != 0x5b1f)
+        if (!post_gx_sequence_ || (!panel_geometry && !energy_direct && !base_direct && !research_status && post_gx_sequence_->next_target != 0x5b1f)
             || (checkpoint.energy_direct != energy_direct)
             || (checkpoint.base_direct != base_direct)
+            || (checkpoint.research_status != research_status)
             || (post_gx_sequence_->map_planet_panel
                 && (checkpoint.energy_direct
                     || !((post_gx_sequence_->next_instruction == 0x843f && post_gx_sequence_->next_target == 0x5b1f
@@ -1548,12 +1553,12 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_index_setup(
             || checkpoint.generation != post_gx_sequence_->generation
             || checkpoint.game_segment != post_gx_sequence_->game_segment || !checkpoint.eon_owned
             || checkpoint.original_execution_observed
-            || checkpoint.index != (panel_geometry ? 0x26U + 3U * post_gx_sequence_->ax
+            || checkpoint.index != (research_status ? 0x7cU + post_gx_sequence_->ax : panel_geometry ? 0x26U + 3U * post_gx_sequence_->ax
                 + post_gx_sequence_->status_panel_init_level : post_gx_sequence_->ax)
             || (post_gx_sequence_->next_instruction == 0x7a99
                 && (!post_gx_sequence_->map_high_navigation || checkpoint.index < 0x38 || checkpoint.index > 0x47))
             || checkpoint.index >= 180 || checkpoint.count != 180
-            || checkpoint.scaled_offset != checkpoint.index * 6U || checkpoint.next_call != ((energy_direct || base_direct) ? 0x5b05 : 0x5b37)
+            || checkpoint.scaled_offset != checkpoint.index * 6U || checkpoint.next_call != ((energy_direct || base_direct || research_status) ? 0x5b05 : 0x5b37)
             || checkpoint.next_target != 0x44a6)
             throw std::runtime_error("Rejected detached post-GX sequence index");
         post_gx_index_setup_ = checkpoint;
@@ -1580,6 +1585,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_record_load(
         || checkpoint.original_dos_observed || checkpoint.index != post_gx_index_setup_->index
         || checkpoint.energy_direct != post_gx_index_setup_->energy_direct
         || checkpoint.base_direct != post_gx_index_setup_->base_direct
+        || checkpoint.research_status != post_gx_index_setup_->research_status
         || !checkpoint.buffer_segment || checkpoint.source_offset < 6 || !checkpoint.payload_bytes
         || (checkpoint.index == 0 && (checkpoint.source_offset != 6 || checkpoint.payload_bytes != 3433))
         || checkpoint.next_address != 0x44a9)
@@ -1596,6 +1602,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_record_render(
         || checkpoint.index != post_gx_record_load_->index || !checkpoint.eon_owned
         || checkpoint.energy_direct != post_gx_record_load_->energy_direct
         || checkpoint.base_direct != post_gx_record_load_->base_direct
+        || checkpoint.research_status != post_gx_record_load_->research_status
         || checkpoint.original_execution_observed || !checkpoint.decoded_segment
         || !checkpoint.planar_segment || !checkpoint.width || !checkpoint.height
         || (checkpoint.mcga ? checkpoint.plane_stride != 0
@@ -1603,7 +1610,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_record_render(
         || static_cast<unsigned>(checkpoint.plane_stride) * 4U > 0x0fa10U
         || (post_gx_record_load_->index == 0 && (checkpoint.width != 33 || checkpoint.height != 240
             || (!checkpoint.mcga && checkpoint.plane_stride != 1980)))
-        || checkpoint.next_address != ((checkpoint.energy_direct || checkpoint.base_direct) ? 0x5b08 : 0x5b3a))
+        || checkpoint.next_address != ((checkpoint.energy_direct || checkpoint.base_direct || checkpoint.research_status) ? 0x5b08 : 0x5b3a))
         throw std::runtime_error("Rejected detached post-GX record rendering");
     post_gx_record_render_ = checkpoint;
     state_ = MillenniumDosNativeProcessState::startup_post_gx_record_rendered;
@@ -1616,6 +1623,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_caller_preparation(
         || checkpoint.game_segment != post_gx_record_render_->game_segment || !checkpoint.eon_owned
         || checkpoint.original_execution_observed || checkpoint.index != post_gx_record_render_->index || checkpoint.ax != 6
         || checkpoint.energy_direct != post_gx_record_render_->energy_direct
+        || checkpoint.research_status != post_gx_record_render_->research_status
         || checkpoint.next_call != 0x5b82 || checkpoint.next_target != 0x0124)
         throw std::runtime_error("Rejected detached post-GX caller preparation");
     post_gx_caller_preparation_ = checkpoint;
@@ -1787,7 +1795,8 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sprite_copy(
 
 void MillenniumDosNativeProcess::commit_eon_post_gx_ega_copy(
     const MillenniumDosPostGxEgaCopyCheckpoint& checkpoint) {
-    const auto high = millennium_dos_map_or_base_status_gx_geometry(checkpoint.index);
+    const auto high = checkpoint.research_status ? millennium_dos_research_status_sprite_geometry(checkpoint.index)
+        : millennium_dos_map_or_base_status_gx_geometry(checkpoint.index);
     const auto energy = post_gx_record_render_ && post_gx_record_render_->energy_direct
         ? millennium_dos_energy_gx_geometry(checkpoint.index) : std::nullopt;
     const auto* unaligned = post_gx_ega_bridge_ && post_gx_ega_bridge_->sprite_unaligned
@@ -1806,6 +1815,7 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_ega_copy(
         || checkpoint.game_segment != post_gx_ega_bridge_->game_segment
         || checkpoint.driver_segment != post_gx_ega_bridge_->driver_segment
         || checkpoint.index != post_gx_record_render_->index
+        || checkpoint.research_status != post_gx_record_render_->research_status
         || checkpoint.destination_segment != 0xa000
         || !((checkpoint.index == 0 && checkpoint.destination_offset == 0
                 && checkpoint.width_bytes == 60 && checkpoint.height == 33)
@@ -2106,6 +2116,28 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_table_loop(
 
 void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
     const MillenniumDosPostGxSequenceCheckpoint& checkpoint) {
+    if (post_gx_sequence_ && post_gx_record_render_ && post_gx_record_render_->research_status
+        && post_gx_ega_return_ && post_gx_sequence_->map_research_panel
+        && post_gx_sequence_->map_navigation && post_gx_sequence_->next_instruction == 0x810b
+        && post_gx_sequence_->next_target == 0x5a9c
+        && checkpoint.generation == post_gx_sequence_->generation
+        && checkpoint.game_segment == post_gx_sequence_->game_segment
+        && checkpoint.eon_owned && !checkpoint.original_execution_observed
+        && checkpoint.map_research_panel && checkpoint.map_navigation
+        && !checkpoint.remaining && !checkpoint.stream_call_depth
+        && ((state_ == MillenniumDosNativeProcessState::startup_post_gx_ega_returned
+                && !post_gx_ega_return_->value_changed && post_gx_ega_return_->next_instruction == 0x5b94)
+            || (state_ == MillenniumDosNativeProcessState::startup_post_gx_final_video_returned
+                && post_gx_ega_return_->value_changed && post_gx_final_video_return_
+                && !post_gx_final_video_return_->driver_boundary
+                && (post_gx_final_video_return_->returned_ax == 0x34
+                    || post_gx_final_video_return_->returned_ax == 0x100)))
+        && ((checkpoint.next_instruction == 0x813d && checkpoint.next_target == 0x5b1f && checkpoint.ax == 0x6f)
+            || (checkpoint.next_instruction == 0x8142 && checkpoint.next_target == 0x0b76 && checkpoint.ax == 3))) {
+        post_gx_sequence_ = checkpoint;
+        state_ = MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared;
+        return;
+    }
     if (post_gx_sequence_ && post_gx_sequence_->cx == 0x71ca
         && post_gx_sequence_->map_navigation
         && (checkpoint.map_navigation || (post_gx_sequence_->next_instruction == 0x7035
@@ -3316,7 +3348,10 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             && (checkpoint.ax == 0x129 || checkpoint.ax == 0x120);
         const bool idle_return = prior.next_instruction == 0x8107 && prior.next_target == 0x0666
             && (prior.ax == 0x129 || prior.ax == 0x120)
-            && checkpoint.next_instruction == 0x810b && checkpoint.next_target == 0x5a9c && checkpoint.ax == 0;
+            && checkpoint.next_instruction == 0x810b && checkpoint.next_target == 0x5a9c
+            && checkpoint.ax <= 13;
+        // A nonzero selector enters the separate GX display path. Only the
+        // zero selector returns directly from $5a9c to $8142.
         const bool idle_cursor = prior.next_instruction == 0x810b && prior.next_target == 0x5a9c && prior.ax == 0
             && checkpoint.next_instruction == 0x8142 && checkpoint.next_target == 0x0b76 && checkpoint.ax == 3;
         if (prepare || retrace || sound || cursor || outline || position || text_setup || empty_text || project_text || active_project_text

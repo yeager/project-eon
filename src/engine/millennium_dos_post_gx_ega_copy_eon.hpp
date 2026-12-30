@@ -22,6 +22,7 @@ struct MillenniumDosPostGxEgaCopyCheckpoint {
     std::uint16_t index = 0;
     std::uint32_t unknown_planar_write_count = 0;
     std::uint32_t ignored_unowned_source_byte_count = 0;
+    bool research_status = false;
 };
 
 struct MillenniumDosPostGxEgaCopyOutcome {

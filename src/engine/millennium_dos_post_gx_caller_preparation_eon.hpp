@@ -10,6 +10,7 @@ struct MillenniumDosPostGxCallerPreparationCheckpoint {
     std::uint16_t next_call = 0x5b82, next_target = 0x0124;
     bool eon_owned = true, original_execution_observed = false;
     bool energy_direct = false;
+    bool research_status = false;
 };
 
 struct MillenniumDosPostGxCallerPreparationResult {

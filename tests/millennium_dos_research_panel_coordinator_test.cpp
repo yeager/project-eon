@@ -1,7 +1,14 @@
 #include "engine/millennium_dos_research_panel_coordinator.hpp"
 #include "engine/millennium_dos_research_panel_graphics.hpp"
+#include "engine/millennium_dos_research_secondary_input.hpp"
+#include "engine/millennium_dos_research_completed_list.hpp"
+#include "engine/millennium_dos_research_completed_list_draw.hpp"
+#include "engine/millennium_dos_completed_outline_prefix.hpp"
+#include "millennium_dos_research_status_sprite_test.hpp"
 
 void test_millennium_dos_research_panel(std::span<const std::uint8_t> game);
+void test_millennium_dos_research_secondary_input(std::span<const std::uint8_t> game);
+void test_millennium_dos_research_completed_list(std::span<const std::uint8_t> game);
 
 #include <cassert>
 #include <stdexcept>
@@ -9,6 +16,9 @@ void test_millennium_dos_research_panel(std::span<const std::uint8_t> game);
 
 // Controlled service receipts exercise orchestration, not graphics or sound.
 void test_millennium_dos_research_panel_coordinator(std::span<const std::uint8_t> game) {
+    test_millennium_dos_research_status_sprite(game);
+    test_millennium_dos_research_secondary_input(game);
+    test_millennium_dos_research_completed_list(game);
     test_millennium_dos_research_panel(game);
     using namespace eon;
     constexpr std::uint16_t cs = 0x4000;
@@ -203,7 +213,15 @@ void test_millennium_dos_research_panel(std::span<const std::uint8_t> game) {
     body_advance(0x06e2, 0x80c1, 0);
     assert(body.target == 0x0666 && body.argument == 0x120);
     body_advance(0x0666, 0x8107, 0x120);
+    assert(body.target == 0x5a9c && body.argument == 4);
+    assert(!advance_millennium_dos_research_panel_body(game, memory, cs, 0x5a9c, 0x810b, 4).accepted);
+    // Exercise the separate zero-selector return without claiming a draw.
+    setup = {"test-research-zero-selector", true, {}};
+    put(0x7bfa, 0); put(0x7bfb, 0);
+    assert(memory.apply(setup).accepted);
+    body_advance(0x0666, 0x8107, 0x120);
     body_advance(0x5a9c, 0x810b, 0);
+    body_advance(0x5b1f, 0x813d, 0x6f);
     body_advance(0x0b76, 0x8142, 3);
     assert(body.target == 0x0bdf && memory.read_dos_owned_byte(cs, 0x1306) == 10);
 
@@ -227,6 +245,7 @@ void test_millennium_dos_research_panel(std::span<const std::uint8_t> game) {
     for (unsigned i = 0; i < 0x1e; ++i) put(0x811fU + i, game[0x801fU + i]);
     for (unsigned i = 0; i < 27; ++i) put(0x5b1fU + i, game[0x5a1fU + i]);
     put(0x105c, 180); put(0x105d, 0); put(0x1300, 0); put(0x1306, 42); put(0x2822, 42);
+    put(0x7bfa, 0); put(0x7bfb, 0);
     assert(memory.apply(setup).accepted);
     const auto progress_call = advance_millennium_dos_research_panel_body(game, memory, cs, 0x5a9c, 0x810b, 0);
     assert(progress_call.accepted && progress_call.target == 0x5b1f
@@ -240,4 +259,106 @@ void test_millennium_dos_research_panel(std::span<const std::uint8_t> game) {
     assert(advance_millennium_dos_research_panel_body(game, memory, cs, 0x5b1f, 0x813d, 0x6f).target == 0x0b76);
     progress_panel.request.argument = 0x6e;
     assert(!prepare_millennium_dos_research_progress_gx(game, memory, progress_panel).accepted);
+}
+void test_millennium_dos_research_completed_list(std::span<const std::uint8_t> game) {
+    using namespace eon;
+    constexpr std::uint16_t cs = 0x4000;
+    NativeRuntimeMemory memory;
+    NativeRuntimeEffectBatch setup{"test-completed-list-source", true, {}};
+    const auto put = [&](unsigned at, std::uint8_t value) {
+        setup.effects.push_back({setup.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, cs, at},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, value});
+    };
+    for (const auto& [start, count] : {std::pair{0x9cddU, 0xeeU}, {0x76d7U, 0x19U},
+             {0x9cd1U, 10U}, {0x7c12U, 1U}, {0x9730U, 8U}, {0x4d33U, 0x30U},
+             {0x4e4fU, 0x27U}, {0x4e17U, 0x38U}, {0x06cfU, 0x0cU}, {0x0131U, 13U},
+             {0x4a4eU, 12U}})
+        for (unsigned i = 0; i < count; ++i) put(start + i, game[start - 0x100U + i]);
+    put(0x75a9, 0x40); put(0x75aa, 0x19); put(0x75ab, 0x9d);
+    put(0xda13, 0); put(0xda1e, 0); put(0x07d8, 0);
+    for (unsigned i = 0; i < 23; ++i) {
+        const unsigned at = 0x281cU + i * 0x1cU;
+        const bool complete = i == 0 || i == 9 || i == 22;
+        put(at, static_cast<std::uint8_t>(i));
+        put(at + 2U, static_cast<std::uint8_t>(i + 1U)); put(at + 3U, 0);
+        put(at + 6U, static_cast<std::uint8_t>(i + 10U));
+        put(at + 7U, complete ? 100 : 0);
+    }
+    assert(memory.apply(setup).accepted);
+    assert(!begin_millennium_dos_completed_list(game, memory, 1, cs, 0x9d19, 0).accepted);
+    const auto begin = begin_millennium_dos_completed_list(game, memory, 1, cs, 0x9d19, 0x76e9);
+    assert(begin.accepted && begin.next_instruction == 0x9d22 && begin.next_target == 0x4d2c);
+    assert(memory.apply(begin.effects).accepted);
+    assert(memory.read_dos_owned_byte(cs, 0x2aa0) == 3);
+    assert(memory.read_dos_owned_byte(cs, 0x2aa2) == 0x80);
+    assert(memory.read_dos_owned_byte(cs, 0x2aa3) == 0x40);
+    assert(memory.read_dos_owned_byte(cs, 0x2aa4) == 0x02);
+    MillenniumDosPostGxSequenceCheckpoint outline;
+    outline.generation = 1; outline.game_segment = cs; outline.eon_owned = true;
+    outline.map_navigation = true; outline.next_instruction = 0x4d33; outline.ax = 0x11;
+    const auto color_call = prepare_millennium_dos_completed_outline(game, outline, memory);
+    assert(color_call.accepted && color_call.checkpoint.si == 0x4a4e
+        && color_call.checkpoint.ax == 1 && color_call.checkpoint.next_instruction == 0x4d53
+        && color_call.checkpoint.next_target == 0x06cf);
+    outline.ax = 0x13;
+    assert(!prepare_millennium_dos_completed_outline(game, outline, memory).accepted);
+    const auto list = prepare_millennium_dos_completed_list(game, memory, 1, cs, begin);
+    assert(list.accepted && list.next_instruction == 0x9d71 && memory.apply(list.effects).accepted);
+    assert(memory.read_dos_owned_byte(cs, 0x9a22) == 0);
+    assert(memory.read_dos_owned_byte(cs, 0x9a3e) == 9);
+    assert(memory.read_dos_owned_byte(cs, 0x9a5a) == 22);
+    assert(memory.read_dos_owned_byte(cs, 0x9a60) == 32);
+    auto draw = begin_millennium_dos_completed_list_draw(game, memory, cs, list);
+    assert(draw.accepted && draw.cursor.target == 0x05f7 && memory.apply(draw.effects).accepted);
+    assert(memory.read_dos_owned_byte(cs, 0x7c14) == 9);
+    assert(!advance_millennium_dos_completed_list_draw(game, memory, draw.cursor, 0x0666, 0x9da5).accepted);
+    for (unsigned i = 0; i < 3; ++i) {
+        draw = advance_millennium_dos_completed_list_draw(game, memory, draw.cursor, 0x05f7, 0x9da5);
+        assert(draw.accepted && draw.cursor.target == 0x0666);
+        assert(draw.cursor.argument == (i == 0 ? 1 : i == 1 ? 10 : 23));
+        draw = advance_millennium_dos_completed_list_draw(game, memory, draw.cursor, 0x0666, 0x9da9);
+        assert(draw.accepted && memory.apply(draw.effects).accepted);
+        if (i < 2) assert(memory.read_dos_owned_byte(cs, 0x7c14) == 10 + i);
+    }
+    assert(draw.cursor.target == 0x0b76 && memory.read_dos_owned_byte(cs, 0xda1e) == 2);
+    draw = advance_millennium_dos_completed_list_draw(game, memory, draw.cursor, 0x0b76, 0x9dca);
+    assert(draw.accepted && draw.cursor.return_instruction == 0x76ec);
+    draw = advance_millennium_dos_completed_list_draw(game, memory, draw.cursor, 0x0b76, 0x76ec);
+    assert(draw.accepted && draw.cursor.target == 0x0bdf);
+    draw = advance_millennium_dos_completed_list_draw(game, memory, draw.cursor, 0x0bdf, 0x76ef);
+    assert(draw.accepted && draw.cursor.phase == MillenniumDosCompletedDrawPhase::complete);
+    setup = {"test-completed-list-detached-mask", true, {}};
+    put(0x2aa2, 0); put(0xda1e, 0);
+    assert(memory.apply(setup).accepted);
+    assert(!prepare_millennium_dos_completed_list(game, memory, 1, cs, begin).accepted);
+}
+void test_millennium_dos_research_secondary_input(std::span<const std::uint8_t> game) {
+    using namespace eon;
+    constexpr std::uint16_t cs = 0x4000;
+    NativeRuntimeMemory memory;
+    NativeRuntimeEffectBatch setup{"test-secondary-input-source", true, {}};
+    const auto put = [&](unsigned at, std::uint8_t value) {
+        setup.effects.push_back({setup.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, cs, at},
+            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, value});
+    };
+    for (const auto& [start, count] : {std::pair{0x7646U, 0x86U}, {0x75c8U, 0x2bU},
+             {0x2fbfU, 0x50U}, {0x312fU, 0x10U}, {0x7610U, 0x0aU},
+             {0x76cfU, 0x20U}, {0x09faU, 0x51U}})
+        for (unsigned i = 0; i < count; ++i) put(start + i, game[start - 0x100U + i]);
+    put(0x75a8, 2); put(0x75a6, 0x2f); put(0x75a7, 0x31); put(0x75a9, 0);
+    put(0xda1e, 0);
+    put(0x07da, 40); put(0x07db, 0); put(0x07dc, 62); put(0x07dd, 0);
+    assert(memory.apply(setup).accepted);
+    assert(!dispatch_millennium_dos_secondary_input(game, memory, cs, 0x7610, MillenniumDosMouseState{40, 62, 1}));
+    const auto hit = sample_millennium_dos_secondary_input(game, memory, cs, 0x7646);
+    assert(hit.accepted && hit.callback == 0x9d19 && memory.apply(hit.effects).accepted);
+    assert(!dispatch_millennium_dos_secondary_input(game, memory, cs, 0x7610, MillenniumDosMouseState{40, 62, 2}));
+    assert(dispatch_millennium_dos_secondary_input(game, memory, cs, 0x7610, MillenniumDosMouseState{40, 62, 1}));
+    assert(sample_millennium_dos_secondary_input(game, memory, cs, 0x7646).accepted);
+    setup = {"test-secondary-input-outside", true, {}};
+    put(0x07dc, 9); // The global list has priority at this position.
+    assert(memory.apply(setup).accepted);
+    assert(!sample_millennium_dos_secondary_input(game, memory, cs, 0x7646).accepted);
 }

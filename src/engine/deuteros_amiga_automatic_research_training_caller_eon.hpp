@@ -17,11 +17,19 @@ struct DeuterosAmigaResearchTrainingCallerEon {
     std::optional<DeuterosAmigaActionButtonEonCheckpoint> button;
     std::optional<DeuterosAmigaTimeButtonInitialCallEon> initial;
     std::optional<DeuterosAmigaReleasedTrainingCallEon> released;
+    std::optional<DeuterosAmigaResearchTurnDeliveryEon> delivery;
 };
 
 [[nodiscard]] inline bool deuteros_research_training_caller_valid(
     const DeuterosAmigaResearchTrainingCallerEon& caller) {
     const auto& queue = caller.queue;
+    if (caller.delivery) {
+        const auto& d = *caller.delivery;
+        return caller.accepted && !caller.initial && !caller.clock && !caller.button && !caller.released
+            && !queue.accepted && d.accepted && !d.original_execution_observed
+            && d.stop_before_address == 0x23cda && caller.generation && caller.pulse && caller.caller_event
+            && d.generation == caller.generation && d.pulse == caller.pulse && d.caller_event == caller.caller_event;
+    }
     if (!caller.accepted || !caller.generation || !caller.pulse || !caller.caller_event
         || !queue.accepted || queue.original_execution_observed
         || queue.generation != caller.generation || queue.pulse != caller.pulse
@@ -29,17 +37,18 @@ struct DeuterosAmigaResearchTrainingCallerEon {
         return false;
     if (caller.released) {
         const auto& released = *caller.released;
-        return !caller.initial && !caller.clock && !caller.button && deuteros_released_training_call_valid(released)
+        return !caller.delivery && !caller.initial && !caller.clock && !caller.button && deuteros_released_training_call_valid(released)
             && released.generation == caller.generation && released.host_event_count == caller.caller_event
             && caller.pulse == released.host_event_count;
     }
     if (caller.initial) {
         const auto& initial = *caller.initial;
-        return !caller.clock && !caller.button && initial.accepted && initial.eon_applied
+        return !caller.delivery && !caller.clock && !caller.button && initial.accepted && initial.eon_applied
             && !initial.original_execution_observed && initial.stop_before_address == 0x23ca8
             && initial.generation == caller.generation && initial.host_event_count == caller.caller_event
             && caller.pulse == initial.host_event_count;
     }
+    if (caller.delivery) return false;
     if (!caller.clock || !caller.button) return false;
     const auto& clock = *caller.clock;
     const auto& button = *caller.button;
@@ -49,6 +58,17 @@ struct DeuterosAmigaResearchTrainingCallerEon {
         && button.generation == caller.generation && button.host_event_count == caller.caller_event
         && button.phase == DeuterosAmigaActionButtonPhase::waiting_release
         && button.stop_before_address == 0x23f96 && (button.input_word & 1U);
+}
+
+// Idle first Training has already returned inside non-expiring delivery.
+// Keep its caller identity without constructing an active Training receipt.
+[[nodiscard]] inline DeuterosAmigaResearchTrainingCallerEon make_deuteros_research_training_caller(
+    const DeuterosAmigaResearchTurnDeliveryEon& delivery) {
+    DeuterosAmigaResearchTrainingCallerEon out;
+    out.accepted = true; out.generation = delivery.generation; out.pulse = delivery.pulse;
+    out.caller_event = delivery.caller_event; out.delivery = delivery;
+    if (!deuteros_research_training_caller_valid(out)) out.accepted = false;
+    return out;
 }
 
 [[nodiscard]] inline DeuterosAmigaResearchTrainingCallerEon make_deuteros_research_training_caller(

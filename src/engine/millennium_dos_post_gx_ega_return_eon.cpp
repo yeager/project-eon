@@ -4,6 +4,7 @@
 #include "engine/millennium_dos_map_high_gx_geometry.hpp"
 #include "engine/millennium_dos_base_status_gx.hpp"
 #include "engine/millennium_dos_energy_gx.hpp"
+#include "engine/millennium_dos_research_status_sprite_geometry.hpp"
 
 namespace eon {
 
@@ -11,7 +12,8 @@ MillenniumDosPostGxEgaReturnResult MillenniumDosPostGxEgaReturnEon::execute(
     const std::span<const std::uint8_t> game, const std::span<const std::uint8_t> driver,
     const MillenniumDosPostGxEgaCopyCheckpoint& copy, const NativeRuntimeMemory& memory) {
     MillenniumDosPostGxEgaReturnResult result;
-    const auto high = millennium_dos_map_or_base_status_gx_geometry(copy.index);
+    const auto high = copy.research_status ? millennium_dos_research_status_sprite_geometry(copy.index)
+        : millennium_dos_map_or_base_status_gx_geometry(copy.index);
     const auto energy = millennium_dos_energy_gx_geometry(copy.index);
     const auto reject = [&result](const char* error) { result.error = error; return result; };
     if (!copy.generation || !copy.game_segment || !copy.driver_segment || !copy.eon_owned
@@ -26,7 +28,8 @@ MillenniumDosPostGxEgaReturnResult MillenniumDosPostGxEgaReturnEon::execute(
                 && copy.destination_offset == energy->destination()
                 && copy.planar_write_count == 4U * energy->plane_stride()
                 && copy.port_write_count == 8U + 4U * copy.height)
-            || (high && copy.height == high->rows && copy.width_bytes == high->row_bytes()
+            || (high && (!copy.research_status || high->aligned())
+                && copy.height == high->rows && copy.width_bytes == high->row_bytes()
                 && copy.destination_offset == high->destination()
                 && copy.planar_write_count == 4U * high->rows * high->row_bytes()))
         || ((copy.index < 40 || copy.index == 0x6e) && copy.port_write_count != 8U + 4U * copy.height) || copy.source_sha256.empty()

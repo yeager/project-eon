@@ -15,7 +15,9 @@ MillenniumDosPostGxRecordLoadResult MillenniumDosPostGxRecordLoadEon::execute(
     if (!previous.generation || !previous.game_segment || !previous.eon_owned
         || previous.original_execution_observed || previous.index >= 180 || previous.count != 180
         || previous.scaled_offset != previous.index * 6U || previous.next_target != 0x44a6
-        || (previous.base_direct ? (previous.energy_direct || previous.next_call != 0x5b05)
+        || (previous.research_status ? (previous.base_direct || previous.energy_direct || previous.index < 0x7d
+                || previous.index > 0x89 || previous.next_call != 0x5b05)
+            : previous.base_direct ? (previous.energy_direct || previous.next_call != 0x5b05)
             : previous.energy_direct ? (previous.next_call != 0x5b05
                 || (previous.index != 0x89 && previous.index != 0x8a)) : previous.next_call != 0x5b37)
         || previous.next_target != 0x44a6 || directory.generation != previous.generation
@@ -54,6 +56,8 @@ MillenniumDosPostGxRecordLoadResult MillenniumDosPostGxRecordLoadEon::execute(
         || (previous.base_direct && (!matches(previous.index == 0x7c || previous.index == 0x7d ? 0x5a7b : 0x5a44,
                 previous.index == 0x7c || previous.index == 0x7d ? 0x21 : 0x37) || !matches(0x5b04, 0x0b)
             || read(0x55ae) != (previous.index == 0x7c || previous.index == 0x7d ? 0 : 1) || read(0xda05) != 4))
+        || (previous.research_status && (!matches(0x5a9c, 0x21) || !matches(0x5b04, 0x0b)
+            || read(0x55ae) != 0 || (read(0xda05) != 1 && read(0xda05) != 4)))
         || !matches(0x0574, 34) || !matches(0x0596, 20))
         return reject("Post-GX record loader or destination pointers are not owned");
 
@@ -96,6 +100,7 @@ MillenniumDosPostGxRecordLoadResult MillenniumDosPostGxRecordLoadEon::execute(
     out.index = previous.index; out.buffer_segment = buffer_segment;
     out.energy_direct = previous.energy_direct;
     out.base_direct = previous.base_direct;
+    out.research_status = previous.research_status;
     out.source_offset = offset; out.payload_bytes = payload;
     result.effects = {"millennium-dos-post-gx-record-" + std::to_string(out.generation)
         + "-" + std::to_string(out.index) + "-" + std::to_string(memory.revision()), true, {}};

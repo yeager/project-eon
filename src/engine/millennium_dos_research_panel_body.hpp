@@ -126,8 +126,12 @@ struct MillenniumDosResearchPanelBodyCall {
     } else if (instruction == 0x8107 && returned_target == 0x0666
         && ((argument == 0x129 && byte(0x1306) == 0) || (argument == 0x120 && active_progress))
         && word(0x1300) == 0) {
-        call(0x5a9c, 0, 0x810b);
-    } else if (instruction == 0x810b && returned_target == 0x5a9c && argument == 0
+        const auto selector = word(0x7bfa);
+        if (!selector) return {};
+        call(0x5a9c, *selector, 0x810b);
+    // Nonzero selectors call $44a6 and the display driver. Their return
+    // requires an owned sprite/display receipt, which this body does not model.
+    } else if (instruction == 0x810b && returned_target == 0x5a9c && argument == 0 && word(0x7bfa) == argument
         && word(0x1300) == 0 && (byte(0x1306) == 0 || active_progress)) {
         const auto progress = byte(0x1306);
         if (progress && *progress && *progress < 100) call(0x5b1f, 0x6f, 0x813d);

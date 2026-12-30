@@ -13,6 +13,7 @@ struct MillenniumDosPostGxRecordRenderCheckpoint {
     bool eon_owned = true, original_execution_observed = false;
     bool energy_direct = false;
     bool base_direct = false;
+    bool research_status = false;
 };
 
 struct MillenniumDosPostGxRecordRenderResult {

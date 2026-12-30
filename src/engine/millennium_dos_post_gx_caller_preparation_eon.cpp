@@ -1,5 +1,6 @@
 #include "engine/millennium_dos_post_gx_caller_preparation_eon.hpp"
 #include "engine/millennium_dos_energy_gx.hpp"
+#include "engine/millennium_dos_research_status_sprite_geometry.hpp"
 
 #include "data/sha256.hpp"
 
@@ -10,6 +11,8 @@ MillenniumDosPostGxCallerPreparationResult MillenniumDosPostGxCallerPreparationE
     const NativeRuntimeMemory& memory) {
     MillenniumDosPostGxCallerPreparationResult result;
     const auto reject = [&result](const char* error) { result.error = error; return result; };
+    if (rendered.research_status)
+        return reject("Research status display requires its owned selector plan");
     if (rendered.base_direct && (rendered.index == 0x7c || rendered.index == 0x7d)) {
         if (!rendered.generation || !rendered.game_segment || !rendered.eon_owned
             || rendered.original_execution_observed || rendered.energy_direct || rendered.next_address != 0x5b08

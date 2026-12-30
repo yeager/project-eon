@@ -100,6 +100,18 @@ namespace deuteros_second_training_detail {
 }
 } // namespace deuteros_second_training_detail
 
+// Non-expiring $23ca8 delivery already clears the idle first queue
+// and its status. Continue directly at $22f28 without ticking it again.
+[[nodiscard]] inline DeuterosSecondTrainingQueueEon advance_deuteros_second_training_queue(
+    const DeuterosAmigaResearchTurnDeliveryEon& delivery, NativeRuntimeMemory& memory) {
+    using namespace deuteros_action_button_detail;
+    if (!delivery.accepted || delivery.original_execution_observed || !delivery.caller_event
+        || delivery.stop_before_address != 0x23cda || read(memory, 0x19d5a, 2) != 0
+        || read(memory, 0x19d64, 2) != 0) return {};
+    return deuteros_second_training_detail::advance(delivery.generation, delivery.pulse,
+        0x22f28, 0, memory);
+}
+
 [[nodiscard]] inline DeuterosSecondTrainingQueueEon advance_deuteros_second_training_queue(
     const DeuterosActiveTrainingQueueEon& first, NativeRuntimeMemory& memory) {
     if (!first.accepted || first.original_execution_observed) return {};
