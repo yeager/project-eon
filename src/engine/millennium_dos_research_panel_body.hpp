@@ -43,7 +43,7 @@ struct MillenniumDosResearchPanelBodyCall {
         && byte(record + 6U) == progress;
     const bool active_return = instruction == 0x801f || instruction == 0x809a || instruction == 0x80b1 || instruction == 0x80b5
         || instruction == 0x80bb || instruction == 0x80c1 || instruction == 0x8107
-        || instruction == 0x810b || instruction == 0x8118 || instruction == 0x811f
+        || instruction == 0x810b || instruction == 0x8118 || instruction == 0x811f || instruction == 0x813d
         || instruction == 0x8142 || instruction == 0x76e9;
     if (word(0xda20) != 0x12cc || !project
         || (*project && ((*project - 1U) % 0x1cU || (*project - 1U) / 0x1cU >= 23))
@@ -129,6 +129,11 @@ struct MillenniumDosResearchPanelBodyCall {
         call(0x5a9c, 0, 0x810b);
     } else if (instruction == 0x810b && returned_target == 0x5a9c && argument == 0
         && word(0x1300) == 0 && (byte(0x1306) == 0 || active_progress)) {
+        const auto progress = byte(0x1306);
+        if (progress && *progress && *progress < 100) call(0x5b1f, 0x6f, 0x813d);
+        else call(0x0b76, 3, 0x8142);
+    } else if (instruction == 0x813d && returned_target == 0x5b1f && argument == 0x6f
+        && word(0x1300) == 0 && active_progress && byte(0x1306) < 100) {
         call(0x0b76, 3, 0x8142);
     } else if (instruction == 0x8118 && returned_target == 0x0666 && argument == 0x121) {
         const auto color = byte(0x1301);

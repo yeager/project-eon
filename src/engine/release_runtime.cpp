@@ -13497,7 +13497,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Post-GX sequence return lacks admitted game"; return result; }
                             if (process->post_gx_sequence->map_research_panel
-                                && process->post_gx_sequence->next_instruction == 0x7fb6
+                                && (process->post_gx_sequence->next_instruction == 0x7fb6
+                                    || process->post_gx_sequence->next_instruction == 0x813d)
                                 && process->post_gx_ega_return) {
                                 const auto step = finish_millennium_dos_research_panel_live_gx(*game,
                                     *native_runtime_memory_, *process->post_gx_sequence, *process->post_gx_ega_return);
@@ -13808,7 +13809,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     && process->post_gx_sequence->next_target == 0x5b1f
                                     && process->post_gx_changed_dispatch->prior_ax == 1)
                                 || (process->post_gx_sequence->map_research_panel
-                                    && process->post_gx_sequence->next_instruction == 0x7fb6
+                                    && (process->post_gx_sequence->next_instruction == 0x7fb6
+                                        || process->post_gx_sequence->next_instruction == 0x813d)
                                     && process->post_gx_sequence->next_target == 0x5b1f
                                     && process->post_gx_changed_dispatch->prior_ax == 2))) {
                                 const auto& changed=*process->post_gx_changed_video_return;
@@ -13948,7 +13950,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_research_panel
-                            && process->post_gx_sequence->next_instruction == 0x7fb6 && process->post_gx_ega_return) {
+                            && (process->post_gx_sequence->next_instruction == 0x7fb6
+                                || process->post_gx_sequence->next_instruction == 0x813d) && process->post_gx_ega_return) {
                             const auto driver = active_media_->borrow(
                                 process->post_gx_final_video_return
                                     && process->post_gx_final_video_return->returned_ax == 0x100
@@ -24982,7 +24985,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 result.boundary_reached = true; return result;
                             }
                             MillenniumDosPostGxIndexSetupResult index;
-                            if (sequence.map_research_panel && sequence.next_instruction == 0x7fb6) {
+                            if (sequence.map_research_panel && (sequence.next_instruction == 0x7fb6
+                                || sequence.next_instruction == 0x813d)) {
                                 index = prepare_millennium_dos_research_panel_gx(*game, *native_runtime_memory_,
                                     millennium_dos_research_panel_gx_request(sequence, *native_runtime_memory_));
                             } else if (sequence.map_analysis_panel && sequence.analysis_research

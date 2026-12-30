@@ -50,6 +50,28 @@ inline void check_deuteros_shuttle_after_time(RuntimeHost& host, std::uint64_t g
     const auto after_memory=host.native_runtime_memory_checkpoint();
     if (!after_memory) throw std::runtime_error("Deuteros Shuttle repeat result unavailable");
     check_deuteros_shuttle_repeat_state(before,*after_memory);
+
+    // Continue through the title selector after the repeated Shuttle action.
+    // A callback stop alone does not establish that the next action is usable.
+    const auto select_time=[&](Kind kind) {
+        const auto result=host.observe_deuteros_amiga_sdl_input_event({kind,0,
+            static_cast<std::uint8_t>(kind==Kind::mouse_motion ? 0 : 1),
+            static_cast<std::uint16_t>(kind==Kind::mouse_button_down ? 0x4000 : 0),32,24,false});
+        if (!result.accepted || result.title_hit_selection_boundary)
+            throw std::runtime_error("Deuteros Shuttle to Time: "
+                +result.title_hit_selection_boundary.value_or(result.error));
+    };
+    select_time(Kind::mouse_motion);
+    state=snapshot();
+    if (!state || !state->native_earth_city_released_selector
+        || state->native_earth_city_released_selector->selection.selector_index!=1)
+        throw std::runtime_error("Repeated Shuttle did not select Time");
+    select_time(Kind::mouse_button_down);
+    state=snapshot();
+    if (!state || !state->native_callback_action_wait
+        || state->native_callback_action_wait->phase!=DeuterosAmigaActionButtonPhase::waiting_release)
+        throw std::runtime_error("Repeated Shuttle did not start Time");
+    select_time(Kind::mouse_button_up);
 }
 
 } // namespace eon::test

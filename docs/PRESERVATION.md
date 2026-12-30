@@ -23483,6 +23483,7 @@ expose the color-zero presentation effect. The runtime advances the
 repeated response at most once per title VBL and projects the palette
 change into the displayed frame. Unowned queue states remain boundaries.
 
+
 The DOS Research panel calls cursor hide at `$7fcd` and resumes at
 `$7fd0`. Its cursor service validates the panel caller and `$0bd7`
 directly. The map caller at `$76dc` has a separate code check.
@@ -23508,3 +23509,12 @@ and $80cb compares against 100. The panel adapter now admits matching
 nonzero project and slot progress beyond the initial value 10.
 The focused original-media test covers 1, 42, 99 and 100 and rejects
 disagreeing progress bytes.
+
+At $811f the Research panel tests the second slot's kind and progress.
+For kind zero and progress 1–99, $8137 loads GX index $6f and
+$813a calls $5b1f before $813d continues to the cursor wait.
+The panel body now requests this additional GX service. Its separate
+adapter checks the owned caller, index loader and slot state before
+admitting the request and its return. The focused original-media test
+covers the request and rejects a detached index. Actual graphics and
+any changed-video return still require the host's GX services.

@@ -4,13 +4,16 @@
 #include "engine/millennium_dos_post_gx_index_setup_eon.hpp"
 #include "engine/millennium_dos_post_gx_ega_return_eon.hpp"
 #include "engine/millennium_dos_post_gx_final_video_return_eon.hpp"
+#include "engine/millennium_dos_research_progress_gx.hpp"
 
 namespace eon {
 
 [[nodiscard]] inline MillenniumDosResearchPanelCheckpoint
 millennium_dos_research_panel_gx_request(const MillenniumDosPostGxSequenceCheckpoint& sequence,
     const NativeRuntimeMemory& memory) {
-    return {MillenniumDosResearchPanelPhase::prefix, sequence.game_segment, sequence.generation,
+    return {sequence.next_instruction == 0x813d ? MillenniumDosResearchPanelPhase::body
+                                               : MillenniumDosResearchPanelPhase::prefix,
+        sequence.game_segment, sequence.generation,
         {sequence.next_target, sequence.ax, sequence.next_instruction, 0, 0,
          sequence.generation, memory.revision()}};
 }
@@ -47,6 +50,8 @@ prepare_millennium_dos_research_panel_gx(std::span<const std::uint8_t> game,
     MillenniumDosPostGxIndexSetupResult out;
     out.error = "Research panel GX requires the owned $7fb3 call";
     const auto& q = panel.request;
+    if (q.return_instruction == 0x813d)
+        return prepare_millennium_dos_research_progress_gx(game, memory, panel);
     if (!millennium_dos_research_panel_receipt_matches(panel, q, memory)
         || memory.revision() != q.memory_revision || panel.phase != MillenniumDosResearchPanelPhase::prefix
         || q.target != 0x5b1f || q.argument != 0x6e || q.return_instruction != 0x7fb6
@@ -162,18 +167,28 @@ finish_millennium_dos_research_panel_live_gx(std::span<const std::uint8_t> game,
     const auto panel = millennium_dos_research_panel_gx_request(sequence, memory);
     auto finished = finish_millennium_dos_research_panel_gx(game, memory, panel, returned, video);
     if (!finished.accepted) { out.error = finished.error; return out; }
-    MillenniumDosResearchPanelCall previous;
-    previous.accepted = true; previous.target = 0x5b1f; previous.argument = 0x6e;
-    previous.return_instruction = 0x7fb6;
-    const auto call = advance_millennium_dos_research_panel(game, memory, sequence.game_segment,
-        previous, 0x5b1f, 0x7fb6);
-    if (!call.accepted) return out;
     out.checkpoint = sequence;
-    out.checkpoint.next_instruction = call.return_instruction;
-    out.checkpoint.next_target = call.target;
-    out.checkpoint.ax = call.argument;
+    if (sequence.next_instruction == 0x813d) {
+        const auto call = advance_millennium_dos_research_panel_body(game, memory, sequence.game_segment,
+            0x5b1f, 0x813d, sequence.ax);
+        if (!call.accepted) return {};
+        out.checkpoint.next_instruction = call.return_instruction;
+        out.checkpoint.next_target = call.target;
+        out.checkpoint.ax = call.argument;
+        out.effects = call.effects;
+    } else {
+        MillenniumDosResearchPanelCall previous;
+        previous.accepted = true; previous.target = 0x5b1f; previous.argument = 0x6e;
+        previous.return_instruction = 0x7fb6;
+        const auto call = advance_millennium_dos_research_panel(game, memory, sequence.game_segment,
+            previous, 0x5b1f, 0x7fb6);
+        if (!call.accepted) return {};
+        out.checkpoint.next_instruction = call.return_instruction;
+        out.checkpoint.next_target = call.target;
+        out.checkpoint.ax = call.argument;
+        out.effects = call.effects;
+    }
     out.checkpoint.remaining = 0;
-    out.effects = call.effects;
     if (!table_writes.empty()) {
         for (const auto& [offset, value] : table_writes)
             out.effects.effects.push_back({out.effects.effects.size() + 1U,
