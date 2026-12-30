@@ -23609,3 +23609,21 @@ and a rejected zero mask using controlled owned state.
 The Research descriptor press re-evaluates the retained selector and
 checks the owned button prefix before publishing the rectangle copy.
 The focused test covers an unchanged selector and a detached identity.
+
+The Amiga Research reentry path follows the selected descriptor through
+the status and dispatcher return before accepting another grid action.
+The $75 status stream is selected from the owned language table. Its
+position and colour controls and first glyph are checked separately.
+The zero title-map selection bypasses action dispatch and clears the
+label rectangle through $22492. The guards admit the separately hashed
+code spans from the clean English ADF
+`6ea0cc68d3af37203a885032eddf7c28e839e6abb59d8c9cd3792f1308bdec38`
+and the English [a2] variant. The live continuous test exercises a blank
+click, Research reentry, project selection and return to Time.
+
+The MCGA short timed-status mask index is multiplied by 16, matching
+the four shifts at $ac3b. The DOS F9/F10 interrupt path additionally
+admits the owned $73cf/$a2a0 and $73d2 wait points alongside
+$73cc/$7bcb. Other instruction/target pairs remain outside the boundary.
+The live MCGA reentry check observes a timer tick after returning to Time;
+that observation alone does not establish a visible timed animation.

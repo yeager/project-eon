@@ -18,14 +18,16 @@ enum class MillenniumDosCalendarDelivery { unconfirmed, eon_timer_irq };
         || !sequence.generation || !sequence.game_segment || !sequence.eon_owned
         || sequence.original_execution_observed || game.size() != 54391
         || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57"
-        || !sequence.map_function_ten || !sequence.map_navigation
-        || sequence.next_instruction != 0x73cc || sequence.next_target != 0x7bcb) return out;
+        || !sequence.map_function_ten || sequence.map_function_nine || !sequence.map_navigation
+        || !((sequence.next_instruction == 0x73cc && sequence.next_target == 0x7bcb)
+            || (sequence.next_instruction == 0x73cf && sequence.next_target == 0xa2a0)
+            || (sequence.next_instruction == 0x73d2 && !sequence.next_target))) return out;
     const auto byte = [&](unsigned at) -> std::optional<std::uint8_t> {
         if (at > 0xffffU) return std::nullopt;
         return memory.read_dos_owned_byte(sequence.game_segment, static_cast<std::uint16_t>(at));
     };
     for (const auto& [start, count] : {std::pair{0x41acU, 0x90U}, {0x4f74U, 0x52U},
-             {0x4ef3U, 14U}, {0x7384U, 0x8bU}, {0x4140U, 0x1cU}}) {
+             {0x4ef3U, 14U}, {0x7384U, 0x8bU}, {0x73ccU, 0x1bU}, {0x4140U, 0x1cU}}) {
         for (unsigned i = 0; i < count; ++i)
             if (byte(start + i) != game[start - 0x100U + i]) return out;
     }

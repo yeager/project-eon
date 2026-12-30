@@ -1614,14 +1614,14 @@ void test_millennium_dos_post_gx_table_call(const std::span<const std::uint8_t> 
     const auto mcga_long = millennium_dos_mcga_timed_status_background(game, cursor_memory, previous.game_segment, 11);
     assert(mcga_long && (*mcga_long)[0] == 0x6a && (*mcga_long)[255] == 0x6a && (*mcga_long)[256] == 0);
     const auto mcga_short = millennium_dos_mcga_timed_status_background(game, cursor_memory, previous.game_segment, 1);
-    assert(mcga_short && (*mcga_short)[8] == 0x0c && (*mcga_short)[9] == 0x0c
-        && (*mcga_short)[24] == 0x0c && (*mcga_short)[25] == 0x0c && (*mcga_short)[7] == 0);
+    assert(mcga_short && (*mcga_short)[16] == 0x0c && (*mcga_short)[17] == 0x0c
+        && (*mcga_short)[32] == 0x0c && (*mcga_short)[33] == 0x0c && (*mcga_short)[15] == 0);
     prefix_batch = {"test-mcga-status-duration", true, {}};
     put(0xa1a1, 5); put(0x40f7, 10); put(0xa19e, 4); put(0xa19f, 0);
     assert(cursor_memory.apply(prefix_batch).accepted);
     const auto mcga_step = advance_millennium_dos_status_update_idle(game, idle.checkpoint, cursor_memory);
     assert(mcga_step.accepted && mcga_step.checkpoint.ax == 2 && cursor_memory.apply(mcga_step.effects).accepted);
-    assert(cursor_memory.read_dos_owned_byte(previous.game_segment, 0xa9ca) == 0x0c);
+    assert(cursor_memory.read_dos_owned_byte(previous.game_segment, 0xa9d2) == 0x0c);
     prefix_batch = {"test-mcga-zero-mask", true, {}};
     put(0xa65e, 0); assert(cursor_memory.apply(prefix_batch).accepted);
     assert(!millennium_dos_mcga_timed_status_background(game, cursor_memory, previous.game_segment, 1));

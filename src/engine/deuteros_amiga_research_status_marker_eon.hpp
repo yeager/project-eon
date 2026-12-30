@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/deuteros_amiga_research_status_blit_eon.hpp"
+#include "engine/deuteros_amiga_research_descriptor_detail_eon.hpp"
 
 namespace eon {
 
@@ -24,6 +25,7 @@ advance_deuteros_amiga_research_status_marker_eon(
     DeuterosAmigaResearchStatusMarkerEon result;
     const auto reject = [&result](std::string error) { result.error = std::move(error); return result; };
     const auto selected = read(memory, 0x19dff, 1);
+    const auto stream = deuteros_research_descriptor_stream(memory);
     if (!previous.accepted || !previous.eon_copied || previous.original_execution_observed
         || !previous.generation || previous.generation != graphics.generation || !previous.selection_sequence
         || previous.stop_before_address != 0x252c2 || previous.source != 0x256c0
@@ -42,11 +44,14 @@ advance_deuteros_amiga_research_status_marker_eon(
         || !matches(memory, 0x1fb00, 0x3a, "617e05e145ee984b224a3e2c58bcc7dfaa0cf66b91dfff98ecda2d7aca94a660")
         || !matches(memory, 0x1f9b8, 0x1a, "d15a4fe158160fd3aee3a439755fa108a403d09bd0d92c72ce0fea3505c1f3e5")
         || !matches(memory, 0x1f9d2, 0x1a, "f488d16abd19300d49deeb62d7d4227c0bdbb1b0d40b7bc305383414f1d195d3")
-        || read(memory, 0x1c56c, 2) != 0x0906
-        || !matches(memory, 0x1cd88, 8, "b7b6e7fc67f5178407501b432ae7f77c77f3adcddf584bb9bcb186e173339976"))
+        || !stream || !matches_deuteros_research_descriptor_stream(memory, stream, false))
         return reject("Deuteros Research status marker lacks owned caller, stream or display");
-    // $1fbce($75) resolves through the live table to $1cd88. $1fb00
-    // positions at $256c0 + row*160 + column, then $10/$11 set masks.
+    // $1fbce($75) resolves through the selected language table. Both
+    // supported streams begin with the same position and colour controls.
+    const auto controls = memory.read_linear_range(stream, 7);
+    if (!controls || (*controls)[0] != 0x16 || (*controls)[1] != 7 || (*controls)[2] != 5
+        || (*controls)[3] != 0x10 || (*controls)[4] != 13 || (*controls)[5] != 0x11)
+        return reject("Deuteros Research status marker controls differ");
     constexpr std::uint32_t cursor = 0x256c0U + 5U * 0xa0U + 7U;
     if (graphics.display_byte_count != 0x7d00
         || !memory.read_linear_range(0x256c0, 0x3640))
@@ -68,8 +73,8 @@ advance_deuteros_amiga_research_status_marker_eon(
     result.generation = previous.generation;
     result.selection_sequence = previous.selection_sequence;
     result.record = previous.selected_record;
-    result.stream = 0x1cd88;
-    result.next_glyph = 0x1cd8f;
+    result.stream = stream;
+    result.next_glyph = stream + 7U;
     result.cursor = cursor;
     result.foreground = 0x1f954;
     result.background = 0x1f8ec;

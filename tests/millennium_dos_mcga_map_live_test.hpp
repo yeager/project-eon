@@ -1963,6 +1963,62 @@ static void check_millennium_dos_mcga_map_live(
                     std::fprintf(stderr,"Kind-five incomplete destination warning returned via live input\n");
                 }
                 std::fprintf(stderr,"Kind-five primary Research completed via live input; secondary production remains separate\n");
+                if (std::getenv("EON_TEST_MCGA_POST_RESEARCH_TIME")) {
+                    // This route returns to the Research panel after the bulletin.
+                    // The kind-five route terminates here, before REPEAT_RESEARCH.
+                    refresh();
+                    const auto blank=point_for([](auto hit){return !hit;});
+                    if (!blank) throw std::runtime_error("No post-Research map return point");
+                    auto back=*blank; back.buttons=2; runtime.set_millennium_dos_mouse_state(back);
+                    bool exited=false,map=false;
+                    for(unsigned i=0;i<8192 && !map;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(!c || !c->post_gx_sequence) continue;
+                        const auto& q=*c->post_gx_sequence;
+                        if(q.next_instruction==0x76e8 && q.next_target==0x7f75) {
+                            exited=true; back.buttons=0; runtime.set_millennium_dos_mouse_state(back);
+                        }
+                        if(exited && q.next_instruction==0x760f) {
+                            refresh(); map=word(0x07e6)==8 && word(0x07e8)==0xbc;
+                        }
+                    }
+                    if(!map) throw std::runtime_error("Research did not return to the global map");
+                    const auto time=point_for([&](auto hit){return hit && word(*hit+6)==0x7384;});
+                    if(!time) throw std::runtime_error("No Time action after Research");
+                    const auto hit=std::ranges::find_if(rects,[&](auto at) {
+                        return contains(at,time->x/8U,time->y);
+                    });
+                    if(hit==rects.end()) throw std::runtime_error("Time action hit is detached");
+                    hover(*blank,0); hover(*time,bytes[*hit+4].value());
+                    auto click=*time; click.buttons=1; runtime.set_millennium_dos_mouse_state(click);
+                    bool time_entered=false,status=false,returned_to_input=false,timed_status=false;
+                    std::uint64_t time_ticks=0;
+                    for(unsigned i=0;i<8192 && !returned_to_input;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(!c || !c->post_gx_sequence) continue;
+                        const auto& q=*c->post_gx_sequence;
+                        if(q.map_function_ten && q.next_instruction==0x73cc && q.next_target==0x7bcb) {
+                            time_entered=true;
+                            const auto tick=runtime.deliver_millennium_dos_int1c(generation,++delivery);
+                            if(!tick.accepted) throw std::runtime_error(tick.error);
+                            ++time_ticks;
+                            if(click.buttons) { click.buttons=0; runtime.set_millennium_dos_mouse_state(click); }
+                        }
+                        status |= time_entered && (q.next_instruction==0x7be1 || q.next_instruction==0x7be2
+                            || q.next_instruction==0x7b75 || q.next_instruction==0x88a5);
+                        if(status && q.next_instruction==0xd3db) {
+                            refresh(); timed_status |= bytes[0xa1a1]==0 && bytes[0x40fb]==1
+                                && word(0xa19e).value_or(0)>0;
+                        }
+                        returned_to_input=time_entered && status && !q.map_function_ten && q.next_instruction==0x760f;
+                    }
+                    if(!time_entered || !time_ticks || !status || !returned_to_input)
+                        throw std::runtime_error("Post-Research Time action did not return through status update");
+                    std::fprintf(stderr,"Post-Research MCGA Time returned after %llu ticks; timed animation=%d\n",
+                        static_cast<unsigned long long>(time_ticks),timed_status);
+                }
                 return;
             }
             // The MCGA bulletin's linear screen save precedes rectangle
@@ -2264,6 +2320,63 @@ static void check_millennium_dos_mcga_map_live(
                 if (!returned) throw std::runtime_error("Second research bulletin did not return");
                 std::cout<<"Second MCGA Research advanced from "<<unsigned(progress)
                     <<" to 100 and returned via "<<ticks<<" timer deliveries\n";
+                if (std::getenv("EON_TEST_MCGA_POST_RESEARCH_TIME")) {
+                    // Exit the still-open Research panel using the real right button.
+                    refresh();
+                    const auto blank=point_for([](auto hit){return !hit;});
+                    if (!blank) throw std::runtime_error("No post-Research map return point");
+                    auto back=*blank; back.buttons=2; runtime.set_millennium_dos_mouse_state(back);
+                    bool exited=false, map=false;
+                    for(unsigned i=0;i<8192 && !map;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(!c || !c->post_gx_sequence) continue;
+                        const auto& q=*c->post_gx_sequence;
+                        if(q.next_instruction==0x76e8 && q.next_target==0x7f75) {
+                            exited=true; back.buttons=0; runtime.set_millennium_dos_mouse_state(back);
+                        }
+                        if(exited && q.next_instruction==0x760f) {
+                            refresh(); map=word(0x07e6)==8 && word(0x07e8)==0xbc;
+                        }
+                    }
+                    if(!map) throw std::runtime_error("Research did not return to the global map");
+                    const auto time=point_for([&](auto hit){return hit && word(*hit+6)==0x7384;});
+                    if(!time) throw std::runtime_error("No Time action after Research");
+                    const auto hit=std::ranges::find_if(rects,[&](auto at) {
+                        return contains(at,time->x/8U,time->y);
+                    });
+                    if(hit==rects.end()) throw std::runtime_error("Time action hit is detached");
+                    hover(*blank,0); hover(*time,bytes[*hit+4].value());
+                    auto click=*time; click.buttons=1; runtime.set_millennium_dos_mouse_state(click);
+                    bool entered=false, status=false, returned_to_input=false;
+                    bool timed_status=false;
+                    std::uint64_t time_ticks=0;
+                    for(unsigned i=0;i<8192 && !returned_to_input;++i) {
+                        drive();
+                        const auto c=runtime.millennium_dos_native_process_checkpoint();
+                        if(!c || !c->post_gx_sequence) continue;
+                        const auto& q=*c->post_gx_sequence;
+                        if(q.map_function_ten && q.next_instruction==0x73cc && q.next_target==0x7bcb) {
+                            entered=true;
+                            const auto tick=runtime.deliver_millennium_dos_int1c(generation,++delivery);
+                            if(!tick.accepted) throw std::runtime_error(tick.error);
+                            ++time_ticks;
+                            if(click.buttons) { click.buttons=0; runtime.set_millennium_dos_mouse_state(click); }
+                        }
+                        status |= entered && (q.next_instruction==0x7be1 || q.next_instruction==0x7be2
+                            || q.next_instruction==0x7b75 || q.next_instruction==0x88a5);
+                        if(status && q.next_instruction==0xd3db) {
+                            refresh();
+                            timed_status |= bytes[0xa1a1]==0 && bytes[0x40fb]==1
+                                && word(0xa19e).value_or(0)>0;
+                        }
+                        returned_to_input=entered && status && !q.map_function_ten && q.next_instruction==0x760f;
+                    }
+                    if(!entered || !time_ticks || !status || !returned_to_input)
+                        throw std::runtime_error("Post-Research Time action did not return through status update");
+                    std::cout<<"Post-Research MCGA Time action returned after "<<time_ticks
+                        <<" timer deliveries; timed animation observed="<<timed_status<<'\n';
+                }
                 if (std::getenv("EON_TEST_MCGA_PRODUCTION_PREFIX")) {
                     refresh();
                     const auto blank=point_for([](auto hit){return !hit;});

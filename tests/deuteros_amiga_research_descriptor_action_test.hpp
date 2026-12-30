@@ -108,6 +108,8 @@ inline void check_deuteros_amiga_research_descriptor_action(
     assert(memory.apply(controls).accepted);
     const auto detail = advance_deuteros_amiga_research_descriptor_detail(action, graphics, memory);
     if (!detail.accepted) throw std::runtime_error(detail.error);
+    assert(deuteros_research_descriptor_stream(memory) == (german ? 0x1ce33U : 0x1cd88U));
+    assert(matches_deuteros_research_descriptor_stream(memory, detail.stream, false));
     assert(detail.record == action.record && detail.stream == (german ? 0x1ce33U : 0x1cd88U)
         && detail.next_glyph == detail.stream + 7U && detail.stop_before_address == 0x1fa08
         && detail.cursor == graphics.display_base + 5 * 0xa0 + 7);

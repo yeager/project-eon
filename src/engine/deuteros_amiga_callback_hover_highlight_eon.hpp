@@ -134,6 +134,72 @@ advance(
 }
 } // namespace deuteros_hover_highlight_detail
 
+// A changed zero identity skips $3fc06 and enters $22492 directly.
+// Stream one clears the label rectangle. The following index-zero
+// stream terminates immediately and no descriptor row is copied.
+[[nodiscard]] inline DeuterosAmigaHoverHighlightEonResult
+advance_deuteros_amiga_hover_clear(const DeuterosAmigaActionInputReturnEonCheckpoint& previous,
+    const DeuterosAmigaTitleHitSelectionOutcome& selection,
+    const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
+    using namespace deuteros_action_button_detail;
+    DeuterosAmigaHoverHighlightEonResult result;
+    const bool upper = selection.branch == DeuterosAmigaTitleHitMapBranch::upper;
+    result.error = "Deuteros hover clear lacks its owned zero selector";
+    if (!previous.eon_applied || !previous.selector_resumed || previous.original_execution_observed
+        || !previous.generation || previous.generation != graphics.generation
+        || previous.stop_before_address != 0x223f0 || !selection.sequence
+        || !selection.selector_changed || selection.selector_identity != 0
+        || selection.stop_before_address != 0x22486 || read(memory, 0x22292, 4) != 0
+        || read(memory, 0x1f97c, 4) != 0x1c482 || read(memory, 0x1f98e, 1) != 0
+        || read(memory, 0x1f99c, 4) != 0x1f46e || read(memory, 0x1f9a0, 4) != 1
+        || read(memory, 0x1f168, 4) != graphics.display_base || graphics.display_byte_count != 0x7d00
+        || !(matches(memory, upper ? 0x22476U : 0x22576U, 0x1cU, upper
+                ? "c0fc45736423d79aa0b9ad29965c9bc5327d12a77e3a193ff0f0c2b0101efe4e"
+                : "4f71610e0b1c8ea8d03ab42fdb9aa5a4c130c3a89e8249cbbfe8549886da60e8")
+            || matches(memory, upper ? 0x22476U : 0x22576U, 0x1cU, upper
+                ? "20b4b7b5d4731a447e6b7b2d88bbf30b715d2a0943af479af15079309a462879"
+                : "a15ea130de0350aaa8dc47a1250dc573105bc8ec405e2d994307e8b5a417d7b2"))
+        || !(matches(memory, 0x22492, 0x1c, "a1295502b1cfe8b0b12e666804b0503b9d0f6e828a4c6e10b8b57903f7addb21")
+            || matches(memory, 0x22492, 0x1c, "7bcb555228f90768dacbe9cc23e67a1e8a4f6480f941e91945e41b12fa228a1b"))
+        || !matches(memory, 0x1fb9a, 0x18, "173ecec3e880b6b6d9022567622548e25629dd23d671f6f8f9e46fe700edcbbb")
+        || !matches(memory, 0x1c7c3, 14, "86e5524f861b09c722b4e7e84b942d3a6841674b636b730a75fefc2d66f2afa3"))
+        return result;
+    const auto one = read(memory, 0x1c484, 2), zero = read(memory, 0x1c482, 2);
+    if (!one || !zero || static_cast<std::int64_t>(0x1c482) + static_cast<std::int16_t>(*one) != 0x1c7c3
+        || static_cast<std::int64_t>(0x1c482) + static_cast<std::int16_t>(*zero) != 0x1c7c2
+        || read(memory, 0x1c7c2, 1) != 0) return result;
+    // Reuse the same bounded rectangle renderer without a descriptor copy.
+    const auto col = read(memory, 0x1c7c4, 1), line = read(memory, 0x1c7c5, 1);
+    const auto bg = memory.read_linear_range(0x1f8ec, 8);
+    if (!col || !line || !bg || *line >= 0x31 || *col + 30U > 0x28) return result;
+    const auto offset = *line * 0xa0U + *col;
+    const auto cursor = (graphics.display_base & 0xffff0000U) | ((graphics.display_base + offset) & 0xffffU);
+    if (cursor != graphics.display_base + offset || offset + 7U * 0x28U + 30U > 0x1f40U) return result;
+    NativeRuntimeEffectBatch effects{"deuteros-hover-clear-" + std::to_string(previous.generation)
+        + "-" + std::to_string(selection.sequence), true, {}};
+    const auto add = [&effects](std::uint32_t address, MemoryTransferElementWidth width, std::uint32_t value) {
+        effects.effects.push_back({effects.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::linear, std::nullopt, address}, width, NativeRuntimeByteOrder::big_endian, value});
+    };
+    add(0x1f98c, MemoryTransferElementWidth::byte, 0);
+    add(0x1f974, MemoryTransferElementWidth::longword, cursor);
+    add(0x1f970, MemoryTransferElementWidth::longword, 0x1f8ec);
+    add(0x1f96c, MemoryTransferElementWidth::longword, 0x1f964);
+    for (std::uint32_t x = 0; x < 30; ++x)
+        for (std::uint32_t y = 0; y < 8; ++y)
+            for (std::uint32_t plane = 0; plane < 4; ++plane) {
+                const auto at = cursor + x + y * 0x28U + plane * 0x1f40U;
+                if (!memory.read_linear_range(at, 1)) return result;
+                add(at, MemoryTransferElementWidth::byte, (*bg)[plane * 2U + 1U]);
+            }
+    const auto applied = memory.apply(effects);
+    if (!applied.accepted) { result.error = applied.error; return result; }
+    result.checkpoint = {previous.generation, selection.sequence, 0, 0x1c7c2, cursor, 0x2249a,
+        0, 0, 30, true, false};
+    result.accepted = true; result.error.clear();
+    return result;
+}
+
 [[nodiscard]] inline DeuterosAmigaHoverHighlightEonResult
 advance_deuteros_amiga_hover_highlight(
     const DeuterosAmigaActionInputReturnEonCheckpoint& previous,

@@ -44,7 +44,7 @@ millennium_dos_mcga_timed_status_background(std::span<const std::uint8_t> game,
                 const auto swapped = static_cast<std::uint16_t>((*mask << 8U) | (*mask >> 8U));
                 unsigned bit = 0;
                 while (bit < 16 && !(swapped & (0x8000U >> bit))) ++bit;
-                const auto dest = static_cast<unsigned>(*index) * 8U + bit;
+                const auto dest = static_cast<unsigned>(*index) * 16U + bit;
                 if (bit == 16 || dest + 17U >= result.size()) return std::nullopt;
                 result[dest] = result[dest + 1U] = result[dest + 16U] = result[dest + 17U] = 0x0c;
             }

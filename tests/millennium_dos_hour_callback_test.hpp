@@ -20,7 +20,7 @@ inline void test_millennium_dos_hour_callback(std::span<const std::uint8_t> game
     };
     for (const auto& [start, count] : {std::pair{0x41acU, 0x94U}, {0x430eU, 1U},
              {0x40afU, 42U}, {0x4fc4U, 9U}, {0x4f5fU, 0x65U},
-             {0x4124U, 0x1cU}, {0x737eU, 6U}})
+             {0x4124U, 0x1cU}, {0x737eU, 6U}, {0x73ccU, 0x1bU}})
         for (unsigned i = 0; i < count; ++i) put(cs, start + i, game[start - 0x100U + i]);
     put(0, 0x70, 0xac); put(0, 0x71, 0x41); put(0, 0x72, 0); put(0, 0x73, 0x40);
     put(cs, 0x4038, 0x34); put(cs, 0x4039, 0x12);
@@ -45,6 +45,13 @@ inline void test_millennium_dos_hour_callback(std::span<const std::uint8_t> game
     assert(!advance_millennium_dos_int1c_hour(game, hook, sequence, memory, {1, 1, false}).accepted);
     auto wrong = sequence; wrong.map_function_ten = true;
     assert(!advance_millennium_dos_int1c_hour(game, hook, wrong, memory, delivery).accepted);
+    auto wait = sequence;
+    wait.next_instruction = 0x73cf; wait.next_target = 0xa2a0;
+    assert(advance_millennium_dos_int1c_hour(game, hook, wait, memory, delivery).accepted);
+    wait.next_instruction = 0x73d2; wait.next_target = 0;
+    assert(advance_millennium_dos_int1c_hour(game, hook, wait, memory, delivery).accepted);
+    wait.next_target = 0xa2a0;
+    assert(!advance_millennium_dos_int1c_hour(game, hook, wait, memory, delivery).accepted);
     auto midnight = memory;
     NativeRuntimeEffectBatch change{"test-hour-midnight", true, {{1,
         {NativeRuntimeAddressSpace::dos_segmented, cs, 0xda14},

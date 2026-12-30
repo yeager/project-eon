@@ -37,6 +37,13 @@ inline void test_millennium_dos_calendar_callback(std::span<const std::uint8_t> 
         assert(f10_memory.apply(counter).accepted);
         const auto f10 = advance_millennium_dos_calendar_callback(game, sequence, f10_memory, D::eon_timer_irq);
         assert(f10.accepted && f10_memory.apply(f10.effects).accepted);
+        auto wait = sequence;
+        wait.next_instruction = 0x73cf; wait.next_target = 0xa2a0;
+        assert(advance_millennium_dos_calendar_callback(game, wait, memory, D::eon_timer_irq).accepted);
+        wait.next_instruction = 0x73d2; wait.next_target = 0;
+        assert(advance_millennium_dos_calendar_callback(game, wait, memory, D::eon_timer_irq).accepted);
+        wait.map_function_nine = true;
+        assert(!advance_millennium_dos_calendar_callback(game, wait, memory, D::eon_timer_irq).accepted);
         assert(f10_memory.read_dos_owned_byte(cs, 0xda1d) == 3);
         assert(f10_memory.read_dos_owned_byte(cs, 0x40ef) == 0);
         // A pending day can defer the callback while the IRQ counter grows

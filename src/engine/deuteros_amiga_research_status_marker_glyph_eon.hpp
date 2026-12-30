@@ -20,11 +20,18 @@ struct DeuterosResearchMarkerGlyphEon {
     result.error = "Deuteros Research marker line lacks its owned stream or cursor";
     if (!previous.accepted || !previous.eon_applied || previous.original_execution_observed
         || !previous.generation || previous.generation != graphics.generation || !previous.selection_sequence
-        || previous.stop_before_address != 0x1fa08 || previous.next_glyph != 0x1cd8f
+        || previous.stop_before_address != 0x1fa08
+        || (previous.stream != 0x1cd88 && previous.stream != 0x1ce33 && previous.stream != 0x1ce2d)
+        || previous.next_glyph != previous.stream + 7U
         || read(memory, 0x1f974, 4) != previous.cursor || read(memory, 0x1f98e, 1) != 0
         || read(memory, 0x1f168, 4) != graphics.display_base || graphics.display_byte_count != 0x7d00
         || !matches(memory, 0x1fa6a, 0x3a, "c9f17dec1938ce97f335145ae2a2808e3d304a7cc79d4a704deaae0401968bc8")
-        || !matches(memory, 0x1cd8f, 2, "31b0a2aa6b56ac02df3dd163da0775ded406addcc9367fc25a7e7b885b3f2965"))
+        || !matches_deuteros_research_descriptor_stream(memory, previous.stream, false)
+        || (previous.stream == 0x1cd88
+            ? !matches(memory, previous.next_glyph, 2, "31b0a2aa6b56ac02df3dd163da0775ded406addcc9367fc25a7e7b885b3f2965")
+            : previous.stream == 0x1ce33
+                ? !matches(memory, previous.next_glyph, 2, "d888cef627ee1175f77b7e079984cb4d58880dda2d13e0be3cf6729e65b239cc")
+                : !matches(memory, previous.next_glyph, 2, "5ac4d5d4c2d31e896d7d75569c3386ac6154b70a494fa618a8975974269ef290")))
         return result;
     const auto saved = read(memory, 0x1f978, 4);
     if (!saved || *saved < graphics.display_base
@@ -39,7 +46,7 @@ struct DeuterosResearchMarkerGlyphEon {
             NativeRuntimeByteOrder::big_endian, cursor}}});
     if (!applied.accepted) { result.error = applied.error; return result; }
     result.generation = previous.generation; result.selection_sequence = previous.selection_sequence;
-    result.cursor = cursor; result.next_glyph = 0x1cd90; result.stop_before_address = 0x1fa08;
+    result.cursor = cursor; result.next_glyph = previous.next_glyph + 1U; result.stop_before_address = 0x1fa08;
     result.accepted = true; result.error.clear();
     return result;
 }

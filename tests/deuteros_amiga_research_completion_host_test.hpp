@@ -78,6 +78,9 @@ inline void check_deuteros_amiga_research_completion_host(RuntimeHost& host, boo
         check_localization();
     };
     const auto initial_stock = word_at(0x19da2);
+    if ((word_at(0x19dfe) & 0xffU) != 5U)
+        throw std::runtime_error("Deuteros completion selected project is not Hydrogen/Methanol: "
+            + std::to_string(word_at(0x19dfe) & 0xffU));
     unsigned turn = 0;
     for (; turn < 700; ++turn) {
         const auto progress = word_at(0x19ef6) >> 8U;

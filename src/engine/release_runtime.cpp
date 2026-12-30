@@ -8115,6 +8115,7 @@ ReleaseRuntimeCoordinator::deliver_millennium_dos_int1c(
         MillenniumDosInt1cPrefixResult planned;
         const bool idle_map = (!sequence.map_navigation || sequence.target_order_map_alias) && sequence.next_instruction == 0x760f
             && sequence.next_target == 0x7610;
+        const bool function_wait = millennium_dos_int1c_function_wait(*game, sequence, memory);
         if ((sequence.map_navigation && sequence.next_instruction == 0x76e9 && sequence.next_target == 0x0b76)
             || idle_map)
             planned = advance_millennium_dos_int1c_minute(*game, hook, sequence, memory, delivery);
@@ -8133,8 +8134,7 @@ ReleaseRuntimeCoordinator::deliver_millennium_dos_int1c(
                 || (!sequence.map_navigation && !idle_map) || sequence.game_segment != hook.game_segment
                 || sequence.generation != hook.generation
                 || !(idle_map || (sequence.next_instruction == 0x76e9 && sequence.next_target == 0x0b76)
-                    || (sequence.next_instruction == 0x73cc && sequence.next_target == 0x7bcb
-                        && (sequence.map_function_nine || sequence.map_function_ten)))) return result;
+                    || function_wait)) return result;
         }
         const auto applied = memory.apply(planned.effects);
         if (!applied.accepted) { result.error = applied.error; return result; }
@@ -31848,7 +31848,24 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                     && deuteros_amiga_callback_post_text_input_eon_->generation == active_runtime_generation_
                     && deuteros_amiga_callback_post_text_input_eon_->stop_before_address == 0x223f0
                     && !selection_outcome.selector_changed;
-                if (department_motion && selection_outcome.selector_identity == 0) {
+                if (button_event && selection_outcome.selector_identity == 0
+                    && selection_outcome.selector_index == 0) {
+                    // The title-map miss has no owned action target. Keep the
+                    // selector cleared and wait for a new pointer selection.
+                    deuteros_amiga_callback_hover_highlight_eon_.reset();
+                    deuteros_amiga_callback_hover_text_eon_.reset();
+                } else if (!button_event && selection_outcome.selector_changed
+                    && selection_outcome.selector_identity == 0
+                    && deuteros_amiga_callback_action_input_return_eon_
+                    && deuteros_amiga_callback_action_input_return_eon_->selector_resumed
+                    && deuteros_amiga_graphics_eon_compatibility_) {
+                    const auto cleared = advance_deuteros_amiga_hover_clear(
+                        *deuteros_amiga_callback_action_input_return_eon_, selection_outcome,
+                        deuteros_amiga_graphics_eon_compatibility_->checkpoint(), memory);
+                    deuteros_amiga_callback_hover_highlight_eon_.reset();
+                    deuteros_amiga_callback_hover_text_eon_.reset();
+                    if (!cleared.accepted) result.title_hit_selection_boundary = cleared.error;
+                } else if (department_motion && selection_outcome.selector_identity == 0) {
                     // A blank title-map entry clears the previous department.
                     // Retire its presentation receipts without dispatching it.
                     deuteros_amiga_callback_hover_highlight_eon_.reset();
@@ -32231,6 +32248,93 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                                                             deuteros_amiga_research_status_blit_ = copied;
                                                             using namespace deuteros_action_button_detail;
                                                             const auto progress = read(memory, copied.selected_record + 2U, 1);
+                                                            // On reentry the initial status scan can select an
+                                                            // existing unfinished project. Its descriptor is
+                                                            // still the caller of the shared Research return.
+                                                            if (copied.selected_record >= 0x19e54U + 2U * 0x28U
+                                                                && copied.selected_record <= 0x19e54U + 5U * 0x28U
+                                                                && (copied.selected_record - 0x19e54U) % 0x28U == 0
+                                                                && progress && *progress > 0 && *progress < 100U) {
+                                                                auto next = memory;
+                                                                const auto& graphics = deuteros_amiga_graphics_eon_compatibility_->checkpoint();
+                                                                const Translator translator;
+                                                                const auto detail = advance_deuteros_research_descriptor_status_detail(copied, graphics, next);
+                                                                const auto text = detail.accepted
+                                                                    ? advance_deuteros_research_descriptor_text(detail, graphics, next, "en", translator, "-status-entry")
+                                                                    : DeuterosResearchDescriptorTextEon{};
+                                                                auto service = text.accepted
+                                                                    ? advance_deuteros_research_descriptor_service(text, detail, graphics, next, "en", translator)
+                                                                    : DeuterosResearchDescriptorServiceEon{};
+                                                                const bool unqualified = text.accepted && !service.accepted
+                                                                    && service.error == "Deuteros Research detail requires an unqualified-team message";
+                                                                DeuterosResearchUnqualifiedMessageEon unqualified_message;
+                                                                if (unqualified) {
+                                                                    service = advance_deuteros_research_unqualified_service(text, detail, graphics, next, "en", translator);
+                                                                    if (service.accepted) {
+                                                                        unqualified_message = advance_deuteros_research_unqualified_message(service, detail, graphics, next, "en", translator);
+                                                                        if (unqualified_message.accepted) service = resume_deuteros_research_unqualified_service(unqualified_message, service, next);
+                                                                        else { service.accepted = false; service.error = unqualified_message.error; }
+                                                                    }
+                                                                }
+                                                                const bool no_team = read(next, 0x19dfc, 2) == 0;
+                                                                const auto unqualified_tail = service.accepted && unqualified
+                                                                    ? advance_deuteros_research_unqualified_tail(unqualified_message, service, graphics, next, "en", translator)
+                                                                    : DeuterosResearchUnqualifiedTailEon{};
+                                                                const auto none = service.accepted && no_team
+                                                                    ? advance_deuteros_research_descriptor_none(service, graphics, next)
+                                                                    : DeuterosResearchDescriptorNoneEon{};
+                                                                const auto named = service.accepted && !no_team && !unqualified
+                                                                    ? advance_deuteros_research_named_descriptor_status(service, graphics, next, "en", translator)
+                                                                    : DeuterosResearchNamedTeamStatusEon{};
+                                                                const auto comparison = named.accepted
+                                                                    ? advance_deuteros_named_research_comparison(named, graphics, next, "en", translator)
+                                                                    : DeuterosNamedResearchComparisonDispatchEon{};
+                                                                const auto returned = (unqualified_tail.accepted && unqualified_tail.comparison.stop_before_address == 0x25372)
+                                                                    || (none.accepted && none.comparison.accepted
+                                                                    && none.comparison.stop_before_address == 0x25372)
+                                                                    || (comparison.accepted && (comparison.stop_before_address == 0x25372
+                                                                        || comparison.stop_before_address == 0x253ac))
+                                                                    ? advance_deuteros_amiga_research_action_return_detail(entry, graphics, next)
+                                                                    : DeuterosAmigaResearchActionReturnEon{};
+                                                                const auto waiting = returned.accepted && !returned.cache_updated
+                                                                    ? advance_deuteros_amiga_research_input_wait(returned, std::nullopt,
+                                                                        input_device.checkpoint().host_event_count, next)
+                                                                    : DeuterosAmigaResearchInputWaitEon{};
+                                                                const auto display = returned.accepted && returned.cache_updated
+                                                                    ? advance_deuteros_amiga_research_changed_display_owned(returned,
+                                                                        returned.generation, returned.selection_sequence, returned.host_event_count,
+                                                                        graphics, input_device.checkpoint().host_event_count, next)
+                                                                    : DeuterosAmigaResearchChangedDisplayEon{};
+                                                                if (waiting.accepted || display.accepted) {
+                                                                    memory = std::move(next);
+                                                                    deuteros_amiga_research_descriptor_title_ = text;
+                                                                    deuteros_amiga_research_descriptor_service_ = service;
+                                                                    if (named.accepted) deuteros_amiga_research_named_team_status_ = named;
+                                                                    if (comparison.marker) {
+                                                                        deuteros_amiga_research_after_none_marker_ = *comparison.marker;
+                                                                        deuteros_amiga_research_marker_first_text_ = comparison.first;
+                                                                        deuteros_amiga_research_marker_second_text_ = comparison.second;
+                                                                        deuteros_amiga_research_marker_progress_ = comparison.progress;
+                                                                        deuteros_amiga_research_marker_suffix_text_ = comparison.suffix;
+                                                                    }
+                                                                    if (comparison.final_named) deuteros_amiga_research_named_team_status_ = *comparison.final_named;
+                                                                    if (comparison.descriptor) deuteros_amiga_research_descriptor_service_ = *comparison.descriptor;
+                                                                    if (comparison.completed) deuteros_amiga_research_completed_text_ = *comparison.completed;
+                                                                    if (none.accepted) deuteros_amiga_research_status_none_ = none.text;
+                                                                    deuteros_amiga_research_action_return_ = returned;
+                                                                    if (display.accepted) {
+                                                                        deuteros_amiga_research_changed_display_ = display;
+                                                                        deuteros_amiga_research_input_wait_ = display.input;
+                                                                    } else deuteros_amiga_research_input_wait_ = waiting;
+                                                                } else result.title_hit_selection_boundary = !detail.accepted ? detail.error
+                                                                    : !text.accepted ? text.error : !service.accepted ? service.error
+                                                                    : unqualified && !unqualified_tail.accepted ? unqualified_tail.error
+                                                                    : no_team && !none.accepted ? none.error
+                                                                    : !no_team && !unqualified && !named.accepted ? named.error
+                                                                    : !no_team && !unqualified && !comparison.accepted ? comparison.error
+                                                                    : !returned.accepted ? returned.error
+                                                                    : returned.cache_updated ? display.error : waiting.error;
+                                                            } else
                                                             if (copied.selected_record >= 0x19e54U + 2U * 0x28U
                                                                 && copied.selected_record <= 0x19e54U + 5U * 0x28U
                                                                 && (copied.selected_record - 0x19e54U) % 0x28U == 0

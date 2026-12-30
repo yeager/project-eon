@@ -17,7 +17,7 @@ namespace eon {
         || sequence.game_segment != hook.game_segment || !sequence.eon_owned
         || sequence.original_execution_observed || !sequence.map_navigation || !sequence.map_function_nine
         || sequence.map_function_ten
-        || sequence.next_instruction != 0x73cc || sequence.next_target != 0x7bcb) return out;
+        || !millennium_dos_int1c_function_wait(game, sequence, memory)) return out;
     auto prefix = advance_millennium_dos_int1c_prefix(game, hook, memory, delivery);
     if (!prefix.accepted || prefix.callback != 0x4fc4) return out;
     const auto byte = [&](unsigned at) {

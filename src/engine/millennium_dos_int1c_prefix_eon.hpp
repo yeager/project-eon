@@ -25,6 +25,25 @@ struct MillenniumDosInt1cPrefixResult {
     NativeRuntimeEffectBatch effects;
 };
 
+// $73cc calls the status updater, $73cf calls $a2a0, and $73d2
+// tests the held button before looping. These are owned interrupt points
+// in the same F9/F10 wait, with the caller checkpoint left intact.
+[[nodiscard]] inline bool millennium_dos_int1c_function_wait(
+    std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& sequence,
+    const NativeRuntimeMemory& memory) {
+    if (!sequence.generation || !sequence.game_segment || !sequence.eon_owned
+        || sequence.original_execution_observed || !sequence.map_navigation
+        || sequence.map_function_nine == sequence.map_function_ten
+        || !((sequence.next_instruction == 0x73cc && sequence.next_target == 0x7bcb)
+            || (sequence.next_instruction == 0x73cf && sequence.next_target == 0xa2a0)
+            || (sequence.next_instruction == 0x73d2 && !sequence.next_target))
+        || game.size() != 54391) return false;
+    for (unsigned i = 0; i < 0x1bU; ++i)
+        if (memory.read_dos_owned_byte(sequence.game_segment, static_cast<std::uint16_t>(0x73ccU + i))
+            != game[0x72ccU + i]) return false;
+    return true;
+}
+
 [[nodiscard]] inline MillenniumDosInt1cPrefixResult advance_millennium_dos_int1c_prefix(
     std::span<const std::uint8_t> game, const MillenniumDosPostGxTimerHookEonCheckpoint& hook,
     const NativeRuntimeMemory& memory, const MillenniumDosInt1cDelivery& delivery) {
