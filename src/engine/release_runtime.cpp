@@ -209,6 +209,7 @@
 #include "engine/millennium_dos_research_panel_host.hpp"
 #include "engine/millennium_dos_research_status_sprite_geometry.hpp"
 #include "engine/millennium_dos_research_status_ega_unaligned.hpp"
+#include "engine/millennium_dos_research_status_ega_aligned_edge.hpp"
 #include "engine/millennium_dos_base_view_entry.hpp"
 #include "engine/millennium_dos_base_status_entry.hpp"
 #include "engine/millennium_dos_base_status_position.hpp"
@@ -13365,9 +13366,15 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
                             result.boundary_reached = true; return result;
                         }
-                        const auto copied = MillenniumDosPostGxEgaCopyEon::execute(
-                            *driver, *process->post_gx_ega_bridge, *process->post_gx_record_render,
-                            vga.checkpoint(), *native_runtime_memory_);
+                        const auto& bridge = *process->post_gx_ega_bridge;
+                        const auto& render = *process->post_gx_record_render;
+                        const bool research_edge = render.research_status && bridge.alignment.first_mask_write
+                            && bridge.alignment.first_mask_write->value != 0xff;
+                        const auto copied = research_edge
+                            ? copy_millennium_dos_research_status_aligned_edge(
+                                *driver, bridge, render, vga.checkpoint(), *native_runtime_memory_)
+                            : MillenniumDosPostGxEgaCopyEon::execute(
+                                *driver, bridge, render, vga.checkpoint(), *native_runtime_memory_);
                         if (!copied.outcome) {
                             result.error = copied.error;
                             return result;

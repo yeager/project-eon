@@ -7,21 +7,26 @@
 #include "engine/millennium_dos_post_gx_ega_copy_eon.hpp"
 #include "engine/millennium_dos_post_gx_ega_return_eon.hpp"
 #include "engine/millennium_dos_research_status_ega_unaligned.hpp"
+#include "engine/millennium_dos_research_status_ega_aligned_edge.hpp"
+#include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
 #include "millennium_dos_research_status_ega_unaligned_test.hpp"
+#include "millennium_dos_research_status_ega_aligned_edge_test.hpp"
 #include <cassert>
 #include <iostream>
 
 // Controlled owned state with original EXE, GX and EGA driver bytes.
 inline void test_millennium_dos_research_status_sprite_chain_impl(
     std::span<const std::uint8_t> game, std::span<const std::uint8_t> gx,
-    std::span<const std::uint8_t> driver_bytes) {
+    std::span<const std::uint8_t> driver_bytes, std::span<const std::uint8_t> title) {
     using namespace eon;
     test_millennium_dos_research_status_ega_unaligned(driver_bytes);
+    test_millennium_dos_research_status_ega_aligned_edge(driver_bytes);
     constexpr std::uint16_t cs = 0x4000;
-    for (const unsigned scenario : {0U, 1U, 2U}) {
-    const bool unaligned = scenario != 0;
+    for (const unsigned scenario : {0U, 1U, 2U, 3U, 4U}) {
+    const bool unaligned = scenario == 1 || scenario == 2;
     const bool partial_first = scenario == 2;
-    const unsigned selector = partial_first ? 8U : 2U;
+    const bool aligned_edge = scenario == 3 || scenario == 4;
+    const unsigned selector = scenario == 4 ? 10U : partial_first || aligned_edge ? 8U : 2U;
     NativeRuntimeMemory memory;
     NativeRuntimeEffectBatch setup{"research-sprite-chain", true, {}};
     using W = MemoryTransferElementWidth;
@@ -47,7 +52,8 @@ inline void test_millennium_dos_research_status_sprite_chain_impl(
     put(cs, 0x1046, W::word, 0); put(cs, 0x1048, W::word, 0x6000);
     put(cs, 0x1058, W::word, 0); put(cs, 0x105a, W::word, 0x7000);
     put(cs, 0x4354, W::word, 0x4348); put(cs, 0x4356, W::word, cs);
-    put(cs, 0x4358, W::word, 0); put(cs, 0x4360, W::word, unaligned && !partial_first ? 3 : 0);
+    put(cs, 0x4358, W::word, 0);
+    put(cs, 0x4360, W::word, aligned_edge ? 2 : unaligned && !partial_first ? 3 : 0);
     put(cs, 0x4350, W::word, 0); put(cs, 0x4352, W::word, 0x87d0);
     put(cs, 0x435e, W::word, 0); put(cs, 0x4366, W::word, 0);
     put(cs, 0x4109, W::word, 3); put(cs, 0x55ac, W::word, 3);
@@ -70,8 +76,8 @@ inline void test_millennium_dos_research_status_sprite_chain_impl(
     const auto rendered = MillenniumDosPostGxRecordRenderEon::execute(
         game, gx, loaded.checkpoint, 0x8000, 0x1000, 0x9000, 0x0fa1, memory);
     assert(rendered.accepted && rendered.checkpoint.research_status && memory.apply(rendered.effects).accepted);
-    if (unaligned) {
-        // The shifted driver's LODSW can read one byte beyond the last
+    if (unaligned || scenario == 4) {
+        // Shifted and overlapping-edge copies can read beyond the final
         // planar image byte. Supply an explicit owned fixture byte.
         NativeRuntimeEffectBatch lookahead{"research-planar-lookahead", true, {}};
         lookahead.effects.push_back({1, {NativeRuntimeAddressSpace::dos_segmented, 0x9000,
@@ -91,9 +97,11 @@ inline void test_millennium_dos_research_status_sprite_chain_impl(
     if (!bridge.outcome) std::cerr << bridge.error << '\n';
     assert(bridge.outcome);
     NativeRuntimeEffectBatch screen{"research-sprite-screen", true, {}};
-    const auto destination = unaligned ? bridge.outcome->sprite_unaligned->destination_offset
+    const auto destination = aligned_edge ? bridge.outcome->alignment.final_di
+        : unaligned ? bridge.outcome->sprite_unaligned->destination_offset
                                        : static_cast<unsigned>(101U * 80U + 44U);
-    const auto width = unaligned ? bridge.outcome->sprite_unaligned->destination_xchg_count : 22U;
+    const auto width = aligned_edge ? (rendered.checkpoint.height + 5U) / 4U
+        : unaligned ? bridge.outcome->sprite_unaligned->destination_xchg_count : 22U;
     for (unsigned p = 0; p < 4; ++p) for (unsigned row = 0; row < rendered.checkpoint.width; ++row)
         for (unsigned col = 0; col < width; ++col)
             screen.effects.push_back({screen.effects.size() + 1U,
@@ -111,7 +119,12 @@ inline void test_millennium_dos_research_status_sprite_chain_impl(
         vga.ega_mode_graphics_controller_registers[6] = 5;
         vga.ega_mode_graphics_controller_registers[3] = bridge.outcome->register_select.port_value >> 8U;
     }
-    auto copy = partial_first
+    if (aligned_edge) assert(!bridge.outcome->sprite_unaligned
+        && bridge.outcome->alignment.first_mask_write->value == 0x0f);
+    if (scenario == 4) assert(bridge.outcome->alignment.second_mask_write->value == 0xc0);
+    auto copy = aligned_edge
+        ? copy_millennium_dos_research_status_aligned_edge(driver_bytes, *bridge.outcome, rendered.checkpoint, vga, memory)
+        : partial_first
         ? MillenniumDosPostGxEgaCopyEon::execute_sprite_unaligned(driver_bytes, *bridge.outcome, vga, memory)
         : unaligned
         ? copy_millennium_dos_research_status_full_first_mask(driver_bytes, *bridge.outcome, rendered.checkpoint, vga, memory)
@@ -120,7 +133,33 @@ inline void test_millennium_dos_research_status_sprite_chain_impl(
         copy.outcome->checkpoint.index = rendered.checkpoint.index;
         copy.outcome->checkpoint.research_status = true;
     }
-    assert(copy.outcome && copy.outcome->checkpoint.research_status && memory.apply(copy.outcome->effects).accepted);
+    if (aligned_edge && copy.outcome) {
+        driver.provenance = MillenniumDosVideoDriverEonProvenance::eon_explicit_profile_preference;
+        driver.admitted_byte_count = driver_bytes.size();
+        driver.video_mode_request.mode = 0x0e;
+        driver.video_mode_request.width = 640;
+        driver.video_mode_request.height = 200;
+        MillenniumDosVideoFunctionZeroEonCompatibilityService pending(driver_bytes,
+            driver.provenance, driver.driver_kind, 1, driver.load_segment);
+        MillenniumDosVirtualVgaEonCompatibilityService service(1,
+            MillenniumDosVirtualVgaEonStartupContract::eon_host_initial_text_mode_03);
+        assert(service.execute_function_zero(driver_bytes, title, driver, pending.checkpoint()).accepted);
+        assert(service.execute_ega_unaligned_bit_mask_write(driver_bytes, 1, 0x0adc, 0xff).accepted);
+        auto invalid = copy.outcome->port_writes;
+        if (scenario == 4) {
+            assert(invalid[4].instruction == 0x09ce);
+            invalid[4].value ^= 0x0100;
+            assert(!service.execute_ega_post_gx_aligned_copy(driver_bytes, 1, invalid).accepted);
+        }
+        const auto ports = service.execute_ega_post_gx_aligned_copy(driver_bytes, 1, copy.outcome->port_writes);
+        if (!ports.accepted) std::cerr << ports.error << '\n';
+        assert(ports.accepted);
+    }
+    if (!copy.outcome) std::cerr << "Research scenario " << scenario << ": " << copy.error << '\n';
+    assert(copy.outcome && copy.outcome->checkpoint.research_status);
+    const auto applied_copy = memory.apply(copy.outcome->effects);
+    if (!applied_copy.accepted) std::cerr << "Research scenario " << scenario << ": " << applied_copy.error << '\n';
+    assert(applied_copy.accepted);
     const auto returned = MillenniumDosPostGxEgaReturnEon::execute(game, driver_bytes, copy.outcome->checkpoint, memory);
     assert(returned.accepted && !returned.checkpoint.value_changed);
     MillenniumDosPostGxSequenceCheckpoint sequence;

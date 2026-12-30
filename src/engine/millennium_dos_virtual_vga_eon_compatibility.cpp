@@ -365,8 +365,15 @@ MillenniumDosVirtualVgaEonCompatibilityService::execute_ega_post_gx_aligned_copy
         }
         if (cursor < writes.size() && writes[cursor].instruction == 0x0a3c) ++cursor;
         row_writes = cursor - 2U;
-    } else if (writes[3].instruction == 0x09ce) {
-        row_writes = 2;
+    } else {
+        std::size_t cursor = 2;
+        if (cursor < writes.size() && writes[cursor].instruction == 0x09b8) ++cursor;
+        if (cursor >= writes.size() || writes[cursor++].instruction != 0x09c2) {
+            result.error = "Eon EGA aligned row is missing its full mask";
+            return result;
+        }
+        if (cursor < writes.size() && writes[cursor].instruction == 0x09ce) ++cursor;
+        row_writes = cursor - 2U;
     }
     // Both aligned paths select each of four planes once and issue the
     // bit-mask write for each row. The XOR path may add edge masks.
@@ -401,6 +408,13 @@ MillenniumDosVirtualVgaEonCompatibilityService::execute_ega_post_gx_aligned_copy
         }
         for (std::size_t row = 0; row < rows; ++row) {
             auto cursor = start + 1U + row * row_writes;
+            if (!sprite_xor && writes[2].instruction == 0x09b8) {
+                if (!matches(cursor++, 0x09b8, 0x03ce, writes[2].value)
+                    || (writes[2].value & 0xffU) != 8U || (writes[2].value >> 8U) == 0xffU) {
+                    result.error = "Eon EGA aligned first mask differs from the admitted route";
+                    return result;
+                }
+            }
             if (sprite_xor && writes[2].instruction == 0x0a21) {
                 if (!matches(cursor++, 0x0a21, 0x03ce, writes[2].value)
                     || (writes[2].value & 0xffU) != 8U || (writes[2].value >> 8U) == 0xffU) {
@@ -409,10 +423,11 @@ MillenniumDosVirtualVgaEonCompatibilityService::execute_ega_post_gx_aligned_copy
                 }
             }
             if (!matches(cursor++, sprite_xor ? 0x0a29 : 0x09c2, 0x03ce, 0xff08)
-                || (!sprite_xor && row_writes == 2
-                    && (!matches(cursor++, 0x09ce, 0x03ce, writes[3].value)
-                        || (writes[3].value & 0xffU) != 8U || (writes[3].value >> 8U) == 0
-                        || (writes[3].value >> 8U) == 0xffU))
+                || (!sprite_xor && cursor < start + 1U + (row + 1U) * row_writes
+                    && (!matches(cursor++, 0x09ce, 0x03ce, writes[writes[2].instruction == 0x09b8 ? 4U : 3U].value)
+                        || (writes[writes[2].instruction == 0x09b8 ? 4U : 3U].value & 0xffU) != 8U
+                        || (writes[writes[2].instruction == 0x09b8 ? 4U : 3U].value >> 8U) == 0
+                        || (writes[writes[2].instruction == 0x09b8 ? 4U : 3U].value >> 8U) == 0xffU))
                 || (sprite_xor && cursor < start + 1U + (row + 1U) * row_writes
                     && (!matches(cursor++, 0x0a3c, 0x03ce, writes[2U + row_writes - 1U].value)
                         || (writes[2U + row_writes - 1U].value & 0xffU) != 8U

@@ -227,10 +227,6 @@ MillenniumDosPostGxEgaBridgeResult MillenniumDosPostGxEgaBridgeEon::execute(
             read.value = byte(read.es, read.offset);
             alignment.observe_read(read);
         }
-        if (research && alignment.outcome()->endpoint
-                == MillenniumDosVideoFunctionSixEgaAlignmentEndpoint::aligned_setup_boundary
-            && !research->aligned())
-            return reject("Research aligned EGA route with partial first mask is unsupported");
         result.outcome = MillenniumDosPostGxEgaBridgeOutcome{caller.generation, game_segment,
             driver_segment, scratch, scratch_sp, entry_sp, selected, prepared, address_call,
             looked_up, *alignment.outcome(), true, false, std::nullopt, render.width, std::nullopt};

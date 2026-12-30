@@ -33,7 +33,12 @@ MillenniumDosVideoFunctionSixEgaPlaneCopySession(
         || entry_address != 0x099a) {
         throw std::runtime_error("Unsupported EGA640 aligned plane-copy state");
     }
-    if (destination_row_advance > 80U || source_row_advance > source_width_groups) {
+    // The aligned loop can emit one extra masked byte when X has a
+    // nonzero phase. Its 16-bit source advance is then -1.
+    const bool overlapping_source_edge = source_row_advance == 0xffffU
+        && first_mask != 0xffU && second_mask != 0;
+    if (destination_row_advance > 80U
+        || (source_row_advance > source_width_groups && !overlapping_source_edge)) {
         throw std::runtime_error("EGA640 row advances exceed their bounded widths");
     }
     const auto rounded_width = static_cast<std::uint16_t>(80U - destination_row_advance);
@@ -49,7 +54,7 @@ MillenniumDosVideoFunctionSixEgaPlaneCopySession(
         (copy_byte_count ? copy_byte_count : (first_mask != 0xffU ? 1U : 0U))
         + (second_mask != 0 ? 1U : 0U));
     const auto destination_stride = static_cast<std::uint32_t>(destination_row_advance) + row_span_bytes;
-    const auto source_stride = static_cast<std::uint32_t>(source_row_advance) + row_span_bytes;
+    const auto source_stride = static_cast<std::uint16_t>(source_row_advance + row_span_bytes);
     // The EGA aperture contains 64 KiB per plane. A caller can use it
     // outside the visible 200 rows, including for off-screen sprite work.
     // $09d5/$09d7 add the row advances after the MOVSBs. A final

@@ -1801,6 +1801,15 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_ega_copy(
         ? millennium_dos_energy_gx_geometry(checkpoint.index) : std::nullopt;
     const auto* unaligned = post_gx_ega_bridge_ && post_gx_ega_bridge_->sprite_unaligned
         ? &*post_gx_ega_bridge_->sprite_unaligned : nullptr;
+    const bool research_aligned_edge = checkpoint.research_status && high && !unaligned
+        && post_gx_ega_bridge_ && post_gx_ega_bridge_->alignment.first_mask_write
+        && post_gx_ega_bridge_->alignment.second_mask_write
+        && post_gx_ega_bridge_->alignment.first_mask_write->value != 0xff
+        && checkpoint.destination_offset == post_gx_ega_bridge_->alignment.final_di
+        && checkpoint.height == high->rows && checkpoint.width_bytes == high->row_bytes()
+        && checkpoint.planar_write_count == 4U * checkpoint.height * checkpoint.width_bytes
+        && checkpoint.port_write_count == 8U + 4U * checkpoint.height
+            * (2U + (post_gx_ega_bridge_->alignment.second_mask_write->value ? 1U : 0U));
     const bool research_unaligned = checkpoint.research_status && high && unaligned
         && unaligned->height == high->rows && checkpoint.height == high->rows
         && checkpoint.destination_offset == unaligned->destination_offset
@@ -1838,9 +1847,9 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_ega_copy(
                 && checkpoint.width_bytes == high->row_bytes() && checkpoint.height == high->rows)
             || (energy && checkpoint.destination_offset == energy->destination()
                 && checkpoint.width_bytes == energy->row_bytes() && checkpoint.height == energy->rows)
-            || panel_unaligned)
+            || panel_unaligned || research_aligned_edge)
         || checkpoint.next_instruction != 0x09fd
-        || (!panel_unaligned && (checkpoint.planar_write_count != static_cast<std::uint32_t>(post_gx_record_render_->plane_stride) * 4U
+        || (!panel_unaligned && !research_aligned_edge && (checkpoint.planar_write_count != static_cast<std::uint32_t>(post_gx_record_render_->plane_stride) * 4U
             || checkpoint.port_write_count != 8U + (high && high->trailing_mask() ? 8U : 4U) * checkpoint.height))
         || !checkpoint.eon_owned
         || checkpoint.original_execution_observed || checkpoint.source_sha256.empty()

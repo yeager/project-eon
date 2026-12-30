@@ -20154,6 +20154,12 @@ the original language table. The German label at ADF $16732/10 hashes to
 The source-bound path stops at $25372 before the shared dispatcher return.
 Other team names, skills, progress values and languages require their own
 evidence.
+
+The same bounded named-team renderer also admits the second record at
+$197ca with word $c103 and the indexed packed name at $40ccc (seven
+bytes, SHA-256 `6083842237a80f78b09e0f744d96585c671fd4fd6d0aff2273309090e1bb86f8`).
+The Straker source and localization identity are checked separately.
+The focused real-media execution test exercises this second record.
 Selecting the observed research rows with the assigned team also reaches
 $252c6 with progress and displayed progress both equal to two. The bounded
 named descriptor path renders the team and reaches the $25374 marker.
@@ -23564,4 +23570,14 @@ that owned driver branch. The unaligned path distinguishes a full first
 mask, where $0ada skips the leading exchange, from a partial first mask.
 The registered controlled-memory chain covers the aligned route and
 unaligned routes with full and partial first masks. An aligned driver branch
-with a partial first mask remains an explicit boundary.
+with a partial first mask now follows the $09b8/$09c2 loop and optional
+$09ce trailing mask. The source advance can be $ffff when the rounded
+destination row is one byte wider than the packed source row. The copy
+uses the driver's 16-bit advance and requires ownership of every byte
+read, including any final look-ahead byte.
+
+The controlled-memory original-media chain covers selectors 8 and 10
+with driver Y phase 2, first mask $0f, and trailing masks zero and $c0.
+The overlapping case supplies an explicit owned look-ahead byte. This
+does not prove that the live game has initialized that byte. The VGA
+service test also rejects a mismatched trailing port mask.

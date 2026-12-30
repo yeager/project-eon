@@ -32,6 +32,31 @@ inline void check_deuteros_amiga_automatic_research_pending_shared_return(const 
     const auto entry = advance_deuteros_research_turn_mode_entry(dispatch, memory);
     DeuterosAmigaGraphicsEonCheckpoint display;
     display.generation = 1; display.display_base = 0x50000; display.display_byte_count = 0x7d00;
+    {
+        auto second_team = memory;
+        using W = MemoryTransferElementWidth;
+        NativeRuntimeEffectBatch fixture{"research-second-team", true, {}};
+        const auto add = [&fixture](std::uint32_t at, W width, std::uint32_t value) {
+            fixture.effects.push_back({fixture.effects.size()+1,
+                {NativeRuntimeAddressSpace::linear,std::nullopt,at},width,
+                NativeRuntimeByteOrder::big_endian,value});
+        };
+        add(0x19dfc,W::word,2); add(0x197ca,W::word,0xc103); add(0x197cc,W::byte,42);
+        add(0x19dff,W::byte,0); add(0x19dfe,W::byte,0); add(0x19e01,W::byte,0);
+        add(0x1c5da,W::word,0xc33); add(0x1f974,W::longword,0x5186d);
+        add(0x1f970,W::longword,0x1f8ec); add(0x1f96c,W::longword,0x1f964);
+        add(0x1f98c,W::byte,0); add(0x1f98e,W::byte,0); add(0x1fe54,W::byte,0);
+        for (const auto offset : {0x186dU,0x19abU,0x1aedU})
+            for (unsigned row=0; row<8; ++row)
+                for (unsigned col=0; col<12; ++col)
+                    for (unsigned plane=0; plane<4; ++plane)
+                        add(0x50000U+offset+row*40U+col+plane*0x1f40U,W::byte,0);
+        assert(second_team.apply(fixture).accepted);
+        const auto named=render_deuteros_research_named_team_status(
+            1,1,0,0,display,second_team,"en",Translator{});
+        assert(named.accepted && named.team==2 && named.name_source==0x40ccc
+            && named.localized[0].id=="deuteros.amiga.research.status-straker");
+    }
     const auto position = advance_deuteros_research_turn_text_position(entry, display, memory);
     const auto color = advance_deuteros_research_turn_color(position, memory);
     const auto first = advance_deuteros_research_turn_first_glyph(entry, position, color, display, memory);

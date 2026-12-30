@@ -34,7 +34,10 @@ render_deuteros_research_named_team_status(
     DeuterosResearchNamedTeamStatusEon result;
     const auto reject = [&result](std::string error) { result.error = std::move(error); return result; };
     const auto team = read(memory, 0x19dfc, 2);
-    if (!generation || generation != graphics.generation || !sequence || !team || *team != 1
+    const bool second_team = team == 2;
+    const auto record = second_team ? 0x197caU : 0x197c2U;
+    const auto name_address = second_team ? 0x40cccU : 0x40cc5U;
+    if (!generation || generation != graphics.generation || !sequence || !team || (*team != 1 && *team != 2)
         || !((item == 0 && progress == 0)
             || ((item >= 3 && item <= 6) && progress <= 110))
         || read(memory, 0x19d24, 4) != 0x19dfc || read(memory, 0x19dff, 1) != item
@@ -60,18 +63,21 @@ render_deuteros_research_named_team_status(
     const bool german = language == 0x0d22;
     const std::uint32_t label_address = german ? 0x1cf34U : 0x1ce5eU;
     const std::size_t label_size = german ? 9U : 10U;
-    const auto value = read(memory, 0x197c4, 1);
+    const auto value = read(memory, record + 2U, 1);
     if ((language != 0x0c33 && !german)
-        || read(memory, 0x197c2, 1) != 0xc1 || read(memory, 0x197c3, 1) != 2
+        || read(memory, record, 1) != 0xc1 || read(memory, record + 1U, 1) != (second_team ? 3U : 2U)
         || !value
         || !matches(memory, 0x40b6a, 2, "6b2884fef44bd4288621a2cda9f88ca07b4808619dcf88729412a0bef080a581")
-        || !matches(memory, 0x40cc5, 7, "ea18dc118bf0a337edf7875eacb0b132366adade87c2daea245d5234698e997e")
+        || read(memory, 0x40b66U + (second_team ? 6U : 4U), 2) != name_address - 0x40b66U
+        || !matches(memory, name_address, 7, second_team
+            ? "6083842237a80f78b09e0f744d96585c671fd4fd6d0aff2273309090e1bb86f8"
+            : "ea18dc118bf0a337edf7875eacb0b132366adade87c2daea245d5234698e997e")
         || read(memory, 0x1c482U + 0x7dU * 2U, 2) != label_address - 0x1c482U
         || !matches(memory, label_address, label_size + 1U, german
             ? "e3969bfabb97484568b4a16c92db46b43dd361980482645ff8d7ae385829a8c8"
             : "ae3d12911134ed35844edcea6dac6654b532a2714c14dc58aaef6ec342bd43f4"))
         return reject("Deuteros named Research team is outside the admitted descriptor");
-    const auto packed = memory.read_linear_range(0x40cc5, 7);
+    const auto packed = memory.read_linear_range(name_address, 7);
     const auto lower = memory.read_linear_range(0x1fede, 16);
     const auto upper = memory.read_linear_range(0x1feee, 16);
     const auto font = memory.read_linear_range(0x1f46e, 0x2f8);
@@ -94,15 +100,16 @@ render_deuteros_research_named_team_status(
         }
         if (terminated) break;
     }
-    if (!terminated || name != "Jackson ") return reject("Deuteros named Research team name differs");
+    if (!terminated || name != (second_team ? "Straker " : "Jackson "))
+        return reject("Deuteros named Research team name differs");
     try {
         result.localized[0] = localize_game_text(Game::deuteros, Platform::amiga,
             deuteros_research_marker_disk_hash, name, selected_language, translator);
         result.localized[1] = localize_game_text(Game::deuteros, Platform::amiga,
             deuteros_research_marker_disk_hash, std::string(label->begin(), label->end()), selected_language, translator);
     } catch (const std::exception& error) { return reject(error.what()); }
-    if (result.localized[0].id != "deuteros.amiga.research.status-jackson"
-        || result.localized[0].source_offset != 0x9bcc5U
+    if (result.localized[0].id != (second_team ? "deuteros.amiga.research.status-straker" : "deuteros.amiga.research.status-jackson")
+        || result.localized[0].source_offset != (second_team ? 0x9bcccU : 0x9bcc5U)
         || result.localized[1].id != (german ? "deuteros.amiga.research.status-technician-german"
                                             : "deuteros.amiga.research.status-technician")
         || result.localized[1].source_offset != (german ? 0x16732U : 0x77e5eU))
@@ -150,7 +157,7 @@ render_deuteros_research_named_team_status(
     const auto applied = next.apply(batch);
     if (!applied.accepted) return reject(applied.error);
     result.generation = generation; result.selection_sequence = sequence;
-    result.team = *team; result.name_source = 0x40cc5; result.name = std::move(name);
+    result.team = *team; result.name_source = name_address; result.name = std::move(name);
     result.name_cursor = name_pos; result.label_cursor = label_pos; result.value_cursor = value_pos;
     result.comparison.accepted = true; result.comparison.generation = generation;
     result.comparison.selection_sequence = sequence;

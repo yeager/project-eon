@@ -38,7 +38,7 @@ advance_deuteros_amiga_automatic_named_research_impl(
         || !entry.accepted || entry.original_execution_observed || entry.status_pointer != 0x19dfc
         || !position.accepted || position.original_execution_observed || position.stop_before_address != 0x252ea
         || !color.accepted || color.original_execution_observed || color.stop_before_address != 0x252f4
-        || !team || *team != 1 || !item || !progress
+        || !team || (*team != 1 && *team != 2) || !item || !progress
         || !matches(memory, 0x252f4, 0x40, "cb2f39592ba4713063df05a7e96cd1fc9470346f5f3ecda27c97545407e67458"))
         return reject("Deuteros automatic named Research lacks its owned caller or descriptor");
     auto next = memory;
