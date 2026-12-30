@@ -13,7 +13,12 @@ namespace eon {
     MillenniumDosPostGxSequenceResult out;
     out.error = "Status return requires the owned saved callsite";
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
-        || !prior.status_update_dispatch || prior.next_instruction != 0xa367 || prior.next_target
+        || !prior.status_update_dispatch
+        || !((prior.next_instruction == 0xa367
+                && prior.status_animation_stage == MillenniumDosStatusAnimationStage::none)
+            || (prior.next_instruction == 0x7bf9
+                && prior.status_animation_stage == MillenniumDosStatusAnimationStage::table_timer_returned))
+        || prior.next_target
         || prior.remaining || prior.stream_call_depth || game.size() != 54391
         || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57")
         return out;
@@ -29,6 +34,8 @@ namespace eon {
                 != game[start - 0x100U + i]) return out;
     out.checkpoint = prior;
     out.checkpoint.status_callsite = MillenniumDosStatusCallsite::none;
+    out.checkpoint.status_animation_stage = MillenniumDosStatusAnimationStage::none;
+    out.checkpoint.status_animation_saved_increment = 0;
     out.checkpoint.status_update_dispatch = false;
     out.checkpoint.status_update_selector_one = false;
     out.checkpoint.next_instruction = caller == 0x73cc ? 0x73cf : 0xd3db;

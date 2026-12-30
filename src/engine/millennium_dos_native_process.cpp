@@ -2237,9 +2237,16 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 && checkpoint.status_animation_stage == S::progress_pending && at(checkpoint, 0xa438, 0x0700)
                 && checkpoint.ax <= 99)
             || (prior.status_animation_stage == S::progress_pending && at(prior, 0xa438, 0x0700)
-                && checkpoint.status_animation_stage == S::progress_returned && at(checkpoint, 0xa438, 0)));
+                && checkpoint.status_animation_stage == S::progress_returned && at(checkpoint, 0xa438, 0))
+            || (prior.status_animation_stage == S::progress_returned && at(prior, 0xa438, 0)
+                && checkpoint.status_animation_stage == S::table_pending && at(checkpoint, 0xa43b, 0xabe6))
+            || (prior.status_animation_stage == S::table_pending && at(prior, 0xa43b, 0xabe6)
+                && checkpoint.status_animation_stage == S::table_returned && at(checkpoint, 0xa43b, 0))
+            || (prior.status_animation_stage == S::table_returned && at(prior, 0xa43b, 0)
+                && checkpoint.status_animation_stage == S::table_timer_returned && at(checkpoint, 0x7bf9, 0)
+                && checkpoint.ax == 2));
         if (step) { post_gx_sequence_ = checkpoint; return; }
-        if (prior.status_animation_stage >= S::marker_pending)
+        if (prior.status_animation_stage >= S::marker_pending && prior.status_animation_stage != S::table_timer_returned)
             throw std::runtime_error("Rejected detached status animation tail");
     }
     if (post_gx_sequence_ && post_gx_record_render_ && post_gx_record_render_->research_status
@@ -4891,6 +4898,16 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 && post_gx_sequence_->status_action_video && post_gx_sequence_->cx == 0x7f75
                 && checkpoint.next_instruction == 0x7f85 && checkpoint.next_target == 0x0bd7
                 && checkpoint.ax == 0 && !checkpoint.status_action_video)
+            || (post_gx_sequence_->status_update_dispatch
+                && post_gx_sequence_->status_animation_stage == MillenniumDosStatusAnimationStage::table_timer_returned
+                && post_gx_sequence_->next_instruction == 0x7bf9 && !post_gx_sequence_->next_target
+                && checkpoint.status_animation_stage == MillenniumDosStatusAnimationStage::none
+                && !checkpoint.status_animation_saved_increment && !checkpoint.status_update_dispatch
+                && checkpoint.status_callsite == MillenniumDosStatusCallsite::none
+                && ((post_gx_sequence_->status_callsite == MillenniumDosStatusCallsite::main_loop
+                        && checkpoint.next_instruction == 0xd3db && checkpoint.next_target == 0x0f05)
+                    || (post_gx_sequence_->status_callsite == MillenniumDosStatusCallsite::map_loop
+                        && checkpoint.next_instruction == 0x73cf && checkpoint.next_target == 0xa2a0)))
             || (post_gx_sequence_->status_update_dispatch
                 && ((post_gx_sequence_->next_instruction == 0xa367 && !post_gx_sequence_->next_target
                         && post_gx_sequence_->status_callsite != MillenniumDosStatusCallsite::none

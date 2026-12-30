@@ -3420,7 +3420,7 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
     const NativeRuntimeMemory& memory) {
     auto sequence = input;
     MillenniumDosPostGxSequenceResult result;
-    if (sequence.next_instruction == 0xa367 && !sequence.next_target)
+    if ((sequence.next_instruction == 0xa367 || sequence.next_instruction == 0x7bf9) && !sequence.next_target)
         return finish_millennium_dos_status_callsite(game, sequence, memory);
     result.error = "Status update requires the owned inactive update path";
     if (!sequence.generation || !sequence.game_segment || !sequence.eon_owned

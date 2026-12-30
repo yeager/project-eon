@@ -21285,6 +21285,60 @@ remains outside the owned path. The test supplies explicit field values.
 - 2200AD.EXE [$077e,$07bd), file offset 0x067e, SHA-256 0f64e888ba5e5fdf122af62c9b02cec0f3bda4dbc30898982ab5be763e431182.
 - 2200AD.EXE [$073c,$077e), file offset 0x063c, SHA-256 8acba2044159334a7b91800bc6e37de6cfeaceacbf1fae8cb98c51e9d51c54e5.
 
+### Millennium DOS status animation timer reset and caller return
+
+After the $abe6 service returns, $a43b jumps to $415c.
+The routine clears the keyboard mode and phase flags, saves the current
+counter at $40f5, sets $40fb, and jumps to $4193. That routine stores
+AX=2 at $40ef and copies two words from $40e9 to $40f1 and $40f3.
+Its RET returns to $7bf9, which returns to the saved main-loop or
+map-loop caller. The native service applies these writes before
+admitting the caller continuation. It does not deliver a timer interrupt.
+
+- English 2200AD.EXE runtime [$a43b,$a43e), file offset 0xa33b, SHA-256 bad283067564b50c4c75082ef58ec2d31dff3c132e66db07734d6a454a86004b.
+- Runtime [$415c,$4181), file offset 0x405c, SHA-256 fb4899948f098640fd132efb1e2b2f7285968fd8d52f1ca57be3ecf896b13e15.
+- Runtime [$4193,$41aa), file offset 0x4093, SHA-256 4ba0b942e1365802e494ffb4c6197b875c1f62a93a8da2dbe42f2e0c9c7dd5a3.
+- Runtime [$7bf6,$7bfa), file offset 0x7af6, SHA-256 6bf043e82e273d6c8c0b833086d3570c71d5a43dcd90bfdc7c4038a01c586504.
+
+The focused test checks the owned timer words and rejects an unreturned
+table call. Actual interrupt delivery and subsequent caller execution
+remain separate services.
+
+### Millennium DOS status animation table service
+
+The English 2200AD.EXE (SHA-256
+427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57)
+clears 256 words at $a9c2 in $abe6. With a remaining count of 1–10,
+$ac05 selects a mode-specific loop using the words at $a65c or $a684.
+Above 10, $acc9 copies the selected fixed table instead. The native
+compatibility service applies these writes to owned memory. Zero is
+unadmitted because the original LOOP would wrap its count. The model
+assumes forward string operations. It stops at the $a43b return before
+the subsequent animation dispatch and does not establish a rendered frame.
+
+- Runtime [$abe6,$acf5), file offset 0xaae6, SHA-256 62af696eadb1ac6915d41e2c2982fb236bee00e7b0b3579e452ea536bcfead22. The final RET at $acf5 is separately checked.
+- Runtime [$a65c,$a6c2), file offset 0xa55c, SHA-256 b4b4ae56f7933e685e754cf058d547c2ca50006cff4916d96e71d2bd50687014.
+
+The focused test exercises the mode-three overlapping OR writes with
+one owned entry and rejects a detached call. Other mode branches remain
+subject to further live verification.
+
+### Millennium DOS status animation progress tail
+
+The owned $a41e/$073c position call precedes the unsigned word at
+$da20 + $20. Values at least 100 are clamped to 99 before $0700
+formats the number. The same renderer handles the earlier saved increment
+and this distinct progress value. The $a438 return requests $abe6, which
+remains a pending table service. No table clearing is implied by the call.
+
+The English 2200AD.EXE has SHA-256
+427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57.
+Runtime ranges [$a41e,$a438) and [$a438,$a43e) have SHA-256
+11638083291f0fe30c0354558b04132a5e7e1849d0bcc187fff8f26e4e3711ac
+and 17223e80a0aff59ac8241e7e9b80f7a485846073c409f23f6cd5e243bd10fa2f
+respectively. The focused test exercises the clamped value using an
+explicit owned record.
+
 ### Millennium DOS base status animation dispatch
 
 The $8603 call enters $a1a8. The byte at $da30 and the word at $a19e
@@ -23723,13 +23777,37 @@ $38ef0 when the selected category is nonzero. Nonzero high-byte nested
 arguments, type-nine relocation and zero-category initialization remain
 separate boundaries. The nonempty bitmap timer path resumes the saved scan
 index at $38f7a. The empty bitmap path prepares the UI and copies the direct
-graphics row through $41a68, whose draw service remains separate.
+graphics row through $41a68 and resumes its verified draw return.
 Random group reset and the remaining ship services are separate
 boundaries. Other mapped ship types return
 after the timer clear. The non-expiring display resolves two owned
 streams and draws bounded glyphs with the owned palette and cursor.
 Unsupported controls and display state remain boundaries. Controlled
 tests cover the signed expiry and rejection of unowned source.
+
+The empty-bitmap draw now admits the identified $35 image at $41a68.
+The source address is calculated from the owned $42086 table entry and
+the quotient and remainder of the low byte of D0 divided by nine.
+The 192 source bytes at $66da6 (16 rows at stride $70) hash to
+`7789d8047de2a8aa36d670c81460e25ad0ff50ba2adb0f7cc003235abf5a216a`.
+The $41b24 loop writes three bytes per row to each of four planes,
+with row stride $28 and plane stride $1f40. The tail jump returns
+through $36494 to $38f6c. The mapping low byte selects $38f7a or
+$38062. The latter remains a separate boundary. Other image indices
+remain unadmitted until identified. The focused real-media test checks
+all 192 writes and rejects a detached argument receipt.
+
+After the empty bitmap returns to $38f6c, the saved mapping selects
+$38062 or the next timer index. At $38062 the call to $3880a reads the
+mounted unit-0 signature into the owned scratch buffer. The English
+system and data images yield $4452f018 and $8b632804 respectively.
+The admitted data signature returns to $38068, before the $204fa
+service. A mismatch stops at the original prompt $3881a. This path
+does not manufacture a key press or mount another disk. The focused
+media test checks both signatures and the complete $1600-byte track
+staging, plus rejection of a stale timer index. The subsequent
+$204fa service and this caller's disk-prompt interaction remain
+separate boundaries.
 
 For English Millennium 2200AD.EXE
 (`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`),

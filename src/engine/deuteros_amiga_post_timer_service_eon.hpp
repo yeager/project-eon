@@ -3,7 +3,8 @@
 #include "engine/deuteros_amiga_turn_post_timer_streams_eon.hpp"
 #include "engine/deuteros_amiga_turn_post_timer_ship_status_nested_eon.hpp"
 #include "engine/deuteros_amiga_turn_post_timer_ship_status_return_eon.hpp"
-#include "engine/deuteros_amiga_post_timer_empty_bitmap_graphics_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_empty_bitmap_draw_return_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_disk_identity_eon.hpp"
 
 namespace eon {
 
@@ -11,7 +12,7 @@ namespace eon {
 // Unhandled services retain their exact stopping address.
 [[nodiscard]] inline DeuterosPostTimerEon advance_deuteros_post_timer_services(
     DeuterosPostTimerEon timer, const DeuterosAmigaGraphicsEonCheckpoint* display,
-    NativeRuntimeMemory& memory) {
+    NativeRuntimeMemory& memory, const DeuterosResearchMountedDiskEon* mounted = nullptr) {
     for (unsigned step = 0; step < 9 && timer.accepted
         && (timer.stop_before_address == 0x38d16 || timer.stop_before_address == 0x38e18); ++step) {
         if (timer.stop_before_address == 0x38e18) {
@@ -132,7 +133,19 @@ namespace eon {
                                         if (ui.accepted) {
                                             timer = ui;
                                             const auto draw = draw_deuteros_post_timer_empty_bitmap(ui, memory);
-                                            if (draw.accepted) timer.stop_before_address = draw.stop_before_address;
+                                            if (draw.accepted) {
+                                                timer.stop_before_address = draw.stop_before_address;
+                                                if (display) {
+                                                    const auto image = draw_deuteros_post_timer_empty_bitmap_image(
+                                                        draw, *display, memory);
+                                                    if (image.accepted) {
+                                                        const auto returned = return_deuteros_post_timer_empty_bitmap_draw(
+                                                            image, memory);
+                                                        if (returned.accepted) timer = returned;
+                                                        else timer.stop_before_address = image.stop_before_address;
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                     const auto scan = resume_deuteros_post_ship_timer_scan(timer, memory);
@@ -147,9 +160,15 @@ namespace eon {
                     }
                 }
             }
+            if (timer.stop_before_address == 0x38062 && mounted) {
+                const auto identity = advance_deuteros_post_timer_disk_identity(timer, *mounted, memory);
+                if (identity.accepted) timer.stop_before_address = identity.stop_before_address;
+            }
             return timer;
         }
-        timer = resume_deuteros_post_timer_empty_expiry(expired, memory);
+        const auto resumed = resume_deuteros_post_timer_empty_expiry(expired, memory);
+        if (!resumed.accepted) return expired;
+        timer = resumed;
     }
     return timer;
 }

@@ -274,6 +274,8 @@
 #include "engine/millennium_dos_status_animation_rectangle.hpp"
 #include "engine/millennium_dos_status_animation_controls.hpp"
 #include "engine/millennium_dos_status_animation_tail.hpp"
+#include "engine/millennium_dos_status_animation_table.hpp"
+#include "engine/millennium_dos_status_animation_timer_reset.hpp"
 #include "engine/deuteros_amiga_post_timer_service_eon.hpp"
 #include "engine/millennium_dos_active_status_refresh.hpp"
 #include "engine/millennium_dos_minute_callback_eon.hpp"
@@ -19484,6 +19486,30 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     : prepare_millennium_dos_status_animation_progress(*game, sequence, memory);
                                 if (!step.accepted) { result.error = step.error; return result; }
                                 next = step.checkpoint; stamp(next, position ? S::position_pending : S::progress_pending);
+                            } else if (sequence.status_animation_stage == S::progress_pending) {
+                                auto done = render_millennium_dos_status_animation_number(*game, sequence, memory,
+                                    vga, *driver, segment, sequence.status_animation_saved_increment, true);
+                                if (!done.accepted || !done.memory || !done.vga) {
+                                    result.error = done.error; return result;
+                                }
+                                memory = std::move(*done.memory); vga = std::move(*done.vga);
+                                next = done.checkpoint; stamp(next, S::progress_returned);
+                            } else if (sequence.status_animation_stage == S::progress_returned) {
+                                const auto step = prepare_millennium_dos_status_animation_table(*game, sequence, memory);
+                                if (!step.accepted) { result.error = step.error; return result; }
+                                next = step.checkpoint; stamp(next, S::table_pending);
+                            } else if (sequence.status_animation_stage == S::table_pending) {
+                                const auto done = finish_millennium_dos_status_animation_table(*game, sequence, memory);
+                                if (!done.accepted) { result.error = done.error; return result; }
+                                const auto applied = memory.apply(done.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                next = done.checkpoint; stamp(next, S::table_returned);
+                            } else if (sequence.status_animation_stage == S::table_returned) {
+                                const auto done = finish_millennium_dos_status_animation_timer_reset(*game, sequence, memory);
+                                if (!done.accepted) { result.error = done.error; return result; }
+                                const auto applied = memory.apply(done.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                next = done.checkpoint; stamp(next, S::table_timer_returned);
                             } else if (sequence.status_animation_stage == S::position_pending) {
                                 const auto done = finish_millennium_dos_status_animation_position(
                                     *game, sequence, memory, *driver, segment, vga.checkpoint());
@@ -19726,6 +19752,9 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 && process->post_gx_sequence->next_target == 0xa553
                                 && process->post_gx_sequence->status_update_dispatch)
                             || (process->post_gx_sequence->next_instruction == 0xa367
+                                && !process->post_gx_sequence->next_target
+                                && process->post_gx_sequence->status_update_dispatch)
+                            || (process->post_gx_sequence->next_instruction == 0x7bf9
                                 && !process->post_gx_sequence->next_target
                                 && process->post_gx_sequence->status_update_dispatch))) {
                             if (!native_runtime_memory_ || !active_media_) {
@@ -28734,7 +28763,12 @@ static std::uint32_t finish_deuteros_amiga_training_after_second(
                                                                                     timer.accepted = true;
                                                                                     timer.index = *index;
                                                                                     timer.stop_before_address = post.stop_before_address;
-                                                                                    timer = advance_deuteros_post_timer_services(timer, display, memory);
+                                                                                    const auto mounted = mounted_disk
+                                                                                        ? DeuterosResearchMountedDiskEon::admit(
+                                                                                            mounted_disk->bytes(0, AmigaAdf::standard_size))
+                                                                                        : std::nullopt;
+                                                                                    timer = advance_deuteros_post_timer_services(
+                                                                                        timer, display, memory, mounted ? &*mounted : nullptr);
                                                                                     if (timer.accepted && timer.stop_before_address == 0x38cfe)
                                                                                         post = resume_deuteros_turn_post_timer_suffix(memory);
                                                                                     else if (timer.accepted)

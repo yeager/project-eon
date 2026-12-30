@@ -16,6 +16,7 @@
 #include "deuteros_amiga_research_special_selector_test.hpp"
 #include "deuteros_amiga_research_special_descriptor_test.hpp"
 #include "deuteros_amiga_research_disk_identity_test.hpp"
+#include "deuteros_amiga_post_timer_disk_identity_test.hpp"
 #include "deuteros_amiga_research_descriptor_hit_test.hpp"
 #include "deuteros_amiga_research_descriptor_action_test.hpp"
 #include "deuteros_amiga_research_department_return_test.hpp"
@@ -1053,7 +1054,7 @@ static int test_deuteros_amiga_exec_runtime_impl(const std::filesystem::path& ro
     eon::test::check_deuteros_amiga_time_idle_initial(click_branch);
     eon::test::check_deuteros_turn_secondary_status_scan(click_branch);
     eon::test::check_deuteros_turn_post_status(click_branch);
-    eon::test::check_deuteros_turn_post_final_status(click_branch);
+    eon::test::check_deuteros_turn_post_final_status(click_branch, *dependency->native_graphics_compatibility);
     eon::test::check_deuteros_turn_post_queue_scan(click_branch);
     eon::test::check_deuteros_turn_post_queue_return(click_branch);
     eon::test::check_deuteros_turn_post_queue_status(click_branch);
@@ -4784,6 +4785,10 @@ static int test_deuteros_amiga_research_project_focused(const std::filesystem::p
         const auto data = media.borrow("99909db1e190be02e049084743af44f00e331be6bf2d97b4831ada5fe4c30b4a");
         if (!data) return 77;
         eon::test::check_deuteros_research_disk_identity(memory, *asset, *data);
+        const auto system_disk = eon::DeuterosResearchMountedDiskEon::admit(*asset);
+        const auto data_disk = eon::DeuterosResearchMountedDiskEon::admit(*data);
+        assert(system_disk && data_disk);
+        eon::test::check_deuteros_post_timer_disk_identity(memory, *system_disk, *data_disk);
     }
     if (test == 10) eon::test::check_deuteros_research_special_descriptor(memory, true, true, true);
     else if (test == 9) eon::test::check_deuteros_research_special_descriptor(memory, true, true);

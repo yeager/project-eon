@@ -124,7 +124,8 @@ enum class MillenniumDosStatusAnimationStage : std::uint8_t {
     controls_pending, controls_returned, number_pending, number_returned,
     stream_pending, stream_returned, marker_pending, marker_returned,
     background_pending, background_returned, foreground_pending, foreground_returned,
-    position_pending, position_returned, progress_pending, progress_returned
+    position_pending, position_returned, progress_pending, progress_returned, table_pending, table_returned,
+    table_timer_returned
 };
 
 struct MillenniumDosPostGxSequenceCheckpoint {

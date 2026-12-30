@@ -29,30 +29,33 @@ def main() -> int:
         )
         if (game, platform, language) == ("Millennium 2.2", "DOS", "es"):
             continue
-        command = [
-            *base, "--game", games[game], "--platform", platforms[platform],
-            "--release-language", language, "--release-sha256", release["sha256"],
-            "--presentation", "original",
-        ]
-        with tempfile.TemporaryFile(dir=temporary_root) as output:
-            process = subprocess.Popen(command, env=environment, stdout=output, stderr=output)
-            try:
+        for presentation in ("original", "modern"):
+            command = [
+                *base, "--game", games[game], "--platform", platforms[platform],
+                "--release-language", language, "--release-sha256", release["sha256"],
+                "--presentation", presentation,
+            ]
+            with tempfile.TemporaryFile(dir=temporary_root) as output:
+                process = subprocess.Popen(command, env=environment, stdout=output, stderr=output)
                 try:
-                    status = process.wait(timeout=4)
-                except subprocess.TimeoutExpired:
-                    status = None
-                if status is not None:
-                    output.seek(0)
-                    detail = output.read(4096).decode("utf-8", errors="replace")
-                    raise SystemExit(f"{game} / {platform} exited early ({status}): {detail}")
-            finally:
-                if process.poll() is None:
-                    process.terminate()
                     try:
-                        process.wait(timeout=5)
+                        status = process.wait(timeout=4)
                     except subprocess.TimeoutExpired:
-                        process.kill()
-                        process.wait()
+                        status = None
+                    if status is not None:
+                        output.seek(0)
+                        detail = output.read(4096).decode("utf-8", errors="replace")
+                        raise SystemExit(
+                            f"{game} / {platform} / {presentation} exited early ({status}): {detail}"
+                        )
+                finally:
+                    if process.poll() is None:
+                        process.terminate()
+                        try:
+                            process.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
+                            process.wait()
         checked += 1
     if not checked:
         raise SystemExit("No active verified releases found")

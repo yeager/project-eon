@@ -229,4 +229,24 @@ prepare_millennium_dos_status_animation_progress(std::span<const std::uint8_t> g
     out.accepted = true; out.error.clear(); return out;
 }
 
+// $a438 calls $abe6 after the progress formatter returns. Keep that
+// service pending; its workspace clearing and derived table are separate.
+[[nodiscard]] inline MillenniumDosPostGxSequenceResult
+prepare_millennium_dos_status_animation_table(std::span<const std::uint8_t> game,
+    const MillenniumDosPostGxSequenceCheckpoint& prior, const NativeRuntimeMemory& memory) {
+    MillenniumDosPostGxSequenceResult out;
+    out.error = "Status table requires the owned progress number return";
+    if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
+        || !prior.status_update_dispatch || prior.status_callsite == MillenniumDosStatusCallsite::none
+        || prior.status_animation_stage != MillenniumDosStatusAnimationStage::progress_returned
+        || prior.status_animation_saved_increment < 3 || prior.status_animation_saved_increment > 10
+        || prior.next_instruction != 0xa438 || prior.next_target || prior.remaining || prior.stream_call_depth
+        || game.size() != 54391 || to_hex(sha256(game))
+            != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return out;
+    for (unsigned i = 0; i < 6; ++i)
+        if (memory.read_dos_owned_byte(prior.game_segment, 0xa438U + i) != game[0xa338U + i]) return out;
+    out.checkpoint = prior; out.checkpoint.next_instruction = 0xa43b; out.checkpoint.next_target = 0xabe6;
+    out.accepted = true; out.error.clear(); return out;
+}
+
 } // namespace eon

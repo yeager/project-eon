@@ -10,20 +10,34 @@ namespace eon {
 [[nodiscard]] inline MillenniumDosStatusInlineNumber render_millennium_dos_status_animation_number(
     std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& prior,
     const NativeRuntimeMemory& initial, const MillenniumDosVirtualVgaEonCompatibilityService& initial_vga,
-    std::span<const std::uint8_t> driver, std::uint16_t driver_segment, std::uint16_t saved_increment) {
+    std::span<const std::uint8_t> driver, std::uint16_t driver_segment, std::uint16_t saved_increment,
+    bool progress = false) {
     MillenniumDosStatusInlineNumber out;
     out.error = "Status animation number requires owned $0700 and saved increment";
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
         || !prior.status_update_dispatch || prior.status_callsite == MillenniumDosStatusCallsite::none
-        || prior.next_instruction != 0xa3ef || prior.next_target != 0x0700
+        || prior.next_instruction != (progress ? 0xa438 : 0xa3ef) || prior.next_target != 0x0700
         || prior.remaining || prior.stream_call_depth || saved_increment < 3 || saved_increment > 10
-        || prior.ax != saved_increment || !driver_segment || initial_vga.checkpoint().generation != prior.generation
+        || (progress ? prior.ax > 99 || prior.status_animation_stage != MillenniumDosStatusAnimationStage::progress_pending
+            : prior.ax != saved_increment) || !driver_segment || initial_vga.checkpoint().generation != prior.generation
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return out;
     const auto cs = prior.game_segment;
     for (const auto& [start, count] : {std::pair{0xa3eaU, 9U}, {0x0700U, 0x3cU}, {0x077eU, 0x3fU}})
         for (unsigned i = 0; i < count; ++i)
             if (initial.read_dos_owned_byte(cs, start + i) != game[start - 0x100U + i]) return out;
+    if (progress) {
+        for (unsigned i = 0; i < 0x1a; ++i)
+            if (initial.read_dos_owned_byte(cs, 0xa41eU + i) != game[0xa31eU + i]) return out;
+        const auto l = initial.read_dos_owned_byte(cs, 0xda20), h = initial.read_dos_owned_byte(cs, 0xda21);
+        if (!l || !h) return out;
+        const unsigned record = *l | (static_cast<unsigned>(*h) << 8U);
+        if (record + 0x21U > 0xffffU) return out;
+        const auto vl = initial.read_dos_owned_byte(cs, record + 0x20U);
+        const auto vh = initial.read_dos_owned_byte(cs, record + 0x21U);
+        if (!vl || !vh || prior.ax != std::min<unsigned>(*vl | (static_cast<unsigned>(*vh) << 8U), 99U))
+            return out;
+    }
     const auto flag = initial.read_dos_owned_byte(cs, 0x06db);
     if (!flag || *flag > 2 || initial.read_dos_owned_byte(cs, 0x05c8) != 0) return out;
     auto memory = initial;
@@ -49,11 +63,12 @@ namespace eon {
             {NativeRuntimeAddressSpace::dos_segmented, cs, 0x06db}, MemoryTransferElementWidth::byte,
             NativeRuntimeByteOrder::little_endian, static_cast<std::uint16_t>(f)}}}).accepted;
     };
-    const unsigned tens = saved_increment / 10U;
+    const unsigned value = progress ? prior.ax : saved_increment;
+    const unsigned tens = value / 10U;
     if (tens) {
         if (!set_flag(1) || !glyph(static_cast<std::uint8_t>('0' + tens))) return out;
     } else if (*flag != 2 && !glyph(*flag ? '0' : ' ')) return out;
-    if (!set_flag(0) || !glyph(static_cast<std::uint8_t>('0' + saved_increment % 10U))) return out;
+    if (!set_flag(0) || !glyph(static_cast<std::uint8_t>('0' + value % 10U))) return out;
     out.checkpoint = prior; out.checkpoint.next_target = 0;
     out.memory = std::move(memory); out.vga = std::move(vga);
     out.accepted = true; out.error.clear(); return out;

@@ -74,6 +74,20 @@ inline void test_millennium_dos_status_animation_number_stream(std::span<const s
         && stream.memory->read_dos_owned_byte(cs, 0x5ca) == 0x4e
         && stream.checkpoint.next_instruction == 0xa3f2 && !stream.checkpoint.next_target
         && stream.checkpoint.status_callsite == prior.status_callsite);
+    auto progress_memory = *number.memory;
+    NativeRuntimeEffectBatch progress_state{"status-progress-fixture", true, {{1,
+        {NativeRuntimeAddressSpace::dos_segmented, cs, 0xda20}, W::word,
+        NativeRuntimeByteOrder::little_endian, 0x8000}, {2,
+        {NativeRuntimeAddressSpace::dos_segmented, cs, 0x8020}, W::word,
+        NativeRuntimeByteOrder::little_endian, 123}}};
+    assert(progress_memory.apply(progress_state).accepted);
+    auto progress = prior;
+    progress.next_instruction = 0xa438; progress.next_target = 0x0700; progress.ax = 99;
+    progress.status_animation_stage = MillenniumDosStatusAnimationStage::progress_pending;
+    const auto rendered = render_millennium_dos_status_animation_number(game, progress, progress_memory,
+        *number.vga, driver, ds, 5, true);
+    if (!rendered.accepted) throw std::runtime_error(rendered.error);
+    assert(rendered.memory && !rendered.checkpoint.next_target);
     assert(!render_millennium_dos_status_animation_number(game, prior, memory, vga, driver, ds, 5).accepted);
     assert(!resume_millennium_dos_status_animation_stream(game, bank, driver, memory, vga, ds, prior, {}).accepted);
 }

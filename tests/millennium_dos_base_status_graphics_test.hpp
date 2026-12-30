@@ -25,6 +25,7 @@
 #include "millennium_dos_status_animation_rectangle_test.hpp"
 #include "millennium_dos_status_animation_controls_test.hpp"
 #include "millennium_dos_status_animation_number_stream_test.hpp"
+#include "millennium_dos_status_animation_table_test.hpp"
 #include "millennium_dos_status_animation_sibm_test.hpp"
 #include "millennium_dos_status_animation_tail_test.hpp"
 #include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
@@ -229,6 +230,7 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
         && result.presentation->selected_text[0].text.id == token.id);
     assert(result.memory->read_dos_owned_byte(cs, 0x05cc) == 0);
     assert(result.memory->read_dos_owned_byte(cs, 0x05cd) == 0x50);
+    test_millennium_dos_status_animation_table(game, *result.memory);
     {
         const auto tokens = admit_all_game_text_from_source(Game::millennium, Platform::dos, "2200AD4.BIN", bank);
         test_millennium_dos_status_animation_controls(game, bank, driver, *result.memory, result.vga->checkpoint(), cs, bs, ds);
