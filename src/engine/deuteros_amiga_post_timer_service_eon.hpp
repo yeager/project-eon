@@ -7,6 +7,7 @@
 #include "engine/deuteros_amiga_post_timer_disk_identity_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_vblank_register_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_view_restore_copy_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_restore_tail_copy_eon.hpp"
 
 namespace eon {
 
@@ -179,7 +180,25 @@ namespace eon {
                                 timer.stop_before_address = view.stop_before_address;
                                 if (view.restoration_required) {
                                     const auto copied = restore_deuteros_post_timer_view_copy(view, *mounted, memory);
-                                    if (copied.accepted) timer.stop_before_address = copied.stop_before_address;
+                                    if (copied.accepted) {
+                                        timer.stop_before_address = copied.stop_before_address;
+                                        const auto restored_identity = identify_deuteros_restored_view_disk(
+                                            copied, *mounted, memory);
+                                        if (restored_identity.accepted) {
+                                            timer.stop_before_address = restored_identity.stop_before_address;
+                                            if (restored_identity.matched) {
+                                                const auto restored_registration = register_deuteros_restored_view_vblank(
+                                                    restored_identity, registration->generation, *display, memory);
+                                                if (restored_registration.accepted) {
+                                                    *registration = restored_registration;
+                                                    timer.stop_before_address = restored_registration.stop_before_address;
+                                                    const auto tail = copy_deuteros_restored_view_tail(
+                                                        restored_registration, memory);
+                                                    if (tail.accepted) timer.stop_before_address = tail.stop_before_address;
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

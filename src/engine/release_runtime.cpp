@@ -279,6 +279,7 @@
 #include "engine/millennium_dos_map_status_refresh.hpp"
 #include "engine/millennium_dos_map_refresh_sound.hpp"
 #include "engine/millennium_dos_map_loop_release.hpp"
+#include "engine/millennium_dos_map_loop_cursor.hpp"
 #include "engine/deuteros_amiga_post_timer_service_eon.hpp"
 #include "engine/deuteros_amiga_vblank_ownership_eon.hpp"
 #include "engine/millennium_dos_active_status_refresh.hpp"
@@ -24086,9 +24087,12 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 const auto applied = memory.apply(poll.effects);
                                 if (!applied.accepted) { result.error = applied.error; return result; }
                             }
-                            const auto cursor = draw_millennium_dos_status_cursor(
-                                *game, sequence, memory, vga.checkpoint(),
-                                millennium_dos_mouse_state_);
+                            const auto cursor = sequence.next_instruction == 0x76ec
+                                    && sequence.map_function_nine != sequence.map_function_ten
+                                ? finish_millennium_dos_map_loop_cursor(*game, sequence, memory,
+                                    vga.checkpoint(), millennium_dos_mouse_state_)
+                                : draw_millennium_dos_status_cursor(*game, sequence, memory, vga.checkpoint(),
+                                    millennium_dos_mouse_state_);
                             if (!cursor.accepted) { result.error = cursor.error; result.boundary_reached = true; return result; }
                             if (!cursor.effects.effects.empty() && vga.checkpoint().current_mode == 0x0e) {
                                 const auto ports = vga.execute_ega_status_cursor_ports(*game, active_runtime_generation_);
@@ -24284,6 +24288,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 ? finish_millennium_dos_colony_panel_return(*game, *native_runtime_memory_, sequence)
                                 : energy_return
                                 ? resume_millennium_dos_energy_map(*game, sequence, *native_runtime_memory_)
+                                : sequence.map_function_nine != sequence.map_function_ten
+                                ? finish_millennium_dos_map_loop_return(*game, sequence, *native_runtime_memory_)
                                 : return_millennium_dos_status_action(*game, sequence, *native_runtime_memory_);
                             if ((energy_return || sequence.cx == 0x71ca) && !next.accepted) {
                                 result.error = next.error; return result;

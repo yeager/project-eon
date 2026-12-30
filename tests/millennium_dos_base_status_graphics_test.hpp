@@ -28,6 +28,7 @@
 #include "millennium_dos_map_status_refresh_test.hpp"
 #include "millennium_dos_map_refresh_sound_test.hpp"
 #include "millennium_dos_map_loop_release_test.hpp"
+#include "millennium_dos_map_loop_cursor_test.hpp"
 #include "millennium_dos_status_animation_table_test.hpp"
 #include "millennium_dos_status_animation_sibm_test.hpp"
 #include "millennium_dos_status_animation_tail_test.hpp"
@@ -214,6 +215,7 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
     test_millennium_dos_map_status_refresh(game, memory);
     test_millennium_dos_map_refresh_sound(game, memory);
     test_millennium_dos_map_loop_release(game, memory);
+    test_millennium_dos_map_loop_cursor(game, memory, vga.checkpoint());
     test_millennium_dos_command_queue_list(game, bank, driver, video_driver, sound_driver, vga.checkpoint());
     test_millennium_dos_command_queue_panel(game, driver, video_driver, memory, vga);
     const auto definitions = game_text_definitions();
