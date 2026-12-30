@@ -21285,6 +21285,21 @@ remains outside the owned path. The test supplies explicit field values.
 - 2200AD.EXE [$077e,$07bd), file offset 0x067e, SHA-256 0f64e888ba5e5fdf122af62c9b02cec0f3bda4dbc30898982ab5be763e431182.
 - 2200AD.EXE [$073c,$077e), file offset 0x063c, SHA-256 8acba2044159334a7b91800bc6e37de6cfeaceacbf1fae8cb98c51e9d51c54e5.
 
+### Millennium DOS map function-loop release
+
+At $73d2 a clear $da41 permits the $09fa input poll. A held
+left button loops to $73cc. A released left button reaches $73e3
+and $4111 restores the timer source words before $73e6 returns.
+The map caller resumes at $76e9/$0b76, which waits for both buttons
+to release before the $76ec sound service. The focused test covers
+left-held rejection and right-only release. Keyboard release requires
+an explicit host input receipt.
+
+- English 2200AD.EXE runtime [$73d2,$73e7), file offset 0x72d2.
+- Runtime [$09fa,$0a4b), file offset 0x08fa.
+- Runtime [$4111,$4124), file offset 0x4011.
+- Runtime [$76e9,$76ef), file offset 0x75e9.
+
 ### Millennium DOS map refresh sound and record
 
 Selector four at $bcf4 resolves the selected colony through $bdc1 and
@@ -23854,6 +23869,16 @@ of $202ca is unexecuted at the recovery-only boundary. No full
 original interrupt callback or physical interrupt is claimed.
 The focused media test checks node initialization and generation
 ownership, including simultaneous and stale registrations.
+
+The $3806e call compares the owned display pointer at $12ff4 with
+$8ab00 in $37efa. The matching branch at $37f0a reads $1600 bytes
+from the mounted disk into $256c0, then copies 896 longwords
+($e00 bytes) to $12800. Its next boundary is $37f56, which calls
+$3880a. The other branch returns to $38072. The restoration helper
+uses the explicitly admitted mounted image and checks the caller,
+request code and pointer ownership. Tests compare both complete
+buffers for the system and data disks and reject a detached branch.
+The subsequent signature check and bootstrap handoff remain separate.
 
 For English Millennium 2200AD.EXE
 (`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`),

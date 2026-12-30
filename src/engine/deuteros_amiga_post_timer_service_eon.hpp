@@ -6,6 +6,7 @@
 #include "engine/deuteros_amiga_post_timer_empty_bitmap_draw_return_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_disk_identity_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_vblank_register_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_view_restore_copy_eon.hpp"
 
 namespace eon {
 
@@ -166,12 +167,21 @@ namespace eon {
                 const auto identity = advance_deuteros_post_timer_disk_identity(timer, *mounted, memory);
                 if (identity.accepted) {
                     timer.stop_before_address = identity.stop_before_address;
-                    if (identity.matched && display && registration) {
+                    if (identity.matched && display && registration
+                        && registration->generation == display->generation) {
                         const auto registered = register_deuteros_post_timer_vblank(
-                            identity, display->generation, *display, memory);
+                            identity, registration->generation, *display, memory);
                         if (registered.accepted) {
                             *registration = registered;
                             timer.stop_before_address = registered.stop_before_address;
+                            const auto view = inspect_deuteros_post_timer_view_restore(registered, *display, memory);
+                            if (view.accepted) {
+                                timer.stop_before_address = view.stop_before_address;
+                                if (view.restoration_required) {
+                                    const auto copied = restore_deuteros_post_timer_view_copy(view, *mounted, memory);
+                                    if (copied.accepted) timer.stop_before_address = copied.stop_before_address;
+                                }
+                            }
                         }
                     }
                 }

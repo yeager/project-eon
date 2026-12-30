@@ -39,7 +39,7 @@ struct DeuterosPostTimerVblankRegisterEon {
         {3, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x204b8}, W::longword, NativeRuntimeByteOrder::big_endian, 0x204c0},
         {4, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x204bc}, W::longword, NativeRuntimeByteOrder::big_endian, 0x202ca}}});
     if (!applied.accepted) { out.error = applied.error; return out; }
-    out.generation = generation; out.node = 0x204aa; out.handler = 0x204c0; out.data = 0x202ca;
+    out.generation = generation; out.node = 0x204aa; out.handler = 0x202ca; out.data = 0x204c0;
     out.stop_before_address = 0x3806e;
     out.eon_registered = out.accepted = true;
     return out;

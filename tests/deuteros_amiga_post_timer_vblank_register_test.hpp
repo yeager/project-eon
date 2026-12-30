@@ -47,7 +47,7 @@ inline void check_deuteros_post_timer_vblank_register(const NativeRuntimeMemory&
     const auto result = register_deuteros_post_timer_vblank(identity, 1, graphics, memory);
     if (!result.accepted) throw std::runtime_error(result.error);
     assert(result.eon_registered && !result.original_execution_observed
-        && result.node == 0x204aa && result.handler == 0x204c0 && result.data == 0x202ca
+        && result.node == 0x204aa && result.handler == 0x202ca && result.data == 0x204c0
         && result.stop_before_address == 0x3806e
         && read(memory, 0x204b2, 1) == 2 && read(memory, 0x204b3, 1) == 0xc4
         && read(memory, 0x204b8, 4) == 0x204c0 && read(memory, 0x204bc, 4) == 0x202ca);

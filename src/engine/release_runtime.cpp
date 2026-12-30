@@ -278,6 +278,7 @@
 #include "engine/millennium_dos_status_animation_timer_reset.hpp"
 #include "engine/millennium_dos_map_status_refresh.hpp"
 #include "engine/millennium_dos_map_refresh_sound.hpp"
+#include "engine/millennium_dos_map_loop_release.hpp"
 #include "engine/deuteros_amiga_post_timer_service_eon.hpp"
 #include "engine/deuteros_amiga_vblank_ownership_eon.hpp"
 #include "engine/millennium_dos_active_status_refresh.hpp"
@@ -22091,11 +22092,19 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const bool energy_wait = sequence.next_instruction == 0x76e9
                                 && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x75aa) == 0x4e
                                 && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x75ab) == 0x83;
+                            const bool loop_release = sequence.next_instruction == 0x73d2
+                                && !sequence.next_target
+                                && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xda41) == 0
+                                && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x07f9) == 0
+                                && millennium_dos_mouse_state_ && !(millennium_dos_mouse_state_->buttons & 1U);
                             const bool map_refresh = sequence.next_instruction == 0x73cf
                                 && sequence.next_target == 0xa2a0
                                 && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xdb14) == 0
                                 && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xdb12) == 0;
-                            const auto next = map_refresh
+                            const auto next = loop_release
+                                ? finish_millennium_dos_map_loop_release(*game, sequence, *native_runtime_memory_,
+                                    millennium_dos_mouse_state_, {})
+                                : map_refresh
                                 ? prepare_millennium_dos_map_status_refresh(*game, sequence, *native_runtime_memory_)
                                 : sequence.next_instruction == 0x76e9 && sequence.map_resource_panel
                                     && sequence.resource_phase == 5
@@ -30843,6 +30852,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             const auto caller = make_deuteros_research_training_caller(queue, call);
             DeuterosTrainingTurnTextReceipts text_receipts;
             DeuterosPostTimerVblankRegisterEon registration;
+            registration.generation = active_runtime_generation_;
             const auto stop = finish_deuteros_amiga_training_turn(queue, candidate, &display,
                 selected_deuteros_research_disk(deuteros_amiga_.get(), deuteros_amiga_trackdisk_eon_compatibility_,
                     deuteros_amiga_research_inserted_disk_), &deuteros_amiga_research_disk_prompt_,
@@ -31361,6 +31371,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                         action_memory, 0x20291, 1) == 1;
                     DeuterosAmigaActionButtonEonResult waiting;
                     DeuterosPostTimerVblankRegisterEon registration;
+                    registration.generation = active_runtime_generation_;
                     if (pending_turn) {
                         const auto initial = begin_deuteros_amiga_time_button_initial_call(
                             planar.checkpoint, action_memory);
@@ -36612,6 +36623,7 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
                     result.stop_before_address = status.stop_before_address;
                     bool training_queue_applied = false;
                     DeuterosPostTimerVblankRegisterEon registration;
+                    registration.generation = expected_generation;
                     if (status.period_wrapped && deuteros_amiga_callback_action_wait_eon_) {
                         if (const auto stop = advance_deuteros_amiga_training_turn(*native_runtime_memory_,
                             deuteros_amiga_graphics_eon_compatibility_
