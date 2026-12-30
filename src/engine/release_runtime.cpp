@@ -1106,6 +1106,7 @@ void ReleaseRuntimeCoordinator::reset() {
     native_runtime_memory_.reset();
     millennium_dos_console_enabled_ = false;
     millennium_dos_mouse_state_.reset();
+    millennium_dos_pointer_.reset();
     millennium_dos_file_error_input_released_ = false;
     millennium_dos_file_error_input_completed_ = false;
     millennium_dos_console_bytes_.clear();
@@ -24091,6 +24092,9 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     && sequence.map_function_nine != sequence.map_function_ten
                                 ? finish_millennium_dos_map_loop_cursor(*game, sequence, memory,
                                     vga.checkpoint(), millennium_dos_mouse_state_)
+                                : sequence.next_instruction == 0xd40c
+                                ? finish_millennium_dos_function_key_cursor(*game, sequence, memory, vga.checkpoint(),
+                                    millennium_dos_mouse_state_)
                                 : draw_millennium_dos_status_cursor(*game, sequence, memory, vga.checkpoint(),
                                     millennium_dos_mouse_state_);
                             if (!cursor.accepted) { result.error = cursor.error; result.boundary_reached = true; return result; }
@@ -24106,6 +24110,20 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 millennium_dos_native_process_->commit_eon_post_gx_sequence(cursor.checkpoint);
                                 *native_runtime_memory_ = std::move(memory);
                                 *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
+                                if (sequence.next_instruction == 0xd40c && sequence.next_target == 0x76f0) {
+                                    // $7717 calls $0ae3, which issues INT 33h function 4.
+                                    // Retain its logical position until the physical pointer moves.
+                                    const auto xlo = native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x07de);
+                                    const auto xhi = native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x07df);
+                                    const auto ylo = native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x07e0);
+                                    const auto yhi = native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x07e1);
+                                    if (xlo && xhi && ylo && yhi) {
+                                        millennium_dos_pointer_.set_position(
+                                            static_cast<std::uint16_t>(*xlo | (static_cast<unsigned>(*xhi) << 8U)),
+                                            static_cast<std::uint16_t>(*ylo | (static_cast<unsigned>(*yhi) << 8U)));
+                                        millennium_dos_mouse_state_ = millennium_dos_pointer_.current();
+                                    }
+                                }
                             } catch (const std::exception& exception) { result.error = exception.what(); return result; }
                             result.boundary_reached = true;
                             return result;

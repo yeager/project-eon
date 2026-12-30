@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/millennium_dos_post_gx_mcga_caller_return_eon.hpp"
+#include "engine/millennium_dos_logical_pointer.hpp"
 #include "engine/millennium_dos_eon_slot_store.hpp"
 #include "engine/millennium_dos_f4_label_presentation.hpp"
 #include "engine/millennium_dos_home_order_text.hpp"
@@ -1712,7 +1713,7 @@ public:
     [[nodiscard]] MillenniumDosGameKeyboardEonResult observe_millennium_dos_game_sdl_scan_code(
         std::uint8_t set1_scan_code, bool key_down);
     void set_millennium_dos_mouse_state(std::optional<MillenniumDosMouseState> state) {
-        millennium_dos_mouse_state_ = state;
+        millennium_dos_mouse_state_ = millennium_dos_pointer_.sample(state);
     }
     [[nodiscard]] MillenniumDosSoundDriverLoadObservationResult observe_millennium_dos_sound_driver_load(MillenniumDosSoundDriverLoadObservation);
     [[nodiscard]] std::optional<MillenniumDosSoundDriverLoadCheckpoint> millennium_dos_sound_driver_load_checkpoint() const;
@@ -2560,6 +2561,7 @@ private:
     // BIOS keyboard bytes delivered to the DOS console after the game loop starts.
     bool millennium_dos_console_enabled_ = false;
     std::optional<MillenniumDosMouseState> millennium_dos_mouse_state_;
+    MillenniumDosLogicalPointer millennium_dos_pointer_;
     bool millennium_dos_file_error_input_released_ = false;
     bool millennium_dos_file_error_input_completed_ = false;
     MillenniumDosEonSlotStore millennium_dos_eon_slots_;

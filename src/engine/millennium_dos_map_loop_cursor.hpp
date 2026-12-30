@@ -6,6 +6,27 @@
 
 namespace eon {
 
+// $d409 calls $76f0 using the eight-byte rectangle selected by the
+// console scan code. $d40c returns to the main input loop after INT 33h/4.
+[[nodiscard]] inline MillenniumDosCursorResult
+finish_millennium_dos_function_key_cursor(std::span<const std::uint8_t> game,
+    const MillenniumDosPostGxSequenceCheckpoint& prior, const NativeRuntimeMemory& memory,
+    const MillenniumDosVirtualVgaEonCheckpoint& vga, std::optional<MillenniumDosMouseState> mouse) {
+    MillenniumDosCursorResult out;
+    out.error = "Function-key cursor requires the owned console dispatch and rectangle";
+    if (prior.next_instruction != 0xd40c || prior.next_target != 0x76f0
+        || prior.ax < 0x3b || prior.ax > 0x44 || prior.si != 0x2fbfU + (prior.ax - 0x3bU) * 8U
+        || memory.read_dos_owned_byte(prior.game_segment, 0xda3a) != 0
+        || game.size() != 54391) return out;
+    for (unsigned i = 0; i < 2; ++i)
+        if (memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(0xd40cU + i))
+            != game[0xd30cU + i]) return out;
+    for (unsigned i = 0; i < 8; ++i)
+        if (memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(prior.si + i))
+            != game[prior.si - 0x100U + i]) return out;
+    return draw_millennium_dos_status_cursor(game, prior, memory, vga, mouse);
+}
+
 // $76ec calls $0bdf. The existing cursor service owns the saved pixels,
 // mode-specific rendering and $07d8 visibility state. Its RET reaches
 // $76ef, whose caller is resolved separately by return_status_action.

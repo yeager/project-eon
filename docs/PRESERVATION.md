@@ -21300,6 +21300,22 @@ mouse input and a detached cursor call.
 - Runtime [$0bdf,$0c4e), file offset 0x0adf, with mode-specific cursor branches following.
 - Runtime [$d3d5,$d3db), file offset 0xd2d5.
 
+### Millennium DOS function-key pointer positioning
+
+At $d3ff the console dispatcher selects an eight-byte rectangle at
+$2fbf + 8 × (AL − $3b). The $d409 call enters $76f0, which computes
+the rectangle centre, calls $0bd7, and calls $0ae3 at $7717. That
+routine stores the logical position and issues INT 33h function 4.
+The Eon host retains the resulting position until physical pointer
+motion, while continuing to accept host button levels. The cursor
+service renders the move before returning to $d3d2. The focused test
+checks position retention, motion release and detached table selection.
+Physical pointer warping and full keyboard-mode behavior remain unverified.
+
+- English 2200AD.EXE runtime [$d3ff,$d40e), file offset 0xd2ff.
+- Runtime [$76f0,$771d), file offset 0x75f0.
+- Runtime [$0ae3,$0afd), file offset 0x09e3.
+
 ### Millennium DOS map function-loop release
 
 At $73d2 a clear $da41 permits the $09fa input poll. A held
@@ -23899,12 +23915,14 @@ $204aa node again, then $37f62 copies $9392 current owned bytes
 from $13006 to $66000. The copy stops at $37f7a before the
 $37f9a disk/view service. Focused tests cover both signatures,
 the separate registration return and the complete copy, including
-a changed source byte. The $37f7a call enters $37f9a and prepares
-the first $600-byte read from disk offset $2c00 to $12800 through
-$208c0. The admitted mounted image supplies these bytes under Eon's
-read policy. The path stops at $37fd8 before WaitIO; the following
-CloseDevice and request comparison remain separate boundaries.
-Tests check both disks, the request fields and the entire first block.
+a changed source byte. The $37f7a call enters $37f9a and reads
+$600 bytes from disk offset $2c00 through $208c0/$20902 into
+$256c0, then copies the block to $12800. The admitted mounted image
+supplies the bytes under Eon's read policy. The separate $37fb2
+service prepares input.device command 10 on $1eefa using descriptor
+$1ef48 and stops before SendIO at $37fca. The subsequent CloseDevice,
+RemPort and pointer comparison remain separate boundaries.
+Tests check both disks, the complete block and the input request fields.
 The bootstrap handoff remains separate.
 
 For English Millennium 2200AD.EXE
