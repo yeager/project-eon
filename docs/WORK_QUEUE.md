@@ -8,6 +8,8 @@ only $73cc, suspending delivery while the native loop advanced. The
 interrupt planner still checks owned instruction bytes and callback state.
 Verify sustained time progression and subsequent Research reentry with
 the live host clock. Original interrupt cadence remains unmeasured.
+The repeated MCGA Research test also drives the subsequent Time action
+with the SDL host-clock policy and simulated frame timestamps.
 
 The live Millennium Research test selects a project, advances time through
 F9 and returns through the map to Research. Keep explicit host interrupt

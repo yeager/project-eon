@@ -13,6 +13,8 @@
 #include "millennium_dos_calendar_display_prefix_test.hpp"
 #include "millennium_dos_calendar_display_return_test.hpp"
 #include "millennium_dos_calendar_display_resume_test.hpp"
+#include "millennium_dos_status_animation_step_test.hpp"
+#include "millennium_dos_active_status_dispatch_test.hpp"
 #include "millennium_dos_calendar_chain_test.hpp"
 #include "millennium_dos_hour_callback_test.hpp"
 #include "millennium_dos_minute_callback_test.hpp"
@@ -378,6 +380,8 @@ int test_millennium_dos_post_gx_ega_return_real_media(const std::filesystem::pat
     test_millennium_dos_calendar_display_prefix(*game);
     test_millennium_dos_calendar_display_return(*game);
     test_millennium_dos_calendar_display_resume(*game);
+    test_millennium_dos_status_animation_step(*game);
+    test_millennium_dos_active_status_dispatch(*game);
     test_millennium_dos_calendar_chain(*game);
     test_millennium_dos_hour_callback(*game);
     test_millennium_dos_resource_status(*game);

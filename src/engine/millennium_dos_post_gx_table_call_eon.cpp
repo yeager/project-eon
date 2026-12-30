@@ -3425,7 +3425,9 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
                 && sequence.next_target == 0x7bcb)
             || (sequence.next_instruction == 0x7be2 && !sequence.next_target && sequence.status_update_dispatch)
             || (sequence.next_instruction == 0x7bf6 && sequence.next_target == 0xa337
-                && sequence.status_update_dispatch && !sequence.calendar_display_active))
+                && sequence.status_update_dispatch && !sequence.calendar_display_active)
+            || (sequence.next_instruction == 0xa344 && sequence.next_target == 0xa553
+                && sequence.status_update_dispatch))
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return result;
     const auto byte = [&](std::uint16_t offset) {
@@ -3437,6 +3439,40 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
         if (!lo || !hi) return std::nullopt;
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     };
+    if (sequence.next_instruction == 0xa344) {
+        result.error = "Active status reset requires owned zero-duration state";
+        for (const auto& [start, size] : {std::pair{0xa341U, 0x1fU}, {0xa553U, 0x47U}})
+            for (unsigned i = 0; i < size; ++i)
+                if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i])
+                    return result;
+        const auto index = word(0xda31);
+        const auto date_low = byte(0xda16), date_high = byte(0xda17);
+        if (word(0xa19e) != 0 || !byte(0xa1a0).value_or(0) || byte(0xda30) != 1
+            || !index || *index > 1 || !date_low || !date_high) return result;
+        const auto record = word(static_cast<std::uint16_t>(0x27c4U + *index * 2U));
+        if (!record || !*record || *record > 0xff50U) return result;
+        result.effects = {"millennium-active-status-record-reset-" + std::to_string(sequence.generation)
+            + "-" + std::to_string(memory.revision()), true, {}};
+        const auto put = [&](unsigned at, MemoryTransferElementWidth width, std::uint16_t value) {
+            result.effects.effects.push_back({result.effects.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::dos_segmented, sequence.game_segment, at},
+                width, NativeRuntimeByteOrder::little_endian, value});
+        };
+        using W = MemoryTransferElementWidth;
+        // $a553 clears duration and active flag, then updates the selected
+        // record's date and counters. No sound calls occur for zero duration.
+        put(0xa19e, W::word, 0); put(0xa1a0, W::byte, 0);
+        put(*record + 0x1aU, W::byte, 3);
+        put(*record + 0xa8U, W::byte, *date_low); put(*record + 0xa9U, W::byte, *date_high);
+        for (unsigned i = 0; i < 3; ++i) put(*record + 0xaaU + 2U * i, W::word, 0);
+        result.checkpoint = sequence;
+        // $a347 sees the busy flag and requests cursor hide at $a34f.
+        result.checkpoint.next_instruction = 0xa352;
+        result.checkpoint.next_target = 0x0bd7;
+        result.accepted = true;
+        result.error.clear();
+        return result;
+    }
     result.error = "Status update requires matching owned code";
     for (const auto& [start, size] : {std::pair{0xd3d8U, 6U}, {0x7bcbU, 0x2fU},
         {0xa337U, 0x0aU}, {0xa370U, 7U}, {0xa386U, 9U}})
@@ -3507,6 +3543,41 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
         ? (sequence.status_update_selector_one ? pending_selector == 1
             : pending_selector == 2 || pending_selector == 3)
         : pending_selector == 0;
+    // The active $a337 branch first resets the timer through $4111,
+    // then calls $a553. Its sound service and subsequent drawing are
+    // separate boundaries. Never skip them to enter the animation step.
+    const auto active = byte(0xa1a0);
+    if (expected_selector && pending_clock && active && *active && byte(0xda30) != 0) {
+        result.error = "Active status update requires owned timer reset";
+        if (*pending_clock || byte(0xda30) != 1) return result;
+        for (const auto& [start, size] : {std::pair{0xa341U, 0x1fU}, {0x4111U, 0x13U},
+                 {0x4193U, 0x17U}, {0xa553U, 0x47U}})
+            for (unsigned i = 0; i < size; ++i)
+                if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i])
+                    return result;
+        const auto tick = word(0x40f5), first = word(0x40d9), second = word(0x40db);
+        const auto duration = word(0xa19e);
+        if (!tick || !first || !second || !duration) return result;
+        result.effects = {"millennium-active-status-reset-" + std::to_string(sequence.generation)
+            + "-" + std::to_string(memory.revision()), true, {}};
+        const auto put = [&](unsigned at, MemoryTransferElementWidth width, std::uint16_t value) {
+            result.effects.effects.push_back({result.effects.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::dos_segmented, sequence.game_segment, at},
+                width, NativeRuntimeByteOrder::little_endian, value});
+        };
+        using W = MemoryTransferElementWidth;
+        put(0xda1d, W::byte, 0); put(0xda03, W::byte, 0);
+        put(0x4037, W::byte, 0); put(0x40fb, W::byte, 0);
+        put(0x40ef, W::word, *tick); put(0x40f1, W::word, *first); put(0x40f3, W::word, *second);
+        result.checkpoint = sequence;
+        result.checkpoint.next_instruction = 0xa344;
+        result.checkpoint.next_target = 0xa553;
+        result.checkpoint.status_update_dispatch = true;
+        result.checkpoint.status_update_selector_one = false;
+        result.accepted = true;
+        result.error.clear();
+        return result;
+    }
     result.error = "Status update requires matching selector and inactive flags";
     if (!expected_selector
         || !pending_clock || byte(0xa1a0) != 0 || byte(0xda30) != 0)
@@ -4030,8 +4101,10 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
     // Its caller is distinct from the map's $76dc cursor invocation.
     const bool panel_hide = sequence.map_research_panel && sequence.next_instruction == 0x76dc
         && sequence.next_target == 0x0bd7 && sequence.cx == 0x7fb0;
+    const bool active_status_hide = sequence.status_update_dispatch && sequence.next_instruction == 0xa352
+        && sequence.next_target == 0x0bd7;
     const bool hide = (sequence.next_instruction == 0x76dc && sequence.next_target == 0x0bd7) || target_hide
-        || f4_hide || f4_select_hide || research_hide;
+        || f4_hide || f4_select_hide || research_hide || active_status_hide;
     const bool analysis_show = sequence.map_analysis_panel && sequence.analysis_phase == 9
         && sequence.next_instruction == 0x7f72 && sequence.next_target == 0x0bdf;
     const bool energy_show = sequence.map_energy_panel && sequence.energy_phase == 9
@@ -4175,17 +4248,17 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
         }
     }
     if (hide) {
-        for (const auto& [start, size] : {std::pair{panel_hide ? 0x7fcdU : target_hide ? 0xb075U : f4_select_hide ? 0x4d36U : (f4_hide || research_hide) ? 0x9ebcU : 0x76cfU,
-                 panel_hide ? 0x0cU : target_hide ? 3U : f4_select_hide ? 5U : (f4_hide || research_hide) ? 0x12U : 0x20U}, {0x0bd7U, 8U}})
+        for (const auto& [start, size] : {std::pair{active_status_hide ? 0xa34fU : panel_hide ? 0x7fcdU : target_hide ? 0xb075U : f4_select_hide ? 0x4d36U : (f4_hide || research_hide) ? 0x9ebcU : 0x76cfU,
+                 active_status_hide ? 0x19U : panel_hide ? 0x0cU : target_hide ? 3U : f4_select_hide ? 5U : (f4_hide || research_hide) ? 0x12U : 0x20U}, {0x0bd7U, 8U}})
             for (unsigned i = 0; i < size; ++i)
                 if (byte(start + i) != game[start - 0x100U + i]) return result;
         const auto visible = byte(0x07d8);
-        if (!visible || *visible > 1 || !sequence.cx) return result;
+        if (!visible || *visible > 1 || (!sequence.cx && !active_status_hide)) return result;
         if (!*visible) {
             // $0bde returns immediately when the cursor is already hidden.
             result.checkpoint = sequence;
-            result.checkpoint.next_instruction = target_hide ? 0x9ec2 : f4_select_hide ? 0x4d3a : (f4_hide || research_hide) ? 0x9ec2 : 0x76e5;
-            result.checkpoint.next_target = target_hide ? 0x0b0c : f4_select_hide ? 0x0bd7 : (f4_hide || research_hide) ? 0x0b0c : 0xd104;
+            result.checkpoint.next_instruction = active_status_hide ? 0xa355 : target_hide ? 0x9ec2 : f4_select_hide ? 0x4d3a : (f4_hide || research_hide) ? 0x9ec2 : 0x76e5;
+            result.checkpoint.next_target = active_status_hide ? 0x0b0c : target_hide ? 0x0b0c : f4_select_hide ? 0x0bd7 : (f4_hide || research_hide) ? 0x0b0c : 0xd104;
             result.accepted = true;
             result.error.clear();
             return result;
@@ -4210,8 +4283,8 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
                 }
             store(cs, 0x07d8, 0);
             result.checkpoint = sequence;
-            result.checkpoint.next_instruction = (target_hide || research_hide) ? 0x9ec2 : 0x76e5;
-            result.checkpoint.next_target = (target_hide || research_hide) ? 0x0b0c : 0xd104;
+            result.checkpoint.next_instruction = active_status_hide ? 0xa355 : (target_hide || research_hide) ? 0x9ec2 : 0x76e5;
+            result.checkpoint.next_target = active_status_hide ? 0x0b0c : (target_hide || research_hide) ? 0x0b0c : 0xd104;
             result.accepted = true; result.error.clear();
             return result;
         }
@@ -4232,8 +4305,8 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
             {NativeRuntimeAddressSpace::dos_segmented, cs, 0x07d8},
             MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 0});
         result.checkpoint = sequence;
-        result.checkpoint.next_instruction = target_hide ? 0x9ec2 : f4_select_hide ? 0x4d3a : (f4_hide || research_hide) ? 0x9ec2 : 0x76e5;
-        result.checkpoint.next_target = target_hide ? 0x0b0c : f4_select_hide ? 0x0bd7 : (f4_hide || research_hide) ? 0x0b0c : 0xd104;
+        result.checkpoint.next_instruction = active_status_hide ? 0xa355 : target_hide ? 0x9ec2 : f4_select_hide ? 0x4d3a : (f4_hide || research_hide) ? 0x9ec2 : 0x76e5;
+        result.checkpoint.next_target = active_status_hide ? 0x0b0c : target_hide ? 0x0b0c : f4_select_hide ? 0x0bd7 : (f4_hide || research_hide) ? 0x0b0c : 0xd104;
         result.accepted = true;
         result.error.clear();
         return result;
@@ -4457,13 +4530,15 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_mouse_bounds(
     result.error = "Mouse bounds require owned caller and driver wrapper code";
     if (!sequence.generation || !sequence.game_segment || !sequence.eon_owned
         || sequence.original_execution_observed
-        || (sequence.next_instruction != 0xd3c9 && sequence.next_instruction != 0x777f
+        || (sequence.next_instruction != 0xa355 && sequence.next_instruction != 0xd3c9 && sequence.next_instruction != 0x777f
             && sequence.next_instruction != 0x7f88)
         || sequence.next_target != 0x0b0c || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return result;
     const bool panel = sequence.next_instruction == 0x777f;
     const bool right = sequence.next_instruction == 0x7f88;
-    for (const auto& [start, size] : {std::pair{right ? 0x7f88U : panel ? 0x777fU : 0xd3c9U, 3U}, {0x0b0cU, 0x2fU}})
+    const bool active = sequence.status_update_dispatch && sequence.next_instruction == 0xa355;
+    if (sequence.next_instruction == 0xa355 && !active) return result;
+    for (const auto& [start, size] : {std::pair{active ? 0xa352U : right ? 0x7f88U : panel ? 0x777fU : 0xd3c9U, 3U}, {0x0b0cU, 0x2fU}})
         for (unsigned i = 0; i < size; ++i)
             if (memory.read_dos_owned_byte(sequence.game_segment, static_cast<std::uint16_t>(start + i))
                 != game[start - 0x100U + i]) return result;
@@ -4477,8 +4552,8 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_mouse_bounds(
             {NativeRuntimeAddressSpace::dos_segmented, sequence.game_segment, offset},
             MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, value});
     result.checkpoint = sequence;
-    result.checkpoint.next_instruction = right ? 0x7f8b : panel ? 0x7782 : 0xd3cc;
-    result.checkpoint.next_target = right ? 0 : panel ? 0x09fa : 0x0ea4;
+    result.checkpoint.next_instruction = active ? 0xa358 : right ? 0x7f8b : panel ? 0x7782 : 0xd3cc;
+    result.checkpoint.next_target = active ? 0xacfe : right ? 0 : panel ? 0x09fa : 0x0ea4;
     result.accepted = true;
     result.error.clear();
     return result;

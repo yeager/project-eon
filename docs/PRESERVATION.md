@@ -1,5 +1,16 @@
 # Project Eon preservation record
 
+### Millennium DOS active status continuation
+
+The English 2200AD.EXE identified by SHA-256
+`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`
+has an active status branch at $a337. The $a344 call to $a553 resets
+the selected record for the admitted zero-duration case. The $a34f
+cursor hide and $a355 mouse bounds precede the $a358 call to $acfe.
+The native path follows the hidden-marker return to $a35b/$a248.
+Visible markers, nonzero duration and the subsequent status rendering
+remain separate boundaries. The focused tests use controlled owned state.
+
 ### Millennium DOS calendar return and status counter
 
 In English 2200AD.EXE (SHA-256
@@ -23677,3 +23688,21 @@ INT 1Ch frame at these checkpoints while retaining the interrupted caller.
 The planner checks the owned loop bytes and timer/vector state. This is
 host scheduling compatibility and does not establish original interrupt
 cadence or execution of the original program.
+
+The Amiga Deuteros post-status timer scan at $38cc8 reads nine words at
+$1c282, with the selected index at $1c38f skipped after index zero.
+The source span $38cc8..$38cff has SHA-256
+`cda7318322898951e093f5ddc5a5dd93872157fe88765a04839fdfef3e8bb50a`
+and $38d00..$38d15 has SHA-256
+`9b99773b5617214592b4cc79145c50036ab067928ea9a5fcb21e48bb15f42ad8`.
+The helper stops at $38d16 for expiry and $38e18 for signed timers.
+The no-ship expiry branch clears the timer and returns at $38e16;
+the saved index is restored before the scan continues. The signed branch
+decrements the low byte and stops before its display service. Ship expiry,
+the final low-byte expiry branch, and the numeric display remain explicit
+boundaries. The $38d16..$38e17 span hashes to
+`5fd04ccd36a372065298f03f0ad04d70a4c76efbfa3f90c737dbca874338ff45`
+and $38e18..$38e47 to
+`c4cd1dfc5ceb13e54e025d5c67538f4cca9ea58b5aad62c5eb90d29be20e3860`.
+These checks use controlled owned state and do not establish live execution
+of the expiry or display paths.

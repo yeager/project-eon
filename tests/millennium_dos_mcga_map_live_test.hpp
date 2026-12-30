@@ -2,6 +2,7 @@
 #pragma once
 
 #include "engine/release_runtime.hpp"
+#include "engine/standard_pc_int1c_delivery_clock.hpp"
 #include "i18n.hpp"
 #include "platform/game_data.hpp"
 
@@ -2365,6 +2366,11 @@ static void check_millennium_dos_mcga_map_live(
                     bool timed_status=false;
                     std::uint64_t time_ticks=0;
                     unsigned last_ip=0, last_target=0;
+                    // Exercise the same bounded host clock used by SDL while
+                    // the native caller advances through the Time action.
+                    StandardPcInt1cDeliveryClock host_clock;
+                    host_clock.advance(0, generation, false, [](auto, auto) { return false; });
+                    const auto previous_delivery=delivery;
                     for(unsigned i=0;i<8192 && !returned_to_input;++i) {
                         drive();
                         const auto c=runtime.millennium_dos_native_process_checkpoint();
@@ -2375,15 +2381,23 @@ static void check_millennium_dos_mcga_map_live(
                             && ((q.next_instruction==0x73cc && q.next_target==0x7bcb)
                                 || (q.next_instruction==0x73cf && q.next_target==0xa2a0)
                                 || (q.next_instruction==0x73d2 && q.next_target==0));
-                        if(time_wait) {
-                            const auto driver=runtime.millennium_dos_int1c_driver_state();
-                            if(!driver || !driver->bios_initialized || !driver->delivery_ready)
-                                throw std::runtime_error("Post-Research Time host clock is suspended");
-                            entered=true;
-                            const auto tick=runtime.deliver_millennium_dos_int1c(generation,++delivery);
-                            if(!tick.accepted) throw std::runtime_error(tick.error);
-                            ++time_ticks;
-                            if(click.buttons) { click.buttons=0; runtime.set_millennium_dos_mouse_state(click); }
+                        const auto driver=runtime.millennium_dos_int1c_driver_state();
+                        const bool ready=driver && driver->bios_initialized && driver->delivery_ready;
+                        if(time_wait && !ready)
+                            throw std::runtime_error("Post-Research Time host clock is suspended");
+                        host_clock.advance((static_cast<std::uint64_t>(i)+1U)*55'000'000U,
+                            generation, ready, [&](auto current_generation, auto sequence) {
+                                const auto tick=runtime.deliver_millennium_dos_int1c(
+                                    current_generation, previous_delivery+sequence);
+                                if(!tick.accepted) throw std::runtime_error(tick.error);
+                                delivery=previous_delivery+sequence;
+                                if(time_wait) { entered=true; ++time_ticks; }
+                                return true;
+                            });
+                        // The clock's sequence is relative to this test phase.
+                        // Keep the offset fixed for the next frame.
+                        if(time_ticks && click.buttons) {
+                            click.buttons=0; runtime.set_millennium_dos_mouse_state(click);
                         }
                         status |= entered && (q.next_instruction==0x7be1 || q.next_instruction==0x7be2
                             || q.next_instruction==0x7b75 || q.next_instruction==0x88a5

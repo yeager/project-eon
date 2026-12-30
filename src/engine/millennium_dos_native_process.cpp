@@ -4786,6 +4786,15 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 && post_gx_sequence_->status_action_video && post_gx_sequence_->cx == 0x7f75
                 && checkpoint.next_instruction == 0x7f85 && checkpoint.next_target == 0x0bd7
                 && checkpoint.ax == 0 && !checkpoint.status_action_video)
+            || (post_gx_sequence_->status_update_dispatch
+                && ((post_gx_sequence_->next_instruction == 0xa352 && post_gx_sequence_->next_target == 0x0bd7
+                        && checkpoint.next_instruction == 0xa355 && checkpoint.next_target == 0x0b0c)
+                    || (post_gx_sequence_->next_instruction == 0xa355 && post_gx_sequence_->next_target == 0x0b0c
+                        && checkpoint.next_instruction == 0xa358 && checkpoint.next_target == 0xacfe)
+                    || (post_gx_sequence_->next_instruction == 0xa358 && post_gx_sequence_->next_target == 0xacfe
+                        && checkpoint.next_instruction == 0xa35b && checkpoint.next_target == 0xa248)
+                    || (post_gx_sequence_->next_instruction == 0xa344 && post_gx_sequence_->next_target == 0xa553
+                        && checkpoint.next_instruction == 0xa352 && checkpoint.next_target == 0x0bd7)))
             || (post_gx_sequence_->next_instruction == 0x7f85 && post_gx_sequence_->next_target == 0x0bd7
                 && checkpoint.next_instruction == 0x7f88 && checkpoint.next_target == 0x0b0c)
             || (post_gx_sequence_->next_instruction == 0x7f88 && post_gx_sequence_->next_target == 0x0b0c
@@ -5014,6 +5023,18 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
         return;
     }
     if (state_ == MillenniumDosNativeProcessState::startup_post_gx_sequence_prepared) {
+        if (post_gx_sequence_ && checkpoint.generation == post_gx_sequence_->generation
+            && checkpoint.game_segment == post_gx_sequence_->game_segment
+            && checkpoint.eon_owned && !checkpoint.original_execution_observed
+            && checkpoint.status_update_dispatch && checkpoint.next_instruction == 0xa344
+            && checkpoint.next_target == 0xa553
+            && ((post_gx_sequence_->next_instruction == 0xd3d8 && post_gx_sequence_->next_target == 0x7bcb)
+                || (post_gx_sequence_->next_instruction == 0x73cc && post_gx_sequence_->next_target == 0x7bcb
+                    && post_gx_sequence_->map_function_nine != post_gx_sequence_->map_function_ten)
+                || (post_gx_sequence_->next_instruction == 0x7be2 && post_gx_sequence_->status_update_dispatch))) {
+            post_gx_sequence_ = checkpoint;
+            return;
+        }
         if (post_gx_sequence_ && checkpoint.generation == post_gx_sequence_->generation
             && checkpoint.game_segment == post_gx_sequence_->game_segment
             && checkpoint.eon_owned && !checkpoint.original_execution_observed
