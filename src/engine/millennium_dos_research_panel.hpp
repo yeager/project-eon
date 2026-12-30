@@ -135,7 +135,7 @@ struct MillenniumDosResearchPanelCall {
     const bool panel_table = byte(0x75a8) == 2 && byte(0x75a6) == 0x2f && byte(0x75a7) == 0x31;
     if ((!map_table && !panel_table)
         || byte(0x75a9) != 0xa6 || byte(0x75aa) != 0xb0 || byte(0x75ab) != 0x7f
-        || byte(0xda13) != 0 || byte(0xda1e) != 0 || byte(0x07d8) != 0) return out;
+        || byte(0xda1e) != 0 || byte(0x07d8) != 0) return out;
     out.accepted = true; out.target = 0x5b1f; out.argument = 0x6e; out.return_instruction = 0x7fb6;
     return out;
 }

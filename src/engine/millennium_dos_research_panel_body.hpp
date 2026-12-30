@@ -36,7 +36,11 @@ struct MillenniumDosResearchPanelBodyCall {
             if (byte(start + i) != game[start - 0x100U + i]) return out;
     const auto project = word(0x1302);
     const unsigned record = project && *project ? 0x281bU + *project : 0;
-    const bool active_progress = project && *project && byte(record + 6U) == 10 && byte(0x1306) == 10;
+    const auto progress = byte(0x1306);
+    // $802a skips the debit for any nonzero slot progress. $8056
+    // tests only zero, and $80c8 compares the byte with 100.
+    const bool active_progress = project && *project && progress && *progress
+        && byte(record + 6U) == progress;
     const bool active_return = instruction == 0x801f || instruction == 0x809a || instruction == 0x80b1 || instruction == 0x80b5
         || instruction == 0x80bb || instruction == 0x80c1 || instruction == 0x8107
         || instruction == 0x810b || instruction == 0x8118 || instruction == 0x811f
@@ -84,7 +88,7 @@ struct MillenniumDosResearchPanelBodyCall {
             call(0x05e9, 0x7c12, 0x80b1);
     } else if (shortage == 0 && *project && byte(record)
             && (*byte(record) == 0 || *byte(record) == 1 || *byte(record) == 3 || *byte(record) == 5)
-            && byte(record + 6U) == 10 && byte(0x1306) == 10) {
+        && active_progress) {
             // $807f enters $7f9b, whose first call is $0666/012c.
             call(0x0666, 0x12c, 0x7fa1);
         } else return {};

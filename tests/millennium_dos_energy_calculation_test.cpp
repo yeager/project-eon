@@ -1,4 +1,5 @@
 #include "engine/millennium_dos_energy_calculation.hpp"
+#include "engine/millennium_dos_energy_source_calculation.hpp"
 
 #include <cassert>
 
@@ -57,4 +58,20 @@ void test_millennium_dos_energy_calculation(std::span<const std::uint8_t> game) 
     put(0x12e5, 1);
     assert(memory.apply(setup).accepted);
     assert(!plan_millennium_dos_energy_calculation(game, memory, cs, 0x863c).accepted);
+    {
+        const auto lookup = static_cast<std::uint16_t>(game[0x7afeU] | (game[0x7affU] << 8U));
+        setup = {"test-energy-indexed-source", true, {}};
+        word(0x7bfe, lookup); word(0x12e2, 0x180); put(0x12f7, 0); put(0x1306, 0);
+        word(0x1308, 5); word(0x1300, 0);
+        assert(memory.apply(setup).accepted);
+        const auto indexed = plan_millennium_dos_energy_source_calculation(game, memory, cs, 0x863c);
+        assert(indexed.accepted && indexed.writes.size() == 3);
+        const auto output = static_cast<std::uint16_t>((static_cast<std::uint32_t>(lookup) * 0x180U) >> 8U);
+        assert(indexed.writes[0].value == output);
+        assert(indexed.writes[1].offset == 0x1300 && indexed.writes[2].offset == 0x12e0);
+        setup = {"test-energy-indexed-source-detached", true, {}};
+        put(0x7bfe, static_cast<std::uint8_t>(lookup ^ 1U));
+        assert(memory.apply(setup).accepted);
+        assert(!plan_millennium_dos_energy_source_calculation(game, memory, cs, 0x863c).accepted);
+    }
 }

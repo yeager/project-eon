@@ -2,6 +2,7 @@
 
 #include "engine/millennium_dos_post_gx_table_call_eon.hpp"
 #include "engine/millennium_dos_energy_calculation.hpp"
+#include "engine/millennium_dos_energy_source_calculation.hpp"
 #include "engine/millennium_dos_secondary_assignment_route.hpp"
 
 namespace eon {
@@ -61,7 +62,11 @@ advance_millennium_dos_secondary_assignment_status(
     if (game.size() != 54391) return out;
     for (unsigned i = 0; i < 9; ++i)
         if (byte(0x7fd0U + i) != game[0x7ed0U + i]) return out;
-    const auto calculation = plan_millennium_dos_energy_calculation(game, memory, prior.game_segment, 0x863c);
+    const auto source = memory.read_dos_owned_byte(prior.game_segment, 0x12e5);
+    if (!source) return out;
+    const auto calculation = *source
+        ? plan_millennium_dos_energy_source_calculation(game, memory, prior.game_segment, 0x863c)
+        : plan_millennium_dos_energy_calculation(game, memory, prior.game_segment, 0x863c);
     if (!calculation.accepted) { out.error = calculation.error; return out; }
     out.effects = {"millennium-secondary-assignment-status-" + std::to_string(prior.generation)
         + "-" + std::to_string(memory.revision()), true, {}};

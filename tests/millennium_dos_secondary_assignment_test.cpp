@@ -58,6 +58,21 @@ void test_millennium_dos_secondary_assignment(std::span<const std::uint8_t> game
     assert(stored_memory.apply(status.effects).accepted);
     assert(stored_memory.read_dos_owned_byte(cs, 0x12de) == 10);
     assert(stored_memory.read_dos_owned_byte(cs, 0x12e0) == 7);
+    {
+        auto indexed = stored_memory;
+        setup = {"test-secondary-assignment-indexed-energy", true, {}};
+        put(0x12e5, 1); word(0x12e2, 0x100); word(0x7bfe,
+            static_cast<std::uint16_t>(game[0x7afe] | (static_cast<unsigned>(game[0x7aff]) << 8U)));
+        assert(indexed.apply(setup).accepted);
+        const auto expected = plan_millennium_dos_energy_source_calculation(game, indexed, cs, 0x863c);
+        const auto actual = advance_millennium_dos_secondary_assignment_status(game, hidden, indexed, 0xbd7);
+        assert(expected.accepted && actual.accepted && indexed.apply(actual.effects).accepted);
+        for (const auto& write : expected.writes) {
+            assert(indexed.read_dos_owned_byte(cs, write.offset) == static_cast<std::uint8_t>(write.value));
+            if (write.word) assert(indexed.read_dos_owned_byte(cs, write.offset + 1U)
+                == static_cast<std::uint8_t>(write.value >> 8U));
+        }
+    }
     hidden.next_target = 0;
     assert(!advance_millennium_dos_secondary_assignment_status(game, hidden, stored_memory, 0xbd7).accepted);
     setup = {"test-secondary-assignment-route", true, {}};

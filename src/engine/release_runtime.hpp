@@ -14,6 +14,7 @@
 #include "engine/deuteros_amiga_opening.hpp"
 #include "engine/deuteros_amiga_shuttle_planet_text_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_input_return_eon.hpp"
+#include "engine/deuteros_amiga_shuttle_response_step_eon.hpp"
 #include "engine/deuteros_amiga_shuttle_fuel_eon.hpp"
 #include "engine/deuteros_amiga_research_disk_prompt_eon.hpp"
 #include "engine/deuteros_amiga_research_disk_load_eon.hpp"
@@ -2404,6 +2405,8 @@ public:
     millennium_dos_owned_function_diagnostics() const;
 
 private:
+    [[nodiscard]] std::optional<std::uint32_t> advance_deuteros_shuttle_response(
+        std::uint32_t entry, NativeRuntimeMemory& memory);
     [[nodiscard]] std::optional<DeuterosAmigaTitlePlanarSurfaceSnapshot>
     deuteros_amiga_localized_initializer_title_surface_base(
         std::string_view language, const Translator& translator) const;
@@ -2727,6 +2730,7 @@ private:
     std::optional<DeuterosShuttlePlanetTextEon> deuteros_amiga_shuttle_planet_text_;
     std::optional<DeuterosShuttleModeReturnEon> deuteros_amiga_shuttle_input_mode_;
     std::optional<DeuterosShuttleInputReturnEon> deuteros_amiga_shuttle_input_return_;
+    std::optional<DeuterosShuttleResponseStepEon> deuteros_amiga_shuttle_response_;
     std::optional<DeuterosShuttlePlanetTextEon> deuteros_amiga_shuttle_name_text_;
     std::optional<DeuterosShuttleFuelEon> deuteros_amiga_shuttle_fuel_text_;
     bool deuteros_amiga_shuttle_craft_rendered_ = false;

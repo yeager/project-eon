@@ -845,6 +845,7 @@ void ReleaseRuntimeCoordinator::reset() {
     deuteros_amiga_shuttle_planet_text_.reset();
     deuteros_amiga_shuttle_input_mode_.reset();
     deuteros_amiga_shuttle_input_return_.reset();
+    deuteros_amiga_shuttle_response_.reset();
     deuteros_amiga_shuttle_name_text_.reset();
     deuteros_amiga_shuttle_fuel_text_.reset();
     deuteros_amiga_shuttle_craft_rendered_ = false;
@@ -27079,6 +27080,7 @@ ReleaseRuntimeCoordinator::advance_deuteros_amiga_title_program_entry() {
         deuteros_amiga_shuttle_planet_text_.reset();
         deuteros_amiga_shuttle_input_mode_.reset();
         deuteros_amiga_shuttle_input_return_.reset();
+        deuteros_amiga_shuttle_response_.reset();
         deuteros_amiga_shuttle_name_text_.reset();
         deuteros_amiga_shuttle_fuel_text_.reset();
         deuteros_amiga_shuttle_craft_rendered_ = false;
@@ -30499,6 +30501,14 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         }
         if (resumed.accepted) {
             deuteros_amiga_shuttle_input_return_ = resumed;
+            if (resumed.stop_before == 0x40638) {
+                if (const auto stop = advance_deuteros_shuttle_response(0x40638, memory)) {
+                    resumed.stop_before = *stop;
+                    deuteros_amiga_shuttle_input_return_ = resumed;
+                    if (const auto count = deuteros_action_button_detail::read(memory, 0x1eed6, 2))
+                        input_device.record_pending_queue_count(static_cast<std::uint16_t>(*count));
+                }
+            }
             deuteros_amiga_earth_city_click_->dispatch.stop_before_address = resumed.stop_before;
             if (resumed.stop_before == 0x40574) resume_shuttle_selector();
         } else result.title_hit_selection_boundary = "Deuteros Shuttle input return is unowned";
@@ -30793,6 +30803,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 deuteros_amiga_shuttle_planet_text_.reset();
                 deuteros_amiga_shuttle_input_mode_.reset();
                 deuteros_amiga_shuttle_input_return_.reset();
+                deuteros_amiga_shuttle_response_.reset();
                 deuteros_amiga_shuttle_name_text_.reset();
                 deuteros_amiga_shuttle_fuel_text_.reset();
                 deuteros_amiga_shuttle_craft_rendered_ = false;
@@ -31113,6 +31124,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             deuteros_amiga_shuttle_planet_text_.reset();
             deuteros_amiga_shuttle_input_mode_.reset();
             deuteros_amiga_shuttle_input_return_.reset();
+            deuteros_amiga_shuttle_response_.reset();
             deuteros_amiga_shuttle_name_text_.reset();
             deuteros_amiga_shuttle_fuel_text_.reset();
             deuteros_amiga_shuttle_craft_rendered_ = false;
@@ -31863,6 +31875,9 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
     }
 
     if (!language_prompt_active && !action_wait_active && !earth_city_pending
+        && !(deuteros_amiga_shuttle_input_return_
+            && (deuteros_amiga_shuttle_input_return_->stop_before == 0x40662
+                || deuteros_amiga_shuttle_input_return_->stop_before == 0x40638))
         && result.disposition == DeuterosAmigaInputDeviceEonHostEventDisposition::queued_rawkey
         && deuteros_amiga_response_queue_eon_compatibility_
         && deuteros_amiga_response_queue_eon_compatibility_->checkpoint().generation
@@ -32336,6 +32351,7 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
     if (earth_click || research_click) {
         deuteros_amiga_shuttle_input_mode_.reset();
         deuteros_amiga_shuttle_input_return_.reset();
+        deuteros_amiga_shuttle_response_.reset();
     }
     if (earth_dispatch) deuteros_amiga_earth_city_dispatch_ = std::move(earth_dispatch);
     if (earth_hover) deuteros_amiga_earth_city_hover_ = std::move(earth_hover);
@@ -32969,6 +32985,55 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
         }
     }
     return result;
+}
+
+std::optional<std::uint32_t> ReleaseRuntimeCoordinator::advance_deuteros_shuttle_response(
+    const std::uint32_t entry, NativeRuntimeMemory& memory) {
+    if (!active_runtime_generation_ || !deuteros_amiga_shuttle_input_return_
+        || deuteros_amiga_shuttle_input_return_->generation != active_runtime_generation_)
+        return std::nullopt;
+    auto next = memory;
+    const auto identity = "deuteros-shuttle-response-" + std::to_string(active_runtime_generation_)
+        + "-" + std::to_string(next.revision()) + "-" + std::to_string(entry);
+    auto step = entry == 0x40638
+        ? advance_deuteros_shuttle_response_step_eon(entry, next, identity)
+        : entry == 0x40662 && deuteros_amiga_shuttle_response_
+            ? advance_deuteros_shuttle_repeated_response_step_eon(*deuteros_amiga_shuttle_response_, next, identity)
+            : std::nullopt;
+    if (!step) return std::nullopt;
+    if (!step->color00 && deuteros_amiga_shuttle_response_)
+        step->color00 = deuteros_amiga_shuttle_response_->color00;
+    if (step->color00 && deuteros_amiga_main_stage_palette_ && (!deuteros_amiga_shuttle_response_
+        || step->color00 != deuteros_amiga_shuttle_response_->color00)) {
+        auto palette = *deuteros_amiga_main_stage_palette_;
+        palette[0] = *step->color00;
+        std::optional<DeuterosAmigaMainStageFrameSnapshot> pending;
+        std::shared_ptr<const DeuterosAmigaMainStageFrameSnapshot> displayed;
+        if (deuteros_amiga_pending_main_stage_frame_) {
+            pending = recolor_deuteros_display_frame(*deuteros_amiga_pending_main_stage_frame_, palette,
+                deuteros_amiga_pending_main_stage_frame_->generation);
+            if (!pending) return std::nullopt;
+            pending->runtime_memory_revision = next.revision();
+        }
+        if (deuteros_amiga_main_stage_frame_) {
+            if (deuteros_amiga_main_stage_frame_generation_ == std::numeric_limits<std::uint64_t>::max())
+                return std::nullopt;
+            auto frame = recolor_deuteros_display_frame(*deuteros_amiga_main_stage_frame_, palette,
+                deuteros_amiga_main_stage_frame_generation_ + 1U);
+            if (!frame) return std::nullopt;
+            frame->runtime_memory_revision = next.revision();
+            displayed = std::make_shared<const DeuterosAmigaMainStageFrameSnapshot>(std::move(*frame));
+        }
+        deuteros_amiga_main_stage_palette_ = palette;
+        if (pending) deuteros_amiga_pending_main_stage_frame_ = std::move(pending);
+        if (displayed) {
+            deuteros_amiga_main_stage_frame_ = std::move(displayed);
+            ++deuteros_amiga_main_stage_frame_generation_;
+        }
+    }
+    memory = std::move(next);
+    deuteros_amiga_shuttle_response_ = *step;
+    return step->stop_before;
 }
 
 DeuterosAmigaResponseQueueEonResult
@@ -35951,6 +36016,12 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
                                 return result;
                             }
                             deuteros_amiga_shuttle_input_return_ = input;
+                            if (input.stop_before == 0x40638) {
+                                if (const auto stop = advance_deuteros_shuttle_response(0x40638, *native_runtime_memory_)) {
+                                    input.stop_before = *stop;
+                                    deuteros_amiga_shuttle_input_return_ = input;
+                                }
+                            }
                             click.dispatch.stop_before_address = input.stop_before;
                             result.stop_before_address = input.stop_before;
                         }
@@ -36065,6 +36136,20 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
         }
         if (deuteros_amiga_research_disk_prompt_)
             deuteros_amiga_research_disk_prompt_->prompt.memory_revision = native_runtime_memory_->revision();
+        if (deuteros_amiga_shuttle_input_return_ && deuteros_amiga_shuttle_response_
+            && deuteros_amiga_shuttle_input_return_->stop_before == 0x40662
+            && deuteros_amiga_shuttle_input_return_->generation == expected_generation
+            && deuteros_amiga_earth_city_click_) {
+            if (const auto stop = advance_deuteros_shuttle_response(0x40662, *native_runtime_memory_)) {
+                deuteros_amiga_shuttle_input_return_->stop_before = *stop;
+                deuteros_amiga_earth_city_click_->dispatch.stop_before_address = *stop;
+                result.stop_before_address = *stop;
+                if (deuteros_amiga_input_device_eon_compatibility_)
+                    if (const auto count = deuteros_action_button_detail::read(*native_runtime_memory_, 0x1eed6, 2))
+                        deuteros_amiga_input_device_eon_compatibility_->record_pending_queue_count(
+                            static_cast<std::uint16_t>(*count));
+            }
+        }
         return result;
     }
     if(deuteros_amiga_vblank_registration_generation_!=expected_generation){
@@ -38606,8 +38691,11 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface_ba
         const auto color = deuteros_title_text_color(*bg, *fg, std::span<const RgbColor, 16>(colors.data(), 16));
         if (!color) return std::nullopt;
         auto background = colors[0];
-        if (deuteros_amiga_response_queue_eon_compatibility_) {
-            const auto rgb4 = deuteros_amiga_response_queue_eon_compatibility_->checkpoint().eon_color00_rgb4;
+        if (deuteros_amiga_response_queue_eon_compatibility_ || deuteros_amiga_shuttle_response_) {
+            const auto rgb4 = deuteros_amiga_shuttle_response_ && deuteros_amiga_shuttle_response_->color00
+                ? deuteros_amiga_shuttle_response_->color00
+                : deuteros_amiga_response_queue_eon_compatibility_
+                    ? deuteros_amiga_response_queue_eon_compatibility_->checkpoint().eon_color00_rgb4 : std::nullopt;
             if (rgb4) background = {static_cast<std::uint8_t>(((*rgb4 >> 8U) & 15U) * 17U),
                 static_cast<std::uint8_t>(((*rgb4 >> 4U) & 15U) * 17U),
                 static_cast<std::uint8_t>((*rgb4 & 15U) * 17U)};
@@ -38683,8 +38771,11 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface_ba
         const auto color = deuteros_title_text_color(*bg, *fg, std::span<const RgbColor, 16>(colors.data(), 16));
         if (!color) return std::nullopt;
         auto background = colors[0];
-        if (deuteros_amiga_response_queue_eon_compatibility_) {
-            const auto rgb4 = deuteros_amiga_response_queue_eon_compatibility_->checkpoint().eon_color00_rgb4;
+        if (deuteros_amiga_response_queue_eon_compatibility_ || deuteros_amiga_shuttle_response_) {
+            const auto rgb4 = deuteros_amiga_shuttle_response_ && deuteros_amiga_shuttle_response_->color00
+                ? deuteros_amiga_shuttle_response_->color00
+                : deuteros_amiga_response_queue_eon_compatibility_
+                    ? deuteros_amiga_response_queue_eon_compatibility_->checkpoint().eon_color00_rgb4 : std::nullopt;
             if (rgb4) background = {static_cast<std::uint8_t>(((*rgb4 >> 8U) & 15U) * 17U),
                 static_cast<std::uint8_t>(((*rgb4 >> 4U) & 15U) * 17U),
                 static_cast<std::uint8_t>((*rgb4 & 15U) * 17U)};
@@ -38785,8 +38876,11 @@ ReleaseRuntimeCoordinator::deuteros_amiga_localized_initializer_title_surface_ba
             for (std::uint32_t dx = 0; dx < columns * 8U; ++dx)
                 if (!surface->valid_pixels[(y + dy) * 320U + x + dx]) return std::nullopt;
         auto background = colors[0];
-        if (deuteros_amiga_response_queue_eon_compatibility_) {
-            const auto rgb4 = deuteros_amiga_response_queue_eon_compatibility_->checkpoint().eon_color00_rgb4;
+        if (deuteros_amiga_response_queue_eon_compatibility_ || deuteros_amiga_shuttle_response_) {
+            const auto rgb4 = deuteros_amiga_shuttle_response_ && deuteros_amiga_shuttle_response_->color00
+                ? deuteros_amiga_shuttle_response_->color00
+                : deuteros_amiga_response_queue_eon_compatibility_
+                    ? deuteros_amiga_response_queue_eon_compatibility_->checkpoint().eon_color00_rgb4 : std::nullopt;
             if (rgb4) background = {static_cast<std::uint8_t>(((*rgb4 >> 8U) & 15U) * 17U),
                 static_cast<std::uint8_t>(((*rgb4 >> 4U) & 15U) * 17U),
                 static_cast<std::uint8_t>((*rgb4 & 15U) * 17U)};
@@ -39001,8 +39095,11 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
                 static_cast<std::uint8_t>((rgb4[i] & 15U) * 17U)};
     }
     if (session_snapshot_->kind == RuntimeSessionKind::deuteros_amiga_title_stage
-        && deuteros_amiga_response_queue_eon_compatibility_) {
-        const auto color = deuteros_amiga_response_queue_eon_compatibility_->checkpoint().eon_color00_rgb4;
+        && (deuteros_amiga_response_queue_eon_compatibility_ || deuteros_amiga_shuttle_response_)) {
+        const auto color = deuteros_amiga_shuttle_response_ && deuteros_amiga_shuttle_response_->color00
+            ? deuteros_amiga_shuttle_response_->color00
+            : deuteros_amiga_response_queue_eon_compatibility_
+                ? deuteros_amiga_response_queue_eon_compatibility_->checkpoint().eon_color00_rgb4 : std::nullopt;
         if (color) palette[0] = {
             static_cast<std::uint8_t>(((*color >> 8U) & 15U) * 17U),
             static_cast<std::uint8_t>(((*color >> 4U) & 15U) * 17U),
@@ -39072,6 +39169,13 @@ ReleaseRuntimeCoordinator::deuteros_amiga_title_planar_surface() const {
                     }
                 return true;
             };
+            if (deuteros_amiga_shuttle_input_return_
+                && (deuteros_amiga_shuttle_input_return_->stop_before == 0x40638
+                    || deuteros_amiga_shuttle_input_return_->stop_before == 0x40662
+                    || deuteros_amiga_shuttle_input_return_->stop_before == 0x37f56
+                    || deuteros_amiga_shuttle_input_return_->stop_before == 0x4060e
+                    || deuteros_amiga_shuttle_input_return_->stop_before == 0x40574)
+                && !copy_rectangle(graphics.display_base + 0x29aU, 13, 8)) return std::nullopt;
             if (deuteros_amiga_earth_city_click_
                 && deuteros_amiga_earth_city_click_->dispatch.action_target == 0x30118
                 && (deuteros_amiga_earth_city_click_->dispatch.stop_before_address == 0x223de

@@ -23478,9 +23478,10 @@ of `$1ffce`, and bit zero of `$1ffd4` in that order. The 32-byte span
 hashes to `d7141455054c35842c0ae1de9abb316f0a09bcb91b26d89b13b8187955943c97`.
 The gate follows the short path to `$40638` or verifies the relocated
 absolute jump to `$37f56`. Both destinations remain service boundaries.
-The standalone `$40638` and `$40662` adapters cover the owned response
-queue and expose the color-zero presentation effect. Runtime integration
-of these adapters remains pending.
+The `$40638` and `$40662` adapters cover the owned response queue and
+expose the color-zero presentation effect. The runtime advances the
+repeated response at most once per title VBL and projects the palette
+change into the displayed frame. Unowned queue states remain boundaries.
 
 The DOS Research panel calls cursor hide at `$7fcd` and resumes at
 `$7fd0`. Its cursor service validates the panel caller and `$0bd7`
@@ -23488,3 +23489,22 @@ directly. The map caller at `$76dc` has a separate code check.
 The panel prefix and body do not reference the secondary-list selector
 `$da13`. Returning from a secondary warning can retain that selector.
 The panel cursor show at `$8142` likewise checks its own caller.
+
+The Research redraw's $7fd0 call reaches $863c. The separate indexed
+energy adapter covers its nonzero $12e5 source: $864c loads the factor
+from $12e2 and $8651 indexes the word table at $7bfc. The middle
+sixteen product bits become $12de. It then projects the same reservation
+and assignment checks as the source-zero path. The original executable
+hash and owned code/table are checked. The focused real-media test covers
+an indexed source and a detached table. The secondary assignment return
+now selects this adapter for a nonzero source and retains the source-zero
+path for a zero source.
+
+The Research entry at $7fb0 does not test $da13. Returning from a
+secondary warning can leave it nonzero, so the entry admits the owned
+map callback without clearing that selector. At $802a the nonzero
+progress branch skips the initial debit; $8056 likewise tests zero
+and $80cb compares against 100. The panel adapter now admits matching
+nonzero project and slot progress beyond the initial value 10.
+The focused original-media test covers 1, 42, 99 and 100 and rejects
+disagreeing progress bytes.

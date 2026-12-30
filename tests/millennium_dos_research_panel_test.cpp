@@ -142,4 +142,21 @@ void test_millennium_dos_research_panel(std::span<const std::uint8_t> game) {
     body_advance(0x5a9c, 0x810b, 0);
     body_advance(0x0b76, 0x8142, 3);
     assert(body.target == 0x0bdf && memory.read_dos_owned_byte(cs, 0x1306) == 10);
+
+    // A warning return can leave the secondary selector installed. $7fb0
+    // does not test it, and $8025/$8056 test progress for nonzero.
+    for (const std::uint8_t progress : {1, 42, 99, 100}) {
+        setup = {"test-research-panel-reopen-progress-" + std::to_string(progress), true, {}};
+        put(0xda13, 6); put(0x1306, progress); put(0x2822, progress);
+        put(0x75a8, 2); put(0x75a6, 0x2f); put(0x75a7, 0x31);
+        put(0x75a9, 0xa6); put(0x75aa, 0xb0); put(0x75ab, 0x7f);
+        assert(memory.apply(setup).accepted);
+        assert(begin_millennium_dos_research_panel(game, memory, cs, 0x7fb0, 0x76e9).accepted);
+        const auto reopened = advance_millennium_dos_research_panel_body(game, memory, cs, 0x0666, 0x801f, 0x40);
+        assert(reopened.accepted && reopened.target == 0x05e9 && reopened.return_instruction == 0x80b1);
+        setup = {"test-research-panel-reopen-progress-detached-" + std::to_string(progress), true, {}};
+        put(0x2822, static_cast<std::uint8_t>(progress - 1));
+        assert(memory.apply(setup).accepted);
+        assert(!advance_millennium_dos_research_panel_body(game, memory, cs, 0x0666, 0x801f, 0x40).accepted);
+    }
 }
