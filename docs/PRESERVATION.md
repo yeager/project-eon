@@ -23899,7 +23899,13 @@ $204aa node again, then $37f62 copies $9392 current owned bytes
 from $13006 to $66000. The copy stops at $37f7a before the
 $37f9a disk/view service. Focused tests cover both signatures,
 the separate registration return and the complete copy, including
-a changed source byte. The bootstrap handoff remains separate.
+a changed source byte. The $37f7a call enters $37f9a and prepares
+the first $600-byte read from disk offset $2c00 to $12800 through
+$208c0. The admitted mounted image supplies these bytes under Eon's
+read policy. The path stops at $37fd8 before WaitIO; the following
+CloseDevice and request comparison remain separate boundaries.
+Tests check both disks, the request fields and the entire first block.
+The bootstrap handoff remains separate.
 
 For English Millennium 2200AD.EXE
 (`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`),

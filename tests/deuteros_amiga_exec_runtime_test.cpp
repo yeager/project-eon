@@ -22,6 +22,8 @@
 #include "deuteros_amiga_post_timer_view_restore_copy_test.hpp"
 #include "deuteros_amiga_post_timer_restore_identity_test.hpp"
 #include "deuteros_amiga_post_timer_restore_tail_copy_test.hpp"
+#include "deuteros_amiga_post_timer_view_reload_test.hpp"
+#include "deuteros_amiga_post_timer_view_reload_read_test.hpp"
 #include "deuteros_amiga_research_descriptor_hit_test.hpp"
 #include "deuteros_amiga_research_descriptor_action_test.hpp"
 #include "deuteros_amiga_research_department_return_test.hpp"
@@ -4801,6 +4803,9 @@ static int test_deuteros_amiga_research_project_focused(const std::filesystem::p
         eon::test::check_deuteros_post_timer_restore_identity(memory, *system_disk);
         eon::test::check_deuteros_post_timer_restore_identity(memory, *data_disk);
         eon::test::check_deuteros_post_timer_restore_tail_copy(memory);
+        eon::test::check_deuteros_post_timer_view_reload(memory);
+        eon::test::check_deuteros_post_timer_view_reload_read(memory, *system_disk);
+        eon::test::check_deuteros_post_timer_view_reload_read(memory, *data_disk);
     }
     if (test == 10) eon::test::check_deuteros_research_special_descriptor(memory, true, true, true);
     else if (test == 9) eon::test::check_deuteros_research_special_descriptor(memory, true, true);
