@@ -1423,3 +1423,24 @@ msgstr "관련"
 
 msgid "!"
 msgstr "!"
+
+msgid "Laser"
+msgstr "레이저"
+
+msgid "Activated"
+msgstr "활성화"
+
+msgid "Targets"
+msgstr "목표"
+
+msgid "Locked"
+msgstr "고정"
+
+msgid "Capacitor"
+msgstr "축전기"
+
+msgid "Charged"
+msgstr "충전됨"
+
+msgid "Purge"
+msgstr "배출"

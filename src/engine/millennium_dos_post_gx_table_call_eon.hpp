@@ -118,6 +118,8 @@ struct MillenniumDosPostGxTableLoopCheckpoint {
 [[nodiscard]] bool validate_millennium_dos_post_gx_table_return(
     std::span<const std::uint8_t> game, std::uint16_t segment, const NativeRuntimeMemory& memory);
 
+enum class MillenniumDosStatusCallsite : std::uint8_t { none, main_loop, map_loop };
+
 struct MillenniumDosPostGxSequenceCheckpoint {
     std::uint64_t generation = 0;
     std::uint16_t game_segment = 0, si = 0, ax = 0;
@@ -141,6 +143,7 @@ struct MillenniumDosPostGxSequenceCheckpoint {
     bool status_action_video = false;
     bool status_action_return = false;
     bool status_update_dispatch = false;
+    MillenniumDosStatusCallsite status_callsite = MillenniumDosStatusCallsite::none;
     bool calendar_display_active = false;
     bool status_update_selector_one = false;
     std::uint8_t research_timer_phase = 0;

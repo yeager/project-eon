@@ -1396,3 +1396,24 @@ msgstr "sur"
 
 msgid "!"
 msgstr "!"
+
+msgid "Laser"
+msgstr "Laser"
+
+msgid "Activated"
+msgstr "Activé"
+
+msgid "Targets"
+msgstr "Cibles"
+
+msgid "Locked"
+msgstr "Verrouillées"
+
+msgid "Capacitor"
+msgstr "Condensateur"
+
+msgid "Charged"
+msgstr "Chargé"
+
+msgid "Purge"
+msgstr "Purge"

@@ -1396,3 +1396,24 @@ msgstr "su"
 
 msgid "!"
 msgstr "!"
+
+msgid "Laser"
+msgstr "Laser"
+
+msgid "Activated"
+msgstr "Attivato"
+
+msgid "Targets"
+msgstr "Bersagli"
+
+msgid "Locked"
+msgstr "Agganciati"
+
+msgid "Capacitor"
+msgstr "Condensatore"
+
+msgid "Charged"
+msgstr "Carico"
+
+msgid "Purge"
+msgstr "Spurgo"

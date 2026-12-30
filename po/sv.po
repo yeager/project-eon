@@ -1435,3 +1435,24 @@ msgstr "om"
 
 msgid "!"
 msgstr "!"
+
+msgid "Laser"
+msgstr "Laser"
+
+msgid "Activated"
+msgstr "Aktiverad"
+
+msgid "Targets"
+msgstr "Mål"
+
+msgid "Locked"
+msgstr "Låsta"
+
+msgid "Capacitor"
+msgstr "Kondensator"
+
+msgid "Charged"
+msgstr "Laddad"
+
+msgid "Purge"
+msgstr "Rensning"

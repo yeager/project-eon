@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/millennium_dos_post_gx_table_call_eon.hpp"
+#include "engine/millennium_dos_status_callsite_return.hpp"
 #include <cassert>
 
 inline void test_millennium_dos_active_status_dispatch(std::span<const std::uint8_t> game) {
@@ -31,4 +32,24 @@ inline void test_millennium_dos_active_status_dispatch(std::span<const std::uint
     assert(step.accepted && step.checkpoint.next_instruction == 0xa352
         && step.checkpoint.next_target == 0xbd7 && memory.apply(step.effects).accepted);
     assert(memory.read_dos_owned_byte(cs, 0xa1a0) == 0 && memory.read_dos_owned_byte(cs, 0x301a) == 3);
+    NativeRuntimeEffectBatch returns{"test-status-callsite-code", true, {}};
+    for (const auto& [start, count] : {std::pair{0xa367U, 1U}, {0x7bf6U, 4U}, {0x73ccU, 3U}})
+        for (unsigned i = 0; i < count; ++i)
+            returns.effects.push_back({returns.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::dos_segmented, cs, start + i},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian,
+                game[start - 0x100U + i]});
+    assert(memory.apply(returns).accepted);
+    auto returned = prior;
+    returned.status_update_dispatch = true;
+    returned.next_instruction = 0xa367; returned.next_target = 0;
+    assert(!finish_millennium_dos_status_callsite(game, returned, memory).accepted);
+    for (const auto call : {MillenniumDosStatusCallsite::main_loop, MillenniumDosStatusCallsite::map_loop}) {
+        returned.status_callsite = call;
+        const auto finished = finish_millennium_dos_status_callsite(game, returned, memory);
+        assert(finished.accepted && !finished.checkpoint.status_update_dispatch
+            && finished.checkpoint.status_callsite == MillenniumDosStatusCallsite::none);
+        assert(finished.checkpoint.next_instruction == (call == MillenniumDosStatusCallsite::main_loop ? 0xd3db : 0x73cf));
+        assert(finished.checkpoint.next_target == (call == MillenniumDosStatusCallsite::main_loop ? 0x0f05 : 0xa2a0));
+    }
 }

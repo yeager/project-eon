@@ -1434,3 +1434,24 @@ msgstr "hakkında"
 
 msgid "!"
 msgstr "!"
+
+msgid "Laser"
+msgstr "Lazer"
+
+msgid "Activated"
+msgstr "Etkin"
+
+msgid "Targets"
+msgstr "Hedefler"
+
+msgid "Locked"
+msgstr "Kilitli"
+
+msgid "Capacitor"
+msgstr "Kondansatör"
+
+msgid "Charged"
+msgstr "Yüklü"
+
+msgid "Purge"
+msgstr "Boşalt"

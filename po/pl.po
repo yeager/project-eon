@@ -1433,3 +1433,24 @@ msgstr "o"
 
 msgid "!"
 msgstr "!"
+
+msgid "Laser"
+msgstr "Laser"
+
+msgid "Activated"
+msgstr "Aktywny"
+
+msgid "Targets"
+msgstr "Cele"
+
+msgid "Locked"
+msgstr "Namierzone"
+
+msgid "Capacitor"
+msgstr "Kondensator"
+
+msgid "Charged"
+msgstr "Naładowany"
+
+msgid "Purge"
+msgstr "Czyszczenie"

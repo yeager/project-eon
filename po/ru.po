@@ -1422,3 +1422,24 @@ msgstr "о"
 
 msgid "!"
 msgstr "!"
+
+msgid "Laser"
+msgstr "Лазер"
+
+msgid "Activated"
+msgstr "Активирован"
+
+msgid "Targets"
+msgstr "Цели"
+
+msgid "Locked"
+msgstr "Захвачены"
+
+msgid "Capacitor"
+msgstr "Конденсатор"
+
+msgid "Charged"
+msgstr "Заряжен"
+
+msgid "Purge"
+msgstr "Продувка"

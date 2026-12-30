@@ -1395,3 +1395,24 @@ msgstr "tietoja aiheesta"
 
 msgid "!"
 msgstr "!"
+
+msgid "Laser"
+msgstr "Laser"
+
+msgid "Activated"
+msgstr "Aktivoitu"
+
+msgid "Targets"
+msgstr "Kohteet"
+
+msgid "Locked"
+msgstr "Lukittu"
+
+msgid "Capacitor"
+msgstr "Kondensaattori"
+
+msgid "Charged"
+msgstr "Ladattu"
+
+msgid "Purge"
+msgstr "Puhdistus"

@@ -1384,3 +1384,24 @@ msgstr "عن"
 
 msgid "!"
 msgstr "!"
+
+msgid "Laser"
+msgstr "ليزر"
+
+msgid "Activated"
+msgstr "نشط"
+
+msgid "Targets"
+msgstr "أهداف"
+
+msgid "Locked"
+msgstr "مقفل"
+
+msgid "Capacitor"
+msgstr "مكثف"
+
+msgid "Charged"
+msgstr "مشحون"
+
+msgid "Purge"
+msgstr "تطهير"

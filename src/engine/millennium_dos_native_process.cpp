@@ -4787,8 +4787,21 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 && checkpoint.next_instruction == 0x7f85 && checkpoint.next_target == 0x0bd7
                 && checkpoint.ax == 0 && !checkpoint.status_action_video)
             || (post_gx_sequence_->status_update_dispatch
-                && ((post_gx_sequence_->next_instruction == 0xa386 && !post_gx_sequence_->next_target
+                && ((post_gx_sequence_->next_instruction == 0xa367 && !post_gx_sequence_->next_target
+                        && post_gx_sequence_->status_callsite != MillenniumDosStatusCallsite::none
+                        && checkpoint.status_callsite == MillenniumDosStatusCallsite::none
+                        && !checkpoint.status_update_dispatch && !checkpoint.status_update_selector_one
+                        && ((post_gx_sequence_->status_callsite == MillenniumDosStatusCallsite::main_loop
+                                && checkpoint.next_instruction == 0xd3db && checkpoint.next_target == 0x0f05)
+                            || (post_gx_sequence_->status_callsite == MillenniumDosStatusCallsite::map_loop
+                                && checkpoint.next_instruction == 0x73cf && checkpoint.next_target == 0xa2a0)))
+                    || (post_gx_sequence_->next_instruction == 0xa3b6 && !post_gx_sequence_->next_target
+                        && checkpoint.next_instruction == 0xa367 && !checkpoint.next_target
                         && checkpoint.status_update_dispatch
+                        && checkpoint.status_callsite == post_gx_sequence_->status_callsite)
+                    || (post_gx_sequence_->next_instruction == 0xa386 && !post_gx_sequence_->next_target
+                        && checkpoint.status_update_dispatch
+                        && checkpoint.status_callsite == post_gx_sequence_->status_callsite
                         && ((checkpoint.next_instruction == 0xa367 && !checkpoint.next_target)
                             || (checkpoint.next_instruction == 0xa3b7 && !checkpoint.next_target)
                             || (checkpoint.next_instruction == 0xa3b6 && checkpoint.next_target == 0x0666)))

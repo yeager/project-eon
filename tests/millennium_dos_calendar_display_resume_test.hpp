@@ -25,12 +25,14 @@ inline void test_millennium_dos_calendar_display_resume(std::span<const std::uin
     assert(memory.apply(setup).accepted);
     MillenniumDosPostGxSequenceCheckpoint sequence;
     sequence.generation = 1; sequence.game_segment = cs; sequence.status_update_dispatch = true;
+    sequence.status_callsite = MillenniumDosStatusCallsite::main_loop;
     sequence.next_instruction = 0x7bf6; sequence.next_target = 0xa337;
     auto step = resume_millennium_dos_calendar_display(game, sequence, memory);
     assert(step.accepted && step.checkpoint.next_instruction == 0xd3db
         && step.checkpoint.next_target == 0x0f05 && step.checkpoint.ax == 9
         && !step.checkpoint.status_update_dispatch && step.effects.effects.empty());
     sequence.map_function_ten = true;
+    sequence.status_callsite = MillenniumDosStatusCallsite::map_loop;
     step = resume_millennium_dos_calendar_display(game, sequence, memory);
     assert(step.accepted && step.checkpoint.next_instruction == 0x73cf
         && step.checkpoint.next_target == 0xa2a0);

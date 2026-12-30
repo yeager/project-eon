@@ -1384,3 +1384,24 @@ msgstr "पर"
 
 msgid "!"
 msgstr "!"
+
+msgid "Laser"
+msgstr "लेज़र"
+
+msgid "Activated"
+msgstr "सक्रिय"
+
+msgid "Targets"
+msgstr "लक्ष्य"
+
+msgid "Locked"
+msgstr "लॉक"
+
+msgid "Capacitor"
+msgstr "संधारित्र"
+
+msgid "Charged"
+msgstr "चार्ज"
+
+msgid "Purge"
+msgstr "शुद्धि"

@@ -1646,3 +1646,24 @@ msgstr ""
 
 msgid "!"
 msgstr ""
+
+msgid "Laser"
+msgstr ""
+
+msgid "Activated"
+msgstr ""
+
+msgid "Targets"
+msgstr ""
+
+msgid "Locked"
+msgstr ""
+
+msgid "Capacitor"
+msgstr ""
+
+msgid "Charged"
+msgstr ""
+
+msgid "Purge"
+msgstr ""

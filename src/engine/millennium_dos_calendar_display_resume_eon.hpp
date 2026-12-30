@@ -20,7 +20,8 @@ namespace eon {
     const auto byte = [&](unsigned at) {
         return memory.read_dos_owned_byte(sequence.game_segment, static_cast<std::uint16_t>(at));
     };
-    const unsigned caller = sequence.map_function_ten || sequence.map_function_nine ? 0x73ccU : 0xd3d8U;
+    if (sequence.status_callsite == MillenniumDosStatusCallsite::none) return out;
+    const unsigned caller = sequence.status_callsite == MillenniumDosStatusCallsite::map_loop ? 0x73ccU : 0xd3d8U;
     for (const auto& [start, count] : {std::pair{0xa337U, 0x0aU}, {0xa370U, 7U},
              {0xa386U, 0x0fU}, {0x7bf6U, 4U}, {caller, 3U}})
         for (unsigned i = 0; i < count; ++i)
@@ -34,6 +35,7 @@ namespace eon {
     out.checkpoint = sequence;
     out.checkpoint.status_update_dispatch = false;
     out.checkpoint.status_update_selector_one = false;
+    out.checkpoint.status_callsite = MillenniumDosStatusCallsite::none;
     out.checkpoint.ax = *lo;
     out.checkpoint.next_instruction = caller == 0x73cc ? 0x73cf : 0xd3db;
     out.checkpoint.next_target = caller == 0x73cc ? 0xa2a0 : 0x0f05;

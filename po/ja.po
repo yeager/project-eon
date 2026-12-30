@@ -1384,3 +1384,24 @@ msgstr "について"
 
 msgid "!"
 msgstr "!"
+
+msgid "Laser"
+msgstr "レーザー"
+
+msgid "Activated"
+msgstr "作動"
+
+msgid "Targets"
+msgstr "目標"
+
+msgid "Locked"
+msgstr "捕捉"
+
+msgid "Capacitor"
+msgstr "コンデンサ"
+
+msgid "Charged"
+msgstr "充電済み"
+
+msgid "Purge"
+msgstr "排出"

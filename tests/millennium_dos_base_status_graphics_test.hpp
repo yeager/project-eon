@@ -18,6 +18,7 @@
 #include "engine/millennium_dos_status_inline_stream.hpp"
 #include "engine/millennium_dos_status_inline_number.hpp"
 #include "engine/millennium_dos_status_inline_counter.hpp"
+#include "engine/millennium_dos_status_animation_text.hpp"
 #include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
 #include <cassert>
 #include <stdexcept>
@@ -214,6 +215,36 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
         && result.presentation->selected_text[0].text.id == token.id);
     assert(result.memory->read_dos_owned_byte(cs, 0x05cc) == 0);
     assert(result.memory->read_dos_owned_byte(cs, 0x05cd) == 0x50);
+    {
+        const auto tokens = admit_all_game_text_from_source(Game::millennium, Platform::dos, "2200AD4.BIN", bank);
+        auto animation_memory = *result.memory;
+        NativeRuntimeEffectBatch screen{"test-status-animation-screen", true, {}};
+        for (unsigned plane = 0; plane < 4; ++plane)
+            for (unsigned at = 0; at < 16000; ++at)
+                screen.effects.push_back({screen.effects.size() + 1U,
+                    {NativeRuntimeAddressSpace::ega_planar, static_cast<std::uint16_t>(plane), at},
+                    MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 0});
+        assert(animation_memory.apply(screen).accepted);
+        auto caller = result.checkpoint;
+        caller.status_update_dispatch = true;
+        caller.status_callsite = MillenniumDosStatusCallsite::main_loop;
+        caller.next_instruction = 0xa3b6; caller.next_target = 0x0666;
+        for (std::uint16_t index = 0xcb; index <= 0xce; ++index) {
+            caller.ax = index;
+            const auto rendered = render_millennium_dos_status_animation_text(game, bank, driver, animation_memory,
+                *result.vga, ds, caller, tokens);
+            if (!rendered.accepted) throw std::runtime_error(rendered.error);
+            assert(rendered.memory && rendered.vga && rendered.presentation
+                && rendered.checkpoint.next_instruction == 0xa3b6 && !rendered.checkpoint.next_target
+                && rendered.checkpoint.status_callsite == caller.status_callsite);
+            assert(rendered.presentation->selected_text.size() == (index == 0xce ? 1 : 2));
+            const auto finished = finish_millennium_dos_status_animation_text(game, rendered.checkpoint, *rendered.memory);
+            assert(finished.accepted && finished.checkpoint.next_instruction == 0xa367
+                && finished.checkpoint.status_callsite == caller.status_callsite);
+            assert(!render_millennium_dos_status_animation_text(game, bank, driver, *result.memory,
+                *result.vga, ds, caller, {}).accepted);
+        }
+    }
     auto fields_memory = *result.memory;
     NativeRuntimeEffectBatch fields_fixture{"base-status-field-values", true, {
         {1, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x12ec}, MemoryTransferElementWidth::word,

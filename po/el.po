@@ -1395,3 +1395,24 @@ msgstr "για"
 
 msgid "!"
 msgstr "!"
+
+msgid "Laser"
+msgstr "Λέιζερ"
+
+msgid "Activated"
+msgstr "Ενεργό"
+
+msgid "Targets"
+msgstr "Στόχοι"
+
+msgid "Locked"
+msgstr "Κλειδωμένοι"
+
+msgid "Capacitor"
+msgstr "Πυκνωτής"
+
+msgid "Charged"
+msgstr "Φορτισμένος"
+
+msgid "Purge"
+msgstr "Εκκαθάριση"

@@ -1423,3 +1423,24 @@ msgstr "关于"
 
 msgid "!"
 msgstr "!"
+
+msgid "Laser"
+msgstr "激光"
+
+msgid "Activated"
+msgstr "已激活"
+
+msgid "Targets"
+msgstr "目标"
+
+msgid "Locked"
+msgstr "已锁定"
+
+msgid "Capacitor"
+msgstr "电容器"
+
+msgid "Charged"
+msgstr "已充电"
+
+msgid "Purge"
+msgstr "清除"

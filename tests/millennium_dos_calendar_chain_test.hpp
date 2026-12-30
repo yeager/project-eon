@@ -53,6 +53,7 @@ inline void test_millennium_dos_calendar_chain(std::span<const std::uint8_t> gam
             MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, 1}}};
     assert(memory.apply(selector).accepted);
     auto caller = map;
+    caller.status_callsite = MillenniumDosStatusCallsite::map_loop;
     caller.status_update_dispatch = true; caller.next_instruction = 0x7be2; caller.next_target = 0;
     const auto begin = begin_millennium_dos_calendar_display(game, caller, memory);
     assert(begin.accepted && begin.checkpoint.calendar_display_active && memory.apply(begin.effects).accepted);

@@ -1,4 +1,5 @@
 #include "engine/millennium_dos_post_gx_table_call_eon.hpp"
+#include "engine/millennium_dos_status_callsite_return.hpp"
 #include "engine/millennium_dos_resource_toggle.hpp"
 #include "engine/millennium_dos_map_input_alias.hpp"
 #include "engine/millennium_dos_completed_draw_live.hpp"
@@ -3415,9 +3416,12 @@ MillenniumDosPostGxSequenceResult finish_millennium_dos_status_before_object_sca
 }
 
 MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
-    const std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& sequence,
+    const std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& input,
     const NativeRuntimeMemory& memory) {
+    auto sequence = input;
     MillenniumDosPostGxSequenceResult result;
+    if (sequence.next_instruction == 0xa367 && !sequence.next_target)
+        return finish_millennium_dos_status_callsite(game, sequence, memory);
     result.error = "Status update requires the owned inactive update path";
     if (!sequence.generation || !sequence.game_segment || !sequence.eon_owned
         || sequence.original_execution_observed
@@ -3434,6 +3438,14 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
     const auto byte = [&](std::uint16_t offset) {
         return memory.read_dos_owned_byte(sequence.game_segment, offset);
     };
+    if ((sequence.next_instruction == 0xd3d8 || sequence.next_instruction == 0x73cc)
+        && sequence.next_target == 0x7bcb) {
+        const auto call = sequence.next_instruction;
+        for (unsigned i = 0; i < 3; ++i)
+            if (byte(static_cast<std::uint16_t>(call + i)) != game[call - 0x100U + i]) return result;
+        sequence.status_callsite = call == 0x73cc ? MillenniumDosStatusCallsite::map_loop
+                                                  : MillenniumDosStatusCallsite::main_loop;
+    }
     const auto word = [&](std::uint16_t offset) -> std::optional<std::uint16_t> {
         if (offset == 0xffffU) return std::nullopt;
         const auto lo = byte(offset), hi = byte(static_cast<std::uint16_t>(offset + 1U));
@@ -3745,8 +3757,15 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
     result.checkpoint.status_update_dispatch = false;
     result.checkpoint.status_update_selector_one = false;
     result.checkpoint.ax = returned_ax;
-    result.checkpoint.next_instruction = (sequence.map_function_ten || sequence.map_function_nine) ? 0x73cf : 0xd3db;
-    result.checkpoint.next_target = (sequence.map_function_ten || sequence.map_function_nine) ? 0xa2a0 : 0x0f05;
+    if (sequence.status_callsite == MillenniumDosStatusCallsite::none) {
+        result.accepted = false;
+        result.error = "Status return lacks the saved caller";
+        return result;
+    }
+    const bool map_return = sequence.status_callsite == MillenniumDosStatusCallsite::map_loop;
+    result.checkpoint.status_callsite = MillenniumDosStatusCallsite::none;
+    result.checkpoint.next_instruction = map_return ? 0x73cf : 0xd3db;
+    result.checkpoint.next_target = map_return ? 0xa2a0 : 0x0f05;
     result.accepted = true;
     result.error.clear();
     return result;

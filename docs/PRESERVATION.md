@@ -23728,4 +23728,6 @@ The $06f6 formatter then draws the bounded decimal value and returns at
 $a386. Values above 999 remain outside this formatter contract.
 The counter at $a386 advances to the return at $a367 or the
 animation-five and text-call boundaries at $a3b7 and $a3b6/$0666.
+The $a367 return retains the verified $73cc or $d3d8 caller through
+status and calendar services. An absent caller receipt rejects the return.
 These paths have controlled-state tests and do not establish full gameplay.

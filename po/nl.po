@@ -1434,3 +1434,24 @@ msgstr "over"
 
 msgid "!"
 msgstr "!"
+
+msgid "Laser"
+msgstr "Laser"
+
+msgid "Activated"
+msgstr "Geactiveerd"
+
+msgid "Targets"
+msgstr "Doelen"
+
+msgid "Locked"
+msgstr "Vastgezet"
+
+msgid "Capacitor"
+msgstr "Condensator"
+
+msgid "Charged"
+msgstr "Geladen"
+
+msgid "Purge"
+msgstr "Spoelen"

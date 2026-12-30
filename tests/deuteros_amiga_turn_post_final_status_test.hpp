@@ -5,11 +5,17 @@
 #include "engine/deuteros_amiga_turn_post_timer_streams_eon.hpp"
 #include "engine/deuteros_amiga_turn_post_timer_ship_expiry_eon.hpp"
 #include "deuteros_amiga_turn_post_timer_ship_gate_test.hpp"
+#include "deuteros_amiga_turn_post_timer_ship_dispatch_test.hpp"
+#include "deuteros_amiga_turn_post_timer_ship_group_test.hpp"
+#include "deuteros_amiga_turn_post_timer_ship_counter_test.hpp"
 #include <cassert>
 
 namespace eon::test {
 inline void check_deuteros_turn_post_final_status(const NativeRuntimeMemory& original) {
     check_deuteros_post_timer_ship_gate(original);
+    check_deuteros_post_ship_dispatch(original);
+    check_deuteros_post_ship_group(original);
+    check_deuteros_post_ship_counter(original);
     using namespace deuteros_action_button_detail;
     using Width = MemoryTransferElementWidth;
     {
