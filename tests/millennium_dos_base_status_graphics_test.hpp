@@ -19,6 +19,7 @@
 #include "engine/millennium_dos_status_inline_number.hpp"
 #include "engine/millennium_dos_status_inline_counter.hpp"
 #include "engine/millennium_dos_status_animation_text.hpp"
+#include "millennium_dos_status_animation_reset_test.hpp"
 #include "engine/millennium_dos_video_function_zero_eon_compatibility.hpp"
 #include <cassert>
 #include <stdexcept>
@@ -152,6 +153,7 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
     std::span<const std::uint8_t> sound_driver) {
     using namespace eon;
     constexpr std::uint16_t cs = 0x4000, bs = 0x5000, ds = 0x6000;
+    test_millennium_dos_status_animation_reset(game);
     constexpr std::uint64_t generation = 1;
     MillenniumDosVideoDriverEonCheckpoint video;
     video.provenance = MillenniumDosVideoDriverEonProvenance::eon_explicit_profile_preference;

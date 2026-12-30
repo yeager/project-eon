@@ -269,12 +269,15 @@
 #include "engine/millennium_dos_status_inline_number.hpp"
 #include "engine/millennium_dos_status_inline_counter.hpp"
 #include "engine/millennium_dos_status_animation_text.hpp"
+#include "engine/millennium_dos_status_animation_reset.hpp"
 #include "engine/deuteros_amiga_turn_post_timer_streams_eon.hpp"
 #include "engine/deuteros_amiga_turn_post_timer_ship_expiry_eon.hpp"
 #include "engine/deuteros_amiga_turn_post_timer_ship_gate_eon.hpp"
 #include "engine/deuteros_amiga_turn_post_timer_ship_dispatch_eon.hpp"
 #include "engine/deuteros_amiga_turn_post_timer_ship_group_eon.hpp"
 #include "engine/deuteros_amiga_turn_post_timer_ship_counter_eon.hpp"
+#include "engine/deuteros_amiga_turn_post_timer_ship_group_reset_eon.hpp"
+#include "engine/deuteros_amiga_turn_post_timer_ship_mapping_eon.hpp"
 #include "engine/millennium_dos_active_status_refresh.hpp"
 #include "engine/millennium_dos_minute_callback_eon.hpp"
 #include "engine/millennium_dos_hour_callback_eon.hpp"
@@ -19366,6 +19369,25 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             result.boundary_reached = true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->status_update_dispatch
+                            && process->post_gx_sequence->next_instruction == 0xa3b7
+                            && !process->post_gx_sequence->next_target) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Status animation reset lacks owned state"; return result;
+                            }
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error = "Status animation reset lacks admitted game"; return result; }
+                            const auto reset = reset_millennium_dos_status_animation(
+                                *game, *process->post_gx_sequence, *native_runtime_memory_);
+                            if (!reset.accepted) { result.error = reset.error; return result; }
+                            auto memory = *native_runtime_memory_;
+                            const auto applied = memory.apply(reset.effects);
+                            if (!applied.accepted) { result.error = applied.error; return result; }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(reset.checkpoint); }
+                            catch (const std::exception& e) { result.error = e.what(); return result; }
+                            *native_runtime_memory_ = std::move(memory);
+                            result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->status_update_dispatch
                             && process->post_gx_sequence->next_instruction == 0xa3b6) {
                             if (!native_runtime_memory_ || !active_media_ || !millennium_dos_
                                 || !process->startup_allocations_eon_checkpoint
@@ -28557,8 +28579,22 @@ static std::uint32_t finish_deuteros_amiga_training_after_second(
                                                                                                         if (group.stop_before_address == 0x36064) {
                                                                                                             const auto counted =
                                                                                                                 advance_deuteros_post_ship_counter(group, memory);
-                                                                                                            if (counted.accepted)
-                                                                                                                timer.stop_before_address = counted.stop_before_address;
+                                                                                                            if (counted.accepted) {
+                                                                                                                auto continued = counted;
+                                                                                                                if (counted.stop_before_address == 0x35c5c) {
+                                                                                                                    const auto reset =
+                                                                                                                        advance_deuteros_post_ship_group_reset(counted, memory);
+                                                                                                                    if (reset.accepted)
+                                                                                                                        continued = reset;
+                                                                                                                }
+                                                                                                                timer.stop_before_address = continued.stop_before_address;
+                                                                                                                if (continued.stop_before_address == 0x36078) {
+                                                                                                                    const auto mapped =
+                                                                                                                        advance_deuteros_post_ship_mapping(continued, memory);
+                                                                                                                    if (mapped.accepted)
+                                                                                                                        timer.stop_before_address = mapped.stop_before_address;
+                                                                                                                }
+                                                                                                            }
                                                                                                         }
                                                                                                     }
                                                                                                 }

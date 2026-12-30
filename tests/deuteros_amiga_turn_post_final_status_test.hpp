@@ -8,6 +8,8 @@
 #include "deuteros_amiga_turn_post_timer_ship_dispatch_test.hpp"
 #include "deuteros_amiga_turn_post_timer_ship_group_test.hpp"
 #include "deuteros_amiga_turn_post_timer_ship_counter_test.hpp"
+#include "deuteros_amiga_turn_post_timer_ship_group_reset_test.hpp"
+#include "deuteros_amiga_turn_post_timer_ship_mapping_test.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -16,6 +18,8 @@ inline void check_deuteros_turn_post_final_status(const NativeRuntimeMemory& ori
     check_deuteros_post_ship_dispatch(original);
     check_deuteros_post_ship_group(original);
     check_deuteros_post_ship_counter(original);
+    check_deuteros_post_ship_group_reset(original);
+    check_deuteros_post_ship_mapping(original);
     using namespace deuteros_action_button_detail;
     using Width = MemoryTransferElementWidth;
     {
