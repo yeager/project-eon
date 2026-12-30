@@ -75,4 +75,41 @@ advance_deuteros_amiga_research_descriptor_action(
     return result;
 }
 
+// A stationary click re-enters the installed selector. Re-evaluate the live
+// record before the button prefix, and publish its effects only when the
+// entire dispatch is owned. The retained motion may also come from a release.
+[[nodiscard]] inline DeuterosAmigaResearchDescriptorActionEon
+advance_deuteros_research_descriptor_press(
+    const DeuterosAmigaResearchDescriptorMotionEon& retained,
+    const DeuterosAmigaInputDeviceEonHostEvent& event,
+    const DeuterosAmigaInputDeviceEonResult& input,
+    const DeuterosAmigaGraphicsEonCheckpoint& graphics, NativeRuntimeMemory& memory) {
+    using namespace deuteros_action_button_detail;
+    DeuterosAmigaResearchDescriptorActionEon result;
+    result.error = "Deuteros Research press lacks its retained live selector";
+    if (!retained.accepted || retained.original_execution_observed || !retained.hit.accepted
+        || !retained.generation || retained.generation != graphics.generation
+        || !input.accepted || input.checkpoint.generation != retained.generation
+        || input.checkpoint.host_event_count <= retained.host_event_count
+        || event.kind != DeuterosAmigaInputDeviceEonHostEventKind::mouse_button_down
+        || event.mouse_button != 1 || event.repeated
+        || input.disposition != DeuterosAmigaInputDeviceEonHostEventDisposition::wrote_rawmouse_state
+        || read(memory, 0x1ffc8, 2) != retained.native_x || read(memory, 0x1ffce, 2) != retained.native_y)
+        return result;
+    auto next = memory;
+    auto motion = retained;
+    motion.hit = advance_deuteros_amiga_research_descriptor_hit(next);
+    if (!motion.hit.accepted) { result.error = motion.hit.error; return result; }
+    if (motion.hit.selector_changed || motion.hit.identity != retained.hit.identity
+        || motion.hit.cell != retained.hit.cell || motion.hit.dispatch_index != retained.hit.dispatch_index)
+        return result;
+    const auto button = advance_deuteros_amiga_callback_button_prefix_owned(
+        retained.generation, 0x222cc, input.checkpoint.host_event_count, next, true);
+    if (!button.accepted) { result.error = button.error; return result; }
+    result = advance_deuteros_amiga_research_descriptor_action(
+        motion, event, input, button.checkpoint, graphics, next);
+    if (result.accepted) memory = std::move(next);
+    return result;
+}
+
 } // namespace eon

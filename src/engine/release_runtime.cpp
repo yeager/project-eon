@@ -29258,20 +29258,12 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
             return result;
         }
         auto branch = memory;
-        auto motion = *deuteros_amiga_research_descriptor_motion_;
-        // The button dispatch evaluates the descriptor again at the owned
-        // pointer. Its identity must now be unchanged.
-        motion.hit = advance_deuteros_amiga_research_descriptor_hit(branch);
-        const auto button = advance_deuteros_amiga_callback_button_prefix_owned(active_runtime_generation_,
-            0x222cc, input_device.checkpoint().host_event_count, branch, true);
-        if (!motion.hit.accepted || !button.accepted || !result.accepted
-            || result.disposition != DeuterosAmigaInputDeviceEonHostEventDisposition::wrote_rawmouse_state) {
-            result.title_hit_selection_boundary = !motion.hit.accepted ? motion.hit.error
-                : !button.accepted ? button.error : "Deuteros Research descriptor press is unowned";
+        const auto& graphics = deuteros_amiga_graphics_eon_compatibility_->checkpoint();
+        const auto action = advance_deuteros_research_descriptor_press(
+            *deuteros_amiga_research_descriptor_motion_, event, result, graphics, branch);
+        if (!action.accepted) {
+            result.title_hit_selection_boundary = action.error;
         } else {
-            const auto& graphics = deuteros_amiga_graphics_eon_compatibility_->checkpoint();
-            const auto action = advance_deuteros_amiga_research_descriptor_action(
-                motion, event, result, button.checkpoint, graphics, branch);
             if (action.accepted) {
                 // A new selection supersedes all earlier Research return receipts.
                 deuteros_amiga_research_action_return_.reset();

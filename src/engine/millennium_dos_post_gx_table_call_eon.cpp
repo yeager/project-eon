@@ -10,6 +10,7 @@
 #include "engine/millennium_dos_post_gx_ega_return_eon.hpp"
 #include "engine/millennium_dos_post_gx_ega_copy_eon.hpp"
 #include "engine/millennium_dos_post_gx_mcga_setup_eon.hpp"
+#include "engine/millennium_dos_mcga_timed_status_background.hpp"
 #include "engine/millennium_dos_shared_helper_session.hpp"
 #include "engine/millennium_dos_int93_text_session.hpp"
 #include "engine/millennium_dos_virtual_vga_eon_compatibility.hpp"
@@ -3540,7 +3541,7 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
                 result.error = "Status animation requires owned duration state";
                 const auto mode = byte(0xda05);
                 const auto source3 = word(0x40e9), source4 = word(0x40eb);
-                if (!mode || *mode != 4 || !source3 || !source4) return result;
+                if (!mode || (*mode != 4 && *mode != 1) || !source3 || !source4) return result;
                 result.error = "Status animation requires owned duration code";
                 for (const auto& [start, size] : {std::pair{0xa402U, 0x3cU}, {0xabe6U, 0x1fU},
                          {0xacc9U, 0x2dU}, {0x415cU, 0x25U}})
@@ -3549,7 +3550,12 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_status_update_idle(
                             return result;
                 store(0xa1a1, b, 0); store(0xa19e, w, remaining);
                 std::array<std::uint8_t, 512> background{};
-                if (remaining >= 11) {
+                if (*mode == 1) {
+                    const auto mcga = millennium_dos_mcga_timed_status_background(game, memory,
+                        sequence.game_segment, remaining);
+                    if (!mcga) return result;
+                    background = *mcga;
+                } else if (remaining >= 11) {
                     for (unsigned i = 0; i < 256; ++i) {
                         const auto value = byte(static_cast<std::uint16_t>(0xa742U + i));
                         if (!value) return result;

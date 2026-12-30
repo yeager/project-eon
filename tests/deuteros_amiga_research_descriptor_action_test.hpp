@@ -56,6 +56,20 @@ inline void check_deuteros_amiga_research_descriptor_action(
     assert(memory.apply({"research-descriptor-button-gate", true, {{1,
         {NativeRuntimeAddressSpace::linear, std::nullopt, 0x20a12}, Width::byte,
         NativeRuntimeByteOrder::big_endian, 0}}}).accepted);
+    // A second stationary selection can use a retained selector receipt.
+    // A detached receipt must leave the entire live state unchanged.
+    auto live = memory;
+    auto stale = motion;
+    ++stale.hit.identity;
+    const auto live_revision = live.revision();
+    assert(!advance_deuteros_research_descriptor_press(stale, event, input, graphics, live).accepted);
+    assert(live.revision() == live_revision);
+    const auto live_action = advance_deuteros_research_descriptor_press(motion, event, input, graphics, live);
+    if (!live_action.accepted) throw std::runtime_error(live_action.error);
+    assert(live_action.record == 0x19e54 + (item - 1) * 0x28
+        && live_action.host_event_count == input.checkpoint.host_event_count
+        && read(live, 0x222ba, 2) == motion.native_x
+        && read(live, 0x222bc, 2) == motion.native_y);
     const auto before_button = memory.revision();
     assert(!advance_deuteros_amiga_callback_button_prefix_owned(
         graphics.generation, 0x222cc, input.checkpoint.host_event_count, memory).accepted);

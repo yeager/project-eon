@@ -23597,3 +23597,15 @@ MCGA copy receipt; the changed branch additionally requires the matching
 $d52b workspace and final video receipt. The focused test covers both
 branches and rejects missing or mismatched receipts. This check alone does
 not establish live MCGA input or a complete campaign.
+
+The timed status path at $a402 now admits MCGA mode 1 through the
+$abe6/$ac05/$ac3b/$acc9 background preparation. The long-duration path
+copies 256 owned bytes from $a842 into the cleared 512-byte buffer.
+The short path reads the owned index/mask pairs at $a65c and writes
+$0c0c words at the two row offsets. Zero masks and out-of-buffer
+destinations remain unsupported. The focused test covers both paths
+and a rejected zero mask using controlled owned state.
+
+The Research descriptor press re-evaluates the retained selector and
+checks the owned button prefix before publishing the rectangle copy.
+The focused test covers an unchanged selector and a detached identity.
