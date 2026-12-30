@@ -5,6 +5,7 @@
 #include "engine/deuteros_amiga_turn_post_timer_ship_status_return_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_empty_bitmap_draw_return_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_disk_identity_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_vblank_register_eon.hpp"
 
 namespace eon {
 
@@ -12,7 +13,8 @@ namespace eon {
 // Unhandled services retain their exact stopping address.
 [[nodiscard]] inline DeuterosPostTimerEon advance_deuteros_post_timer_services(
     DeuterosPostTimerEon timer, const DeuterosAmigaGraphicsEonCheckpoint* display,
-    NativeRuntimeMemory& memory, const DeuterosResearchMountedDiskEon* mounted = nullptr) {
+    NativeRuntimeMemory& memory, const DeuterosResearchMountedDiskEon* mounted = nullptr,
+    DeuterosPostTimerVblankRegisterEon* registration = nullptr) {
     for (unsigned step = 0; step < 9 && timer.accepted
         && (timer.stop_before_address == 0x38d16 || timer.stop_before_address == 0x38e18); ++step) {
         if (timer.stop_before_address == 0x38e18) {
@@ -162,7 +164,17 @@ namespace eon {
             }
             if (timer.stop_before_address == 0x38062 && mounted) {
                 const auto identity = advance_deuteros_post_timer_disk_identity(timer, *mounted, memory);
-                if (identity.accepted) timer.stop_before_address = identity.stop_before_address;
+                if (identity.accepted) {
+                    timer.stop_before_address = identity.stop_before_address;
+                    if (identity.matched && display && registration) {
+                        const auto registered = register_deuteros_post_timer_vblank(
+                            identity, display->generation, *display, memory);
+                        if (registered.accepted) {
+                            *registration = registered;
+                            timer.stop_before_address = registered.stop_before_address;
+                        }
+                    }
+                }
             }
             return timer;
         }

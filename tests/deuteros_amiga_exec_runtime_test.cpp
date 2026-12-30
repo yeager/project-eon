@@ -17,6 +17,7 @@
 #include "deuteros_amiga_research_special_descriptor_test.hpp"
 #include "deuteros_amiga_research_disk_identity_test.hpp"
 #include "deuteros_amiga_post_timer_disk_identity_test.hpp"
+#include "deuteros_amiga_post_timer_vblank_register_test.hpp"
 #include "deuteros_amiga_research_descriptor_hit_test.hpp"
 #include "deuteros_amiga_research_descriptor_action_test.hpp"
 #include "deuteros_amiga_research_department_return_test.hpp"
@@ -4789,6 +4790,7 @@ static int test_deuteros_amiga_research_project_focused(const std::filesystem::p
         const auto data_disk = eon::DeuterosResearchMountedDiskEon::admit(*data);
         assert(system_disk && data_disk);
         eon::test::check_deuteros_post_timer_disk_identity(memory, *system_disk, *data_disk);
+        eon::test::check_deuteros_post_timer_vblank_register(memory);
     }
     if (test == 10) eon::test::check_deuteros_research_special_descriptor(memory, true, true, true);
     else if (test == 9) eon::test::check_deuteros_research_special_descriptor(memory, true, true);

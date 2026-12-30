@@ -21285,6 +21285,39 @@ remains outside the owned path. The test supplies explicit field values.
 - 2200AD.EXE [$077e,$07bd), file offset 0x067e, SHA-256 0f64e888ba5e5fdf122af62c9b02cec0f3bda4dbc30898982ab5be763e431182.
 - 2200AD.EXE [$073c,$077e), file offset 0x063c, SHA-256 8acba2044159334a7b91800bc6e37de6cfeaceacbf1fae8cb98c51e9d51c54e5.
 
+### Millennium DOS map refresh sound and record
+
+Selector four at $bcf4 resolves the selected colony through $bdc1 and
+$bce0, rotates the $da6f sound queue through $bcc5, and writes the
+resolved entry at $da46. The owned return at $a2e7 marks the colony
+at offset $1a, advances the low duration byte only when below ten,
+copies the resulting AX to $a19e, clears the animation flags, and
+enters $ad21. That routine clears $a6c0 before its $abe6 call.
+The map path stops at that pending call until its table service is
+admitted for this caller. The $a319 jump remains pending.
+
+- English 2200AD.EXE runtime [$bcf4,$bd45), file offset 0xbbf4, SHA-256 00e622c6466fd1ca3bb93dc1fd380b562ef4154a2292b0ea0b80d0c223326530.
+- Runtime [$bdc1,$bdd8), file offset 0xbcc1, SHA-256 2a71aff6179239214612756db72ea8f85ece03cefaae039bd347d86f532962f6.
+- Runtime [$a2e7,$a31c), file offset 0xa1e7, SHA-256 46c3f5091c355d9b93104017d6ec4ffbade70d461a1fce463f7a1154fa7ba00c.
+- Runtime [$ad21,$ad39), file offset 0xac21, SHA-256 74581d862833fae7f454b7fd3dfab6e9d290fa110b6cf91f3112320baf21dc93.
+
+The focused test uses explicitly owned colony and queue data. It does
+not establish a visible refresh or actual audio playback.
+
+### Millennium DOS map status refresh entry
+
+The $73cf call enters $a2a0. With $db14 and $db12 both clear,
+the source takes the refresh branch. The native helper derives $da31
+from the low five bits of $40f5 by subtracting three modulo 32 until
+the index is within the unsigned $da26 minus one limit. It computes
+$db12 from the original low two bits and $da26. The $a2e4 call to
+$bcf4 remains pending. The focused test supplies an owned timer word
+and checks the resulting index and column. The drawing service and
+subsequent map object update remain separate work.
+
+- English 2200AD.EXE runtime [$73cf,$73da), file offset 0x72cf, SHA-256 f7dfe464da87dd5089f0fe4e5a48059b7c7c6a36ae171152bcc3d3014cfc2461.
+- Runtime [$a2a0,$a2e7), file offset 0xa1a0, SHA-256 cd6be30a636c6c97fedb4ecee2cfa570d03199852d028e3250b3ba1910bc0ce0.
+
 ### Millennium DOS status animation timer reset and caller return
 
 After the $abe6 service returns, $a43b jumps to $415c.
@@ -23808,6 +23841,19 @@ media test checks both signatures and the complete $1600-byte track
 staging, plus rejection of a stale timer index. The subsequent
 $204fa service and this caller's disk-prompt interaction remain
 separate boundaries.
+
+The matched $38068 call enters $204fa and requests AddIntServer(5,
+$204aa). The $204c8 initializer writes node type 2, priority $c4,
+handler $204c0 and data $202ca. The $204c0 field is the node data
+pointer and $202ca is the code entry stored in the following longword.
+The native policy retains this recovery registration separately from
+the main-stage $2086a registration and title registration. Each host
+tick can apply the recovery counter prefix at $202dc once and the
+independently owned main-stage callback when present. The remainder
+of $202ca is unexecuted at the recovery-only boundary. No full
+original interrupt callback or physical interrupt is claimed.
+The focused media test checks node initialization and generation
+ownership, including simultaneous and stale registrations.
 
 For English Millennium 2200AD.EXE
 (`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`),

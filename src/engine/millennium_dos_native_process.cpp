@@ -4547,6 +4547,17 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                 || (prior.next_instruction == 0x73cc && prior.next_target == 0x7bcb
                     && checkpoint.next_instruction == 0x73cf && checkpoint.next_target == 0xa2a0)
                 || (prior.next_instruction == 0x73cf && prior.next_target == 0xa2a0
+                    && checkpoint.next_instruction == 0xa2e7 && checkpoint.next_target == 0xbcf4
+                    && checkpoint.ax == 4)
+                || (prior.next_instruction == 0xa2e7 && prior.next_target == 0xbcf4
+                    && checkpoint.next_instruction == 0xa2e7 && !checkpoint.next_target && checkpoint.ax == 4)
+                || (prior.next_instruction == 0xa2e7 && !prior.next_target && prior.ax == 4
+                    && checkpoint.next_instruction == 0xad2a && checkpoint.next_target == 0xabe6)
+                || (prior.next_instruction == 0xad2a && prior.next_target == 0xabe6
+                    && checkpoint.next_instruction == 0xad2a && !checkpoint.next_target)
+                || (prior.next_instruction == 0xad2a && !prior.next_target
+                    && checkpoint.next_instruction == 0xa319 && !checkpoint.next_target)
+                || (prior.next_instruction == 0x73cf && prior.next_target == 0xa2a0
                     && checkpoint.next_instruction == 0x73d2 && !checkpoint.next_target));
         const bool f9_release = prior.map_function_nine && prior.next_instruction == 0x73d2
             && checkpoint.map_navigation && !checkpoint.map_function_nine
@@ -4579,6 +4590,17 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                     && checkpoint.next_instruction == 0x73cc && checkpoint.next_target == 0x7bcb)
                 || (prior.next_instruction == 0x73cc && prior.next_target == 0x7bcb
                     && checkpoint.next_instruction == 0x73cf && checkpoint.next_target == 0xa2a0)
+                || (prior.next_instruction == 0x73cf && prior.next_target == 0xa2a0
+                    && checkpoint.next_instruction == 0xa2e7 && checkpoint.next_target == 0xbcf4
+                    && checkpoint.ax == 4)
+                || (prior.next_instruction == 0xa2e7 && prior.next_target == 0xbcf4
+                    && checkpoint.next_instruction == 0xa2e7 && !checkpoint.next_target && checkpoint.ax == 4)
+                || (prior.next_instruction == 0xa2e7 && !prior.next_target && prior.ax == 4
+                    && checkpoint.next_instruction == 0xad2a && checkpoint.next_target == 0xabe6)
+                || (prior.next_instruction == 0xad2a && prior.next_target == 0xabe6
+                    && checkpoint.next_instruction == 0xad2a && !checkpoint.next_target)
+                || (prior.next_instruction == 0xad2a && !prior.next_target
+                    && checkpoint.next_instruction == 0xa319 && !checkpoint.next_target)
                 || (prior.next_instruction == 0x73cf && prior.next_target == 0xa2a0
                     && checkpoint.next_instruction == 0x73d2 && !checkpoint.next_target));
         const bool f10_release = prior.map_function_ten && prior.next_instruction == 0x73d2

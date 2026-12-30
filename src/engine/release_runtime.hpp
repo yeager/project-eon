@@ -570,6 +570,7 @@ struct DeuterosAmigaVblankTickResult {
     std::uint32_t stop_before_address = 0;
     bool palette_updated = false;
     bool title_counter_only = false;
+    bool recovery_counter_applied = false;
     bool title_button_timer_applied = false;
     bool title_clock_prefix_applied = false;
     bool title_clock_status_applied = false;
@@ -2935,6 +2936,8 @@ private:
     // Distinct from the main-stage server at $2086a. Its handler remains
     // pending until the title interrupt callback is modeled.
     std::uint64_t deuteros_amiga_title_interrupt_generation_ = 0;
+    // $204aa is independently registered by the empty-bitmap recovery path.
+    std::uint64_t deuteros_amiga_recovery_interrupt_generation_ = 0;
     std::uint64_t deuteros_amiga_vblank_tick_count_ = 0;
     std::optional<std::uint16_t> deuteros_amiga_vblank_color14_;
     std::uint64_t deuteros_amiga_display_pulse_tick_ = 0;

@@ -14,18 +14,22 @@ finish_millennium_dos_status_animation_table(std::span<const std::uint8_t> game,
     const MillenniumDosPostGxSequenceCheckpoint& prior, const NativeRuntimeMemory& memory) {
     MillenniumDosPostGxSequenceResult out;
     out.error = "Status table requires owned $abe6 and bounded source entries";
+    const bool map = prior.map_navigation && prior.map_function_nine != prior.map_function_ten
+        && !prior.status_update_dispatch && prior.next_instruction == 0xad2a && prior.next_target == 0xabe6;
+    const bool status = prior.status_update_dispatch && prior.status_callsite != MillenniumDosStatusCallsite::none
+        && prior.status_animation_stage == MillenniumDosStatusAnimationStage::table_pending
+        && prior.status_animation_saved_increment >= 3 && prior.status_animation_saved_increment <= 10
+        && prior.next_instruction == 0xa43b && prior.next_target == 0xabe6;
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
-        || !prior.status_update_dispatch || prior.status_callsite == MillenniumDosStatusCallsite::none
-        || prior.status_animation_stage != MillenniumDosStatusAnimationStage::table_pending
-        || prior.status_animation_saved_increment < 3 || prior.status_animation_saved_increment > 10
-        || prior.next_instruction != 0xa43b || prior.next_target != 0xabe6
+        || (!map && !status)
         || prior.remaining || prior.stream_call_depth || game.size() != 54391
         || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return out;
     const auto byte = [&](unsigned at) -> std::optional<std::uint8_t> {
         if (at > 0xffffU) return std::nullopt;
         return memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(at));
     };
-    for (const auto& [start, count] : {std::pair{0xa438U, 6U}, {0xabe6U, 0x110U}})
+    for (const auto& [start, count] : {map ? std::pair{0xad21U, 0x18U} : std::pair{0xa438U, 6U},
+             {0xabe6U, 0x110U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(start + i) != game[start - 0x100U + i]) return out;
     const auto lo = byte(0xa19e), hi = byte(0xa19f), mode = byte(0xda05);

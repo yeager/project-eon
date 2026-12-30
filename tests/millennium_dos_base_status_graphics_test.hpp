@@ -25,6 +25,8 @@
 #include "millennium_dos_status_animation_rectangle_test.hpp"
 #include "millennium_dos_status_animation_controls_test.hpp"
 #include "millennium_dos_status_animation_number_stream_test.hpp"
+#include "millennium_dos_map_status_refresh_test.hpp"
+#include "millennium_dos_map_refresh_sound_test.hpp"
 #include "millennium_dos_status_animation_table_test.hpp"
 #include "millennium_dos_status_animation_sibm_test.hpp"
 #include "millennium_dos_status_animation_tail_test.hpp"
@@ -208,6 +210,8 @@ inline void test_millennium_dos_base_status_graphics(std::span<const std::uint8_
                 (168U + row) * 80U + 26U + col}, 0);
     assert(memory.apply(setup).accepted);
     test_millennium_dos_command_queue_entry(game, memory);
+    test_millennium_dos_map_status_refresh(game, memory);
+    test_millennium_dos_map_refresh_sound(game, memory);
     test_millennium_dos_command_queue_list(game, bank, driver, video_driver, sound_driver, vga.checkpoint());
     test_millennium_dos_command_queue_panel(game, driver, video_driver, memory, vga);
     const auto definitions = game_text_definitions();
