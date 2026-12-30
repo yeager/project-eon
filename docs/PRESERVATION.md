@@ -23708,9 +23708,14 @@ of the expiry or display paths.
 The signed Deuteros timer at $38e18 decrements its low byte independently
 of the sign byte. At low byte one, $38e4a clears the timer. The no-ship
 mapping returns at $38e16 and resumes the saved scan index. The ship
-type-eight service retains a separate dispatch boundary at $3601a.
-Its $38e80 gate reproduces the owned random-seed update and the
-no-dispatch return. Other mapped ship types return
+type-eight service uses the $38e80 gate to reproduce the owned random-seed
+update and the no-dispatch return. The admitted dispatch prefix checks
+the active bitmap, resolves the group, updates its counter and handles
+the non-random $35c5c branch. The $36078 mapping update stops at the
+conditional $36210 service or $360fe. The removal prefix and queue update
+reach $36200. The shared display preparation returns at $36262. Random group
+reset and the remaining ship services are separate
+boundaries. Other mapped ship types return
 after the timer clear. The non-expiring display resolves two owned
 streams and draws bounded glyphs with the owned palette and cursor.
 Unsupported controls and display state remain boundaries. Controlled
@@ -23728,6 +23733,9 @@ The $06f6 formatter then draws the bounded decimal value and returns at
 $a386. Values above 999 remain outside this formatter contract.
 The counter at $a386 advances to the return at $a367 or the
 animation-five and text-call boundaries at $a3b7 and $a3b6/$0666.
+The four $0666 animation streams use seven admitted text fragments.
+The $a3b7 reset admits the zero-remainder branch. Its sound and display
+continuation for a nonzero remainder remains a boundary.
 The $a367 return retains the verified $73cc or $d3d8 caller through
 status and calendar services. An absent caller receipt rejects the return.
 These paths have controlled-state tests and do not establish full gameplay.

@@ -270,14 +270,7 @@
 #include "engine/millennium_dos_status_inline_counter.hpp"
 #include "engine/millennium_dos_status_animation_text.hpp"
 #include "engine/millennium_dos_status_animation_reset.hpp"
-#include "engine/deuteros_amiga_turn_post_timer_streams_eon.hpp"
-#include "engine/deuteros_amiga_turn_post_timer_ship_expiry_eon.hpp"
-#include "engine/deuteros_amiga_turn_post_timer_ship_gate_eon.hpp"
-#include "engine/deuteros_amiga_turn_post_timer_ship_dispatch_eon.hpp"
-#include "engine/deuteros_amiga_turn_post_timer_ship_group_eon.hpp"
-#include "engine/deuteros_amiga_turn_post_timer_ship_counter_eon.hpp"
-#include "engine/deuteros_amiga_turn_post_timer_ship_group_reset_eon.hpp"
-#include "engine/deuteros_amiga_turn_post_timer_ship_mapping_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_service_eon.hpp"
 #include "engine/millennium_dos_active_status_refresh.hpp"
 #include "engine/millennium_dos_minute_callback_eon.hpp"
 #include "engine/millennium_dos_hour_callback_eon.hpp"
@@ -28543,67 +28536,7 @@ static std::uint32_t finish_deuteros_amiga_training_after_second(
                                                                                     timer.accepted = true;
                                                                                     timer.index = *index;
                                                                                     timer.stop_before_address = post.stop_before_address;
-                                                                                    for (unsigned step = 0; step < 9 && timer.accepted
-                                                                                        && (timer.stop_before_address == 0x38d16
-                                                                                            || timer.stop_before_address == 0x38e18); ++step) {
-                                                                                        if (timer.stop_before_address == 0x38e18) {
-                                                                                            timer = advance_deuteros_post_timer_active(timer, memory);
-                                                                                            if (!timer.accepted) break;
-                                                                                            if (timer.stop_before_address == 0x38e20) {
-                                                                                                stop_before_address = 0x38e20;
-                                                                                                if (!display) break;
-                                                                                                const auto rendered = render_deuteros_post_timer_streams(
-                                                                                                    timer, *display, memory);
-                                                                                                if (!rendered.accepted) break;
-                                                                                                timer = resume_deuteros_post_timer_rendered(rendered, memory);
-                                                                                                continue;
-                                                                                            }
-                                                                                        }
-                                                                                        auto expired = timer.stop_before_address == 0x38e4a
-                                                                                            ? advance_deuteros_post_timer_active_empty_expiry(timer, memory)
-                                                                                            : advance_deuteros_post_timer_empty_expiry(timer, memory);
-                                                                                        if (!expired.accepted)
-                                                                                            expired = advance_deuteros_post_timer_ship_expiry(timer, memory);
-                                                                                        if (!expired.accepted) {
-                                                                                            expired = advance_deuteros_post_timer_ship_gate(timer, memory);
-                                                                                            if (expired.accepted && expired.stop_before_address == 0x3601a) {
-                                                                                                const auto prefix =
-                                                                                                    advance_deuteros_post_ship_dispatch_prefix(expired, memory);
-                                                                                                timer = expired;
-                                                                                                if (prefix.accepted) {
-                                                                                                    timer.stop_before_address = prefix.stop_before_address;
-                                                                                                    const auto group =
-                                                                                                        advance_deuteros_post_ship_group(prefix, memory);
-                                                                                                    if (group.accepted) {
-                                                                                                        timer.stop_before_address = group.stop_before_address;
-                                                                                                        if (group.stop_before_address == 0x36064) {
-                                                                                                            const auto counted =
-                                                                                                                advance_deuteros_post_ship_counter(group, memory);
-                                                                                                            if (counted.accepted) {
-                                                                                                                auto continued = counted;
-                                                                                                                if (counted.stop_before_address == 0x35c5c) {
-                                                                                                                    const auto reset =
-                                                                                                                        advance_deuteros_post_ship_group_reset(counted, memory);
-                                                                                                                    if (reset.accepted)
-                                                                                                                        continued = reset;
-                                                                                                                }
-                                                                                                                timer.stop_before_address = continued.stop_before_address;
-                                                                                                                if (continued.stop_before_address == 0x36078) {
-                                                                                                                    const auto mapped =
-                                                                                                                        advance_deuteros_post_ship_mapping(continued, memory);
-                                                                                                                    if (mapped.accepted)
-                                                                                                                        timer.stop_before_address = mapped.stop_before_address;
-                                                                                                                }
-                                                                                                            }
-                                                                                                        }
-                                                                                                    }
-                                                                                                }
-                                                                                                break;
-                                                                                            }
-                                                                                        }
-                                                                                        if (!expired.accepted) break;
-                                                                                        timer = resume_deuteros_post_timer_empty_expiry(expired, memory);
-                                                                                    }
+                                                                                    timer = advance_deuteros_post_timer_services(timer, display, memory);
                                                                                     if (timer.accepted && timer.stop_before_address == 0x38cfe)
                                                                                         post = resume_deuteros_turn_post_timer_suffix(memory);
                                                                                     else if (timer.accepted)
