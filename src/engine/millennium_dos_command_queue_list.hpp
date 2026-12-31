@@ -500,29 +500,67 @@ dispatch_millennium_dos_command_queue_selection(std::span<const std::uint8_t> ga
     const NativeRuntimeMemory& memory, const MillenniumDosPostGxSequenceCheckpoint& prior,
     std::optional<MillenniumDosMouseState> mouse) {
     MillenniumDosPostGxSequenceResult out;
-    out.error = "Command queue input requires owned physical mouse state";
-    if (!mouse || mouse->buttons > 3 || !prior.game_segment
-        || memory.read_dos_owned_byte(prior.game_segment, 0x07d9) != 1
-        || memory.read_dos_owned_byte(prior.game_segment, 0x07f9) != 0) return out;
+    out.error = "Command queue input requires owned pointer state";
+    if (!prior.game_segment || memory.read_dos_owned_byte(prior.game_segment, 0x07d9) != 1) return out;
+    const auto keyboard = memory.read_dos_owned_byte(prior.game_segment, 0x07f9);
+    if (!keyboard || *keyboard > 1 || (!*keyboard && (!mouse || mouse->buttons > 3))) return out;
     const auto list = plan_millennium_dos_command_queue_list(game, bank, memory, prior, true);
     if (!list) return out;
     out.error = "Command queue selection is outside the owned list";
-    const auto input = poll_millennium_dos_command_queue(*list, memory, *mouse);
+    auto pointer = mouse.value_or(MillenniumDosMouseState{});
+    out.effects = {"millennium-command-queue-input-" + std::to_string(memory.revision()), true, {}};
+    const auto put = [&](unsigned at, std::uint16_t value) {
+        out.effects.effects.push_back({out.effects.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, at},
+            MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, value});
+    };
+    if (*keyboard) {
+        const auto word = [&](unsigned at) { return detail::command_word(memory, prior.game_segment, at); };
+        const auto byte = [&](unsigned at) {
+            return memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(at));
+        };
+        const auto repeat = word(0x09f0), x = word(0x07de), y = word(0x07e0);
+        const auto first = byte(0x2f23), last = byte(0x2f36);
+        if (!repeat || !x || !y || !first || !last) return out;
+        pointer = {*x, *y, 0};
+        if (*repeat) {
+            pointer.buttons = (*first || *last) ? 1 : 0;
+            put(0x09f0, static_cast<std::uint16_t>(*repeat - 1U));
+        } else {
+            const auto flags = byte(0x41aa);
+            const auto xmin = word(0x07e2), xmax = word(0x07e4), ymin = word(0x07e6), ymax = word(0x07e8);
+            if (!flags || !xmin || !xmax || !ymin || !ymax || *xmin > *xmax || *ymin > *ymax) return out;
+            unsigned directions = 0;
+            for (unsigned i = 0; i < 13; ++i) {
+                const auto key = byte(0x2f31U + i), mask = byte(0x07ecU + i);
+                if (!key || !mask) return out;
+                if (*key) directions |= *mask;
+            }
+            auto nx = *x, ny = *y;
+            if (directions & 1U) --ny;
+            if (directions & 2U) ++ny;
+            if (directions & 4U) --nx;
+            if (directions & 8U) ++nx;
+            pointer.x = std::clamp(nx, *xmin, *xmax);
+            pointer.y = std::clamp(ny, *ymin, *ymax);
+            pointer.buttons = *first ? 1 : 0;
+            put(0x09f0, (*flags & 3U) ? 0 : 4);
+            put(0x07de, pointer.x); put(0x07e0, pointer.y);
+        }
+    } else {
+        put(0x07de, pointer.x); put(0x07e0, pointer.y);
+    }
+    const auto input = poll_millennium_dos_command_queue(*list, memory, pointer);
     if (!input) return out;
     using A = MillenniumDosCommandQueueInput::Action;
-    out.effects = {"millennium-command-queue-input-" + std::to_string(memory.revision()), true, {
-        {1, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x07de},
-            MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, mouse->x},
-        {2, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x07e0},
-            MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, mouse->y}}};
     out.checkpoint = prior;
     if (input->action == A::preview || input->action == A::clear_preview) {
         const auto begin = begin_millennium_dos_command_queue_preview(*list, memory, *input, prior);
         if (!begin.accepted) { out.error = begin.error; return out; }
-        out.effects.effects.push_back({3, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x6e93},
+        out.effects.effects.push_back({out.effects.effects.size() + 1U, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x6e93},
             MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian, input->index});
         if (input->action == A::clear_preview)
-            out.effects.effects.push_back({4, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x6f98},
+            out.effects.effects.push_back({out.effects.effects.size() + 1U, {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, 0x6f98},
                 MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, 0x702c});
         out.checkpoint = begin.checkpoint;
     } else if (input->action == A::select) {

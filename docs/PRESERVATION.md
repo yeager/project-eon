@@ -23982,6 +23982,11 @@ Supervisor/SuperState returns. The matching branch repeats $37f0a,
 the $3880a disk identity at $37f56, $204fa registration and the
 $37f62 copy. The next stop is $37f7a, before its disk service.
 No new Exec return or original CPU execution is asserted.
+The Eon SuperState policy can then project $1280a/-$96 with a virtual
+supervisor stack of $7fff0, active stack $12dca and next D0 literal
+$7ff00. It stops before UserState at $12818. The virtual stack is an
+Eon resource and has no captured provenance. Tests reject a missing
+ExecBase and detached handoffs.
 The bootstrap handoff remains separate.
 
 For English Millennium 2200AD.EXE
@@ -24021,3 +24026,13 @@ service is checked against the admitted executable hash
 The focused test covers held and released keyboard input and rejects
 a detached target. This does not establish a complete keyboard
 command-queue interaction.
+
+The same English executable's $7041 queue poll calls $09fa. Its
+$0a24 keyboard repeat branch reads $09f0 and the fire bytes $2f23/$2f36.
+The $0a4b branch uses the direction table at $07ec and keyboard state
+at $2f31, applies the $07e2..$07e8 bounds, and stores the pointer at
+$07de/$07e0. The queue now consumes that owned pointer and the resulting
+fire bit through the same preview/selection dispatch as physical mouse
+input. The code at $09fa..$0ae2 is checked against the admitted executable.
+The controlled-state test covers keyboard hover and selection. Host
+keyboard navigation across the complete queue remains unverified.

@@ -20,6 +20,18 @@ int main() {
     assert(!eon::deuteros_atari_pointer_position({159, 360}));
     assert(!eon::deuteros_atari_pointer_position({1120, 360}));
     assert(!eon::deuteros_atari_pointer_position({640, 720}));
+    const auto language = [](std::string_view id, std::uint16_t x, std::uint16_t y) {
+        return eon::deuteros_atari_language_make_at(id, {x, y}, 88, 60, 64, 8);
+    };
+    assert(language("deuteros.atari.start.language.english", 128, 60) == 2);
+    assert(language("deuteros.atari.start.language.french", 176, 67) == 3);
+    assert(language("deuteros.atari.start.language.german", 302, 67) == 4);
+    assert(!language("deuteros.atari.start.language.english", 126, 60));
+    assert(!language("deuteros.atari.start.language.english", 304, 60));
+    assert(!language("deuteros.atari.start.language.english", 176, 68));
+    assert(!language("unknown", 176, 60));
+    assert(eon::deuteros_atari_disk_prompt_hit({330, 250}));
+    assert(!eon::deuteros_atari_disk_prompt_hit({950, 250}));
     eon::DeuterosAtariPointerInput atari_input;
     std::vector<eon::MillenniumInputLatch::Edge> edges;
     const auto deliver = [&](eon::MillenniumInputLatch::Edge edge) {

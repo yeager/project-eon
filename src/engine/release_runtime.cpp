@@ -20558,7 +20558,6 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             const auto bank = active_media_->borrow("1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d");
                             if (!game || !bank) { result.error = "Command queue poll lacks admitted media"; return result; }
-                            if (!millennium_dos_mouse_state_) { result.boundary_reached = true; return result; }
                             const auto step = advance_millennium_dos_command_queue_input(
                                 *game, *bank, *native_runtime_memory_, *process->post_gx_sequence, millennium_dos_mouse_state_);
                             if (!step.accepted) { result.error = step.error; return result; }

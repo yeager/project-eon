@@ -11,6 +11,7 @@
 #include "engine/deuteros_amiga_post_timer_view_exec_cleanup_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_bootstrap_handoff_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_bootstrap_reset_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_bootstrap_superstate_eon.hpp"
 
 namespace eon {
 
@@ -282,8 +283,11 @@ namespace eon {
                                                                                                                 next_view, next_cleanup, registration->generation, memory);
                                                                                                             if (handoff.accepted) {
                                                                                                                 timer.stop_before_address = handoff.stop_before_address;
-                                                                                                                if (begin_deuteros_post_timer_bootstrap_reset(handoff, memory))
+                                                                                                                if (begin_deuteros_post_timer_bootstrap_reset(handoff, memory)) {
                                                                                                                     timer.stop_before_address = 0x1280a;
+                                                                                                                    const auto super = advance_deuteros_post_timer_bootstrap_superstate(handoff, memory);
+                                                                                                                    if (super.accepted) timer.stop_before_address = super.stop_before_address;
+                                                                                                                }
                                                                                                             }
                                                                                                         }
                                                                                                     }

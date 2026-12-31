@@ -79,6 +79,12 @@ test checks the first, middle and last game coordinates and rejects points
 outside the screen. Source-bound runtime admission still determines which
 positions can be acted on.
 
+The Atari language menu also accepts a click or touch on its source label
+rows. The host maps each row to the corresponding source number key.
+Clicking the disk prompt explicitly selects the verified second disk and
+delivers the source confirmation key. The viewport test covers row and
+prompt boundaries.
+
 The SDL host supplies the current pointer position once when the Amiga
 title-stage input handler becomes available. This covers a pointer already
 inside the game viewport before the handler starts. The host retries until

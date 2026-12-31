@@ -164,6 +164,25 @@ inline void test_millennium_dos_command_queue_list(std::span<const std::uint8_t>
     auto live_close=advance_millennium_dos_command_queue_input(game,bank,live_memory,entry.checkpoint,
         MillenniumDosMouseState{0,0,2});
     assert(live_close.accepted && live_close.checkpoint.next_instruction==0x702f);
+    auto key_memory=live_memory;
+    setup={"queue-keyboard-poll",true,{}};
+    put(0x4000,0x6e93,1,W::byte); put(0x4000,0x6f98,0x712a,W::word);
+    put(0x4000,0x07f9,1,W::byte); put(0x4000,0x09f0,0,W::word);
+    put(0x4000,0x07de,32,W::word); put(0x4000,0x07e0,64,W::word);
+    put(0x4000,0x07e2,0,W::word); put(0x4000,0x07e4,639,W::word);
+    put(0x4000,0x07e6,0,W::word); put(0x4000,0x07e8,199,W::word);
+    put(0x4000,0x41aa,0,W::byte); put(0x4000,0x2f23,0,W::byte);
+    for (unsigned i=0;i<13;++i) {
+        put(0x4000,0x2f31+i,0,W::byte); put(0x4000,0x07ec+i,0,W::byte);
+    }
+    assert(key_memory.apply(setup).accepted);
+    const auto key_hover=advance_millennium_dos_command_queue_input(game,bank,key_memory,entry.checkpoint,{});
+    assert(key_hover.accepted && key_hover.checkpoint.next_instruction==0x70a3);
+    assert(key_memory.apply(key_hover.effects).accepted);
+    setup={"queue-keyboard-fire",true,{}}; put(0x4000,0x2f23,1,W::byte);
+    assert(key_memory.apply(setup).accepted);
+    const auto key_select=advance_millennium_dos_command_queue_input(game,bank,key_memory,entry.checkpoint,{});
+    assert(key_select.accepted && key_select.checkpoint.next_instruction==0x7125);
     auto release_memory=live_memory;
     setup={"queue-keyboard-release",true,{}};
     put(0x4000,0x07f9,1,W::byte); put(0x4000,0x2f23,0,W::byte);

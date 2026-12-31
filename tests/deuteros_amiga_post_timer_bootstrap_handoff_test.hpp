@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/deuteros_amiga_post_timer_bootstrap_reset_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_bootstrap_superstate_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -50,10 +50,15 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
             assert(deuteros_action_button_detail::read(memory, 0x12ffc, 4) == 4);
             const auto reset = begin_deuteros_post_timer_bootstrap_reset(result, memory);
             assert(reset && reset->next_call == 0x1280a && reset->stack_top == 0x12dca);
+            const auto super = advance_deuteros_post_timer_bootstrap_superstate(result, memory);
+            assert(super.accepted && super.stop_before_address == 0x12818
+                && super.active_stack == 0x12dca && super.saved_supervisor_stack == 0x7fff0
+                && super.next_d0 == 0x7ff00);
             auto detached = result; detached.generation = 0;
             assert(!begin_deuteros_post_timer_bootstrap_reset(detached, memory));
             write(4, 0);
             assert(!begin_deuteros_post_timer_bootstrap_reset(result, memory));
+            assert(!advance_deuteros_post_timer_bootstrap_superstate(result, memory).accepted);
         }
     }
 }

@@ -6925,6 +6925,48 @@ int main(int argc, char** argv) {
             if (event.type == SDL_EVENT_QUIT) running = false;
             if (screen == Screen::launching && selected == eon::Game::deuteros
                 && active_platform == eon::Platform::atari_st && !show_modern_graphics_settings
+                && ((event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.which != SDL_TOUCH_MOUSEID
+                        && event.button.button == SDL_BUTTON_LEFT && event.button.windowID == SDL_GetWindowID(window))
+                    || (event.type == SDL_EVENT_FINGER_DOWN && event.tfinger.windowID == SDL_GetWindowID(window)))) {
+                const auto native = runtime.deuteros_atari_native_snapshot();
+                if (native && (native->menu_phase == eon::DeuterosAtariMenuPhase::language
+                        || native->menu_phase == eon::DeuterosAtariMenuPhase::disk_prompt)) {
+                    std::optional<eon::DisplayPoint> window_point;
+                    if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
+                        window_point = eon::DisplayPoint{event.button.x, event.button.y};
+                    else {
+                        int width = 0, height = 0;
+                        if (SDL_GetWindowSize(window, &width, &height)) {
+                            if (const auto touch = eon::touch_window_point(event.tfinger.x, event.tfinger.y, width, height))
+                                window_point = eon::DisplayPoint{touch->x, touch->y};
+                        }
+                    }
+                    SDL_FPoint point{};
+                    if (window_point && SDL_RenderCoordinatesFromWindow(renderer, window_point->x, window_point->y,
+                            &point.x, &point.y)) {
+                        if (native->menu_phase == eon::DeuterosAtariMenuPhase::language) {
+                            if (const auto position = eon::deuteros_atari_pointer_position({point.x, point.y})) {
+                                for (const auto& label : native->menu_labels) {
+                                    if (const auto make = eon::deuteros_atari_language_make_at(
+                                            label.id, *position, label.x, label.y, label.width, label.height)) {
+                                        static_cast<void>(runtime.observe_deuteros_atari_key(0));
+                                        static_cast<void>(runtime.observe_deuteros_atari_key(*make));
+                                        static_cast<void>(runtime.observe_deuteros_atari_key(0));
+                                        break;
+                                    }
+                                }
+                            }
+                        } else if (eon::deuteros_atari_disk_prompt_hit({point.x, point.y})
+                            && runtime.select_deuteros_atari_disk2()) {
+                            static_cast<void>(runtime.observe_deuteros_atari_key(0));
+                            static_cast<void>(runtime.observe_deuteros_atari_key(0x1c));
+                        }
+                    }
+                    continue;
+                }
+            }
+            if (screen == Screen::launching && selected == eon::Game::deuteros
+                && active_platform == eon::Platform::atari_st && !show_modern_graphics_settings
                 && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP
                     || event.type == SDL_EVENT_WINDOW_FOCUS_LOST)) {
                 const auto native = runtime.deuteros_atari_native_snapshot();
@@ -9169,7 +9211,8 @@ int main(int argc, char** argv) {
                             && active_translator) {
                             // Host disk selection is an explicit media-session action. The original
                             // prompt remains localized through its admitted source tokens.
-                            const SDL_FRect panel{330.0F, 250.0F, 620.0F, 170.0F};
+                            const auto viewport = eon::deuteros_atari_disk_prompt_panel;
+                            const SDL_FRect panel{viewport.x, viewport.y, viewport.width, viewport.height};
                             SDL_SetRenderDrawColor(renderer, 12, 16, 24, 255);
                             SDL_RenderFillRect(renderer, &panel);
                             float y = 266.0F;
