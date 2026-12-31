@@ -21,6 +21,8 @@
 #include "engine/deuteros_amiga_post_timer_bootstrap_profile_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_bootstrap_load_request_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_bootstrap_load_return_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_bootstrap_main_handoff_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_main_entry_eon.hpp"
 
 namespace eon {
 
@@ -328,7 +330,19 @@ namespace eon {
                                                                                                                                                                 timer.stop_before_address = load.stop_before_address;
                                                                                                                                                                 const auto completed = complete_deuteros_post_timer_bootstrap_main_load(
                                                                                                                                                                     handoff, load, *mounted, memory);
-                                                                                                                                                                if (completed.accepted) timer.stop_before_address = completed.stop_before_address;
+                                                                                                                                                                if (completed.accepted) {
+                                                                                                                                                                    timer.stop_before_address = completed.stop_before_address;
+                                                                                                                                                                    const auto cleanup = advance_deuteros_post_timer_bootstrap_main_cleanup(handoff, completed, memory);
+                                                                                                                                                                    if (cleanup.accepted) {
+                                                                                                                                                                        timer.stop_before_address = cleanup.stop_before_address;
+                                                                                                                                                                        const auto next = finish_deuteros_post_timer_bootstrap_main_cleanup(handoff, cleanup, memory);
+                                                                                                                                                                        if (next.accepted) {
+                                                                                                                                                                            timer.stop_before_address = next.stop_before_address;
+                                                                                                                                                                            const auto entry = enter_deuteros_post_timer_main_stage(next, memory);
+                                                                                                                                                                            if (entry.accepted) timer.stop_before_address = entry.stop_before_address;
+                                                                                                                                                                        }
+                                                                                                                                                                    }
+                                                                                                                                                                }
                                                                                                                                                             }
                                                                                                                                                         }
                                                                                                                                                     }

@@ -280,6 +280,7 @@
 #include "engine/millennium_dos_map_refresh_sound.hpp"
 #include "engine/millennium_dos_map_loop_release.hpp"
 #include "engine/millennium_dos_map_loop_cursor.hpp"
+#include "engine/millennium_dos_map_loop_wait.hpp"
 #include "engine/deuteros_amiga_post_timer_service_eon.hpp"
 #include "engine/deuteros_amiga_vblank_ownership_eon.hpp"
 #include "engine/millennium_dos_active_status_refresh.hpp"
@@ -21252,6 +21253,25 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             *millennium_dos_virtual_vga_eon_compatibility_ = std::move(*drawn.vga);
                             millennium_dos_research_presentation_ = std::move(combined);
                             result.boundary_reached = true; return result;
+                        }
+                        if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
+                            && process->post_gx_sequence->cx == 0x71ca
+                            && process->post_gx_sequence->next_instruction == 0x76e9
+                            && process->post_gx_sequence->next_target == 0x0b76) {
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error="Colony map return lacks owned state"; return result;
+                            }
+                            const auto game=active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            if (!game) { result.error="Colony map return lacks admitted game"; return result; }
+                            const auto& prior=*process->post_gx_sequence;
+                            const auto next=advance_millennium_dos_map_loop_wait(*game,prior,*native_runtime_memory_,
+                                millennium_dos_mouse_state_);
+                            if (!next.accepted) { result.error=next.error; return result; }
+                            if (next.checkpoint.next_instruction != prior.next_instruction) {
+                                try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next.checkpoint); }
+                                catch (const std::exception& e) { result.error=e.what(); return result; }
+                            }
+                            result.boundary_reached=true; return result;
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->map_navigation
                             && (process->post_gx_sequence->cx == 0x7415

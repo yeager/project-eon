@@ -24127,3 +24127,21 @@ range $5800/0x4200 to $20000 and stops before $12aee. Its SHA-256 is
 The request setup at ADF $2ed2/0x1c has SHA-256
 `fcced31af5da77db7093f65af1c64594ec71dfd0a2d8cebcd1254e2ea51ac99f`.
 The title load and execution beyond the return remain unverified.
+
+The fixed main-stage path now checks the cleanup windows at ADF
+$2eee/14, $2efc/14 and $2f0a/14, with SHA-256
+`03f59c7cd86e3ae8cdf1aa49c41fd195eb4089e06ee57e7737064602903cd808`,
+`1846a9f2da140793f68dcb0b548c6bc50638659aa1f289f48c1029d90cb29444`
+and `683af8fa0b5644e21b0577d2a82b99d33234fc37b13d0d7e1190a56feae216c8`.
+The loaded entry at $20000/6 has SHA-256
+`1c3c420f68950a319e336a84f65a55bf597afbfd867ad3e2340dfc428c916e11`
+and points to $21734. The entry projection checks ADF $6f34/26
+SHA-256 `9b06703a3597ca61f3aec5a9a54e12afd32eecfb575e6a4c765acc56eb2b995d`.
+It stores the request pointer and profile, sets the stack to $22296
+and stops before the Exec call at $2174a.
+The cleanup models virtual resource retirement without observing original execution.
+
+The English Millennium colony-to-map return now admits keyboard fire
+release at $76e9/$0b76. The $76e9..$76ef and $0b76..$0b9c
+windows are checked against the previously identified executable.
+The focused test covers both fire keys and the mouse branch.

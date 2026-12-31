@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/deuteros_amiga_post_timer_bootstrap_load_return_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_main_entry_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -115,6 +115,25 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
                     assert(completed.accepted == !disk.data_disk());
                     if (completed.accepted) {
                         assert(completed.stop_before_address == 0x12aee);
+                        auto stale_completed = completed; stale_completed.generation = 2;
+                        assert(!advance_deuteros_post_timer_bootstrap_main_cleanup(result, stale_completed, memory).accepted);
+                        const auto cleanup = advance_deuteros_post_timer_bootstrap_main_cleanup(result, completed, memory);
+                        assert(cleanup.accepted && cleanup.stop_before_address == 0x12afc && cleanup.vector == -0x1c2);
+                        const auto next = finish_deuteros_post_timer_bootstrap_main_cleanup(result, cleanup, memory);
+                        assert(next.accepted && next.destination == 0x20000 && next.stop_before_address == 0x20000
+                            && next.profile == 4);
+                        auto detached = memory;
+                        assert(detached.apply({"detached-main-entry", true, {{1,
+                            {NativeRuntimeAddressSpace::linear, std::nullopt, 0x20002},
+                            MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::big_endian, 0xff}}}).accepted);
+                        assert(!finish_deuteros_post_timer_bootstrap_main_cleanup(result, cleanup, detached).accepted);
+                        assert(!enter_deuteros_post_timer_main_stage(next, detached).accepted);
+                        auto entry_memory = memory;
+                        const auto entry = enter_deuteros_post_timer_main_stage(next, entry_memory);
+                        assert(entry.accepted && entry.stop_before_address == 0x2174a
+                            && entry.a1 == 0x12826 && entry.a7 == 0x22296 && entry.profile == 4);
+                        assert(deuteros_action_button_detail::read(entry_memory, 0x20976, 4) == 0x12826);
+                        assert(deuteros_action_button_detail::read(entry_memory, 0x21704, 2) == 4);
                         assert(deuteros_action_button_detail::read(memory, 0x12842, 2) == 9);
                         assert(deuteros_action_button_detail::read(memory, 0x1284a, 4) == 0);
                         assert(memory.read_linear_range(0x20000, 0x4200)
