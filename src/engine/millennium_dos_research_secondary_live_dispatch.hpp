@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/millennium_dos_research_secondary_input_dispatch.hpp"
+#include "engine/millennium_dos_f4_keyboard_poll.hpp"
 
 #include <algorithm>
 
@@ -24,7 +25,7 @@ dispatch_millennium_dos_research_secondary_live(std::span<const std::uint8_t> ga
     out.error = "Secondary dispatch requires the owned state-two mouse call";
     if (!prior.generation || !prior.game_segment || !prior.eon_owned
         || prior.original_execution_observed || prior.next_instruction != 0x760f
-        || prior.next_target != 0x9f03 || !mouse || mouse->buttons > 3
+        || prior.next_target != 0x9f03 || !prior.map_navigation
         || game.size() != 54391 || to_hex(sha256(game))
             != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57")
         return out;
@@ -40,13 +41,21 @@ dispatch_millennium_dos_research_secondary_live(std::span<const std::uint8_t> ga
     for (const auto& [start, count] : {std::pair{0x7601U, 0x0fU}, {0x09faU, 0x29U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(start + i) != game[start - 0x100U + i]) return out;
+    const auto keyboard = byte(0x07f9);
     if (byte(0xda1e) != 2 || word(0x75b3) != 0x9f03
-        || byte(0x07d9) != 1 || byte(0x07f9) != 0) return out;
+        || byte(0x07d9) != 1 || !keyboard || *keyboard > 1
+        || (!*keyboard && (!mouse || mouse->buttons > 3))) return out;
     const auto xmin = word(0x07e2), xmax = word(0x07e4);
     const auto ymin = word(0x07e6), ymax = word(0x07e8);
     if (!xmin || !xmax || !ymin || !ymax || *xmin > *xmax || *ymin > *ymax) return out;
+    MillenniumDosF4KeyboardPoll poll;
+    if (*keyboard) {
+        poll = poll_millennium_dos_keyboard(game, prior, memory, false);
+        if (!poll.accepted) { out.error = poll.error; return out; }
+    }
     out.input = dispatch_millennium_dos_secondary_buttons(
-        game, memory, prior.generation, prior.game_segment, 0x9f03, mouse);
+        game, memory, prior.generation, prior.game_segment, 0x9f03, mouse,
+        *keyboard ? std::optional<bool>(poll.left) : std::nullopt);
     if (!out.input.accepted) return out;
     out.effects = {"millennium-secondary-live-sample-" + std::to_string(prior.generation)
         + "-" + std::to_string(memory.revision()), true, {}};
@@ -55,8 +64,11 @@ dispatch_millennium_dos_research_secondary_live(std::span<const std::uint8_t> ga
             {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, at},
             MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, value});
     };
-    put(0x07de, std::clamp(mouse->x, *xmin, *xmax));
-    put(0x07e0, std::clamp(mouse->y, *ymin, *ymax));
+    if (*keyboard) out.effects = std::move(poll.effects);
+    else {
+        put(0x07de, std::clamp(mouse->x, *xmin, *xmax));
+        put(0x07e0, std::clamp(mouse->y, *ymin, *ymax));
+    }
     for (auto effect : out.input.effects.effects) {
         effect.order = out.effects.effects.size() + 1U;
         out.effects.effects.push_back(effect);

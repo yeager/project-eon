@@ -29,6 +29,7 @@
 #include "engine/deuteros_amiga_post_timer_main_load_view_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_main_display_prefix_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_main_task_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_main_port_eon.hpp"
 
 namespace eon {
 
@@ -369,7 +370,11 @@ namespace eon {
                                                                                                                                                                                                             if (prefix.accepted) {
                                                                                                                                                                                                                 timer.stop_before_address = prefix.stop_before_address;
                                                                                                                                                                                                                 const auto task = advance_deuteros_post_timer_main_task(prefix, memory);
-                                                                                                                                                                                                                if (task.accepted) timer.stop_before_address = task.stop_before_address;
+if (task.accepted) {
+    timer.stop_before_address = task.stop_before_address;
+    const auto port = advance_deuteros_post_timer_main_port(task, memory);
+    if (port.accepted) timer.stop_before_address = port.stop_before_address;
+}
                                                                                                                                                                                                             }
                                                                                                                                                                                                         }
                                                                                                                                                                                                     }

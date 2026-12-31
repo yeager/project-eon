@@ -4,6 +4,7 @@
 #include "engine/deuteros_amiga_post_timer_main_load_view_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_main_display_prefix_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_main_task_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_main_port_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -235,6 +236,18 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
                         assert(deuteros_action_button_detail::read(entry_memory, 0x2095e, 4) == 0x20982);
                         assert(deuteros_action_button_detail::read(entry_memory, 0x20964, 4) == main_task.task);
                         assert(deuteros_action_button_detail::read(entry_memory, 0x20963, 1) == 1);
+                        auto broken_port = entry_memory;
+                        assert(broken_port.apply({"test-main-detached-port", true, {{1,
+                            {NativeRuntimeAddressSpace::linear, std::nullopt, 0x20964}, W::longword,
+                            NativeRuntimeByteOrder::big_endian, 0}}}).accepted);
+                        const auto port_revision = broken_port.revision();
+                        assert(!advance_deuteros_post_timer_main_port(main_task, broken_port).accepted);
+                        assert(broken_port.revision() == port_revision);
+                        const auto main_port = advance_deuteros_post_timer_main_port(main_task, entry_memory);
+                        assert(main_port.accepted && main_port.port == 0x20954 && main_port.request == 0x2091c
+                            && main_port.stop_before_address == 0x209f0 && !main_port.original_execution_observed);
+                        assert(deuteros_action_button_detail::read(entry_memory, 0x20976, 4) == 0x2091c);
+                        assert(deuteros_action_button_detail::read(entry_memory, 0x2092a, 4) == 0x20954);
                         assert(deuteros_action_button_detail::read(memory, 0x12842, 2) == 9);
                         assert(deuteros_action_button_detail::read(memory, 0x1284a, 4) == 0);
                         assert(memory.read_linear_range(0x20000, 0x4200)

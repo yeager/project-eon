@@ -31,7 +31,9 @@ struct MillenniumDosF4KeyboardPoll {
         && prior.map_navigation && prior.next_instruction == 0x7241 && prior.next_target == 0x09fa;
     const bool secondary_list = !cursor_draw && !cursor_poll && prior.secondary_list_active
         && prior.next_instruction == 0x760f && prior.next_target == 0x9fe1;
-    const bool caller = colony_wait || colony_list || colony_selection || secondary_list || (cursor_draw
+    const bool completed_list = !cursor_draw && !cursor_poll && prior.map_navigation
+        && prior.next_instruction == 0x760f && prior.next_target == 0x9f03;
+    const bool caller = colony_wait || colony_list || colony_selection || secondary_list || completed_list || (cursor_draw
         ? (prior.next_instruction == 0x0ecd && prior.next_target == 0x0124)
             || (prior.next_instruction == 0x76ec && prior.next_target == 0x0bdf && prior.map_navigation)
         : cursor_poll
@@ -51,8 +53,8 @@ struct MillenniumDosF4KeyboardPoll {
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     };
     const bool map_draw = cursor_draw && prior.next_instruction == 0x76ec;
-    for (const auto& [start, count] : {std::pair{secondary_list ? 0x9fe1U : colony_selection ? 0x723bU : colony_list ? 0x7256U : colony_wait ? 0x71d6U : map_draw ? 0x76ecU : cursor_draw ? 0x0ecdU : cursor_poll ? 0x0ebbU : 0xba77U,
-                secondary_list ? 0x0dU : colony_selection ? 0x1bU : colony_list ? 0x60U : colony_wait ? 3U : map_draw ? 7U : cursor_draw ? 0x0dU : cursor_poll ? 0x1fU : 0x0eU},
+    for (const auto& [start, count] : {std::pair{completed_list ? 0x9f03U : secondary_list ? 0x9fe1U : colony_selection ? 0x723bU : colony_list ? 0x7256U : colony_wait ? 0x71d6U : map_draw ? 0x76ecU : cursor_draw ? 0x0ecdU : cursor_poll ? 0x0ebbU : 0xba77U,
+                completed_list ? 0x1eU : secondary_list ? 0x0dU : colony_selection ? 0x1bU : colony_list ? 0x60U : colony_wait ? 3U : map_draw ? 7U : cursor_draw ? 0x0dU : cursor_poll ? 0x1fU : 0x0eU},
              {0x09faU, 0x51U}, {0x0a4bU, 0x98U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return out;

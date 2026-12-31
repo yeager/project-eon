@@ -20538,9 +20538,13 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             }
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Research secondary input lacks admitted game"; return result; }
-                            if (!millennium_dos_mouse_state_) { result.boundary_reached = true; return result; }
+                            const auto& sequence = *process->post_gx_sequence;
+                            const auto keyboard = native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x07f9);
+                            if ((!keyboard || !*keyboard) && !millennium_dos_mouse_state_) {
+                                result.boundary_reached = true; return result;
+                            }
                             const auto input = dispatch_millennium_dos_research_secondary_live(
-                                *game, *process->post_gx_sequence, *native_runtime_memory_, millennium_dos_mouse_state_);
+                                *game, sequence, *native_runtime_memory_, millennium_dos_mouse_state_);
                             if (!input.accepted) { result.error = input.error; return result; }
                             auto memory = *native_runtime_memory_;
                             const auto applied = memory.apply(input.effects);
@@ -25653,17 +25657,13 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Completed Research list lacks admitted game"; return result; }
                             const auto& sequence = *process->post_gx_sequence;
-                            const auto begin = begin_millennium_dos_completed_list(
-                                *game, *native_runtime_memory_, sequence.generation, sequence.game_segment, 0x9d19, 0x76e9);
-                            if (!begin.accepted) { result.error = "Completed Research list lacks owned callback"; return result; }
+                            const auto begin = enter_millennium_dos_completed_list(
+                                *game, *native_runtime_memory_, sequence);
+                            if (!begin.accepted) { result.error = begin.error; return result; }
                             auto memory = *native_runtime_memory_;
                             const auto applied = memory.apply(begin.effects);
                             if (!applied.accepted) { result.error = applied.error; return result; }
-                            auto next = sequence;
-                            next.next_instruction = begin.next_instruction;
-                            next.next_target = begin.next_target;
-                            next.ax = 0x11;
-                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
+                            try { millennium_dos_native_process_->commit_eon_post_gx_sequence(begin.checkpoint); }
                             catch (const std::exception& e) { result.error = e.what(); return result; }
                             *native_runtime_memory_ = std::move(memory);
                             result.boundary_reached = true; return result;

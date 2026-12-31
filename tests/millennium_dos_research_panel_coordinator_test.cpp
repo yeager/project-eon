@@ -2,6 +2,7 @@
 #include "engine/millennium_dos_research_panel_graphics.hpp"
 #include "engine/millennium_dos_research_secondary_input.hpp"
 #include "engine/millennium_dos_research_completed_list.hpp"
+#include "engine/millennium_dos_research_secondary_live_dispatch.hpp"
 #include "engine/millennium_dos_research_completed_list_draw.hpp"
 #include "engine/millennium_dos_completed_outline_prefix.hpp"
 #include "millennium_dos_research_status_sprite_test.hpp"
@@ -286,6 +287,16 @@ void test_millennium_dos_research_completed_list(std::span<const std::uint8_t> g
         put(at + 7U, complete ? 100 : 0);
     }
     assert(memory.apply(setup).accepted);
+    MillenniumDosPostGxSequenceCheckpoint panel;
+    panel.generation = 1; panel.game_segment = cs; panel.eon_owned = true;
+    panel.map_navigation = true; panel.map_research_panel = true;
+    panel.next_instruction = 0x76e8; panel.next_target = panel.cx = 0x9d19;
+    auto detached = panel; detached.cx = 0;
+    assert(!enter_millennium_dos_completed_list(game, memory, detached).accepted);
+    const auto entry = enter_millennium_dos_completed_list(game, memory, panel);
+    assert(entry.accepted && !entry.checkpoint.map_research_panel
+        && entry.checkpoint.map_navigation && entry.checkpoint.ax == 0x11
+        && entry.checkpoint.next_instruction == 0x9d22);
     assert(!begin_millennium_dos_completed_list(game, memory, 1, cs, 0x9d19, 0).accepted);
     const auto begin = begin_millennium_dos_completed_list(game, memory, 1, cs, 0x9d19, 0x76e9);
     assert(begin.accepted && begin.next_instruction == 0x9d22 && begin.next_target == 0x4d2c);
@@ -361,4 +372,38 @@ void test_millennium_dos_research_secondary_input(std::span<const std::uint8_t> 
     put(0x07dc, 9); // The global list has priority at this position.
     assert(memory.apply(setup).accepted);
     assert(!sample_millennium_dos_secondary_input(game, memory, cs, 0x7646).accepted);
+
+    // State two uses $9f03, not the production list's $9fe1. Exercise
+    // its actual keyboard polling path without providing a mouse sample.
+    NativeRuntimeMemory keyboard_memory;
+    NativeRuntimeEffectBatch code{"test-completed-keyboard-code", true, {}};
+    for (const auto& [start, count] : {std::pair{0x7601U, 0x0fU}, {0x9f03U, 0x1eU},
+             {0x09faU, 0x51U}, {0x0a4bU, 0x98U}})
+        for (unsigned i = 0; i < count; ++i)
+            code.effects.push_back({code.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::dos_segmented, cs, start + i},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian,
+                game[start - 0x100U + i]});
+    assert(keyboard_memory.apply(code).accepted);
+    setup = {"test-completed-keyboard-state", true, {}};
+    put(0xda1e, 2); put(0x75b3, 3); put(0x75b4, 0x9f);
+    put(0x07d9, 1); put(0x07f9, 1);
+    put(0x07e2, 0); put(0x07e3, 0); put(0x07e4, 0x70); put(0x07e5, 2);
+    put(0x07e6, 8); put(0x07e7, 0); put(0x07e8, 0xbc); put(0x07e9, 0);
+    put(0x07de, 40); put(0x07df, 0); put(0x07e0, 62); put(0x07e1, 0);
+    put(0x09f0, 1); put(0x09f1, 0); put(0x2f23, 1); put(0x2f36, 0);
+    assert(keyboard_memory.apply(setup).accepted);
+    MillenniumDosPostGxSequenceCheckpoint prior;
+    prior.generation = 1; prior.game_segment = cs; prior.eon_owned = true;
+    prior.map_navigation = true; prior.next_instruction = 0x760f;
+    prior.next_target = prior.ax = 0x9f03;
+    auto detached = prior; detached.next_target = 0x9fe1;
+    assert(!dispatch_millennium_dos_research_secondary_live(game, detached, keyboard_memory, std::nullopt).accepted);
+    const auto fire = dispatch_millennium_dos_research_secondary_live(game, prior, keyboard_memory, std::nullopt);
+    assert(fire.accepted && fire.checkpoint.next_instruction == 0x9f1a
+        && fire.checkpoint.next_target == 0x9ebc && keyboard_memory.apply(fire.effects).accepted);
+    setup = {"test-completed-keyboard-release", true, {}};
+    put(0x2f23, 0); assert(keyboard_memory.apply(setup).accepted);
+    const auto idle = dispatch_millennium_dos_research_secondary_live(game, prior, keyboard_memory, std::nullopt);
+    assert(idle.accepted && idle.checkpoint.next_instruction == 0xa0d6 && !idle.checkpoint.next_target);
 }

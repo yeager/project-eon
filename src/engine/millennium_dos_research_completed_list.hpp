@@ -13,6 +13,37 @@ struct MillenniumDosCompletedListStep {
     std::uint16_t next_instruction = 0, next_target = 0;
 };
 
+[[nodiscard]] inline MillenniumDosCompletedListStep begin_millennium_dos_completed_list(
+    std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
+    std::uint64_t generation, std::uint16_t cs, std::uint16_t entry, std::uint16_t caller_return);
+
+// A click on the Research panel's first secondary rectangle dispatches
+// $9d19 with the map's $76e9 return still saved. The old panel is no
+// longer the owner of the subsequent cursor wait and redraw.
+[[nodiscard]] inline MillenniumDosPostGxSequenceResult enter_millennium_dos_completed_list(
+    std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
+    const MillenniumDosPostGxSequenceCheckpoint& prior) {
+    MillenniumDosPostGxSequenceResult out;
+    out.error = "Completed Research list requires the owned map callback";
+    if (!prior.generation || !prior.game_segment || !prior.eon_owned
+        || prior.original_execution_observed || !prior.map_navigation
+        || prior.next_instruction != 0x76e8 || prior.next_target != 0x9d19
+        || prior.cx != 0x9d19 || prior.secondary_assignment_return_active
+        || prior.secondary_list_active || prior.completed_draw_phase) return out;
+    const auto begin = begin_millennium_dos_completed_list(
+        game, memory, prior.generation, prior.game_segment, 0x9d19, 0x76e9);
+    if (!begin.accepted) return out;
+    out.effects = begin.effects;
+    out.checkpoint = prior;
+    out.checkpoint.map_research_panel = false;
+    out.checkpoint.ax = 0x11;
+    out.checkpoint.next_instruction = begin.next_instruction;
+    out.checkpoint.next_target = begin.next_target;
+    out.accepted = true;
+    out.error.clear();
+    return out;
+}
+
 // $9d19 first counts completed projects and builds the bit mask at $2aa2.
 // The outline call at $9d1f is still outstanding on return.
 [[nodiscard]] inline MillenniumDosCompletedListStep begin_millennium_dos_completed_list(
