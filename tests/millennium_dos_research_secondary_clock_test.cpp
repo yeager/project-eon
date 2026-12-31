@@ -348,7 +348,7 @@ void test_millennium_dos_research_secondary_clock(std::span<const std::uint8_t> 
     assert(list_memory.read_dos_owned_byte(cs, 0x75aa) == 0);
 
     setup = {"test-secondary-list-input-source", true, {}};
-    for (const auto& [start, count] : {std::pair{0x9fe1U, 0x0dU}, {0x09faU, 0x29U},
+    for (const auto& [start, count] : {std::pair{0x9fe1U, 0x0dU}, {0x09faU, 0x51U}, {0x0a4bU, 0x98U},
              {0x7601U, 0x0fU}, {0xa0d6U, 0x6eU}})
         for (unsigned i = 0; i < count; ++i) put(start + i, game[start - 0x100U + i]);
     word(0x75c3, 0x9fe1); put(0xda13, 6); put(0xda1e, 10);
@@ -369,6 +369,21 @@ void test_millennium_dos_research_secondary_clock(std::span<const std::uint8_t> 
     input = dispatch_millennium_dos_secondary_list_input(game, scheduled, list_memory,
         MillenniumDosMouseState{64, 64, 1});
     assert(input.accepted && input.checkpoint.next_instruction == 0x9fee && input.checkpoint.next_target == 0x9ebc);
+    auto key_memory = list_memory;
+    setup = {"test-secondary-list-keyboard", true, {}};
+    put(0x07f9, 1); word(0x09f0, 1);
+    word(0x07de, 64); word(0x07e0, 64);
+    put(0x2f23, 0); put(0x2f36, 0);
+    assert(key_memory.apply(setup).accepted);
+    auto key_input = dispatch_millennium_dos_secondary_list_input(game, scheduled, key_memory, std::nullopt);
+    assert(key_input.accepted && key_input.checkpoint.next_instruction == 0xa0d6);
+    assert(key_memory.apply(key_input.effects).accepted);
+    setup = {"test-secondary-list-keyboard-fire", true, {}};
+    word(0x09f0, 1); put(0x2f23, 1);
+    assert(key_memory.apply(setup).accepted);
+    key_input = dispatch_millennium_dos_secondary_list_input(game, scheduled, key_memory, std::nullopt);
+    assert(key_input.accepted && key_input.checkpoint.next_instruction == 0x9fee
+        && key_input.checkpoint.next_target == 0x9ebc);
     const auto nav = navigate_millennium_dos_f4_list(game, list_memory, cs, 0xa0d6, 0x9fe1);
     assert(nav.accepted && nav.draw_clear && nav.selected == 1 && nav.draw_record == 123);
     scheduled.next_target = 0x9f03;

@@ -24164,3 +24164,22 @@ Atari Teams hover can return to inactive sidebar rows using the
 source mask at $b01e. The empty text stream at $1480c has separate
 hashes for the three language overlays. The native test exercises
 the transition for each language.
+
+The Teams hover projection covers the four empty bay rows at
+Y=60..166. The source verifier executes both occupied and empty
+states at the row boundaries. The $1a740/0xfc window has SHA-256
+`3d1836c54b6442badb171ed5d6d7ce9ed3166c3f99af7a41e74ff423df96653d`.
+The native hover test covers each empty row in all three languages.
+Localized hover streams use separate hashes for each language.
+
+The Amiga main graphics open at $20074 now uses the Eon graphics
+capability and records its token at $12fec. The source windows
+ADF $5868/22 and $5878/62 have SHA-256
+`c993334024cf0af1febfe77ffa1d6a9241b2288502bf290382a62942d6a93e4c`
+and `8db5c66905ac24a7904d833937b7b32b6042c736b3eb27c02ea876401f385eac`.
+The next boundary is $200b2.
+
+The English Millennium Research secondary list now accepts the
+$9fe1 keyboard poll, with the $09fa/$0a4b source checks and
+the existing $a0d6 highlight or $9fee/$9ebc selection dispatch.
+The focused test covers keyboard input without a mouse.

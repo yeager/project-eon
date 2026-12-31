@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "engine/millennium_dos_f4_list_navigation.hpp"
+#include "engine/millennium_dos_f4_keyboard_poll.hpp"
 #include "engine/millennium_dos_post_gx_table_call_eon.hpp"
 
 namespace eon {
@@ -16,7 +17,7 @@ namespace eon {
     out.error = "Secondary list input requires the owned mode-ten mouse dispatch";
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
         || !prior.secondary_list_active || prior.next_instruction != 0x760f || prior.next_target != 0x9fe1
-        || prior.ax != 0x9fe1 || !mouse || mouse->buttons > 3 || game.size() != 54391
+        || prior.ax != 0x9fe1 || game.size() != 54391
         || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57")
         return out;
     const auto byte = [&](unsigned at) -> std::optional<std::uint8_t> {
@@ -32,9 +33,17 @@ namespace eon {
         for (unsigned i = 0; i < count; ++i)
             if (byte(start + i) != game[start - 0x100U + i]) return out;
     const auto xmin = word(0x07e2), xmax = word(0x07e4), ymin = word(0x07e6), ymax = word(0x07e8);
-    if (byte(0xda13) != 6 || byte(0xda1e) != 10 || byte(0x07d9) != 1 || byte(0x07f9) != 0
+    const auto keyboard=byte(0x07f9);
+    if (byte(0xda13) != 6 || byte(0xda1e) != 10 || byte(0x07d9) != 1 || !keyboard || *keyboard > 1
         || word(0x75b3 + 16) != 0x9fe1 || word(0x972a) != 0x2aa6 || word(0x972e) != 38
         || !xmin || !xmax || !ymin || !ymax || *xmin > *xmax || *ymin > *ymax) return out;
+    NativeRuntimeEffectBatch keys;
+    if (*keyboard) {
+        const auto poll=poll_millennium_dos_keyboard(game,prior,memory,false);
+        if (!poll.accepted) return out;
+        keys=poll.effects;
+        mouse=MillenniumDosMouseState{poll.x,poll.y,static_cast<std::uint16_t>(poll.left)};
+    } else if (!mouse || mouse->buttons > 3) return out;
     out.effects = {"millennium-secondary-list-input-" + std::to_string(prior.generation)
         + "-" + std::to_string(memory.revision()), true, {}};
     const auto put = [&](unsigned at, std::uint16_t value) {
@@ -42,8 +51,10 @@ namespace eon {
             {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, at},
             MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, value});
     };
-    put(0x07de, std::clamp(mouse->x, *xmin, *xmax));
-    put(0x07e0, std::clamp(mouse->y, *ymin, *ymax));
+    if (!*keyboard) {
+        put(0x07de, std::clamp(mouse->x, *xmin, *xmax));
+        put(0x07e0, std::clamp(mouse->y, *ymin, *ymax));
+    } else out.effects=std::move(keys);
     out.checkpoint = prior;
     out.checkpoint.next_instruction = (mouse->buttons & 1U) ? 0x9fee : 0xa0d6;
     out.checkpoint.next_target = (mouse->buttons & 1U) ? 0x9ebc : 0;

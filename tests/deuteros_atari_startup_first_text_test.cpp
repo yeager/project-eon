@@ -765,6 +765,11 @@ int main(int argc,char** argv) {
                 assert(eon::AtariStartupSidebarModalProjection::move_teams_cursor(teams,0,120));
                 const auto teams_hover=teams.read(0x1a404,2), teams_action=teams.read(0x1a3f6,4);
                 assert(teams_hover && (*teams_hover)[1]==4 && teams_action && longword(*teams_action)==0);
+                for (unsigned row=0;row<4;++row) for (unsigned y:{60U+28U*row, std::min(166U,87U+28U*row)}) {
+                    assert(eon::AtariStartupSidebarModalProjection::move_teams_cursor(teams,145,y));
+                    const auto selected=teams.read(0x1a404,2), action=teams.read(0x1a3f6,4);
+                    assert(selected && (*selected)[1]==row+1 && action && longword(*action)==129);
+                }
                 for (const auto [y,action,index]:std::array<std::array<unsigned,3>,6>{{
                         {136,15,15},{143,15,15},{151,15,15},
                         {152,18,17},{160,18,17},{167,18,17}}}) {

@@ -24,6 +24,7 @@
 #include "engine/deuteros_amiga_post_timer_bootstrap_main_handoff_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_main_entry_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_main_userstate_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_main_graphics_open_eon.hpp"
 
 namespace eon {
 
@@ -346,7 +347,13 @@ namespace eon {
                                                                                                                                                                                 if (super.accepted) {
                                                                                                                                                                                     timer.stop_before_address = super.stop_before_address;
                                                                                                                                                                                     const auto user = advance_deuteros_post_timer_main_userstate(entry, super, memory);
-                                                                                                                                                                                    if (user.accepted) timer.stop_before_address = user.stop_before_address;
+                                                                                                                                                                                    if (user.accepted) {
+                                                                                                                                                                                        timer.stop_before_address = user.stop_before_address;
+                                                                                                                                                                                        if (display) {
+                                                                                                                                                                                            const auto graphics = advance_deuteros_post_timer_main_graphics_open(entry, user, *display, memory);
+                                                                                                                                                                                            if (graphics.accepted) timer.stop_before_address = graphics.stop_before_address;
+                                                                                                                                                                                        }
+                                                                                                                                                                                    }
                                                                                                                                                                                 }
                                                                                                                                                                             }
                                                                                                                                                                         }

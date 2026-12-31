@@ -6,7 +6,8 @@ import hashlib
 
 from unicorn import Uc, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN, UC_HOOK_CODE
 from unicorn.m68k_const import (
-    UC_CPU_M68K_M68000, UC_M68K_REG_A7, UC_M68K_REG_D0, UC_M68K_REG_PC,
+    UC_CPU_M68K_M68000, UC_M68K_REG_A7, UC_M68K_REG_D0, UC_M68K_REG_D3,
+    UC_M68K_REG_D4, UC_M68K_REG_PC,
 )
 
 from verify_deuteros_atari_vbl_prefix import intro_from_archive
@@ -76,6 +77,30 @@ def main():
     cpu.emu_start(0x21a3e, 0x90000, count=1000)
     assert reached and (read(0x11dc6, 2), read(0x11e0a, 2),
                         read(0x117c8, 2), read(0x117c5, 1)) == (1, 0, 3, 4)
+    # The Teams panel's dynamic bay rectangle has four 28-line rows.
+    # Stop before the hover sound and text services.
+    def stop_hover(machine, *_):
+        machine.emu_stop()
+
+    cpu.hook_add(UC_HOOK_CODE, stop_hover, begin=0x1a5f6, end=0x1a5f6)
+    write(0x1a416, 0x197f6, 4)
+    write(0x11d2c, 0x11e0a, 4)
+    write(0x117c2, 0x41, 1)
+    for row in range(4):
+        for occupied in (False, True):
+            write(0x11e0a + row * 2, int(occupied), 2)
+            for y in (60 + row * 28, min(166, 87 + row * 28)):
+                write(0x1a3f6, 0, 4)
+                write(0x79ffc, 0x90000, 4)
+                cpu.reg_write(UC_M68K_REG_A7, 0x79ffc)
+                cpu.reg_write(UC_M68K_REG_D3, 160)
+                cpu.reg_write(UC_M68K_REG_D4, y)
+                cpu.emu_start(0x1a740, 0x90000, count=1000)
+                assert cpu.reg_read(UC_M68K_REG_PC) == 0x1a5f6
+                assert read(0x1a404, 2) == row + 1
+                assert read(0x1a402, 2) == 54
+                assert read(0x1a3f6, 4) == (174 if occupied else 129)
+            write(0x11e0a + row * 2, 0, 2)
     print("Atari Teams source grid checks passed")
 
 

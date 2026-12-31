@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/deuteros_amiga_post_timer_main_userstate_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_main_graphics_open_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -141,6 +141,15 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
                         const auto user = advance_deuteros_post_timer_main_userstate(entry, super, entry_memory);
                         assert(user.accepted && user.stop_before_address == 0x20068
                             && user.supervisor_stack == 0x7fff0);
+                        DeuterosAmigaGraphicsEonCheckpoint graphics;
+                        graphics.generation = 1;
+                        assert(!advance_deuteros_post_timer_main_graphics_open(entry, user, graphics, entry_memory).accepted);
+                        graphics.library_token = 0x1400;
+                        const auto opened_graphics = advance_deuteros_post_timer_main_graphics_open(
+                            entry, user, graphics, entry_memory);
+                        assert(opened_graphics.accepted && opened_graphics.stop_before_address == 0x200b2
+                            && opened_graphics.library == graphics.library_token);
+                        assert(deuteros_action_button_detail::read(entry_memory, 0x12fec, 4) == graphics.library_token);
                         assert(deuteros_action_button_detail::read(memory, 0x12842, 2) == 9);
                         assert(deuteros_action_button_detail::read(memory, 0x1284a, 4) == 0);
                         assert(memory.read_linear_range(0x20000, 0x4200)

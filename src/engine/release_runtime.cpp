@@ -18587,7 +18587,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         if (process->post_gx_sequence && process->post_gx_sequence->secondary_list_active
                             && process->post_gx_sequence->next_instruction == 0x760f
                             && process->post_gx_sequence->next_target == 0x9fe1) {
-                            if (!native_runtime_memory_ || !active_media_ || !millennium_dos_mouse_state_) {
+                            if (!native_runtime_memory_ || !active_media_) {
                                 result.boundary_reached = true; return result;
                             }
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);

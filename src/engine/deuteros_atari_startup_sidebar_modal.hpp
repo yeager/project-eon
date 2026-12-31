@@ -44,8 +44,8 @@ public:
         return true;
     }
 
-    // The first row of the $197f6 grid, and the Production sidebar entry.
-    // Other occupied rows and swap operations remain separate boundaries.
+    // The $197f6 bay grid and supported sidebar entries.
+    // Swaps with other team records remain separate boundaries.
     [[nodiscard]] static bool move_teams_cursor(AtariReloadRam& ram,unsigned x,unsigned y) {
         if (!value(ram,0x1a416,4,0x197f6) || !value(ram,0x1aea6,2,6)
             || !value(ram,0x11d2c,4,0x11e0a) || !ram.read(0x11e0a,2)
@@ -56,7 +56,21 @@ public:
             || !source_hash(next,0x1a2ee,12,"619405da90298e4090d3af418c5934ad9558556888403ecf4e6ed3e0a3fcc0ce")
             || !source_hash(next,0x1a97c,0x3e,"c3c04a8f6961bb1898d445010b559bd3820a4357a7f029d6ab6c1d7c383e64ff"))
             return false;
-        const bool bay=x>=145 && x<=272 && y>=60 && y<88;
+        const bool bay=x>=145 && x<=272 && y>=60 && y<167;
+        const unsigned bay_row=bay ? (y-60U)/28U : 0U;
+        unsigned bay_action=0;
+        if (bay) {
+            if (!source_hash(next,0x1a740,0xfc,"3d1836c54b6442badb171ed5d6d7ce9ed3166c3f99af7a41e74ff423df96653d"))
+                return false;
+            const auto at=0x11e0aU+2U*bay_row;
+            if ((!next.read(at,2) && !source_hash(next,at,2,
+                    "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7"))
+                || !next.read(at,2)) return false;
+            const auto team=next.word(at);
+            if (team>1 || (team && (bay_row || !next.read(0x117c2,1) || !(next.bytes_[0x117c2]&0xc0U))))
+                return false;
+            bay_action=team ? 174U : 129U;
+        }
         const bool production=x<33 && y>=88 && y<104;
         const bool teams=x<33 && y>=152 && y<168;
         const auto inactive=AtariStartupMapToCursorProjection::inactive_right_sidebar(x,y);
@@ -68,9 +82,9 @@ public:
             || !source_hash(next,0xb01e,2,"5e5c0068d905404b460383a94fd59017c4628df6432916ffcf3be3ada4be7f5d")
             || next.long_at(0x1a412)!=0x1967e || next.long_at(0x1967e)!=0xb020
             || next.long_at(0xb020)!=0xb01e || (next.word(0xb01e)&(1U<<*inactive)))) return false;
-        const unsigned action=bay ? (next.word(0x11e0a) ? 174U : 129U)
+        const unsigned action=bay ? bay_action
             : production ? 13U : teams ? 18U : 0U;
-        next.word_at(0x1a404,bay ? 1 : production ? 0 : teams ? 8 : inactive ? *inactive : 0);
+        next.word_at(0x1a404,bay ? bay_row+1U : production ? 0 : teams ? 8 : inactive ? *inactive : 0);
         next.word_at(0x1a402,bay ? 54 : production ? 9 : teams ? 17 : 0);
         next.word_at(0x2a498,bay ? 3 : (production || teams || inactive) ? 1 : 3);
         if (next.long_at(0x1a3f6)!=action) {
@@ -80,19 +94,30 @@ public:
             constexpr unsigned src[3][5]={{0x148c6,0x15119,0x14ec7,0x14897,0x1480c},
                 {0x148ec,0x151fc,0x14f8f,0x148b1,0x1480c},
                 {0x148e4,0x15204,0x14f99,0x1489e,0x1480c}};
-constexpr const char* hashes[3][5]={
-                {"957d6ff47803eea4a20c7f850b425a70563845a2828914543de8a25630c0cb0a","4e74b63c7c8224be2bd6108adaf48781fc6a9d83be6c62c6cb331beb98b98e11","1215082341fd0c64dda5c4a6724a963f48015957c0447d8d6384845cc9d43bb0","3126af41ec013c9a828df999894d29cfbd68046fe80a75bf996e599697749191","fb1dc3427b3fc665573d2db6a6ed9dc0b4e0590089188275fabfd0f554d6d46b"},
-                {"d41bd812dbeca92e47287210579ae3450dcb0bc19d8292ea15f49195adb7bbd6","91c0dd1d40dc9df93ed4fb3d5c00ffa4386afc10f057e56101cbd56e46a7a347","ab078e60c17572ce6ac5bc76527a405796e3e810a58ddacb9287069114484a4a","378552c2fdb224db03879c43fbfc6d758cf04c19c70289e6a2b6f7ea78764b59","fb1dc3427b3fc665573d2db6a6ed9dc0b4e0590089188275fabfd0f554d6d46b"},
-                {"b4f311d592b32e7472718b189cdfb179df94eb025c84298a8db1fbb93bf00e9f","e44c5cfee1964c78fafcef5313fafa9d656276e9288560d64ba2075a5312da70","ab6856525c9073884999a21a48ca4a45548a653eb4c725787e40e99c93220941","4abb2014df1ab0071aa8a4693569578885d260f3c606c62996f1afd441e7db96","fb1dc3427b3fc665573d2db6a6ed9dc0b4e0590089188275fabfd0f554d6d46b"}};
+            constexpr const char* english_hashes[]={
+                "957d6ff47803eea4a20c7f850b425a70563845a2828914543de8a25630c0cb0a",
+                "4e74b63c7c8224be2bd6108adaf48781fc6a9d83be6c62c6cb331beb98b98e11",
+                "1215082341fd0c64dda5c4a6724a963f48015957c0447d8d6384845cc9d43bb0",
+                "3126af41ec013c9a828df999894d29cfbd68046fe80a75bf996e599697749191"};
             const auto lang=next.selection_-1;
             const unsigned which=action==18 ? 0 : action==174 ? 1 : action==129 ? 2 : 3;
             constexpr const char* empty_hashes[]={
                 "fb1dc3427b3fc665573d2db6a6ed9dc0b4e0590089188275fabfd0f554d6d46b",
                 "681f5680127f71cdd6e73c2975beccae09aa1fb2745e38dd755a3ce2946aec8b",
                 "dd4f708a48d0aeb3dcecd7576b1591c087326e75bd1db63216c9de11fb68dcd9"};
+            constexpr const char* localized_hashes[2][4]={
+                {"4eb3f1a582e635fad4b9b4ffa210fa6ce7edb01cb78e23c2994497d92612746f",
+                 "60539145873fb87a4039c3ee9337515e4d013e646bc9d511b6ce0642a0d3438d",
+                 "7abf0844a7f4a6a31364b57be6fad80667ecab465ba52095a35ab3eb11ed3087",
+                 "53aad5ebbf88a304840c55ca3caaccc191b2ffcbe4cd8867e7f9d825ae0c10b0"},
+                {"3fbb203b1c50ea64417ab8c0685876a81a11dd9d542b92c57635245cb1292b82",
+                 "97dc5b9e572fddbae6d8ce1030e1e4745b3b493759d15e70530ea2f0942af27f",
+                 "77e27c9bcc2744db337c511efd4b9d7d5d4999e0a5cc7295bbf8804a6ef32bc5",
+                 "a3a0d2f9dc0e1fc8bf85e41f99d4b65d8c936147af160bb15e6f5eca403e7307"}};
             if (lang>2 || !source_hash(next,0x144cc,0x200,tables[lang])
                 || !source_hash(next,src[lang][4],0x80,empty_hashes[lang])
-                || (action && !source_hash(next,src[lang][which],0x80,hashes[lang][which])))
+                || (action && !source_hash(next,src[lang][which],0x80,
+                    lang ? localized_hashes[lang-1][which] : english_hashes[which])))
                 return false;
             next.longword(0x1a3f6,action);
             if (action && !AtariStartupMapToCursorProjection::project_sidebar_sound_42(next)) return false;
