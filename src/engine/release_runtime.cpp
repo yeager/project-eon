@@ -18530,13 +18530,15 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         if (process->post_gx_sequence && process->post_gx_sequence->secondary_list_active
                             && process->post_gx_sequence->next_instruction == 0x9ea6
                             && process->post_gx_sequence->next_target == 0x0b76) {
-                            if (!native_runtime_memory_ || !active_media_ || !millennium_dos_mouse_state_
-                                || millennium_dos_mouse_state_->buttons || millennium_dos_mouse_state_->buttons > 3) {
+                            if (!native_runtime_memory_ || !active_media_) {
                                 result.boundary_reached = true; return result;
                             }
                             const auto& sequence = *process->post_gx_sequence;
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Secondary list wait lacks admitted game"; return result; }
+                            const auto released = millennium_dos_secondary_list_released(*game, sequence,
+                                *native_runtime_memory_, millennium_dos_mouse_state_);
+                            if (!released || !*released) { result.boundary_reached = true; return result; }
                             const auto draw = advance_millennium_dos_secondary_list(*game, *native_runtime_memory_,
                                 sequence.f4_draw, 0x0b76, 0x9ea6);
                             if (!draw.accepted) { result.error = "Secondary list wait is detached"; return result; }

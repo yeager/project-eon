@@ -25,6 +25,7 @@
 #include "engine/deuteros_amiga_post_timer_main_entry_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_main_userstate_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_main_graphics_open_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_main_graphics_setup_eon.hpp"
 
 namespace eon {
 
@@ -351,7 +352,11 @@ namespace eon {
                                                                                                                                                                                         timer.stop_before_address = user.stop_before_address;
                                                                                                                                                                                         if (display) {
                                                                                                                                                                                             const auto graphics = advance_deuteros_post_timer_main_graphics_open(entry, user, *display, memory);
-                                                                                                                                                                                            if (graphics.accepted) timer.stop_before_address = graphics.stop_before_address;
+                                                                                                                                                                                            if (graphics.accepted) {
+                                                                                                                                                                                                timer.stop_before_address = graphics.stop_before_address;
+                                                                                                                                                                                                const auto setup = advance_deuteros_post_timer_main_graphics_setup(graphics, memory);
+                                                                                                                                                                                                if (setup.accepted) timer.stop_before_address = setup.stop_before_address;
+                                                                                                                                                                                            }
                                                                                                                                                                                         }
                                                                                                                                                                                     }
                                                                                                                                                                                 }

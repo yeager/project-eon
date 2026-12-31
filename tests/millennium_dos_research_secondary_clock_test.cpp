@@ -349,6 +349,7 @@ void test_millennium_dos_research_secondary_clock(std::span<const std::uint8_t> 
 
     setup = {"test-secondary-list-input-source", true, {}};
     for (const auto& [start, count] : {std::pair{0x9fe1U, 0x0dU}, {0x09faU, 0x51U}, {0x0a4bU, 0x98U},
+             {0x9ea3U, 4U}, {0x0b76U, 0x19U},
              {0x7601U, 0x0fU}, {0xa0d6U, 0x6eU}})
         for (unsigned i = 0; i < count; ++i) put(start + i, game[start - 0x100U + i]);
     word(0x75c3, 0x9fe1); put(0xda13, 6); put(0xda1e, 10);
@@ -384,6 +385,13 @@ void test_millennium_dos_research_secondary_clock(std::span<const std::uint8_t> 
     key_input = dispatch_millennium_dos_secondary_list_input(game, scheduled, key_memory, std::nullopt);
     assert(key_input.accepted && key_input.checkpoint.next_instruction == 0x9fee
         && key_input.checkpoint.next_target == 0x9ebc);
+    auto waiting = scheduled;
+    waiting.next_instruction = 0x9ea6; waiting.next_target = 0x0b76;
+    assert(millennium_dos_secondary_list_released(game, waiting, key_memory, std::nullopt) == false);
+    setup = {"test-secondary-list-keyboard-release", true, {}};
+    put(0x2f23, 0); put(0x2f36, 0);
+    assert(key_memory.apply(setup).accepted);
+    assert(millennium_dos_secondary_list_released(game, waiting, key_memory, std::nullopt) == true);
     const auto nav = navigate_millennium_dos_f4_list(game, list_memory, cs, 0xa0d6, 0x9fe1);
     assert(nav.accepted && nav.draw_clear && nav.selected == 1 && nav.draw_record == 123);
     scheduled.next_target = 0x9f03;

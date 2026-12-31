@@ -24183,3 +24183,14 @@ The English Millennium Research secondary list now accepts the
 $9fe1 keyboard poll, with the $09fa/$0a4b source checks and
 the existing $a0d6 highlight or $9fee/$9ebc selection dispatch.
 The focused test covers keyboard input without a mouse.
+
+The Research list now waits at $9ea6/$0b76 for both keyboard fire
+keys to be released. Mouse release remains supported. The $9ea3/4
+and $0b76/25 source windows are checked against the admitted executable.
+The cursor-hide guard also accepts keyboard mode at $0bd7.
+
+The Amiga main graphics setup follows the owned OpenLibrary result,
+increments the word at $20054 and copies the display cells to $20128
+and $20124. ADF $58b2/0x68 has SHA-256
+`81b92bed2394b3ce206631de28fcacc47bb4f4a9a685bdf380ed18b4f2d515c1`.
+The graphics service at $200b2 remains pending.

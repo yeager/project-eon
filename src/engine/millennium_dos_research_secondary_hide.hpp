@@ -37,7 +37,8 @@ struct MillenniumDosSecondaryHideSoundCall {
              {static_cast<unsigned>(input.return_instruction), 3U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(start + i) != game[start - 0x100U + i]) return out;
-    if (byte(0x07d8) != 0 || byte(0x07d9) != 1 || byte(0x07f9) != 0
+    const auto keyboard = byte(0x07f9);
+    if (byte(0x07d8) != 0 || byte(0x07d9) != 1 || !keyboard || *keyboard > 1
         || !millennium_dos_secondary_hide_state_owned(memory, cs) || !byte(0x0121)) return out;
     out.mouse_requests = {{{8, 8, 0xbc}, {7, 0, 0x270}}};
     out.effects = {"millennium-secondary-hide-" + std::to_string(generation)

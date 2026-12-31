@@ -48,8 +48,8 @@ struct MillenniumDosSecondaryCursorHide {
              {static_cast<unsigned>(input.return_instruction), 3U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(start + i) != game[start - 0x100U + i]) return out;
-    const auto visible = byte(0x07d8);
-    if (!visible || *visible > 1 || byte(0x07d9) != 1 || byte(0x07f9) != 0
+    const auto visible = byte(0x07d8), keyboard = byte(0x07f9);
+    if (!visible || *visible > 1 || !keyboard || *keyboard > 1 || byte(0x07d9) != 1
         || !millennium_dos_secondary_hide_state_owned(memory, cs)
         || byte(0xda05) != (mcga ? 1 : 4) || word(0x0107) != 0xa000 || word(0x07d6) != 0x08ea) return out;
     if (*visible) {

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/deuteros_amiga_post_timer_main_graphics_open_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_main_graphics_setup_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -150,6 +150,16 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
                         assert(opened_graphics.accepted && opened_graphics.stop_before_address == 0x200b2
                             && opened_graphics.library == graphics.library_token);
                         assert(deuteros_action_button_detail::read(entry_memory, 0x12fec, 4) == graphics.library_token);
+                        assert(!advance_deuteros_post_timer_main_graphics_setup(opened_graphics, entry_memory).accepted);
+                        assert(entry_memory.apply({"test-main-display-cells", true, {
+                            {1, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x12ff4}, W::longword,
+                                NativeRuntimeByteOrder::big_endian, 0x8ab00},
+                            {2, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x12ff0}, W::longword,
+                                NativeRuntimeByteOrder::big_endian, 0x70000}}}).accepted);
+                        const auto setup = advance_deuteros_post_timer_main_graphics_setup(opened_graphics, entry_memory);
+                        assert(setup.accepted && setup.stop_before_address == 0x200b2 && setup.display_base == 0x8ab00);
+                        assert(deuteros_action_button_detail::read(entry_memory, 0x20128, 4) == 0x8ab00);
+                        assert(deuteros_action_button_detail::read(entry_memory, 0x20124, 4) == 0x70000);
                         assert(deuteros_action_button_detail::read(memory, 0x12842, 2) == 9);
                         assert(deuteros_action_button_detail::read(memory, 0x1284a, 4) == 0);
                         assert(memory.read_linear_range(0x20000, 0x4200)

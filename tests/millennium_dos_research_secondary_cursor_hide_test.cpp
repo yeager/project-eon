@@ -47,6 +47,13 @@ void test_millennium_dos_research_secondary_cursor_hide(std::span<const std::uin
     MillenniumDosSecondarySoundReturn sound{1, cs, 2, 0x9ec8, true, false};
     const auto returned = finish_millennium_dos_secondary_hide(memory, production_call, &sound);
     assert(returned.accepted && returned.returned.instruction == 0x9fee);
+    setup = {"secondary-keyboard-cursor-fixture", true, {}};
+    put(0x07f9, 1); put(0x07d8, 1);
+    assert(memory.apply(setup).accepted);
+    const auto keyboard_hide = hide_millennium_dos_secondary_cursor(game, memory, vga, 1, cs, input);
+    assert(keyboard_hide.accepted && keyboard_hide.requires_vga_port_commit);
+    assert(memory.apply(keyboard_hide.effects).accepted);
+    assert(begin_millennium_dos_secondary_hide(game, memory, 1, cs, input).accepted);
     setup = {"secondary-detached-state", true, {}};
     put(0xda1e, 10); put(0xda13, 7);
     assert(memory.apply(setup).accepted);

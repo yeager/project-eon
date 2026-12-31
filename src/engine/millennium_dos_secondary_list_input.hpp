@@ -8,6 +8,30 @@
 
 namespace eon {
 
+// $9ea6 calls $0b76 after the list draw. In keyboard mode that
+// routine waits for both fire keys to clear before showing the cursor.
+[[nodiscard]] inline std::optional<bool> millennium_dos_secondary_list_released(
+    std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& prior,
+    const NativeRuntimeMemory& memory, std::optional<MillenniumDosMouseState> mouse) {
+    if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
+        || !prior.secondary_list_active || prior.next_instruction != 0x9ea6 || prior.next_target != 0x0b76
+        || game.size() != 54391 || to_hex(sha256(game))
+            != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57") return std::nullopt;
+    const auto byte = [&](std::uint16_t at) { return memory.read_dos_owned_byte(prior.game_segment, at); };
+    for (const auto& [start, count] : {std::pair{0x9ea3U, 4U}, {0x0b76U, 0x19U}})
+        for (unsigned i = 0; i < count; ++i)
+            if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return std::nullopt;
+    const auto keyboard = byte(0x07f9);
+    if (!keyboard || *keyboard > 1) return std::nullopt;
+    if (*keyboard) {
+        const auto first = byte(0x2f36), second = byte(0x2f23);
+        if (!first || !second) return std::nullopt;
+        return !*first && !*second;
+    }
+    if (byte(0x07d9) != 1 || !mouse || mouse->buttons > 3) return std::nullopt;
+    return !mouse->buttons;
+}
+
 // $9fe1 polls $09fa. Only the low button bit enters $9feb;
 // all other samples tail-jump to the shared $a0d6 navigation routine.
 [[nodiscard]] inline MillenniumDosPostGxSequenceResult dispatch_millennium_dos_secondary_list_input(
