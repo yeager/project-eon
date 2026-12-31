@@ -23987,6 +23987,12 @@ supervisor stack of $7fff0, active stack $12dca and next D0 literal
 $7ff00. It stops before UserState at $12818. The virtual stack is an
 Eon resource and has no captured provenance. Tests reject a missing
 ExecBase and detached handoffs.
+UserState at $12818 can then restore the active stack and set the
+virtual supervisor stack to $7ff00. The dispatcher writes the low word
+of $12ffc to $12a34 and copies $12ff8 to $12822 before stopping
+at FindTask ($128be). The dispatcher gate is the 28-byte SHA-256
+`0d987c03f02053576c609c61d047314734a51df9177ca4839d63d358197afeef`.
+The FindTask return remains a separate service boundary.
 The bootstrap handoff remains separate.
 
 For English Millennium 2200AD.EXE
@@ -24036,3 +24042,10 @@ fire bit through the same preview/selection dispatch as physical mouse
 input. The code at $09fa..$0ae2 is checked against the admitted executable.
 The controlled-state test covers keyboard hover and selection. Host
 keyboard navigation across the complete queue remains unverified.
+
+The map target stack now also accepts the $09fa keyboard fire result at
+$760f. The existing map input service checks the $0a24/$0a4b repeat
+and direction branches before admitting $76dc and the $b886/$b88a
+callback. The symbolic return frame and cursor hide remain required.
+The target-hover test exercises a controlled keyboard fire at the
+owned cursor; other map actions retain their individual guards.

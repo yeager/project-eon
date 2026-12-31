@@ -85,6 +85,11 @@ Clicking the disk prompt explicitly selects the verified second disk and
 delivers the source confirmation key. The viewport test covers row and
 prompt boundaries.
 
+The Atari foreground console accepts up to 32 queued host key bytes and
+delivers them in order at the source polling boundary. This preserves rapid
+pause/resume input between host frames. The original-media runtime test
+checks ordering and rejection at the queue limit.
+
 The SDL host supplies the current pointer position once when the Amiga
 title-stage input handler becomes available. This covers a pointer already
 inside the game viewport before the handler starts. The host retries until

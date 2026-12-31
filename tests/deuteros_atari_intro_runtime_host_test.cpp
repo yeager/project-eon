@@ -293,19 +293,20 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
         assert(!right.observe_deuteros_atari_mouse_position(1,16));
         assert(!right.observe_deuteros_atari_mouse_position(226,186));
         assert(right.observe_deuteros_atari_console_key('x'));
-        assert(!right.observe_deuteros_atari_console_key('C'));
+        assert(right.observe_deuteros_atari_console_key('C'));
         assert(tick()->stop_before_address == 0x17236);
         assert(tick()->stop_before_address == 0x1722a);
         assert(tick()->stop_before_address == 0x17236);
-        assert(right.observe_deuteros_atari_console_key('C'));
         assert(tick()->stop_before_address == 0x172ee);
         assert(right.observe_deuteros_atari_console_key('c'));
-        assert(tick()->stop_before_address == 0x172ee);
         assert(right.observe_deuteros_atari_console_key('C'));
+        assert(tick()->stop_before_address == 0x172ee);
         assert(tick()->stop_before_address == 0x1722a);
         // The resumed source has an active animation flag. Its next
         // foreground pass remains an explicit boundary.
         assert(tick()->stop_before_address == 0x1722a);
+        for (unsigned i = 0; i < 32; ++i) assert(right.observe_deuteros_atari_console_key('x'));
+        assert(!right.observe_deuteros_atari_console_key('x'));
         right.begin_source_revocation();
         assert(!right.observe_deuteros_atari_key(0) && !right.select_deuteros_atari_disk2()
             && !right.observe_deuteros_atari_console_key('C'));

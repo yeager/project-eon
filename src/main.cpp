@@ -9221,7 +9221,7 @@ int main(int argc, char** argv) {
                                     eon::Platform::atari_st, native->menu_text, request.language, token.original_text);
                                 y += 24.0F;
                             }
-                            draw_text(renderer, 350, 348, "2  /  Enter");
+                            draw_text(renderer, 350, 348, "Confirm");
                         }
                         if (native->menu_phase == eon::DeuterosAtariMenuPhase::source_boundary
                             && native->stop_before_address != 0x1722a

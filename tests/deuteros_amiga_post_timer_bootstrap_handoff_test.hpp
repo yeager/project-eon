@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/deuteros_amiga_post_timer_bootstrap_superstate_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_bootstrap_userstate_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -17,10 +17,10 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
     write(0x204bc, 0x202ca);
     write(0x206a0, 0x205e4);
     write(4, 0x1000);
-    const auto track = disk.range(0x2c00, 34);
+    const auto track = disk.range(0x2c00, 0x1600);
     assert(track);
     NativeRuntimeEffectBatch image{"test-bootstrap-reset-image", true, {}};
-    for (unsigned i = 0; i < 34; ++i)
+    for (unsigned i = 0; i < track->size(); ++i)
         image.effects.push_back({i + 1U, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x12800U + i},
             W::byte, NativeRuntimeByteOrder::big_endian, (*track)[i]});
     assert(memory.apply(image).accepted);
@@ -54,6 +54,13 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
             assert(super.accepted && super.stop_before_address == 0x12818
                 && super.active_stack == 0x12dca && super.saved_supervisor_stack == 0x7fff0
                 && super.next_d0 == 0x7ff00);
+            auto detached_super = super; detached_super.generation = 2;
+            assert(!advance_deuteros_post_timer_bootstrap_userstate(result, detached_super, memory).accepted);
+            const auto user = advance_deuteros_post_timer_bootstrap_userstate(result, super, memory);
+            assert(user.accepted && user.active_stack == 0x12dca && user.supervisor_stack == 0x7ff00
+                && user.stop_before_address == 0x128be);
+            assert(deuteros_action_button_detail::read(memory, 0x12a34, 2) == 4);
+            assert(deuteros_action_button_detail::read(memory, 0x12822, 4) == 0x205e4);
             auto detached = result; detached.generation = 0;
             assert(!begin_deuteros_post_timer_bootstrap_reset(detached, memory));
             write(4, 0);

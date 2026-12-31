@@ -125,6 +125,18 @@ int main(int argc, char** argv) {
         && symbolic->words()[1] == 0x76e9 && symbolic->words()[2] == 0);
     assert(!symbolic->dispatch_target(*game, symbolic_memory, vga, {0x80, 0x7e, 1}));
     assert(!MillenniumDosMapTargetStack::begin(*game, transaction_prior, symbolic_memory));
+    auto key_memory = frame_memory;
+    NativeRuntimeEffectBatch keys{"target-keyboard-fixture", true, {}};
+    for (const auto& [at, value] : {std::pair{0x07f9U,1U}, {0x09f0U,1U}, {0x09f1U,0U},
+             {0x41aaU,0U}, {0x2f23U,1U}, {0x2f36U,0U}, {0x07deU,0x80U}, {0x07dfU,0U},
+             {0x07e0U,0x7eU}, {0x07e1U,0U}})
+        keys.effects.push_back({keys.effects.size()+1U,
+            {NativeRuntimeAddressSpace::dos_segmented,cs,at}, MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian,value});
+    assert(key_memory.apply(keys).accepted);
+    auto key_stack = MillenniumDosMapTargetStack::begin(*game, caller, key_memory);
+    assert(key_stack && key_stack->dispatch_target(*game, key_memory, vga, {}));
+    assert(key_stack->checkpoint().next_instruction == 0xb88e);
     const auto map_sp = begin_millennium_dos_map_input_stack(*game, caller, frame_memory, 0x6000, 0x200);
     assert(map_sp && *map_sp == 0x1fe);
     const auto framed = dispatch_millennium_dos_target_map_frame(*game, transaction_prior, frame_memory,

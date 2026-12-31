@@ -20840,9 +20840,12 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 *native_runtime_memory_, sequence.game_segment, 0x75a6) == 0x3207
                                 && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x75a8) == 12
                                 && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x75ae) == 0;
+                            const bool keyboard_map = native_runtime_memory_->read_dos_owned_byte(
+                                sequence.game_segment, 0x07f9) == 1;
                             if (!file_panel && millennium_dos_map_target_stack_
                                 && millennium_dos_virtual_vga_eon_compatibility_
-                                && millennium_dos_mouse_state_ && (millennium_dos_mouse_state_->buttons & 1U)
+                                && (keyboard_map || (millennium_dos_mouse_state_
+                                    && (millennium_dos_mouse_state_->buttons & 1U)))
                                 && (millennium_dos_virtual_vga_eon_compatibility_->checkpoint().current_mode == 0x13
                                     || millennium_dos_virtual_vga_eon_compatibility_->checkpoint().current_mode == 0x0e)) {
                                 auto stack = *millennium_dos_map_target_stack_;
@@ -20850,7 +20853,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
                                 if (stack.dispatch_target(*game, memory,
                                     vga.checkpoint(),
-                                    *millennium_dos_mouse_state_, &sequence)) {
+                                    millennium_dos_mouse_state_.value_or(MillenniumDosMouseState{}), &sequence)) {
                                     if (stack.cursor_ports_required()) {
                                         const auto ports = vga.execute_ega_status_cursor_ports(*game, sequence.generation);
                                         if (!ports.accepted) { result.error = ports.error; return result; }
