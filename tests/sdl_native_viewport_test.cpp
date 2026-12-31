@@ -3,12 +3,22 @@
 #include "sdl_texture_reset.hpp"
 #include "diagnostic_text_pages.hpp"
 #include "platform/millennium_sdl_scancode.hpp"
+#include "platform/deuteros_atari_pointer.hpp"
 #include <SDL3/SDL.h>
 #include <cassert>
 #include <optional>
 #include <string>
 
 int main() {
+    const auto atari_first = eon::deuteros_atari_pointer_position({160, 0});
+    const auto atari_middle = eon::deuteros_atari_pointer_position({640, 360});
+    const auto atari_last = eon::deuteros_atari_pointer_position({1119.9F, 719.9F});
+    assert(atari_first && atari_first->x == 0 && atari_first->y == 0);
+    assert(atari_middle && atari_middle->x == 320 && atari_middle->y == 100);
+    assert(atari_last && atari_last->x == 638 && atari_last->y == 199);
+    assert(!eon::deuteros_atari_pointer_position({159, 360}));
+    assert(!eon::deuteros_atari_pointer_position({1120, 360}));
+    assert(!eon::deuteros_atari_pointer_position({640, 720}));
     // Physical keys retain their DOS make codes independently of keyboard layout.
     for (int i = 0; i < 10; ++i) {
         const auto key = static_cast<SDL_Scancode>(SDL_SCANCODE_F1 + i);
@@ -18,7 +28,23 @@ int main() {
     assert(eon::millennium_set1_scancode(SDL_SCANCODE_F11) == 0x57);
     assert(eon::millennium_set1_scancode(SDL_SCANCODE_F12) == 0x58);
     assert(eon::millennium_set1_scancode(SDL_SCANCODE_KP_5) == 0x4c);
+    for (const auto& [key, scan] : {std::pair{SDL_SCANCODE_KP_7, 0x47},
+             {SDL_SCANCODE_KP_8, 0x48}, {SDL_SCANCODE_KP_9, 0x49},
+             {SDL_SCANCODE_KP_4, 0x4b}, {SDL_SCANCODE_KP_6, 0x4d},
+             {SDL_SCANCODE_KP_1, 0x4f}, {SDL_SCANCODE_KP_2, 0x50},
+             {SDL_SCANCODE_KP_3, 0x51}, {SDL_SCANCODE_KP_0, 0x52},
+             {SDL_SCANCODE_KP_PERIOD, 0x53}})
+        assert(eon::millennium_set1_scancode(key) == scan);
     assert(!eon::millennium_navigation_scancode(SDL_SCANCODE_KP_5));
+    for (const auto& [key, scan] : {std::pair{SDL_SCANCODE_KP_8, 0x48},
+             {SDL_SCANCODE_KP_2, 0x50}, {SDL_SCANCODE_KP_4, 0x4b}, {SDL_SCANCODE_KP_6, 0x4d}}) {
+        const auto slot = eon::millennium_keypad_latch_code(key);
+        assert(slot && !eon::millennium_navigation_code(*slot));
+        assert(eon::millennium_latch_set1(*slot) == scan);
+        assert(eon::millennium_shared_latch_peer(*slot) == scan);
+        assert(eon::millennium_shared_latch_peer(static_cast<std::uint8_t>(scan)) == *slot);
+    }
+    assert(!eon::millennium_keypad_latch_code(SDL_SCANCODE_UP));
     assert(eon::millennium_navigation_scancode(SDL_SCANCODE_UP) == 0x48);
     assert(eon::millennium_navigation_scancode(SDL_SCANCODE_DOWN) == 0x50);
     assert(eon::millennium_navigation_scancode(SDL_SCANCODE_LEFT) == 0x4b);

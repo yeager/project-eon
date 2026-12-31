@@ -22113,15 +22113,18 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const bool loop_release = sequence.next_instruction == 0x73d2
                                 && !sequence.next_target
                                 && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xda41) == 0
-                                && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x07f9) == 0
-                                && millennium_dos_mouse_state_ && !(millennium_dos_mouse_state_->buttons & 1U);
+                                && ((native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x07f9) == 0
+                                        && millennium_dos_mouse_state_ && !(millennium_dos_mouse_state_->buttons & 1U))
+                                    || (native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x07f9) == 1
+                                        && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x2f23) == 0
+                                        && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x2f36) == 0));
                             const bool map_refresh = sequence.next_instruction == 0x73cf
                                 && sequence.next_target == 0xa2a0
                                 && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xdb14) == 0
                                 && native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0xdb12) == 0;
                             const auto next = loop_release
                                 ? finish_millennium_dos_map_loop_release(*game, sequence, *native_runtime_memory_,
-                                    millennium_dos_mouse_state_, {})
+                                    millennium_dos_mouse_state_, false)
                                 : map_refresh
                                 ? prepare_millennium_dos_map_status_refresh(*game, sequence, *native_runtime_memory_)
                                 : sequence.next_instruction == 0x76e9 && sequence.map_resource_panel

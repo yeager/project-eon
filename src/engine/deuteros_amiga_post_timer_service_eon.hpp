@@ -9,6 +9,7 @@
 #include "engine/deuteros_amiga_post_timer_view_restore_copy_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_view_input_send_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_view_exec_cleanup_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_bootstrap_handoff_eon.hpp"
 
 namespace eon {
 
@@ -215,6 +216,7 @@ namespace eon {
                                                                     if (cleanup.accepted) {
                                                                         registration->eon_view_cleanup_applied = true;
                                                                         timer.stop_before_address = cleanup.stop_before_address;
+                                                                        // Continue through $38032/$38038 and $3803e.
                                                                         const auto checked = advance_deuteros_post_timer_disk_identity(
                                                                             timer, *mounted, memory, 0x38032);
                                                                         if (checked.accepted) {
@@ -229,6 +231,39 @@ namespace eon {
                                                                                     registration->eon_view_cleanup_applied = true;
                                                                                     timer.stop_before_address =
                                                                                         registered_again.stop_before_address;
+                                                                                    const auto next_view =
+                                                                                        inspect_deuteros_registered_view_restore(
+                                                                                            registered_again, *display, memory);
+                                                                                    if (next_view.accepted) {
+                                                                                        timer.stop_before_address =
+                                                                                            next_view.stop_before_address;
+                                                                                        if (!next_view.restoration_required) {
+                                                                                            const auto reload =
+                                                                                                read_deuteros_restored_view_disk_block(
+                                                                                                    tail, *mounted, memory, &next_view);
+                                                                                            if (reload.accepted) {
+                                                                                                timer.stop_before_address = reload.stop_before_address;
+                                                                                                const auto next_input =
+                                                                                                    begin_deuteros_restored_view_input_remove(reload, memory);
+                                                                                                if (next_input.accepted) {
+                                                                                                    timer.stop_before_address = next_input.stop_before_address;
+                                                                                                    const auto next_removed = resume_deuteros_restored_view_input_remove(
+                                                                                                        next_input, registration->generation, memory);
+                                                                                                    if (next_removed.accepted) {
+                                                                                                        timer.stop_before_address = next_removed.stop_before_address;
+                                                                                                        const auto next_cleanup = cleanup_deuteros_restored_view_exec(
+                                                                                                            next_removed, registration->generation, memory);
+                                                                                                        if (next_cleanup.accepted) {
+                                                                                                            timer.stop_before_address = next_cleanup.stop_before_address;
+                                                                                                            const auto handoff = handoff_deuteros_restored_view_bootstrap(
+                                                                                                                next_view, next_cleanup, registration->generation, memory);
+                                                                                                            if (handoff.accepted) timer.stop_before_address = handoff.stop_before_address;
+                                                                                                        }
+                                                                                                    }
+                                                                                                }
+                                                                                            }
+                                                                                        }
+                                                                                    }
                                                                                 }
                                                                             }
                                                                         }

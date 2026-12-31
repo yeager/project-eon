@@ -35,4 +35,16 @@ inline void test_millennium_dos_map_loop_release(std::span<const std::uint8_t> g
         && memory.read_dos_owned_byte(cs, 0x40f1) == 14
         && memory.read_dos_owned_byte(cs, 0x40f3) == 15
         && memory.read_dos_owned_byte(cs, 0x40fb) == 0);
+    auto keyboard = initial;
+    state = {"map-loop-keyboard-release", true, {}};
+    put(0xda41, W::byte, 0); put(0x07d8, W::byte, 0);
+    put(0x07d9, W::byte, 1); put(0x07f9, W::byte, 1);
+    put(0x2f23, W::byte, 0); put(0x2f36, W::byte, 0);
+    put(0x40f5, W::word, 27); put(0x40d9, W::word, 14); put(0x40db, W::word, 15);
+    assert(keyboard.apply(state).accepted);
+    assert(!finish_millennium_dos_map_loop_release(game, prior, keyboard, {}, true).accepted);
+    const auto released = finish_millennium_dos_map_loop_release(game, prior, keyboard, {}, false);
+    assert(released.accepted && released.checkpoint.next_instruction == 0x76e9);
+    assert(keyboard.apply(released.effects).accepted);
+    assert(keyboard.read_dos_owned_byte(cs, 0x40ef) == 27);
 }

@@ -16,13 +16,19 @@ struct DeuterosPostTimerViewDiskBlockEon {
 // The admitted virtual disk supplies the success path without an Exec return.
 [[nodiscard]] inline DeuterosPostTimerViewDiskBlockEon read_deuteros_restored_view_disk_block(
     const DeuterosPostTimerRestoreTailCopyEon& copied, const DeuterosResearchMountedDiskEon& disk,
-    NativeRuntimeMemory& memory) {
+    NativeRuntimeMemory& memory, const DeuterosPostTimerViewRestoreEon* registered_view = nullptr) {
     using namespace deuteros_action_button_detail;
     using W = MemoryTransferElementWidth;
     DeuterosPostTimerViewDiskBlockEon out;
-    if (!copied.accepted || !copied.eon_copied || copied.original_execution_observed || !copied.generation
-        || copied.source != 0x13006 || copied.destination != 0x66000 || copied.byte_count != 0x9392
-        || copied.stop_before_address != 0x37f7a
+    const bool registered_caller = registered_view && registered_view->accepted
+        && !registered_view->restoration_required && registered_view->caller_address == 0x3803e
+        && registered_view->stop_before_address == 0x38042 && copied.generation
+        && registered_view->generation == copied.generation;
+    const bool tail_caller = !registered_view && copied.accepted && copied.eon_copied
+        && !copied.original_execution_observed && copied.generation
+        && copied.source == 0x13006 && copied.destination == 0x66000 && copied.byte_count == 0x9392
+        && copied.stop_before_address == 0x37f7a;
+    if ((!registered_caller && !tail_caller)
         || read(memory, 0x206a0, 4) != 0x205e4 || read(memory, 0x206a4, 4) != 0x256c0
         || !matches(memory, 0x37f7a, 4, "9bc1029017a5be1211c89b3231c00b6ae0b79d964bcbbe19c17c3a63a9234930")
         || !matches(memory, 0x37f9a, 0x18, "ab8792575a991fe5c6129cfda31a8778629e09298de3a0f5570e8f59152b8c24")

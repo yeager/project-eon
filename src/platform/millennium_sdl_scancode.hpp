@@ -38,7 +38,19 @@ namespace eon {
     case SDL_SCANCODE_PERIOD: return 0x34;
     case SDL_SCANCODE_SLASH: return 0x35;
     case SDL_SCANCODE_SPACE: return 0x39;
+    // The $0a4b cursor routine samples Set-1 positions $47..$53.
+    // Preserve keypad positions even when host Num Lock is enabled.
+    case SDL_SCANCODE_KP_7: return 0x47;
+    case SDL_SCANCODE_KP_8: return 0x48;
+    case SDL_SCANCODE_KP_9: return 0x49;
+    case SDL_SCANCODE_KP_4: return 0x4b;
     case SDL_SCANCODE_KP_5: return 0x4c;
+    case SDL_SCANCODE_KP_6: return 0x4d;
+    case SDL_SCANCODE_KP_1: return 0x4f;
+    case SDL_SCANCODE_KP_2: return 0x50;
+    case SDL_SCANCODE_KP_3: return 0x51;
+    case SDL_SCANCODE_KP_0: return 0x52;
+    case SDL_SCANCODE_KP_PERIOD: return 0x53;
     case SDL_SCANCODE_LSHIFT: return 0x2a;
     case SDL_SCANCODE_RSHIFT: return 0x36;
     case SDL_SCANCODE_LCTRL: return 0x1d;
@@ -74,6 +86,42 @@ namespace eon {
 
 [[nodiscard]] inline bool millennium_navigation_code(const std::uint8_t code) {
     return code == 0x48 || code == 0x50 || code == 0x4b || code == 0x4d;
+}
+
+// SDL distinguishes keypad and navigation keys. Keep separate latch slots
+// for the four shared Set-1 codes, then decode before delivering the IRQ.
+[[nodiscard]] inline std::optional<std::uint8_t> millennium_keypad_latch_code(SDL_Scancode key) {
+    switch (key) {
+    case SDL_SCANCODE_KP_8: return 0x68;
+    case SDL_SCANCODE_KP_2: return 0x69;
+    case SDL_SCANCODE_KP_4: return 0x6a;
+    case SDL_SCANCODE_KP_6: return 0x6b;
+    default: return std::nullopt;
+    }
+}
+
+[[nodiscard]] inline std::uint8_t millennium_latch_set1(std::uint8_t code) {
+    switch (code) {
+    case 0x68: return 0x48;
+    case 0x69: return 0x50;
+    case 0x6a: return 0x4b;
+    case 0x6b: return 0x4d;
+    default: return code;
+    }
+}
+
+[[nodiscard]] inline std::optional<std::uint8_t> millennium_shared_latch_peer(std::uint8_t code) {
+    switch (code) {
+    case 0x68: return 0x48;
+    case 0x69: return 0x50;
+    case 0x6a: return 0x4b;
+    case 0x6b: return 0x4d;
+    case 0x48: return 0x68;
+    case 0x50: return 0x69;
+    case 0x4b: return 0x6a;
+    case 0x4d: return 0x6b;
+    default: return std::nullopt;
+    }
 }
 
 } // namespace eon

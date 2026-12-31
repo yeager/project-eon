@@ -21330,6 +21330,27 @@ framebuffer before the first letter. The focused console test checks
 the toggle and caller-specific return. Full keyboard-mode parity and
 other control-key commands remain unverified.
 
+### Millennium DOS keyboard map input after the mode toggle
+
+The owned $09fa routine branches on $07f9. In keyboard mode,
+$0a24 counts down $09f0 and $0a4b samples the 13 key-state bytes
+starting at $2f31 against the masks at $07ec. The map uses the
+displayed coordinates at $07da/$07dc for hit testing, and $0ebb
+updates the cursor through $0ecd when the logical position changes.
+SDL keypad directions now reach the same Set-1 state bytes as the
+corresponding arrows. Separate host latch slots retain overlapping
+keypad and extended-arrow holds until both are released.
+
+The $73d2 function-loop release also admits the source keyboard
+branch when both fire keys ($2f23/$2f36) are clear. It restores
+the saved timer words via $4111 and returns to $76e9. The focused
+tests cover keypad translation and held/released fire state.
+The source is the English 2200AD.EXE SHA-256
+`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`,
+runtime [$09fa,$0aeb), [$73d2,$73e7), with file offsets
+obtained by subtracting $100. Full live keyboard navigation
+remains subject to native integration verification.
+
 - English 2200AD.EXE runtime [$d3ff,$d40e), file offset 0xd2ff.
 - Runtime [$76f0,$771d), file offset 0x75f0.
 - Runtime [$0ae3,$0afd), file offset 0x09e3.
@@ -23947,6 +23968,13 @@ reach $3801e/$3802c, then $38032 checks the mounted disk. The matching
 signature permits the separate $38038 VBL registration. No original
 Exec return is claimed. Tests cover equal and distinct pointers,
 stale generations, both disks, the complete block and request fields.
+After $38038, $3803e calls $37efa again. Its comparison uses the
+current $12ff4 value. The $8ab00 branch reaches $37f0a again and
+remains an explicit restoration boundary. The other branch calls
+$37f9a at $38042. After its disk and input cleanup, $38046 writes
+the request pointer to $12ff8 and $12ffc receives mode 4 before
+the jump to $12800. The focused test covers both comparison outcomes,
+generation rejection and the handoff stores.
 The bootstrap handoff remains separate.
 
 For English Millennium 2200AD.EXE

@@ -1,0 +1,45 @@
+#pragma once
+
+#include "engine/deuteros_amiga_post_timer_bootstrap_handoff_eon.hpp"
+#include <cassert>
+
+namespace eon::test {
+inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemory& original) {
+    using W = MemoryTransferElementWidth;
+    auto memory = original;
+    const auto write = [&memory](unsigned at, unsigned value) {
+        assert(memory.apply({"test-bootstrap-" + std::to_string(memory.revision()), true,
+            {{1, {NativeRuntimeAddressSpace::linear, std::nullopt, at}, W::longword,
+                NativeRuntimeByteOrder::big_endian, value}}}).accepted);
+    };
+    write(0x204b8, 0x204c0);
+    write(0x204bc, 0x202ca);
+    write(0x206a0, 0x205e4);
+    DeuterosPostTimerVblankRegisterEon registration;
+    registration.accepted = registration.eon_registered = true;
+    registration.generation = 1; registration.stop_before_address = 0x3803e;
+    DeuterosAmigaGraphicsEonCheckpoint graphics;
+    graphics.generation = 1;
+    for (const unsigned base : {0x8ab00U, 0x70000U}) {
+        graphics.display_base = base;
+        write(0x12ff4, base);
+        const auto view = inspect_deuteros_registered_view_restore(registration, graphics, memory);
+        assert(view.accepted && view.generation == 1 && view.caller_address == 0x3803e
+            && view.restoration_required == (base == 0x8ab00)
+            && view.stop_before_address == (base == 0x8ab00 ? 0x37f0aU : 0x38042U));
+        DeuterosPostTimerViewExecCleanupEon cleanup;
+        cleanup.accepted = cleanup.eon_cleanup_applied = true;
+        cleanup.generation = 1; cleanup.stop_before_address = 0x38032;
+        const auto revision = memory.revision();
+        assert(!handoff_deuteros_restored_view_bootstrap(view, cleanup, 2, memory).accepted);
+        assert(memory.revision() == revision);
+        const auto result = handoff_deuteros_restored_view_bootstrap(view, cleanup, 1, memory);
+        assert(result.accepted == (base != 0x8ab00));
+        if (result.accepted) {
+            assert(result.stop_before_address == 0x12800 && result.disk_request == 0x205e4 && result.mode == 4);
+            assert(deuteros_action_button_detail::read(memory, 0x12ff8, 4) == 0x205e4);
+            assert(deuteros_action_button_detail::read(memory, 0x12ffc, 4) == 4);
+        }
+    }
+}
+} // namespace eon::test

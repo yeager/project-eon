@@ -72,6 +72,13 @@ Live allocation and full colony establishment remain unverified.
 
 ## Deuteros
 
+The Atari ST SDL host maps mouse and primary touch input through the same
+960×720 presentation rectangle. It preserves short button transitions
+across drive frames and releases held buttons on focus loss. The viewport
+test checks the first, middle and last game coordinates and rejects points
+outside the screen. Source-bound runtime admission still determines which
+positions can be acted on.
+
 The SDL host supplies the current pointer position once when the Amiga
 title-stage input handler becomes available. This covers a pointer already
 inside the game viewport before the handler starts. The host retries until
