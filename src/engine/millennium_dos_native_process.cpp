@@ -4769,7 +4769,8 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
             && checkpoint.next_instruction == 0x85da && checkpoint.next_target == 0x5b1f
             && checkpoint.ax == 0x72 && !checkpoint.remaining;
         const bool research_panel_entry = prior.next_instruction == 0x76e8 && prior.next_target == 0x7fb0
-            && prior.cx == 0x7fb0 && !prior.map_navigation && checkpoint.map_research_panel
+            && prior.cx == 0x7fb0 && (!prior.map_navigation || prior.map_research_panel)
+            && checkpoint.map_research_panel
             && checkpoint.next_instruction == 0x7fb6 && checkpoint.next_target == 0x5b1f
             && checkpoint.ax == 0x6e && checkpoint.remaining == 1;
         const bool analysis_entry = prior.next_instruction == 0x76e8 && prior.next_target == 0x7e42

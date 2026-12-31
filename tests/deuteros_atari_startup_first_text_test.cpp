@@ -35,6 +35,14 @@ public:
         std::fill_n(ram.owned_.begin()+0x11e12,2,1);
     }
     static void source_production_name(AtariReloadRam& ram) { ram.bytes_[0x117c3]=0xa6; }
+    // State left by the verified first Production-to-bay transfer.
+    static void source_occupied_bay(AtariReloadRam& ram) {
+        ram.word_at(0x11e0a,1); ram.word_at(0x11dc6,0);
+        ram.longword(0x11d1e,0x11dc6);
+        ram.word_at(0x117c8,3);
+        const std::array<std::uint8_t,1> flags{0x41}, status{4}, clear{0};
+        ram.store(0x117c2,flags); ram.store(0x117c5,status); ram.store(0x11d48,clear);
+    }
     static std::string screen_region(const AtariReloadRam& ram) {
         std::vector<std::uint8_t> region;
         for(unsigned row=156;row<164;++row) {
@@ -770,6 +778,19 @@ int main(int argc,char** argv) {
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(teams));
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(teams,true));
                 assert(eon::AtariStartupSidebarModalProjection::open_teams(teams));
+                {
+                    auto occupied_bay=teams;
+                    eon::AtariStartupTestClock::source_occupied_bay(occupied_bay);
+                    assert(eon::AtariStartupSidebarModalProjection::move_teams_cursor(occupied_bay,145,60));
+                    const auto action=occupied_bay.read(0x1a3f6,4);
+                    assert(action && longword(*action)==174);
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(occupied_bay,true));
+                    assert(eon::AtariStartupSidebarModalProjection::click_first_bay(occupied_bay));
+                    const auto queue=occupied_bay.read(0x11dc6,2), bay=occupied_bay.read(0x11e0a,2);
+                    const auto assignment=occupied_bay.read(0x117c8,2);
+                    assert(queue && (*queue)[1]==1 && bay && (*bay)[1]==0
+                        && assignment && (*assignment)[1]==3);
+                }
                 for (const unsigned status:{4U,5U}) {
                     const auto returned=eon::AtariStartupSidebarModalProjection::project_first_bay_return(
                         {0,1,3,0x41,static_cast<std::uint8_t>(status),0});

@@ -25,7 +25,7 @@ millennium_dos_research_panel_gx_request(const MillenniumDosPostGxSequenceCheckp
     MillenniumDosPostGxSequenceResult out;
     out.error = "Research panel requires the owned base-map callback";
     if (!prior.generation || !prior.eon_owned || prior.original_execution_observed
-        || prior.map_navigation || prior.next_instruction != 0x76e8
+        || (prior.map_navigation && !prior.map_research_panel) || prior.next_instruction != 0x76e8
         || prior.next_target != 0x7fb0 || prior.cx != 0x7fb0 || prior.status_action_video)
         return out;
     const auto entry = begin_millennium_dos_research_panel(game, memory, prior.game_segment, 0x7fb0, 0x76e9);

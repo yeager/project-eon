@@ -197,6 +197,26 @@ void test_millennium_dos_research_panel_host(std::span<const std::uint8_t> game,
     host.eon_owned = true; host.map_navigation = host.map_research_panel = true;
     host.next_instruction = 0x7fd0; host.next_target = 0xbd7;
     host.cx = 0x7fb0;
+    {
+        // A second click invokes the same callback while the map caller
+        // remains active. The original $7fb0 entry still validates its table.
+        auto reentry_memory = memory;
+        setup = {"test-research-panel-reentry", true, {}};
+        byte(cs, 0x75a8, 2); word(cs, 0x75a6, 0x312f);
+        byte(cs, 0x75a9, 0xa6); word(cs, 0x75aa, 0x7fb0);
+        byte(cs, 0xda1e, 0);
+        assert(reentry_memory.apply(setup).accepted);
+        auto callback = host;
+        callback.next_instruction = 0x76e8; callback.next_target = callback.cx = 0x7fb0;
+        const auto reentered = enter_millennium_dos_research_panel(game, reentry_memory, callback);
+        assert(reentered.accepted && reentered.checkpoint.map_navigation
+            && reentered.checkpoint.next_instruction == 0x7fb6
+            && reentered.checkpoint.next_target == 0x5b1f);
+        setup = {"test-research-panel-reentry-detached", true, {}};
+        byte(cs, 0x75aa, 0);
+        assert(reentry_memory.apply(setup).accepted);
+        assert(!enter_millennium_dos_research_panel(game, reentry_memory, callback).accepted);
+    }
     const auto cursor = finish_millennium_dos_research_panel_cursor_hide(
         game, host, memory, vga, MillenniumDosMouseState{112, 56, 0});
     assert(cursor.accepted && cursor.memory && cursor.vga

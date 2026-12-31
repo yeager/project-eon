@@ -24229,3 +24229,15 @@ The Atari first-bay return at $21b50 exchanges the queue and bay
 words while preserving the team assignment at $117c8. The source
 verification in `tools/verify_deuteros_atari_teams_grid.py` checks
 this value at the $2186c boundary.
+
+The Amiga display prefix now reaches the $217d8 task initializer.
+The Eon FindTask policy writes the port fields and stops before $209ca
+AddPort. ADF $6fd8/6 and $6194/0x4c have SHA-256
+`914d157e05a74324144b2256656f70f3d936388948a96cddaa1a13520ad9bec3`
+and `f4e53efe9f9c0eea480edc4bbf1910a2bcbac4e95848dee1a527b28df30733ff`.
+The task token is an Eon policy and does not establish an Amiga OS task layout.
+
+Millennium Research re-entry preserves the active map caller at $76e8.
+The original-media host test covers re-entry and detached action rejection.
+The Atari first-bay return test exercises the occupied hover and click
+through queue restoration in all three language selections.

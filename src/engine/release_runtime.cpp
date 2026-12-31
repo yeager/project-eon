@@ -17873,7 +17873,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         }
                         if (process->post_gx_sequence && process->post_gx_sequence->next_instruction == 0x76e8
                             && process->post_gx_sequence->next_target == 0x7fb0
-                            && !process->post_gx_sequence->map_navigation) {
+                            && (!process->post_gx_sequence->map_navigation
+                                || process->post_gx_sequence->map_research_panel)) {
                             if (!native_runtime_memory_ || !active_media_) {
                                 result.error = "Research panel entry lacks owned state"; return result;
                             }
