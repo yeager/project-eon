@@ -101,6 +101,26 @@ def main():
                 assert read(0x1a402, 2) == 54
                 assert read(0x1a3f6, 4) == (174 if occupied else 129)
             write(0x11e0a + row * 2, 0, 2)
+    # The Teams loop shares the foreground time button hit test.
+    # Skip the sound service and stop before the text service.
+    def skip_sound(machine, *_):
+        sp = machine.reg_read(UC_M68K_REG_A7)
+        target = int.from_bytes(machine.mem_read(sp, 4), "big")
+        machine.reg_write(UC_M68K_REG_A7, sp + 4)
+        machine.reg_write(UC_M68K_REG_PC, target)
+
+    cpu.hook_add(UC_HOOK_CODE, skip_sound, begin=0x29fe2, end=0x29fe2)
+    for location, value, size in (
+        (0x1a416, 0x197f6, 4), (0x17fce, 0, 2), (0x17fc2, 0, 2),
+        (0x17fc8, 16, 2), (0x1a3f6, 0, 4), (0x2a49a, 3, 2),
+        (0x17fd3, 1, 1), (0x79ffc, 0x90000, 4),
+    ):
+        write(location, value, size)
+    cpu.reg_write(UC_M68K_REG_A7, 0x79ffc)
+    cpu.emu_start(0x1a424, 0x1a5f6, count=1000)
+    assert cpu.reg_read(UC_M68K_REG_PC) == 0x1a5f6
+    assert (read(0x1a3f6, 4), read(0x1a404, 2), read(0x1a402, 2),
+            read(0x2a498, 2)) == (26, 0, 1, 4)
     print("Atari Teams source grid checks passed")
 
 

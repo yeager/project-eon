@@ -5814,7 +5814,9 @@ int main(int argc, char** argv) {
         && english_dos_runtime->sound_blaster_driver && english_dos_runtime->covox_driver);
     assert(english_dos_runtime->static_game_data->celestial_labels.size() == 41);
     assert(english_dos_runtime->static_game_data->celestial_labels[4].text == "Earth ");
-    assert(english_dos_runtime->admitted_game_text.size() == 215);
+    // The English static data contributes 231 ranges and the executable
+    // contributes five. Both source leaves are independently hash-admitted.
+    assert(english_dos_runtime->admitted_game_text.size() == 236);
     for (const std::string_view month : {"jan", "feb", "mar", "apr", "may", "jun",
              "jul", "aug", "sep", "oct", "nov", "dec"}) {
         const auto id = "millennium.dos.file-panel." + std::string(month);
@@ -8778,7 +8780,7 @@ int main(int argc, char** argv) {
             assert(opening_presentation->rgba_frame->size()
                 == static_cast<std::size_t>(eon::DeuterosAmigaFrame::width)
                     * eon::DeuterosAmigaFrame::height * 4U);
-            if (opening_presentation->admitted_game_text.size() != 156)
+            if (opening_presentation->admitted_game_text.size() != 157)
                 throw std::runtime_error("Deuteros opening text count: "
                     + std::to_string(opening_presentation->admitted_game_text.size()));
             for (const auto key : {"deuteros.amiga.new-shuttle",
@@ -8901,7 +8903,7 @@ int main(int argc, char** argv) {
                 && title_boundary->local_prefix_executed
                 && title_boundary->graphics_setup_palette.size() == 20
                 && title_boundary->alternate_renderer_trace
-                && title_boundary->admitted_game_text.size() == 156);
+                && title_boundary->admitted_game_text.size() == 157);
             const auto title_prompt=eon::localize_admitted_game_text_by_id(
                 eon::Game::deuteros,eon::Platform::amiga,
                 title_boundary->admitted_game_text,
@@ -22495,11 +22497,11 @@ int main(int argc, char** argv) {
         catch(const std::runtime_error&){refused_invalid_planes=true;}
         assert(refused_invalid_planes);
     }
-    assert(live_opening.admitted_game_text().size() == 156);
+    assert(live_opening.admitted_game_text().size() == 157);
     const auto localized_deuteros_prompts = eon::localize_admitted_game_text_table(
         eon::Game::deuteros, eon::Platform::amiga,
         live_opening.admitted_game_text(), "sv", eon::Translator::from_language("sv"));
-    assert(localized_deuteros_prompts.size() == 156);
+    assert(localized_deuteros_prompts.size() == 157);
     const auto deuteros_prompt = [&](const std::string_view id) -> const eon::LocalizedGameText& {
         const auto found = std::ranges::find(localized_deuteros_prompts, id,
             &eon::LocalizedGameText::id);

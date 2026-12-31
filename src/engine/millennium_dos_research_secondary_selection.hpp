@@ -60,7 +60,9 @@ struct MillenniumDosSecondarySelection {
     // canonical record. Kinds zero, one and three fall through $9fba to $7fcd.
     const bool completed_plain = (byte(record) == 0 || byte(record) == 1 || byte(record) == 3)
         && byte(record) == *kind && completed == 100 && progress && *progress <= 100;
-    const bool kind_five = byte(record) == 5 && progress && *progress < 100 && completed == 100;
+    // $9cdd admits records by +7. $9f52 clears +6 when it equals 100;
+    // $9fbd takes the zero-progress branch after that normalization.
+    const bool kind_five = byte(record) == 5 && progress && *progress <= 100 && completed == 100;
     if ((!completed_plain && !kind_five) || !capacity) {
         out.error = "Secondary selection record differs: kind=" + std::to_string(*kind)
             + " translated=" + std::to_string(*translated) + " type=" + std::to_string(byte(record).value_or(0xff))

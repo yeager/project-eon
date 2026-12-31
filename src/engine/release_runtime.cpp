@@ -16541,6 +16541,9 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 next.secondary_assignment_warning_active = false; next.secondary_assignment_saved_dx = 0;
                                 next.secondary_assignment_message = 0;
                                 next.secondary_list_active = false; next.map_research_panel = true;
+                                // Selection's $9fa6 clears the second slot before
+                                // jumping to $7fcd, just like the unannounced path.
+                                next.secondary_assignment_return_active = true; next.ax = 0;
                                 // The restored EGA/MCGA screen uses the owned A000 aperture.
                                 next.status_video_segment = 0xa000;
                                 next.next_instruction = 0x7fd0; next.next_target = 0x0bd7;
@@ -18402,7 +18405,6 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto selection = select_millennium_dos_secondary_event(*game, memory,
                                 sequence.generation, sequence.game_segment, 0x4bf7, 0x9f1d);
                             if (!selection.accepted) {
-                                if (mcga) { result.error = selection.error; return result; }
                                 const auto special = select_millennium_dos_secondary_special(*game, memory,
                                     sequence.generation, sequence.game_segment, 0x4bf7, 0x9f1d);
                                 if (special.accepted) {
@@ -18416,6 +18418,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     next.secondary_list_active = false;
                                     if (!branch.target) {
                                         next.map_research_panel = true;
+                                        next.secondary_assignment_return_active = true;
+                                        next.ax = 0;
                                         next.next_instruction = 0x7fd0; next.next_target = 0x0bd7;
                                     } else {
                                         applied = memory.apply(branch.effects);
@@ -18428,11 +18432,16 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                         const auto dialog = plan_millennium_dos_secondary_special_dialog(
                                             *game, *bank, memory, sequence.game_segment, bank_segment, branch);
                                         if (!dialog.accepted) { result.error = "Secondary special dialog is detached"; return result; }
-                                        const auto screen = save_millennium_dos_secondary_special_screen(
-                                            *game, memory, vga.checkpoint(), sequence.game_segment, dialog);
+                                        const auto screen = mcga
+                                            ? save_millennium_dos_mcga_secondary_special_screen(
+                                                *game, memory, vga.checkpoint(), sequence.generation, sequence.game_segment, dialog)
+                                            : save_millennium_dos_secondary_special_screen(
+                                                *game, memory, vga.checkpoint(), sequence.game_segment, dialog);
                                         if (!screen.accepted) { result.error = "Secondary special screen save is unowned"; return result; }
-                                        const auto ports = vga.execute_ega_f4_screen_save(*vb, sequence.generation);
-                                        if (!ports.accepted) { result.error = ports.error; return result; }
+                                        if (!mcga) {
+                                            const auto ports = vga.execute_ega_f4_screen_save(*vb, sequence.generation);
+                                            if (!ports.accepted) { result.error = ports.error; return result; }
+                                        }
                                         applied = memory.apply(screen.effects);
                                         if (!applied.accepted) { result.error = applied.error; return result; }
                                         const auto lo = memory.read_dos_owned_byte(sequence.game_segment, 0x010a);
@@ -18458,6 +18467,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                     *millennium_dos_virtual_vga_eon_compatibility_ = std::move(vga);
                                     result.boundary_reached = true; return result;
                                 }
+                                if (mcga) { result.error = selection.error; return result; }
                             }
                             if (selection.accepted && selection.next_instruction == 0x7fcd) {
                                 const auto applied = memory.apply(selection.effects);

@@ -24241,3 +24241,21 @@ Millennium Research re-entry preserves the active map caller at $76e8.
 The original-media host test covers re-entry and detached action rejection.
 The Atari first-bay return test exercises the occupied hover and click
 through queue restoration in all three language selections.
+
+Atari Teams can enter the time dialog through the same $1a424
+foreground hit test as the map. The source verifier checks action 26,
+selection 1 and mode 4 before text services. The native test checks the
+transition from the Teams panel to the dialog.
+
+The Amiga $209ca AddPort handoff now continues through the successful
+$209f0 OpenDevice policy and stops before $217e4. ADF $61ec/8 and
+$61f4/0x1a are checked by the device projection. Device ownership is
+represented by Eon tokens. Failure and subsequent CIA services remain
+outside this projection.
+
+Millennium MCGA now admits the same Research special selections at
+$9f67 as EGA, using its own screen-save path. The $9fa6 return clears
+the second slot before the $7fcd status calculation. Kind five also
+normalizes a progress value of 100 at $9f52. The focused selector test
+checks the owned record and the special branch against the admitted
+English executable.

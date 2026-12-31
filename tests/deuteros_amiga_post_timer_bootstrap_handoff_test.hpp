@@ -5,6 +5,7 @@
 #include "engine/deuteros_amiga_post_timer_main_display_prefix_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_main_task_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_main_port_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_main_device_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -248,6 +249,21 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
                             && main_port.stop_before_address == 0x209f0 && !main_port.original_execution_observed);
                         assert(deuteros_action_button_detail::read(entry_memory, 0x20976, 4) == 0x2091c);
                         assert(deuteros_action_button_detail::read(entry_memory, 0x2092a, 4) == 0x20954);
+                        auto broken_request = entry_memory;
+                        assert(broken_request.apply({"test-main-detached-request", true, {{1,
+                            {NativeRuntimeAddressSpace::linear, std::nullopt, 0x2092a}, W::longword,
+                            NativeRuntimeByteOrder::big_endian, 0}}}).accepted);
+                        const auto request_revision = broken_request.revision();
+                        assert(!advance_deuteros_post_timer_main_device(main_port, broken_request).accepted);
+                        assert(broken_request.revision() == request_revision);
+                        const auto main_device = advance_deuteros_post_timer_main_device(main_port, entry_memory);
+                        assert(main_device.accepted && main_device.stop_before_address == 0x217e4
+                            && main_device.device == 0x1200 && main_device.unit == 0x1300
+                            && !main_device.original_execution_observed);
+                        assert(deuteros_action_button_detail::read(entry_memory, 0x20930, 4) == 0x1200);
+                        assert(deuteros_action_button_detail::read(entry_memory, 0x20934, 4) == 0x1300);
+                        assert(deuteros_action_button_detail::read(entry_memory, 0x2094c, 4) == 0xffffffffU);
+                        assert(deuteros_action_button_detail::read(entry_memory, 0x2093a, 1) == 0);
                         assert(deuteros_action_button_detail::read(memory, 0x12842, 2) == 9);
                         assert(deuteros_action_button_detail::read(memory, 0x1284a, 4) == 0);
                         assert(memory.read_linear_range(0x20000, 0x4200)

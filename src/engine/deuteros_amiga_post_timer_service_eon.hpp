@@ -30,6 +30,7 @@
 #include "engine/deuteros_amiga_post_timer_main_display_prefix_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_main_task_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_main_port_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_main_device_eon.hpp"
 
 namespace eon {
 
@@ -373,7 +374,11 @@ namespace eon {
 if (task.accepted) {
     timer.stop_before_address = task.stop_before_address;
     const auto port = advance_deuteros_post_timer_main_port(task, memory);
-    if (port.accepted) timer.stop_before_address = port.stop_before_address;
+if (port.accepted) {
+    timer.stop_before_address = port.stop_before_address;
+    const auto device = advance_deuteros_post_timer_main_device(port, memory);
+    if (device.accepted) timer.stop_before_address = device.stop_before_address;
+}
 }
                                                                                                                                                                                                             }
                                                                                                                                                                                                         }

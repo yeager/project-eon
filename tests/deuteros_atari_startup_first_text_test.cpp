@@ -779,6 +779,16 @@ int main(int argc,char** argv) {
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(teams,true));
                 assert(eon::AtariStartupSidebarModalProjection::open_teams(teams));
                 {
+                    auto advance_from_teams=teams;
+                    assert(eon::AtariStartupSidebarModalProjection::move_teams_cursor(advance_from_teams,0,16));
+                    const auto action=advance_from_teams.read(0x1a3f6,4);
+                    const auto mode=advance_from_teams.read(0x2a498,2);
+                    assert(action && longword(*action)==26 && mode && (*mode)[1]==4);
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(advance_from_teams,true));
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_clock_tick(advance_from_teams));
+                    assert(eon::AtariStartupSidebarModalProjection::enter(advance_from_teams));
+                }
+                {
                     auto occupied_bay=teams;
                     eon::AtariStartupTestClock::source_occupied_bay(occupied_bay);
                     assert(eon::AtariStartupSidebarModalProjection::move_teams_cursor(occupied_bay,145,60));
