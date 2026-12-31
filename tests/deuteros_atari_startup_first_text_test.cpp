@@ -740,6 +740,17 @@ int main(int argc,char** argv) {
                 const auto hover=sidebar.read(0x1a404,2), hover_action=sidebar.read(0x1a402,2);
                 assert(press_x && (*press_x)[1]==49 && press_y && (*press_y)[1]==32);
                 assert(hover && (*hover)[1]==3 && hover_action && (*hover_action)[1]==0);
+                for (const auto [x,y,index]:std::array<std::array<unsigned,3>,5>{{
+                        {74,96,1},{0,120,4},{34,120,5},{0,184,12},{74,184,13}}}) {
+                    auto inactive=wired;
+                    assert(eon::AtariStartupMapToCursorProjection::foreground_position_supported(x,y));
+                    assert(eon::AtariStartupCursorProjection::project_move(inactive,x,y));
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(inactive));
+                    const auto selected=inactive.read(0x1a404,2), action=inactive.read(0x1a3f6,4);
+                    assert(selected && ((*selected)[0]*256U+(*selected)[1])==index);
+                    assert(action && (*action)[0]==0 && (*action)[1]==0 && (*action)[2]==0 && (*action)[3]==0);
+                }
+                assert(!eon::AtariStartupMapToCursorProjection::inactive_right_sidebar(0,96));
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(sidebar,false));
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(sidebar));
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(sidebar,true));

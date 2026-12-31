@@ -73,11 +73,19 @@ public:
         return text;
     }
 
+    // $1a680 selects the right sidebar using X+15 and 16-line rows.
+    // Only the clear bits of the initial $b01e mask take the zero-action path.
+    [[nodiscard]] static std::optional<unsigned> inactive_right_sidebar(unsigned x,unsigned y) {
+        if (x>=82 || y<88 || y>191) return std::nullopt;
+        const unsigned index=((y-88U)>>4U)*2U+(x+15U>=48U ? 1U : 0U);
+        if (index>=14 || (0xbc1U & (1U<<index))) return std::nullopt;
+        return index;
+    }
+
     // Source branches with no action or text dispatch in the initial state.
     [[nodiscard]] static bool foreground_position_supported(unsigned x,unsigned y) {
         if (x>639 || y<7 || y>191) return false;
-        // The observed post-modal sidebar position has an inactive entry.
-        if (x==74 && y==96) return true;
+        if (inactive_right_sidebar(x,y)) return true;
         if (x<33 && y>=88 && y<104) return true;
         if (x<33 && y>=144 && y<160) return true;
         if (x>=415 && x<447 && y>=120 && y<136) return true;
@@ -195,15 +203,17 @@ public:
             if (!admit(0x1971a,0x56,"b7ed473eb7e95227099c0232bec2a4e1ab7fcf7707ecdfcc91757af6d80c1834")) return false;
             next.word_at(0x1a404,3);
             next.word_at(0x1a402,research_plus ? 28 : research_minus ? 27 : recruit ? 26 : 25);
-        } else if (x==74 && y==96) {
-            // $1a680 reads the second bit of the source sidebar mask.
-            // It is clear at this position, so $1a6da selects action zero.
+        } else if (const auto index=inactive_right_sidebar(x,y)) {
+            // Follow the owned pointer chain and check the actual mask.
             if (!admit(0x1a680,0x76,"688593a4d4ff7514e7107c1ae4d82f670f13d0d76c9097a6ce77519131f04d4c")
                 || !admit(0x1a412,4,"f1c78ccc70a7fe1f35d77bc7c58186c3c04aec164b564c3c626b1f6f23b77581")
                 || !admit(0x1967e,0x3c,"7293bb542eaaafc6214fc9756b91c177fc3bf712fb8f3688ecb97c570600ad3c")
-                || next.long_at(0x1a412)!=0x1967e || (next.word(0x1967e)&2U)) return false;
+                || !admit(0xb020,4,"e75407f9270a4a413b0f73b224e70c948491e62d809174047e697f5aa74c72fb")
+                || !admit(0xb01e,2,"5e5c0068d905404b460383a94fd59017c4628df6432916ffcf3be3ada4be7f5d")
+                || next.long_at(0x1a412)!=0x1967e || next.long_at(0x1967e)!=0xb020
+                || next.long_at(0xb020)!=0xb01e || (next.word(0xb01e)&(1U<<*index))) return false;
             next.word_at(0x2a498,1);
-            next.word_at(0x1a404,1); next.word_at(0x1a402,0);
+            next.word_at(0x1a404,*index); next.word_at(0x1a402,0);
         } else if (x<82) {
             if (!admit(0x1a576,0x2c,"958fa568cf90b5c06ce992c99a4e1d08fffcffdf4fe19a69f9872f1d18b23545")
                 || !admit(0x1a5a2,0x38,"ed77ca2d7845ca7a30198a6d39fe5e591876ec7710a48f5adc09c1111d5ba5bc")

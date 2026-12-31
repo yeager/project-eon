@@ -17266,8 +17266,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                         if (process->post_gx_sequence && process->post_gx_sequence->target_list_active
                             && process->post_gx_sequence->next_instruction == 0x760f
                             && process->post_gx_sequence->next_target == 0xb06b) {
-                            if (!native_runtime_memory_ || !active_media_ || !millennium_dos_mouse_state_) {
-                                result.boundary_reached = true; return result;
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Colony input lacks owned state"; return result;
                             }
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Target list lacks admitted game"; return result; }
@@ -22701,18 +22701,30 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             && process->post_gx_sequence->cx == 0x71ca
                             && process->post_gx_sequence->next_instruction == 0x760f
                             && process->post_gx_sequence->next_target == 0x7256) {
-                            if (!native_runtime_memory_ || !active_media_ || !millennium_dos_mouse_state_) {
-                                result.boundary_reached = true; return result;
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Colony input lacks owned state"; return result;
                             }
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Colony input lacks admitted game"; return result; }
                             const auto& prior = *process->post_gx_sequence;
+                            auto memory = *native_runtime_memory_;
+                            auto pointer = millennium_dos_mouse_state_;
+                            if (memory.read_dos_owned_byte(prior.game_segment, 0x07f9) == 1) {
+                                const auto poll = poll_millennium_dos_keyboard(*game, prior, memory, false);
+                                if (!poll.accepted) { result.error = poll.error; return result; }
+                                const auto applied = memory.apply(poll.effects);
+                                if (!applied.accepted) { result.error = applied.error; return result; }
+                                pointer = MillenniumDosMouseState{poll.x, poll.y, static_cast<std::uint16_t>(poll.left)};
+                            }
+                            if (!pointer) { result.boundary_reached = true; return result; }
                             const auto input = poll_millennium_dos_colony_list(
-                                *game, *native_runtime_memory_, prior, *millennium_dos_mouse_state_);
+                                *game, memory, prior, *pointer);
                             if (!input) { result.boundary_reached = true; return result; }
                             using A = MillenniumDosColonyListInput::Action;
-                            if (input->action == A::unchanged) { result.boundary_reached = true; return result; }
-                            auto memory = *native_runtime_memory_;
+                            if (input->action == A::unchanged) {
+                                *native_runtime_memory_ = std::move(memory);
+                                result.boundary_reached = true; return result;
+                            }
                             auto next = prior;
                             if (input->action == A::close) {
                                 next.next_instruction = 0x702f; next.next_target = 0x0bd7;

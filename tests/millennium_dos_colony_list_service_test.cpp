@@ -1,5 +1,7 @@
 #include "engine/millennium_dos_colony_list_service.hpp"
 #include "engine/millennium_dos_colony_indexed_text.hpp"
+#include "engine/millennium_dos_colony_list_input.hpp"
+#include "engine/millennium_dos_f4_keyboard_poll.hpp"
 #include "engine/millennium_dos_native_process.hpp"
 #include "data/zip_archive.hpp"
 
@@ -28,7 +30,8 @@ int main(int argc, char** argv) {
             NativeRuntimeByteOrder::little_endian, value});
     };
     for (const auto& [start, count] : {std::pair{0x72b5U, 0x44U}, {0x06c3U, 0x0cU},
-             {0x073cU, 0x42U}, {0x0666U, 0x15U}})
+             {0x073cU, 0x42U}, {0x0666U, 0x15U}, {0x7256U, 0x5fU},
+             {0x09faU,0x51U},{0x0a4bU,0x98U}})
         for (unsigned i = 0; i < count; ++i) put(start + i, (*game)[start + i - 0x100U]);
     // Controlled list length exercises the column wrap. Record text words
     // come from the supplied reference save's verified $12cc block.
@@ -45,6 +48,17 @@ int main(int argc, char** argv) {
     MillenniumDosPostGxSequenceCheckpoint prior;
     prior.generation = 1; prior.game_segment = cs; prior.eon_owned = true;
     prior.map_navigation = true; prior.cx = 0x71ca;
+    auto key_memory=memory;
+    setup={"colony-keyboard",true,{}};
+    put(0x07d9,1); put(0x07f9,1); put(0x6e98,1); put(0x6e93,0xff);
+    put(0x09f0,1); put(0x09f1,0); put(0x07de,4); put(0x07df,0);
+    put(0x07e0,0x38); put(0x07e1,0); put(0x2f23,0); put(0x2f36,0);
+    assert(key_memory.apply(setup).accepted);
+    auto key_call=prior; key_call.next_instruction=0x760f; key_call.next_target=0x7256;
+    const auto key_poll=poll_millennium_dos_keyboard(*game,key_call,key_memory,false);
+    assert(key_poll.accepted && key_memory.apply(key_poll.effects).accepted);
+    const auto key_hover=poll_millennium_dos_colony_list(*game,key_memory,key_call,{key_poll.x,key_poll.y,0});
+    assert(key_hover && key_hover->action==MillenniumDosColonyListInput::Action::preview && key_hover->index==0);
     prior.next_instruction = 0x7218; prior.next_target = 0x72b5;
     auto cursor = begin_millennium_dos_colony_list(*game, memory, prior);
     assert(cursor && cursor->count == count);

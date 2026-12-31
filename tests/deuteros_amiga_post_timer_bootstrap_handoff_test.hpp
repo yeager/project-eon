@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/deuteros_amiga_post_timer_bootstrap_profile_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_bootstrap_load_request_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -101,6 +101,14 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
                     assert(profile.table_address == 0x12a46 && profile.target == 0x12b1c);
                     auto stale_return = returned; stale_return.generation = 2;
                     assert(!advance_deuteros_post_timer_bootstrap_profile(result, stale_return, memory).accepted);
+                    auto stale_profile = profile; stale_profile.generation = 2;
+                    assert(!prepare_deuteros_post_timer_bootstrap_load(result, stale_profile, memory).accepted);
+                    const auto load = prepare_deuteros_post_timer_bootstrap_load(result, profile, memory);
+                    assert(load.accepted && load.stop_before_address == 0x12ad2 && load.destination == 0x20000
+                        && load.length == 0x4200 && load.disk_offset == 0x5800);
+                    assert(deuteros_action_button_detail::read(memory, 0x12842, 2) == 0x8002);
+                    assert(deuteros_action_button_detail::read(memory, 0x1284a, 4) == 0x4200);
+                    assert(deuteros_action_button_detail::read(memory, 0x12852, 4) == 0x5800);
                 }
             }
             auto detached_opened = opened; detached_opened.generation = 2;

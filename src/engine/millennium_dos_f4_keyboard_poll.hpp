@@ -25,7 +25,9 @@ struct MillenniumDosF4KeyboardPoll {
     out.error = "F4 keyboard poll requires the owned $ba77 caller and keyboard state";
     const bool colony_wait = !cursor_draw && !cursor_poll && prior.cx == 0x71ca
         && prior.map_navigation && prior.next_instruction == 0x71d9 && prior.next_target == 0x09fa;
-    const bool caller = colony_wait || (cursor_draw
+    const bool colony_list = !cursor_draw && !cursor_poll && prior.cx == 0x71ca
+        && prior.map_navigation && prior.next_instruction == 0x760f && prior.next_target == 0x7256;
+    const bool caller = colony_wait || colony_list || (cursor_draw
         ? (prior.next_instruction == 0x0ecd && prior.next_target == 0x0124)
             || (prior.next_instruction == 0x76ec && prior.next_target == 0x0bdf && prior.map_navigation)
         : cursor_poll
@@ -45,8 +47,8 @@ struct MillenniumDosF4KeyboardPoll {
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     };
     const bool map_draw = cursor_draw && prior.next_instruction == 0x76ec;
-    for (const auto& [start, count] : {std::pair{colony_wait ? 0x71d6U : map_draw ? 0x76ecU : cursor_draw ? 0x0ecdU : cursor_poll ? 0x0ebbU : 0xba77U,
-                colony_wait ? 3U : map_draw ? 7U : cursor_draw ? 0x0dU : cursor_poll ? 0x1fU : 0x0eU},
+    for (const auto& [start, count] : {std::pair{colony_list ? 0x7256U : colony_wait ? 0x71d6U : map_draw ? 0x76ecU : cursor_draw ? 0x0ecdU : cursor_poll ? 0x0ebbU : 0xba77U,
+                colony_list ? 0x60U : colony_wait ? 3U : map_draw ? 7U : cursor_draw ? 0x0dU : cursor_poll ? 0x1fU : 0x0eU},
              {0x09faU, 0x51U}, {0x0a4bU, 0x98U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return out;

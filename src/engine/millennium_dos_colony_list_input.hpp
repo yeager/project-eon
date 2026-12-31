@@ -56,7 +56,7 @@ poll_millennium_dos_colony_list(std::span<const std::uint8_t> game,
     const auto count = byte(0x6e95), selected = byte(0x6e93);
     if (!count || !selected || (*selected != 0xff && *selected >= *count)
         || !detail::colony_list_source(game, memory, cs, *count)
-        || byte(0x6e98) != 1 || byte(0x07f9) != 0 || byte(0x07d9) != 1)
+        || byte(0x6e98) != 1 || !byte(0x07f9) || *byte(0x07f9) > 1 || byte(0x07d9) != 1)
         return std::nullopt;
     using A = MillenniumDosColonyListInput::Action;
     if (mouse.buttons & 1U) {

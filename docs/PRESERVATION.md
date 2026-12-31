@@ -24024,6 +24024,12 @@ The ADF $2e92/30 and $2e36/24 windows have SHA-256
 `e9099863e2bfeb07f63a6de1f95c378e7dd66cd6157ce2e8950eb40be77a2516`
 and `eb2233fd43e521b4881eb69c3ae28e81bb1ca6e33cd011e5f16e188d03fdfd4f`.
 The projection stops before the selected indirect call at $12aa8.
+The fixed load bodies now prepare the request through $12ad2.
+ADF $2ea8/4, $2f1c/20 and $2f30/20 have SHA-256
+`c9d0e92ee98fb764565435cf198394bf161f873c9f0f9ed18725cf011ade55c7`,
+`128d404ce57817dd66ea31616ad7238a517f3d6e70a8e8ced6a608ec6489d065`
+and `2adb53870cf76cae710f2c0fcd421d7ded86b52ee5fcbfbe2a946407558af7a4`.
+The device result and transferred bytes remain separate boundaries.
 
 For English Millennium 2200AD.EXE
 (`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`),
@@ -24093,3 +24099,13 @@ while retaining its source and owned-background checks.
 The map path at $76ec samples $09fa before rendering and returns
 through $76ef to the existing $d3d8 dispatch. The owned $0bdf..$0c0d
 cursor preparation and $09fa..$0ae2 poll are checked on this path.
+The F2 list also accepts the $760f/$7256 keyboard poll. Its source
+window $7256..$72b6 and the $09fa direction and repeat paths are
+checked before the existing row and selection dispatch. Closing the
+list remains dependent on the mouse path.
+
+The Atari $1a680 right-sidebar path follows $1a412->$1967e->$b020
+to the initial $b01e mask ($0bc1). For clear bits, the native path
+projects the row index and zero action using the source X+15 and
+16-line row calculation. The source CPU verifier covers five positions
+in each language. Active entries still require their own projections.

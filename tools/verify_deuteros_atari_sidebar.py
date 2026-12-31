@@ -73,6 +73,15 @@ def verify(path):
             assert int.from_bytes(cpu.mem_read(0x298a8,2),"big")==0xfb
             for dest,source in ((0x29b52,0x2b7ac),(0x29bf2,0x2b7ce)):
                 assert cpu.mem_read(dest,34)==cpu.mem_read(source,34)
+        # Clear bits of the right-sidebar mask select no action.
+        assert int.from_bytes(cpu.mem_read(0xb01e,2),"big")==0xbc1
+        for x,y,index in ((74,96,1),(0,120,4),(34,120,5),(0,184,12),(74,184,13)):
+            cpu.mem_write(0x17fc2,x.to_bytes(2,"big"))
+            cpu.mem_write(0x17fc8,y.to_bytes(2,"big"))
+            call(0x1a424)
+            assert int.from_bytes(cpu.mem_read(0x1a3f6,4),"big")==0
+            assert int.from_bytes(cpu.mem_read(0x1a404,2),"big")==index
+            assert int.from_bytes(cpu.mem_read(0x1a402,2),"big")==0
         print("Verified sidebar and return for language",language+1)
 
 

@@ -2257,7 +2257,7 @@ if(BUILD_TESTING)
             COMMAND eon-millennium-file-selection-tests
                 "${EON_DIRECT_DATA_DIR}/Millennium-Return-to-Earth_DOS_EN.zip")
         set_tests_properties(millennium-dos-file-selection-real-media PROPERTIES SKIP_RETURN_CODE 77)
-        foreach(eon_map_test IN ITEMS target_hover map_target_screen map_target_return target_order_redraw target_order_text target_order_map_resume map_input_alias target_order_ega_cursor research_screen_save_host research_screen_finish research_object_map_return home_order_text home_order_text_render home_order_text_presentation home_order_text_transition home_order_mcga_presentation home_order_status home_order_category home_order_value home_order_date home_order_eta home_order_eta_tail home_order_return)
+        foreach(eon_map_test IN ITEMS target_hover map_target_screen map_target_return target_order_redraw target_order_text target_order_map_resume map_input_alias target_order_ega_cursor colony_list_service research_screen_save_host research_screen_finish research_object_map_return home_order_text home_order_text_render home_order_text_presentation home_order_text_transition home_order_mcga_presentation home_order_status home_order_category home_order_value home_order_date home_order_eta home_order_eta_tail home_order_return)
         string(REPLACE "_" "-" eon_map_test_name "${eon_map_test}")
         add_executable(eon-millennium-${eon_map_test_name}-tests
             tests/millennium_dos_${eon_map_test}_test.cpp
