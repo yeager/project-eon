@@ -1,10 +1,11 @@
 #pragma once
 
-#include "engine/deuteros_amiga_post_timer_bootstrap_handoff_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_bootstrap_reset_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
-inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemory& original) {
+inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemory& original,
+    const DeuterosResearchMountedDiskEon& disk) {
     using W = MemoryTransferElementWidth;
     auto memory = original;
     const auto write = [&memory](unsigned at, unsigned value) {
@@ -15,6 +16,14 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
     write(0x204b8, 0x204c0);
     write(0x204bc, 0x202ca);
     write(0x206a0, 0x205e4);
+    write(4, 0x1000);
+    const auto track = disk.range(0x2c00, 34);
+    assert(track);
+    NativeRuntimeEffectBatch image{"test-bootstrap-reset-image", true, {}};
+    for (unsigned i = 0; i < 34; ++i)
+        image.effects.push_back({i + 1U, {NativeRuntimeAddressSpace::linear, std::nullopt, 0x12800U + i},
+            W::byte, NativeRuntimeByteOrder::big_endian, (*track)[i]});
+    assert(memory.apply(image).accepted);
     DeuterosPostTimerVblankRegisterEon registration;
     registration.accepted = registration.eon_registered = true;
     registration.generation = 1; registration.stop_before_address = 0x3803e;
@@ -39,6 +48,12 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
             assert(result.stop_before_address == 0x12800 && result.disk_request == 0x205e4 && result.mode == 4);
             assert(deuteros_action_button_detail::read(memory, 0x12ff8, 4) == 0x205e4);
             assert(deuteros_action_button_detail::read(memory, 0x12ffc, 4) == 4);
+            const auto reset = begin_deuteros_post_timer_bootstrap_reset(result, memory);
+            assert(reset && reset->next_call == 0x1280a && reset->stack_top == 0x12dca);
+            auto detached = result; detached.generation = 0;
+            assert(!begin_deuteros_post_timer_bootstrap_reset(detached, memory));
+            write(4, 0);
+            assert(!begin_deuteros_post_timer_bootstrap_reset(result, memory));
         }
     }
 }

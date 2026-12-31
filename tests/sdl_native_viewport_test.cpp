@@ -8,6 +8,7 @@
 #include <cassert>
 #include <optional>
 #include <string>
+#include <vector>
 
 int main() {
     const auto atari_first = eon::deuteros_atari_pointer_position({160, 0});
@@ -19,6 +20,26 @@ int main() {
     assert(!eon::deuteros_atari_pointer_position({159, 360}));
     assert(!eon::deuteros_atari_pointer_position({1120, 360}));
     assert(!eon::deuteros_atari_pointer_position({640, 720}));
+    eon::DeuterosAtariPointerInput atari_input;
+    std::vector<eon::MillenniumInputLatch::Edge> edges;
+    const auto deliver = [&](eon::MillenniumInputLatch::Edge edge) {
+        edges.push_back(edge);
+        return true;
+    };
+    atari_input.begin_frame(deliver);
+    assert(atari_input.touch_button(true, atari_middle, deliver));
+    assert(atari_input.mouse_button(true, true, atari_middle, deliver));
+    assert(atari_input.touch_button(false, {}, deliver));
+    assert(atari_input.mouse_button(true, false, {}, deliver));
+    assert(edges.size() == 1 && edges[0].down && edges[0].positioned && edges[0].x == 320);
+    atari_input.begin_frame(deliver);
+    assert(edges.size() == 2 && !edges[1].down && !edges[1].positioned);
+    assert(atari_input.mouse_button(false, true, atari_first, deliver));
+    assert(edges.size() == 3 && edges[2].code == 1 && edges[2].down);
+    assert(atari_input.mouse_button(false, false, {}, deliver));
+    atari_input.reset();
+    atari_input.begin_frame(deliver);
+    assert(edges.size() == 3);
     // Physical keys retain their DOS make codes independently of keyboard layout.
     for (int i = 0; i < 10; ++i) {
         const auto key = static_cast<SDL_Scancode>(SDL_SCANCODE_F1 + i);

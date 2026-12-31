@@ -15685,15 +15685,15 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             && process->post_gx_sequence->cx == 0x6faa
                             && process->post_gx_sequence->next_instruction == 0x7028
                             && process->post_gx_sequence->next_target == 0x0b76) {
-                            if (!native_runtime_memory_ || !millennium_dos_mouse_state_
-                                || native_runtime_memory_->read_dos_owned_byte(
-                                    process->post_gx_sequence->game_segment, 0x07d9) != 1
-                                || native_runtime_memory_->read_dos_owned_byte(
-                                    process->post_gx_sequence->game_segment, 0x07f9) != 0
-                                || millennium_dos_mouse_state_->buttons > 3) {
-                                result.error = "Command queue release lacks owned mouse input"; return result;
+                            if (!native_runtime_memory_ || !active_media_) {
+                                result.error = "Command queue release lacks owned input"; return result;
                             }
-                            if (!millennium_dos_mouse_state_->buttons) {
+                            const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
+                            const auto held = game ? millennium_dos_command_queue_fire_held(
+                                *game, *native_runtime_memory_, *process->post_gx_sequence, millennium_dos_mouse_state_)
+                                : std::nullopt;
+                            if (!held) { result.error = "Command queue release lacks owned input"; return result; }
+                            if (!*held) {
                                 auto next = *process->post_gx_sequence;
                                 next.next_instruction = 0x76e9; next.next_target = 0x0b76;
                                 try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
@@ -20654,19 +20654,19 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             && process->post_gx_sequence->cx == 0x6faa
                             && process->post_gx_sequence->next_instruction == 0x7035
                             && process->post_gx_sequence->next_target == 0x0b76) {
-                            if (!native_runtime_memory_ || !active_media_ || !millennium_dos_virtual_vga_eon_compatibility_
-                                || !millennium_dos_mouse_state_ || millennium_dos_mouse_state_->buttons > 3) {
+                            if (!native_runtime_memory_ || !active_media_ || !millennium_dos_virtual_vga_eon_compatibility_) {
                                 result.error = "Command queue release lacks owned input"; return result;
                             }
                             const auto& prior = *process->post_gx_sequence;
-                            if (native_runtime_memory_->read_dos_owned_byte(prior.game_segment, 0x07f9) != 0
-                                || native_runtime_memory_->read_dos_owned_byte(prior.game_segment, 0x07d9) != 1
-                                || native_runtime_memory_->read_dos_owned_byte(prior.game_segment, 0xda1e) != 8) {
+                            if (native_runtime_memory_->read_dos_owned_byte(prior.game_segment, 0xda1e) != 8) {
                                 result.error = "Command queue release lacks owned mouse bounds"; return result;
                             }
-                            if (millennium_dos_mouse_state_->buttons) { result.boundary_reached = true; return result; }
                             const auto game = active_media_->borrow(MillenniumDosGameComCompatibilityService::game_sha256);
                             if (!game) { result.error = "Command queue release lacks admitted game"; return result; }
+                            const auto held = millennium_dos_command_queue_fire_held(*game, *native_runtime_memory_,
+                                prior, millennium_dos_mouse_state_);
+                            if (!held) { result.error = "Command queue release lacks owned input"; return result; }
+                            if (*held) { result.boundary_reached = true; return result; }
                             auto memory = *native_runtime_memory_;
                             auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
                             auto cursor = prior; cursor.next_instruction = 0x76ec; cursor.next_target = 0x0bdf;
@@ -22816,7 +22816,9 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 }
                                 next.next_instruction=0x7035; next.next_target=0x0b76;
                             } else if (prior.next_instruction == 0x7035) {
-                                if (!millennium_dos_mouse_state_ || millennium_dos_mouse_state_->buttons) {
+                                const auto held=millennium_dos_command_queue_fire_held(*game,memory,prior,millennium_dos_mouse_state_);
+                                if (!held) { result.error="Colony release lacks owned input"; return result; }
+                                if (*held) {
                                     result.boundary_reached=true; return result;
                                 }
                                 auto cursor=prior; cursor.next_instruction=0x76ec; cursor.next_target=0x0bdf;

@@ -464,8 +464,37 @@ dispatch_millennium_dos_command_queue_selection(std::span<const std::uint8_t> ga
     out.checkpoint = next; out.accepted = true; out.error.clear(); return out;
 }
 
-// Physical INT $33/3 is admitted here. The keyboard path remains a separate
-// boundary until its $09fa repeat and direction state can be serviced.
+// $0b76 waits for both fire inputs to be released. The queue's $7028
+// and $7035 calls use the same service as the map's $76e6 call.
+[[nodiscard]] inline std::optional<bool> millennium_dos_command_queue_fire_held(
+    std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
+    const MillenniumDosPostGxSequenceCheckpoint& prior,
+    std::optional<MillenniumDosMouseState> mouse) {
+    if (!prior.generation || !prior.game_segment || !prior.eon_owned
+        || prior.original_execution_observed || !prior.map_navigation
+        || (prior.cx != 0x6faa && prior.cx != 0x71ca)
+        || (prior.next_instruction != 0x7028 && prior.next_instruction != 0x7035)
+        || prior.next_target != 0x0b76 || game.size() != 54391
+        || to_hex(sha256(game)) != "427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57")
+        return std::nullopt;
+    const auto byte = [&](unsigned at) {
+        return memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(at));
+    };
+    for (const auto& [start, count] : {std::pair{0x7020U, 0x18U}, {0x0b76U, 0x27U}})
+        for (unsigned i = 0; i < count; ++i)
+            if (byte(start + i) != game[start - 0x100U + i]) return std::nullopt;
+    const auto keyboard = byte(0x07f9);
+    if (!keyboard || *keyboard > 1) return std::nullopt;
+    if (*keyboard) {
+        const auto first = byte(0x2f23), last = byte(0x2f36);
+        if (!first || !last) return std::nullopt;
+        return *first != 0 || *last != 0;
+    }
+    if (byte(0x07d9) != 1 || !mouse || mouse->buttons > 3) return std::nullopt;
+    return mouse->buttons != 0;
+}
+
+// $7041 polls the panel's keyboard or physical mouse input.
 [[nodiscard]] inline MillenniumDosPostGxSequenceResult advance_millennium_dos_command_queue_input(
     std::span<const std::uint8_t> game, std::span<const std::uint8_t> bank,
     const NativeRuntimeMemory& memory, const MillenniumDosPostGxSequenceCheckpoint& prior,

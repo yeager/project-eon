@@ -5363,8 +5363,7 @@ int main(int argc, char** argv) {
     std::optional<std::uint64_t> deuteros_atari_attempt_generation;
     bool deuteros_atari_left_held = false;
     bool deuteros_atari_right_held = false;
-    eon::MillenniumInputLatch deuteros_atari_mouse_latch;
-    eon::MillenniumPrimaryButtonSources deuteros_atari_primary_sources;
+    eon::DeuterosAtariPointerInput deuteros_atari_pointer_input;
     eon::PrimaryTouchPointer deuteros_atari_touch_pointer;
     // These transient textures are derived from decoded original pixels only.
     // They have no on-disk representation and are selected exclusively by
@@ -5920,8 +5919,7 @@ int main(int argc, char** argv) {
         clear_deuteros_opening_input();
         deuteros_gameplay_input.reset();
         deuteros_pointer_sync.reset();
-        deuteros_atari_mouse_latch.reset();
-        deuteros_atari_primary_sources.reset();
+        deuteros_atari_pointer_input.reset();
         deuteros_atari_touch_pointer.clear();
         deuteros_atari_left_held = deuteros_atari_right_held = false;
         deuteros_touch_pointer.clear();
@@ -6910,7 +6908,7 @@ int main(int argc, char** argv) {
             deuteros_gameplay_input.begin_frame();
         if (screen == Screen::launching && selected == eon::Game::deuteros
             && active_platform == eon::Platform::atari_st && !show_modern_graphics_settings)
-            deuteros_atari_mouse_latch.begin_frame(deliver_deuteros_atari_mouse);
+            deuteros_atari_pointer_input.begin_frame(deliver_deuteros_atari_mouse);
         if (screen == Screen::launching && selected == eon::Game::deuteros
             && active_platform == eon::Platform::atari_st
             && runtime.state() == eon::NativeSessionState::deuteros_atari_bootstrap
@@ -6991,21 +6989,11 @@ int main(int argc, char** argv) {
                     const bool supported = runtime.observe_deuteros_atari_mouse_position(position->x, position->y);
                     return !native || native->menu_phase != eon::DeuterosAtariMenuPhase::source_boundary || supported;
                 };
-                const auto submit_atari_button = [&](std::uint8_t code, bool down,
-                    std::optional<eon::DeuterosAtariPointerPosition> position) {
-                    eon::MillenniumInputLatch::Edge edge{code, down};
-                    if (position) {
-                        edge.x = position->x;
-                        edge.y = position->y;
-                        edge.positioned = true;
-                    }
-                    if (!deuteros_atari_mouse_latch.submit(edge, deliver_deuteros_atari_mouse)) {
-                        deuteros_atari_mouse_latch.reset();
-                        deuteros_atari_primary_sources.reset();
-                        deuteros_atari_touch_pointer.clear();
-                        deuteros_atari_left_held = deuteros_atari_right_held = false;
-                        static_cast<void>(runtime.observe_deuteros_atari_mouse_buttons(false, false));
-                    }
+                const auto reset_atari_pointer = [&] {
+                    deuteros_atari_pointer_input.reset();
+                    deuteros_atari_touch_pointer.clear();
+                    deuteros_atari_left_held = deuteros_atari_right_held = false;
+                    static_cast<void>(runtime.observe_deuteros_atari_mouse_buttons(false, false));
                 };
                 if (event.type == SDL_EVENT_MOUSE_MOTION && event.motion.which != SDL_TOUCH_MOUSEID) {
                     if (const auto position = atari_position(event.motion.x, event.motion.y)) {
@@ -7019,10 +7007,8 @@ int main(int argc, char** argv) {
                     const bool down = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
                     const auto position = atari_position(event.button.x, event.button.y);
                     if (down && !admit_atari_down(position)) continue;
-                    if (event.button.button == SDL_BUTTON_LEFT) {
-                        if (const auto changed = deuteros_atari_primary_sources.mouse(down))
-                            submit_atari_button(0, *changed, position);
-                    } else submit_atari_button(1, down, position);
+                    if (!deuteros_atari_pointer_input.mouse_button(event.button.button == SDL_BUTTON_LEFT,
+                            down, position, deliver_deuteros_atari_mouse)) reset_atari_pointer();
                 }
                 if ((event.type == SDL_EVENT_FINGER_DOWN || event.type == SDL_EVENT_FINGER_MOTION
                         || event.type == SDL_EVENT_FINGER_UP || event.type == SDL_EVENT_FINGER_CANCELED)
@@ -7041,8 +7027,8 @@ int main(int argc, char** argv) {
                             : std::nullopt;
                         if (down && !admit_atari_down(position)) deuteros_atari_touch_pointer.clear();
                         else if (down || up) {
-                            if (const auto changed = deuteros_atari_primary_sources.touch(down))
-                                submit_atari_button(0, *changed, position);
+                            if (!deuteros_atari_pointer_input.touch_button(down, position,
+                                    deliver_deuteros_atari_mouse)) reset_atari_pointer();
                         } else if (position) {
                             static_cast<void>(runtime.observe_deuteros_atari_mouse_position(position->x, position->y));
                         }
@@ -7050,8 +7036,7 @@ int main(int argc, char** argv) {
                 }
                 if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST
                     && event.window.windowID == SDL_GetWindowID(window)) {
-                    deuteros_atari_mouse_latch.reset();
-                    deuteros_atari_primary_sources.reset();
+                    deuteros_atari_pointer_input.reset();
                     deuteros_atari_touch_pointer.clear();
                     deuteros_atari_left_held = false;
                     deuteros_atari_right_held = false;

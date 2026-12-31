@@ -23975,6 +23975,13 @@ $37f9a at $38042. After its disk and input cleanup, $38046 writes
 the request pointer to $12ff8 and $12ffc receives mode 4 before
 the jump to $12800. The focused test covers both comparison outcomes,
 generation rejection and the handoff stores.
+For the unequal branch, the resident $12800 reset is checked against
+its 34-byte SHA-256 `738a37158f9c902fe59296a26e7b10c37f6c1a5d32fc31fb4993b0dac83945a4`.
+With the owned ExecBase at $4, the next boundary is $1280a, before
+Supervisor/SuperState returns. The matching branch repeats $37f0a,
+the $3880a disk identity at $37f56, $204fa registration and the
+$37f62 copy. The next stop is $37f7a, before its disk service.
+No new Exec return or original CPU execution is asserted.
 The bootstrap handoff remains separate.
 
 For English Millennium 2200AD.EXE
@@ -24002,3 +24009,15 @@ remaining progress rendering are separate boundaries.
 The $a367 return retains the verified $73cc or $d3d8 caller through
 status and calendar services. An absent caller receipt rejects the return.
 These paths have controlled-state tests and do not establish full gameplay.
+
+The English Millennium executable also calls $0b76 at $7025 and $7032,
+with return addresses $7028 and $7035. Its keyboard branch at $0b7d
+waits on the two owned fire bytes $2f36 and $2f23; the mouse branch
+polls both button bits. The command queue and colony close paths now
+honour this distinction before continuing to $76e9 or restoring the
+cursor and returning to $d3d8. The code at both callers and the wait
+service is checked against the admitted executable hash
+`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`.
+The focused test covers held and released keyboard input and rejects
+a detached target. This does not establish a complete keyboard
+command-queue interaction.

@@ -4809,7 +4809,7 @@ static int test_deuteros_amiga_research_project_focused(const std::filesystem::p
         eon::test::check_deuteros_post_timer_view_disk_block(memory, *data_disk);
         eon::test::check_deuteros_post_timer_view_input_send(memory);
         eon::test::check_deuteros_post_timer_view_exec_cleanup(memory);
-        eon::test::check_deuteros_post_timer_bootstrap_handoff(memory);
+        eon::test::check_deuteros_post_timer_bootstrap_handoff(memory, *system_disk);
     }
     if (test == 10) eon::test::check_deuteros_research_special_descriptor(memory, true, true, true);
     else if (test == 9) eon::test::check_deuteros_research_special_descriptor(memory, true, true);
