@@ -24384,14 +24384,16 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 sequence.game_segment, 0x75ab);
                             const bool energy_return = sequence.map_navigation
                                 && selected_low == 0x4e && selected_high == 0x83;
-                            const auto next = sequence.cx == 0x71ca
+                            const auto next = sequence.map_research_panel
+                                ? return_millennium_dos_status_action(*game, sequence, *native_runtime_memory_)
+                                : sequence.cx == 0x71ca
                                 ? finish_millennium_dos_colony_panel_return(*game, *native_runtime_memory_, sequence)
                                 : energy_return
                                 ? resume_millennium_dos_energy_map(*game, sequence, *native_runtime_memory_)
                                 : sequence.map_function_nine != sequence.map_function_ten
                                 ? finish_millennium_dos_map_loop_return(*game, sequence, *native_runtime_memory_)
                                 : return_millennium_dos_status_action(*game, sequence, *native_runtime_memory_);
-                            if ((energy_return || sequence.cx == 0x71ca) && !next.accepted) {
+                            if ((sequence.map_research_panel || energy_return || sequence.cx == 0x71ca) && !next.accepted) {
                                 result.error = next.error; return result;
                             }
                             if (!next.accepted) { result.boundary_reached = true; return result; }

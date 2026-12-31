@@ -4813,6 +4813,17 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_action(
         && sequence.f4_draw.call == MillenniumDosF4DrawCall::complete && *index == 9;
     const bool research_return = sequence.map_navigation && sequence.map_research_list
         && sequence.f4_draw.call == MillenniumDosF4DrawCall::complete && *index == 1;
+    // The panel can change the next dispatch index. Its saved return still
+    // belongs to the $d3d5 call, after the $8142 action clear.
+    const bool research_panel_return = sequence.map_navigation && sequence.map_research_panel
+        && byte(0x75a9) == 0;
+    if (research_panel_return) {
+        for (const auto& [start, count] : {std::pair{0x7fcdU, 0x10U}, {0x8142U, 8U},
+                 {0x76e9U, 7U}, {0x76cfU, 0x21U}, {0xd3d5U, 6U}})
+            for (unsigned i = 0; i < count; ++i)
+                if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i])
+                    return result;
+    }
     const bool command_queue_return = sequence.map_navigation && sequence.cx == 0x6faa
         && *index == 8 && byte(0x75a9) == 0 && byte(0x75aa) == 0 && byte(0x75ab) == 0
         && byte(0x75bf) == 0x41 && byte(0x75c0) == 0x70;
@@ -4860,7 +4871,7 @@ MillenniumDosPostGxSequenceResult return_millennium_dos_status_action(
             for (unsigned i = 0; i < count; ++i)
                 if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return result;
     }
-    if (right_reset_return || f9_return || f10_global_return ? false : f4_return ? (byte(entry) != 0x77 || byte(entry + 1U) != 0xba)
+    if (research_panel_return || right_reset_return || f9_return || f10_global_return ? false : f4_return ? (byte(entry) != 0x77 || byte(entry + 1U) != 0xba)
         : research_return ? (byte(entry) != 0xce || byte(entry + 1U) != 0x9e)
         : !command_queue_return && (byte(entry) != 0x10 || byte(entry + 1U) != 0x76)) return result;
     if (sequence.map_planet_panel && (byte(0x75a9) != 0 || byte(0x75aa) != 0x3c

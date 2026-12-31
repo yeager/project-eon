@@ -2,6 +2,7 @@
 
 #include "engine/deuteros_amiga_post_timer_main_graphics_setup_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_main_load_view_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_main_display_prefix_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -170,6 +171,10 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
                                 NativeRuntimeByteOrder::big_endian, value});
                         };
                         add_view(0x12e00, W::longword, 0x12e12);
+                        add_view(0x12e04, W::longword, 0x12e12);
+                        add_view(0x12f04, W::longword, 0x12f12);
+                        add_view(0x12e16, W::longword, 0x50000);
+                        add_view(0x12f16, W::longword, 0x51000);
                         add_view(0x12e2a, W::word, 320);
                         add_view(0x12e2c, W::word, 200);
                         add_view(0x12e36, W::longword, 0x12e62);
@@ -191,6 +196,31 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
                         assert(deuteros_action_button_detail::read(entry_memory, 0x2012c, 2) == 0);
                         assert(deuteros_action_button_detail::read(entry_memory, 0x20510, 4) == 0x8ab00);
                         assert(deuteros_action_button_detail::read(entry_memory, 0x20c20, 4) == 0x8ab00);
+                        const auto sound_stage = advance_deuteros_post_timer_main_sound_stage(loaded_view, entry_memory);
+                        assert(sound_stage.accepted && sound_stage.stop_before_address == 0x21782);
+                        assert(deuteros_action_button_detail::read(entry_memory, 0x22a30, 1) == 0);
+                        assert(deuteros_action_button_detail::read(entry_memory, 0x22a6c, 2) == 15);
+                        auto broken_display = entry_memory;
+                        assert(broken_display.apply({"test-main-detached-viewport", true, {{1,
+                            {NativeRuntimeAddressSpace::linear, std::nullopt, 0x12e04}, W::longword,
+                            NativeRuntimeByteOrder::big_endian, 0}}}).accepted);
+                        const auto before = broken_display.revision();
+                        assert(!advance_deuteros_post_timer_main_display_prefix(sound_stage, broken_display).accepted);
+                        assert(broken_display.revision() == before);
+                        const auto display_prefix = advance_deuteros_post_timer_main_display_prefix(sound_stage, entry_memory);
+                        assert(display_prefix.accepted && display_prefix.stop_before_address == 0x217d8
+                            && !display_prefix.original_execution_observed);
+                        assert(display_prefix.audio[0].dma_writes[0] == 15
+                            && display_prefix.audio[0].dma_writes[1] == 0x8000
+                            && display_prefix.audio[1].dma_writes[0] == 0
+                            && display_prefix.audio[1].dma_writes[1] == 0x800f);
+                        for (unsigned i = 0; i < 2; ++i) {
+                            const auto viewport = deuteros_action_button_detail::read(entry_memory, 0x12e04 + i * 0x100, 4);
+                            assert(viewport);
+                            const auto copper = deuteros_action_button_detail::read(entry_memory, *viewport + 4, 4);
+                            assert(copper && display_prefix.copper_pointer_cells[i] == *copper + 4);
+                            assert(deuteros_action_button_detail::read(entry_memory, 0x2197a + i * 4, 4) == *copper + 4);
+                        }
                         assert(deuteros_action_button_detail::read(memory, 0x12842, 2) == 9);
                         assert(deuteros_action_button_detail::read(memory, 0x1284a, 4) == 0);
                         assert(memory.read_linear_range(0x20000, 0x4200)

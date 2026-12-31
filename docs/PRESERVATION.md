@@ -24211,3 +24211,21 @@ The English Millennium Research secondary selection clears the second
 slot at $a06c for an empty selection and returns through $7fd0.
 Nonempty selections also return through the source status calculation
 at $7fcd before the panel redraw. The focused tests cover both paths.
+
+The Amiga startup now stages sound at $2177c, follows the two owned
+$22bea consumers and records the View pointer chains at $2197a/$2197e.
+The source windows ADF $6f8e/0x4a and $83ea/0x438 have SHA-256
+`e37dbad96c837438ad7fe848f9bfed50218cbcaf7794d5e5c44622d1ca180141`
+and `ac71cc9f850f2b1165a42d7583d22c8ef7091fbc960f5610537311ee732b3dc7`.
+The next boundary is $217d8. Register and audio intents do not establish
+chipset output.
+
+The Millennium Research panel preserves its saved $d3d5 return even
+when the next dispatch index changes. The $7fcd, $8142 and $76e9
+source windows are checked. Cursor hide also accepts owned keyboard
+input without a mouse.
+
+The Atari first-bay return at $21b50 exchanges the queue and bay
+words while preserving the team assignment at $117c8. The source
+verification in `tools/verify_deuteros_atari_teams_grid.py` checks
+this value at the $2186c boundary.

@@ -517,6 +517,19 @@ int main(int argc,char** argv) {
                     assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(ui));
                     assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(ui,true));
                     assert(eon::AtariStartupSidebarModalProjection::open_training(ui));
+                    {
+                        auto switch_panel=ui;
+                        assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(switch_panel,false));
+                        assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(switch_panel,true));
+                        assert(eon::AtariStartupCursorProjection::project_move(switch_panel,20,160));
+                        assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(switch_panel));
+                        const auto teams_action=switch_panel.read(0x1a3f6,4);
+                        assert(teams_action && longword(*teams_action)==18);
+                        assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(switch_panel,true));
+                        assert(eon::AtariStartupSidebarModalProjection::open_teams(switch_panel));
+                        const auto teams_panel=switch_panel.read(0x1aea6,2);
+                        assert(teams_panel && (*teams_panel)[1]==6);
+                    }
                     std::vector<std::uint8_t> panel_pixels;
                     for (unsigned y=16;y<91;++y) {
                         const auto row=ui.read(0x71100+y*160+24,136);
@@ -757,6 +770,11 @@ int main(int argc,char** argv) {
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(teams));
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(teams,true));
                 assert(eon::AtariStartupSidebarModalProjection::open_teams(teams));
+                for (const unsigned status:{4U,5U}) {
+                    const auto returned=eon::AtariStartupSidebarModalProjection::project_first_bay_return(
+                        {0,1,3,0x41,static_cast<std::uint8_t>(status),0});
+                    assert(returned && returned->queue==1 && returned->bay==0 && returned->assignment==3);
+                }
                 auto probe=teams;
                 assert(eon::AtariStartupCursorProjection::project_move(probe,0,120));
                 assert(teams.read(0x1a416,4) && longword(*teams.read(0x1a416,4))==0x197f6);

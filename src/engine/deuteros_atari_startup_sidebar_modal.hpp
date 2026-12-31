@@ -153,7 +153,8 @@ public:
     [[nodiscard]] static std::optional<FirstBayReturn> project_first_bay_return(FirstBayReturn s) {
         if (s.queue!=0 || s.bay!=1 || s.assignment!=3 || s.team_flags!=0x41
             || (s.status!=5 && s.status!=4) || s.closing!=0) return std::nullopt;
-        s.queue=1; s.bay=0; s.assignment=1;
+        // $21b50 exchanges the two words. The team record is unchanged.
+        s.queue=1; s.bay=0;
         return s;
     }
 
@@ -175,13 +176,15 @@ public:
             || !source_hash(next,0x2833e,0x5c,"5db98b2792654c05037547798c5dbb717490beda4b35aa27db092652aa2be937")
             || !source_hash(next,0x194ec,4,"358da9fbe199c24af31fa71c232f2392a07bf76368de5132e86361a2f8c78882")
             || !source_hash(next,0x197f6,0x1a,"bfbdaf96e19e0c9e0fa936ffec431f6311392b62190d8a2d6b4a62456d49b353")
-            || next.long_at(0x194ec)!=0x21a3e) return false;
+            || next.long_at(0x194ec)!=0x21a3e
+            || (!next.read(0x14374,2) && !source_hash(next,0x14374,2,
+                "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7"))
+            || next.word(0x14374)==1) return false;
         const auto result=project_first_bay_return({next.word(0x11dc6),next.word(0x11e0a),
             next.word(0x117c8),next.bytes_[0x117c2],next.bytes_[0x117c5],next.bytes_[0x11d48]});
         if (!result) return false;
         next.word_at(0x11e0a,result->bay);
         next.word_at(0x11dc6,result->queue);
-        next.word_at(0x117c8,result->assignment);
         ram=std::move(next);
         return true;
     }

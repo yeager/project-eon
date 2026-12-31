@@ -1,6 +1,7 @@
 #include "engine/millennium_dos_secondary_assignment.hpp"
 #include "engine/millennium_dos_secondary_assignment_route.hpp"
 #include "engine/millennium_dos_secondary_assignment_return.hpp"
+#include "engine/millennium_dos_research_panel.hpp"
 
 #include <cassert>
 
@@ -18,7 +19,7 @@ void test_millennium_dos_secondary_assignment(std::span<const std::uint8_t> game
         put(at, static_cast<std::uint8_t>(value)); put(at + 1U, static_cast<std::uint8_t>(value >> 8U));
     };
     for (const auto& [start, count] : {std::pair{0x9ff1U, 0x93U}, {0x9750U, 8U},
-             {0x7fcdU, 12U}, {0x863cU, 0x78U}})
+             {0x7fb0U, 0x6fU}, {0x863cU, 0x78U}, {0x7c20U, 0x0cU}, {0x300fU, 0x38U}})
         for (unsigned i = 0; i < count; ++i) put(start + i, game[start - 0x100U + i]);
     put(0xda1e, 0); put(0xda13, 6); word(0xda20, 0x12cc);
     word(0x9726, 1); word(0x972c, row); word(0x972a, row); word(0x972e, 38);
@@ -58,6 +59,32 @@ void test_millennium_dos_secondary_assignment(std::span<const std::uint8_t> game
     assert(stored_memory.apply(status.effects).accepted);
     assert(stored_memory.read_dos_owned_byte(cs, 0x12de) == 10);
     assert(stored_memory.read_dos_owned_byte(cs, 0x12e0) == 7);
+    {
+        // A selected completed-list row reaches the same status service as
+        // a newly assigned row. The cursor return must calculate before the
+        // outline request; the graphics service has not yet been called.
+        auto selected_memory = stored_memory;
+        auto selected = panel.checkpoint;
+        selected.ax = 0;
+        setup = {"test-secondary-selected-status-source", true, {}};
+        put(0x12e5, 0); word(0x7bfc, 10);
+        assert(selected_memory.apply(setup).accepted);
+        const auto calculated = advance_millennium_dos_secondary_assignment_status(
+            game, selected, selected_memory, 0xbd7);
+        assert(calculated.accepted && calculated.checkpoint.next_instruction == 0x7fd9
+            && calculated.checkpoint.next_target == 0x4c89 && calculated.checkpoint.ax == 7);
+        assert(!calculated.checkpoint.secondary_assignment_return_active);
+        assert(selected_memory.apply(calculated.effects).accepted);
+        MillenniumDosResearchPanelCall previous;
+        previous.accepted = true; previous.target = 0x4c89;
+        previous.argument = 7; previous.return_instruction = 0x7fd9;
+        const auto redraw = advance_millennium_dos_research_panel(
+            game, selected_memory, cs, previous, 0x4c89, 0x7fd9);
+        assert(redraw.accepted && redraw.target == 0x06a6 && redraw.argument == 0x1615
+            && redraw.return_instruction == 0x7fea && redraw.count == 14);
+        selected.next_target = 0;
+        assert(!advance_millennium_dos_secondary_assignment_status(game, selected, selected_memory, 0xbd7).accepted);
+    }
     {
         auto indexed = stored_memory;
         setup = {"test-secondary-assignment-indexed-energy", true, {}};

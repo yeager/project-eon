@@ -225,6 +225,24 @@ void test_millennium_dos_research_panel_host(std::span<const std::uint8_t> game,
     assert(!finish_millennium_dos_research_panel_cursor_hide(
         game, detached_cursor, memory, vga, MillenniumDosMouseState{112, 56, 0}).accepted);
     {
+        auto keyboard_memory = memory;
+        setup = {"test-research-keyboard-panel-return", true, {}};
+        byte(cs, 0x07f9, 1); byte(cs, 0x75a9, 0); byte(cs, 0xda1e, 6);
+        assert(keyboard_memory.apply(setup).accepted);
+        const auto hidden = finish_millennium_dos_research_panel_cursor_hide(
+            game, host, keyboard_memory, vga, std::nullopt);
+        assert(hidden.accepted && hidden.memory && hidden.checkpoint.next_instruction == 0x7fd9);
+        auto returned = host;
+        returned.next_instruction = 0x76ef; returned.next_target = 0;
+        const auto dispatched = return_millennium_dos_status_action(game, returned, keyboard_memory);
+        assert(dispatched.accepted && dispatched.checkpoint.next_instruction == 0xd3d8
+            && !dispatched.checkpoint.map_research_panel && !dispatched.checkpoint.map_navigation);
+        setup = {"test-research-panel-return-active", true, {}};
+        byte(cs, 0x75a9, 0x40);
+        assert(keyboard_memory.apply(setup).accepted);
+        assert(!return_millennium_dos_status_action(game, returned, keyboard_memory).accepted);
+    }
+    {
         auto returned_memory = memory;
         setup = {"test-research-map-return-stale-pointer", true, {}};
         byte(cs, 0x75a9, 0); word(cs, 0x75aa, 0x9d19);

@@ -79,7 +79,10 @@ struct MillenniumDosResearchPanelCursorReturn {
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
         || !prior.map_navigation || !prior.map_research_panel || prior.next_instruction != 0x7fd0
         || prior.next_target != 0xbd7 || (prior.status_video_segment && prior.status_video_segment != 0xa000)) return out;
-    if (!mouse) { out.error = "Research panel cursor hide lacks owned mouse state"; return out; }
+    const auto keyboard = initial.read_dos_owned_byte(prior.game_segment, 0x07f9);
+    if (!keyboard || *keyboard > 1 || (!*keyboard && (!mouse || mouse->buttons > 3))) {
+        out.error = "Research panel cursor hide lacks owned input state"; return out;
+    }
     if (initial.read_dos_owned_byte(prior.game_segment, 0x0107) != 0
         || initial.read_dos_owned_byte(prior.game_segment, 0x0108) != 0xa0) {
         out.error = "Research panel cursor hide lacks owned A000 aperture"; return out;
