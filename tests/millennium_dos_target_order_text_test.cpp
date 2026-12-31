@@ -241,6 +241,26 @@ int main(int argc, char** argv) {
             {2, {NativeRuntimeAddressSpace::dos_segmented, cs, 0x07f9}, MemoryTransferElementWidth::byte,
                 NativeRuntimeByteOrder::little_endian, 0}}};
         assert(wait_memory.apply(mouse_state).accepted);
+        auto keyboard_memory = wait_memory;
+        NativeRuntimeEffectBatch keys{"target-order-keyboard-state", true, {}};
+        const auto key_byte = [&](unsigned at, unsigned value) {
+            keys.effects.push_back({keys.effects.size()+1,
+                {NativeRuntimeAddressSpace::dos_segmented,cs,at}, MemoryTransferElementWidth::byte,
+                NativeRuntimeByteOrder::little_endian,value});
+        };
+        for (const auto& [at,value] : {std::pair{0x7f9U,1U},{0x9f0U,0U},{0x9f1U,0U},
+                 {0x7deU,0x40U},{0x7dfU,1U},{0x7e0U,0x96U},{0x7e1U,0U},
+                 {0x41aaU,0U},{0x2f23U,0U}})
+            key_byte(at,value);
+        for (unsigned i=0;i<13;++i) {
+            key_byte(0x2f31U+i,i==0 ? 1 : 0);
+            key_byte(0x7ecU+i,i==0 ? 8 : 0);
+        }
+        assert(keyboard_memory.apply(keys).accepted);
+        const auto keyboard_position=advance_millennium_dos_target_order_cursor_position(
+            *game,show.checkpoint,keyboard_memory,{});
+        assert(keyboard_position.accepted && keyboard_position.checkpoint.cx==0xa0
+            && keyboard_position.checkpoint.dx==0x96 && keyboard_memory.apply(keyboard_position.effects).accepted);
         const auto position = advance_millennium_dos_target_order_cursor_position(
             *game, show.checkpoint, wait_memory, MillenniumDosMouseState{321, 150, 0});
         if (!position.accepted) throw std::runtime_error(position.error);
@@ -279,6 +299,16 @@ int main(int argc, char** argv) {
                 const auto drawn = advance_millennium_dos_target_order_cursor_mcga(
                     *game, destination.checkpoint, mode_memory, vga);
                 if (!drawn.accepted) throw std::runtime_error(drawn.error);
+                auto key_draw_memory=mode_memory;
+                NativeRuntimeEffectBatch key_mode{"target-order-key-draw",true,{{1,
+                    {NativeRuntimeAddressSpace::dos_segmented,cs,0x7f9},MemoryTransferElementWidth::byte,
+                    NativeRuntimeByteOrder::little_endian,1}}};
+                assert(key_draw_memory.apply(key_mode).accepted);
+                const auto key_draw=advance_millennium_dos_target_order_cursor_mcga(
+                    *game,destination.checkpoint,key_draw_memory,vga);
+                assert(key_draw.accepted && key_draw_memory.apply(key_draw.effects).accepted);
+                assert(finish_millennium_dos_target_order_cursor_mcga(
+                    *game,key_draw.checkpoint,key_draw_memory).accepted);
                 assert(drawn.checkpoint.next_instruction == 0xc86 && mode_memory.apply(drawn.effects).accepted);
                 const auto returned_cursor = finish_millennium_dos_target_order_cursor_mcga(
                     *game, drawn.checkpoint, mode_memory);

@@ -23993,7 +23993,32 @@ of $12ffc to $12a34 and copies $12ff8 to $12822 before stopping
 at FindTask ($128be). The dispatcher gate is the 28-byte SHA-256
 `0d987c03f02053576c609c61d047314734a51df9177ca4839d63d358197afeef`.
 The FindTask return remains a separate service boundary.
+The Eon FindTask(NULL) policy supplies a virtual task token $1100.
+After $128be, the helper writes the port name, priority, type, flags
+and task at $12866..$12871. The $128ea AddPort policy checks these
+fields before the caller stores $12826 at $12822 and $1285e at $12834.
+The next boundary is OpenDevice at $12910. The helper is hash-gated
+over $128b4, 54 bytes, SHA-256
+`d43a29fe6eb075f7d808d7c95c1f9a1991f93dde24a11961fda18248c5953615`.
 The bootstrap handoff remains separate.
+The successful OpenDevice caller path now stops at $12a6a. The ADF
+windows $3110/12 and $311c/22 have SHA-256
+`09a16227e493b94819a140a9024a08380eb2fbc62a505b9bea2f90550b26ea21`
+and `69d3f719ef4c2c12d228d02c0e3a35ef013d6aa594276b1baba94721b694615f`.
+The device and unit tokens are Eon-owned virtual bindings. Failure
+returns and the following dispatcher remain separate boundaries.
+The dispatcher at $12a6a compares the low word of the live display
+cell. Its ADF $2e6a/20 window has SHA-256
+`bedb8bc8fe1f8e906c074b54fa78bcf9fb5ecfba6a8708099258ea392f30e2b5`.
+The configured branch prepares the request at $12932, with ADF
+$2d32/54 SHA-256
+`8e5d99959ad6c75d2bcb9d154d5cc3136b39d4809c726a15f3e3d88bfdc9fae7`.
+The local RTS at $12954 returns to $12a82. The caller stores $8005
+and clears the command flag before $12a92. The ADF $2d50/6 and
+$2e82/16 windows have SHA-256
+`6aa93178b1b30cc5dde7f04587e82d281d93766a2ff7179617121abecf22456d`
+and `921c3c53477e9c58a9f8686da4f31668719ba46e0f745bcf883343de0902200e`.
+The following service result remains unobserved.
 
 For English Millennium 2200AD.EXE
 (`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`),
@@ -24049,3 +24074,17 @@ and direction branches before admitting $76dc and the $b886/$b88a
 callback. The symbolic return frame and cursor hide remain required.
 The target-hover test exercises a controlled keyboard fire at the
 owned cursor; other map actions retain their individual guards.
+
+After target confirmation, $b274 shows the cursor and $0c0a calls
+$09fa. The keyboard path now uses the owned repeat counter $09f0,
+direction masks $07ec and keys $2f31 to update the bounded pointer
+$07de/$07e0. The $0c0d shift stores the displayed coordinates at
+$07da/$07dc before $0c17. The source hash and instruction ranges
+are checked by the cursor-position helper. A controlled test covers
+keyboard movement without a host mouse. Full keyboard target-order
+completion remains unverified.
+The MCGA cursor drawing helper also admits the keyboard flag at $07f9
+while retaining its source and owned-background checks.
+The map path at $76ec samples $09fa before rendering and returns
+through $76ef to the existing $d3d8 dispatch. The owned $0bdf..$0c0d
+cursor preparation and $09fa..$0ae2 poll are checked on this path.

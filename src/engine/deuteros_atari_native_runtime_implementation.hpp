@@ -89,6 +89,8 @@ struct DeuterosAtariNativeRuntime::State {
     std::deque<unsigned> startup_pending_keys;
     std::optional<std::pair<std::uint16_t,std::uint16_t>> startup_mouse_position;
     std::optional<bool> startup_mouse_left;
+    // Preserve SDL edges across the modal's separate release and press polls.
+    std::deque<bool> startup_modal_buttons;
     std::pair<bool,bool> startup_status_buttons{true,false};
     bool startup_production_wait=false;
     bool startup_training_click_down=false;
@@ -923,7 +925,6 @@ bool DeuterosAtariNativeRuntime::advance() {
             snapshot_->menu_text=std::move(tokens);
             ++snapshot_->presentation_revision;
             snapshot_->stop_before_address=0x16e78;
-            state_->startup_status_buttons={true,false};
             state_->reload_ram=std::move(next);
             return true;
         }
@@ -1032,8 +1033,8 @@ bool DeuterosAtariNativeRuntime::advance() {
                 const auto [x,y]=*state_->startup_mouse_position;
                 if (!AtariStartupSidebarModalProjection::position(next,x,y)) return false;
             }
-            if (state_->startup_mouse_left) {
-                const bool left=*state_->startup_mouse_left;
+            if (!state_->startup_modal_buttons.empty()) {
+                const bool left=state_->startup_modal_buttons.front();
                 if (!AtariStartupMapToCursorProjection::project_foreground_left_state(next,left))
                     return false;
                 if (snapshot_->stop_before_address==0x1c10c && !left) {
@@ -1043,7 +1044,11 @@ bool DeuterosAtariNativeRuntime::advance() {
                     if (!AtariStartupSidebarModalProjection::next_press(next)) return false;
                     // The next selection routine begins at $1c12a.
                     snapshot_->stop_before_address=0x1c12a;
+                    state_->startup_status_buttons={state_->startup_modal_buttons.back(),false};
                 }
+                state_->startup_modal_buttons.pop_front();
+                if (snapshot_->stop_before_address==0x1c12a)
+                    state_->startup_modal_buttons.clear();
             }
             state_->startup_mouse_left.reset();
             state_->startup_mouse_position.reset();
@@ -1524,6 +1529,11 @@ bool DeuterosAtariNativeRuntime::advance() {
 bool DeuterosAtariNativeRuntime::observe_mouse_buttons(const bool left, const bool right) {
     if (!snapshot_) return false;
     if (snapshot_->menu_phase == DeuterosAtariMenuPhase::source_boundary) {
+        if (state_ && (snapshot_->stop_before_address==0x1c12a
+            || snapshot_->stop_before_address==0x18342 || snapshot_->stop_before_address==0x1a4f8)) {
+            state_->startup_status_buttons={left,right};
+            return true;
+        }
         if (state_ && state_->startup_production_wait) {
             state_->startup_status_buttons={left,right};
             return true;
@@ -1536,6 +1546,15 @@ bool DeuterosAtariNativeRuntime::observe_mouse_buttons(const bool left, const bo
             && snapshot_->stop_before_address!=0x17236
             && snapshot_->stop_before_address!=0x1c10c
             && snapshot_->stop_before_address!=0x1c110)) return false;
+        if (snapshot_->stop_before_address==0x1c10c || snapshot_->stop_before_address==0x1c110) {
+            const bool previous=state_->startup_modal_buttons.empty()
+                ? snapshot_->stop_before_address==0x1c10c
+                : state_->startup_modal_buttons.back();
+            if (left==previous) return true;
+            if (state_->startup_modal_buttons.size()>=32) return false;
+            state_->startup_modal_buttons.push_back(left);
+            return true;
+        }
         state_->startup_mouse_left=left;
         return true;
     }

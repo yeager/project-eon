@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/deuteros_amiga_post_timer_bootstrap_userstate_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_bootstrap_request_return_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -61,6 +61,44 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
                 && user.stop_before_address == 0x128be);
             assert(deuteros_action_button_detail::read(memory, 0x12a34, 2) == 4);
             assert(deuteros_action_button_detail::read(memory, 0x12822, 4) == 0x205e4);
+            const auto task = advance_deuteros_post_timer_bootstrap_find_task(result, user, memory);
+            assert(task.accepted && task.task == 0x1100 && task.port == 0x1285e
+                && task.stop_before_address == 0x128ea);
+            auto detached_task = task; detached_task.generation = 2;
+            assert(!advance_deuteros_post_timer_bootstrap_add_port(result, detached_task, memory).accepted);
+            const auto port = advance_deuteros_post_timer_bootstrap_add_port(result, task, memory);
+            assert(port.accepted && port.stop_before_address == 0x12910 && port.request == 0x12826);
+            assert(deuteros_action_button_detail::read(memory, 0x12822, 4) == 0x12826);
+            assert(deuteros_action_button_detail::read(memory, 0x12834, 4) == 0x1285e);
+            auto detached_port = port; detached_port.generation = 2;
+            assert(!advance_deuteros_post_timer_bootstrap_open_device(result, detached_port, memory).accepted);
+            const auto opened = advance_deuteros_post_timer_bootstrap_open_device(result, port, memory);
+            assert(opened.accepted && opened.stop_before_address == 0x12a6a);
+            assert(deuteros_action_button_detail::read(memory, 0x1283a, 4) == opened.device);
+            assert(deuteros_action_button_detail::read(memory, 0x12856, 4) == 0xffffffffU);
+            for (const unsigned display : {0x70000U, 0x8ab00U, 0x1234ab00U}) {
+                write(0x12ff4, display);
+                const auto dispatch = advance_deuteros_post_timer_bootstrap_dispatch(result, opened, memory);
+                const bool configured = (display & 0xffffU) == 0xab00;
+                assert(dispatch.accepted && dispatch.d0 == display
+                    && dispatch.call == (configured ? 0x12a7eU : 0x12a76U)
+                    && dispatch.target == (configured ? 0x12932U : 0x13000U));
+                const auto request = prepare_deuteros_post_timer_bootstrap_request(result, dispatch, memory);
+                assert(request.accepted == configured);
+                if (configured) {
+                    assert(request.stop_before_address == 0x12950);
+                    assert(deuteros_action_button_detail::read(memory, 0x1284a, 4) == 1);
+                    assert(deuteros_action_button_detail::read(memory, 0x12842, 2) == 9);
+                    assert(deuteros_action_button_detail::read(memory, 0x12844, 1) == 0);
+                    auto stale = request; stale.generation = 2;
+                    assert(!resume_deuteros_post_timer_bootstrap_request(result, stale, memory).accepted);
+                    const auto returned = resume_deuteros_post_timer_bootstrap_request(result, request, memory);
+                    assert(returned.accepted && returned.stop_before_address == 0x12a92 && returned.vector == -0x1c8);
+                    assert(deuteros_action_button_detail::read(memory, 0x12842, 2) == 0x8005);
+                }
+            }
+            auto detached_opened = opened; detached_opened.generation = 2;
+            assert(!advance_deuteros_post_timer_bootstrap_dispatch(result, detached_opened, memory).accepted);
             auto detached = result; detached.generation = 0;
             assert(!begin_deuteros_post_timer_bootstrap_reset(detached, memory));
             write(4, 0);

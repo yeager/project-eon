@@ -13,6 +13,11 @@
 #include "engine/deuteros_amiga_post_timer_bootstrap_reset_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_bootstrap_superstate_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_bootstrap_userstate_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_bootstrap_add_port_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_bootstrap_open_device_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_bootstrap_dispatch_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_bootstrap_request_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_bootstrap_request_return_eon.hpp"
 
 namespace eon {
 
@@ -291,7 +296,33 @@ namespace eon {
                                                                                                                         timer.stop_before_address = super.stop_before_address;
                                                                                                                         const auto user = advance_deuteros_post_timer_bootstrap_userstate(
                                                                                                                             handoff, super, memory);
-                                                                                                                        if (user.accepted) timer.stop_before_address = user.stop_before_address;
+                                                                                                                        if (user.accepted) {
+                                                                                                                            timer.stop_before_address = user.stop_before_address;
+                                                                                                                            const auto task = advance_deuteros_post_timer_bootstrap_find_task(handoff, user, memory);
+                                                                                                                            if (task.accepted) {
+                                                                                                                                timer.stop_before_address = task.stop_before_address;
+                                                                                                                                const auto port = advance_deuteros_post_timer_bootstrap_add_port(handoff, task, memory);
+                                                                                                                                if (port.accepted) {
+                                                                                                                                    timer.stop_before_address = port.stop_before_address;
+                                                                                                                                    const auto opened = advance_deuteros_post_timer_bootstrap_open_device(handoff, port, memory);
+                                                                                                                                    if (opened.accepted) {
+                                                                                                                                        timer.stop_before_address = opened.stop_before_address;
+                                                                                                                                        const auto dispatch = advance_deuteros_post_timer_bootstrap_dispatch(handoff, opened, memory);
+                                                                                                                                        if (dispatch.accepted) {
+                                                                                                                                            timer.stop_before_address = dispatch.call;
+                                                                                                                                            if (dispatch.target == 0x12932) {
+                                                                                                                                                const auto request = prepare_deuteros_post_timer_bootstrap_request(handoff, dispatch, memory);
+                                                                                                                                                if (request.accepted) {
+                                                                                                                                                    timer.stop_before_address = request.stop_before_address;
+                                                                                                                                                    const auto returned = resume_deuteros_post_timer_bootstrap_request(handoff, request, memory);
+                                                                                                                                                    if (returned.accepted) timer.stop_before_address = returned.stop_before_address;
+                                                                                                                                                }
+                                                                                                                                            }
+                                                                                                                                        }
+                                                                                                                                    }
+                                                                                                                                }
+                                                                                                                            }
+                                                                                                                        }
                                                                                                                     }
                                                                                                                 }
                                                                                                             }

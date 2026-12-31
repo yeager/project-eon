@@ -26,7 +26,8 @@ struct MillenniumDosF4KeyboardPoll {
     const bool colony_wait = !cursor_draw && !cursor_poll && prior.cx == 0x71ca
         && prior.map_navigation && prior.next_instruction == 0x71d9 && prior.next_target == 0x09fa;
     const bool caller = colony_wait || (cursor_draw
-        ? prior.next_instruction == 0x0ecd && prior.next_target == 0x0124
+        ? (prior.next_instruction == 0x0ecd && prior.next_target == 0x0124)
+            || (prior.next_instruction == 0x76ec && prior.next_target == 0x0bdf && prior.map_navigation)
         : cursor_poll
         ? prior.next_instruction == 0xd3d2 && prior.next_target == 0x0ebb
         : prior.next_instruction == 0x760f && prior.next_target == 0xba77
@@ -43,8 +44,9 @@ struct MillenniumDosF4KeyboardPoll {
         if (!lo || !hi) return std::nullopt;
         return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
     };
-    for (const auto& [start, count] : {std::pair{colony_wait ? 0x71d6U : cursor_draw ? 0x0ecdU : cursor_poll ? 0x0ebbU : 0xba77U,
-                colony_wait ? 3U : cursor_draw ? 0x0dU : cursor_poll ? 0x1fU : 0x0eU},
+    const bool map_draw = cursor_draw && prior.next_instruction == 0x76ec;
+    for (const auto& [start, count] : {std::pair{colony_wait ? 0x71d6U : map_draw ? 0x76ecU : cursor_draw ? 0x0ecdU : cursor_poll ? 0x0ebbU : 0xba77U,
+                colony_wait ? 3U : map_draw ? 7U : cursor_draw ? 0x0dU : cursor_poll ? 0x1fU : 0x0eU},
              {0x09faU, 0x51U}, {0x0a4bU, 0x98U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return out;
@@ -147,9 +149,11 @@ struct MillenniumDosF4KeyboardPoll {
     const NativeRuntimeMemory& memory) {
     auto out = poll_millennium_dos_keyboard(game, prior, memory, false, true);
     if (!out.accepted) return out;
-    for (unsigned i = 0; i < 0x0dU; ++i) {
-        if (memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(0x0c0aU + i))
-            != game[0x0b0aU + i]) {
+    const unsigned start = prior.next_instruction == 0x76ec ? 0x0bdfU : 0x0c0aU;
+    const unsigned count = start == 0x0bdf ? 0x2eU : 0x0dU;
+    for (unsigned i = 0; i < count; ++i) {
+        if (memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(start + i))
+            != game[start - 0x100U + i]) {
             out.accepted = false;
             out.error = "Keyboard cursor draw requires the owned $0c0a source";
             out.effects = {};

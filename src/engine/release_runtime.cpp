@@ -24104,7 +24104,8 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             auto vga = *millennium_dos_virtual_vga_eon_compatibility_;
                             auto memory = *native_runtime_memory_;
                             const auto& sequence = *process->post_gx_sequence;
-                            if (sequence.next_instruction == 0x0ecd
+                            if ((sequence.next_instruction == 0x0ecd || sequence.next_instruction == 0x76ec)
+                                && sequence.next_target == (sequence.next_instruction == 0x0ecd ? 0x0124 : 0x0bdf)
                                 && memory.read_dos_owned_byte(sequence.game_segment, 0x07f9) == 1) {
                                 const auto poll = prepare_millennium_dos_keyboard_cursor_draw_poll(*game, sequence, memory);
                                 if (!poll.accepted) { result.error = poll.error; return result; }

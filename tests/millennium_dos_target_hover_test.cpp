@@ -2,6 +2,7 @@
 #include "engine/millennium_dos_virtual_vga_eon_compatibility.hpp"
 #include "engine/millennium_dos_target_dispatch.hpp"
 #include "engine/millennium_dos_map_target_stack.hpp"
+#include "engine/millennium_dos_f4_keyboard_poll.hpp"
 #include "data/zip_archive.hpp"
 #include <cassert>
 #include <filesystem>
@@ -137,6 +138,22 @@ int main(int argc, char** argv) {
     auto key_stack = MillenniumDosMapTargetStack::begin(*game, caller, key_memory);
     assert(key_stack && key_stack->dispatch_target(*game, key_memory, vga, {}));
     assert(key_stack->checkpoint().next_instruction == 0xb88e);
+    auto show_memory=key_memory;
+    NativeRuntimeEffectBatch show_keys{"map-show-keyboard",true,{}};
+    const auto show_byte=[&](unsigned at,std::uint8_t value) {
+        show_keys.effects.push_back({show_keys.effects.size()+1,
+            {NativeRuntimeAddressSpace::dos_segmented,cs,at},MemoryTransferElementWidth::byte,
+            NativeRuntimeByteOrder::little_endian,value});
+    };
+    for (unsigned i=0;i<0x2e;++i) show_byte(0xbdf+i,(*game)[0xadf+i]);
+    for (unsigned i=0;i<7;++i) show_byte(0x76ec+i,(*game)[0x75ec+i]);
+    show_byte(0x41aa,0);
+    for (unsigned i=0;i<13;++i) { show_byte(0x2f31+i,0); show_byte(0x7ec+i,0); }
+    assert(show_memory.apply(show_keys).accepted);
+    auto show_call=prior;
+    show_call.next_instruction=0x76ec; show_call.next_target=0xbdf;
+    const auto show_poll=prepare_millennium_dos_keyboard_cursor_draw_poll(*game,show_call,show_memory);
+    assert(show_poll.accepted && show_memory.apply(show_poll.effects).accepted);
     const auto map_sp = begin_millennium_dos_map_input_stack(*game, caller, frame_memory, 0x6000, 0x200);
     assert(map_sp && *map_sp == 0x1fe);
     const auto framed = dispatch_millennium_dos_target_map_frame(*game, transaction_prior, frame_memory,

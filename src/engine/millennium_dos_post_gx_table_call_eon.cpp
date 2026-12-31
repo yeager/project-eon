@@ -4385,6 +4385,7 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
         y = static_cast<unsigned>(*top) + (*bottom - *top) / 2U;
     }
     std::optional<std::uint16_t> repeat;
+    bool keyboard_sampled = false;
     if (*keyboard && !pointer_move) {
         repeat = word(0x09f0);
         if (!repeat) return result;
@@ -4394,6 +4395,7 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
             for (unsigned i = 0; i < 13; ++i) if (byte(0x2f31U + i) != 0) return result;
         }
         if (!*repeat) {
+            keyboard_sampled = true;
             const auto flags = byte(0x41aa), first = byte(0x2f23);
             if (!flags || !first) return result;
             repeat = (*flags & 3U) ? 0 : 4;
@@ -4405,7 +4407,7 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
             }
             if (directions & 1U) --y;
             if (directions & 2U) ++y;
-            if (directions & 4U) --x;
+            if ((directions & 4U) && x) --x;
             if (directions & 8U) ++x;
         } else {
             --*repeat;
@@ -4413,7 +4415,7 @@ MillenniumDosCursorResult draw_millennium_dos_status_cursor(
     }
     const auto xmin = word(0x07e2), xmax = word(0x07e4), ymin = word(0x07e6), ymax = word(0x07e8);
     if (!xmin || !xmax || !ymin || !ymax || *xmin > *xmax || *ymin > *ymax) return result;
-    if (!show || *keyboard) {
+    if (!show || !*keyboard || keyboard_sampled) {
         x = std::clamp(x, static_cast<unsigned>(*xmin), static_cast<unsigned>(*xmax));
         y = std::clamp(y, static_cast<unsigned>(*ymin), static_cast<unsigned>(*ymax));
     }

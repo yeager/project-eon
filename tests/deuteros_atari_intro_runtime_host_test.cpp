@@ -400,9 +400,11 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
             previous=update;
         }
         assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
-        assert(tick()->stop_before_address==0x1c110);
         assert(modal.observe_deuteros_atari_mouse_position(400,96));
         assert(modal.observe_deuteros_atari_mouse_buttons(true,false));
+        // Both SDL edges may arrive before the next 50 Hz source poll.
+        assert(tick()->stop_before_address==0x1c110);
+        assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
         assert(tick()->stop_before_address==0x1c12a);
         const auto confirmed=tick();
         assert(confirmed && confirmed->stop_before_address==0x18342
@@ -418,10 +420,7 @@ int test_deuteros_atari_intro_runtime_host(const std::filesystem::path& root) {
                 token,"sv",Translator::from_language("sv"));
             assert(localized.original_bytes_preserved && !localized.displayed_text.empty());
         }
-        assert(tick()->stop_before_address==0x16e78);
-        assert(modal.observe_deuteros_atari_mouse_buttons(false,true));
-        assert(tick()->stop_before_address==0x16e78);
-        assert(modal.observe_deuteros_atari_mouse_buttons(false,false));
+        // The second release also arrived before the source reached $16e78.
         assert(tick()->stop_before_address==0x17236);
         assert(tick()->stop_before_address==0x1722a);
         assert(modal.observe_deuteros_atari_mouse_position(320,96));

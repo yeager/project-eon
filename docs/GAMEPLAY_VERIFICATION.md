@@ -249,6 +249,11 @@ establish a complete campaign.
 
 ## Evidence and testing
 
+The Atari sidebar modal preserves ordered host button edges between its
+release and next-press polls. The live host test supplies both edges before
+one tick and verifies the two separate source boundaries. The bounded queue
+is an Eon input policy and does not change original media.
+
 For each transition, record the release hash, source offsets, caller path,
 known state before and after, and any unknown values. Test rejected input and
 re-entry as well as the successful path. Keep original media read-only and

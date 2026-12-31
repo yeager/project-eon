@@ -24,7 +24,8 @@ advance_millennium_dos_target_order_cursor_mcga(std::span<const std::uint8_t> ga
     const auto byte = [&](unsigned at) {
         return memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(at));
     };
-    if (byte(0xda05) != 1 || byte(0x7d8) != 1 || byte(0x7d9) != 1 || byte(0x7f9) != 0
+    const auto keyboard = byte(0x7f9);
+    if (!keyboard || *keyboard > 1 || byte(0xda05) != 1 || byte(0x7d8) != 1 || byte(0x7d9) != 1
         || byte(0x107) != 0 || byte(0x108) != 0xa0
         || static_cast<unsigned>(prior.ax) + 15U * 320U + 7U > 0xffffU) return out;
     for (unsigned i = 0; i < 0x6eU; ++i)
