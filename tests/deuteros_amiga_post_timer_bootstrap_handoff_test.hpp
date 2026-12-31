@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/deuteros_amiga_post_timer_main_graphics_setup_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_main_load_view_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -160,6 +161,36 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
                         assert(setup.accepted && setup.stop_before_address == 0x200b2 && setup.display_base == 0x8ab00);
                         assert(deuteros_action_button_detail::read(entry_memory, 0x20128, 4) == 0x8ab00);
                         assert(deuteros_action_button_detail::read(entry_memory, 0x20124, 4) == 0x70000);
+                        assert(!advance_deuteros_post_timer_main_load_view(
+                            opened_graphics, setup, graphics, entry_memory).accepted);
+                        NativeRuntimeEffectBatch view_fixture{"test-main-view-links", true, {}};
+                        const auto add_view = [&view_fixture](std::uint32_t address, W width, std::uint32_t value) {
+                            view_fixture.effects.push_back({view_fixture.effects.size() + 1U,
+                                {NativeRuntimeAddressSpace::linear, std::nullopt, address}, width,
+                                NativeRuntimeByteOrder::big_endian, value});
+                        };
+                        add_view(0x12e00, W::longword, 0x12e12);
+                        add_view(0x12e2a, W::word, 320);
+                        add_view(0x12e2c, W::word, 200);
+                        add_view(0x12e36, W::longword, 0x12e62);
+                        add_view(0x12e66, W::longword, 0x12e3a);
+                        add_view(0x12e3a, W::word, 40);
+                        add_view(0x12e3c, W::word, 200);
+                        add_view(0x12e3f, W::byte, 4);
+                        for (std::uint32_t i = 0; i < 4; ++i)
+                            add_view(0x12e42 + i * 4U, W::longword, 0x8ab00 + i * 8000U);
+                        assert(entry_memory.apply(view_fixture).accepted);
+                        auto stale_graphics = graphics;
+                        ++stale_graphics.generation;
+                        assert(!advance_deuteros_post_timer_main_load_view(
+                            opened_graphics, setup, stale_graphics, entry_memory).accepted);
+                        const auto loaded_view = advance_deuteros_post_timer_main_load_view(
+                            opened_graphics, setup, graphics, entry_memory);
+                        assert(loaded_view.accepted && loaded_view.stop_before_address == 0x2177c
+                            && loaded_view.view == 0x12e00 && !loaded_view.original_execution_observed);
+                        assert(deuteros_action_button_detail::read(entry_memory, 0x2012c, 2) == 0);
+                        assert(deuteros_action_button_detail::read(entry_memory, 0x20510, 4) == 0x8ab00);
+                        assert(deuteros_action_button_detail::read(entry_memory, 0x20c20, 4) == 0x8ab00);
                         assert(deuteros_action_button_detail::read(memory, 0x12842, 2) == 9);
                         assert(deuteros_action_button_detail::read(memory, 0x1284a, 4) == 0);
                         assert(memory.read_linear_range(0x20000, 0x4200)

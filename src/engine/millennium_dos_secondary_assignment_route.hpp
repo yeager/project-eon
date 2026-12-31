@@ -16,6 +16,45 @@ struct MillenniumDosSecondaryAssignmentRoute {
 
 [[nodiscard]] inline MillenniumDosSecondaryAssignmentRoute route_millennium_dos_secondary_assignment(
     std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& prior,
+    const NativeRuntimeMemory& memory);
+
+// $9ff8 jumps directly to $a06c when the selection ordinal is zero.
+// Clear the second slot exactly as $a075..$a07d before returning to the panel.
+[[nodiscard]] inline MillenniumDosPostGxSequenceResult
+clear_millennium_dos_secondary_assignment(std::span<const std::uint8_t> game,
+    const MillenniumDosPostGxSequenceCheckpoint& prior, const NativeRuntimeMemory& memory) {
+    MillenniumDosPostGxSequenceResult out;
+    out.error = "Secondary clear requires the owned empty selection";
+    const auto route = route_millennium_dos_secondary_assignment(game, prior, memory);
+    if (!route.accepted || route.next_instruction != 0xa06c) return out;
+    const auto byte = [&](unsigned at) {
+        return memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(at));
+    };
+    if (byte(0xda20) != 0xcc || byte(0xda21) != 0x12) return out;
+    for (unsigned at : {0x1300U, 0x1301U, 0x1302U, 0x1303U, 0x1306U, 0x1308U, 0x1309U})
+        if (!byte(at)) return out;
+    out.effects = {"millennium-secondary-clear-" + std::to_string(prior.generation)
+        + "-" + std::to_string(memory.revision()), true, {}};
+    for (const auto& [at, width] : {
+             std::pair{0x1300U, MemoryTransferElementWidth::word},
+             {0x1302U, MemoryTransferElementWidth::word},
+             {0x1306U, MemoryTransferElementWidth::byte},
+             {0x1308U, MemoryTransferElementWidth::word}})
+        out.effects.effects.push_back({out.effects.effects.size() + 1U,
+            {NativeRuntimeAddressSpace::dos_segmented, prior.game_segment, at}, width,
+            NativeRuntimeByteOrder::little_endian, 0});
+    out.checkpoint = prior;
+    out.checkpoint.secondary_list_active = false;
+    out.checkpoint.secondary_assignment_return_active = true;
+    out.checkpoint.map_research_panel = true;
+    out.checkpoint.ax = 0;
+    out.checkpoint.next_instruction = 0x7fd0;
+    out.checkpoint.next_target = 0x0bd7;
+    out.accepted = true; out.error.clear(); return out;
+}
+
+[[nodiscard]] inline MillenniumDosSecondaryAssignmentRoute route_millennium_dos_secondary_assignment(
+    std::span<const std::uint8_t> game, const MillenniumDosPostGxSequenceCheckpoint& prior,
     const NativeRuntimeMemory& memory) {
     MillenniumDosSecondaryAssignmentRoute out;
     out.error = "Secondary assignment caller differs";

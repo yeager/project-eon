@@ -770,6 +770,14 @@ int main(int argc,char** argv) {
                     const auto selected=teams.read(0x1a404,2), action=teams.read(0x1a3f6,4);
                     assert(selected && (*selected)[1]==row+1 && action && longword(*action)==129);
                 }
+                auto training_from_teams=teams;
+                assert(eon::AtariStartupSidebarModalProjection::move_teams_cursor(training_from_teams,0,144));
+                const auto training_action=training_from_teams.read(0x1a3f6,4);
+                assert(training_action && longword(*training_action)==15);
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(training_from_teams,true));
+                assert(eon::AtariStartupSidebarModalProjection::open_training(training_from_teams));
+                const auto training_panel=training_from_teams.read(0x1aea6,2);
+                assert(training_panel && (*training_panel)[1]==1);
                 for (const auto [y,action,index]:std::array<std::array<unsigned,3>,6>{{
                         {136,15,15},{143,15,15},{151,15,15},
                         {152,18,17},{160,18,17},{167,18,17}}}) {

@@ -72,21 +72,26 @@ public:
             bay_action=team ? 174U : 129U;
         }
         const bool production=x<33 && y>=88 && y<104;
+        const bool training=x<33 && y>=136 && y<152;
         const bool teams=x<33 && y>=152 && y<168;
         const auto inactive=AtariStartupMapToCursorProjection::inactive_right_sidebar(x,y);
-        if (x<82 && !production && !teams && !inactive) return false;
-        if (inactive && (!source_hash(next,0x1a680,0x76,"688593a4d4ff7514e7107c1ae4d82f670f13d0d76c9097a6ce77519131f04d4c")
+        if (x<82 && !production && !training && !teams && !inactive) return false;
+        if ((inactive || training) && (!source_hash(next,0x1a680,0x76,"688593a4d4ff7514e7107c1ae4d82f670f13d0d76c9097a6ce77519131f04d4c")
             || !source_hash(next,0x1a412,4,"f1c78ccc70a7fe1f35d77bc7c58186c3c04aec164b564c3c626b1f6f23b77581")
             || !source_hash(next,0x1967e,0x3c,"7293bb542eaaafc6214fc9756b91c177fc3bf712fb8f3688ecb97c570600ad3c")
             || !source_hash(next,0xb020,4,"e75407f9270a4a413b0f73b224e70c948491e62d809174047e697f5aa74c72fb")
             || !source_hash(next,0xb01e,2,"5e5c0068d905404b460383a94fd59017c4628df6432916ffcf3be3ada4be7f5d")
             || next.long_at(0x1a412)!=0x1967e || next.long_at(0x1967e)!=0xb020
-            || next.long_at(0xb020)!=0xb01e || (next.word(0xb01e)&(1U<<*inactive)))) return false;
+            || next.long_at(0xb020)!=0xb01e
+            || (inactive && (next.word(0xb01e)&(1U<<*inactive)))
+            || (training && (!(next.word(0xb01e)&64U)
+                || !source_hash(next,0x19662,0x1c,"4663b8959a0bc6828d5b907f2341f98cc779305068704d43a398ae0436af3562")
+                || next.word(0x1966e)!=10)))) return false;
         const unsigned action=bay ? bay_action
-            : production ? 13U : teams ? 18U : 0U;
-        next.word_at(0x1a404,bay ? bay_row+1U : production ? 0 : teams ? 8 : inactive ? *inactive : 0);
-        next.word_at(0x1a402,bay ? 54 : production ? 9 : teams ? 17 : 0);
-        next.word_at(0x2a498,bay ? 3 : (production || teams || inactive) ? 1 : 3);
+            : production ? 13U : training ? 15U : teams ? 18U : 0U;
+        next.word_at(0x1a404,bay ? bay_row+1U : training ? 6 : production ? 0 : teams ? 8 : inactive ? *inactive : 0);
+        next.word_at(0x1a402,bay ? 54 : production ? 9 : training ? 15 : teams ? 17 : 0);
+        next.word_at(0x2a498,bay ? 3 : (production || training || teams || inactive) ? 1 : 3);
         if (next.long_at(0x1a3f6)!=action) {
             constexpr const char* tables[]={"962294ca51a4cc1f51de1d20d2e930e7794d47e557cf6be95dc0f3c5795b7e11",
                 "d66c348107e517e70ad71df7800e8e2437acf536410a0829c6636a9ed9390555",
@@ -105,6 +110,11 @@ public:
                 "fb1dc3427b3fc665573d2db6a6ed9dc0b4e0590089188275fabfd0f554d6d46b",
                 "681f5680127f71cdd6e73c2975beccae09aa1fb2745e38dd755a3ce2946aec8b",
                 "dd4f708a48d0aeb3dcecd7576b1591c087326e75bd1db63216c9de11fb68dcd9"};
+            constexpr unsigned training_src[]={0x1487c,0x14893,0x14880};
+            constexpr const char* training_hash[]={
+                "ab200ba809c13e9e5ae4ea670ee24862780f4335c89e87b62d115e524c83d151",
+                "1d7f662a70696b73e9e9da38b9f203b4926aa609496370befda23841085cff46",
+                "9aecddc525a223f298c6316378f8e3fe2514211ec30c7b370d588a862dbe76bb"};
             constexpr const char* localized_hashes[2][4]={
                 {"4eb3f1a582e635fad4b9b4ffa210fa6ce7edb01cb78e23c2994497d92612746f",
                  "60539145873fb87a4039c3ee9337515e4d013e646bc9d511b6ce0642a0d3438d",
@@ -116,12 +126,13 @@ public:
                  "a3a0d2f9dc0e1fc8bf85e41f99d4b65d8c936147af160bb15e6f5eca403e7307"}};
             if (lang>2 || !source_hash(next,0x144cc,0x200,tables[lang])
                 || !source_hash(next,src[lang][4],0x80,empty_hashes[lang])
-                || (action && !source_hash(next,src[lang][which],0x80,
+                || (training && !source_hash(next,training_src[lang],0x80,training_hash[lang]))
+                || (action && !training && !source_hash(next,src[lang][which],0x80,
                     lang ? localized_hashes[lang-1][which] : english_hashes[which])))
                 return false;
             next.longword(0x1a3f6,action);
             if (action && !AtariStartupMapToCursorProjection::project_sidebar_sound_42(next)) return false;
-            for(unsigned index:{1U,action}) {
+            for(unsigned index:{1U,training ? 10U : action}) {
                 if (!index) continue;
                 const auto t=AtariStartupTextCommandProjection::string(next.bytes_,next.owned_,index,next.selection_);
                 if (!t) return false;

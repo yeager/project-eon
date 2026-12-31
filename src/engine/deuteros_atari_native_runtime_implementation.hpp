@@ -557,6 +557,7 @@ bool DeuterosAtariNativeRuntime::advance() {
                     const char* prefix=code==18 ? "deuteros.atari.sidebar.bay-"
                         : code==174 ? "deuteros.atari.teams.assign-"
                         : code==129 ? "deuteros.atari.teams.remove-crew-"
+                        : code==15 ? "deuteros.atari.sidebar.training-"
                         : code==13 ? "deuteros.atari.sidebar.production-" : "";
                     snapshot_->sidebar_text.reset();
                     if (*prefix) {
@@ -585,6 +586,14 @@ bool DeuterosAtariNativeRuntime::advance() {
                             state_->startup_production_wait=true;
                             state_->startup_status_buttons={true,false};
                             snapshot_->stop_before_address=0x1cdb4;
+                            snapshot_->sidebar_text.reset();
+                            changed=true;
+                        } else if ((*action)[3]==15) {
+                            if (!AtariStartupSidebarModalProjection::open_training(next)
+                                || !publish_teams_labels(false,false)) return false;
+                            state_->startup_teams_active=false;
+                            state_->startup_training_click_down=true;
+                            snapshot_->stop_before_address=0x1c10c;
                             snapshot_->sidebar_text.reset();
                             changed=true;
                         }

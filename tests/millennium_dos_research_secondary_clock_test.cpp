@@ -273,6 +273,13 @@ void test_millennium_dos_research_secondary_clock(std::span<const std::uint8_t> 
         assert(completed_memory.read_dos_owned_byte(cs, record + 6U) == 0);
         assert(completed_memory.read_dos_owned_byte(cs, 0x1302) == 0x1d);
         assert(completed_memory.read_dos_owned_byte(cs, 0x1306) == 0);
+        setup = {"test-research-completed-kind-one-progress", true, {}};
+        put(record + 6U, 37);
+        assert(completed_memory.apply(setup).accepted);
+        const auto progressing = select_millennium_dos_secondary_event(game, completed_memory, 1, cs, 0x4bf7, 0x9f1d);
+        assert(progressing.accepted && progressing.next_instruction == 0x7fcd);
+        assert(completed_memory.apply(progressing.effects).accepted);
+        assert(completed_memory.read_dos_owned_byte(cs, 0x1306) == 37);
     }
     assert(!select_millennium_dos_secondary_event(game, selection_memory, 1, cs, 0x4bf7, 0x9f1a).accepted);
     setup = {"test-research-secondary-detached-list-pointer", true, {}};

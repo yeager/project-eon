@@ -24193,4 +24193,21 @@ The Amiga main graphics setup follows the owned OpenLibrary result,
 increments the word at $20054 and copies the display cells to $20128
 and $20124. ADF $58b2/0x68 has SHA-256
 `81b92bed2394b3ce206631de28fcacc47bb4f4a9a685bdf380ed18b4f2d515c1`.
-The graphics service at $200b2 remains pending.
+The graphics service at $200b2 now admits the owned first View and
+graphics library token for the Eon LoadView policy. The local return
+clears $2012c and stops at $2013a, before the next caller stores.
+ADF $58b2/4 and $591a/0x20 have SHA-256
+`a236cca192ccea1bc90fd02660a5397e8b354cd2485f7afd1023f6bb5982fbfb`
+and `0e88c0c91ac12fb630246f78fd92edef90e8a525bbf3a5c1a04c8aef7067410f`.
+This policy does not establish chipset output or audio.
+
+Atari Teams can switch to Training through the enabled sidebar entry.
+The source mask at $b01e and the Training descriptor at $1966e
+are checked before dispatch. The localized $1487c, $14893 and $14880
+streams retain separate hashes. The native test exercises the switch
+for all three language selections.
+
+The English Millennium Research secondary selection clears the second
+slot at $a06c for an empty selection and returns through $7fd0.
+Nonempty selections also return through the source status calculation
+at $7fcd before the panel redraw. The focused tests cover both paths.

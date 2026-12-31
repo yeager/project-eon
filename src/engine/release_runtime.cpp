@@ -18285,6 +18285,17 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             const auto assignment = store_millennium_dos_secondary_assignment(
                                 *game, sequence, *native_runtime_memory_);
                             if (!assignment.accepted) {
+                                const auto cleared = clear_millennium_dos_secondary_assignment(
+                                    *game, sequence, *native_runtime_memory_);
+                                if (cleared.accepted) {
+                                    auto memory = *native_runtime_memory_;
+                                    const auto applied = memory.apply(cleared.effects);
+                                    if (!applied.accepted) { result.error = applied.error; return result; }
+                                    try { millennium_dos_native_process_->commit_eon_post_gx_sequence(cleared.checkpoint); }
+                                    catch (const std::exception& e) { result.error = e.what(); return result; }
+                                    *native_runtime_memory_ = std::move(memory);
+                                    result.boundary_reached = true; return result;
+                                }
                                 const auto warning = prepare_millennium_dos_secondary_assignment_warning(
                                     *game, sequence, *native_runtime_memory_);
                                 if (!warning.call.accepted || !process->startup_allocations_eon_checkpoint
@@ -18451,8 +18462,11 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 const auto applied = memory.apply(selection.effects);
                                 if (!applied.accepted) { result.error = applied.error; return result; }
                                 auto next = sequence;
-                                // $9fba jumps to $7fcd, which calls $0bd7.
+                                // $9fba enters the same $7fcd status body as a production
+                                // assignment. The body reads the selected slot at $1302.
                                 next.secondary_list_active = false; next.map_research_panel = true;
+                                next.secondary_assignment_return_active = true;
+                                next.ax = 0;
                                 next.next_instruction = 0x7fd0; next.next_target = 0x0bd7;
                                 try { millennium_dos_native_process_->commit_eon_post_gx_sequence(next); }
                                 catch (const std::exception& e) { result.error = e.what(); return result; }

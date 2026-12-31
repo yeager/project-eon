@@ -99,6 +99,19 @@ void test_millennium_dos_secondary_assignment(std::span<const std::uint8_t> game
     assert(memory.read_dos_owned_byte(cs, 0x2894) == 0x43);
     assert(memory.read_dos_owned_byte(cs, 0xdb02) == 1 && memory.read_dos_owned_byte(cs, 0xdb03) == 2);
     assert(memory.read_dos_owned_byte(cs, 0xdb00) == 8);
+    {
+        auto empty = memory;
+        setup = {"test-secondary-empty-selection", true, {}};
+        word(0x9726, 0); word(0x1300, 0xabcd); word(0x1302, 0x1234);
+        put(0x1306, 77); word(0x1308, 0x3456);
+        assert(empty.apply(setup).accepted);
+        const auto cleared = clear_millennium_dos_secondary_assignment(game, prior, empty);
+        assert(cleared.accepted && cleared.checkpoint.secondary_assignment_return_active
+            && cleared.checkpoint.next_instruction == 0x7fd0 && cleared.checkpoint.next_target == 0x0bd7);
+        assert(empty.apply(cleared.effects).accepted);
+        for (unsigned at : {0x1300U, 0x1301U, 0x1302U, 0x1303U, 0x1306U, 0x1308U, 0x1309U})
+            assert(empty.read_dos_owned_byte(cs, at) == 0);
+    }
     setup = {"test-secondary-assignment-busy", true, {}};
     word(row + 2U, 0x11); put(0xdae1, 1);
     word(0xda2e, 0x1234);
