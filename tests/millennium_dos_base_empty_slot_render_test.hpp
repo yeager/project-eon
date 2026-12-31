@@ -86,6 +86,16 @@ inline void test_millennium_dos_base_empty_slot_render(std::span<const std::uint
     assert(held.accepted && held.checkpoint.next_instruction == 0x85c9);
     const auto up = wait_millennium_dos_base_view_release(game, memory, held.checkpoint, MillenniumDosMouseState{1, 1, 0});
     assert(up.accepted && up.checkpoint.next_instruction == 0x85d1 && memory.apply(up.effects).accepted);
+    auto key_memory=memory;
+    setup={"base-slot-keyboard",true,{}};
+    byte(cs,0x07f9,1); byte(cs,0x2f23,1); byte(cs,0x2f36,0);
+    assert(key_memory.apply(setup).accepted);
+    const auto key_held=wait_millennium_dos_base_view_release(game,key_memory,release.checkpoint,{});
+    assert(key_held.accepted && key_held.checkpoint.next_instruction==0x85c9);
+    setup={"base-slot-keyboard-up",true,{}}; byte(cs,0x2f23,0);
+    assert(key_memory.apply(setup).accepted);
+    const auto key_up=wait_millennium_dos_base_view_release(game,key_memory,key_held.checkpoint,{});
+    assert(key_up.accepted && key_up.checkpoint.next_instruction==0x85d1);
     assert(!finish_millennium_dos_base_view_cursor(game, memory, up.checkpoint));
     // The cursor service is tested separately. Supply its owned visibility byte.
     setup = {"base-slot-cursor-fixture", true, {}}; byte(cs, 0x07d8, 1);

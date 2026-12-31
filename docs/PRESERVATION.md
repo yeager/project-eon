@@ -24145,3 +24145,22 @@ The English Millennium colony-to-map return now admits keyboard fire
 release at $76e9/$0b76. The $76e9..$76ef and $0b76..$0b9c
 windows are checked against the previously identified executable.
 The focused test covers both fire keys and the mouse branch.
+
+The Amiga main entry now projects the SuperState and UserState
+returns through the local call to $20068. ADF $6f4a/4, $6f4e/14,
+$6f58/4 and $6f5c/6 have SHA-256
+`469f5a88ca3072cc47cd8ccfc28e454755c0b950c97127b4837a445c2096df68`,
+`acfd85508057bd603a91e57e4938ed759d3b7d325177ea5fe8c84e6a65ed7b82`,
+`2e913965c8c957805e19c0537fe51d47cfa5af33f9e733cf35fddc5299f2b7b4`
+and `b973ddba4b2df85e0d49ba3b5cd0954c175add23771af8e63f0374a5d1c6bcf2`.
+The graphics-library operation at $20068 remains pending.
+
+The Millennium Base view now admits keyboard fire release at
+$85c9/$0b76 and returns through $85d1 to the map wait.
+The source windows $85c9/11 and $0b76/39 are checked against the
+identified English executable. The focused test covers keyboard release.
+
+Atari Teams hover can return to inactive sidebar rows using the
+source mask at $b01e. The empty text stream at $1480c has separate
+hashes for the three language overlays. The native test exercises
+the transition for each language.

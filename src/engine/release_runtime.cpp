@@ -17673,14 +17673,13 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 if (!resumed) { result.error = "Base cursor return is detached"; return result; }
                                 next = *resumed; next.status_video_segment = 0xa000;
                             } else if (sequence.next_instruction == 0x76e9) {
-                                const auto keyboard = memory.read_dos_owned_byte(sequence.game_segment, 0x07f9);
-                                if (sequence.next_target != 0x0b76 || keyboard != 0
-                                    || memory.read_dos_owned_byte(sequence.game_segment, 0x07d9) != 1
-                                    || !millennium_dos_mouse_state_ || millennium_dos_mouse_state_->buttons > 3
-                                    || millennium_dos_mouse_state_->buttons) {
-                                    result.boundary_reached = true; return result;
+                                const auto wait=advance_millennium_dos_map_loop_wait(
+                                    *game,sequence,memory,millennium_dos_mouse_state_);
+                                if (!wait.accepted) { result.error=wait.error; return result; }
+                                if (wait.checkpoint.next_instruction==sequence.next_instruction) {
+                                    result.boundary_reached=true; return result;
                                 }
-                                next.next_instruction = 0x76ec; next.next_target = 0x0bdf;
+                                next=wait.checkpoint;
                             } else {
                                 const auto step = sequence.next_instruction == 0x85a5
                                     ? advance_millennium_dos_base_empty_slot_loop(*game, memory, sequence)

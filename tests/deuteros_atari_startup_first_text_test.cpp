@@ -751,6 +751,20 @@ int main(int argc,char** argv) {
                     assert(action && (*action)[0]==0 && (*action)[1]==0 && (*action)[2]==0 && (*action)[3]==0);
                 }
                 assert(!eon::AtariStartupMapToCursorProjection::inactive_right_sidebar(0,96));
+                auto teams=wired;
+                assert(eon::AtariStartupCursorProjection::project_move(teams,0,160));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(teams,true));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(teams));
+                assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(teams,true));
+                assert(eon::AtariStartupSidebarModalProjection::open_teams(teams));
+                auto probe=teams;
+                assert(eon::AtariStartupCursorProjection::project_move(probe,0,120));
+                assert(teams.read(0x1a416,4) && longword(*teams.read(0x1a416,4))==0x197f6);
+                assert(teams.read(0x1aea6,2) && (*teams.read(0x1aea6,2))[1]==6);
+                assert(teams.read(0x11d2c,4) && longword(*teams.read(0x11d2c,4))==0x11e0a);
+                assert(eon::AtariStartupSidebarModalProjection::move_teams_cursor(teams,0,120));
+                const auto teams_hover=teams.read(0x1a404,2), teams_action=teams.read(0x1a3f6,4);
+                assert(teams_hover && (*teams_hover)[1]==4 && teams_action && longword(*teams_action)==0);
                 for (const auto [y,action,index]:std::array<std::array<unsigned,3>,6>{{
                         {136,15,15},{143,15,15},{151,15,15},
                         {152,18,17},{160,18,17},{167,18,17}}}) {

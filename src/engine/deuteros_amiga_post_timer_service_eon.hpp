@@ -23,6 +23,7 @@
 #include "engine/deuteros_amiga_post_timer_bootstrap_load_return_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_bootstrap_main_handoff_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_main_entry_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_main_userstate_eon.hpp"
 
 namespace eon {
 
@@ -339,7 +340,15 @@ namespace eon {
                                                                                                                                                                         if (next.accepted) {
                                                                                                                                                                             timer.stop_before_address = next.stop_before_address;
                                                                                                                                                                             const auto entry = enter_deuteros_post_timer_main_stage(next, memory);
-                                                                                                                                                                            if (entry.accepted) timer.stop_before_address = entry.stop_before_address;
+                                                                                                                                                                            if (entry.accepted) {
+                                                                                                                                                                                timer.stop_before_address = entry.stop_before_address;
+                                                                                                                                                                                const auto super = advance_deuteros_post_timer_main_superstate(entry, memory);
+                                                                                                                                                                                if (super.accepted) {
+                                                                                                                                                                                    timer.stop_before_address = super.stop_before_address;
+                                                                                                                                                                                    const auto user = advance_deuteros_post_timer_main_userstate(entry, super, memory);
+                                                                                                                                                                                    if (user.accepted) timer.stop_before_address = user.stop_before_address;
+                                                                                                                                                                                }
+                                                                                                                                                                            }
                                                                                                                                                                         }
                                                                                                                                                                     }
                                                                                                                                                                 }

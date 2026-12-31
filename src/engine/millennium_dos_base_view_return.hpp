@@ -107,10 +107,20 @@ namespace eon {
     for (const auto& [start, count] : {std::pair{0x85c9U, 0x0bU}, {0x0b76U, 0x27U}, {0x0bdfU, 8U}, {0x76e9U, 7U}})
         for (unsigned i = 0; i < count; ++i)
             if (byte(static_cast<std::uint16_t>(start + i)) != game[start - 0x100U + i]) return out;
-    if (byte(0x07d8) != 0 || byte(0x75a9) != 0xa7 || byte(0x07f9) != 0 || byte(0x07d9) != 1
-        || !mouse || mouse->buttons > 3) return out;
+    if (byte(0x07d8) != 0 || byte(0x75a9) != 0xa7 || byte(0x07d9) != 1) return out;
+    const auto keyboard=byte(0x07f9);
+    if (!keyboard || *keyboard > 1) return out;
+    bool held;
+    if (*keyboard) {
+        const auto first=byte(0x2f23), last=byte(0x2f36);
+        if (!first || !last) return out;
+        held=*first || *last;
+    } else {
+        if (!mouse || mouse->buttons > 3) return out;
+        held=mouse->buttons != 0;
+    }
     out.checkpoint = prior;
-    if (!mouse->buttons) {
+    if (!held) {
         out.effects = {"millennium-base-view-clear-" + std::to_string(memory.revision()), true, {{1,
             {NativeRuntimeAddressSpace::dos_segmented, cs, 0x75a9}, MemoryTransferElementWidth::byte,
             NativeRuntimeByteOrder::little_endian, 0}}};

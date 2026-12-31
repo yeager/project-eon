@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/deuteros_amiga_post_timer_main_entry_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_main_userstate_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -134,6 +134,13 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
                             && entry.a1 == 0x12826 && entry.a7 == 0x22296 && entry.profile == 4);
                         assert(deuteros_action_button_detail::read(entry_memory, 0x20976, 4) == 0x12826);
                         assert(deuteros_action_button_detail::read(entry_memory, 0x21704, 2) == 4);
+                        const auto super = advance_deuteros_post_timer_main_superstate(entry, entry_memory);
+                        assert(super.accepted && super.stop_before_address == 0x21758 && super.next_d0 == 0x7fff0);
+                        auto stale_super = super; stale_super.exec_base = 0;
+                        assert(!advance_deuteros_post_timer_main_userstate(entry, stale_super, entry_memory).accepted);
+                        const auto user = advance_deuteros_post_timer_main_userstate(entry, super, entry_memory);
+                        assert(user.accepted && user.stop_before_address == 0x20068
+                            && user.supervisor_stack == 0x7fff0);
                         assert(deuteros_action_button_detail::read(memory, 0x12842, 2) == 9);
                         assert(deuteros_action_button_detail::read(memory, 0x1284a, 4) == 0);
                         assert(memory.read_linear_range(0x20000, 0x4200)
