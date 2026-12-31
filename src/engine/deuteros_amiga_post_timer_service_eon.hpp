@@ -18,6 +18,7 @@
 #include "engine/deuteros_amiga_post_timer_bootstrap_dispatch_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_bootstrap_request_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_bootstrap_request_return_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_bootstrap_profile_eon.hpp"
 
 namespace eon {
 
@@ -315,7 +316,11 @@ namespace eon {
                                                                                                                                                 if (request.accepted) {
                                                                                                                                                     timer.stop_before_address = request.stop_before_address;
                                                                                                                                                     const auto returned = resume_deuteros_post_timer_bootstrap_request(handoff, request, memory);
-                                                                                                                                                    if (returned.accepted) timer.stop_before_address = returned.stop_before_address;
+                                                                                                                                                    if (returned.accepted) {
+                                                                                                                                                        timer.stop_before_address = returned.stop_before_address;
+                                                                                                                                                        const auto profile = advance_deuteros_post_timer_bootstrap_profile(handoff, returned, memory);
+                                                                                                                                                        if (profile.accepted) timer.stop_before_address = profile.stop_before_address;
+                                                                                                                                                    }
                                                                                                                                                 }
                                                                                                                                             }
                                                                                                                                         }

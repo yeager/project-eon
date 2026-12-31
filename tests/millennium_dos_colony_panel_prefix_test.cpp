@@ -61,6 +61,20 @@ int main(int argc, char** argv) {
     assert(memory.read_dos_owned_byte(cs, 0x6f98) == 0x21
         && memory.read_dos_owned_byte(cs, 0x6f99) == 0x72
         && memory.read_dos_owned_byte(cs, 0x6e98) == 1);
+    // The dispatch table is mutable. An empty F2 return uses the saved
+    // $76e9 frame, while entry seven now points at $afdd.
+    setup={"colony-empty-return",true,{}};
+    for (const auto& [start,count] : {std::pair{0xd3d5U,3U},{0x7601U,0x11U},{0x76cfU,0x21U},{0x71efU,0x32U}})
+        for(unsigned i=0;i<count;++i) put(start+i,(*game)[start-0x100U+i]);
+    put(0xda26,1); put(0xda1e,0); put(0xda3a,0); put(0x75bd,0xdd); put(0x75be,0xaf);
+    assert(memory.apply(setup).accepted);
+    auto returned=caller;
+    returned.map_navigation=true; returned.next_instruction=0x76ef; returned.next_target=0;
+    const auto empty=finish_millennium_dos_colony_panel_return(*game,memory,returned);
+    assert(empty.accepted && !empty.checkpoint.map_navigation && empty.checkpoint.next_instruction==0xd3d8);
+    setup={"colony-empty-detached",true,{}}; put(0xda1e,7); put(0x75bd,0);
+    assert(memory.apply(setup).accepted);
+    assert(!finish_millennium_dos_colony_panel_return(*game,memory,returned).accepted);
     setup = {"colony-prefix-detached", true, {}};
     put(0x71ca, 0); assert(memory.apply(setup).accepted);
     assert(!advance_millennium_dos_colony_panel_prefix(*game, memory, caller).accepted);

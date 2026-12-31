@@ -254,6 +254,11 @@ release and next-press polls. The live host test supplies both edges before
 one tick and verifies the two separate source boundaries. The bounded queue
 is an Eon input policy and does not change original media.
 
+The Millennium MCGA Colony return checks the mutable dispatch entry against
+the selected branch. A dedicated original-media test covers the empty return
+and rejects a detached entry. The dispatch table is excluded from immutable
+code comparisons.
+
 For each transition, record the release hash, source offsets, caller path,
 known state before and after, and any unknown values. Test rejected input and
 re-entry as well as the successful path. Keep original media read-only and

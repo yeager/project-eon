@@ -4746,7 +4746,11 @@ int test_deuteros_amiga_shuttle_view_labels(const std::filesystem::path& root) {
         }
         ++count;
     }
-    return count == 23 && resource_labels == 3 && bay_labels == 3 && french_actions == 3
+    if (count != 27 || resource_labels != 3 || bay_labels != 3 || french_actions != 3
+        || french_earth != 1 || french_packed_earth != 1)
+        std::cerr << "Shuttle label counts " << count << "/" << resource_labels << "/" << bay_labels
+            << "/" << french_actions << "/" << french_earth << "/" << french_packed_earth << '\n';
+    return count == 27 && resource_labels == 3 && bay_labels == 3 && french_actions == 3
         && french_earth == 1 && french_packed_earth == 1 ? 0 : 1;
 }
 

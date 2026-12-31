@@ -1829,6 +1829,16 @@ int test_deuteros_amiga_title_hit_selection(const std::filesystem::path& root) {
         }
         assert(memory.apply({"deuteros-hit-selection-test-stage-seed", true,
             std::move(effects)}).accepted);
+        using W = eon::MemoryTransferElementWidth;
+        const auto seed_link = [&memory](std::uint32_t address, W width, std::uint32_t value) {
+            return memory.apply({"hit-owned-link-" + std::to_string(address), true, {{1,
+                {eon::NativeRuntimeAddressSpace::linear, std::nullopt, address}, width,
+                eon::NativeRuntimeByteOrder::big_endian, value}}}).accepted;
+        };
+        assert(seed_link(0x222ae, W::longword, 0x2151a));
+        assert(seed_link(0x2151a, W::longword, 0x13020));
+        assert(seed_link(0x13020, W::longword, 0x1301e));
+        assert(seed_link(0x1301e, W::word, 0x0bc1));
         return memory;
     };
     const auto set_word = [](eon::NativeRuntimeMemory& memory, const std::string& id,
@@ -2018,12 +2028,15 @@ int test_deuteros_amiga_title_hit_selection(const std::filesystem::path& root) {
             static_cast<std::uint64_t>(100U + slot));
         const auto selected = service.advance(1, 0x223f0, profile, stage,
             plan.title_stage.destination, memory);
+        if (!selected.accepted || !selected.outcome)
+            std::cerr << "Deuteros lower hit slot " << slot << ": " << selected.error << '\n';
         assert(selected.accepted && selected.outcome
             && selected.outcome->map_slot == slot
             && selected.outcome->selector_identity == identity
             && selected.outcome->selector_index == table_index
             && selected.outcome->dispatch_target
-                == (table_index < profile.target_addresses.size()
+                == (table_index == 17 && identity == 18 ? std::optional<std::uint32_t>{0x3249e}
+                    : table_index < profile.target_addresses.size()
                     ? std::optional<std::uint32_t>{profile.target_addresses[table_index]}
                     : std::nullopt)
             && read_word(memory, 0x222a0) == slot

@@ -35,6 +35,7 @@ inline void check_deuteros_amiga_earth_shuttle_action(std::span<const std::uint8
     add(0x19d30,W::longword,0x1a376); add(0x1a379,W::byte,1);
     add(0x1a37c,W::byte,0); add(0x1a37d,W::byte,0);
     add(0x1a386,W::word,0); add(0x1c374,W::word,0);
+    add(0x20284,W::longword,0);
     assert(memory.apply(batch).accepted);
     DeuterosAmigaTitleHitSelectionEonCompatibilityService svc(1);
     const auto hit = svc.advance(1,0x223f0,profile,stage,0x13000,memory);

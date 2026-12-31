@@ -24019,6 +24019,11 @@ $2e82/16 windows have SHA-256
 `6aa93178b1b30cc5dde7f04587e82d281d93766a2ff7179617121abecf22456d`
 and `921c3c53477e9c58a9f8686da4f31668719ba46e0f745bcf883343de0902200e`.
 The following service result remains unobserved.
+The profile dispatch at $12a92 uses a signed word table displacement.
+The ADF $2e92/30 and $2e36/24 windows have SHA-256
+`e9099863e2bfeb07f63a6de1f95c378e7dd66cd6157ce2e8950eb40be77a2516`
+and `eb2233fd43e521b4881eb69c3ae28e81bb1ca6e33cd011e5f16e188d03fdfd4f`.
+The projection stops before the selected indirect call at $12aa8.
 
 For English Millennium 2200AD.EXE
 (`427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`),

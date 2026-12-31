@@ -10,7 +10,9 @@ namespace eon {
     std::span<const std::uint8_t> game, const NativeRuntimeMemory& memory,
     const MillenniumDosPostGxSequenceCheckpoint& prior) {
     MillenniumDosPostGxSequenceResult out;
-    out.error = "Colony return lacks owned F2 caller";
+    out.error = "Colony return lacks owned F2 caller ip=" + std::to_string(prior.next_instruction)
+        + " target=" + std::to_string(prior.next_target) + " cx=" + std::to_string(prior.cx)
+        + " map=" + std::to_string(prior.map_navigation);
     if (!prior.generation || !prior.game_segment || !prior.eon_owned || prior.original_execution_observed
         || !prior.map_navigation || prior.cx != 0x71ca || prior.next_instruction != 0x76ef
         || prior.next_target || game.size() != 54391 || to_hex(sha256(game))
@@ -19,9 +21,12 @@ namespace eon {
         return memory.read_dos_owned_byte(prior.game_segment, static_cast<std::uint16_t>(at));
     };
     for (const auto& [start, count] : {std::pair{0xd3d5U, 3U}, {0x7601U, 0x11U},
-             {0x76cfU, 0x21U}, {0x71caU, 0x57U}, {0x75afU, 0x1aU}})
+             {0x76cfU, 0x21U}, {0x71caU, 0x57U}})
         for (unsigned i = 0; i < count; ++i)
-            if (byte(start + i) != game[start - 0x100U + i]) return out;
+            if (byte(start + i) != game[start - 0x100U + i]) {
+                out.error += " code=" + std::to_string(start + i);
+                return out;
+            }
     const bool listed = byte(0xda26) && *byte(0xda26) >= 2 && byte(0xda1e) == 8
         && byte(0x75bf) == 0x41 && byte(0x75c0) == 0x70;
     // $724b clears the next dispatch index before $7728 draws the
@@ -33,9 +38,18 @@ namespace eon {
     const bool selected_return = selected && count && *selected && *selected <= *count
         && *count <= 27 && byte(0xda1e) == 0 && lo && hi && table_lo && table_hi
         && lo == table_lo && hi == table_hi;
-    const bool empty = byte(0xda26) && *byte(0xda26) < 2 && byte(0xda1e) == 7
-        && byte(0xda3a) == 0 && byte(0x75af + 14) == 0xdd && byte(0x75b0 + 14) == 0xaf;
-    if ((!empty && !listed && !selected_return) || byte(0x75aa) != 0xca || byte(0x75ab) != 0x71) return out;
+    // The short $71d6 path returns immediately after the input wait.
+    // It never executes $7218's dispatch-index store.
+    const bool empty = byte(0xda26) && *byte(0xda26) < 2
+        && (byte(0xda1e) == 0 || (byte(0xda1e) == 7
+            && byte(0xda3a) == 0 && byte(0x75bd) == 0xdd && byte(0x75be) == 0xaf));
+    if ((!empty && !listed && !selected_return) || byte(0x75aa) != 0xca || byte(0x75ab) != 0x71) {
+        out.error += " state count=" + (byte(0xda26) ? std::to_string(*byte(0xda26)) : "unknown")
+            + " index=" + (byte(0xda1e) ? std::to_string(*byte(0xda1e)) : "unknown")
+            + " callback=" + (byte(0x75aa) && byte(0x75ab)
+                ? std::to_string(*byte(0x75aa) | (*byte(0x75ab) << 8U)) : "unknown");
+        return out;
+    }
     if (selected_return) {
         for (const auto& [start, length] : {std::pair{0x724bU, 0x0bU}, {0x7728U, 0x62U}})
             for (unsigned i = 0; i < length; ++i)

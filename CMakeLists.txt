@@ -2105,6 +2105,21 @@ if(BUILD_TESTING)
             COMMAND eon-millennium-colony-setup-tests
                 "${EON_DIRECT_DATA_DIR}/Millennium-Return-to-Earth_DOS_EN.zip")
         set_tests_properties(millennium-dos-colony-setup-real-media PROPERTIES SKIP_RETURN_CODE 77)
+        add_executable(eon-millennium-colony-prefix-tests
+            tests/millennium_dos_colony_panel_prefix_test.cpp
+            src/data/zip_archive.cpp src/data/sha256.cpp
+            src/engine/native_runtime_memory.cpp src/engine/bounded_memory_transfer.cpp)
+        target_include_directories(eon-millennium-colony-prefix-tests PRIVATE src)
+        target_link_libraries(eon-millennium-colony-prefix-tests PRIVATE ZLIB::ZLIB)
+        if(MSVC)
+            target_compile_options(eon-millennium-colony-prefix-tests PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(eon-millennium-colony-prefix-tests PRIVATE -UNDEBUG)
+        endif()
+        add_test(NAME millennium-dos-colony-prefix-real-media
+            COMMAND eon-millennium-colony-prefix-tests
+                "${EON_DIRECT_DATA_DIR}/Millennium-Return-to-Earth_DOS_EN.zip")
+        set_tests_properties(millennium-dos-colony-prefix-real-media PROPERTIES SKIP_RETURN_CODE 77)
         add_executable(eon-millennium-colony-allocation-tests
             tests/millennium_dos_colony_allocation_test.cpp
             src/data/zip_archive.cpp src/data/sha256.cpp src/game_text_localization.cpp
