@@ -21312,6 +21312,24 @@ service renders the move before returning to $d3d2. The focused test
 checks position retention, motion release and detached table selection.
 Physical pointer warping and full keyboard-mode behavior remain unverified.
 
+### Millennium DOS input mode toggle
+
+The English console dispatcher at $d3e4 selects the Ctrl+K path.
+The call at $d3c6 toggles owned byte $07f9 and selects bank index
+$018e or $018f. The $0666 stream returns to $d3d2/$0ebb for this
+caller, while startup retains its separate $d3c9 return. The two
+source records in 2200AD4.BIN are [$2bcd,$2be3) and
+[$2be3,$2bf9), with visible text at $2bd6 and $2bea.
+Their SHA-256 values are
+`220c3cd2cb86c2353f8f9320e6ec7c469007e4bd31e11dce52c847f8c510c5cc`
+and `0951952248daef3634e418d0bed0cfa2ea8cd58f7975ee5e77880c54ad731f2d`.
+The English bank SHA-256 is
+`1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d`.
+The presentation uses admitted text tokens and captures the owned
+framebuffer before the first letter. The focused console test checks
+the toggle and caller-specific return. Full keyboard-mode parity and
+other control-key commands remain unverified.
+
 - English 2200AD.EXE runtime [$d3ff,$d40e), file offset 0xd2ff.
 - Runtime [$76f0,$771d), file offset 0x75f0.
 - Runtime [$0ae3,$0afd), file offset 0x09e3.
@@ -23921,8 +23939,14 @@ $256c0, then copies the block to $12800. The admitted mounted image
 supplies the bytes under Eon's read policy. The separate $37fb2
 service prepares input.device command 10 on $1eefa using descriptor
 $1ef48 and stops before SendIO at $37fca. The subsequent CloseDevice,
-RemPort and pointer comparison remain separate boundaries.
-Tests check both disks, the complete block and the input request fields.
+RemPort and pointer comparison follow the source order. The Eon policy
+retires its input handler at command 10 and stops accepting host events
+for this generation. The cleanup compares $20698 and $2069c at $37fea.
+Distinct pointers select the extra $38002/$38010 pair. Both paths
+reach $3801e/$3802c, then $38032 checks the mounted disk. The matching
+signature permits the separate $38038 VBL registration. No original
+Exec return is claimed. Tests cover equal and distinct pointers,
+stale generations, both disks, the complete block and request fields.
 The bootstrap handoff remains separate.
 
 For English Millennium 2200AD.EXE

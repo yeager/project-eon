@@ -10,6 +10,12 @@ namespace {
 
 constexpr std::array definitions{
     GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.control.mouse-mode", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x2bd6, 10,
+        "MOUSE MODE", "Mouse mode"},
+    GameTextDefinition{Game::millennium, Platform::dos,
+        "millennium.dos.control.keyboard-mode", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x2bea, 13,
+        "KEYBOARD MODE", "Keyboard mode"},
+    GameTextDefinition{Game::millennium, Platform::dos,
         "millennium.dos.assignment.exclamation", "2200AD4.BIN", "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d", 0x27fd, 1,
         "!", "!"},
     GameTextDefinition{Game::millennium, Platform::dos,

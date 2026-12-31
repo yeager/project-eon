@@ -1458,3 +1458,9 @@ msgstr "Yüklü"
 
 msgid "Purge"
 msgstr "Boşalt"
+
+msgid "Mouse mode"
+msgstr "Fare modu"
+
+msgid "Keyboard mode"
+msgstr "Klavye modu"

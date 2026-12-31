@@ -1457,3 +1457,9 @@ msgstr "Naładowany"
 
 msgid "Purge"
 msgstr "Czyszczenie"
+
+msgid "Mouse mode"
+msgstr "Tryb myszy"
+
+msgid "Keyboard mode"
+msgstr "Tryb klawiatury"

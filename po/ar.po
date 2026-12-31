@@ -1408,3 +1408,9 @@ msgstr "مشحون"
 
 msgid "Purge"
 msgstr "تطهير"
+
+msgid "Mouse mode"
+msgstr "وضع الفأرة"
+
+msgid "Keyboard mode"
+msgstr "وضع لوحة المفاتيح"

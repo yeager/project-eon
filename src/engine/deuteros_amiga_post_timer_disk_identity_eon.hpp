@@ -9,15 +9,19 @@ namespace eon {
 // reaches the original prompt at $3881a; a match returns to $38068.
 [[nodiscard]] inline DeuterosResearchDiskIdentityEon advance_deuteros_post_timer_disk_identity(
     const DeuterosPostTimerEon& caller, const DeuterosResearchMountedDiskEon& mounted,
-    NativeRuntimeMemory& memory) {
+    NativeRuntimeMemory& memory, std::uint32_t caller_address = 0x38062) {
     using namespace deuteros_action_button_detail;
     using W = MemoryTransferElementWidth;
     DeuterosResearchDiskIdentityEon out;
     const auto reject = [&out](std::string error) { out.error = std::move(error); return out; };
-    if (!caller.accepted || caller.stop_before_address != 0x38062 || caller.index >= 9
+    const bool restored = caller_address == 0x38032;
+    if (!caller.accepted || caller.stop_before_address != caller_address
+        || (caller_address != 0x38062 && !restored) || caller.index >= 9
         || read(memory, 0x38cb8, 2) != caller.index
         || read(memory, 0x206a0, 4) != 0x205e4 || read(memory, 0x206a4, 4) != 0x256c0
-        || !matches(memory, 0x38062, 0x10, "9b1eae2fd2620c84e44c6a88821bcfa18ce5b26559aaa414a5e290e6fd09fbde")
+        || (restored
+            ? !matches(memory, 0x38032, 0xc, "56412dd80dbfdeee2ce12126bfc399f960a5fc2591a6708ce33e14ae05a645e9")
+            : !matches(memory, 0x38062, 0x10, "9b1eae2fd2620c84e44c6a88821bcfa18ce5b26559aaa414a5e290e6fd09fbde"))
         || !matches(memory, 0x3880a, 0x30, "a7eeedc94422f981a0d10ce6dba93c0e3bbb0b2cf46da1bb53373714c4d8255f")
         || !matches(memory, 0x209a2, 0x30, "cd0fc5130ffd061e7ef935147773a7e6d0f83d8a2b59c7732893f407bde643b0")
         || !matches(memory, 0x208a4, 0x1c, "4567a7d0e0aa7885550613818ce3035b4d9260334d686a25f8982f00610af83c")
@@ -42,7 +46,7 @@ namespace eon {
     const auto applied = memory.apply(effects);
     if (!applied.accepted) return reject(applied.error);
     out.signature = signature; out.matched = signature == 0x8b632804U;
-    out.stop_before_address = out.matched ? 0x38068 : 0x3881a;
+    out.stop_before_address = out.matched ? (restored ? 0x38038 : 0x38068) : 0x3881a;
     out.eon_read_completed = out.accepted = true;
     return out;
 }

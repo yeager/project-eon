@@ -49,4 +49,19 @@ private:
     std::array<bool, 2> requested_{}, sampled_{};
 };
 
+// The title handler starts after SDL may already have delivered the last
+// mouse motion. Supply the current host position once when it becomes ready.
+class DeuterosInitialPointerSync {
+public:
+    void reset() noexcept { synchronized_ = false; }
+    void observed() noexcept { synchronized_ = true; }
+    template<class Submit>
+    void synchronize(bool title_ready, Submit&& submit) {
+        if (!title_ready) { reset(); return; }
+        if (!synchronized_ && std::forward<Submit>(submit)()) observed();
+    }
+private:
+    bool synchronized_ = false;
+};
+
 } // namespace eon

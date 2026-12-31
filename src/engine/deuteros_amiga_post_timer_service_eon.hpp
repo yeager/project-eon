@@ -8,6 +8,7 @@
 #include "engine/deuteros_amiga_post_timer_vblank_register_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_view_restore_copy_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_view_input_send_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_view_exec_cleanup_eon.hpp"
 
 namespace eon {
 
@@ -202,8 +203,38 @@ namespace eon {
                                                             timer.stop_before_address = block.stop_before_address;
                                                             const auto input = begin_deuteros_restored_view_input_remove(
                                                                 block, memory);
-                                                            if (input.accepted)
+                                                            if (input.accepted) {
                                                                 timer.stop_before_address = input.stop_before_address;
+                                                                const auto removed = resume_deuteros_restored_view_input_remove(
+                                                                    input, registration->generation, memory);
+                                                                if (removed.accepted) {
+                                                                    registration->eon_input_remove_requested = true;
+                                                                    timer.stop_before_address = removed.stop_before_address;
+                                                                    const auto cleanup = cleanup_deuteros_restored_view_exec(
+                                                                        removed, registration->generation, memory);
+                                                                    if (cleanup.accepted) {
+                                                                        registration->eon_view_cleanup_applied = true;
+                                                                        timer.stop_before_address = cleanup.stop_before_address;
+                                                                        const auto checked = advance_deuteros_post_timer_disk_identity(
+                                                                            timer, *mounted, memory, 0x38032);
+                                                                        if (checked.accepted) {
+                                                                            timer.stop_before_address = checked.stop_before_address;
+                                                                            if (checked.matched) {
+                                                                                const auto registered_again =
+                                                                                    register_deuteros_post_timer_vblank(checked,
+                                                                                        registration->generation, *display, memory);
+                                                                                if (registered_again.accepted) {
+                                                                                    *registration = registered_again;
+                                                                                    registration->eon_input_remove_requested = true;
+                                                                                    registration->eon_view_cleanup_applied = true;
+                                                                                    timer.stop_before_address =
+                                                                                        registered_again.stop_before_address;
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
                                                         }
                                                     }
                                                 }

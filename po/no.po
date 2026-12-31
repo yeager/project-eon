@@ -1458,3 +1458,9 @@ msgstr "Ladet"
 
 msgid "Purge"
 msgstr "Tømming"
+
+msgid "Mouse mode"
+msgstr "Musmodus"
+
+msgid "Keyboard mode"
+msgstr "Tastaturmodus"

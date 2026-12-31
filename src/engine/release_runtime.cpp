@@ -845,6 +845,7 @@ void ReleaseRuntimeCoordinator::reset() {
     deuteros_amiga_vblank_registration_generation_ = 0;
     deuteros_amiga_title_interrupt_generation_ = 0;
     deuteros_amiga_recovery_interrupt_generation_ = 0;
+    deuteros_amiga_input_removed_generation_ = 0;
     deuteros_amiga_vblank_tick_count_ = 0;
     deuteros_amiga_vblank_color14_.reset();
     deuteros_amiga_display_pulse_tick_ = 0;
@@ -1245,6 +1246,7 @@ void ReleaseRuntimeCoordinator::reset() {
     millennium_dos_title_int15_eon_no_cassette_.reset();
     millennium_dos_virtual_vga_eon_compatibility_.reset();
     millennium_dos_research_presentation_.reset();
+    millennium_dos_console_mode_presentation_.reset();
     millennium_dos_home_order_text_.reset();
     millennium_dos_target_order_text_.reset();
     millennium_dos_home_order_inline_.reset();
@@ -4097,6 +4099,16 @@ ReleaseRuntimeCoordinator::observe_millennium_dos_game_sdl_scan_code(
     }
     if (result.accepted && millennium_dos_console_enabled_ && key_down
         && scan_code != 0x2a && scan_code != 0x36 && scan_code != 0x1d && scan_code != 0x38) {
+        const auto key_state = [&](unsigned scan) {
+            return native_runtime_memory_->read_dos_owned_byte(
+                process->post_gx_keyboard_hook->game_segment, static_cast<std::uint16_t>(0x2eeaU + scan));
+        };
+        const auto control = key_state(0x1d);
+        const auto left_shift = key_state(0x2a), right_shift = key_state(0x36), alt = key_state(0x38);
+        if (control && *control && left_shift && right_shift && alt) {
+            static_cast<void>(enqueue_millennium_dos_console_control_k(millennium_dos_console_bytes_, scan_code,
+                true, *left_shift || *right_shift || *alt));
+        }
         bool modified = false;
         for (const auto modifier : {0x2aU, 0x36U, 0x1dU, 0x38U}) {
             const auto state = native_runtime_memory_->read_dos_owned_byte(
@@ -5703,6 +5715,9 @@ ReleaseRuntimeCoordinator::millennium_dos_f4_label_presentation() const {
     const auto kind = millennium_dos_video_driver_eon_compatibility_->checkpoint().driver_kind;
     if (kind != MillenniumDosVideoDriverKind::ega640 && kind != MillenniumDosVideoDriverKind::mcga)
         return std::nullopt;
+    if (millennium_dos_console_mode_presentation_
+        && millennium_dos_console_mode_presentation_->generation == sequence->generation)
+        return millennium_dos_console_mode_presentation_;
     if (sequence->map_navigation && (sequence->command_icon_phase == 9 || sequence->command_icon_phase == 10)
         && millennium_dos_home_order_object_presentation_
         && millennium_dos_home_order_object_presentation_->generation == sequence->generation)
@@ -18789,6 +18804,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             if (!poll.accepted) { result.boundary_reached = true; return result; }
                             try {
                                 millennium_dos_native_process_->commit_eon_post_gx_sequence(poll.checkpoint);
+                                if (key && *key != 0x0b) millennium_dos_console_mode_presentation_.reset();
                                 if (key) millennium_dos_console_bytes_.erase(millennium_dos_console_bytes_.begin());
                             } catch (const std::exception& exception) { result.error = exception.what(); return result; }
                             result.boundary_reached = true;
@@ -25504,6 +25520,50 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 result.boundary_reached = true;
                                 return result;
                             }
+                            std::optional<MillenniumDosF4LabelPresentation> console_view;
+                            if (sequence.console_toggle_stream && sequence.stream_call_depth == 0
+                                && sequence.helper_segment && millennium_dos_) {
+                                const auto bank_lo = native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x0116);
+                                const auto bank_hi = native_runtime_memory_->read_dos_owned_byte(sequence.game_segment, 0x0117);
+                                const auto bank_segment = bank_lo && bank_hi
+                                    ? static_cast<std::uint16_t>(*bank_lo | (static_cast<unsigned>(*bank_hi) << 8U)) : 0;
+                                const auto token = std::ranges::find_if(millennium_dos_->admitted_game_text,
+                                    [&](const AdmittedGameText& t) {
+                                        return t.source_leaf == "2200AD4.BIN" && t.source_sha256
+                                            == "1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d"
+                                            && t.source_language == "en" && t.source_offset == sequence.helper_offset
+                                            && (t.id == "millennium.dos.control.mouse-mode"
+                                                || t.id == "millennium.dos.control.keyboard-mode");
+                                    });
+                                if (bank_segment == sequence.helper_segment && token != millennium_dos_->admitted_game_text.end()) {
+                                    const auto word = [&](std::uint16_t at) -> std::optional<std::uint16_t> {
+                                        const auto lo = native_runtime_memory_->read_dos_owned_byte(
+                                            driver_state.mode_file_int93_handler_segment, at);
+                                        const auto hi = native_runtime_memory_->read_dos_owned_byte(
+                                            driver_state.mode_file_int93_handler_segment, at + 1U);
+                                        if (!lo || !hi) return std::nullopt;
+                                        return static_cast<std::uint16_t>(*lo | (static_cast<unsigned>(*hi) << 8U));
+                                    };
+                                    const bool mcga = driver->size() == 1024;
+                                    const auto pos = word(0x20);
+                                    const auto fg = mcga ? std::optional<std::uint16_t>{
+                                        native_runtime_memory_->read_dos_owned_byte(driver_state.mode_file_int93_handler_segment, 0x24).value_or(255)} : word(0x688);
+                                    const auto bg = mcga ? std::optional<std::uint16_t>{
+                                        native_runtime_memory_->read_dos_owned_byte(driver_state.mode_file_int93_handler_segment, 0x25).value_or(255)} : word(0x68a);
+                                    if (!pos || !fg || !bg) {
+                                        result.error = "Console mode text lacks owned cursor"; return result;
+                                    }
+                                    const auto placement = mcga
+                                        ? capture_millennium_dos_mcga_research_text_placement(*native_runtime_memory_, *token, *pos,
+                                            static_cast<std::uint8_t>(*fg), static_cast<std::uint8_t>(*bg))
+                                        : capture_millennium_dos_research_text_placement(*native_runtime_memory_,
+                                            driver_state.mode_file_int93_handler_segment, *token, *pos, *fg, *bg);
+                                    if (!placement) { result.error = "Console mode text lacks owned pixels"; return result; }
+                                    console_view = millennium_dos_research_presentation(sequence.generation,
+                                        std::span(&*placement, 1));
+                                    if (!console_view) { result.error = "Console mode text lacks localization"; return result; }
+                                }
+                            }
                             auto memory = *native_runtime_memory_;
                             if (!finished.effects.effects.empty()) {
                                 const auto applied = memory.apply(finished.effects);
@@ -25512,6 +25572,7 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                             try { millennium_dos_native_process_->commit_eon_post_gx_sequence(finished.checkpoint); }
                             catch (const std::exception& exception) { result.error = exception.what(); return result; }
                             *native_runtime_memory_ = std::move(memory);
+                            if (console_view) millennium_dos_console_mode_presentation_ = std::move(console_view);
                             result.boundary_reached = true;
                             return result;
                         }
@@ -29290,6 +29351,12 @@ static std::optional<std::uint32_t> advance_deuteros_amiga_training_turn(
 DeuterosAmigaInputDeviceEonResult
 ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
     const DeuterosAmigaInputDeviceEonHostEvent& event) {
+    if (active_runtime_generation_ && deuteros_amiga_input_removed_generation_ == active_runtime_generation_) {
+        return {false, "Deuteros input handler has been removed",
+            {}, DeuterosAmigaInputDeviceEonHostEventDisposition::ignored_by_eon_mapping,
+            0, std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+            std::nullopt, std::nullopt, std::nullopt};
+    }
     if (deuteros_amiga_research_disk_prompt_) {
         return {false, "Deuteros Research is at a disk boundary",
             {}, DeuterosAmigaInputDeviceEonHostEventDisposition::ignored_by_eon_mapping,
@@ -30929,6 +30996,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                     memory = std::move(candidate);
                     if (registration.eon_registered)
                         deuteros_amiga_recovery_interrupt_generation_ = active_runtime_generation_;
+                    if (registration.eon_input_remove_requested)
+                        deuteros_amiga_input_removed_generation_ = active_runtime_generation_;
                     next_action_wait = waiting.checkpoint;
                     publish_text();
                 } else result.title_hit_selection_boundary = waiting.error;
@@ -30936,6 +31005,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                 memory = std::move(candidate);
                 if (registration.eon_registered)
                     deuteros_amiga_recovery_interrupt_generation_ = active_runtime_generation_;
+                if (registration.eon_input_remove_requested)
+                    deuteros_amiga_input_removed_generation_ = active_runtime_generation_;
                 publish_text();
                 result.title_hit_selection_boundary =
                     "Deuteros released turn stopped before press wait at " + std::to_string(stop)
@@ -31460,6 +31531,8 @@ ReleaseRuntimeCoordinator::observe_deuteros_amiga_sdl_input_event(
                         memory = std::move(action_memory);
                         if (registration.eon_registered)
                             deuteros_amiga_recovery_interrupt_generation_ = active_runtime_generation_;
+                        if (registration.eon_input_remove_requested)
+                            deuteros_amiga_input_removed_generation_ = active_runtime_generation_;
                         if (time_text.replace) {
                             deuteros_amiga_research_named_team_status_.reset();
                             deuteros_amiga_research_completed_text_.reset();
@@ -36687,6 +36760,8 @@ DeuterosAmigaVblankTickResult ReleaseRuntimeCoordinator::tick_deuteros_amiga_vbl
                     }
                     if (registration.eon_registered)
                         deuteros_amiga_recovery_interrupt_generation_ = expected_generation;
+                    if (registration.eon_input_remove_requested)
+                        deuteros_amiga_input_removed_generation_ = expected_generation;
                     if (!training_queue_applied) if (const auto call =
                         advance_deuteros_amiga_title_clock_service(status, *native_runtime_memory_)) {
                         result.stop_before_address = *call;

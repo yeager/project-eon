@@ -215,14 +215,17 @@ class CatalogTests(unittest.TestCase):
     def test_game_text_map_covers_both_original_celestial_tables(self) -> None:
         document = json.loads((ROOT / "docs" / "game-text-map.json").read_text(encoding="utf-8"))
         entries = document["entries"]
-        self.assertEqual(len(entries), 505)
+        self.assertEqual(len(entries), 507)
         probe = next(entry for entry in entries if entry["id"] == "millennium.dos.probe-name-prefix")
         self.assertEqual((probe["source_offset"], probe["original_text"], probe["catalog_msgid"]),
                          (0x8ae7, "PRB", "Probe"))
         training = [entry for entry in entries if entry["id"].startswith("deuteros.atari.training.recruit-")]
         self.assertEqual([(entry["source_language"], entry["original_text"]) for entry in training],
                          [("en", "Recruit"), ("fr", "Recruter"), ("de", "Rekrut")])
-        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 302)
+        self.assertEqual(len({entry["catalog_msgid"] for entry in entries}), 304)
+        modes = [entry for entry in entries if entry["id"].startswith("millennium.dos.control.")]
+        self.assertEqual([(entry["source_offset"], entry["source_size"], entry["original_text"])
+                          for entry in modes], [(0x2bd6, 10, "MOUSE MODE"), (0x2bea, 13, "KEYBOARD MODE")])
         animation = [entry for entry in entries if entry["id"].startswith("millennium.dos.status-animation.")]
         self.assertEqual([(entry["source_offset"], entry["source_size"], entry["catalog_msgid"])
                           for entry in animation],

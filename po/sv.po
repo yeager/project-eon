@@ -1459,3 +1459,9 @@ msgstr "Laddad"
 
 msgid "Purge"
 msgstr "Rensning"
+
+msgid "Mouse mode"
+msgstr "Musläge"
+
+msgid "Keyboard mode"
+msgstr "Tangentbordsläge"

@@ -5693,6 +5693,7 @@ int main(int argc, char** argv) {
     eon::PrimaryTouchPointer deuteros_touch_pointer;
     bool deuteros_right_mouse_held = false;
     eon::DeuterosGameplayInputLatch deuteros_gameplay_input;
+    eon::DeuterosInitialPointerSync deuteros_pointer_sync;
     bool deuteros_title_left_down = false;
     bool deuteros_title_right_down = false;
     std::array<bool, 128> millennium_keys_held{};
@@ -5914,6 +5915,7 @@ int main(int argc, char** argv) {
         // open, but flush it before discarding the source-bound mixer.
         clear_deuteros_opening_input();
         deuteros_gameplay_input.reset();
+        deuteros_pointer_sync.reset();
         deuteros_touch_pointer.clear();
         deuteros_touch_fire_held = false;
         deuteros_gamepad_fire_devices.clear();
@@ -7118,6 +7120,7 @@ int main(int argc, char** argv) {
                 deuteros_touch_pointer.clear();
                 deuteros_right_mouse_held = false;
                 deuteros_gameplay_input.reset();
+                deuteros_pointer_sync.reset();
             }
             if (event.type == SDL_EVENT_KEY_UP && event.key.key == SDLK_F10 && renderer_f10_down) {
                 renderer_f10_down = false;
@@ -7468,6 +7471,7 @@ int main(int argc, char** argv) {
                             game_position ? eon::display_pixel_coordinate(game_position->y,
                                 eon::DeuterosAmigaFrame::height) : std::uint16_t{0}, false});
                         if (result.accepted) {
+                            if (game_position) deuteros_pointer_sync.observed();
                             if (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT)
                                 reset_deuteros_vblank_input_epoch();
                             if (event.button.button == SDL_BUTTON_LEFT) deuteros_title_left_down = held;
@@ -7519,6 +7523,7 @@ int main(int argc, char** argv) {
                         position ? eon::display_pixel_coordinate(position->y, eon::DeuterosAmigaFrame::height)
                             : std::uint16_t{0}, false});
                     if (result.accepted) {
+                        if (position) deuteros_pointer_sync.observed();
                         if (down || up) reset_deuteros_vblank_input_epoch();
                         if (down) deuteros_title_left_down = true;
                         if (up) deuteros_title_left_down = false;
@@ -7540,6 +7545,7 @@ int main(int argc, char** argv) {
                             deuteros_touch_fire_held, deuteros_right_mouse_held),
                         eon::display_pixel_coordinate(game_position->x, eon::DeuterosAmigaFrame::width),
                         eon::display_pixel_coordinate(game_position->y, eon::DeuterosAmigaFrame::height), false});
+                    if (input_result.accepted) deuteros_pointer_sync.observed();
                     if (input_result.accepted && input_result.selection_checkpoint) {
                         deuteros_modern_selection_guide = input_result.selection_checkpoint;
                     }
@@ -7724,6 +7730,24 @@ int main(int argc, char** argv) {
         // In particular, rendering a held preview must never be what makes a
         // recovered program path advance.
         if (screen == Screen::launching) {
+            deuteros_pointer_sync.synchronize(selected == eon::Game::deuteros
+                && runtime.state() == eon::NativeSessionState::deuteros_amiga_title_stage_boundary, [&] {
+                if (show_modern_graphics_settings || deuteros_touch_fire_held
+                    || SDL_GetMouseFocus() != window) return false;
+                float x = 0, y = 0;
+                static_cast<void>(SDL_GetMouseState(&x, &y));
+                const auto position = deuteros_game_position(x, y);
+                if (!position) return false;
+                const auto result = runtime.observe_deuteros_amiga_sdl_input_event({
+                    eon::DeuterosAmigaInputDeviceEonHostEventKind::mouse_motion, 0, 0,
+                    eon::deuteros_mouse_qualifier(deuteros_mouse_fire_held,
+                        deuteros_touch_fire_held, deuteros_right_mouse_held),
+                    eon::display_pixel_coordinate(position->x, eon::DeuterosAmigaFrame::width),
+                    eon::display_pixel_coordinate(position->y, eon::DeuterosAmigaFrame::height), false});
+                if (result.accepted && result.selection_checkpoint)
+                    deuteros_modern_selection_guide = result.selection_checkpoint;
+                return result.accepted;
+            });
             if (selected == eon::Game::millennium) {
                 float window_x = 0, window_y = 0;
                 const auto buttons = SDL_GetMouseState(&window_x, &window_y);

@@ -1458,3 +1458,9 @@ msgstr "Geladen"
 
 msgid "Purge"
 msgstr "Spoelen"
+
+msgid "Mouse mode"
+msgstr "Muismodus"
+
+msgid "Keyboard mode"
+msgstr "Toetsenbordmodus"

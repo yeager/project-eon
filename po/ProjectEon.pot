@@ -1670,3 +1670,9 @@ msgstr ""
 
 msgid "Purge"
 msgstr ""
+
+msgid "Mouse mode"
+msgstr ""
+
+msgid "Keyboard mode"
+msgstr ""

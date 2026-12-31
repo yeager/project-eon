@@ -148,6 +148,7 @@ struct MillenniumDosPostGxSequenceCheckpoint {
     std::uint16_t status_destination = 0, status_video_segment = 0;
     std::uint8_t status_pixel_shift = 0;
     bool status_input_stream = false;
+    bool console_toggle_stream = false;
     bool status_action_video = false;
     bool status_action_return = false;
     bool status_update_dispatch = false;

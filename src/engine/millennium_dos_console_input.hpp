@@ -42,4 +42,12 @@ inline bool enqueue_millennium_dos_console_key(std::vector<std::uint8_t>& queue,
     return true;
 }
 
+// DOS console Ctrl+K produces the single control byte $0b.
+inline bool enqueue_millennium_dos_console_control_k(std::vector<std::uint8_t>& queue,
+    std::uint8_t scan, bool control, bool other_modifier) {
+    if (scan != 0x25 || !control || other_modifier || queue.size() >= 30) return false;
+    queue.push_back(0x0b);
+    return true;
+}
+
 } // namespace eon

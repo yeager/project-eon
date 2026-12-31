@@ -1419,3 +1419,9 @@ msgstr "Φορτισμένος"
 
 msgid "Purge"
 msgstr "Εκκαθάριση"
+
+msgid "Mouse mode"
+msgstr "Λειτουργία ποντικιού"
+
+msgid "Keyboard mode"
+msgstr "Λειτουργία πληκτρολογίου"

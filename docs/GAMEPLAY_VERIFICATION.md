@@ -72,6 +72,13 @@ Live allocation and full colony establishment remain unverified.
 
 ## Deuteros
 
+The SDL host supplies the current pointer position once when the Amiga
+title-stage input handler becomes available. This covers a pointer already
+inside the game viewport before the handler starts. The host retries until
+the handler accepts the observation and resets synchronization on focus
+loss. Ordered button events remain independent. The focused host input
+test covers retry, reset and duplicate suppression.
+
 The [manual transcription](https://github.com/DeuterosX/DeuterosX/wiki/Deuteros:Manual)
 describes transferring recruits into training, advancing time, assigning
 trained teams, selecting research and producing resource equipment.

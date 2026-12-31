@@ -742,6 +742,11 @@ void test_millennium_dos_post_gx_table_call(const std::span<const std::uint8_t> 
         assert(console.size() == 29);
         assert(enqueue_millennium_dos_console_key(console, 0x39, false));
         assert(console.size() == 30);
+        console.clear();
+        assert(!enqueue_millennium_dos_console_control_k(console, 0x25, false, false));
+        assert(!enqueue_millennium_dos_console_control_k(console, 0x25, true, true));
+        assert(enqueue_millennium_dos_console_control_k(console, 0x25, true, false));
+        assert(console == (std::vector<std::uint8_t>{0x0b}));
     }
     MillenniumDosPostGxLocalReturnCheckpoint previous;
     previous.generation = 1; previous.game_segment = 0x4000; previous.ax = 0x34;
@@ -970,6 +975,31 @@ void test_millennium_dos_post_gx_table_call(const std::span<const std::uint8_t> 
     const auto input_return = advance_millennium_dos_post_gx_stream(game, helper.checkpoint, prefix_memory, {}, 0, nullptr);
     assert(input_return.accepted && input_return.checkpoint.next_instruction == 0xd3c9
         && input_return.checkpoint.next_target == 0x0b0c && !input_return.checkpoint.status_input_stream);
+    auto toggle_memory = prefix_memory;
+    NativeRuntimeEffectBatch toggle_code{"test-console-toggle-code", true, {}};
+    for (const auto& [start, size] : {std::pair{0x0f05U, 7U}, {0xd3dbU, 0x31U}})
+        for (unsigned i = 0; i < size; ++i)
+            toggle_code.effects.push_back({toggle_code.effects.size() + 1U,
+                {NativeRuntimeAddressSpace::dos_segmented, status.game_segment, start + i},
+                MemoryTransferElementWidth::byte, NativeRuntimeByteOrder::little_endian,
+                game[start - 0x100U + i]});
+    assert(toggle_memory.apply(toggle_code).accepted);
+    NativeRuntimeEffectBatch empty_toggle{"test-empty-toggle-stream", true, {
+        {1, {NativeRuntimeAddressSpace::dos_segmented, 0x8000, 0x031c}, MemoryTransferElementWidth::word,
+            NativeRuntimeByteOrder::little_endian, 0x1000}}};
+    assert(toggle_memory.apply(empty_toggle).accepted);
+    auto console_caller = reset.checkpoint;
+    console_caller.next_instruction = 0xd3db; console_caller.next_target = 0x0f05;
+    const auto toggle = advance_millennium_dos_console_poll(game, console_caller, toggle_memory, 0x0b);
+    assert(toggle.accepted && toggle.checkpoint.console_toggle_stream);
+    const auto selected = advance_millennium_dos_status_input(game, toggle.checkpoint, toggle_memory, true);
+    assert(selected.accepted && selected.checkpoint.ax == 0x018e && selected.checkpoint.console_toggle_stream);
+    assert(toggle_memory.apply(selected.effects).accepted);
+    const auto entered = prepare_millennium_dos_post_gx_stream_helper(game, selected.checkpoint, toggle_memory);
+    assert(entered.accepted && toggle_memory.apply(entered.effects).accepted);
+    const auto toggle_return = advance_millennium_dos_post_gx_stream(game, entered.checkpoint, toggle_memory, {}, 0, nullptr);
+    assert(toggle_return.accepted && toggle_return.checkpoint.next_instruction == 0xd3d2
+        && toggle_return.checkpoint.next_target == 0x0ebb && !toggle_return.checkpoint.console_toggle_stream);
     const auto bounds = advance_millennium_dos_mouse_bounds(game, input_return.checkpoint, prefix_memory);
     assert(bounds.accepted && bounds.checkpoint.next_instruction == 0xd3cc
         && bounds.checkpoint.next_target == 0x0ea4 && prefix_memory.apply(bounds.effects).accepted);

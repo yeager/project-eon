@@ -1447,3 +1447,9 @@ msgstr "已充电"
 
 msgid "Purge"
 msgstr "清除"
+
+msgid "Mouse mode"
+msgstr "鼠标模式"
+
+msgid "Keyboard mode"
+msgstr "键盘模式"

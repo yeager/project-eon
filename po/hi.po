@@ -1408,3 +1408,9 @@ msgstr "चार्ज"
 
 msgid "Purge"
 msgstr "शुद्धि"
+
+msgid "Mouse mode"
+msgstr "माउस मोड"
+
+msgid "Keyboard mode"
+msgstr "कीबोर्ड मोड"

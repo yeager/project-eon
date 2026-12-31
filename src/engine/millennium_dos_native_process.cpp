@@ -5241,7 +5241,10 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                     && checkpoint.helper_segment && checkpoint.status_input_stream
                     && checkpoint.remaining == 1 && checkpoint.ax == post_gx_sequence_->ax)
                 || (post_gx_sequence_->next_instruction == 0x067b && post_gx_sequence_->status_input_stream
-                    && checkpoint.next_instruction == 0xd3c9 && checkpoint.next_target == 0x0b0c
+                    && ((post_gx_sequence_->console_toggle_stream && checkpoint.next_instruction == 0xd3d2
+                            && checkpoint.next_target == 0x0ebb && !checkpoint.console_toggle_stream)
+                        || (!post_gx_sequence_->console_toggle_stream && checkpoint.next_instruction == 0xd3c9
+                            && checkpoint.next_target == 0x0b0c))
                     && !checkpoint.remaining && !checkpoint.status_input_stream)
                 || (post_gx_sequence_->next_instruction == 0xd3c9 && post_gx_sequence_->next_target == 0x0b0c
                     && checkpoint.next_instruction == 0xd3cc && checkpoint.next_target == 0x0ea4)
@@ -5321,6 +5324,8 @@ void MillenniumDosNativeProcess::commit_eon_post_gx_sequence(
                             && checkpoint.status_update_selector_one == (checkpoint.next_target == 0x7b72))))
                 || (post_gx_sequence_->next_instruction == 0xd3db && post_gx_sequence_->next_target == 0x0f05
                     && ((checkpoint.next_instruction == 0xd3d2 && checkpoint.next_target == 0x0ebb)
+                        || (checkpoint.next_instruction == 0xd3c6 && checkpoint.next_target == 0x11a4
+                            && checkpoint.console_toggle_stream)
                         || (checkpoint.next_instruction == 0xd40c && checkpoint.next_target == 0x76f0)))
                 || (post_gx_sequence_->next_instruction == 0xd40c && post_gx_sequence_->next_target == 0x76f0
                     && checkpoint.next_instruction == 0xd3d2 && checkpoint.next_target == 0x0ebb)

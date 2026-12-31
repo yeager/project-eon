@@ -3,6 +3,8 @@
   "default_source_language": "en",
   "contract": "player-visible game text in Original and Modern",
   "entries": [
+    {"id":"millennium.dos.control.mouse-mode","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":11222,"source_size":10,"original_text":"MOUSE MODE","catalog_msgid":"Mouse mode"},
+    {"id":"millennium.dos.control.keyboard-mode","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":11242,"source_size":13,"original_text":"KEYBOARD MODE","catalog_msgid":"Keyboard mode"},
     {"id":"millennium.dos.assignment.exclamation","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":10237,"source_size":1,"original_text":"!","catalog_msgid":"!"},
     {"id":"millennium.dos.assignment.insufficient-data","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":10213,"source_size":17,"original_text":"Insufficient data","catalog_msgid":"Insufficient data"},
     {"id":"millennium.dos.assignment.on","game":"millennium","platform":"dos","source_leaf":"2200AD4.BIN","source_sha256":"1919e5776616ca0ec8b70232c82c152451c4c917791cd84a2eade97c8a47e47d","source_offset":10233,"source_size":3,"original_text":"on ","catalog_msgid":"on"},

@@ -1419,3 +1419,9 @@ msgstr "Ladattu"
 
 msgid "Purge"
 msgstr "Puhdistus"
+
+msgid "Mouse mode"
+msgstr "Hiiritila"
+
+msgid "Keyboard mode"
+msgstr "Näppäimistötila"

@@ -3142,11 +3142,16 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_console_poll(
         for (unsigned i = 0; i < size; ++i)
             if (memory.read_dos_owned_byte(sequence.game_segment, static_cast<std::uint16_t>(start + i))
                 != game[start - 0x100U + i]) return result;
-    if (console_byte == 0xff || console_byte == 0x0b || console_byte == 0x0c) return result;
+    if (console_byte == 0xff || console_byte == 0x0c) return result;
     result.checkpoint = sequence;
     const auto key = console_byte.value_or(0);
     result.checkpoint.ax = key;
-    if (key >= 0x3b && key < 0x45) {
+    if (key == 0x0b) {
+        if (memory.read_dos_owned_byte(sequence.game_segment, 0x07f9).value_or(2) > 1) return result;
+        result.checkpoint.next_instruction = 0xd3c6;
+        result.checkpoint.next_target = 0x11a4;
+        result.checkpoint.console_toggle_stream = true;
+    } else if (key >= 0x3b && key < 0x45) {
         if (memory.read_dos_owned_byte(sequence.game_segment, 0xda3a) != 0) return result;
         result.checkpoint.si = static_cast<std::uint16_t>(0x2fbfU + (key - 0x3bU) * 8U);
         result.checkpoint.next_instruction = 0xd40c;
@@ -6306,11 +6311,12 @@ MillenniumDosPostGxSequenceResult advance_millennium_dos_post_gx_stream(
             {2, {NativeRuntimeAddressSpace::dos_segmented, sequence.game_segment, 0x05cc},
                 MemoryTransferElementWidth::word, NativeRuntimeByteOrder::little_endian, sequence.helper_segment}}};
         result.checkpoint = sequence;
-        result.checkpoint.next_instruction = 0xd3c9;
-        result.checkpoint.next_target = 0x0b0c;
+        result.checkpoint.next_instruction = sequence.console_toggle_stream ? 0xd3d2 : 0xd3c9;
+        result.checkpoint.next_target = sequence.console_toggle_stream ? 0x0ebb : 0x0b0c;
         result.checkpoint.ax = 0;
         result.checkpoint.remaining = 0;
         result.checkpoint.status_input_stream = false;
+        result.checkpoint.console_toggle_stream = false;
         result.checkpoint.helper_segment = result.checkpoint.helper_offset = 0;
         result.accepted = true;
         result.error.clear();

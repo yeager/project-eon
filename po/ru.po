@@ -1446,3 +1446,9 @@ msgstr "Заряжен"
 
 msgid "Purge"
 msgstr "Продувка"
+
+msgid "Mouse mode"
+msgstr "Режим мыши"
+
+msgid "Keyboard mode"
+msgstr "Режим клавиатуры"

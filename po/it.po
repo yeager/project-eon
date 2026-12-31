@@ -1420,3 +1420,9 @@ msgstr "Carico"
 
 msgid "Purge"
 msgstr "Spurgo"
+
+msgid "Mouse mode"
+msgstr "Modalità mouse"
+
+msgid "Keyboard mode"
+msgstr "Modalità tastiera"

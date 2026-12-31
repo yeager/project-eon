@@ -1447,3 +1447,9 @@ msgstr "충전됨"
 
 msgid "Purge"
 msgstr "배출"
+
+msgid "Mouse mode"
+msgstr "마우스 모드"
+
+msgid "Keyboard mode"
+msgstr "키보드 모드"

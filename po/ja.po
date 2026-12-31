@@ -1408,3 +1408,9 @@ msgstr "充電済み"
 
 msgid "Purge"
 msgstr "排出"
+
+msgid "Mouse mode"
+msgstr "マウスモード"
+
+msgid "Keyboard mode"
+msgstr "キーボードモード"

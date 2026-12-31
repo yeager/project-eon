@@ -2479,6 +2479,7 @@ private:
     std::optional<MillenniumDosVirtualVgaEonCompatibilityService>
         millennium_dos_virtual_vga_eon_compatibility_;
     std::optional<MillenniumDosF4LabelPresentation> millennium_dos_research_presentation_;
+    std::optional<MillenniumDosF4LabelPresentation> millennium_dos_console_mode_presentation_;
     std::optional<MillenniumDosColonyListCursor> millennium_dos_colony_list_;
     std::optional<MillenniumDosHomeOrderTextCursor> millennium_dos_home_order_text_;
     std::optional<MillenniumDosHomeOrderTextCursor> millennium_dos_target_order_text_;
@@ -2940,6 +2941,7 @@ private:
     std::uint64_t deuteros_amiga_title_interrupt_generation_ = 0;
     // $204aa is independently registered by the empty-bitmap recovery path.
     std::uint64_t deuteros_amiga_recovery_interrupt_generation_ = 0;
+    std::uint64_t deuteros_amiga_input_removed_generation_ = 0;
     std::uint64_t deuteros_amiga_vblank_tick_count_ = 0;
     std::optional<std::uint16_t> deuteros_amiga_vblank_color14_;
     std::uint64_t deuteros_amiga_display_pulse_tick_ = 0;

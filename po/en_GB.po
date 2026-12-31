@@ -1420,3 +1420,9 @@ msgstr "Charged"
 
 msgid "Purge"
 msgstr "Purge"
+
+msgid "Mouse mode"
+msgstr "Mouse mode"
+
+msgid "Keyboard mode"
+msgstr "Keyboard mode"

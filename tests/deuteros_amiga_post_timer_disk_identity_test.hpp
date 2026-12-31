@@ -33,5 +33,9 @@ inline void check_deuteros_post_timer_disk_identity(const NativeRuntimeMemory& o
         const auto track = disk->first_track();
         assert(scratch && std::equal(scratch->begin(), scratch->end(), track.begin(), track.end()));
     }
+    caller.stop_before_address = 0x38032;
+    const auto restored = advance_deuteros_post_timer_disk_identity(caller, data, memory, 0x38032);
+    assert(restored.accepted && restored.matched && restored.stop_before_address == 0x38038);
+    assert(!advance_deuteros_post_timer_disk_identity(caller, data, memory).accepted);
 }
 } // namespace eon::test

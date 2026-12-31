@@ -1459,3 +1459,9 @@ msgstr "Carregado"
 
 msgid "Purge"
 msgstr "Purga"
+
+msgid "Mouse mode"
+msgstr "Modo mouse"
+
+msgid "Keyboard mode"
+msgstr "Modo teclado"

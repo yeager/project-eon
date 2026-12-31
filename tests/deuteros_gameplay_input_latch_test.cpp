@@ -3,6 +3,22 @@
 #include <cassert>
 
 int main() {
+    eon::DeuterosInitialPointerSync pointer;
+    int submissions = 0;
+    const auto submit = [&] { return ++submissions >= 2; };
+    pointer.synchronize(false, submit);
+    assert(submissions == 0);
+    pointer.synchronize(true, submit);
+    pointer.synchronize(true, submit);
+    pointer.synchronize(true, submit);
+    assert(submissions == 2);
+    pointer.synchronize(false, submit);
+    pointer.observed();
+    pointer.synchronize(true, submit);
+    assert(submissions == 2);
+    pointer.reset();
+    pointer.synchronize(true, submit);
+    assert(submissions == 3);
     // Queued mouse/touch edges retain their event-time qualifier even when
     // the host's final mouse state has already changed.
     assert(eon::deuteros_mouse_qualifier(false, false, false) == 0);
