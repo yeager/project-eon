@@ -58,7 +58,7 @@ public:
             return false;
         const bool bay=x>=145 && x<=272 && y>=60 && y<88;
         const bool production=x<33 && y>=88 && y<104;
-        const bool teams=x<33 && y>=152 && y<160;
+        const bool teams=x<33 && y>=152 && y<168;
         if (x<82 && !production && !teams) return false;
         const unsigned action=bay ? (next.word(0x11e0a) ? 174U : 129U)
             : production ? 13U : teams ? 18U : 0U;

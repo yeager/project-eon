@@ -87,7 +87,7 @@ public:
         if (x>639 || y<7 || y>191) return false;
         if (inactive_right_sidebar(x,y)) return true;
         if (x<33 && y>=88 && y<104) return true;
-        if (x<33 && y>=144 && y<160) return true;
+        if (x<33 && y>=136 && y<168) return true;
         if (x>=415 && x<447 && y>=120 && y<136) return true;
         if (x>=383 && x<415 && y>=120 && y<136) return true;
         if (x>=511 && x<573 && y>=120 && y<136) return true;
@@ -175,8 +175,8 @@ public:
         }
         next.store(0x1a422,clear); next.store(0x18b69,clear);
         const bool production=x<33 && y>=88 && y<104;
-        const bool training=x<33 && y>=144 && y<152;
-        const bool teams=x<33 && y>=152 && y<160;
+        const bool training=x<33 && y>=136 && y<152;
+        const bool teams=x<33 && y>=152 && y<168;
         const bool recruit=x>=415 && x<447 && y>=120 && y<136
             && next.read(0x1a416,4) && next.long_at(0x1a416)==0x1971a;
         const bool return_to_pool=x>=383 && x<415 && y>=120 && y<136

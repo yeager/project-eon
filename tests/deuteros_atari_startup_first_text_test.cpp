@@ -751,6 +751,16 @@ int main(int argc,char** argv) {
                     assert(action && (*action)[0]==0 && (*action)[1]==0 && (*action)[2]==0 && (*action)[3]==0);
                 }
                 assert(!eon::AtariStartupMapToCursorProjection::inactive_right_sidebar(0,96));
+                for (const auto [y,action,index]:std::array<std::array<unsigned,3>,6>{{
+                        {136,15,15},{143,15,15},{151,15,15},
+                        {152,18,17},{160,18,17},{167,18,17}}}) {
+                    auto row=wired;
+                    assert(eon::AtariStartupMapToCursorProjection::foreground_position_supported(0,y));
+                    assert(eon::AtariStartupCursorProjection::project_move(row,0,y));
+                    assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(row));
+                    const auto selected=row.read(0x1a3f6,4), text=row.read(0x1a402,2);
+                    assert(selected && (*selected)[3]==action && text && (*text)[1]==index);
+                }
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_left_state(sidebar,false));
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_repeat_services(sidebar));
                 assert(eon::AtariStartupMapToCursorProjection::project_foreground_idle_poll(sidebar,true));

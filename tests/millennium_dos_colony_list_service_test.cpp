@@ -31,7 +31,7 @@ int main(int argc, char** argv) {
     };
     for (const auto& [start, count] : {std::pair{0x72b5U, 0x44U}, {0x06c3U, 0x0cU},
              {0x073cU, 0x42U}, {0x0666U, 0x15U}, {0x7256U, 0x5fU},
-             {0x09faU,0x51U},{0x0a4bU,0x98U}})
+             {0x09faU,0x51U},{0x0a4bU,0x98U},{0x723bU,0x1bU}})
         for (unsigned i = 0; i < count; ++i) put(start + i, (*game)[start + i - 0x100U]);
     // Controlled list length exercises the column wrap. Record text words
     // come from the supplied reference save's verified $12cc block.
@@ -59,6 +59,15 @@ int main(int argc, char** argv) {
     assert(key_poll.accepted && key_memory.apply(key_poll.effects).accepted);
     const auto key_hover=poll_millennium_dos_colony_list(*game,key_memory,key_call,{key_poll.x,key_poll.y,0});
     assert(key_hover && key_hover->action==MillenniumDosColonyListInput::Action::preview && key_hover->index==0);
+    auto key_release=key_call; key_release.next_instruction=0x7241; key_release.next_target=0x09fa;
+    setup={"colony-key-held",true,{}}; put(0x2f23,1); put(0x09f0,1);
+    assert(key_memory.apply(setup).accepted);
+    const auto held=poll_millennium_dos_keyboard(*game,key_release,key_memory,false);
+    assert(held.accepted && held.left && key_memory.apply(held.effects).accepted);
+    setup={"colony-key-released",true,{}}; put(0x2f23,0); put(0x09f0,1);
+    assert(key_memory.apply(setup).accepted);
+    const auto released=poll_millennium_dos_keyboard(*game,key_release,key_memory,false);
+    assert(released.accepted && !released.left);
     prior.next_instruction = 0x7218; prior.next_target = 0x72b5;
     auto cursor = begin_millennium_dos_colony_list(*game, memory, prior);
     assert(cursor && cursor->count == count);

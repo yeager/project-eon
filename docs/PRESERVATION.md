@@ -24109,3 +24109,21 @@ to the initial $b01e mask ($0bc1). For clear bits, the native path
 projects the row index and zero action using the source X+15 and
 16-line row calculation. The source CPU verifier covers five positions
 in each language. Active entries still require their own projections.
+
+The Atari startup sidebar now covers the full 16-line training and
+teams rows, y=136..151 and y=152..167, for x<33. The source verifier
+checks the row borders in all three languages. The native projection
+tests both ends of each row.
+
+The English Millennium colony selection at $723b restores the cursor
+and reaches $7241/$09fa before the existing $7248/$0b0c map return.
+The source windows $723b..$7255 and $09fa..$0ae2 are checked against
+executable SHA-256 `427574e5f780b2a7b5c4207d167116dc44aea3fb67096fbf12a46c4f544a0a57`.
+The controlled test covers held and released keyboard input.
+
+The Deuteros Amiga main-stage load now copies the admitted system ADF
+range $5800/0x4200 to $20000 and stops before $12aee. Its SHA-256 is
+`a82c0d6a12e156e0832d632a6c40dd58713a00b611dbcba7289aa16b0969a0a6`.
+The request setup at ADF $2ed2/0x1c has SHA-256
+`fcced31af5da77db7093f65af1c64594ec71dfd0a2d8cebcd1254e2ea51ac99f`.
+The title load and execution beyond the return remain unverified.

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/deuteros_amiga_post_timer_bootstrap_load_request_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_bootstrap_load_return_eon.hpp"
 #include <cassert>
 
 namespace eon::test {
@@ -109,6 +109,19 @@ inline void check_deuteros_post_timer_bootstrap_handoff(const NativeRuntimeMemor
                     assert(deuteros_action_button_detail::read(memory, 0x12842, 2) == 0x8002);
                     assert(deuteros_action_button_detail::read(memory, 0x1284a, 4) == 0x4200);
                     assert(deuteros_action_button_detail::read(memory, 0x12852, 4) == 0x5800);
+                    auto stale_load = load; stale_load.generation = 2;
+                    assert(!complete_deuteros_post_timer_bootstrap_main_load(result, stale_load, disk, memory).accepted);
+                    const auto completed = complete_deuteros_post_timer_bootstrap_main_load(result, load, disk, memory);
+                    assert(completed.accepted == !disk.data_disk());
+                    if (completed.accepted) {
+                        assert(completed.stop_before_address == 0x12aee);
+                        assert(deuteros_action_button_detail::read(memory, 0x12842, 2) == 9);
+                        assert(deuteros_action_button_detail::read(memory, 0x1284a, 4) == 0);
+                        assert(memory.read_linear_range(0x20000, 0x4200)
+                            == std::optional<std::vector<std::uint8_t>>(
+                                std::vector<std::uint8_t>(disk.range(0x5800, 0x4200)->begin(),
+                                    disk.range(0x5800, 0x4200)->end())));
+                    }
                 }
             }
             auto detached_opened = opened; detached_opened.generation = 2;

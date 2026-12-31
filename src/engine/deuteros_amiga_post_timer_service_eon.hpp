@@ -20,6 +20,7 @@
 #include "engine/deuteros_amiga_post_timer_bootstrap_request_return_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_bootstrap_profile_eon.hpp"
 #include "engine/deuteros_amiga_post_timer_bootstrap_load_request_eon.hpp"
+#include "engine/deuteros_amiga_post_timer_bootstrap_load_return_eon.hpp"
 
 namespace eon {
 
@@ -323,7 +324,12 @@ namespace eon {
                                                                                                                                                         if (profile.accepted) {
                                                                                                                                                             timer.stop_before_address = profile.stop_before_address;
                                                                                                                                                             const auto load = prepare_deuteros_post_timer_bootstrap_load(handoff, profile, memory);
-                                                                                                                                                            if (load.accepted) timer.stop_before_address = load.stop_before_address;
+                                                                                                                                                            if (load.accepted) {
+                                                                                                                                                                timer.stop_before_address = load.stop_before_address;
+                                                                                                                                                                const auto completed = complete_deuteros_post_timer_bootstrap_main_load(
+                                                                                                                                                                    handoff, load, *mounted, memory);
+                                                                                                                                                                if (completed.accepted) timer.stop_before_address = completed.stop_before_address;
+                                                                                                                                                            }
                                                                                                                                                         }
                                                                                                                                                     }
                                                                                                                                                 }

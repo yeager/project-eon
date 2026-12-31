@@ -1570,7 +1570,7 @@ bool DeuterosAtariNativeRuntime::observe_mouse_position(std::uint16_t x,std::uin
         || (x&1U)) return false;
     const auto pc=snapshot_->stop_before_address;
     if (state_->startup_teams_active) {
-        if (x>638 || y<7 || y>191 || (x<82 && !(x<33 && ((y>=88 && y<104) || (y>=152 && y<160)))))
+        if (x>638 || y<7 || y>191 || (x<82 && !(x<33 && ((y>=88 && y<104) || (y>=152 && y<168)))))
             return false;
         state_->startup_mouse_position=std::pair{x,y};
         return true;

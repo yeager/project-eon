@@ -82,6 +82,14 @@ def verify(path):
             assert int.from_bytes(cpu.mem_read(0x1a3f6,4),"big")==0
             assert int.from_bytes(cpu.mem_read(0x1a404,2),"big")==index
             assert int.from_bytes(cpu.mem_read(0x1a402,2),"big")==0
+        # The source divides the right sidebar into rows starting at Y=88.
+        for y,action,index in ((136,10,15),(143,10,15),(151,10,15),
+                               (152,18,17),(160,18,17),(167,18,17),(168,0,0)):
+            cpu.mem_write(0x17fc2,(0).to_bytes(2,"big"))
+            cpu.mem_write(0x17fc8,y.to_bytes(2,"big"))
+            call(0x1a424)
+            assert int.from_bytes(cpu.mem_read(0x1a3f6,4),"big")==action
+            assert int.from_bytes(cpu.mem_read(0x1a402,2),"big")==index
         print("Verified sidebar and return for language",language+1)
 
 

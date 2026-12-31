@@ -22892,10 +22892,21 @@ ReleaseRuntimeCoordinator::drive_active_native_session_once(const std::uint32_t 
                                 }
                             }
                             if (prior.next_instruction == 0x7241) {
-                                if (!millennium_dos_mouse_state_ || millennium_dos_mouse_state_->buttons > 3) {
-                                    result.boundary_reached = true; return result;
+                                bool held;
+                                if (memory.read_dos_owned_byte(prior.game_segment, 0x07f9) == 1) {
+                                    const auto poll=poll_millennium_dos_keyboard(*game,prior,memory,false);
+                                    if (!poll.accepted) { result.error=poll.error; return result; }
+                                    const auto applied=memory.apply(poll.effects);
+                                    if (!applied.accepted) { result.error=applied.error; return result; }
+                                    held=poll.left;
+                                } else {
+                                    if (!millennium_dos_mouse_state_ || millennium_dos_mouse_state_->buttons > 3) {
+                                        result.boundary_reached = true; return result;
+                                    }
+                                    held=(millennium_dos_mouse_state_->buttons & 1U)!=0;
                                 }
-                                if (millennium_dos_mouse_state_->buttons & 1U) {
+                                if (held) {
+                                    *native_runtime_memory_=std::move(memory);
                                     result.boundary_reached = true; return result;
                                 }
                             }
